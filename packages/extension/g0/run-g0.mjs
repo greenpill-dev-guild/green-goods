@@ -1,7 +1,7 @@
 /* oxlint-disable no-console -- a CLI rig prints its own progress */
 // The G0 rig: drives the built extension in Brave Beta over CDP and writes an observation sheet.
-//   node g0/run-g0.mjs [--fresh] [--only lifecycle,webmcp,model,pi,encoder] [--headed] [--passes N]
-// The default runs the first four; `encoder` runs only when named. `--encoder-phases constrained`
+//   node g0/run-g0.mjs [--fresh] [--only lifecycle,webmcp,model,pi,encoder,webrtc] [--headed] [--passes N]
+// The default runs the first four; `encoder` and `webrtc` run only when named. `--encoder-phases constrained`
 // reruns one encoder phase on the cached profile and merges it into observations.json.
 // Build first: bun run build (output in .output/chrome-mv3). Never points at a real profile.
 import { execFileSync } from "node:child_process";
@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BRAVE_BETA, launchBrowser, waitForTarget } from "./cdp.mjs";
 import { browserAgreement, runEncoder } from "./encoder-rig.mjs";
+import { runWebrtc } from "./webrtc-rig.mjs";
 import { startMemorySampler } from "./memory-sampler.mjs";
 import { servePage } from "./serve-page.mjs";
 
@@ -67,14 +68,14 @@ function preflight() {
   log(`preflight ok: ${version}`);
 }
 
-async function launch(profileName, { flag = true, extension = true, freshProfile = false } = {}) {
+async function launch(profileName, { flag = true, extension = true, freshProfile = false, args: extraArgs = [] } = {}) {
   const userDataDir = join(outDir, "profiles", profileName);
   const browser = await launchBrowser({
     userDataDir,
     headless: !headed,
     fresh: freshProfile || fresh || !existsSync(userDataDir),
     extensions: extension ? [extensionDir] : [],
-    args: [...(flag ? ["--enable-blink-features=WebMCP"] : []), "--window-size=1200,800"],
+    args: [...(flag ? ["--enable-blink-features=WebMCP"] : []), "--window-size=1200,800", ...extraArgs],
     logFile: join(outDir, `${profileName}.browser.log`),
   });
   log(`launched ${profileName} on port ${browser.port}`);
@@ -345,13 +346,23 @@ await step("encoder", async () => {
   }
   return result;
 });
+await step("webrtc", async () => {
+  const result = await runWebrtc({ launch, log });
+  // Each case that missed its expected outcome counts as a failure of the run.
+  for (const failure of result.failures) {
+    log(`webrtc ${failure.phase} FAILED: ${failure.error}`);
+    observations.failures.push({ step: `webrtc ${failure.phase}`, error: failure.error });
+  }
+  return result;
+});
 observations.finishedAt = new Date().toISOString();
 const stamped = join(outDir, `observations-${[...only].join("-")}-${observations.startedAt.replace(/[:.]/g, "-")}.json`);
 writeFileSync(stamped, JSON.stringify(observations, null, 2));
 // A partial encoder rerun (--encoder-phases) only ever merges into the sheet the last full run left:
 // it replaces its own phases, keeps every replaced value in a list, and recomputes the agreement over
 // the merged runs. A rerun that failed, or that has no full sheet to merge into, never writes it.
-const sheet = join(outDir, "observations.json");
+// A webrtc-only run keeps its own sheet, so it never replaces the sheet the other items left.
+const sheet = join(outDir, only.size === 1 && only.has("webrtc") ? "webrtc.json" : "observations.json");
 const keepSuperseded = (target, key) => {
   if (target[key] === undefined || target[key] === null) return;
   const earlier = target[`${key}Superseded`];
