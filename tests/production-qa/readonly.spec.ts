@@ -122,10 +122,15 @@ async function runCase<T>(
   }
 }
 
-/** Starts the wallet sign-in, and picks the QA wallet if a wallet list opens. */
+/**
+ * Starts the wallet sign-in, and picks the QA wallet if a wallet list opens. Newer builds keep the
+ * wallet button behind Other Ways to Sign In, so that opens first when the button is not shown.
+ */
 async function signIn(page: Page, button: Locator): Promise<void> {
-  await expect(button, "the sign-in button").toBeVisible({ timeout: 45_000 });
-  await button.click();
+  const otherWays = page.getByRole("button", { name: /^other ways to sign in$/i });
+  await expect(button.or(otherWays).first(), "the sign-in button").toBeVisible({ timeout: 45_000 });
+  if (!(await button.first().isVisible())) await otherWays.click();
+  await button.first().click();
   // With one wallet announced the App and the Hub connect at once; a list may still open.
   const choice = page.getByText(QA_WALLET_NAME, { exact: true }).first();
   const listed = await choice
