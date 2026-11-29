@@ -46,9 +46,7 @@ export function identityAddress(identity: Identity): string | undefined {
 }
 
 /** beta or production, from the App origin the run targets. */
-export const environment = new URL(profile.appOrigin).hostname.startsWith("beta.")
-  ? "beta"
-  : "production";
+const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
 
 /**
  * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
@@ -91,7 +89,26 @@ export const test = base.extend<
     if (identity !== "visitor" && !profile.chainId) {
       throw new Error("The private QA settings must name the run's chainId");
     }
-    const browser = await launchQaBrowser();
+    const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+    const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
+    let browser: QaBrowser;
+    try {
+      browser = await launchQaBrowser();
+    } catch (error) {
+      // A case whose browser cannot start still leaves a receipt, so a setup failure is evidence too.
+      writeReceipt(profile.evidenceDir, receiptName, {
+        kind: caseId,
+        at: startedAt.toISOString(),
+        machine: profile.machine,
+        environment,
+        identity,
+        sessionType: observeSessionType(),
+        verdict: "blocked",
+        blockedReason: "the QA browser could not start",
+        failure: error instanceof Error ? error.message.split("\n")[0] : String(error),
+      });
+      throw error;
+    }
     await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
     if (address && profile.chainId) {
       await installQaWallet(browser.context, address, profile.chainId, (method) =>
@@ -135,30 +152,25 @@ export const test = base.extend<
       await use(qa);
       expect(writes, "no request would have written").toEqual([]);
     } finally {
-      const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
-      writeReceipt(
-        profile.evidenceDir,
-        `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`,
-        {
-          kind: caseId,
-          at: startedAt.toISOString(),
-          machine: profile.machine,
-          environment,
-          identity,
-          sessionType: observeSessionType(),
-          browserChannel: "playwright-chromium",
-          browserApp: browser.label,
-          wallet: address ? QA_WALLET_NAME : "none",
-          url: profile.appOrigin,
-          deployedBuild: await readDeployedRelease(profile.appOrigin),
-          analyticsKeptLocal: keptLocal,
-          refusedWrites: writes,
-          verdict: blockedNote ? "blocked" : testInfo.status === "passed" ? "pass" : "fail",
-          blockedReason: blockedNote,
-          failure: testInfo.error?.message?.split("\n")[0],
-        }
-      );
+      writeReceipt(profile.evidenceDir, receiptName, {
+        kind: caseId,
+        at: startedAt.toISOString(),
+        machine: profile.machine,
+        environment,
+        identity,
+        sessionType: observeSessionType(),
+        browserChannel: "playwright-chromium",
+        browserApp: browser.label,
+        wallet: address ? QA_WALLET_NAME : "none",
+        url: profile.appOrigin,
+        deployedBuild: await readDeployedRelease(profile.appOrigin),
+        analyticsKeptLocal: keptLocal,
+        refusedWrites: writes,
+        verdict: blockedNote ? "blocked" : testInfo.status === "passed" ? "pass" : "fail",
+        blockedReason: blockedNote,
+        failure: testInfo.error?.message?.split("\n")[0],
+      });
       await browser.close();
     }
   },
@@ -168,7 +180,7 @@ export const test = base.extend<
  * Starts the wallet sign-in, and picks the QA wallet if a wallet list opens. Newer builds keep the
  * wallet button behind Other Ways to Sign In, so that opens first when the button is not shown.
  */
-export async function signInWithWallet(page: Page, button: Locator): Promise<void> {
+async function signInWithWallet(page: Page, button: Locator): Promise<void> {
   const otherWays = page.getByRole("button", { name: /^other ways to sign in$/i });
   await expect(button.or(otherWays).first(), "the sign-in button").toBeVisible({ timeout: 45_000 });
   if (!(await button.first().isVisible())) await otherWays.click();
@@ -192,11 +204,19 @@ export async function signInApp(app: Page): Promise<void> {
 
 /** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
 export async function signInHub(hub: Page): Promise<void> {
-  const connect = hub.getByText("Connect to continue");
+  // The sign-in shell by its test id (any locale), or its English heading on older builds.
+  const connect = hub
+    .getByTestId(/^(connect-shell|admin-sign-in-shell)$/)
+    .or(hub.getByText("Connect to continue"))
+    .first();
   await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({ timeout: 45_000 });
   await signInWithWallet(
     hub,
     hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i })
   );
   await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
+  // A positive signed-in state: the canvas sheet renders only for a signed-in account.
+  await expect(hub.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible({
+    timeout: 45_000,
+  });
 }
