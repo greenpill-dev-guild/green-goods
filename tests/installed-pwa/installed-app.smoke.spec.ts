@@ -13,12 +13,43 @@ import {
   observeSessionType,
   pickAppWindow,
   readDeployedRelease,
+  readRunningRelease,
   writeReason,
   writeReceipt,
 } from "../fixtures/qa-cdp";
 
 const profile = loadQaProfile();
 const APP_NAME = "Green Goods";
+
+/**
+ * Unsent work in the App's own job queue (IndexedDB "green-goods-job-queue", table "jobs"). Read
+ * there rather than from the Home badge, which shows zero until the queue has loaded. A profile
+ * whose queue database was never created has no queued work; the check never creates it.
+ */
+async function queuedJobs(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((db) => db.name);
+    if (!names.includes("green-goods-job-queue")) return 0;
+    return new Promise<number>((resolve, reject) => {
+      const open = indexedDB.open("green-goods-job-queue");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("jobs")) {
+          db.close();
+          resolve(0);
+          return;
+        }
+        const count = db.transaction("jobs", "readonly").objectStore("jobs").count();
+        count.onsuccess = () => {
+          db.close();
+          resolve(count.result);
+        };
+        count.onerror = () => reject(count.error);
+      };
+    });
+  });
+}
 
 async function isStandalone(page: Page): Promise<boolean> {
   try {
@@ -39,10 +70,17 @@ test("installed Green Goods window: Home, a garden and back to Home, read-only",
   let keptLocal = 0;
   let browser: Browser | undefined;
   let tab: Page | undefined;
+  let app: Page | undefined;
   let verdict = "fail";
   let failure: string | undefined;
 
   try {
+    // The garden step is part of the smoke: without the test garden configured it cannot pass.
+    if (!profile.gardenAddress || !profile.gardenName) {
+      throw new Error(
+        "The private QA settings must name gardenAddress and gardenName for the smoke"
+      );
+    }
     browser = await chromium.connectOverCDP(profile.cdpEndpoint);
     const context = browser.contexts()[0];
     expect(context, "the QA profile's default context").toBeTruthy();
@@ -76,7 +114,9 @@ test("installed Green Goods window: Home, a garden and back to Home, read-only",
         facts: { url: page.url(), standalone: await isStandalone(page) },
       }))
     );
-    const { app, tabs } = pickAppWindow(pages, profile.appOrigin);
+    const choice = pickAppWindow(pages, profile.appOrigin);
+    app = choice.app;
+    const tabs = choice.tabs;
     expect(tabs, "the ordinary tab is not taken for the app").toContain(tab);
     expect(await isStandalone(tab), "the ordinary tab shows the website").toBe(false);
     steps.push(
@@ -92,38 +132,33 @@ test("installed Green Goods window: Home, a garden and back to Home, read-only",
       nav,
       "Home shows the bottom bar: a garden is entered and no sheet is open"
     ).not.toHaveAttribute("inert", { timeout: 30_000 });
+    expect(await queuedJobs(app), "the submission queue is empty").toBe(0);
     const homeTab = nav.locator(`a[href="/home"]`);
     const pending = ((await homeTab.textContent()) ?? "").replace(/\D/g, "");
-    expect(pending, "the submission queue is empty").toBe("");
+    expect(pending, "the Home badge shows no pending work").toBe("");
     steps.push("Home: signed in, garden entered, no sheet open, queue empty");
 
-    if (profile.gardenAddress) {
-      await app.goto(new URL(`/home/${profile.gardenAddress}`, profile.appOrigin).toString());
-      await expect(app).toHaveURL(new RegExp(`/home/${profile.gardenAddress}`, "i"));
-      if (profile.gardenName) {
-        // Home's garden cards stay mounted, hidden, under the garden page, so match the visible
-        // heading rather than the first text match.
-        await expect(
-          app
-            .getByRole("heading", { name: profile.gardenName, exact: false })
-            .filter({ visible: true })
-            .first(),
-          "the garden page shows the test garden's name"
-        ).toBeVisible();
-      }
-      steps.push("opened the test garden in the window");
-      const back = app
-        .getByRole("button", { name: /^back$/i })
-        .or(app.getByRole("link", { name: /^back$/i }));
-      if (await back.first().isVisible()) {
-        await back.first().click();
-        steps.push("returned with the garden's Back control");
-      } else {
-        await app.goto(new URL("/home", profile.appOrigin).toString());
-        steps.push("returned Home by address (no Back control found)");
-      }
+    await app.goto(new URL(`/home/${profile.gardenAddress}`, profile.appOrigin).toString());
+    await expect(app).toHaveURL(new RegExp(`/home/${profile.gardenAddress}`, "i"));
+    // Home's garden cards stay mounted, hidden, under the garden page, so match the visible
+    // heading rather than the first text match.
+    await expect(
+      app
+        .getByRole("heading", { name: profile.gardenName, exact: false })
+        .filter({ visible: true })
+        .first(),
+      "the garden page shows the test garden's name"
+    ).toBeVisible();
+    steps.push("opened the test garden in the window");
+    const back = app
+      .getByRole("button", { name: /^back$/i })
+      .or(app.getByRole("link", { name: /^back$/i }));
+    if (await back.first().isVisible()) {
+      await back.first().click();
+      steps.push("returned with the garden's Back control");
     } else {
-      steps.push("no gardenAddress in the private profile: the garden step was skipped");
+      await app.goto(new URL("/home", profile.appOrigin).toString());
+      steps.push("returned Home by address (no Back control found)");
     }
     await expect(app).toHaveURL(/\/home\/?(\?.*)?$/);
     await expect(nav).not.toHaveAttribute("inert");
@@ -131,7 +166,7 @@ test("installed Green Goods window: Home, a garden and back to Home, read-only",
     steps.push("back on Home in the installed window");
 
     expect(writes, "no request would have written").toEqual([]);
-    verdict = profile.gardenAddress ? "pass" : "partial";
+    verdict = "pass";
   } catch (error) {
     failure = error instanceof Error ? error.message.split("\n")[0] : String(error);
     throw error;
@@ -148,6 +183,9 @@ test("installed Green Goods window: Home, a garden and back to Home, read-only",
       launchMethodDeclared: process.env.GREEN_GOODS_PWA_LAUNCH_METHOD ?? "not stated",
       appShim: observeAppShim(APP_NAME),
       origin: profile.appOrigin,
+      // The build the installed window ran (a service worker may still serve an older one), and the
+      // newest the origin serves.
+      runningBuild: app ? await readRunningRelease(app) : "unknown",
       deployedBuild: await readDeployedRelease(profile.appOrigin),
       steps,
       analyticsKeptLocal: keptLocal,

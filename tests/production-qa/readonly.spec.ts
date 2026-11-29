@@ -8,6 +8,7 @@ import {
   chromium,
   expect,
   type Page,
+  type Response,
   test,
 } from "@playwright/test";
 import {
@@ -29,9 +30,43 @@ let context: BrowserContext;
 const writes: string[] = [];
 let keptLocal = 0;
 
+/** A receipt for a run that could not start, so a setup failure leaves evidence like a case does. */
+function setupReceipt(failure: string): void {
+  const at = new Date().toISOString();
+  writeReceipt(profile.evidenceDir, `qa-setup-${profile.machine}-${at.replace(/[:.]/g, "-")}`, {
+    kind: "qa-setup",
+    at,
+    machine: profile.machine,
+    sessionType: observeSessionType(),
+    browserChannel: profile.browserChannel,
+    verdict: "blocked",
+    failure,
+  });
+}
+
 test.beforeAll(async () => {
-  browser = await chromium.connectOverCDP(profile.cdpEndpoint);
-  context = browser.contexts()[0];
+  // The run's identity is required: without it the preflight would pass with any wallet on any chain.
+  if (
+    !Number.isSafeInteger(expectedChainId) ||
+    expectedChainId <= 0 ||
+    !expectedSigner?.match(/^0x[0-9a-f]{40}$/)
+  ) {
+    const failure =
+      "Set GREEN_GOODS_QA_CHAIN_ID and GREEN_GOODS_QA_SIGNER: the chain and signer this run expects";
+    setupReceipt(failure);
+    throw new Error(failure);
+  }
+  try {
+    browser = await chromium.connectOverCDP(profile.cdpEndpoint);
+    context = browser.contexts()[0];
+    if (!context) throw new Error("the QA profile has no browser context");
+  } catch (error) {
+    const failure = `could not attach to the QA profile at ${profile.cdpEndpoint}: ${
+      error instanceof Error ? error.message.split("\n")[0] : String(error)
+    }`;
+    setupReceipt(failure);
+    throw new Error(failure, { cause: error });
+  }
   await context.route("**/*", async (route) => {
     const request = route.request();
     if (KEPT_LOCAL.test(request.url())) {
@@ -57,15 +92,20 @@ test.afterAll(async () => {
   await browser?.close();
 });
 
-async function withTab<T>(name: string, url: string, check: (tab: Page) => Promise<T>): Promise<T> {
+async function withTab<T>(
+  name: string,
+  url: string,
+  check: (tab: Page, response: Response | null) => Promise<T>
+): Promise<T> {
   const startedAt = new Date();
-  const tab = await context.newPage();
   const before = writes.length;
+  let tab: Page | undefined;
   let verdict = "fail";
   let failure: string | undefined;
   try {
-    await tab.goto(url);
-    const result = await check(tab);
+    tab = await context.newPage();
+    const response = await tab.goto(url);
+    const result = await check(tab, response);
     expect(writes.slice(before), "no request would have written").toEqual([]);
     verdict = "pass";
     return result;
@@ -73,7 +113,7 @@ async function withTab<T>(name: string, url: string, check: (tab: Page) => Promi
     failure = error instanceof Error ? error.message.split("\n")[0] : String(error);
     throw error;
   } finally {
-    await tab.close().catch(() => undefined);
+    await tab?.close().catch(() => undefined);
     writeReceipt(
       profile.evidenceDir,
       `${name}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`,
@@ -114,20 +154,22 @@ test("QA-PREFLIGHT the App origin answers and the wallet is the expected signer 
       };
     });
     expect(wallet, "a wallet extension is enabled in the QA profile").not.toBeNull();
-    if (Number.isFinite(expectedChainId)) {
-      expect(wallet?.chainId, "the wallet is on the case's chain").toBe(expectedChainId);
-    }
-    if (expectedSigner) {
-      expect(wallet?.accounts, "the wallet exposes the expected signer").toContain(expectedSigner);
-    }
+    expect(wallet?.chainId, "the wallet is on the case's chain").toBe(expectedChainId);
+    expect(wallet?.accounts, "the wallet exposes the expected signer").toContain(expectedSigner);
   });
 });
 
 test("QA-HUB-SIGNED-IN the Hub opens signed in for the profile's steward", async () => {
-  await withTab("qa-hub-signed-in", profile.hubOrigin, async (tab) => {
-    // Absence proves nothing until the Hub has booted: wait for its requests to settle first.
-    await tab.waitForLoadState("networkidle", { timeout: 45_000 });
-    await expect(tab.locator("body")).not.toBeEmpty();
-    await expect(tab.getByText("Connect to continue")).toHaveCount(0);
+  await withTab("qa-hub-signed-in", profile.hubOrigin, async (tab, response) => {
+    expect(response?.ok(), "the Hub answered its page").toBe(true);
+    // A positive signed-in state: the Hub's canvas sheet only renders for a signed-in account. The
+    // sign-in shell is found by its test id, so the check holds in every locale.
+    await expect(tab.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(
+      tab.getByTestId(/^(connect-shell|admin-sign-in-shell)$/),
+      "no sign-in shell"
+    ).toHaveCount(0);
   });
 });

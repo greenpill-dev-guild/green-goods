@@ -11,6 +11,11 @@ import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { loadQaProfile } from "../fixtures/qa-cdp";
 
+// Route the App's service worker requests through the read-only guard too: without this, Chromium's
+// context routing misses requests the worker handles itself, such as its background-sync writes.
+// The workers inherit the setting from this process.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+
 const profile = loadQaProfile();
 const out = join(profile.evidenceDir, "installed-pwa");
 

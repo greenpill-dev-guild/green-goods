@@ -45,6 +45,7 @@ const observed: Observed = {
 };
 
 const now = new Date("2026-11-28T09:00:00Z");
+const HASH = `0x${"ab".repeat(32)}`;
 
 function refusal(fn: () => unknown): string {
   try {
@@ -111,6 +112,15 @@ describe("production QA preflight", () => {
     ).toBe("wrong-signer");
   });
 
+  it("refuses a broadcast without a fee estimate", () => {
+    const { feeWei: _omitted, ...withoutFee } = observed;
+    expect(refusal(() => preflight(approval, withoutFee, now))).toBe("no-fee-estimate");
+    expect(refusal(() => preflight(approval, { ...observed, feeWei: "about 3 gwei" }, now))).toBe(
+      "no-fee-estimate"
+    );
+    expect(preflight(approval, { ...observed, feeWei: "0" }, now).caseId).toBe("PWA-077");
+  });
+
   it("refuses a fee above the approved maximum", () => {
     expect(
       refusal(() => preflight(approval, { ...observed, feeWei: "200000000000001" }, now))
@@ -126,7 +136,7 @@ describe("broadcast claims", () => {
     dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
     const approved = preflight(approval, observed, now);
     const claim = claimBroadcast(dir, approval, approved, "j-1");
-    expect(claim).toMatch(/broadcast-1\.json$/);
+    expect(claim).toMatch(/claim-1\.json$/);
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
   });
 
@@ -134,7 +144,60 @@ describe("broadcast claims", () => {
     dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
     const approved = preflight(approval, observed, now);
     const claim = claimBroadcast(dir, approval, approved, "j-1");
-    writeFileSync(claim, JSON.stringify({ jobId: "j-1", reconciled: { hash: "0xabc" } }));
+    writeFileSync(
+      claim,
+      JSON.stringify({ jobId: "j-1", approvalId: approval.id, reconciled: { hash: HASH } })
+    );
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("over-limit");
+  });
+
+  it("lets an attempt that sent nothing be retried within the allowance", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const approved = preflight(approval, observed, now);
+    const first = claimBroadcast(dir, approval, approved, "j-1");
+    writeFileSync(
+      first,
+      JSON.stringify({ jobId: "j-1", approvalId: approval.id, reconciled: { nothingSent: true } })
+    );
+    const retry = claimBroadcast(dir, approval, approved, "j-2");
+    expect(retry).toMatch(/claim-2\.json$/);
+    writeFileSync(
+      retry,
+      JSON.stringify({ jobId: "j-2", approvalId: approval.id, reconciled: { hash: HASH } })
+    );
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "j-3"))).toBe("over-limit");
+  });
+
+  it("keeps an unreconciled attempt blocking under a renewed approval", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    claimBroadcast(dir, approval, preflight(approval, observed, now), "j-1");
+    const renewed: Approval = { ...approval, id: "approval-test-2" };
+    expect(
+      refusal(() => claimBroadcast(dir, renewed, preflight(renewed, observed, now), "j-2"))
+    ).toBe("duplicate");
+  });
+
+  it("counts only this approval's broadcasts against its allowance", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const first = claimBroadcast(dir, approval, preflight(approval, observed, now), "j-1");
+    writeFileSync(
+      first,
+      JSON.stringify({ jobId: "j-1", approvalId: approval.id, reconciled: { hash: HASH } })
+    );
+    const renewed: Approval = { ...approval, id: "approval-test-2" };
+    expect(claimBroadcast(dir, renewed, preflight(renewed, observed, now), "j-2")).toMatch(
+      /claim-2\.json$/
+    );
+  });
+
+  it("treats a reconciliation it cannot read as unreconciled", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const approved = preflight(approval, observed, now);
+    const claim = claimBroadcast(dir, approval, approved, "j-1");
+    writeFileSync(
+      claim,
+      JSON.stringify({ jobId: "j-1", approvalId: approval.id, reconciled: true })
+    );
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
   });
 });
