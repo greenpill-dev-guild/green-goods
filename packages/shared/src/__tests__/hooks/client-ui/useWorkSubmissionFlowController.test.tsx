@@ -52,6 +52,10 @@ const mocks = vi.hoisted(() => ({
   joinGarden: vi.fn(),
   joinState: { isJoining: false, joiningGardenId: null as string | null },
   askAgain: vi.fn(),
+  resumeWork: null as unknown,
+  formFeedback: "",
+  images: [] as File[],
+  minRequired: 0,
   activeDraftId: null as string | null,
   activeTab: "Intro" as "Intro" | "Media" | "Details" | "Review",
   gardens: [] as Array<{ id: string; name: string; domainMask?: number }>,
@@ -188,15 +192,18 @@ vi.mock("../../../modules/work/media-processing", async (importOriginal) => ({
 }));
 
 vi.mock("../../../hooks/work/useDraftResume", () => ({
-  useDraftResume: () => ({
-    showDraftSheet: false,
-    isResumingFromUrl: mocks.isResumingFromUrl,
-    setShowDraftSheet: vi.fn(),
-    handleContinueDraft: vi.fn(),
-    handleStartFresh: vi.fn(),
-    askAgainNextVisit: mocks.askAgain,
-    clearActiveDraft: vi.fn(),
-  }),
+  useDraftResume: ({ work }: { work: unknown }) => {
+    mocks.resumeWork = work;
+    return {
+      showDraftSheet: false,
+      isResumingFromUrl: mocks.isResumingFromUrl,
+      setShowDraftSheet: vi.fn(),
+      handleContinueDraft: vi.fn(),
+      handleStartFresh: vi.fn(),
+      askAgainNextVisit: mocks.askAgain,
+      clearActiveDraft: vi.fn(),
+    };
+  },
 }));
 
 vi.mock("../../../hooks/garden/useJoinGarden", () => ({
@@ -249,13 +256,13 @@ vi.mock("../../../stores/useWorkFlowStore", () => ({
 vi.mock("../../../providers/Work", () => ({
   useWorkFormContext: () => ({
     state: { isValid: true, isSubmitting: false },
-    images: [],
+    images: mocks.images,
     setImages: mocks.setImages,
     register: vi.fn(),
     control: {},
     setValue: mocks.setValue,
     uploadWork: mocks.uploadWork,
-    feedback: "",
+    feedback: mocks.formFeedback,
     timeSpentMinutes: undefined,
     values: {},
     reset: vi.fn(),
@@ -288,6 +295,7 @@ vi.mock("../../../hooks/client-ui/work/useWorkMediaLifecycle", () => ({
   useWorkMediaLifecycle: () => ({
     brokenMediaIds: new Set(),
     cameraClickRef: { current: null },
+    documentClickRef: { current: null },
     markMediaPreviewFailed: vi.fn(),
     mediaClickRef: { current: null },
     removeBrokenMedia: vi.fn(),
@@ -301,7 +309,7 @@ vi.mock("../../../hooks/client-ui/work/useWorkSubmissionPresentationModel", () =
     detailInputs: [],
     detailsConfig: {},
     mediaConfig: { required: false },
-    minRequired: 0,
+    minRequired: mocks.minRequired,
     reviewConfig: {},
     reviewData: {},
   }),
@@ -312,7 +320,10 @@ import {
   TakeUpNotSent,
   TakeUpAgreementRequired,
 } from "../../../modules/commitment-pooling/take-up";
-import { writeWorkLinkIntent } from "../../../modules/commitment-pooling/work-link-intent";
+import {
+  type WorkLinkChoice,
+  writeWorkLinkIntent,
+} from "../../../modules/commitment-pooling/work-link-intent";
 import { useSubmissionFlowController } from "../../../hooks/client-ui/submission/useSubmissionFlowController";
 import { useWorkSubmissionFlowController } from "../../../hooks/client-ui/work/useWorkSubmissionFlowController";
 import { useUIStore } from "../../../stores/useUIStore";
@@ -442,6 +453,9 @@ describe("useWorkSubmissionFlowController", () => {
     mocks.autoSaveEnabled = true;
     mocks.isResumingFromUrl = false;
     mocks.linkCleared = false;
+    mocks.formFeedback = "";
+    mocks.images = [];
+    mocks.minRequired = 0;
     mocks.activeDraftId = null;
     mocks.activeTab = "Intro";
     mocks.gardens = [];
@@ -455,6 +469,17 @@ describe("useWorkSubmissionFlowController", () => {
     mocks.toastError.mockReset();
     navigateShareRoute = null;
     exitPath = "";
+  });
+
+  it("hands the draft's entry what the form still holds, which outlives a visit", () => {
+    mocks.formFeedback = "Turned the east beds";
+    enterFlow();
+    expect(mocks.resumeWork).toMatchObject({
+      feedback: "Turned the east beds",
+      images: [],
+      audioNotes: [],
+      details: {},
+    });
   });
 
   it("waits for draft reconciliation before applying or saving an incoming promise", () => {
@@ -518,6 +543,33 @@ describe("useWorkSubmissionFlowController", () => {
     mocks.gardenAddress = "garden-2";
     view.rerender();
     expect(view.result.current.submissionGardenSettled).toBe(false);
+    expect(view.result.current.canProceed).toBe(false);
+  });
+
+  it("advances Media for a photo and video, while documents and audio cannot meet the minimum", () => {
+    mocks.activeTab = "Media";
+    mocks.minRequired = 2;
+    mocks.images = [
+      new File(["photo"], "before.jpg", { type: "image/jpeg" }),
+      new File(["clip"], "after.mp4", { type: "video/mp4" }),
+    ];
+    const view = renderHook(
+      () =>
+        useWorkSubmissionFlowController({
+          homeRoute: "/home",
+          profileRoute: "/home/profile",
+          trackMediaJourneyEvent: vi.fn(),
+        }),
+      { wrapper: Wrapper }
+    );
+    expect(view.result.current.canProceed).toBe(true);
+
+    mocks.images = [
+      mocks.images[0],
+      new File(["document"], "notes.pdf", { type: "application/pdf" }),
+      new File(["note"], "note.webm", { type: "audio/webm" }),
+    ];
+    view.rerender();
     expect(view.result.current.canProceed).toBe(false);
   });
 
@@ -1635,7 +1687,9 @@ describe("useWorkSubmissionFlowController", () => {
       listed: false,
       named: "Creekside",
     },
-    { flow: "work in the active garden", garden: ACTIVE_GARDEN, named: null },
+    // PRD-1492: a new steward met the garden their work was for only on Review, because the
+    // line under the steps named a garden only when it was not the active one.
+    { flow: "work in the active garden", garden: ACTIVE_GARDEN, named: "Riverside" },
     {
       flow: "a draft while the active garden is still unknown",
       garden: DRAFT_GARDEN,
@@ -1792,7 +1846,7 @@ describe("useWorkSubmissionFlowController", () => {
     actionUID: 9,
     approvedCount: 0,
     requiredCount: 4,
-  };
+  } satisfies WorkLinkChoice;
 
   it("moves on once an action or a promise's action is chosen and saved, and opens evidence for its promise", async () => {
     solarGarden();
@@ -1973,7 +2027,7 @@ describe("useWorkSubmissionFlowController", () => {
       actionUID: 9,
       requiredCount: 2,
       takesUp: true as const,
-    };
+    } satisfies WorkLinkChoice;
     const ask = { ...promiseOwed([choice], false), commitmentId: 31n, state: "REQUESTED" };
     mocks.takeUpAsks = [ask];
     mocks.takeUpChoices = [choice];

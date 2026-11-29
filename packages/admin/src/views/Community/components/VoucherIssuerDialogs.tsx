@@ -1,3 +1,4 @@
+import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
 import {
   type ServiceIssuerDraft,
   serviceIssuerApprovalProvenance,
@@ -8,7 +9,6 @@ import {
   useIssuerSafeThreshold,
 } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
-import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { Address } from "@green-goods/shared/types/domain";
 import { RiCheckLine } from "@remixicon/react";
@@ -49,10 +49,10 @@ function OwnerSafeRule({ chainId, safe }: { chainId: number; safe: Address }) {
     <p className="type-meta text-text-soft" data-component="OwnerSafeRule" data-chain={chainId}>
       {rule?.status === "observed" && rule.threshold !== null && rule.owners !== null
         ? intl.formatMessage(
-            { id: "cockpit.community.voucherIssuers.safe.needs" },
+            { id: "hub.community.voucherIssuers.safe.needs" },
             { threshold: rule.threshold, owners: rule.owners }
           )
-        : intl.formatMessage({ id: "cockpit.community.voucherIssuers.safe.unread" })}
+        : intl.formatMessage({ id: "hub.community.voucherIssuers.safe.unread" })}
     </p>
   );
 }
@@ -72,11 +72,11 @@ export function VoucherIssuerDialog({
 }: Props) {
   const intl = useIntl();
   const t = (key: string, values?: Record<string, string | number>) =>
-    intl.formatMessage({ id: `cockpit.community.voucherIssuers.${key}` }, values);
+    intl.formatMessage({ id: `hub.community.voucherIssuers.${key}` }, values);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [reason, setReason] = useState("");
-  const { route, asset, record } = row;
+  const { route, asset, record, pool, policy } = row;
   const draft = record?.draft;
   const name = draft?.memberName ?? asset?.name ?? "";
   const date = (seconds: bigint) =>
@@ -84,12 +84,12 @@ export function VoucherIssuerDialog({
   const units = (value: bigint | null, decimals: number, symbol: string) =>
     value === null ? t("unconfirmed") : `${formatUnits(value, decimals)} ${symbol}`;
   let drafts: GovernanceDraft[] | null = null;
-  if (route && asset && (kind === "drafts" || kind === "delist")) {
+  if (route && asset && pool && (kind === "drafts" || kind === "delist")) {
     try {
       drafts =
         kind === "delist"
-          ? [serviceIssuerDelistingDraft(route, asset.id)]
-          : serviceIssuerGovernanceDrafts(route, asset.id);
+          ? [serviceIssuerDelistingDraft(route, asset.id, pool.id)]
+          : serviceIssuerGovernanceDrafts(route, asset.id, pool.id);
     } catch {
       /* Incomplete reviewed metadata must remain unavailable. */
     }
@@ -108,7 +108,13 @@ export function VoucherIssuerDialog({
     setCopied(false);
     setCopyFailed(false);
     try {
-      await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
+      await navigator.clipboard.writeText(
+        JSON.stringify(
+          value,
+          (_key, item) => (typeof item === "bigint" ? item.toString() : item),
+          2
+        )
+      );
       setCopied(true);
     } catch {
       setCopyFailed(true);
@@ -141,21 +147,23 @@ export function VoucherIssuerDialog({
       ))}
     </FactList>
   );
-  const action = (label: string, onClick: () => void, disabled = false, danger = false) => (
-    <Button
-      type="button"
-      size="sm"
-      tone={danger ? "danger" : undefined}
-      disabled={!canPrepare || rehearsal || disabled}
-      onClick={onClick}
-    >
-      {label}
-    </Button>
-  );
+  const action = (
+    label: string,
+    onClick: () => void,
+    disabled = false,
+    danger = false
+  ): SheetActionsProps => ({
+    primary: {
+      label,
+      onClick,
+      disabled: !canPrepare || rehearsal || disabled,
+      tone: danger ? "danger" : "default",
+    },
+  });
   let title = t("reviewTitle");
   let description: ReactNode = undefined;
   let body: ReactNode = null;
-  let actions: ReactNode = null;
+  let actions: SheetActionsProps | undefined;
   if (kind === "prepare" || kind === "awaiting") {
     const terms = draft!.terms;
     const decimals = terms.token.decimals;
@@ -246,6 +254,9 @@ export function VoucherIssuerDialog({
           draftId: approval.draftId,
           terms: { digest: approval.termsDigest },
           approval: provenance,
+          draft: record!.draft,
+          signedApproval: approval,
+          ...(record && "context" in record ? { context: record.context } : {}),
         })
     );
   } else if (kind === "drafts" || kind === "delist") {
@@ -321,7 +332,8 @@ export function VoucherIssuerDialog({
           ...(kind === "delist"
             ? {
                 reason: reason.trim(),
-                delisting: serviceIssuerDelistingRecord(route!, asset!.id, reason),
+                poolId: pool!.id,
+                delisting: serviceIssuerDelistingRecord(route!, asset!.id, reason, pool!.id),
               }
             : {}),
           calls: safeCalls(),
@@ -344,8 +356,8 @@ export function VoucherIssuerDialog({
           [t("capacity"), t(asset.service.capacity !== null ? "confirmed" : "unconfirmed")],
           [t("supply"), units(asset.initialSupply, asset.decimals, asset.symbol)],
           [t("allowance"), units(asset.adapterAllowance, asset.decimals, asset.symbol)],
-          [t("cap"), units(asset.poolHoldingCap, asset.decimals, asset.symbol)],
-          [t("price"), asset.priceIndex?.toString() ?? t("unconfirmed")],
+          [t("cap"), units(policy?.poolHoldingCap ?? null, asset.decimals, asset.symbol)],
+          [t("price"), policy?.priceIndex?.toString() ?? t("unconfirmed")],
           [t("control"), asset.upgradeControl?.admin ?? t("unconfirmed")],
         ])}
         <p className="type-meta text-text-soft">{t("capacityHelp")}</p>
@@ -357,7 +369,7 @@ export function VoucherIssuerDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
-      target={asset?.name ?? draft?.terms.token.name}
+      target={pool ? `${asset?.name} · ${pool.name}` : draft?.terms.token.name}
       description={description}
       size="lg"
       tone="community"

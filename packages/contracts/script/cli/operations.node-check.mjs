@@ -30,6 +30,23 @@ test('standalone reporting policy separates offline, RPC, keystore broadcast and
   assert.deepEqual(resolve('verify reporting-kernel --network arbitrum --mode simulate').args, ['script/reporting-kernel-compatibility.ts', '--network', 'arbitrum', '--simulate']);
   assert.throws(() => resolve('verify reporting-kernel --network arbitrum --mode broadcast'), /Unsupported mode/);
 });
+test('standalone reward payer gets the policy safeguards and its own handler', () => {
+  assert.deepEqual(resolve('deploy reward-payer --network arbitrum --mode preflight').args, ['script/deploy/reward-payer.ts', 'deploy', '--network', 'arbitrum', '--preflight']);
+  assert.deepEqual(resolve(`deploy reward-payer --network localhost --mode plan --sender ${OPERATOR} --expected-nonce 3`).args, ['script/deploy/reward-payer.ts', 'deploy', '--network', 'localhost', '--plan-only', '--sender', OPERATOR, '--expected-nonce', '3']);
+  assert.throws(() => resolve('deploy reward-payer --network arbitrum --mode broadcast'), /Reward payer broadcast requires --expected-nonce/);
+  assert.throws(() => resolve('deploy reward-payer --network arbitrum --mode plan --expected-nonce 0'), /Reward payer planning requires --sender/);
+  assert.throws(() => resolve(`deploy reward-payer --network arbitrum --mode simulate --sender ${OPERATOR}`), /reward payer operation/);
+  assert.throws(() => resolve('deploy reward-payer --network celo --mode preflight'), /Unsupported network/);
+  assert.throws(() => resolve('deploy reward-payer --network arbitrum --mode broadcast --expected-nonce 0 --private-key secret'), /Unknown/);
+  const broadcast = resolve('deploy reward-payer --network arbitrum --mode broadcast --expected-nonce 0');
+  assert.equal(broadcast.env.FOUNDRY_KEYSTORE_ACCOUNT, 'green-goods-deployer');
+  assert.equal(broadcast.env.PINATA_JWT, '');
+  assert.ok(broadcast.capabilities.includes('configured RPC'));
+  assert.ok(!resolve('deploy reward-payer --network arbitrum --mode preflight').capabilities.includes('configured RPC'));
+  assert.deepEqual(resolve('verify reward-payer --network arbitrum --receipt 0x' + 'a'.repeat(64)).args, ['script/deploy/reward-payer.ts', 'verify', '--network', 'arbitrum', '--receipt', `0x${'a'.repeat(64)}`]);
+  assert.throws(() => resolve('verify reward-payer --network localhost --publish-source'), /explorer/);
+  assert.throws(() => resolve('verify reward-payer --network arbitrum --mode simulate'), /Unknown/);
+});
 test('help and explain run in a fresh process without handler imports or env loading', () => {
   for (const args of [['help'], ['deploy', 'core', '--network', 'arbitrum', '--mode', 'preflight', '--explain', '--json']]) {
     const result = spawnSync(process.execPath, ['script/cli.mjs', ...args], { cwd: PACKAGE_ROOT, env: { PATH: process.env.PATH }, encoding: 'utf8' });
@@ -93,6 +110,15 @@ test('CookieJarModule upgrade is storage-gated and rehearsed against live Arbitr
   assert.ok(jars.args.includes(OPERATOR));
   assert.deepEqual(resolve('upgrade cookie-jar-module --network arbitrum --mode simulate').checks, []);
   assert.deepEqual(resolve('upgrade cookie-jar-module --network sepolia --mode broadcast').checks.map((check) => check.args), [['script/check-storage-layout.sh', '--contract', 'CookieJarModule']]);
+});
+test('YieldResolver upgrade is storage-gated and rehearsed against live Arbitrum before broadcast', () => {
+  for (const target of ['yield-resolver', 'signal-pool-yield-wiring', 'all']) {
+    const upgrade = resolve(`upgrade ${target} --network arbitrum --mode broadcast`);
+    assert.deepEqual(upgrade.checks.map((check) => [check.command, ...check.args]), [['bash', 'script/check-storage-layout.sh', '--contract', 'YieldResolver'], ['bun', 'script/utils/fork-shards.mjs', 'run', 'yield-resolver-upgrade-arbitrum']], target);
+  }
+  assert.ok(resolve('upgrade yield-resolver --network arbitrum --mode broadcast').args.includes(OPERATOR));
+  assert.deepEqual(resolve('upgrade yield-resolver --network arbitrum --mode simulate').checks, []);
+  assert.deepEqual(resolve('upgrade yield-resolver --network sepolia --mode broadcast').checks.map((check) => check.args), [['script/check-storage-layout.sh', '--contract', 'YieldResolver']]);
 });
 test('operator boundary resolution is fixed and cannot recurse or override network', () => {
   const roles = resolveOperatorBoundary('garden-roles', ['--plan', 'reviewed.json', '--step', '1', '--broadcast', 'true']);
@@ -338,6 +364,17 @@ test('live pilot packaging requires four component plans and has no compound sim
   for (const suffix of ['--mode plan', '--mode plan --clc-plan clc.json', '--mode preflight --clc-plan clc.json', '--mode preflight --output unwanted.json', '--mode simulate', '--mode broadcast', '--mode preflight --private-key secret', '--mode preflight --network gnosis']) {
     assert.throws(() => resolve(`release pilot ${suffix}`));
   }
+});
+
+test('garden downstream extension binds plan and manifest and separates receipt verification from signing', () => {
+  const inputs = '--manifest config/clc-garden-exchanges.json --plan .generated/clc-release/garden.plan.json';
+  const verified = resolve(`release downstream --mode verify ${inputs}`);
+  assert.ok(verified.args.includes('--verify'));
+  assert.ok(verified.args.includes('--manifest'));
+  assert.ok(!verified.capabilities.includes('authorized signer'));
+  assert.ok(resolve(`release downstream --mode broadcast ${inputs}`).args.includes('--broadcast'));
+  for (const suffix of ['--mode verify', '--mode simulate --manifest config/garden.json', '--mode broadcast --plan plan.json', '--mode simulate --receipts receipts.json'])
+    assert.throws(() => resolve(`release downstream ${suffix}`));
 });
 
 test('CLC and pilot handlers reject unsafe paths and modes before compilation', () => {

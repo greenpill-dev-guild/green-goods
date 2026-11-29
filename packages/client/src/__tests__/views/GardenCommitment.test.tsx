@@ -27,7 +27,8 @@ import type {
 } from "@green-goods/shared/hooks/client-ui/commitment/controller.types";
 import type { Action, Work } from "@green-goods/shared/types/domain";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { fireEvent } from "@testing-library/react";
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, waitFor, within } from "../test-utils";
 
@@ -133,6 +134,9 @@ vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
 }));
 
 const { GardenCommitment } = await import("../../views/Home/Garden/Commitment");
+const { isCommitmentCreator, selectCommitmentActKind, selectCommitmentSeat } = await import(
+  "@green-goods/shared/commitment-pooling"
+);
 const { serviceAccessStorySnapshot } = await import(
   "../../views/Home/Garden/Commitment/serviceAccessStoryFixtures"
 );
@@ -309,9 +313,12 @@ function controller(
   });
 }
 
-function render(commitmentId = "9") {
+function render(commitmentId = "9", state?: unknown) {
   return renderWithProviders(
     <MemoryRouter initialEntries={[`/home/${GARDEN}/commitments/${commitmentId}`]}>
+      {state ? (
+        <Navigate to={`/home/${GARDEN}/commitments/${commitmentId}`} state={state} replace />
+      ) : null}
       <Routes>
         <Route path="/home/:id/commitments/new" element={<ComposerRoute />} />
         <Route path="/home/:id/commitments/:commitmentId" element={<GardenCommitment />} />
@@ -408,10 +415,10 @@ describe("GardenCommitment", () => {
     mockUseServiceAccess.mockReturnValue({ data: state, refetch: vi.fn() });
     render();
     if (kind === "unknown") {
-      expect(screen.getByRole("button", { name: "Ask to take this up" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ask to Take Up" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Service Access" })).not.toBeInTheDocument();
     } else {
-      expect(screen.queryByRole("button", { name: "Ask to take this up" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ask to Take Up" })).not.toBeInTheDocument();
       expect(screen.getByText("Earned voucher consent")).toBeInTheDocument();
     }
   });
@@ -444,7 +451,7 @@ describe("GardenCommitment", () => {
       within(section).getByText("1 Tech and Sun voucher, still in your account")
     ).toBeVisible();
     expect(screen.getByRole("region", { name: "Where this stands" })).toHaveTextContent(
-      "Tech and Sun approved. Deposit your voucher into the escrow for this booking."
+      "Tech and Sun approved. Deposit your voucher to hold your place."
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancel Booking" }));
     expect(mockServiceMutation).toHaveBeenCalledWith(
@@ -554,7 +561,7 @@ describe("GardenCommitment", () => {
     });
     render();
     expect(screen.getByRole("region", { name: "Service Access" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ask to take this up" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to Take Up" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
     expect(mockActs.acceptClaim).not.toHaveBeenCalled();
@@ -571,6 +578,96 @@ describe("GardenCommitment", () => {
     });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("3 hours");
     expect(screen.getByRole("button", { name: "Add Proof" })).toBeInTheDocument();
+  });
+
+  describe("a creator's proof (DL-151)", () => {
+    const PROOF_MOVES_IT = "No proof added yet. Proof is what moves this forward.";
+    /** The page as the controller reads this record, through the real seat and act rules. */
+    const open = (overrides: Partial<CommitmentReadModel>, takeUpOpen = false) => {
+      const record = commitment({ commitmentType: "SUPPORT_SERVICE", ...overrides });
+      const seat = selectCommitmentSeat({ commitment: record, contributors: [], viewer: VIEWER });
+      const actKind = selectCommitmentActKind({
+        commitment: record,
+        seat,
+        isCreator: isCommitmentCreator({ commitment: record, viewer: VIEWER }),
+      });
+      mockUseController.mockReturnValue(
+        controller({
+          detail: detail({ commitment: record }),
+          seat,
+          actKind,
+          linkable: false,
+          takeUpOpen,
+        })
+      );
+      render();
+    };
+    const untakenOffer = {
+      direction: "OFFER",
+      creator: VIEWER,
+      leadProvider: null,
+      counterparty: null,
+      onchainState: "OFFERED",
+      derivedState: "OFFERED",
+    } as const;
+    const progress = () => screen.getByRole("region", { name: "Progress and proof" });
+
+    it("leads with Add Proof when the creator is the provider and proof can land", () => {
+      open({ direction: "OFFER", creator: VIEWER, leadProvider: VIEWER, counterparty: OTHER });
+
+      expect(screen.getByRole("button", { name: "Add Proof" })).toHaveAttribute(
+        "data-component",
+        "CommitmentActionBar"
+      );
+      expect(progress()).toHaveTextContent(PROOF_MOVES_IT);
+    });
+
+    it("offers a creator who is not the provider no proof, and no line that asks for any", () => {
+      open({ direction: "REQUEST", creator: VIEWER, leadProvider: OTHER, counterparty: OTHER });
+
+      expect(screen.queryByRole("button", { name: "Add Proof" })).not.toBeInTheDocument();
+      expect(progress()).toHaveTextContent("No proof added yet.");
+      expect(progress()).not.toHaveTextContent("Proof is what moves this forward");
+    });
+
+    it("promises no proof on an offer past due, which nobody can take up any more", () => {
+      open(untakenOffer, false);
+
+      expect(screen.getByRole("button", { name: "Withdraw This" })).toBeInTheDocument();
+      expect(progress()).toHaveTextContent("No proof added yet.");
+      expect(progress()).not.toHaveTextContent("once someone takes this up");
+    });
+
+    it("keeps Withdraw before anyone takes it up, when the chain takes no proof", () => {
+      open(untakenOffer, true);
+
+      expect(screen.getByRole("button", { name: "Withdraw This" })).toHaveAttribute(
+        "data-component",
+        "CommitmentActionBar"
+      );
+      expect(screen.queryByRole("button", { name: "Add Proof" })).not.toBeInTheDocument();
+      expect(progress()).toHaveTextContent(
+        "No proof added yet. You can add it once someone takes this up."
+      );
+      expect(progress()).not.toHaveTextContent("Proof is what moves this forward");
+    });
+
+    it("says it beside required work too, where Add Proof sits second", () => {
+      mockUseController.mockReturnValue(
+        controller({ detail: detail({ commitment: { commitmentType: "DOMAIN_IMPACT" } }) })
+      );
+      render();
+
+      expect(screen.getByRole("button", { name: "Link Work" })).toHaveAttribute(
+        "data-component",
+        "CommitmentActionBar"
+      );
+      expect(screen.getByRole("button", { name: "Add Proof" })).toHaveAttribute(
+        "data-component",
+        "CommitmentActionBarSecondary"
+      );
+      expect(progress()).toHaveTextContent(PROOF_MOVES_IT);
+    });
   });
 
   it("names the reward among what was promised, so it stays in sight after taking one up", () => {
@@ -653,6 +750,40 @@ describe("GardenCommitment", () => {
     expect(screen.getByText("Promise not found")).toBeInTheDocument();
   });
 
+  it("shows the notification's saved promise offline without offering acts", () => {
+    mockUseController.mockReturnValue(
+      controller({ isOnline: false, status: "loading", detail: null })
+    );
+    render("9", { commitmentGarden: GARDEN, commitment: commitment() });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("3 hours");
+    expect(
+      screen.getByText(
+        "You are offline. Showing saved promise details; reconnect to see the full record and act."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Add Proof|Take Up|Confirm|Withdraw/i })
+    ).not.toBeInTheDocument();
+    for (const act of Object.values(mockActs)) expect(act).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { isOnline: true, garden: GARDEN, chainId: 42161, commitmentId: 9n },
+    { isOnline: false, garden: OTHER, chainId: 42161, commitmentId: 9n },
+    { isOnline: false, garden: GARDEN, chainId: 1, commitmentId: 9n },
+    { isOnline: false, garden: GARDEN, chainId: 42161, commitmentId: 8n },
+  ])("ignores a saved promise outside the offline route scope: $isOnline/$garden/$chainId/$commitmentId", ({
+    isOnline,
+    garden,
+    chainId,
+    commitmentId,
+  }) => {
+    mockUseController.mockReturnValue(controller({ isOnline, status: "loading", detail: null }));
+    render("9", { commitmentGarden: garden, commitment: commitment({ chainId, commitmentId }) });
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
   it("renders unavailable and retryable error states from the controller", async () => {
     mockUseController.mockReturnValue(controller({ status: "unavailable", detail: null }));
     const view = render();
@@ -691,7 +822,7 @@ describe("GardenCommitment", () => {
     );
     render();
 
-    await userEvent.click(screen.getByRole("button", { name: "Ask Again" }));
+    await userEvent.click(screen.getByRole("button", { name: "Request It Again" }));
 
     expect(screen.getByTestId("composer-route")).toHaveTextContent(
       `/home/${PROTOCOL_GARDEN}/commitments/new?direction=request&from=9`
@@ -758,7 +889,7 @@ describe("GardenCommitment", () => {
     render();
 
     expect(screen.getByText("Waiting for a steward")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ask to take this up" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to Take Up" })).not.toBeInTheDocument();
   });
 
   it("opens provider context and delegates the chosen claim", async () => {
@@ -783,6 +914,50 @@ describe("GardenCommitment", () => {
     await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
     await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
     expect(mockActs.claim).toHaveBeenCalledWith({ kind: "personal", garden: GARDEN });
+  });
+
+  it.each([
+    true,
+    false,
+  ])("reviews personal take-up before queuing (sendsFromTap=%s)", async (sendsFromTap) => {
+    mockUseController.mockReturnValue(
+      controller({
+        detail: detail({
+          commitment: {
+            derivedState: "OFFERED",
+            onchainState: "OFFERED",
+            creator: OTHER,
+            leadProvider: null,
+            counterparty: null,
+          },
+        }),
+        seat: "bystander",
+        actKind: "takeUp",
+        claimNeedsContext: false,
+        queue: { ...controller().queue, sendsFromTap },
+      })
+    );
+    render();
+    const opener = screen.getByRole("button", { name: "Take This Up" });
+    // A Safari pointer click does not focus the button for a state-driven dialog.
+    fireEvent.click(opener);
+    const review = await screen.findByRole("dialog", { name: "Review This Promise" });
+    expect(mockActs.claimPersonal).not.toHaveBeenCalled();
+    await userEvent.click(within(review).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument();
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(mockActs.claimPersonal).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Review This Promise" })).getByRole(
+        "button",
+        { name: "Confirm" }
+      )
+    );
+    await waitFor(() => expect(mockActs.claimPersonal).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument()
+    );
   });
 
   it("renders pending steward decisions and delegates accept and decline", async () => {
@@ -904,6 +1079,29 @@ describe("GardenCommitment", () => {
     expect(mockActs.notYet).toHaveBeenCalledWith("The far bed");
     expect(screen.getByText(/Could not reach the stewards/i)).toBeInTheDocument();
     expect(screen.getByLabelText("What still needs doing?")).toHaveValue("The far bed");
+  });
+
+  it("closes a Not yet note that may still land rather than offering it again", async () => {
+    // Its receipt outlasted the limit (PRD-1551): sent, so a second try could land twice.
+    mockActs.notYet.mockRejectedValue(
+      Object.assign(new Error("still confirming"), { name: "ReceiptWaitLimitError" })
+    );
+    mockUseController.mockReturnValue(
+      controller({
+        detail: detail({ commitment: { derivedState: "READY_FOR_CONFIRMATION" } }),
+        actKind: "confirm",
+      })
+    );
+    render();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm It Was Kept" }));
+    await userEvent.click(screen.getByRole("button", { name: "Not Yet" }));
+    await userEvent.type(screen.getByLabelText("What still needs doing?"), "The far bed");
+    await userEvent.click(screen.getByRole("button", { name: "Send to the Stewards" }));
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText("What still needs doing?")).not.toBeInTheDocument()
+    );
+    expect(screen.queryByText(/Could not reach the stewards/i)).not.toBeInTheDocument();
   });
 
   it("confirms withdrawal locally and preserves a reason after pin failure", async () => {
@@ -1050,6 +1248,42 @@ describe("GardenCommitment", () => {
     expect(mockActs.linkWork).toHaveBeenCalledWith(WORK, 1, expect.any(String));
   });
 
+  it("does not reopen selected work from a raw promise attribution fallback", () => {
+    const raw = detail({
+      requirements: [requirement(0, 44n, 2, 1)],
+      workAttributions: [attribution()],
+    });
+    mockUseController.mockReturnValue(
+      controller({
+        detail: raw,
+        works: [],
+        workVisibility: { isReady: true, isLoading: false, isVisible: () => false },
+      })
+    );
+    render();
+    expect(
+      screen.queryByRole("button", { name: "Open Prune the north beds" })
+    ).not.toBeInTheDocument();
+    expect(raw.workAttributions).toHaveLength(1);
+  });
+
+  it("reports unknown linked-work visibility without claiming the promise has no work", () => {
+    mockUseController.mockReturnValue(
+      controller({
+        detail: detail({
+          requirements: [requirement(0, 44n, 2, 1)],
+          workAttributions: [attribution()],
+        }),
+        workVisibility: { isReady: false, isLoading: false, isVisible: () => false },
+      })
+    );
+    render();
+    expect(screen.getByText("Error loading works")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Open Prune the north beds" })
+    ).not.toBeInTheDocument();
+  });
+
   it("shows linked work, opens it, and names requirement progress", async () => {
     mockUseController.mockReturnValue(
       controller({
@@ -1155,7 +1389,7 @@ describe("GardenCommitment", () => {
     });
     mockUseController.mockReturnValue(visitor);
     const view = render();
-    expect(screen.getByRole("button", { name: "Request to Join" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask to Join" })).toBeInTheDocument();
 
     mockUseController.mockReturnValue(
       controller({
@@ -1438,6 +1672,35 @@ describe("GardenCommitment", () => {
     expect(mockRetryAndSend).toHaveBeenCalledWith("claim-9");
   });
 
+  // A Safe only proposed it: the row says so in the shared words, and still never resends (PRD-1564).
+  it("says a take-up a Safe only proposed waits for the Safe's signers", () => {
+    mockUseController.mockReturnValue(
+      controller({
+        actKind: null,
+        queue: {
+          ...controller().queue,
+          hasPendingJob: true,
+          pendingAct: {
+            jobId: "claim-9",
+            kind: "claim",
+            waitingReason: "awaiting-confirmation",
+            awaiting: "safe-signers",
+            discardable: false,
+            createdAt: 1,
+          },
+        },
+      })
+    );
+    render();
+    expect(screen.getByText("Waiting for the Safe's signers")).toBeInTheDocument();
+    expect(screen.getByText(/enough of the Safe's owners sign it/)).toBeInTheDocument();
+    expect(screen.queryByText("May already be sent")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Discard unsent take-up" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check Again" })).toBeInTheDocument();
+  });
+
   it("says a proof from this phone is on its way, with no notice to send it twice", () => {
     mockUseController.mockReturnValue(
       controller({
@@ -1453,7 +1716,14 @@ describe("GardenCommitment", () => {
             createdAt: Date.now(),
           },
           proofSending: true,
-          proofOnItsWay: { photos: 2, videos: 0, voiceNotes: 1, links: 1, words: true },
+          proofOnItsWay: {
+            photos: 2,
+            videos: 0,
+            documents: 0,
+            voiceNotes: 1,
+            links: 1,
+            words: true,
+          },
         },
       })
     );
@@ -1556,6 +1826,90 @@ describe("a voucher booking on the promise page", () => {
     expect(section).not.toHaveTextContent("Green Goods voucher");
   });
 
+  const currentStep = () =>
+    screen.getByRole("list", { name: "Steps" }).querySelector('[aria-current="step"]');
+
+  it("draws a member's booking slim: its tracker up top, one pill, the facts and one act", () => {
+    show(
+      bookingStorySnapshot("hubDay", "waitingApproval"),
+      bookingStoryController("hubDay", "OFFERED")
+    );
+    expect(currentStep()).toHaveTextContent("Deposit, waiting on Tech and Sun");
+    const band = screen.getByRole("region", { name: "Where this stands" });
+    expect(within(band).getByText("Waiting for approval")).toBeInTheDocument();
+    expect(within(band).queryByText("Offered")).toBeNull();
+    for (const title of ["What was promised", "Team", "Progress and proof", "Work", "History"])
+      expect(screen.queryByRole("heading", { name: title })).toBeNull();
+    // The steps, transfers and records wait, closed, behind one disclosure.
+    const section = screen.getByRole("region", { name: "Service Access" });
+    const details = within(section).getByText("Booking details").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    expect(details).toHaveTextContent("Booking steps");
+    expect(screen.getByRole("button", { name: "Cancel Booking" })).toBeInTheDocument();
+  });
+
+  it("introduces an open offer in the card, with what booking it takes and who offers it", () => {
+    show(bookingStorySnapshot("hubDay", "open"), bookingStoryController("hubDay", "OFFERED"));
+    expect(currentStep()).toHaveTextContent("Book");
+    expect(currentStep()).not.toHaveTextContent("waiting");
+    const section = screen.getByRole("region", { name: "Service Access" });
+    expect(section).toHaveTextContent(/A reserved visit to the Tech and Sun hub/);
+    expect(within(section).getByText("Offered by")).toBeInTheDocument();
+    expect(within(section).getByText("How booking works").closest("details")).not.toBeNull();
+    // Nothing is delivered before a booking, so Progress and proof waits too.
+    expect(screen.queryByRole("heading", { name: "Progress and proof" })).toBeNull();
+  });
+
+  it("brings Progress and proof back once the delivery is reported", () => {
+    show(
+      bookingStorySnapshot("hubDay", "readyToClose"),
+      bookingStoryController("hubDay", "READY_FOR_CONFIRMATION")
+    );
+    expect(currentStep()).toHaveTextContent("Done");
+    expect(currentStep()).not.toHaveTextContent("waiting");
+    expect(screen.getByRole("heading", { name: "Progress and proof" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
+  });
+
+  it("keeps Progress and proof for a problem reported after the visit was", () => {
+    const page = bookingStoryController("hubDay", "DISPUTED");
+    page.detail!.commitment.evidenceCount = 1;
+    show(bookingStorySnapshot("hubDay", "problemReported"), page);
+    expect(screen.getByRole("heading", { name: "Progress and proof" })).toBeInTheDocument();
+    expect(currentStep()).toHaveTextContent("Done, waiting on the garden's stewards");
+    expect(screen.getByRole("region", { name: "Service Access" })).toHaveTextContent(
+      "ReportedThe full hub day"
+    );
+  });
+
+  it("holds the team and History back until the service read says whether it's a booking", () => {
+    mockUseController.mockReturnValue(bookingStoryController("hubDay", "OFFERED"));
+    mockUseServiceAccess.mockReturnValue({
+      data: undefined,
+      status: "pending",
+      fetchStatus: "fetching",
+      refetch: vi.fn(),
+    });
+    render();
+    expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
+  });
+
+  it("draws an ordinary promise's team at once while the service read is out", () => {
+    // An open offer anyone takes up is no voucher booking, so nothing waits for the read.
+    const page = bookingStoryController("hubDay", "OFFERED");
+    page.detail!.commitment.claimMode = "OPEN";
+    mockUseController.mockReturnValue(page);
+    mockUseServiceAccess.mockReturnValue({
+      data: undefined,
+      status: "pending",
+      fetchStatus: "fetching",
+      refetch: vi.fn(),
+    });
+    render();
+    expect(screen.getByRole("heading", { name: "Team" })).toBeInTheDocument();
+  });
+
   it("says Needs you when the promise waits on the reader under a booking that doesn't", () => {
     show(
       bookingStorySnapshot("hubDay", "transfersPending"),
@@ -1572,7 +1926,7 @@ describe("a voucher booking on the promise page", () => {
       bookingStorySnapshot("hubDay", "transfersPending", { legsSent: false }),
       bookingStoryController("hubDay", "READY_FOR_CONFIRMATION")
     );
-    await userEvent.click(screen.getByRole("button", { name: "Close the Booking" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send the Transfers" }));
     expect(mockServiceMutation).toHaveBeenCalledWith(
       expect.objectContaining({ action: "executeVoucherFinalLeg", leg: "release" })
     );
@@ -1636,6 +1990,108 @@ describe("a voucher booking on the promise page", () => {
     );
     expect(document.querySelector('[data-component="JoinToAct"][data-mode="door"]')).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Exchange Vouchers" })).toBeNull();
+    // The terms stay a step back, outlined: nothing on the page reads as bookable.
+    expect(screen.getByRole("button", { name: "Review Terms" })).toHaveAttribute(
+      "data-emphasis",
+      "secondary"
+    );
+  });
+
+  describe("the same offer, read by a buyer and by the person who made it", () => {
+    const OPEN_FOR_BOOKING =
+      "Booking takes 1 Tech and Sun voucher. Nothing moves until you agree to the terms.";
+    const OWN_OFFER = "Neighbors can take this up. You can withdraw it until someone does.";
+
+    function creatorPage(
+      coreState: Parameters<typeof bookingStoryController>[1] = "OFFERED",
+      actKind: GardenCommitmentController["actKind"] = "withdraw"
+    ): GardenCommitmentController {
+      const page = bookingStoryController("hubDay", coreState);
+      return { ...page, viewer: page.detail!.commitment.creator!, seat: "provider", actKind };
+    }
+
+    it("offers a buyer the booking", () => {
+      show(bookingStorySnapshot("hubDay", "open"), bookingStoryController("hubDay", "OFFERED"));
+      expect(screen.getByText(OPEN_FOR_BOOKING)).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Service Access" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Book" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Check Status" })).toBeInTheDocument();
+      expect(screen.queryByText("Takes")).not.toBeInTheDocument();
+    });
+
+    it("shows a buyer who holds too few vouchers the way to get more", () => {
+      show(bookingStorySnapshot("hubDay", "open"), bookingStoryController("hubDay", "OFFERED"), {
+        techAndSun: 0,
+        greenGoods: 0,
+      });
+      expect(screen.getByText("You hold 0 Tech and Sun vouchers.")).toBeInTheDocument();
+    });
+
+    it.each([
+      { holding: "enough vouchers", techAndSun: 9 },
+      { holding: "no vouchers", techAndSun: 0 },
+    ])("tells its creator holding $holding what it takes and leaves them their own act", ({
+      techAndSun,
+    }) => {
+      show(bookingStorySnapshot("hubDay", "open"), creatorPage(), { techAndSun, greenGoods: 0 });
+      expect(screen.getByText(OWN_OFFER)).toBeInTheDocument();
+      expect(screen.queryByText(OPEN_FOR_BOOKING)).not.toBeInTheDocument();
+      const promised = within(screen.getByRole("region", { name: "What was promised" }));
+      expect(promised.getByText("Takes")).toBeInTheDocument();
+      expect(promised.getByText("1 Tech and Sun voucher")).toBeInTheDocument();
+      expect(screen.queryByText(/^You hold/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Service Access" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Book" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check Status" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Withdraw This" })).toBeInTheDocument();
+    });
+
+    it.each([
+      { state: "ACTIVE", actKind: "addProof", sentence: /^Add proof as you go/, act: "Add Proof" },
+      {
+        state: "CANCELLED",
+        actKind: "offerAgain",
+        sentence: /^This left the pool\. The reason stays in its history/,
+        act: "Offer It Again",
+      },
+    ] as const)("keeps the promise's own sentence and act for its creator when $state", ({
+      state,
+      actKind,
+      sentence,
+      act,
+    }) => {
+      show(bookingStorySnapshot("hubDay", "open"), creatorPage(state, actKind));
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(OPEN_FOR_BOOKING)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: act })).toBeInTheDocument();
+    });
+
+    it("tells its creator when nobody can take it up, and leaves them Withdraw", () => {
+      const offer = bookingStorySnapshot("hubDay", "open");
+      show({ ...offer, pause: { ...offer.pause, sourceVoucher: true } }, creatorPage());
+      expect(
+        screen.getByText(
+          "New bookings are paused, so nobody can take this up for now. You can still withdraw it."
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(OWN_OFFER)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Withdraw This" })).toBeInTheDocument();
+    });
+
+    it("keeps a reward's section for its creator, without asking them to agree to it", () => {
+      show(
+        withReviewedReward(bookingStorySnapshot("hubDay", "open"), `0x${"c".repeat(64)}`),
+        creatorPage()
+      );
+      expect(screen.getByRole("region", { name: "Rewards" })).toBeInTheDocument();
+      expect(screen.getByText(OWN_OFFER)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Agree to the Rewards" })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ask for Help" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check Status" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Withdraw This" })).toBeInTheDocument();
+    });
   });
 
   it("asks a short pool for a smaller exchange, not the same quote again", async () => {
@@ -1751,7 +2207,7 @@ describe("a voucher booking on the promise page", () => {
     );
     await userEvent.click(decisions.getByRole("button", { name: /^Decline$/ }));
     expect(mockActs.declineClaim).toHaveBeenCalledWith(OTHER, "Try next week");
-    expect(screen.queryByRole("button", { name: /^Ask again$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ask Again$/ })).not.toBeInTheDocument();
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
     expect(mockActs.claim).not.toHaveBeenCalled();
   });
@@ -1776,7 +2232,7 @@ describe("a voucher booking on the promise page", () => {
   it("keeps earned member retries behind consent and hides decisions from non-stewards", () => {
     showEarnedClaimRequests(false);
     expect(screen.queryByRole("region", { name: "Waiting on you" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Ask again$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ask Again$/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agree and Take It Up" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Take It Up$/ })).not.toBeInTheDocument();
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
@@ -1823,7 +2279,7 @@ describe("a voucher booking on the promise page", () => {
     const claimPersonal = vi.fn();
     show(snapshot, { ...page, acts: { ...page.acts, claimPersonal } });
     expect(screen.queryByRole("button", { name: "Take It Up" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Review and Redeem" }));
+    await userEvent.click(screen.getByRole("button", { name: "Book" }));
     expect(await screen.findByRole("dialog", { name: "Review and Redeem" })).toBeInTheDocument();
     expect(claimPersonal).not.toHaveBeenCalled();
     expect(mockServiceMutation).not.toHaveBeenCalled();
@@ -1891,7 +2347,7 @@ describe("a voucher booking on the promise page", () => {
       within(sheet).getByText(
         claimMode === "OPEN"
           ? "Agreeing records these exact rewards. Then you take the promise up, and it's yours right away."
-          : /Agreeing records these exact rewards with your request\./
+          : /Agreeing records these exact rewards as you ask to take this up\./
       )
     ).toBeInTheDocument();
     // Once the agreement lands, the read no longer offers it.
@@ -1940,7 +2396,7 @@ describe("a promise whose service read hasn't answered", () => {
       refetch: vi.fn(),
     });
     render();
-    expect(screen.queryByRole("button", { name: "Ask to take this up" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to Take Up" })).toBeNull();
     expect(screen.queryByText(/couldn't check how this promise/i)).toBeNull();
   });
 
@@ -1954,7 +2410,7 @@ describe("a promise whose service read hasn't answered", () => {
       refetch,
     });
     render();
-    expect(screen.queryByRole("button", { name: "Ask to take this up" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to Take Up" })).toBeNull();
     expect(screen.getByText(/couldn't check how this promise is taken up/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(refetch).toHaveBeenCalledTimes(1);

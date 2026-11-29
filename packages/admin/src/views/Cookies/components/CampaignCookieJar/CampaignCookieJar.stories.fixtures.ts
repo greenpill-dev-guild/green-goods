@@ -41,7 +41,7 @@ const panelViewFormatMessage = ((
   descriptor: { id: string; defaultMessage?: string },
   values?: { count?: number }
 ) => {
-  if (descriptor.id === "cockpit.community.cookies.listDescription") {
+  if (descriptor.id === "hub.community.cookies.listDescription") {
     const count = typeof values?.count === "number" ? values.count : 0;
     return `${count} campaign ${count === 1 ? "jar" : "jars"} on this network.`;
   }
@@ -54,7 +54,7 @@ const payoutAssets = getCampaignCookieJarPayoutAssets(DEFAULT_CHAIN_ID);
 export const campaignCookieJarCreateFormProps: CampaignCookieJarCreateFormProps = {
   formatMessage,
   moduleConfigured: true,
-  isDeployer: true,
+  isProtocolTeam: true,
   roleLoading: false,
   createPending: false,
   gardensLoading: false,
@@ -74,6 +74,8 @@ export const campaignCookieJarCreateFormProps: CampaignCookieJarCreateFormProps 
   publicCampaignUrl: "https://greengoods.app/cookies?campaign=earth-week-rewards",
   claimAmount: "5",
   setClaimAmount: () => undefined,
+  claimSchedule: "one-time",
+  setClaimSchedule: () => undefined,
   tokenSymbol: payoutAssets[0]?.symbol ?? "USDC",
   gardens: STORYBOOK_ADMIN_GARDENS,
   selectedGardenIds: [STORYBOOK_PRIMARY_ADMIN_GARDEN.id],
@@ -99,8 +101,6 @@ export const campaignCookieJarCreateFormProps: CampaignCookieJarCreateFormProps 
   jarOwner: STORYBOOK_PRIMARY_ADMIN_GARDEN.owners[0] ?? STORYBOOK_CAMPAIGN_JAR,
   setJarOwner: () => undefined,
   normalizedJarOwner: STORYBOOK_PRIMARY_ADMIN_GARDEN.owners[0] ?? STORYBOOK_CAMPAIGN_JAR,
-  withdrawalIntervalDays: "0",
-  setWithdrawalIntervalDays: () => undefined,
   extraAddresses: "",
   setExtraAddresses: () => undefined,
   payoutLabel: `5 ${payoutAssets[0]?.symbol ?? "USDC"}`,
@@ -133,7 +133,7 @@ export const storybookCampaign: CampaignCookieJarCampaign = {
 export const campaignCookieJarPanelViewProps: CampaignCookieJarPanelViewProps = {
   formatMessage: panelViewFormatMessage,
   moduleConfigured: true,
-  isDeployer: true,
+  isProtocolTeam: true,
   roleLoading: false,
   campaigns: [storybookCampaign],
   campaignsLoading: false,
@@ -145,8 +145,10 @@ export const campaignCookieJarPanelViewProps: CampaignCookieJarPanelViewProps = 
   selectedCampaign: null,
   selectedCampaignTitle: storybookCampaign.title,
   selectedCampaignPublicUrl: "https://greengoods.app/cookies?campaign=earth-week",
-  syncAllowlist: { isPending: false },
-  updateMetadata: { isPending: false },
+  syncPending: false,
+  syncSignatureLine: null,
+  syncHold: null,
+  syncError: null,
   canSync: false,
   handleSync: () => undefined,
   syncCampaignDescription: "",

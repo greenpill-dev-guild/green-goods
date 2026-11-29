@@ -9,7 +9,11 @@ import type { ReactNode } from "react";
 import { type IntlShape, useIntl } from "react-intl";
 import { FormInfo } from "@/components/Cards/Form/FormInfo";
 
-/** The garden's actions as two-up tiles under capsule domain chips with All. */
+/**
+ * The garden's actions as two-up tiles under capsule domain chips with All. The chips hold one
+ * row that slides sideways to the screen's edges with the next chip peeking, and only sideways:
+ * the row neither scrolls on its own vertical axis nor hands a drag to the page (DL-157).
+ */
 export function StartActions({
   actions,
   domains,
@@ -19,6 +23,7 @@ export function StartActions({
   selectedDomain,
   setSelectedDomain,
   onChoose,
+  gardenLine,
   notice,
 }: {
   actions: Action[];
@@ -29,6 +34,8 @@ export function StartActions({
   selectedDomain: Domain | null;
   setSelectedDomain: (domain: Domain | null) => void;
   onChoose: (uid: number) => void;
+  /** Where the work goes, under the info card (PRD-1522). */
+  gardenLine: ReactNode;
   notice: ReactNode;
 }) {
   const intl = useIntl();
@@ -48,12 +55,13 @@ export function StartActions({
         info={intl.formatMessage({ id: "app.garden.whatTypeOfWork" })}
         Icon={RiHammerFill}
       />
+      {gardenLine}
       {notice}
       {domains.length > 1 ? (
         <div
           role="group"
           aria-label={intl.formatMessage({ id: "app.gardenIntro.domains.label" })}
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]"
+          className="-mx-4 flex touch-pan-x gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 [scrollbar-width:none] scroll-px-4 [&::-webkit-scrollbar]:hidden [&>*]:shrink-0"
         >
           <Chip selected={domain === null} onClick={() => setSelectedDomain(null)}>
             {intl.formatMessage({ id: "app.actions.domain.all" })}

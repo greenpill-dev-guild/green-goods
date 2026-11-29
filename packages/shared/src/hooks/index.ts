@@ -193,10 +193,9 @@ export { useAccessibleCookieJars } from "./cookie-jar/useAccessibleCookieJars";
 export {
   useCampaignCookieJar,
   useCampaignCookieJarDeposit,
+  useCampaignCookieJarSync,
   useCampaignCookieJarWithdraw,
   useCreateCampaignCookieJar,
-  useSyncCampaignCookieJarAllowlist,
-  useUpdateCampaignCookieJarMetadata,
 } from "./cookie-jar/useCampaignCookieJar";
 export { useCampaignCookieJarCampaigns } from "./cookie-jar/useCampaignCookieJarCampaigns";
 export {
@@ -214,16 +213,10 @@ export { useUserCookieJars } from "./cookie-jar/useUserCookieJars";
 // ============================================================================
 // ENS (Subdomain registration via CCIP)
 // ============================================================================
-export type { ENSClaimResult } from "./ens/useENSClaim";
-export { useENSClaim } from "./ens/useENSClaim";
 export { useENSRegistrationStatus } from "./ens/useENSRegistrationStatus";
-export type { ENSReleaseResult } from "./ens/useENSReleaseName";
-export { useENSReleaseName } from "./ens/useENSReleaseName";
 export { useGreenGoodsEnsName } from "./ens/useGreenGoodsEnsName";
 export { useProtocolMemberStatus } from "./ens/useProtocolMemberStatus";
 export { useSlugAvailability } from "./ens/useSlugAvailability";
-export type { SlugFormValues } from "./ens/useSlugForm";
-export { slugSchema, useSlugForm } from "./ens/useSlugForm";
 // ============================================================================
 // GARDEN
 // ============================================================================
@@ -398,8 +391,8 @@ export type {
   PublicVaultSummary,
   PublicVaultSummaryAsset,
   PublicVaultSummaryAssetSymbol,
-} from "./public/usePublicVaultSummary";
-export { usePublicVaultSummary } from "./public/usePublicVaultSummary";
+} from "./public/usePublicVaultCatalogSummary";
+export { usePublicVaultCatalogSummary } from "./public/usePublicVaultCatalogSummary";
 export type { PublicVolume, PublicVolumeActiveGarden } from "./public/usePublicVolume";
 export {
   SEASON_ONE_VOLUME_ID,
@@ -473,7 +466,6 @@ export type { UseDepositFormResult } from "./vault/useDepositForm";
 export { useDepositForm } from "./vault/useDepositForm";
 export { useFunderLeaderboard } from "./vault/useFunderLeaderboard";
 export { useGardenVaults } from "./vault/useGardenVaults";
-export { useHarvestableYield } from "./vault/useHarvestableYield";
 export { useMyVaultDeposits } from "./vault/useMyVaultDeposits";
 export {
   type OctantVaultHarvestableYield,
@@ -510,7 +502,6 @@ export {
   type OctantVaultRedeemParams,
   useOctantVaultRedeem,
 } from "./vault/useOctantVaultWithdraw";
-export { useStrategyRate } from "./vault/useStrategyRate";
 export { useVaultDeposits } from "./vault/useVaultDeposits";
 export { useVaultEvents } from "./vault/useVaultEvents";
 export {

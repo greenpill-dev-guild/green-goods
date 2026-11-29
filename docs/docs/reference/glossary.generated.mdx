@@ -33,7 +33,7 @@ generated_from:
   - packages/shared/src/workflows/auth-passkey-adapters.ts
   - scripts/data/banned-vocabulary.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:af4af76b1d0619f697690e962eaad424b54c928b065b2595dcc533eed2fbc23e"
+source_digest: "sha256:06f1e4b6c2afb876041cb9de05d00fab5279c7b024502ea560227d59d665ad1e"
 source_of_truth:
   - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
@@ -190,6 +190,33 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 - **Not the same as:** Vault.
 - **Read more:** [Donate to a Garden](/community/funder-guide/donating-to-a-garden).
 
+### Service Voucher {#service-voucher}
+
+**A voucher for a promised service.** You can see whose service a voucher represents and check its terms before using it.
+
+- **For example:** A gardener uses a Tech and Sun voucher for an available hub day. A career call may require a different voucher.
+- **Not the same as:** Cash, Service capacity.
+- **Availability:** Still being built.
+- **Read more:** [Voucher reference](/reference/ontology#service-voucher).
+
+### Voucher Exchange Pool {#voucher-exchange-pool}
+
+**A curated place to exchange vouchers.** Each pool decides which vouchers it accepts and how much it can exchange. Acceptance in your garden does not mean acceptance everywhere.
+
+- **For example:** Tech and Sun can list a designer’s voucher locally. The Green Goods pool reviews its own list before offering exchanges for career calls or subscriptions.
+- **Not the same as:** Commitment Pool, Signal Pool.
+- **Availability:** Still being built.
+- **Read more:** [Exchange pool reference](/reference/ontology#voucher-exchange-pool).
+
+### Voucher Award {#voucher-award}
+
+**Vouchers awarded for a contribution.** Stewards can recognize past work and keep a record of who received which vouchers and why.
+
+- **For example:** A steward prepares five hub vouchers for someone who helped before vouchers were available. The record shows them as sent only after the transfer is confirmed.
+- **Not the same as:** Work Approval, A draft payment.
+- **Availability:** Still being built.
+- **Read more:** [Award reference](/reference/ontology#voucher-award).
+
 ### Gardener {#gardener}
 
 **A person doing and documenting the work.** Green Goods begins with evidence captured by people caring for a place.
@@ -247,13 +274,13 @@ You offer a repair session; the neighbor who takes it up receives the help. [Gui
 
 ### Request {#request}
 
-A promise asking someone else to provide help. The person who asked normally confirms it. A request to take a promise up is a separate participation decision.
+A promise asking someone else to provide help. The person who asked normally confirms it. Asking to take a promise up is a separate participation decision.
 
 You request a repair session; the neighbor taking it up provides the help. [Guide](/community/gardener-guide/make-a-promise).
 
 ### Take up {#take-up}
 
-Agree to the part described by a promise. Some promises allow direct take-up; others wait for a steward to accept the request.
+Agree to the part described by a promise. Some promises allow direct take-up; others wait until a steward says yes.
 
 Taking up a request makes you its provider. Taking up an offer makes you its recipient. [Guide](/community/gardener-guide/keep-a-promise).
 
@@ -283,7 +310,7 @@ One of three required confirmations has arrived; two are still needed. [Guide](/
 
 ### Proof {#proof}
 
-Photos, notes or links supplied toward a promise about help or a service. Garden-work promises use the required work submissions and approvals.
+Photos, documents, notes or links supplied toward a promise about help or a service. Garden-work promises use the required work submissions and approvals.
 
 A repairer adds photos and a note about the completed repair. [Guide](/community/gardener-guide/keep-a-promise).
 
@@ -327,7 +354,7 @@ Kept does not mean paid. A Settled list groups finished records; it is not a lis
 
 A prepared period is written down but not open. Open accepts promises. Reconciled is an ended period. Archived is final and prevents creating a certificate from that cycle later; history remains readable.
 
-Leave a reconciled season unarchived if you want future cycle-specific certification. The current dashboard cannot create a certificate linked to that cycle. [Guide](/community/steward-guide/end-a-season).
+Leave a reconciled season unarchived if you want future cycle-specific certification. The Green Goods Hub cannot yet create a certificate linked to that cycle. [Guide](/community/steward-guide/end-a-season).
 
 ### Outcomes, metrics and targets {#assessment-measures}
 
@@ -337,7 +364,7 @@ Measure soil organic matter twice a year, aiming to move from 1% to 2%. [Guide](
 
 ### Post or delta assessment {#delta-assessment}
 
-A later assessment comparing results with a baseline. The current dashboard creates initial assessments only; it does not offer a delta submission.
+A later assessment comparing results with a baseline. The Green Goods Hub creates initial assessments only; it does not offer a delta submission.
 
 Keep the starting assessment and later measurements together while agreeing the supported next step with the garden. [Guide](/community/evaluator-guide/).
 
@@ -355,9 +382,9 @@ Sign in with the same passkey on a new phone if it traveled with your Apple or G
 
 <a id="pwa-progressive-web-app"></a>
 
-### Installed app {#pwa}
+### Green Goods App {#pwa}
 
-The Green Goods website installed on your phone. Also called a progressive web app or PWA. It keeps work on that device while a connection is unavailable.
+Green Goods installed on your phone from the Green Goods Website. Also called a progressive web app or PWA. It keeps work on that device while a connection is unavailable.
 
 Record in the field, then send from the same account and phone. [Guide](/community/gardener-guide/installing-and-updating).
 

@@ -1,4 +1,3 @@
-import { Button } from "@green-goods/shared/components/Button";
 import { RiSearchLine } from "@remixicon/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +7,7 @@ import {
   AdminDialog,
 } from "../../components/AdminDialog";
 import { AdminSideSheet } from "../../components/AdminSideSheet";
+import { AppBar } from "../../components/Shell/AppBar";
 import {
   act,
   fireEvent,
@@ -23,7 +23,7 @@ type ChangeListener = (event: MediaQueryListEvent) => void;
 const PHONE_QUERY = "(max-width: 639px)";
 
 /**
- * Below 640px the cockpit's dialogs present as the shared bottom sheet (F5).
+ * Below 640px the Hub's dialogs present as the shared bottom sheet (F5).
  * Returns the restore function, with `resize` to cross 640px mid-test.
  */
 function emulateViewport(initial: Width) {
@@ -100,16 +100,7 @@ describe("AdminDialog", () => {
         onOpenChange={vi.fn()}
         title="Edit Domains"
         description="Choose supported work domains"
-        actions={
-          <>
-            <Button type="button" emphasis="tertiary" size="sm">
-              Cancel
-            </Button>
-            <Button type="button" size="sm">
-              Save
-            </Button>
-          </>
-        }
+        actions={{ primary: { label: "Save" }, secondary: { label: "Cancel" } }}
       >
         <p>Domain form body</p>
       </AdminDialog>
@@ -136,6 +127,10 @@ describe("AdminDialog", () => {
     expect(screen.getByTestId("admin-dialog-actions")).toContainElement(
       screen.getByRole("button", { name: "Save" })
     );
+    // The dialog draws the shared action bar from props; no caller lays out its own footer.
+    expect(
+      screen.getByTestId("admin-dialog-actions").querySelector('[data-component="SheetActions"]')
+    ).toContainElement(screen.getByRole("button", { name: "Cancel" }));
     // From 640px the centered dialog keeps its own surface and takes the shared
     // header, which carries the close on the title's line (DL-117).
     expect(dialog).not.toHaveAttribute("data-sheet-surface");
@@ -482,6 +477,37 @@ describe("AdminConfirmDialog", () => {
     expect(confirm).toHaveAttribute("aria-busy", "true");
     fireEvent.click(confirm);
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("AdminSideSheet focus", () => {
+  // The AppBar opens the global sheets through the sheet registry, with no Radix trigger.
+  function AppBarHarness() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <AppBar gardenChip={null} onOpenNotifications={() => setOpen(true)} />
+        <AdminSideSheet open={open} onOpenChange={setOpen} title="Notifications">
+          <p>No new notifications</p>
+        </AdminSideSheet>
+      </>
+    );
+  }
+
+  it.each([
+    ["a click that focuses it", (opener: HTMLElement) => userEvent.setup().click(opener)],
+    // Safari does not focus a button it clicks.
+    ["a click that leaves focus where it was, as Safari's does", fireEvent.click],
+  ])("hands focus back to the AppBar button after %s", async (_, click) => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppBarHarness />);
+    const opener = screen.getByRole("button", { name: "Notifications" });
+
+    await click(opener);
+    await screen.findByRole("dialog", { name: "Notifications" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });
 

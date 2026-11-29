@@ -3,6 +3,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { useJoinGarden } from "@green-goods/shared/hooks/garden/useJoinGarden";
 import type { Address } from "@green-goods/shared/types/domain";
+import { wasAskedToReconnect } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { RiRefreshLine, RiSearchLine, RiUserAddLine } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
@@ -88,7 +89,13 @@ export function JoinToActDoor({
 }: {
   title: string;
   line: string;
-  door: { label: string; icon?: ReactNode; onAct: () => void } | null;
+  /** The door's act; `secondary` for a read again, where the page's primary act stays elsewhere. */
+  door: {
+    label: string;
+    icon?: ReactNode;
+    emphasis?: "primary" | "secondary";
+    onAct: () => void;
+  } | null;
 }) {
   return (
     <section
@@ -102,6 +109,7 @@ export function JoinToActDoor({
         <Button
           type="button"
           size="sm"
+          emphasis={door.emphasis}
           className="mt-3"
           onClick={door.onAct}
           leadingIcon={door.icon}
@@ -187,6 +195,8 @@ export function JoinToAct({
   }
   const join = () => {
     void joinGarden(garden.address).catch((error: unknown) => {
+      // A wallet that has not answered was already asked to reconnect.
+      if (wasAskedToReconnect(error)) return;
       const message = error instanceof Error ? error.message : String(error);
       if (CANCELLED.test(message)) return;
       toastService.error({ title: formatMessage({ id: "app.commitment.join.failed" }) });

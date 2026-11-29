@@ -49,6 +49,11 @@ describe("public locale payloads", () => {
       if (key.startsWith("public.")) expect(messages[key]).toBe(value);
     }
     for (const key of [
+      "public.strategy.title",
+      "public.strategy.delivery.dependency",
+      "public.privacy.publication.body",
+      "public.privacy.analytics.body",
+      "public.contact.people.body",
       "app.common.close",
       "app.login.button.createAccount",
       "app.toast.install.success.title",
@@ -92,7 +97,7 @@ describe("public locale payloads", () => {
         "app.button.busy": "Busy",
         "future.shared.label": "Shared label",
         "app.test.only": "Test",
-        "cockpit.private.view": "Private view",
+        "hub.private.view": "Private view",
       })
     );
     const messages = await catalogue(await configure(client), "en");

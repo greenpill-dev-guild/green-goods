@@ -5,7 +5,7 @@ slug: /community/steward-guide/review-promises
 description: "Review participation, count approved linked work, and check independent confirmation."
 audience: steward
 owner: docs
-last_verified: 2026-10-25
+last_verified: "2026-10-25"
 feature_status: Live
 goal: "Review participation, count approved linked work, and check independent confirmation."
 difficulty: "standard"
@@ -23,7 +23,7 @@ source_of_truth:
   - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentResolveDialog.tsx
   - packages/admin/src/views/Garden/Pool/CommitmentExpireDialog.tsx
   - packages/shared/src/modules/commitment-pooling/commitment-act-permissions.ts
-  - packages/admin/src/views/Hub/components/HubConfirmQueue.tsx
+  - packages/admin/src/views/Review/components/ReviewConfirmQueue.tsx
   - packages/admin/src/views/Community/components/CommunityCoordinationTab.tsx
   - packages/shared/src/hooks/admin-ui/pool/usePoolConsoleController.ts
   - packages/shared/src/hooks/commitment-pooling/useCommitmentPoolSetupSequence.ts
@@ -44,22 +44,17 @@ keywords:
   - confirmation
 ---
 
-import {NextBestAction, StewardPathNav} from "@site/src/components/docs";
-
 # Review Promises
 
 Keep each promise moving by reviewing participation and evidence. Taking someone onto a promise, approving their work, counting it, and confirming the promise are separate decisions.
 
-<figure className="gg-figure gg-overview-photo gg-guide-opening">
-  <img src="/img/community/guide-review.webp" alt="A planted herb tray beside an evidence folder and a review notebook." width="1672" height="941" loading="eager" />
-</figure>
+<GuideImage src="/img/community/guide-review.webp" alt="A planted herb tray beside an evidence folder and a review notebook." width="1672" height="941" loading="eager" className="gg-figure gg-overview-photo gg-guide-opening" />
 
 <StewardPathNav />
 
-
 ## Before you start
 
-- Sign in to [the steward dashboard](https://admin.greengoods.app) with access to the selected garden. [Get steward access](/community/steward-guide/#get-steward-access) if needed.
+- Sign in to [the Green Goods Hub](https://admin.greengoods.app) with access to the selected garden. [Get steward access](/community/steward-guide/#get-steward-access) if needed.
 - Check the garden name at the top left, then open **Garden → Promises**. Read the target before signing.
 - Have a steady connection for setup and direct changes, including G$ rewards and payouts.
 - Check the promise's terms, provider, team, requirements and confirmation rules. A contributing steward cannot confirm their own promise.
@@ -74,11 +69,11 @@ Acceptance sends directly when you choose **Approve** and confirm any signing pr
 
 The pool may also allow eligible members to take promises up directly. Those do not need a separate participation decision from you.
 
+<GuideImage src="/img/screenshots/guide-pool-participation.webp" alt="Review Promises lists three participation requests with Approve and Decline controls." loading="lazy" width="464" height="330" className="gg-figure" maxWidth="480px">
 
-<figure className="gg-figure" style={{maxWidth: '480px'}}>
-  <img src="/img/screenshots/guide-pool-participation.webp" alt="Review Promises lists three participation requests with Approve and Decline controls." loading="lazy" width="464" height="330" />
-  <figcaption>Review the provider and reason before accepting a request.</figcaption>
-</figure>
+Review the provider and reason before accepting a request.
+
+</GuideImage>
 
 ### Count work and check confirmation
 
@@ -91,11 +86,11 @@ For **garden work**, use the existing [Review Work guide](/community/steward-gui
 3. Read the named promise and the warning that counting can fix the team, then confirm **Count Linked Work**.
 4. Wait for **Approved linked work counted.** If it reads **Waiting for indexed confirmation…**, check that result before retrying. If a newer work decision needs review, return to the work record first. Do not ask the gardener to upload a duplicate.
 
+<GuideImage src="/img/screenshots/guide-pool-count-work.webp" alt="Count Approved Linked Work shows two approved links waiting and the Count Linked Work button." loading="lazy" width="560" height="100" className="gg-figure" maxWidth="672px">
 
-<figure className="gg-figure" style={{maxWidth: '672px'}}>
-  <img src="/img/screenshots/guide-pool-count-work.webp" alt="Count Approved Linked Work shows two approved links waiting and the Count Linked Work button." loading="lazy" width="560" height="100" />
-  <figcaption>An approval can still be waiting to count toward the promise.</figcaption>
-</figure>
+An approval can still be waiting to count toward the promise.
+
+</GuideImage>
 
 If the promise requires an assessment, ask an evaluator or steward to [make an assessment](/community/evaluator-guide/making-an-assessment) for the provider garden. Before readiness, choose **Attach Assessment…** when offered, then review **Attach an Assessment** and choose the current assessment that applies. If none is listed, record it for that provider garden first; an assessment from another garden does not fill the requirement.
 
@@ -103,15 +98,15 @@ Counted work that meets all required rows, together with any required assessment
 
 For confirmation:
 
-1. Open **Hub → Confirm** and check the selected garden in the header. It scopes your authority; a row can concern another garden's pool if this garden has permission to confirm it. Each row says **Ready to confirm**, **Needs a steward step-in** or **Needs the Green Goods team**.
+1. Open **Review → Confirm** and check the selected garden in the header. It scopes your authority; a row can concern another garden's pool if this garden has permission to confirm it. A promise in this garden's pool that waits on your own confirmation, such as one you asked for, is listed too. Each row says **Ready to confirm**, **Yours to confirm**, **Needs a steward step-in** or **Needs the Green Goods team**.
 2. Open **Confirm Kept…** and read the target, provider, evidence, and confirmation count.
 3. Confirm only if the promise was kept and you are eligible. Your confirmation cannot be undone. It may be one of several required; watch the count after it arrives. An ordinary confirmation can wait on this device until you are online; a dispute or a fallback needs a connection.
 
+<GuideImage src="/img/screenshots/guide-pool-confirm.webp" alt="Confirm This Commitment Kept names the promise and pool and warns that the final confirmation cannot be undone." loading="lazy" width="464" height="283" className="gg-figure" maxWidth="480px">
 
-<figure className="gg-figure" style={{maxWidth: '480px'}}>
-  <img src="/img/screenshots/guide-pool-confirm.webp" alt="Confirm This Commitment Kept names the promise and pool and warns that the final confirmation cannot be undone." loading="lazy" width="464" height="283" />
-  <figcaption>Check the pool and provider before making the final confirmation.</figcaption>
-</figure>
+Check the pool and provider before making the final confirmation.
+
+</GuideImage>
 
 ### When a promise stalls or is contested
 
@@ -124,10 +119,14 @@ Open the promise in **Garden → Promises**. The controls below appear only when
 | The recipient cannot send it for confirmation, or required work has stalled | **Mark Ready…** | **Mark Ready with Override** makes it ready for confirmation. Work already counted still counts. It needs at least one counted contribution, an open season if it belongs to one, and someone who can still confirm. Readiness fixes the team |
 | It was called off after someone took it up, before it was ready for confirmation | **Cancel Promise…** | **Cancel This Promise** records why and releases what the promise held. The member sees the reason |
 | It is past its due date | **Expire Now…** | **Expire This Promise** is final. Waiting requests close and what the pool held for it is released. A due date alone does not expire a promise |
-| Delivery is contested or something looks wrong | **Raise Dispute…**, or **Not yet…** in **Hub → Confirm** | Confirmation stops while stewards review it. Members see **Under review by stewards** |
+| Delivery is contested or something looks wrong | **Raise Dispute…**, or **Not yet…** in **Review → Confirm** | Confirmation stops while stewards review it. Members see **Under review by stewards** |
 | A review needs a decision | **Resolve…** | Choose **Restore Previous State**, **Kept**, **Canceled** or **Expired**. **Kept** counts as confirmed and fixes the team; a steward on the team cannot choose it, and neither can anyone for a promise that had expired |
 
 A fallback or an override is never a way to confirm your own contribution. While a pool is paused, take-up and confirmation wait, but cancel, expire, dispute and resolve still work. Protocol-wide coordination lives in **Community → Coordination** and is outside this garden runbook.
+
+## In the next contracts upgrade
+
+A steward who raised a dispute will still be able to restore, cancel or expire the promise, but another steward must choose **Kept**. A steward who contributed cannot choose **Kept** either. For a dispute opened before that upgrade, restore it and raise it again before asking another steward to mark it kept.
 
 ## How you know it worked
 
@@ -145,7 +144,7 @@ If work is approved but the promise is waiting, inspect the exact requirement, c
 
 If confirmation is unavailable, check the selected garden, threshold and your eligibility. Fallback does not override self-confirmation exclusions, and it appears only once nobody on the ordinary path can confirm. If a dispute, cancellation or expiry has an uncertain result, reload the promise and read its state and timeline before acting again.
 
-For an app problem, open **Settings → Support** in the dashboard. On a phone, find **Settings** under **Profile**. Share the affected record's link.
+For an app problem, open **Settings → Support** in the Hub. On a phone, find **Settings** under **Profile**. Share the affected record's link.
 
 ## Next step
 

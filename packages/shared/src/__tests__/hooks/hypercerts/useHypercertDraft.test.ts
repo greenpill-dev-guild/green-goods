@@ -7,7 +7,7 @@
  */
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ============================================
 // Mocks
@@ -420,7 +420,9 @@ describe("useHypercertDraft", () => {
       {
         field: "allowlist",
         value: {
-          allowlist: [{ address: "0x1234567890123456789012345678901234567890", units: 100n }],
+          allowlist: [
+            { address: "0x1234567890123456789012345678901234567890" as const, units: 100n },
+          ],
         },
       },
     ])("detects meaningful progress when $field is set", async ({ value }) => {

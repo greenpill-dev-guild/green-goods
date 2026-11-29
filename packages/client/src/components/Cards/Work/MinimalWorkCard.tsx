@@ -1,9 +1,8 @@
 import type { ItemRowTone } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { WorkCard as SharedWorkCard } from "@green-goods/shared/components/Cards/WorkCard/WorkCard";
-import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
-import { useGreenGoodsEnsName } from "@green-goods/shared/hooks/ens/useGreenGoodsEnsName";
+import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
+import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Work } from "@green-goods/shared/types/domain";
-import { formatAddress } from "@green-goods/shared/utils/app/text";
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import React from "react";
 import { useIntl } from "react-intl";
@@ -30,7 +29,7 @@ export interface WorkCardPresentation {
 }
 
 /** The work row's words, in the reader's language: its untitled name and its status pills. */
-export function getWorkCardLabels(formatMessage: ReturnType<typeof useIntl>["formatMessage"]) {
+function getWorkCardLabels(formatMessage: ReturnType<typeof useIntl>["formatMessage"]) {
   return {
     untitledWork: formatMessage({
       id: "app.workCard.untitledWork",
@@ -45,7 +44,7 @@ export function getWorkCardLabels(formatMessage: ReturnType<typeof useIntl>["for
       uploading: formatMessage({ id: "app.status.uploading", defaultMessage: "Uploading" }),
       sync_failed: formatMessage({
         id: "app.status.syncFailed",
-        defaultMessage: "Sync failed",
+        defaultMessage: "Didn't send",
       }),
       offline: formatMessage({ id: "app.status.offline", defaultMessage: "Offline" }),
     },
@@ -64,30 +63,24 @@ export const MinimalWorkCard: React.FC<MinimalWorkCardProps> = ({
 }) => {
   const { formatMessage } = useIntl();
   const labels = getWorkCardLabels(formatMessage);
-  const { data: gardenerEnsName } = useEnsName(
+  const { display: gardenerName } = useAddressDisplayName(
     variant === "detailed" ? work.gardenerAddress : null,
-    { enabled: variant === "detailed" }
-  );
-  const { data: gardenerGreenGoodsEnsName } = useGreenGoodsEnsName(
-    variant === "detailed" ? work.gardenerAddress : null
+    { list: true, variant: "default" }
   );
   const effectiveStatus = work.status;
   // Work still on this device names where it stands instead of reading "Offline".
-  const queuedStatus = queuedWorkStatusMessage(readQueuedWorkState(work.metadata).submissionState);
+  const queuedState = readQueuedWorkState(work.metadata);
+  const queuedStatus = queuedWorkStatusMessage(queuedState);
   if (queuedStatus) labels.status.offline = formatMessage(queuedStatus);
+  // A send under way says its stage, which the queue reports however it started (PRD-1552).
+  if (queuedState.sendStage)
+    labels.status.uploading = formatMessage(SEND_STAGE_WORDS[queuedState.sendStage].label);
   const mediaPreview = work.media.length > 0 ? work.media : undefined;
   const mediaCount = Array.isArray(work.media) ? work.media.length : 0;
   // The action names the work when it is known. A generated name gives way to the work's own
   // title, and the shared card drops timestamps and says untitled when nothing real is left.
   const title = toWorkDisplayTitle(actionTitle, "") || work.title;
-  const gardenerName = formatAddress(work.gardenerAddress, {
-    ensName: gardenerGreenGoodsEnsName || gardenerEnsName,
-  });
-  // Feedback is a detail, never a second pill (F7): it takes the age's place unless the list
-  // words its own second detail.
-  const feedbackDetail = work.feedback?.trim()
-    ? formatMessage({ id: "app.workCard.feedback", defaultMessage: "Feedback" })
-    : undefined;
+  // The detail line gives who, then how long ago; the work's page carries any feedback (DL-132).
 
   return (
     <SharedWorkCard
@@ -108,7 +101,7 @@ export const MinimalWorkCard: React.FC<MinimalWorkCardProps> = ({
       statusLabel={presentation?.statusLabel}
       statusTone={presentation?.statusTone}
       contextLabel={presentation?.contextLabel}
-      supportingText={presentation?.supportingText ?? feedbackDetail}
+      supportingText={presentation?.supportingText}
       labels={labels}
     />
   );

@@ -73,6 +73,7 @@ export type {
   ToolbarSlot,
   TransactionSuccessAffordanceProps,
   TransactionSuccessMode,
+  TxHoldFeedbackProps,
   TxInlineFeedbackProps,
   TxInlineFeedbackSeverity,
   UseCanvasResponsiveFabOptions,
@@ -165,6 +166,7 @@ export {
   ToastViewport,
   TransactionSuccessAffordance,
   TranslationBadge,
+  TxHoldFeedback,
   TxInlineFeedback,
   toastService,
   useCanvasMobileChromeHidden,
@@ -234,12 +236,12 @@ export * from "./hooks/admin-ui/garden";
 export * from "./modules/wallet/barcode-scanner";
 export * from "./modules/wallet/send-flow";
 export * from "./modules/work/submission-flow";
-export * from "./hooks/admin-ui/hub/hub.filters";
-export * from "./hooks/admin-ui/hub/hub.utils";
-export * from "./hooks/admin-ui/hub/hub.workbenchModel";
-export * from "./hooks/admin-ui/hub/useCreateAssessmentController";
-export * from "./hooks/admin-ui/hub/useCreateHypercertController";
-export * from "./hooks/admin-ui/hub/useHubWorkbenchController";
+export * from "./hooks/admin-ui/review/review.filters";
+export * from "./hooks/admin-ui/review/review.utils";
+export * from "./hooks/admin-ui/review/review.workbenchModel";
+export * from "./hooks/admin-ui/review/useCreateAssessmentController";
+export * from "./hooks/admin-ui/review/useCreateHypercertController";
+export * from "./hooks/admin-ui/review/useReviewWorkbenchController";
 export * from "./hooks/admin-ui/pool";
 export * from "./hooks/admin-ui/hypercerts";
 export * from "./hooks/admin-ui/layout";
@@ -273,8 +275,6 @@ export type {
   DeploymentRegistryPermissions,
   DraftWithImages,
   EligibleAdminGardensResult,
-  ENSClaimResult,
-  ENSReleaseResult,
   EnhancedWorkApproval,
   FormWizardStepFields,
   FormWizardTrigger,
@@ -316,7 +316,6 @@ export type {
   SendTokenParams,
   ServiceWorkerUpdatePhase,
   ServiceWorkerUpdateState,
-  SlugFormValues,
   ToastActionOptions,
   ToolbarPermissions,
   TxErrorMessages,
@@ -403,7 +402,6 @@ export {
   STALE_TIME_MEDIUM,
   STALE_TIME_SLOW,
   scheduleProgressiveInvalidation,
-  slugSchema,
   type UseOctantVaultHarvestableYieldOptions,
   type UseOctantVaultPositionsResult,
   type UseOctantVaultProjectSupportMetricOptions,
@@ -440,6 +438,7 @@ export {
   useCampaignCookieJar,
   useCampaignCookieJarCampaigns,
   useCampaignCookieJarDeposit,
+  useCampaignCookieJarSync,
   useCampaignCookieJarWithdraw,
   useCancelListing,
   useCanvasSearchParams,
@@ -483,9 +482,7 @@ export {
   useEligibleAdminGardens,
   useEmergencyPause,
   // ENS registration hooks
-  useENSClaim,
   useENSRegistrationStatus,
-  useENSReleaseName,
   useEnableAutoAllocate,
   useEnsAddress,
   useEnsAvatar,
@@ -524,7 +521,6 @@ export {
   useGreenWillBadges,
   useGreenWillRecentGrants,
   useHarvest,
-  useHarvestableYield,
   useHasRole,
   useHypercertAllowlist,
   // Hypercert hooks (grouped together, prefixed with useHypercert*)
@@ -578,7 +574,7 @@ export {
   usePublicImpactEvidence,
   usePublicInstallHandler,
   usePublicStats,
-  usePublicVaultSummary,
+  usePublicVaultCatalogSummary,
   useRecentRecipients,
   useRecentRecipientsVersion,
   useRegisteredHypercerts,
@@ -601,11 +597,8 @@ export {
   useSheetOrchestrator,
   useSheetWidth,
   useSlugAvailability,
-  useSlugForm,
   useSplitConfig,
   useStepFocus,
-  useStrategyRate,
-  useSyncCampaignCookieJarAllowlist,
   useTheme,
   useTimeout,
   useTradeHistory,
@@ -613,7 +606,6 @@ export {
   useTranslation,
   useTunnelUrl,
   useTxErrorMessages,
-  useUpdateCampaignCookieJarMetadata,
   useUpdateGardenBannerImage,
   useUpdateGardenDescription,
   useUpdateGardenLocation,
@@ -1051,11 +1043,9 @@ export type {
   MetricValue,
   NetworkContracts,
   OfflineCapabilities,
-  OfflineDashboardData,
   OfflineSettings,
   // Offline types
   OfflineStatus,
-  OfflineWorkItem,
   OutcomeMetrics,
   PredefinedMetric,
   PropertyDefinition,
@@ -1074,7 +1064,6 @@ export type {
   SetSplitRatioParams,
   SmartOutcome,
   SplitConfig,
-  SyncCampaignCookieJarAllowlistParams,
   SyncMetrics,
   TabAction,
   TabBadgeSeverity,
@@ -1092,7 +1081,6 @@ export type {
   WorkApproval,
   WorkApprovalDraft,
   WorkCard,
-  WorkConflict,
   WorkDisplayStatus,
   WorkDraft,
   GreenWillBadgeView,
@@ -1145,7 +1133,7 @@ export type {
 export type {
   AdminCommunityRouteContext,
   AdminGardenRouteContext,
-  AdminHubRouteContext,
+  AdminReviewRouteContext,
   CategorizedError,
   CategorizedErrorCategory,
   ClassValue,

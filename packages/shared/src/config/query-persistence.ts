@@ -321,14 +321,21 @@ export function createShouldDehydrateQuery({
     if (!Array.isArray(key) || key[0] !== namespace) return false;
 
     // Pagination ownership is ephemeral UI state, not part of the reading cache.
-    if (key[1] === "works" && key[2] === "window") return false;
+    if ((key[1] === "works" || key[1] === "hypercerts") && key[2] === "window") return false;
 
     // Reporting ceremony state (pairing codes, publication status) is private and short-lived.
     if (key[1] === "agent-reporting") return false;
 
+    // The batch journal owns a save's outcome: a restored copy could show a hold that has ended.
+    if (key[1] === "batch") return false;
+
     // The due clock's calibration belongs to the page that read it: restored after the device
     // clock moved, it would move the chain's clock with it.
     if (key[1] === "commitment-pooling" && key[3] === "chain-clock") return false;
+
+    // A garden Safe's payment is read afresh: a restored copy could show approvals the Safe has
+    // since moved past, so its owners would approve a transaction that can no longer run.
+    if (key[1] === "commitment-pooling" && key[3] === "reward-safe-payment") return false;
 
     // A list whose instructions fell back to the built-in copy stays usable for
     // this session but must not become the durable offline copy.

@@ -327,23 +327,19 @@ contract GnosisStewardSafeForkTest is Test {
         vm.chainId(42_161);
         module.setStewardObserver(GARDEN, address(source));
         vm.deal(address(source), 100);
-        vm.prank(GARDEN);
         module.grantRole(GARDEN, vm.addr(A), IHatsModule.GardenRole.Steward);
         if (dual) assertTrue(StewardSafePublisher(payable(address(source))).safe().isOwner(vm.addr(A)));
         bytes memory oldGrant = sourceRouter.lastData();
         _deliverSource(source, sourceRouter.lastData());
         vm.chainId(42_161);
-        vm.prank(GARDEN);
         module.grantRole(GARDEN, vm.addr(B), IHatsModule.GardenRole.Steward);
         _deliverSource(source, sourceRouter.lastData());
         vm.chainId(42_161);
-        vm.prank(GARDEN);
         module.grantRole(GARDEN, vm.addr(C), IHatsModule.GardenRole.Steward);
         _deliverSource(source, sourceRouter.lastData());
         assertEq(gate.validSignerCount(), 3);
         assertEq(safe.getThreshold(), 2);
         vm.chainId(42_161);
-        vm.prank(GARDEN);
         module.revokeRole(GARDEN, vm.addr(A), IHatsModule.GardenRole.Steward);
         if (dual) {
             StewardSafePublisher native = StewardSafePublisher(payable(address(source)));

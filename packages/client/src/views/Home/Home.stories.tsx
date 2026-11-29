@@ -1,6 +1,5 @@
 import { useCommitmentPools } from "@green-goods/shared/commitment-pooling";
 import { getDefaultChain } from "@green-goods/shared/config/blockchain";
-import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useArrivalState } from "@green-goods/shared/hooks/app/useArrivalState";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
@@ -11,12 +10,19 @@ import {
 } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useConvictionStrategies } from "@green-goods/shared/hooks/conviction/useConvictionStrategies";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
+import { usePoolAccess } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import {
+  useGardenOpenCycles,
+  useGardenOpenPromises,
+  useGardenRecentActivity,
+} from "@green-goods/shared/hooks/garden/useGardenJournal";
 import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useGardenNotifications } from "@green-goods/shared/hooks/garden/useGardenNotifications";
 import { useHasRole } from "@green-goods/shared/hooks/roles/useHasRole";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
 import { useVaultDeposits } from "@green-goods/shared/hooks/vault/useVaultDeposits";
 import { useWorks } from "@green-goods/shared/hooks/work/useWorks";
+import { useYourWorkOnPhone } from "@green-goods/shared/hooks/work/useYourWorkOnPhone";
 import { useYourWorkCount } from "@green-goods/shared/hooks/work/useYourWorkCount";
 import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewport";
 import en from "@green-goods/shared/i18n/en";
@@ -42,9 +48,18 @@ import {
   TAS_HUB,
   VIDA_VERDE,
 } from "../../../../shared/.storybook/homeFixtures";
+import {
+  JOURNEY_GARDEN,
+  JOURNEY_GARDEN_RECORD,
+} from "../../../../shared/.storybook/clientJourneyFixtures";
+import {
+  openCyclesFixture,
+  openPromisesFixture,
+  recentActivityFixture,
+} from "../../../../shared/.storybook/homeJournalFixtures";
 import { resetHookMocks } from "../../../../shared/.storybook/moduleMocks";
 import { notificationEvents } from "../../../../shared/.storybook/notificationFixtures";
-import { chooserScope, markChooserOffered } from "./chooserOffer";
+import { AppBar } from "../../components/Layout/AppBar";
 import Home from "./index";
 
 const ROOT_GARDEN =
@@ -52,23 +67,14 @@ const ROOT_GARDEN =
 const COMMUNITY = communityGarden(ROOT_GARDEN);
 const LISTED: Garden[] = [TAS_HUB, AIYELOJA, VIDA_VERDE, ILHAS, COMMUNITY];
 const SEVERAL = [memberGarden(TAS_HUB, ["steward"]), memberGarden(AIYELOJA, ["gardener"])];
-const CHOOSER_OFFER_PREFIX = "greengoods:garden-chooser-offered:";
 
 /**
  * The hooks Home reads, set for one story: the account's active garden and gardens, the
  * gardens the app lists, the requests awaiting review, and the reads the garden's page makes
  * inside the journal. Returns the cleanup that gives later stories the real hooks back.
  */
-function homeState(
-  active: ReturnType<typeof activeGarden>,
-  { awaiting = [] as Garden[], chooserOffered = false } = {}
-) {
+function homeState(active: ReturnType<typeof activeGarden>, { awaiting = [] as Garden[] } = {}) {
   return () => {
-    for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith(CHOOSER_OFFER_PREFIX)) sessionStorage.removeItem(key);
-    }
-    const scope = chooserScope(DEFAULT_CHAIN_ID, STORY_ACCOUNT);
-    if (chooserOffered && scope) markChooserOffered(scope);
     mocked(useActiveGarden).mockReturnValue(active);
     mocked(usePrimaryAddress).mockReturnValue(STORY_ACCOUNT);
     mocked(useUser).mockReturnValue({ primaryAddress: STORY_ACCOUNT } as ReturnType<
@@ -121,7 +127,10 @@ function homeState(
       isLoading: false,
       isError: false,
       isIncomplete: false,
-      markAllSeen: fn(),
+      markSeen: fn(),
+      clearAll: fn(),
+      refresh: fn(),
+      isFetching: false,
     });
     return resetHookMocks(
       useActiveGarden,
@@ -148,8 +157,8 @@ function homeState(
  * Home in the member's active garden (DL-123, DL-124, DL-130): the shared garden chip in the
  * title's place, then Wallet, Promises, Your Work and the bell, in a header that stays at the
  * top. The body follows the active garden's five states: a remembered garden goes straight in
- * while the account's gardens load, a failed read says nothing was lost, no garden finds one,
- * several with none remembered offer the chooser once, and a chosen garden opens its journal.
+ * while the account's gardens load, a failed read says nothing was lost, no active garden opens
+ * one page that finds or picks one (DL-155), and a chosen garden opens its journal.
  */
 const meta: Meta<typeof Home> = {
   title: "Client/PWA/Home",
@@ -185,7 +194,7 @@ export const Ready: Story = {
     await userEvent.click(chip);
     const switcher = within(await screen.findByRole("dialog", { name: "Your Gardens" }));
     await expect(switcher.getByRole("button", { name: /Vida Verde/ })).toHaveTextContent(
-      "Awaiting review"
+      "Waiting for approval"
     );
   },
 };
@@ -193,6 +202,88 @@ export const Ready: Story = {
 /** One garden: it opened by itself, and the chip still opens the switcher. */
 export const OneGarden: Story = {
   beforeEach: homeState(activeGarden("ready", [memberGarden(AIYELOJA, ["gardener"])], AIYELOJA.id)),
+};
+
+/**
+ * A gardener of the fictional Riverside Commons Garden, whose pool is open, on a Home with its
+ * journal read: the state the Offer or Request stories and the Make a Promise guide's capture share.
+ */
+function offerOrAskState() {
+  const resetHome = homeState(
+    activeGarden("ready", [memberGarden(JOURNEY_GARDEN_RECORD, ["gardener"])], JOURNEY_GARDEN)
+  )();
+  mocked(useCommitmentPools).mockReturnValue({
+    pools: [
+      { poolId: 1n, garden: JOURNEY_GARDEN.toLowerCase(), state: "OPEN", poolType: "GARDEN" },
+    ],
+    availability: { status: "available" },
+  } as unknown as ReturnType<typeof useCommitmentPools>);
+  mocked(usePoolAccess).mockReturnValue({ canCreate: true, stewardsPool: false });
+  mocked(useGardenRecentActivity).mockReturnValue(recentActivityFixture());
+  mocked(useGardenOpenCycles).mockReturnValue(openCyclesFixture());
+  mocked(useGardenOpenPromises).mockReturnValue(openPromisesFixture());
+  // Nothing of the gardener's waits on this phone, so Continue reads empty.
+  mocked(useYourWorkOnPhone).mockReturnValue({
+    submissions: [],
+    decisions: [],
+    drafts: [],
+    proofs: [],
+    decisionFor: () => undefined,
+    isLinked: () => false,
+    count: 0,
+    isLoading: false,
+    isError: false,
+    queueUnreadable: false,
+    refetch: () => undefined,
+  } as unknown as ReturnType<typeof useYourWorkOnPhone>);
+  const resetJournal = resetHookMocks(
+    usePoolAccess,
+    useGardenRecentActivity,
+    useGardenOpenCycles,
+    useGardenOpenPromises,
+    useYourWorkOnPhone
+  );
+  return () => {
+    resetHome();
+    resetJournal();
+  };
+}
+
+/** Home over the app's bottom bar, as the installed app draws it, so the + sits where it does. */
+function HomeWithAppBar() {
+  return (
+    <div className="pb-[calc(69px+var(--safe-area-bottom))]">
+      <Home />
+      <AppBar />
+    </div>
+  );
+}
+
+/**
+ * Offer or Request at rest (DL-181): a gardener whose garden has an open pool gets the garden page's
+ * + over the journal, 16px above the bottom bar.
+ */
+export const OfferOrAsk: Story = {
+  beforeEach: offerOrAskState,
+  render: () => <HomeWithAppBar />,
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByRole("button", { name: "Offer or Request" })
+    ).toBeVisible();
+  },
+};
+
+/** Offer or Request open: the + opens the garden page's own sheet with its Offer and Ask doors. */
+export const OfferOrAskOpen: Story = {
+  beforeEach: offerOrAskState,
+  render: () => <HomeWithAppBar />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Offer or Request" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Offer or Request" }));
+    await expect(sheet.getByRole("button", { name: /^Offer/ })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: /^Request/ })).toBeVisible();
+  },
 };
 
 /** The account's gardens are loading; the remembered garden goes straight in. */
@@ -215,38 +306,44 @@ export const ReadFailed: Story = {
   },
 };
 
-/** No garden yet: Explore, the requests awaiting review and the Community Garden's open door. */
+/**
+ * No garden yet (DL-155): the Find Your Garden block, then the member's requests waiting for
+ * approval, whose rows visit, with only Profile in the header. The Community Garden is one of the
+ * gardens Explore lists.
+ */
 export const NoGardenYet: Story = {
+  tags: ["storybook-ci"],
   beforeEach: homeState(activeGarden("none"), { awaiting: [VIDA_VERDE] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { level: 1, name: "Home" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Find Your Garden" })).toBeVisible();
-    await expect(canvas.getByRole("region", { name: "Your Requests" })).toHaveTextContent(
-      "Vida Verde"
+    await expect(await canvas.findByText("Find Your Garden")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Profile" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Notifications" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: /Explore Gardens/ })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Waiting to Join" })).toHaveTextContent(
+      "Waiting for approval"
     );
-    await expect(
-      canvas.getByRole("region", { name: "Join the Community Garden" })
-    ).toHaveTextContent("Green Goods Community Garden");
+    await expect(canvas.queryByText("Green Goods Community Garden")).toBeNull();
   },
 };
 
-/** Several gardens and none remembered: the switcher opens once as Choose a Garden. */
-export const ChooseOnFirstRun: Story = {
-  beforeEach: homeState(activeGarden("choose", SEVERAL)),
-  play: async () => {
-    const chooser = within(await screen.findByRole("dialog", { name: "Choose a Garden" }));
-    await expect(chooser.getByRole("button", { name: /Aiyeloja Family Garden/ })).toBeVisible();
-  },
-};
+const NONE_REMEMBERED = activeGarden("choose", SEVERAL);
 
-/** The chooser was dismissed: a quiet prompt stays, and only a pick writes. */
-export const ChoosePrompt: Story = {
-  beforeEach: homeState(activeGarden("choose", SEVERAL), { chooserOffered: true }),
+/**
+ * Several gardens and none remembered (DL-155): the page's title in the chip's place, the member's
+ * gardens, their requests, and Explore Gardens last. A row makes its garden active and opens Home
+ * in it, and no sheet opens by itself.
+ */
+export const SeveralGardensNoneRemembered: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: homeState(NONE_REMEMBERED, { awaiting: [VIDA_VERDE] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("button", { name: "See Your Gardens" })).toBeVisible();
+    const gardens = within(await canvas.findByRole("region", { name: "Your Gardens" }));
     await expect(screen.queryByRole("dialog")).toBeNull();
+    await expect(canvas.getByRole("heading", { level: 1, name: "Choose a Garden" })).toBeVisible();
+    await userEvent.click(gardens.getByRole("button", { name: /Aiyeloja Family Garden/ }));
+    await expect(NONE_REMEMBERED.selectGarden).toHaveBeenCalledWith(AIYELOJA.id);
   },
 };
 
@@ -337,6 +434,36 @@ export const ArrivalSeeYourGardens: Story = {
 export const ArrivalUploadsInAnotherGardenSpanish: Story = arrivalStory("es");
 
 export const ArrivalUploadsInAnotherGardenPortuguese: Story = arrivalStory("pt");
+
+/**
+ * A steward added the member to Vida Verde while the chip shows TAS HUB (PRD-1492): Home says so
+ * once, in a toast that stays until it is acted on, and stays in TAS HUB until Switch.
+ */
+const addedStory = (locale: keyof typeof MESSAGES): Story => ({
+  beforeEach: homeState({
+    ...activeGarden(
+      "ready",
+      [memberGarden(TAS_HUB, ["steward"]), memberGarden(VIDA_VERDE, ["steward"])],
+      TAS_HUB.id
+    ),
+    addedGardens: [VIDA_VERDE],
+  }),
+  decorators: [withToastViewport, withLocale],
+  parameters: { locale, viewport: { options: PHONE_VIEWPORTS } },
+  globals: { viewport: { value: "homePhone360" } },
+});
+
+export const AddedToAGarden: Story = {
+  ...addedStory("en"),
+  play: async () => {
+    await expect(await screen.findByText("You're now part of Vida Verde")).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Switch" })).toBeVisible();
+  },
+};
+
+export const AddedToAGardenSpanish: Story = addedStory("es");
+
+export const AddedToAGardenPortuguese: Story = addedStory("pt");
 
 const unplacedArrivalStory = (locale: keyof typeof MESSAGES): Story => ({
   ...arrivalStory(locale),

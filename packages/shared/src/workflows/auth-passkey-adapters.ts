@@ -1,13 +1,6 @@
-import { createSmartAccountClient, type SmartAccountClient } from "permissionless";
-import { toKernelSmartAccount } from "permissionless/accounts";
-import { type Hex, http } from "viem";
-import {
-  createWebAuthnCredential,
-  entryPoint07Address,
-  type P256Credential,
-  toWebAuthnAccount,
-} from "viem/account-abstraction";
-import { getChain } from "../config/chains";
+import type { SmartAccountClient } from "permissionless";
+import type { Hex } from "viem";
+import { createWebAuthnCredential, type P256Credential } from "viem/account-abstraction";
 import {
   buildPasskeyRecoveryContext,
   createPasskey,
@@ -16,12 +9,7 @@ import {
   getPasskeyRpId,
   isPasskeyServerEnabled,
 } from "../config/passkeyServer";
-import {
-  createPimlicoClientForChain,
-  createPublicClientForChain,
-  getPimlicoBundlerUrl,
-  getPimlicoSponsorshipPolicyId,
-} from "../config/pimlico";
+import { createPublicClientForChain } from "../config/pimlico";
 import {
   trackAuthPasskeyLoginFailed,
   trackAuthPasskeyLoginStarted,
@@ -31,6 +19,7 @@ import {
   trackAuthPasskeyRegisterSuccess,
   trackAuthSessionRestored,
 } from "../modules/app/analytics-events";
+import { createSponsoredSmartAccountClient } from "../modules/auth/sponsored-smart-account-client";
 import {
   type PasskeyAssertionCheck,
   verifyPasskeyAssertion,
@@ -38,7 +27,6 @@ import {
 import {
   clearSignedOutSentinel,
   getAuthMode,
-  getPasskeyRequestIds,
   getStoredCredential,
   getStoredRpId,
   getStoredSmartAccountAddress,
@@ -55,12 +43,11 @@ import {
   setStoredProfileAddress,
 } from "../modules/auth/session";
 import {
-  getPasskeyAccountRecipe,
   getPilotCredentialId,
   LEGACY_PASSKEY_PROFILE,
-  PILOT_PASSKEY_PROFILE,
   type PasskeyAccountProfileId,
 } from "../modules/auth/account-profile";
+import { createPasskeyKernelAccount } from "../modules/auth/passkey-kernel-account";
 import { discoverPilotAccountProof } from "../modules/auth/pilot-account-proof";
 
 export type PasskeyServerClientAdapter = ReturnType<typeof createPasskeyServerClient>;
@@ -131,32 +118,6 @@ export interface PasskeyAdapters {
   ): Promise<{ client: SmartAccountClient; address: Hex }>;
 }
 
-export function createPasskeyOwner(
-  credential: PasskeyCredential,
-  rpId: string,
-  getFn?: Parameters<typeof toWebAuthnAccount>[0]["getFn"]
-) {
-  const getCredential: NonNullable<Parameters<typeof toWebAuthnAccount>[0]["getFn"]> =
-    getFn ?? ((options) => navigator.credentials.get(options as CredentialRequestOptions));
-  return toWebAuthnAccount({
-    credential,
-    rpId,
-    getFn: (options) => {
-      if (!options?.publicKey?.allowCredentials) return getCredential(options);
-      return getCredential({
-        ...options,
-        publicKey: {
-          ...options.publicKey,
-          allowCredentials: getPasskeyRequestIds(credential).map((id) => ({
-            type: "public-key",
-            id,
-          })),
-        },
-      });
-    },
-  });
-}
-
 async function buildSmartAccount(
   credential: PasskeyCredential,
   chainId: number,
@@ -164,41 +125,15 @@ async function buildSmartAccount(
   knownAddress?: Hex,
   profile: PasskeyAccountProfileId = LEGACY_PASSKEY_PROFILE
 ): Promise<{ client: SmartAccountClient; address: Hex }> {
-  const recipe = getPasskeyAccountRecipe(profile, chainId);
-  if (profile === PILOT_PASSKEY_PROFILE && knownAddress) {
-    throw new Error("Pilot accounts must be derived without an address override");
-  }
-  const ownerCredential =
-    profile === PILOT_PASSKEY_PROFILE
-      ? { ...credential, id: getPilotCredentialId(credential) }
-      : credential;
-  const sponsorshipPolicyId = getPimlicoSponsorshipPolicyId(chainId);
-  const chain = getChain(chainId);
-  const publicClient = createPublicClientForChain(chainId);
-  const pimlicoClient = createPimlicoClientForChain(chainId);
-  const account = await toKernelSmartAccount({
-    client: publicClient,
-    ...recipe,
-    owners: [createPasskeyOwner(ownerCredential, rpId)],
-    entryPoint: { address: entryPoint07Address, version: "0.7" },
-    address: knownAddress,
+  const account = await createPasskeyKernelAccount({
+    client: createPublicClientForChain(chainId),
+    chainId,
+    credential,
+    rpId,
+    knownAddress,
+    profile,
   });
-  const client = createSmartAccountClient({
-    account,
-    chain,
-    bundlerTransport: http(getPimlicoBundlerUrl(chainId)),
-    paymaster: pimlicoClient,
-    paymasterContext: { sponsorshipPolicyId },
-    userOperation: {
-      estimateFeesPerGas: async () => {
-        const { fast } = await pimlicoClient.getUserOperationGasPrice();
-        return {
-          maxFeePerGas: fast.maxFeePerGas,
-          maxPriorityFeePerGas: fast.maxPriorityFeePerGas,
-        };
-      },
-    },
-  });
+  const client = createSponsoredSmartAccountClient(account, chainId);
   return { client, address: account.address as Hex };
 }
 

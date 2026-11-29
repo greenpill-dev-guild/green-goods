@@ -5,7 +5,7 @@
     {
       "page": "docs/docs/builders/architecture.mdx",
       "images": ["/img/builders/admin-garden-promises.webp"],
-      "capture_note": "A garden's commitment pool in the admin cockpit: seasons, promises to review, and the pool's status, all read from the module's register."
+      "capture_note": "A garden's commitment pool in the Green Goods Hub: seasons, promises to review, and the pool's status, all read from the module's register."
     },
     {
       "page": "docs/docs/builders/getting-started.mdx",
@@ -15,7 +15,7 @@
     {
       "page": "docs/docs/builders/getting-started.mdx",
       "images": ["/img/builders/admin-hub-work.webp"],
-      "capture_note": "The admin cockpit's Hub, the first screen a steward lands on. Mock auth shows it for a test steward's garden.",
+      "capture_note": "Review, the first screen a steward lands on in the Hub. Mock auth shows it for a test steward's garden.",
       "status": "historical"
     },
     {
@@ -42,7 +42,7 @@
     {
       "page": "docs/docs/builders/integrations/hypercerts.mdx",
       "images": ["/img/builders/admin-hub-hypercerts.webp"],
-      "capture_note": "A steward's view: the Hub's Hypercerts tab, where a garden's certificates are minted and listed.",
+      "capture_note": "A steward's view: Review's Hypercerts tab, where a garden's certificates are minted and listed.",
       "status": "historical"
     },
     {
@@ -58,7 +58,7 @@
     {
       "page": "docs/docs/builders/integrations/passkey.mdx",
       "images": ["/img/builders/admin-sign-in.webp"],
-      "capture_note": "Sign-in in the cockpit: a passkey account first, a wallet second. The installed app opens the same way."
+      "capture_note": "Sign-in in the Hub: a passkey account first, a wallet second. The installed app opens the same way."
     },
     {
       "page": "docs/docs/builders/integrations/octant.mdx",
@@ -130,7 +130,7 @@
     {
       "page": "docs/docs/builders/architecture/design.mdx",
       "images": ["/img/design/design-system-admin-foundations-tokens.webp"],
-      "capture_note": "The cockpit's foundations: Material 3 roles, elevation, and type scale. Open in Storybook."
+      "capture_note": "The Hub's foundations: Material 3 roles, elevation, and type scale. Open in Storybook."
     },
     {
       "page": "docs/docs/builders/architecture/design.mdx",
@@ -140,13 +140,13 @@
     {
       "page": "docs/docs/builders/architecture/design.mdx",
       "images": ["/img/builders/admin-hub-work.webp"],
-      "capture_note": "The cockpit in use: the Hub's Work tab, with the translucent navigation dock and everything else solid on the canvas.",
+      "capture_note": "The Hub in use: Review's Work tab, with the translucent navigation dock and everything else solid on the canvas.",
       "status": "historical"
     },
     {
       "page": "docs/docs/builders/architecture/anatomy.mdx",
       "images": ["/img/builders/admin-hub-work.webp"],
-      "capture_note": "The Hub's Work tab, where submissions wait for a steward and approved ones stay on record.",
+      "capture_note": "Review's Work tab, where submissions wait for a steward and approved ones stay on record.",
       "status": "historical"
     },
     {
@@ -237,7 +237,23 @@
     {
       "page": "docs/docs/builders/packages/admin.mdx",
       "images": ["/img/builders/admin-hub-work.webp"],
-      "capture_note": "The Hub on its Work tab: AppBar, workspace canvas, and the navigation dock."
+      "capture_note": "Review on its Work tab with the Approved scope: AppBar, workspace canvas, and the navigation dock.",
+      "recorded_at": "2026-11-14",
+      "proof_class": "Storybook",
+      "engine": "Chromium (Playwright 1.65, headless)",
+      "data": "Fictional garden, account, work and certificate records.",
+      "capture_name": "review-approved-work",
+      "width": 2000,
+      "height": 1250,
+      "sha256": "0c3018f0a7a3f7ea7041dd62d0fc324a224e111d1a21037f0fae24753c3c1d45",
+      "source_revision": "76f1b1fd3",
+      "status": "current",
+      "story_id": "admin-workspaces-hub--approved-work",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "framing": "The full 1280 by 800 viewport at 1.5625x device pixels, light theme; no UI compositing"
     },
     {
       "page": "docs/docs/builders/packages/admin.mdx",
@@ -289,7 +305,7 @@
     {
       "page": "docs/docs/community/welcome.mdx",
       "images": ["/img/screenshots/client-work-media-current.png"],
-      "capture_note": "Start with the work in front of you. The app asks what to photograph,\n    then gives you space for the details. Someone from your garden reviews the record you send.\n    Submit Work walks through it.\n    Source: local static Storybook, Client/Work/SubmitWork,\n    Media With Example Photo; 13 October 2026, 390 \u00d7 844. Fixture build is recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    This is a fictional example, not a real Green Goods submission."
+      "capture_note": "Start with the work in front of you. The app asks what to photograph,\n    then gives you space for the details. Someone from your garden reviews the record you send.\n    Submit Work walks through it.\n    Source: local Storybook, Client/Work/SubmitWork,\n    Media With Example Photo; 8 November 2026, 390 \u00d7 844. Fixture build is recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    This is a fictional example, not a real Green Goods submission."
     },
     {
       "page": "docs/docs/community/how-it-works.mdx",
@@ -358,7 +374,7 @@
     {
       "page": "docs/docs/community/gardener-guide/uploading-your-work.mdx",
       "images": ["/img/screenshots/client-work-media-current.png"],
-      "capture_note": "Step 2: check the photo rule. Read what this action asks you to photograph. The counter tells you when you have enough; Details takes you to the questions.\n    Source: local static Storybook, Client/Work/SubmitWork, Media With Example Photo.\n    Captured 13 October 2026, 390 \u00d7 844; fixture build recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    The photo illustrates this fictional example. Use your own work photos when submitting."
+      "capture_note": "Step 2: check the photo rule. Read what this action asks you to photograph. The counter tells you when you have enough; Details takes you to the questions.\n    Source: local Storybook, Client/Work/SubmitWork, Media With Example Photo.\n    Captured 8 November 2026, 390 \u00d7 844; fixture build recorded in the Plan Hub image ledger.\n    Photo: Leon Brooks, Seedlings, public domain.\n    The photo illustrates this fictional example. Use your own work photos when submitting."
     },
     {
       "page": "docs/docs/community/gardener-guide/uploading-your-work.mdx",
@@ -384,7 +400,22 @@
     {
       "page": "docs/docs/community/steward-guide/creating-a-garden.mdx",
       "images": ["/img/screenshots/admin-create-garden-details.png"],
-      "capture_note": "Garden details, cropped to the fields in the desktop form. Source: deployed Storybook, Admin/Workspaces/Garden, Create Garden Route fixture; captured 12 October 2026. The deployed build identifier is not exposed."
+      "recorded_at": "2026-11-09",
+      "proof_class": "Storybook",
+      "engine": "Chromium (Playwright 1.60, headless)",
+      "data": "Fictional garden/account/work records; write callbacks are local stubs.",
+      "capture_name": "garden-details",
+      "width": 1616,
+      "height": 1224,
+      "sha256": "c6f45518458481817f35d0d530285f241d6a40bbbf880bc78ced1730383adeb0",
+      "source_revision": "a8d494876",
+      "status": "current",
+      "story_id": "admin-workspaces-garden--create-garden-route",
+      "viewport": {
+        "width": 960,
+        "height": 1200
+      },
+      "framing": "Actual component bounds plus 8px of the canvas, at 2x device pixels; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/funding-and-governance.mdx",
@@ -400,7 +431,23 @@
     {
       "page": "docs/docs/community/steward-guide/index.mdx",
       "images": ["/img/screenshots/admin-hub.webp"],
-      "capture_note": "The dashboard's Hub with nothing waiting. The garden's name is at the top left, and the bar at the bottom moves between workspaces. Source: deployed Storybook fixture, captured 12 October 2026. Build revision unavailable; fictional example data."
+      "capture_note": "Review with nothing waiting. The garden's name is at the top left, and the bar at the bottom moves between workspaces.",
+      "recorded_at": "2026-11-14",
+      "proof_class": "Storybook",
+      "engine": "Chromium (Playwright 1.65, headless)",
+      "data": "Fictional garden, account, work and certificate records.",
+      "capture_name": "review-empty-queue",
+      "width": 2000,
+      "height": 1250,
+      "sha256": "b5cda84161d15868b62e722d98c41befdfb159cbb163ad64951a01f0c3862576",
+      "source_revision": "76f1b1fd3",
+      "status": "current",
+      "story_id": "admin-workspaces-hub--work-queue",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "framing": "The full 1280 by 800 viewport at 1.5625x device pixels, light theme; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/index.mdx",
@@ -410,7 +457,23 @@
     {
       "page": "docs/docs/community/steward-guide/creating-impact-certificates.mdx",
       "images": ["/img/builders/admin-hub-hypercerts.webp"],
-      "capture_note": "The Hub's Hypercerts tab, where a garden's certificates are listed. Source: earlier Storybook fixture, October 2026. Exact capture day and build revision unrecorded; inspected 13 October 2026. Fictional example data."
+      "capture_note": "The Hypercerts tab in Review, where a garden's certificates are listed with the date each was minted and how many works it bundles.",
+      "recorded_at": "2026-11-14",
+      "proof_class": "Storybook",
+      "engine": "Chromium (Playwright 1.65, headless)",
+      "data": "Fictional garden, account, work and certificate records.",
+      "capture_name": "review-hypercerts",
+      "width": 2000,
+      "height": 1250,
+      "sha256": "fa64133047259179349d59614b11bb22dcc5a0b294dd562de9d5ce9114932b83",
+      "source_revision": "76f1b1fd3",
+      "status": "current",
+      "story_id": "admin-workspaces-hub--hypercerts-tab",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "framing": "The full 1280 by 800 viewport at 1.5625x device pixels, light theme; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/reviewing-work.mdx",
@@ -441,6 +504,27 @@
       "page": "docs/docs/community/steward-guide/managing-members.mdx",
       "images": ["/img/screenshots/admin-community-members.webp"],
       "capture_note": "Work on one member at a time. Add Member is at the top right. Use Manage Roles on the person's row when their access needs to change.\n  Source: deployed Storybook, Community / Members fixture, 12 October 2026; 2000 \u00d7 1250, fictional member directory. Build revision unavailable."
+    },
+    {
+      "page": "docs/docs/community/steward-guide/managing-members.mdx",
+      "images": ["/img/screenshots/admin-manage-roles.webp"],
+      "capture_note": "Manage Roles as an owner sees it: locks with their reason on the owner's own Owner and Steward roles, check boxes on the rest, and Review Removal disabled until a role is checked. No account or transaction proof.",
+      "recorded_at": "2026-11-21",
+      "proof_class": "Storybook",
+      "engine": "Headless Chromium 158 (Playwright), Storybook 10.6.6 dev server",
+      "data": "Fictional garden and member records from the Manage Roles story fixtures.",
+      "capture_name": "admin-manage-roles",
+      "width": 1344,
+      "height": 1344,
+      "sha256": "00b5d2529d503a90fe3cced373fb2acadf527380279c6b11cbe7c5d0684698be",
+      "source_revision": "851c89fff",
+      "status": "current",
+      "story_id": "admin-workflows-garden-managemembersdialog--owner-choosing",
+      "viewport": {
+        "width": 1000,
+        "height": 900
+      },
+      "framing": "The dialog element only, at 2x; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/managing-members.mdx",
@@ -513,22 +597,22 @@
     {
       "page": "docs/docs/community/gardener-guide/commitments.mdx",
       "images": ["/img/screenshots/guide-promise-choose.webp"],
-      "recorded_at": "2026-10-17",
+      "recorded_at": "2026-11-16",
       "proof_class": "Storybook",
-      "engine": "Chromium in-app browser",
+      "engine": "Headless Chromium (Playwright)",
       "data": "Fictional garden/account/work records; write callbacks are local stubs.",
       "capture_name": "promise-choose",
       "width": 480,
       "height": 900,
-      "sha256": "ab47eabf1f9a647c9d6567bb08a6fe4c7a47f2d521258f52627233738949f9d0",
-      "source_revision": "609a34b5 plus PRD-1156 documentation capture fixtures",
+      "sha256": "a2d62ee2eac351531a0f5780735d33d3443ff07560566edbaf6cf3415ecd469e",
+      "source_revision": "9195d6d0f plus the Home Offer or Ask stories (DL-181)",
       "status": "current",
-      "story_id": "client-commitments-gardenpool--chooser",
+      "story_id": "client-pwa-home--offer-or-ask-open",
       "viewport": {
         "width": 480,
         "height": 900
       },
-      "framing": "Actual component bounds or complete phone viewport; no UI compositing"
+      "framing": "Complete phone viewport at 1x; no UI compositing"
     },
     {
       "page": "docs/docs/community/gardener-guide/commitments.mdx",
@@ -1018,42 +1102,42 @@
     {
       "page": "docs/docs/community/steward-guide/creating-a-garden.mdx",
       "images": ["/img/screenshots/guide-garden-team.webp"],
-      "recorded_at": "2026-10-17",
+      "recorded_at": "2026-11-09",
       "proof_class": "Storybook",
-      "engine": "Chromium in-app browser",
+      "engine": "Chromium (Playwright 1.60, headless)",
       "data": "Fictional garden/account/work records; write callbacks are local stubs.",
       "capture_name": "garden-team",
-      "width": 688,
-      "height": 478,
-      "sha256": "da7ebea17ee1dd93b92309202f735b16a72e90af1e6b1413394c7e971ec43374",
-      "source_revision": "609a34b5 plus PRD-1156 documentation capture fixtures",
+      "width": 1376,
+      "height": 1272,
+      "sha256": "4549da17ef0d24052244ac314a17664cb1f612502463fb9ffc05b03cb5236ac1",
+      "source_revision": "a8d494876",
       "status": "current",
       "story_id": "admin-workflows-garden-teamstep--documentation",
       "viewport": {
         "width": 840,
         "height": 1100
       },
-      "framing": "Actual component bounds or complete phone viewport; no UI compositing"
+      "framing": "Actual component bounds plus 8px of the canvas, at 2x device pixels; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/creating-a-garden.mdx",
       "images": ["/img/screenshots/guide-garden-review.webp"],
-      "recorded_at": "2026-10-17",
+      "recorded_at": "2026-11-09",
       "proof_class": "Storybook",
-      "engine": "Chromium in-app browser",
+      "engine": "Chromium (Playwright 1.60, headless)",
       "data": "Fictional garden/account/work records; write callbacks are local stubs.",
       "capture_name": "garden-review",
-      "width": 784,
-      "height": 459,
-      "sha256": "3da10b74ef1d9b721b98ce64468730dd8756d977f79d0f717580f143f3a25a20",
-      "source_revision": "609a34b5 plus PRD-1156 documentation capture fixtures",
+      "width": 1568,
+      "height": 1150,
+      "sha256": "6d8c70c96cd239a272465c097f75e35e8b262a110e8862000a29e3dac746d997",
+      "source_revision": "a8d494876 plus the Documentation story's cost estimate from PRD-1458",
       "status": "current",
       "story_id": "admin-workflows-garden-reviewstep--documentation",
       "viewport": {
         "width": 840,
         "height": 1100
       },
-      "framing": "Actual component bounds or complete phone viewport; no UI compositing"
+      "framing": "Actual component bounds plus 8px of the canvas, at 2x device pixels; no UI compositing"
     },
     {
       "page": "docs/docs/community/steward-guide/managing-actions.mdx",

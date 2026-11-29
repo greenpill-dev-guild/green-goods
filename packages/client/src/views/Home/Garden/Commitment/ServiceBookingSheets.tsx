@@ -23,9 +23,12 @@ export interface ServiceBookingSheetsProps {
     onDeposit: () => void;
     onCheck: () => void;
   };
+  /** Confirm Your Visit also confirms the promise was kept, after the split and its transfer. */
+  confirms: boolean;
   onApproveSplit: () => void;
   onReport: (() => void) | null;
   exchange: {
+    available?: boolean;
     quote: ServiceExchangeQuote | null;
     reviewing: boolean;
     onOpen: () => void;
@@ -48,6 +51,7 @@ export function ServiceBookingSheets({
   sheet,
   onClose,
   redeem,
+  confirms,
   onApproveSplit,
   onReport,
   exchange,
@@ -80,15 +84,14 @@ export function ServiceBookingSheets({
         onDeposit={redeem.onDeposit}
         onCheck={redeem.onCheck}
         onExchange={exchange.onOpen}
-        // Only the rehearsal's pool quotes until the live one is configured, and only for
-        // vouchers the reader can spend.
-        canExchange={exchangeAvailable(snapshot)}
+        canExchange={exchange.available ?? exchangeAvailable(snapshot)}
       />
       <ServiceSplitSheet
         open={sheet === "split"}
         onOpenChange={close}
         view={booking}
         title={heading}
+        confirms={confirms}
         isPending={isPending}
         onApprove={onApproveSplit}
         onReport={onReport}

@@ -1,5 +1,6 @@
 import esMessages from "@green-goods/shared/i18n/es.json";
 import ptMessages from "@green-goods/shared/i18n/pt.json";
+import { SERVICE_ISSUER_ROUTES } from "@green-goods/shared/commitment-pooling";
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ComponentType } from "react";
 import { IntlProvider } from "react-intl";
@@ -30,7 +31,7 @@ const meta: Meta<typeof VoucherReserveCard> = {
     docs: {
       description: {
         component:
-          "Your Reserve (PRD-1297 surface 6, `SIssuer`), in the rail of an issuing garden's Promises tab under Review Promises: the vouchers its promised rewards draw on, kept apart from bookings, the funding garden's allowance, the service terms, the Safe's approvals read from the Safe, and the published cap. When the allowance can't cover a promised reward, the reward waits and Raise Allowance… repairs it. Balances and Riverside Commons are fictional.",
+          "Your Reserve (PRD-1297 surface 6, `SIssuer`), in the rail of an issuing garden's Promises tab under Review Promises. It leads with three numbers: the vouchers in reserve, kept apart from bookings, the rewards promised from them, and the bookings open. The funding garden's allowance, the service terms, the Safe's approvals read from the Safe, and the published cap fold under Reserve details. When the allowance can't cover a promised reward, the reward waits and Raise Allowance… repairs it. Balances and Riverside Commons are fictional.",
       },
     },
   },
@@ -54,8 +55,17 @@ const meta: Meta<typeof VoucherReserveCard> = {
 export default meta;
 type Story = StoryObj<typeof VoucherReserveCard>;
 
-/** Tech and Sun's reserve: 8 vouchers, 2 of Riverside Commons' 4 left, one signature per booking. */
-export const TechAndSun: Story = {};
+/** Tech and Sun's reserve: 8 in reserve, 3 promised, 3 booked; the rest folded until opened. */
+export const TechAndSun: Story = {
+  tags: ["storybook-ci"],
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(
+      card.getAllByTestId("voucher-reserve-stat").map((tile) => tile.textContent)
+    ).toEqual(["In reserve8", "Promised3", "Booked3"]);
+    await expect(card.getByText("Allowance for Riverside Commons")).not.toBeVisible();
+  },
+};
 
 /** Green Goods' reserve, where the Safe signs two of five. */
 export const GreenGoods: Story = {
@@ -64,9 +74,9 @@ export const GreenGoods: Story = {
     safe: STORY_GREEN_GOODS_SAFE,
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByText("Your Safe signs each one, 2 of 5 signatures")
-    ).toBeVisible();
+    const card = within(canvasElement);
+    await userEvent.click(card.getByText("Reserve details"));
+    await expect(card.getByText("Your Safe signs each one, 2 of 5 signatures")).toBeVisible();
   },
 };
 
@@ -109,6 +119,30 @@ export const AllowanceShortOfReward: Story = {
       )
     ).toBeVisible();
     await expect(card.queryByText("is used up", { exact: false })).toBeNull();
+  },
+};
+
+/**
+ * A reserve the live issuer catalog knows: Award Vouchers sits in the card's header, beside a
+ * subtitle that says the card also awards past work. Fixture data; the award desk itself needs
+ * the Agent and is not opened here.
+ */
+export const AwardsAvailable: Story = {
+  args: {
+    reserve: {
+      ...STORY_TECH_AND_SUN_VOUCHERS.reserve!,
+      issuer: {
+        ...STORY_TECH_AND_SUN_VOUCHERS.reserve!.issuer,
+        safe: SERVICE_ISSUER_ROUTES[0]!.assets[0]!.ownerReserve,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(card.getByRole("button", { name: "Award Vouchers" })).toBeEnabled();
+    await expect(
+      card.getByText("Vouchers you can send as rewards or award for past work", { exact: false })
+    ).toBeVisible();
   },
 };
 

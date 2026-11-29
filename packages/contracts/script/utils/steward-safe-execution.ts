@@ -166,23 +166,29 @@ export function stewardExecutionStore(directory: string, plan: StewardPlan, exec
       throw new Error("Existing steward journal binds different reviewed inputs");
     return row;
   }
+  function claim() {
+    mkdirSync(directory, { recursive: true });
+    const fd = openSync(file, "wx", 0o600);
+    try {
+      writeFileSync(fd, JSON.stringify({ ...binding, state: "submitting" }));
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    const parent = openSync(directory, "r");
+    try {
+      fsyncSync(parent);
+    } finally {
+      closeSync(parent);
+    }
+  }
   return {
     read,
-    claim() {
-      mkdirSync(directory, { recursive: true });
-      const fd = openSync(file, "wx", 0o600);
-      try {
-        writeFileSync(fd, JSON.stringify({ ...binding, state: "submitting" }));
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      const parent = openSync(directory, "r");
-      try {
-        fsyncSync(parent);
-      } finally {
-        closeSync(parent);
-      }
+    claim,
+    claimBroadcast(rehearsal: StewardRehearsal, signal: AbortSignal) {
+      signal.throwIfAborted();
+      validateStewardExecution(plan, rehearsal, execution);
+      claim();
     },
     record(hash: string, evidence?: unknown) {
       const previous = read();

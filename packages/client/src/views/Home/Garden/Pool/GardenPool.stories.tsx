@@ -220,6 +220,24 @@ export const QueuedCreationWalletChecking: Story = {
   ),
 };
 
+/**
+ * A request the queue refused: its season ended before it was sent, so the chain could no
+ * longer keep it. It never sends, so the row leads with why and offers only Discard (DL-172).
+ */
+export const QueuedCreationRefused: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withQueuedRequest({ ...QUEUED_REQUEST, failed: true, refusal: "cycle-ended" }, false),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByText("Didn't send")).toBeVisible();
+    await expect(row.getByText(/Its season or campaign ended before it was sent/)).toBeVisible();
+    await expect(row.queryByRole("button", { name: "Try Again" })).toBeNull();
+    await expect(row.getByRole("button", { name: "Discard" })).toBeEnabled();
+  },
+};
+
 export const Settled: Story = {
   beforeEach: withController(
     gardenPoolControllerFixture(SETTLED_PROMISES, { liveness: "settled" })
@@ -237,7 +255,8 @@ const LAPSED_SET = storyGroup({
 /**
  * A set past its due date that nobody has expired yet. Its untaken copies are still requested on
  * chain, but anyone may expire them, so the row counts them as ended and none as available, as
- * the group's page does (PRD-1347).
+ * the group's page does (PRD-1347), and its pill says Past due, as a single past-due promise's
+ * does (DL-176).
  */
 export const LapsedSet: Story = {
   tags: ["storybook-ci"],
@@ -261,7 +280,9 @@ export const LapsedSet: Story = {
     const row = within(canvasElement).getByRole("button", {
       name: /A group of 4 separate promises/,
     });
-    await expect(row).toHaveTextContent(/None available.*1 in progress, 3 ended/);
+    await expect(within(row).getByRole("status")).toHaveTextContent("Past due");
+    await expect(row).toHaveTextContent(/1 in progress, 3 ended/);
+    await expect(row).not.toHaveTextContent("None available");
   },
 };
 

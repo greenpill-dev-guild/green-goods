@@ -5,7 +5,7 @@
  * A filled header action, the FAB, a step marker and the shared primary
  * buttons put `--tone-on-action` (white in light, the tone's -900 ink in dark,
  * DL-009) on `--tone-action`, as a selected filter chip does (DL-101). Shared
- * buttons hover and press on `--tone-action-hover`, and the cockpit's filled
+ * buttons hover and press on `--tone-action-hover`, and the Hub's filled
  * actions are the shared primaries (DL-115, DL-119). A selected
  * filter chip is Shared's chip (DL-116): it keeps its fill and, on hover and
  * press, lays the neutral ink layer as a background image, beneath its label.
@@ -15,7 +15,7 @@
  * one while the label keeps its color. Painted over the label as well, it
  * pulls fill and label toward one ink, and Community's dark pair (4.58:1 at
  * rest) falls to 3.66:1 when pressed.
- * The tones resolve against the cockpit's amber ramp (index.css), set on <body>
+ * The tones resolve against the Hub's amber ramp (index.css), set on <body>
  * so the canvas and the dialogs, side sheets and toasts it portals share it:
  * Community's light orange-700 carries white at 5.02:1 there, where the shared
  * ramp those portals drew before gave it 4.01:1. Storybook mirrors the ramp.
@@ -27,6 +27,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(__dirname, path), "utf-8");
 const tokens = read("../../styles/admin-m3-tokens.css");
 const theme = read("../../../../shared/src/styles/theme.css");
+const generated = read("../../../../shared/src/styles/design-md.generated.css");
 const app = read("../../index.css");
 const storybook = read("../../../../shared/.storybook/surfaces.css");
 const fabButton = read("../../components/Shell/FabButton.tsx");
@@ -78,6 +79,12 @@ function resolveRgb(property: string, scopes: string[]): Rgb {
   return [Number(triple[1]), Number(triple[2]), Number(triple[3])];
 }
 
+/** A translucent token's `R G B` triple and its alpha, 1 when it declares none. */
+function resolveRgba(property: string, scopes: string[]): [Rgb, number] {
+  const percent = declared(property, scopes).match(/\/\s*([\d.]+)%/)?.[1];
+  return [resolveRgb(property, scopes), percent ? Number(percent) / 100 : 1];
+}
+
 function luminance([r, g, b]: Rgb): number {
   const [lr, lg, lb] = [r, g, b].map((channel) => {
     const c = channel / 255;
@@ -100,20 +107,20 @@ const STATES = ["--m3-state-hover", "--m3-state-focus", "--m3-state-pressed"].ma
   opacity: Number(declared(state, [blocks(tokens, ":root")])),
 }));
 
-const TONES = ["hub", "garden", "community", "actions", "home"];
+const TONES = ["review", "garden", "community", "actions", "home"];
 
-/** The class lists of the cockpit's filled controls that lay the ink layer. */
+/** The class lists of the Hub's filled controls that lay the ink layer. */
 const FILLED_CONTROLS: Record<string, string> = {
   FabButton:
     fabButton.match(/data-slot="fab-button"[\s\S]*?className=\{cn\(([\s\S]*?)\n\s*\)\}/)?.[1] ?? "",
 };
 
-/** The shared chip's selected rule, which the cockpit's filter chip renders (DL-116). */
+/** The shared chip's selected rule, which the Hub's filter chip renders (DL-116). */
 const SELECTED_CHIP = blocks(theme, '.gg-chip[aria-selected="true"]');
 
 /**
  * The state opacity the shared selected chip lays the neutral ink at on hover and
- * on press: a chip state token the cockpit sets to one of its M3 state opacities
+ * on press: a chip state token the Hub sets to one of its M3 state opacities
  * (index.css). It paints the layer as a background image, so beneath its label.
  */
 const SELECTED_CHIP_STATES = [":hover", ":active"].map((pseudo) => {
@@ -185,6 +192,38 @@ describe("workspace tone fills", () => {
     }
   });
 
+  it("gives the link-hover step a dark value, so dialogs hover and select at AA", () => {
+    // Dialogs, sheets and the command palette portal to <body>, outside the
+    // .admin-m3 block that lifts the step on the canvas, so they read <body>'s.
+    const themes = {
+      light: [RAMP.body, blocks(tokens, ":root"), blocks(theme, ":root"), generated, theme],
+      dark: [
+        RAMP_DARK.body,
+        RAMP.body,
+        blocks(tokens, '[data-theme="dark"]'),
+        blocks(theme, '[data-theme="dark"]'),
+        blocks(tokens, ":root"),
+        blocks(theme, ":root"),
+        generated,
+        theme,
+      ],
+    };
+    for (const [name, scopes] of Object.entries(themes)) {
+      const ink = resolveRgb("--primary-darker", scopes);
+      // A link hovers on the dialog's surface; the palette's selected row lays
+      // --primary-base at 16% over it (bg-primary-alpha-16).
+      const tint = resolveRgb("--primary-base", scopes);
+      for (const surface of ["--m3-surface-container", "--m3-surface-container-high"]) {
+        const fill = resolveRgb(surface, scopes);
+        expect(contrast(ink, fill), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        const selected = over(fill, tint, 0.16);
+        expect(contrast(ink, selected), `${name} selected on ${surface}`).toBeGreaterThanOrEqual(
+          4.5
+        );
+      }
+    }
+  });
+
   it("keeps one ramp for the canvas, what it portals and Storybook's admin stories", () => {
     // On <body>, the dialogs, side sheets, toasts and popovers that portal there draw it too.
     expect([RAMP.selector, RAMP_DARK.selector]).toEqual(["body", '[data-theme="dark"] body']);
@@ -192,6 +231,39 @@ describe("workspace tone fills", () => {
     expect(mirror.map((rule) => declarations(rule.body))).toEqual(
       [RAMP, RAMP_DARK].map((rule) => declarations(rule.body))
     );
+  });
+
+  it("gives the info roles their own dark values, so notices stay readable in dark", () => {
+    // <body>'s remap sits below theme.css's dark block on <html>, so an info role it
+    // sets keeps its light shade in dark unless the dark block sets it as well.
+    const infoRoles = (body: string) =>
+      declarations(body)
+        .map((declaration) => declaration.split(":")[0])
+        .filter((property) => property.startsWith("--information-"));
+    expect(infoRoles(RAMP_DARK.body)).toEqual(infoRoles(RAMP.body));
+    const themes = {
+      light: [RAMP.body, blocks(tokens, ":root"), blocks(theme, ":root"), theme],
+      dark: [
+        RAMP_DARK.body,
+        RAMP.body,
+        blocks(tokens, '[data-theme="dark"]'),
+        blocks(theme, '[data-theme="dark"]'),
+        blocks(tokens, ":root"),
+        blocks(theme, ":root"),
+        theme,
+      ],
+    };
+    for (const [name, scopes] of Object.entries(themes)) {
+      const [tint, alpha] = resolveRgba("--information-lighter", scopes);
+      // Info notices sit on cards and in dialogs, and carry the info ink or secondary text.
+      for (const surface of ["--m3-surface-container", "--m3-surface-container-high"]) {
+        const fill = over(resolveRgb(surface, scopes), tint, alpha);
+        for (const ink of ["--information-dark", "--text-sub-600"]) {
+          const ratio = contrast(resolveRgb(ink, scopes), fill);
+          expect(ratio, `${name} ${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 
   it("fills a selected filter chip in the tone where it sits, through Shared's chip", () => {
@@ -207,14 +279,14 @@ describe("workspace tone fills", () => {
     expect(theme.indexOf(".gg-chip:hover")).toBeLessThan(
       theme.indexOf('.gg-chip[aria-pressed="true"]')
     );
-    // Hover and press answer with the neutral ink layer at the cockpit's state opacities.
+    // Hover and press answer with the neutral ink layer at the Hub's state opacities.
     expect(SELECTED_CHIP_STATES).toEqual([
       { pseudo: ":hover", state: "--m3-state-hover" },
       { pseudo: ":active", state: "--m3-state-pressed" },
     ]);
   });
 
-  it("hovers and presses the cockpit's filled buttons, shared primaries, on --tone-action-hover", () => {
+  it("hovers and presses the Hub's filled buttons, shared primaries, on --tone-action-hover", () => {
     // Admin views render the shared primary for a filled action (DL-115, DL-119).
     for (const selector of [
       '.gg-button[data-emphasis="primary"]:hover',

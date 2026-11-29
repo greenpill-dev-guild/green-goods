@@ -26,21 +26,13 @@ export function CanvasGardenAccessState({
         titleAs="h1"
         icon={<RiSeedlingLine />}
         title={formatMessage({
-          id: "cockpit.access.noGardenTitle",
+          id: "hub.access.noGardenTitle",
           defaultMessage: "No garden access yet",
         })}
         description={
           canCreateGarden
-            ? formatMessage({
-                id: "cockpit.access.noGardenDescriptionCanCreate",
-                defaultMessage:
-                  "This wallet is not assigned to a steward or evaluator garden yet. Create a garden to start working in the canvas.",
-              })
-            : formatMessage({
-                id: "cockpit.access.noGardenDescription",
-                defaultMessage:
-                  "This wallet is not assigned to a steward or evaluator garden yet. Ask a garden owner or steward to add you before using the canvas.",
-              })
+            ? formatMessage({ id: "hub.access.noGardenDescriptionCanCreate" })
+            : formatMessage({ id: "hub.access.noGardenDescription" })
         }
         action={
           stewardAccess || canCreateGarden ? (
@@ -49,7 +41,7 @@ export function CanvasGardenAccessState({
               {canCreateGarden && (
                 <Button type="button" size="sm" onClick={onCreateGarden}>
                   {formatMessage({
-                    id: "cockpit.workspace.createGarden",
+                    id: "hub.workspace.createGarden",
                     defaultMessage: "Create Garden",
                   })}
                 </Button>

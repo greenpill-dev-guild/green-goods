@@ -112,6 +112,8 @@ const mocks = vi.hoisted(() => ({
   }>,
   managedGardens: new Set<string>(),
   claimRequests: [] as CommitmentClaimRequestRecord[],
+  /** Whether the take-up request read has answered. */
+  claimsAnswered: true,
   actions: [] as Action[],
   linked: new Set<string>(),
   worksGarden: null as string | null,
@@ -163,6 +165,9 @@ vi.mock("../../../hooks/garden/useGardenPermissions", () => ({
   }),
 }));
 
+vi.mock("../../../hooks/work/useWorkVisibility", () => ({
+  useWorkVisibility: () => ({ isReady: true, isLoading: false, isVisible: () => true }),
+}));
 vi.mock("../../../hooks/work/useWorks", () => ({
   useWorks: (garden: string) => {
     mocks.worksGarden = garden;
@@ -174,7 +179,10 @@ vi.mock("../../../hooks/commitment-pooling/useCommitmentPooling", () => ({
   useCommitment: () => mocks.commitmentQuery,
   useCommitmentPool: () => ({ pool: mocks.pool, isError: false, refetch: vi.fn() }),
   useCommitmentCycles: () => ({ data: mocks.cycles, isError: false, refetch: vi.fn() }),
-  useCommitmentClaimRequests: () => ({ claimRequests: mocks.claimRequests }),
+  useCommitmentClaimRequests: () => ({
+    claimRequests: mocks.claimRequests,
+    isSuccess: mocks.claimsAnswered,
+  }),
   useLinkedWorkUIDs: () => ({ linked: mocks.linked }),
 }));
 
@@ -255,6 +263,7 @@ beforeEach(() => {
     },
   ];
   mocks.managedGardens = new Set();
+  mocks.claimsAnswered = true;
   mocks.claimRequests = [
     claimFixture({ requestedBy: TUNDE, claimant: TUNDE, requestedAt: 1, state: "DECLINED" }),
     claimFixture({ requestedBy: TUNDE, claimant: TUNDE, requestedAt: 2, state: "DECLINED" }),
@@ -294,6 +303,25 @@ describe("useGardenCommitmentController", () => {
     mocks.commitmentQuery.isError = false;
     rerender({ commitmentId: 1001n });
     expect(result.current.status).toBe("ready");
+  });
+
+  it("says whether a take-up request waits only once the requests have been read", () => {
+    const takeUpPending = () =>
+      renderHook(() =>
+        useGardenCommitmentController({
+          chainId: DEMO_CHAIN_ID,
+          commitmentId: 1001n,
+          routeGarden: DEMO_GARDEN,
+        })
+      ).result.current.takeUpPending;
+
+    // The fixture holds one pending request among the declined ones.
+    expect(takeUpPending()).toBe(true);
+    mocks.claimRequests = mocks.claimRequests.filter((request) => request.state !== "PENDING");
+    expect(takeUpPending()).toBe(false);
+    // An unanswered or failed read proves nothing either way.
+    mocks.claimsAnswered = false;
+    expect(takeUpPending()).toBeNull();
   });
 
   it("derives the seat, act, claim state, and eligible unlinked work with real selectors", () => {
@@ -534,6 +562,39 @@ describe("useGardenCommitmentController", () => {
     });
   });
 
+  // With nobody named, CreditLib.isOrdinaryConfirmer takes these two by account,
+  // so a garden role lost before the queue sends must not hold the confirmation.
+  it.each([
+    ["a Request's creator", { direction: "REQUEST" as const, creator: TUNDE }],
+    [
+      "the person who took up an Offer",
+      { direction: "OFFER" as const, counterpartyKind: "INDIVIDUAL" as const, counterparty: TUNDE },
+    ],
+  ])("queues %s's confirmation free of the membership wait", async (_who, terms) => {
+    mocks.commitmentQuery.detail = commitmentDetailFixture({
+      commitment: commitmentFixture({ onchainState: "READY_FOR_CONFIRMATION", ...terms }),
+    });
+
+    const { result } = renderHook(() =>
+      useGardenCommitmentController({
+        chainId: DEMO_CHAIN_ID,
+        commitmentId: 1001n,
+        routeGarden: DEMO_GARDEN,
+      })
+    );
+    expect(result.current.confirmation.membershipNotRequired).toBe(true);
+
+    await act(async () => {
+      await result.current.acts.confirm();
+    });
+    expect(mocks.enqueue).toHaveBeenLastCalledWith({
+      act: "confirm",
+      commitmentId: 1001n,
+      gardenAddress: DEMO_GARDEN,
+      membershipNotRequired: true,
+    });
+  });
+
   it("rejects an act when the record is no longer ready", () => {
     mocks.commitmentQuery.detail = null;
     const { result } = renderHook(() =>
@@ -699,16 +760,19 @@ describe("useGardenCommitmentController", () => {
     expect(result.current.actKind).toBeNull();
     // Asking again is a take-up too, so it waits for the due date and stops at it.
     expect(result.current.canAskAgain).toBe(false);
+    expect(result.current.takeUpOpen).toBe(false);
 
     mocks.cycles = [cycleFixture({ endTime: now + 3_600n })];
     rerender();
     expect(result.current.actKind).toBe("takeUp");
     expect(result.current.canAskAgain).toBe(true);
+    expect(result.current.takeUpOpen).toBe(true);
 
     mocks.cycles = [cycleFixture({ endTime: now - 60n })];
     rerender();
     expect(result.current.actKind).toBeNull();
     expect(result.current.canAskAgain).toBe(false);
+    expect(result.current.takeUpOpen).toBe(false);
   });
 
   it("offers Ask Again only while the reader may still take the commitment up", () => {

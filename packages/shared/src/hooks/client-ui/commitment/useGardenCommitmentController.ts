@@ -21,6 +21,7 @@ import {
   isCommitmentCreator,
   selectCommitmentSeat,
 } from "../../../modules/commitment-pooling/selectors";
+import { isConfirmerByAccount } from "../../../modules/commitment-pooling/steward-selectors";
 import type { Address } from "../../../types/domain";
 import { useOnlineStatus } from "../../app/useOnlineStatus";
 import { usePrimaryAddress } from "../../auth/usePrimaryAddress";
@@ -38,6 +39,7 @@ import { useCommitmentQueueState } from "../../commitment-pooling/useCommitmentQ
 import { useCommitmentViewerRoles } from "../../commitment-pooling/useCommitmentViewerRoles";
 import { useCommitmentWorkDecisions } from "../../commitment-pooling/useCommitmentWorkDecisions";
 import { useDueClock } from "../../commitment-pooling/useDueClock";
+import { useWorkVisibility } from "../../work/useWorkVisibility";
 import { useWorks } from "../../work/useWorks";
 import type {
   GardenCommitmentActs,
@@ -71,6 +73,7 @@ export function useGardenCommitmentController(input: {
   const metadata = useCommitmentMetadataFor(commitmentQuery.detail?.commitment);
   const mutation = useCommitmentMutation({ chainId });
   const workGarden = commitmentQuery.detail?.commitment.providerGarden ?? null;
+  const workVisibility = useWorkVisibility(chainId);
   const { works } = useWorks(workGarden ?? "", { offline: true });
   const poolQuery = useCommitmentPool(
     { chainId, poolId: commitmentQuery.detail?.commitment.poolId ?? 0n },
@@ -135,7 +138,17 @@ export function useGardenCommitmentController(input: {
   const pendingClaimRequests = claimsQuery.claimRequests.filter(
     (request) => request.state === "PENDING"
   );
+  // Whether a take-up request waits is only known once the read answered; until then no
+  // surface may say that none does.
+  const takeUpPending = claimsQuery.isSuccess ? pendingClaimRequests.length > 0 : null;
   const hasPendingClaimRequest = ownRequest?.state === "PENDING";
+  const untaken = Boolean(
+    commitment && (commitment.derivedState === "OFFERED" || commitment.derivedState === "REQUESTED")
+  );
+  // Untaken and past due on the chain's clock: only once the due date is known.
+  const pastDue = Boolean(commitment && untaken && due.known && isPastDue(commitment, due.clock));
+  // Untaken and not past due on the chain's clock; never open before the due date is known.
+  const takeUpOpen = untaken && due.known && !pastDue;
   // Who may take this up. On a garden pool the chain gates a personal claim on
   // a role in the route garden. On the protocol pool the claim goes through a
   // garden of the reader's own, the host included for a personal claim, so any
@@ -199,16 +212,19 @@ export function useGardenCommitmentController(input: {
       (work.status === "approved" || work.status === "pending") &&
       !linkedElsewhere.has(work.id.toLowerCase())
   );
-  const membershipNotRequired = Boolean(
+  const named = Boolean(
     viewer && commitment?.confirmers?.some((entry) => entry.toLowerCase() === viewer.toLowerCase())
   );
+  // A named confirmer, a Request's creator or an Offer's taker confirms on their
+  // own account, so a garden role lost before the queue sends must not hold it.
+  const membershipNotRequired = isConfirmerByAccount(commitment, viewer);
   const confirmationGarden = roles.counterpartyGarden ?? routeGarden;
   const canNotYet = Boolean(
     viewer &&
       commitment &&
       (commitment.creator?.toLowerCase() === viewer.toLowerCase() ||
         commitment.counterparty?.toLowerCase() === viewer.toLowerCase() ||
-        membershipNotRequired ||
+        named ||
         roles.stewardsPoolGarden)
   );
   const confirmed =
@@ -329,6 +345,7 @@ export function useGardenCommitmentController(input: {
     metadata,
     pool: poolQuery.pool,
     works,
+    workVisibility,
     actions,
     roles,
     seat,
@@ -347,17 +364,16 @@ export function useGardenCommitmentController(input: {
     },
     ownRequest,
     pendingClaimRequests,
-    canAskAgain: Boolean(
-      commitment &&
-        (commitment.derivedState === "OFFERED" || commitment.derivedState === "REQUESTED") &&
-        !pending &&
-        !queueState.isUnavailable &&
-        // Every take-up entry point honours the members-only rule, asking again included.
-        canClaimHere === true &&
-        // Asking again is a take-up: never past due, and not before the due date is known.
-        due.known &&
-        !isPastDue(commitment, due.clock)
-    ),
+    takeUpOpen,
+    pastDue,
+    takeUpPending,
+    canAskAgain:
+      // Asking again is a take-up: never past due, and not before the due date is known.
+      takeUpOpen &&
+      !pending &&
+      !queueState.isUnavailable &&
+      // Every take-up entry point honours the members-only rule, asking again included.
+      canClaimHere === true,
     claimNeedsContext: isProtocolPool,
     membership,
     queue: {

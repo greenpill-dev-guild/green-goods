@@ -9,7 +9,9 @@
 
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { Action } from "@green-goods/shared/types/domain";
+import { getWorkMediaId, isWorkPhoto } from "@green-goods/shared/modules/work/media-processing";
+import type { Action, WorkInput } from "@green-goods/shared/types/domain";
+import { RiFilmLine } from "@remixicon/react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
@@ -63,6 +65,35 @@ function ReviewCard({
   );
 }
 
+function detailValue(input: WorkInput, raw: unknown, emptyValue: string): ReactNode {
+  if (raw === undefined || raw === null || raw === "") return emptyValue;
+  if (input.type === "repeater" && Array.isArray(raw)) {
+    if (raw.length === 0) return emptyValue;
+    return (
+      <ol className="list-decimal space-y-2 pl-4">
+        {raw.map((row, index) => (
+          <li key={index}>
+            <FactList frame="inset">
+              {(input.repeaterFields ?? []).map((field) => (
+                <FactRow
+                  key={field.key}
+                  label={field.title}
+                  value={detailValue(
+                    field,
+                    row && typeof row === "object" ? Reflect.get(row, field.key) : undefined,
+                    emptyValue
+                  )}
+                />
+              ))}
+            </FactList>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return Array.isArray(raw) ? raw.join(", ") : String(raw);
+}
+
 export function SubmitWorkReview({
   action,
   images,
@@ -77,12 +108,15 @@ export function SubmitWorkReview({
   const edit = formatMessage({ id: "app.common.edit", defaultMessage: "Edit" });
 
   const previews = useMemo(
-    () => images.map((file) => ({ name: file.name, url: URL.createObjectURL(file) })),
+    () =>
+      images.map((file) => ({ file, url: isWorkPhoto(file) ? URL.createObjectURL(file) : null })),
     [images]
   );
   useEffect(
     () => () => {
-      for (const preview of previews) URL.revokeObjectURL(preview.url);
+      for (const preview of previews) {
+        if (preview.url) URL.revokeObjectURL(preview.url);
+      }
     },
     [previews]
   );
@@ -132,8 +166,7 @@ export function SubmitWorkReview({
           <FactList frame="inset">
             {action.inputs.map((input) => {
               const raw = values[input.key];
-              const value =
-                raw === undefined || raw === null || raw === "" ? emptyValue : String(raw);
+              const value = detailValue(input, raw, emptyValue);
               return <FactRow key={input.key} label={input.title} value={value} />;
             })}
           </FactList>
@@ -170,7 +203,7 @@ export function SubmitWorkReview({
       <ReviewCard
         title={formatMessage({
           id: "app.admin.work.submit.section.photos",
-          defaultMessage: "Photos",
+          defaultMessage: "Media",
         })}
         onEdit={onEditStep ? () => onEditStep(2) : undefined}
         editText={edit}
@@ -178,24 +211,38 @@ export function SubmitWorkReview({
       >
         {previews.length > 0 ? (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {previews.map((preview) => (
-              <img
-                key={preview.url}
-                src={preview.url}
-                alt={preview.name}
-                className="aspect-square w-full rounded-lg border border-stroke-soft object-cover"
-              />
-            ))}
+            {previews.map((preview) =>
+              preview.url ? (
+                <img
+                  key={getWorkMediaId(preview.file)}
+                  src={preview.url}
+                  alt={preview.file.name}
+                  className="aspect-square w-full rounded-lg border border-stroke-soft object-cover"
+                />
+              ) : (
+                <div key={getWorkMediaId(preview.file)} className="min-w-0 space-y-1.5">
+                  <div className="flex aspect-square items-center justify-center rounded-lg border border-stroke-soft bg-bg-weak text-text-soft">
+                    <RiFilmLine className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="type-meta break-words text-text-sub">{preview.file.name}</p>
+                </div>
+              )
+            )}
           </div>
         ) : (
           <p className="type-body text-text-sub">
             {formatMessage({
               id: "app.admin.work.submit.review.noPhotos",
-              defaultMessage: "No photos added.",
+              defaultMessage: "No media added.",
             })}
           </p>
         )}
       </ReviewCard>
+      {editable ? (
+        <p className="type-meta text-text-sub">
+          {formatMessage({ id: "app.work.uploadConsent.reminder" })}
+        </p>
+      ) : null}
     </div>
   );
 }

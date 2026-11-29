@@ -351,6 +351,12 @@ test("API index lists every public path the Agent API and its route contracts wr
     rendered,
     /^\| `\/public\/saved-offers\/:savedOfferId` \| `DELETE`, `GET`, `OPTIONS`, `PUT` \| none \| `routes\/saved-offer-records\.ts` \|$/m,
   );
+  for (const [route, constant, source] of [
+    ["service-issuer-desk", "SERVICE_ISSUER_DESK_ROUTE", "service-issuer-desk"],
+    ["voucher-awards", "VOUCHER_AWARDS_ROUTE", "voucher-awards"],
+  ]) {
+    assert.ok(rendered.includes(`| \`/public/${route}\` | \`OPTIONS\`, \`POST\` | \`${constant}\` | \`routes/${source}.ts\` |`));
+  }
 });
 
 test("a field recorded on another network counts for the network that depends on it", () => {
@@ -654,7 +660,7 @@ test("personas page gives each persona a section, its journey, and the surfaces 
     assert.ok(rendered.includes(`| [${persona.display}](#${persona.id}) |`), persona.id);
   }
   // "Works in" is the union of the surfaces the persona's own interactions name, not a naming rule.
-  assert.match(rendered, /^\| \[Gardener\]\(#gardener\) \| [^|]+ \| Client app, Messaging agent \|$/m);
+  assert.match(rendered, /^\| \[Gardener\]\(#gardener\) \| [^|]+ \| Green Goods App, Messaging agent \|$/m);
   // Every interaction in the projection data is on the page.
   for (const journey of readJson(REPO_ROOT, projectionData).persona_journeys) {
     for (const engagement of journey.engagements) {
@@ -691,7 +697,7 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
     assert.match(everyday.text, new RegExp(`^### .+ \\{#${anchor}\\}$`, "m"), anchor);
   }
   // Secondary published fragments must land on a definition, not an empty footer anchor.
-  assert.match(rendered, /<a id="pwa-progressive-web-app"><\/a>\s+### Installed app \{#pwa\}/);
+  assert.match(rendered, /<a id="pwa-progressive-web-app"><\/a>\s+### Green Goods App \{#pwa\}/);
   assert.match(rendered, /<TermAnchor id="smart-account-account-abstraction" to="\/reference\/ontology#smart-account" \/>/);
   // An entry is the term's plain-language record. Its formal definition stays in the tables.
   const sidecar = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-ontology.json");
@@ -769,7 +775,7 @@ test("data model projects layered diagrams, every relationship, and all lifecycl
   const ontology = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-ontology.json");
   const flowcharts = blocks.filter((block) => block.startsWith("flowchart"));
   const machines = blocks.filter((block) => block.startsWith("stateDiagram-v2"));
-  assert.equal(flowcharts.length, 3);
+  assert.equal(flowcharts.length, 4);
   assert.equal(machines.length, ontology.state_machines.length);
   assert.match(rendered, /## Lifecycles/);
   const memberCount = (blocks.join("\n").match(/\]:::member/g) ?? []).length;
@@ -782,7 +788,8 @@ test("data model projects layered diagrams, every relationship, and all lifecycl
   assert.equal(renderedEdges, expectedEdges);
   assert.match(flowcharts[0], /garden\[[^\]]*\]:::member/);
   assert.doesNotMatch(flowcharts[0], /commitment_pool\[[^\]]*\]:::member/);
-  assert.match(flowcharts[2], /commitment_pool\[[^\]]*\]:::member/);
+  assert.match(flowcharts[2], /voucher_exchange_pool\[[^\]]*\]:::member/);
+  assert.match(flowcharts[3], /commitment_pool\[[^\]]*\]:::member/);
   // Mermaid ends a state-diagram label at `;` or `:`; a long label is unreadable on the arrow.
   const arrowLines = machines.flatMap((block) => block.split("\n").filter((line) => line.includes("-->")));
   const expectedArrows = ontology.state_machines.reduce(
@@ -959,6 +966,14 @@ test("guided journeys keep each handoff and known gate beside its Test ID", () =
   }
 });
 
+test("QA projection distinguishes rollout readiness from shipped release coverage", () => {
+  const projection = createProjections(REPO_ROOT).find((item) => item.output === "docs/docs/builders/quality/test-cases.mdx");
+  const rendered = renderProjection(REPO_ROOT, projection);
+  assert.match(rendered, /An active case is available to test; it does not mean the feature is deployed or the case has passed/);
+  assert.match(rendered, /## Rollout Readiness\n\nThese checks apply only to the scoped rollout build/);
+  assert.match(rendered, /### In progress: /);
+});
+
 test("task routing projects public ownership and one-way synchronization", () => {
   const projection = createProjections(REPO_ROOT).find(
     (item) => item.output === "docs/docs/builders/agentic/task-routing.mdx",
@@ -1114,6 +1129,7 @@ test("workflow catalog covers every workflow file, only CI Gate is required, and
   assert.match(section("CI Gate"), /Required status:\*\* yes, branch protection waits for it\./);
   assert.match(section("Dependabot Sync"), /CI Gate waits for same-repository pull requests authored by `dependabot\[bot\]`/);
   assert.match(section("Dependabot Sync Publish"), /Runs on:\*\* completion of another workflow/);
+  assert.match(section("Merge Gate"), /Runs on:\*\* the start and completion of another workflow; comments on issues and pull requests; pushes to `develop`/);
 });
 
 test("workflow inventory reads display name, sorted jobs, and triggers from the YAML", (t) => {

@@ -10,6 +10,7 @@ on:
       - "packages/contracts/**"
       - "scripts/contracts/**"
       - "scripts/lib/git-guardrails.mjs"
+      - "scripts/data/solhint-baseline.json"
       - "scripts/quality/check-source-structure.js"
       - ".github/actions/setup-js/action.yml"
       - ".github/workflows/contracts.yml"
@@ -21,6 +22,7 @@ on:
       - "packages/contracts/**"
       - "scripts/contracts/**"
       - "scripts/lib/git-guardrails.mjs"
+      - "scripts/data/solhint-baseline.json"
       - "scripts/quality/check-source-structure.js"
       - ".github/actions/setup-js/action.yml"
       - ".github/workflows/contracts.yml"
@@ -51,7 +53,7 @@ jobs:
           submodules: recursive
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.7.1
           cache: false # explicit actions/cache steps below own Foundry caching; the action's built-in cache only saved empty strays
@@ -118,7 +120,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.7.1
           cache: false # explicit actions/cache steps below own Foundry caching; the action's built-in cache only saved empty strays
@@ -146,16 +148,31 @@ jobs:
           SOLIDITY_TEST_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: bun run check --only solidity-test-names
 
-      - name: Run Solidity naming guardrail tests
-        run: node --test scripts/contracts/check-solidity-test-names.test.mjs
+      - name: Run Solidity guardrail tests
+        run: node --test scripts/contracts/check-solidity-test-names.test.mjs scripts/contracts/check-solhint-baseline.test.mjs scripts/contracts/coverage-policy.test.mjs
 
       - name: Run contract lint
         working-directory: packages/contracts
+        env:
+          SOLHINT_BASELINE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: bun run lint --check
 
       - name: Build contracts
         working-directory: packages/contracts
         run: bun run build
+
+      # Consumers import the committed ABIs, so a contract change that alters an ABI must commit it.
+      # Regenerating from the build just made, the authoritative list in script/build-abis.ts, must
+      # leave abis/ exactly as committed, with nothing new.
+      - name: Check committed ABIs are current
+        working-directory: packages/contracts
+        run: |
+          bun run build:abis
+          if [ -n "$(git status --porcelain -- abis)" ]; then
+            git status --short -- abis
+            echo "::error::Committed ABIs are stale. Run 'bun run build && bun run build:abis' in packages/contracts and commit abis/."
+            exit 1
+          fi
 
       - name: Check deployed bytecode sizes (EIP-170)
         working-directory: packages/contracts
@@ -174,7 +191,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: "22.22.1"
+          node-version: "22.23.4"
 
       - name: Resolve realism gate phase
         id: realism-phase
@@ -249,7 +266,7 @@ jobs:
           submodules: recursive
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.7.1
           cache: false # explicit actions/cache steps below own Foundry caching; the action's built-in cache only saved empty strays
@@ -370,7 +387,7 @@ jobs:
           submodules: recursive
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.7.1
           cache: false # explicit actions/cache steps below own Foundry caching; the action's built-in cache only saved empty strays

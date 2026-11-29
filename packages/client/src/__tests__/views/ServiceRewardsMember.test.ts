@@ -4,11 +4,15 @@
  * Teo to approve more; a short reserve waits for a top-up; either way the reward is unchanged.
  */
 
-import type { RewardStoryState } from "../../../../shared/.storybook/voucherBookingFixtures";
+import {
+  type RewardStoryState,
+  rewardStoryCoreState,
+} from "../../../../shared/.storybook/voucherBookingFixtures";
+import es from "@green-goods/shared/i18n/es";
+import pt from "@green-goods/shared/i18n/pt";
 import en from "@green-goods/shared/i18n/en";
 import { createIntl } from "react-intl";
 import { describe, expect, it } from "vitest";
-import { rewardStoryCoreState } from "../../../../shared/.storybook/voucherBookingFixtures";
 import {
   requestRewardDeliveries,
   type RequestRewardDelivery,
@@ -66,6 +70,10 @@ describe("a request rewarded with a member's voucher", () => {
     expect(result.rows[0]?.status.label).toBe(label);
     expect(result.messageLinks).toHaveLength(status === "preparing" ? 0 : 1);
     expect(result.facts.some((fact) => fact.id === "aside")).toBe(false);
+    if (status === "on-the-way") {
+      expect(result.band.sentence).toBe(result.rows[0]?.detail);
+      expect(result.band.sentence).toContain("20 minutes or longer. Do not send it again.");
+    }
     if (status === "received") expect(result.band.sentence).toContain("recorded recipients");
   });
   it.each([
@@ -140,7 +148,41 @@ describe("a request rewarded with a member's voucher", () => {
     );
   });
 
-  it("says a single voucher that arrived is in the reader's account", () => {
-    expect(rewards("received").band.sentence).toBe("Your Teo Alves voucher is in your account.");
+  it("says a single voucher that arrived is in the reader's account, and drops the set-aside fact", () => {
+    const received = rewards("received");
+    expect(received.band.sentence).toBe("Your Teo Alves voucher is in your account.");
+    expect(received.facts.map((fact) => fact.id)).toEqual(["arrive"]);
+    expect(rewards("open").facts.map((fact) => fact.id)).toEqual(["arrive", "aside"]);
+  });
+});
+
+describe("voucher service and arrival details", () => {
+  it.each([
+    ["en", en, "Integration lesson: 60 minutes for 1 voucher", "Arrived"],
+    ["es", es, "Clase de integración: 60 minutos por 1 vale", "Llegó el"],
+    ["pt", pt, "Aula de integração: 60 minutos por 1 vale", "Chegou em"],
+  ] as const)("formats reviewed service terms and the received reward's time in %s", (locale, messages, description, arrived) => {
+    const snapshot = memberRewardStorySnapshot("received");
+    const reward = requestRewardDeliveries(snapshot)![0]!;
+    delete snapshot.pilot;
+    snapshot.earnedReward = { ...reward, receivedAt: 1792862400 };
+    const input = {
+      snapshot,
+      coreState: "FULFILLED" as const,
+      issuer: LESSON_STORY_ISSUER,
+      garden: "Test garden",
+      takeUp: null,
+    };
+    const local = createIntl({ locale, messages });
+    const row = serviceRewardsView(input, local)!.rows[0]!;
+    expect(row.services).toEqual([description]);
+    expect(row.arrival?.label).toContain(arrived);
+    expect(row.arrival?.dateTime).toBe(new Date(1792862400 * 1000).toISOString());
+    // An arrival the receipt doesn't date, or terms the wallet hasn't named, draw no line at all.
+    snapshot.earnedReward.receivedAt = null;
+    expect(serviceRewardsView(input, local)!.rows[0]?.arrival).toBeNull();
+    expect(serviceRewardsView({ ...input, issuer: null }, local)!.rows[0]?.services).toEqual([]);
+    snapshot.earnedReward.status = "on-the-way";
+    expect(serviceRewardsView(input, local)!.rows[0]?.arrival).toBeNull();
   });
 });

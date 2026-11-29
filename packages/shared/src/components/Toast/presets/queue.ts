@@ -7,11 +7,11 @@ const queueDefaults = {
   approvalCompleted: { title: "Approval sent", message: "Status updated." },
   syncSuccess: { title: "Offline jobs synced" },
   syncError: {
-    title: "Some jobs failed to sync",
+    title: "Didn't send",
     message: "We'll retry automatically in the background.",
   },
   jobFailed: {
-    title: "Sync failed",
+    title: "Didn't send",
     workMessage: "Your work is still saved on this device. Open Your Work to try again.",
     approvalMessage: "Your decision is still saved on this device. Open Your Work to try again.",
     workMessageInGarden:
@@ -22,7 +22,7 @@ const queueDefaults = {
     review: "Review",
   },
   retryFailed: {
-    title: "Couldn't send it",
+    title: "Didn't send",
     message: "It's still saved on this device. You can try again.",
   },
   stillQueued: {

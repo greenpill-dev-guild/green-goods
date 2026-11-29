@@ -36,6 +36,7 @@ function workController(overrides: Record<string, unknown> = {}): WorkController
     linkIntent: null,
     mediaClickRef: { current: null },
     cameraClickRef: { current: null },
+    documentClickRef: { current: null },
     toggleAudioRecording: vi.fn(),
     isRecording: false,
     start: { skipped: false, back: vi.fn(() => false) },
@@ -91,16 +92,13 @@ describe("useSubmissionFlowController", () => {
     expect(work.result.current.stage).toBe("start");
     expect(work.result.current.progress).toBe(1);
 
+    // Evidence shows the same four markers with Start done, and its path opens on Media (DL-153).
     const evidence = renderEvidence(evidenceController());
     expect(evidence.result.current.kind).toBe("evidence");
-    expect(evidence.result.current.stages).toEqual(["media", "details", "review"]);
-    expect(evidence.result.current.stageLabelIds).toEqual([
-      "app.work.step.media",
-      "app.work.step.details",
-      "app.work.step.review",
-    ]);
+    expect(evidence.result.current.stages).toEqual(work.result.current.stages);
+    expect(evidence.result.current.stageLabelIds).toEqual(work.result.current.stageLabelIds);
     expect(evidence.result.current.stage).toBe("media");
-    expect(evidence.result.current.progress).toBe(1);
+    expect(evidence.result.current.progress).toBe(2);
   });
 
   it("moves the work kind through the work store's step and submits from Review", () => {
@@ -151,9 +149,10 @@ describe("useSubmissionFlowController", () => {
 
     act(() => result.current.forward?.run());
     expect(result.current.stage).toBe("details");
+    expect(result.current.progress).toBe(3);
     act(() => result.current.forward?.run());
     expect(result.current.stage).toBe("review");
-    expect(result.current.progress).toBe(3);
+    expect(result.current.progress).toBe(4);
     expect(controller.submit).not.toHaveBeenCalled();
 
     act(() => result.current.forward?.run());
@@ -341,19 +340,24 @@ describe("useSubmissionFlowController", () => {
     gallery.id = "work-media-upload";
     const camera = document.createElement("input");
     camera.id = "proof-media-camera";
-    document.body.append(gallery, camera);
+    const documents = document.createElement("input");
+    documents.id = "proof-document-upload";
+    document.body.append(gallery, camera, documents);
     const galleryClick = vi.spyOn(gallery, "click");
     const cameraClick = vi.spyOn(camera, "click");
+    const documentsClick = vi.spyOn(documents, "click");
     try {
       const atStart = renderWork(workController());
       expect(atStart.result.current.mediaTools).toBeNull();
 
       const openGallery = vi.fn();
+      const openDocuments = vi.fn();
       const toggleAudioRecording = vi.fn();
       const work = renderWork(
         workController({
           activeTab: "Media",
           mediaClickRef: { current: openGallery },
+          documentClickRef: { current: openDocuments },
           toggleAudioRecording,
           isRecording: true,
         })
@@ -364,6 +368,9 @@ describe("useSubmissionFlowController", () => {
       workTools?.openGallery();
       expect(openGallery).toHaveBeenCalledTimes(1);
       expect(galleryClick).not.toHaveBeenCalled();
+      // Documents have their own picker, apart from the photos.
+      workTools?.openDocuments();
+      expect(openDocuments).toHaveBeenCalledTimes(1);
       workTools?.toggleRecording();
       expect(toggleAudioRecording).toHaveBeenCalledTimes(1);
       const fallback = renderWork(workController({ activeTab: "Media" }));
@@ -376,6 +383,8 @@ describe("useSubmissionFlowController", () => {
       expect(proofTools).toMatchObject({ isRecording: false, disabled: true });
       proofTools?.openCamera();
       expect(cameraClick).toHaveBeenCalledTimes(1);
+      proofTools?.openDocuments();
+      expect(documentsClick).toHaveBeenCalledTimes(1);
       proofTools?.toggleRecording();
       expect(toggleRecording).toHaveBeenCalledTimes(1);
       act(() => evidence.result.current.forward?.run());
@@ -383,6 +392,7 @@ describe("useSubmissionFlowController", () => {
     } finally {
       gallery.remove();
       camera.remove();
+      documents.remove();
     }
   });
 

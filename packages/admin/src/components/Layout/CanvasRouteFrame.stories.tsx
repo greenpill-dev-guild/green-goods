@@ -37,7 +37,7 @@ export const StateCatalog: Story = {
         variant="canvas"
         sticky
         metadata={<span>Rio Rainforest Lab</span>}
-        backLink={{ to: "/hub", label: "Back to hub" }}
+        backLink={{ to: "/review", label: "Back to Review" }}
       >
         <AdminTabRail
           ariaLabel="Garden workspace sections"
@@ -45,7 +45,7 @@ export const StateCatalog: Story = {
           onChange={() => {}}
           tabs={[
             { id: "overview", label: "Overview" },
-            { id: "impact", label: "Impact", count: 6 },
+            { id: "impact", label: "Impact" },
             { id: "settings", label: "Settings" },
           ]}
         />

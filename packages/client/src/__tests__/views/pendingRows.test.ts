@@ -63,7 +63,7 @@ function proof(overrides: Partial<PendingProof>): PendingProof {
     commitment: null,
     title: "Repair the north fence panel",
     savedAt: Date.now(),
-    contents: { photos: 2, videos: 0, voiceNotes: 0, links: 0, words: false },
+    contents: { photos: 2, videos: 0, documents: 0, voiceNotes: 0, links: 0, words: false },
     waitingReason: null,
     failed: false,
     sending: false,
@@ -84,12 +84,10 @@ describe("Pending order and filters", () => {
       place("workshop draft", "draft", "proof", 45),
       place("herbs", "upload", "work", 30),
       place("seed library", "needs", "work", 5),
-      place("to review", "needsReview", "work", 1),
     ]);
 
     expect(sorted.map((row) => row.name)).toEqual([
       "seed library",
-      "to review",
       "compost",
       "herbs",
       "fence proof",
@@ -117,6 +115,39 @@ describe("Pending rows", () => {
     expect(row.type === "work" && row.card).toMatchObject({
       pill: "Can't upload",
       status: "Action ended",
+      statusTone: "error",
+    });
+  });
+
+  it("names every send that gave up Didn't send, a reverted one included (DL-177)", () => {
+    const didntSend = { pill: "Didn't send", status: "Nothing was sent" };
+    // A send that used up its tries, one the chain reverted, and one Upload all flagged because
+    // the batch it rode in reverted: no single item explains that, so the record never refused it.
+    for (const work of [
+      queuedWork("retry-required"),
+      queuedWork("reverted"),
+      queuedWork("blocked", "batch-reverted"),
+    ]) {
+      const row = submissionRow(work, true, context);
+      expect(row.type === "work" && row.card).toEqual(expect.objectContaining(didntSend));
+      expect(row.type === "work" && row.card.statusTone).toBeUndefined();
+    }
+    for (const status of [
+      { state: "reverted" as const },
+      { state: "blocked" as const, reason: "batch-reverted" },
+    ]) {
+      const row = decisionRow(
+        { ...queuedWork("ready"), id: "0xabc", status: "pending" },
+        { jobId: "approval-1", status, savedAt: 1 },
+        context
+      );
+      expect(row.type === "decision" && row.card).toEqual(expect.objectContaining(didntSend));
+    }
+    // A check that refused the item alone is a refusal, not a send that gave up.
+    const refused = submissionRow(queuedWork("blocked", "reverted"), true, context);
+    expect(refused.type === "work" && refused.card).toMatchObject({
+      pill: "Can't upload",
+      status: "The record refused it",
       statusTone: "error",
     });
   });
@@ -202,6 +233,37 @@ describe("Pending rows", () => {
     });
     expect(card(offline, sent)?.status).toBe("Checks again when you're connected");
     expect(card({ ...wallet, ...offline }, sent)?.status).toBe("Check again when you're connected");
+  });
+
+  // A Safe only proposed it: work, a review and proof each say who they wait for (PRD-1564).
+  it("says a send a Safe only proposed waits for the Safe's signers, on every kind of row", () => {
+    const safe = "Waiting for the Safe's signers";
+    const work = {
+      ...queuedWork("awaiting-confirmation"),
+      metadata: JSON.stringify({
+        submissionState: "awaiting-confirmation",
+        awaiting: "safe-signers",
+      }),
+    };
+    const workRow = submissionRow(work, true, context);
+    expect(workRow.type === "work" && workRow.card).toMatchObject({
+      kind: "checking",
+      status: safe,
+    });
+
+    const decision = decisionRow(
+      { ...work, id: "0xabc", status: "pending" as const },
+      { jobId: "approval-1", status: { state: "sent", awaiting: "safe-signers" }, savedAt: 1 },
+      context
+    );
+    expect(decision.type === "decision" && decision.card).toMatchObject({ status: safe });
+
+    const proposed = proof({ waitingReason: "awaiting-confirmation", awaiting: "safe-signers" });
+    const proofCard = proofRow(proposed, { ...context, sendsFromTap: true });
+    expect(proofCard.type === "proof" && proofCard.card).toMatchObject({
+      status: safe,
+      locked: false,
+    });
   });
 });
 

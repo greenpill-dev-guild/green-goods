@@ -4,6 +4,7 @@ import { logger } from "../modules/app/logger";
 import {
   LEGACY_PASSKEY_PROFILE,
   PILOT_PASSKEY_PROFILE,
+  isKernel033PasskeyProfile,
   type PasskeyAccountProfileId,
 } from "../modules/auth/account-profile";
 import type { PasskeyCredential } from "../modules/auth/session";
@@ -92,7 +93,7 @@ export function createPasskeySessionServices(adapters: PasskeyAdapters) {
           primaryChainId: chainId,
           expectedAddress: address,
           buildSmartAccount: (credential, targetChainId) =>
-            profile === PILOT_PASSKEY_PROFILE
+            isKernel033PasskeyProfile(profile)
               ? adapters.buildSmartAccount(credential, targetChainId, rpId, undefined, profile)
               : adapters.buildSmartAccount(credential, targetChainId, rpId, address),
         }),
@@ -115,7 +116,14 @@ export function createPasskeySessionServices(adapters: PasskeyAdapters) {
     async ({ input, signal }) => {
       const assertActive = guardSessionCommit(signal);
       const authMode = session.getAuthMode();
-      if (session.hasSignedOutSentinel() || authMode === "wallet" || authMode === "embedded") {
+      // A saved wallet, embedded or email session is restored by its own path, never as a
+      // passkey that happens to be cached on the same phone.
+      if (
+        session.hasSignedOutSentinel() ||
+        authMode === "wallet" ||
+        authMode === "embedded" ||
+        authMode === "openfort"
+      ) {
         return null;
       }
       const credential = session.getStoredCredential();
@@ -169,7 +177,7 @@ export function createPasskeySessionServices(adapters: PasskeyAdapters) {
             primaryChainId: input.chainId,
             expectedAddress: address,
             buildSmartAccount: (credential, targetChainId) =>
-              profile === PILOT_PASSKEY_PROFILE
+              isKernel033PasskeyProfile(profile)
                 ? adapters.buildSmartAccount(credential, targetChainId, rpId, undefined, profile)
                 : adapters.buildSmartAccount(credential, targetChainId, rpId, address),
           }),

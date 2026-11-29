@@ -48,17 +48,17 @@ export default meta;
 type Story = StoryObj;
 
 const TabsDemo = ({ tone }: { tone: string }) => {
-  const [active, setActive] = useState("review");
+  const [active, setActive] = useState("work");
   return (
     <AdminTabRail
       ariaLabel={`${tone} sections`}
       activeId={active}
       onChange={setActive}
       tabs={[
-        { id: "review", label: "Review", count: 12 },
-        { id: "assess", label: "Assess", count: 5 },
-        { id: "certify", label: "Certify", count: 3 },
-        { id: "history", label: "History" },
+        { id: "work", label: "Work", count: 12 },
+        { id: "confirm", label: "Confirm", count: 3 },
+        { id: "assess", label: "Assessments" },
+        { id: "certify", label: "Hypercerts" },
       ]}
     />
   );
@@ -70,7 +70,7 @@ const ToneCell = ({
   tone,
   name,
 }: {
-  tone: "hub" | "garden" | "community" | "actions";
+  tone: "review" | "garden" | "community" | "actions";
   name: string;
 }) => (
   <section
@@ -119,7 +119,7 @@ const ToneGrid = ({ theme }: { theme: "light" | "dark" }) => (
   >
     <div className="type-label-sm font-semibold uppercase text-text-sub">{theme}</div>
     <div className="grid gap-4 md:grid-cols-2">
-      <ToneCell tone="hub" name="Hub" />
+      <ToneCell tone="review" name="Review" />
       <ToneCell tone="garden" name="Garden" />
       <ToneCell tone="community" name="Community" />
       <ToneCell tone="actions" name="Actions" />

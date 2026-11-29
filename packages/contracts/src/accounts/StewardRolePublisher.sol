@@ -115,6 +115,7 @@ contract StewardRolePublisher is ReentrancyGuard, IStewardRoleObserver {
     }
 
     /// @dev Native Safe reconciliation is isolated by the dual-chain publisher; legacy publishers have no local Safe.
+    // solhint-disable-next-line no-empty-blocks
     function _afterSync(address) internal virtual { }
 
     function _nextState(address account) private view returns (State memory next) {

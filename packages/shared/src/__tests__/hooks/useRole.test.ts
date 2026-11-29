@@ -17,9 +17,19 @@ const gardens = [
 const mocks = vi.hoisted(() => ({
   auth: { isReady: true, authMode: "passkey", smartAccountAddress: null as string | null },
   registry: { canDeploy: false, isOwner: false, isInAllowlist: false, loading: false },
+  protocol: {
+    team: false,
+    productLead: false,
+    agents: false,
+    deployer: false,
+    isLoading: false,
+    isError: false,
+  },
   chainId: 11155111,
   query: vi.fn(),
 }));
+
+vi.mock("../../hooks/roles/useProtocolRoles", () => ({ useProtocolRoles: () => mocks.protocol }));
 
 vi.mock("../../providers/Auth", () => ({
   useAuthContext: () => mocks.auth,
@@ -31,6 +41,9 @@ vi.mock("../../hooks/blockchain/useDeploymentRegistry", () => ({
 }));
 vi.mock("../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => mocks.chainId,
+}));
+vi.mock("../../config/blockchain", () => ({
+  getNetworkConfig: () => ({ rootGarden: { address: "garden-2", tokenId: 0 } }),
 }));
 vi.mock("../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: (...args: unknown[]) => mocks.query(...args) },
@@ -44,6 +57,14 @@ beforeEach(() => {
   mocks.auth = { isReady: true, authMode: "passkey", smartAccountAddress: SMART_ACCOUNT };
   mocks.registry = { canDeploy: false, isOwner: false, isInAllowlist: false, loading: false };
   mocks.chainId = CHAIN_ID;
+  mocks.protocol = {
+    team: false,
+    productLead: false,
+    agents: false,
+    deployer: false,
+    isLoading: false,
+    isError: false,
+  };
   mocks.query.mockReset().mockImplementation(async (_document, { steward, chainId }) => ({
     data: {
       Garden: steward[0] === SMART_ACCOUNT.toLowerCase() && chainId === CHAIN_ID ? gardens : [],
@@ -58,6 +79,16 @@ afterEach(() => {
 });
 
 describe("useRole", () => {
+  it("recognizes Team independently from local stewardship and registry permissions", async () => {
+    mocks.protocol.team = true;
+    mocks.query.mockResolvedValue({ data: { Garden: [] } });
+    const { result } = renderRole();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.isProtocolTeam).toBe(true);
+    expect(result.current.isSteward).toBe(false);
+    expect(result.current.isDeployer).toBe(false);
+  });
+
   it("queries the normalized smart account and current chain despite a connected EOA", async () => {
     const { result } = renderRole();
     await waitFor(() => expect(result.current.role).toBe("steward"));
@@ -74,6 +105,26 @@ describe("useRole", () => {
     });
   });
 
+  it("removes a cached steward hint immediately when another tab records a departure", async () => {
+    const { result } = renderRole();
+    await waitFor(() => expect(result.current.stewardGardens).toEqual(gardens));
+    const key = "greengoods:garden-departures";
+    const fence = JSON.stringify({
+      [`${CHAIN_ID}:${gardens[1].id}:${SMART_ACCOUNT.toLowerCase()}`]: "50",
+    });
+    try {
+      act(() => {
+        localStorage.setItem(key, fence);
+        window.dispatchEvent(Object.assign(new Event("storage"), { key }));
+      });
+      expect(result.current.stewardGardens).toEqual([gardens[0]]);
+      expect(result.current.isProtocolTeam).toBe(false);
+      expect(mocks.query).toHaveBeenCalledOnce();
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
   it.each([false, true])("keeps deployer rights when stewardship is %s", async (isSteward) => {
     mocks.registry = { canDeploy: true, isOwner: true, isInAllowlist: true, loading: false };
     mocks.query.mockResolvedValueOnce({ data: { Garden: isSteward ? [gardens[0]] : [] } });
@@ -86,6 +137,38 @@ describe("useRole", () => {
       stewardGardens: isSteward ? [gardens[0]] : [],
       deploymentPermissions: { canDeploy: true, isOwner: true, isInAllowlist: true },
     });
+  });
+
+  it.each([
+    {
+      who: "an allowlisted creator with no role in the Community Garden",
+      registry: { canDeploy: true, isOwner: false, isInAllowlist: true },
+      steward: [gardens[0]],
+      isProtocolTeam: false,
+    },
+    {
+      who: "a Community Garden steward who is not allowlisted",
+      registry: { canDeploy: false, isOwner: false, isInAllowlist: false },
+      steward: [gardens[1]],
+      isProtocolTeam: false,
+    },
+    {
+      who: "the registry owner with no role in the Community Garden",
+      registry: { canDeploy: true, isOwner: true, isInAllowlist: false },
+      steward: [],
+      isProtocolTeam: false,
+    },
+  ])("treats $who as protocol team: $isProtocolTeam", async ({
+    registry,
+    steward,
+    isProtocolTeam,
+  }) => {
+    mocks.registry = { ...registry, loading: false };
+    mocks.query.mockResolvedValueOnce({ data: { Garden: steward } });
+    const { result } = renderRole();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.isProtocolTeam).toBe(isProtocolTeam);
+    expect(result.current.isDeployer).toBe(registry.canDeploy);
   });
 
   it("does not reuse another identity's or chain's cached stewardship", async () => {
@@ -146,6 +229,34 @@ describe("useRole", () => {
     mocks.registry.loading = false;
     rerender();
     expect(result.current.loading).toBe(false);
+  });
+
+  it("keeps a failed steward-gardens read settled when another consumer mounts or the tab regains focus", async () => {
+    vi.spyOn(logger, "error").mockImplementation(() => {});
+    mocks.query.mockResolvedValue({ error: new Error("Indexer unavailable") });
+    const first = renderRole();
+    await waitFor(() => expect(first.result.current.gardensError).toBe(true));
+    const callsAfterFailure = mocks.query.mock.calls.length;
+
+    // The Hub's access gate mounts the workspace, whose components read roles again.
+    const next = renderRole();
+    expect(next.result.current.loading).toBe(false);
+    act(() => {
+      queryClient.getQueryCache().onFocus();
+    });
+    expect(first.result.current.loading).toBe(false);
+    expect(mocks.query).toHaveBeenCalledTimes(callsAfterFailure);
+  });
+
+  it("reports an unread deployment registry apart from the garden reads", async () => {
+    mocks.registry = { ...mocks.registry, error: "RPC connection failed" } as typeof mocks.registry;
+    const { result } = renderRole();
+    await waitFor(() => expect(result.current.role).toBe("steward"));
+    expect(result.current).toMatchObject({
+      isDeployer: false,
+      deploymentPermissionsError: true,
+      gardensError: false,
+    });
   });
 
   it("distinguishes an indexer outage from no access and recovers on refetch", async () => {

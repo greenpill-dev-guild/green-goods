@@ -25,6 +25,23 @@ function stableFilters(filters: CommitmentFilters = {}): string {
 }
 
 export const commitmentPoolingKeys = {
+  issuerDesk: (account?: Address | null, selection?: { routeId: string; poolId: string } | null) =>
+    [
+      "greengoods",
+      "service-issuer-desk",
+      100,
+      account?.toLowerCase(),
+      selection?.routeId ?? "member",
+      selection?.poolId ?? "own",
+    ] as const,
+  voucherAwards: (account?: Address | null, reserve?: Address | null) =>
+    [
+      "greengoods",
+      "voucher-awards",
+      100,
+      account?.toLowerCase(),
+      reserve?.toLowerCase() ?? "received",
+    ] as const,
   all: (chainId: number) => ["greengoods", "commitment-pooling", chainId] as const,
   availability: (chainId: number) =>
     [...commitmentPoolingKeys.all(chainId), "availability"] as const,
@@ -106,13 +123,19 @@ export const commitmentPoolingKeys = {
   /** A garden pool's voucher bookings, its voucher issuer and that issuer's reserve. */
   voucherConsole: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "voucher-console", normalizeAddress(garden)] as const,
-  issuerOperations: (account?: Address | null, routeId?: string, assetId?: string) =>
+  issuerOperations: (
+    account?: Address | null,
+    routeId?: string,
+    assetId?: string,
+    poolId?: string
+  ) =>
     [
       ...commitmentPoolingKeys.all(100),
       "issuer-operations",
       normalizeAddress(account ?? undefined),
       routeId,
       assetId,
+      poolId,
     ] as const,
   /** Member issuer drafts, every member's for the stewards' card or one member's own. */
   issuerDrafts: (member?: Address | null) =>
@@ -250,6 +273,41 @@ export const commitmentPoolingKeys = {
    */
   settlementChain: (chainId: number, commitmentId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-chain", String(commitmentId)] as const,
+  /** Whether a wallet has run one settlement proposal, by the identifier it returned for it. */
+  settlementProposal: (chainId: number, proposal: string) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-proposal", proposal] as const,
+  /** Who paid each wallet-paid reward share of one commitment, read from the reward payer. */
+  rewardShares: (chainId: number, commitmentId: bigint | string | number, shareIds: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-shares",
+      String(commitmentId),
+      shareIds,
+    ] as const,
+  /** Who one commitment's G$ payout plan pays, for splitting its wallet-paid parts the same way. */
+  rewardShareRecipients: (chainId: number, commitmentId: bigint | string | number) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-share-recipients",
+      String(commitmentId),
+    ] as const,
+  /** The transaction that paid one wallet-paid reward share. */
+  rewardShareTransaction: (chainId: number, shareId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "reward-share-transaction", shareId] as const,
+  /** A garden Safe's payment of a promise's owed shares: the transaction and its approvals so far. */
+  rewardSafePayment: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    safe: string,
+    shareIds: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-payment",
+      String(commitmentId),
+      safe.toLowerCase(),
+      shareIds,
+    ] as const,
   /** Owner, pause flag and gardener-delivery gate of the settlement module. */
   settlementOperations: (chainId: number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-operations"] as const,

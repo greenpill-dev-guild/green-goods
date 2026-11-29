@@ -146,7 +146,7 @@ function RightSheetRegistryHarness({ initialContentId }: RightSheetRegistryHarne
           if (!next) setContentId(null);
         }}
         title={descriptor?.title ?? ""}
-        tone="hub"
+        tone="review"
       >
         {descriptor?.content}
       </AdminSideSheet>
@@ -171,7 +171,7 @@ const meta: Meta<typeof RightSheetRegistryHarness> = {
   decorators: [
     withAdminIdentity,
     withSeededQueryClient(STORYBOOK_ADMIN_SHELL_SEEDS),
-    withRouter(["/hub"]),
+    withRouter(["/review"]),
     withCanvasFrame({
       className: "admin-m3 workspace-canvas-grid",
       heightClassName: "h-[680px]",
@@ -240,7 +240,7 @@ export const StateCatalog: Story = {
     // Profile opens on mount.
     const profileSheet = await body.findByRole("dialog");
     await expect(within(profileSheet).getByRole("heading", { name: "Profile" })).toBeVisible();
-    await expect(within(profileSheet).getByRole("heading", { name: "Your gardens" })).toBeVisible();
+    await expect(within(profileSheet).getByRole("heading", { name: "Your Gardens" })).toBeVisible();
     await expect(within(profileSheet).queryByRole("tab")).not.toBeInTheDocument();
     await closeOpenSheet();
     await expect(canvas.getByTestId("right-sheet-current")).toHaveTextContent("none");

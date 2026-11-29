@@ -1,3 +1,4 @@
+import { ENDOWMENT_DEPOSITS_ENABLED } from "@green-goods/shared/config/app";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
@@ -121,7 +122,7 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
   }, [formatMessage, routeState?.returnLabelId, routeState?.returnTo]);
   const treasuryBackLink = contextualBackLink ?? {
     to: adminRoutes.communityEndowment(gardenRouteContext),
-    label: formatMessage({ id: "cockpit.community.endowment" }),
+    label: formatMessage({ id: "hub.community.endowment" }),
   };
 
   if (gardensLoading) {
@@ -133,7 +134,7 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
       <CanvasRouteFrame>
         <CanvasRouteHeader
           maxWidthClassName="max-w-6xl"
-          title={formatMessage({ id: "cockpit.community.endowment" })}
+          title={formatMessage({ id: "hub.community.endowment" })}
           description={formatMessage({ id: "app.treasury.loadingGarden" })}
           backLink={treasuryBackLink}
         />
@@ -150,7 +151,7 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
       <CanvasRouteFrame>
         <CanvasRouteHeader
           maxWidthClassName="max-w-6xl"
-          title={formatMessage({ id: "cockpit.community.endowment" })}
+          title={formatMessage({ id: "hub.community.endowment" })}
           description={formatMessage({ id: "app.treasury.gardenNotFound" })}
           backLink={treasuryBackLink}
         />
@@ -231,6 +232,12 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
         <EmptyState icon={<RiBankLine />} title={formatMessage({ id: "app.treasury.noVault" })} />
       )}
 
+      {!ENDOWMENT_DEPOSITS_ENABLED && (
+        <p className="type-body text-text-sub">
+          {formatMessage({ id: "public.fund.endowmentPause.status" })}
+        </p>
+      )}
+
       {!vaultsLoading && vaults.length > 0 && (
         // Said once for every vault, not repeated on each card (D27).
         <p className="type-body text-text-sub">
@@ -289,8 +296,8 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
     <CanvasRouteFrame>
       <CanvasRouteHeader
         maxWidthClassName="max-w-6xl"
-        title={formatMessage({ id: "cockpit.community.endowment" })}
-        description={formatMessage({ id: "cockpit.community.endowment.description" })}
+        title={formatMessage({ id: "hub.community.endowment" })}
+        description={formatMessage({ id: "hub.community.endowment.description" })}
         backLink={treasuryBackLink}
         sticky
       />

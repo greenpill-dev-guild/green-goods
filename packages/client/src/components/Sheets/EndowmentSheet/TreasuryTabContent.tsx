@@ -1,3 +1,8 @@
+import { ENDOWMENT_DEPOSITS_ENABLED } from "@green-goods/shared/config/app";
+import {
+  TxHoldFeedback,
+  type TxHoldFeedbackProps,
+} from "@green-goods/shared/components/feedback/TxInlineFeedback";
 import { Button } from "@green-goods/shared/components/Button";
 import { ItemRow, ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
@@ -39,6 +44,10 @@ export interface TreasuryTabContentProps {
   balance: { value: bigint; decimals: number; symbol: string } | undefined;
   previewShares: bigint | undefined;
   decimals: number;
+  /** An earlier deposit here whose outcome is unknown, which pauses the next one. */
+  holdFeedback?: Omit<TxHoldFeedbackProps, "isBusy" | "className"> | null;
+  signatureLine?: string | null;
+  isDepositing?: boolean;
 }
 
 export function TreasuryTabContent({
@@ -60,6 +69,9 @@ export function TreasuryTabContent({
   balance,
   previewShares,
   decimals,
+  holdFeedback,
+  signatureLine,
+  isDepositing = false,
 }: TreasuryTabContentProps) {
   const { formatMessage } = useIntl();
 
@@ -70,6 +82,11 @@ export function TreasuryTabContent({
 
   return (
     <div className="space-y-5 p-4 pb-4">
+      {!ENDOWMENT_DEPOSITS_ENABLED && (
+        <p className="text-sm text-text-sub-600">
+          {formatMessage({ id: "public.fund.endowmentPause.status" })}
+        </p>
+      )}
       {!isOnline && (
         <p
           role="status"
@@ -171,7 +188,11 @@ export function TreasuryTabContent({
             className="mt-2 min-h-[9rem] rounded-[var(--radius-lg)] border border-stroke-soft-200 bg-bg-white-0"
             icon={<RiBankLine />}
             title={formatMessage({ id: "app.treasury.noDeposits" })}
-            description={formatMessage({ id: "app.treasury.supportGardenCta" })}
+            description={
+              ENDOWMENT_DEPOSITS_ENABLED
+                ? formatMessage({ id: "app.treasury.supportGardenCta" })
+                : undefined
+            }
           />
         )}
         {myDeposits.length > 0 && (
@@ -196,70 +217,79 @@ export function TreasuryTabContent({
         )}
       </section>
 
-      <section>
-        <SheetHeading>{formatMessage({ id: "app.treasury.deposit" })}</SheetHeading>
+      {holdFeedback && <TxHoldFeedback {...holdFeedback} isBusy={isDepositing} className="mt-2" />}
 
-        {!primaryAddress ? (
-          <p className="mt-2 text-sm text-text-soft-400">
-            {formatMessage({ id: "app.treasury.connectToDeposit" })}
-          </p>
-        ) : (
-          <>
-            {vaults.length > 0 && (
-              <div className="mt-2">
-                <AssetSelector
-                  vaults={vaults}
-                  selectedAsset={selectedAsset}
-                  onSelect={onSelectAsset}
-                  ariaLabel={formatMessage({ id: "app.treasury.asset" })}
-                  size="xs"
-                />
-              </div>
-            )}
+      {ENDOWMENT_DEPOSITS_ENABLED && (
+        <section>
+          <SheetHeading>{formatMessage({ id: "app.treasury.deposit" })}</SheetHeading>
 
-            <div className="mt-3 space-y-2">
-              <div className="flex items-center gap-2">
-                <TextInput
-                  type="text"
-                  inputMode="decimal"
-                  value={amountInput}
-                  onChange={(event) => onAmountChange(event.target.value)}
-                  placeholder={formatMessage({ id: "app.treasury.depositAmount" })}
-                  aria-label={formatMessage({ id: "app.treasury.depositAmount" })}
-                  aria-invalid={Boolean(inputError)}
-                  invalid={Boolean(inputError)}
-                />
-                <Button
-                  type="button"
-                  emphasis="secondary"
-                  onClick={() => {
-                    if (!balance) return;
-                    onAmountChange(formatUnits(balance.value, balance.decimals));
-                  }}
-                >
-                  {formatMessage({ id: "app.treasury.max" })}
-                </Button>
-              </div>
-
-              {inputError && (
-                <p className="text-xs text-error-dark" role="alert">
-                  {formatMessage({ id: inputError })}
-                </p>
+          {!primaryAddress ? (
+            <p className="mt-2 text-sm text-text-soft-400">
+              {formatMessage({ id: "app.treasury.connectToDeposit" })}
+            </p>
+          ) : (
+            <>
+              {vaults.length > 0 && (
+                <div className="mt-2">
+                  <AssetSelector
+                    vaults={vaults}
+                    selectedAsset={selectedAsset}
+                    onSelect={onSelectAsset}
+                    ariaLabel={formatMessage({ id: "app.treasury.asset" })}
+                    size="xs"
+                  />
+                </div>
               )}
-              <p className="text-xs text-text-soft-400">
-                {formatMessage({ id: "app.treasury.walletBalance" })}:{" "}
-                {balance
-                  ? `${formatTokenAmount(balance.value, balance.decimals)} ${balance.symbol}`
-                  : "--"}
-              </p>
-              <p className="text-xs text-text-soft-400">
-                {formatMessage({ id: "app.treasury.estimatedShares" })}:{" "}
-                {previewShares !== undefined ? formatTokenAmount(previewShares, 18) : "--"}
-              </p>
-            </div>
-          </>
-        )}
-      </section>
+
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <TextInput
+                    type="text"
+                    inputMode="decimal"
+                    value={amountInput}
+                    onChange={(event) => onAmountChange(event.target.value)}
+                    placeholder={formatMessage({ id: "app.treasury.depositAmount" })}
+                    aria-label={formatMessage({ id: "app.treasury.depositAmount" })}
+                    aria-invalid={Boolean(inputError)}
+                    invalid={Boolean(inputError)}
+                  />
+                  <Button
+                    type="button"
+                    emphasis="secondary"
+                    onClick={() => {
+                      if (!balance) return;
+                      onAmountChange(formatUnits(balance.value, balance.decimals));
+                    }}
+                  >
+                    {formatMessage({ id: "app.treasury.max" })}
+                  </Button>
+                </div>
+
+                {inputError && (
+                  <p className="text-xs text-error-dark" role="alert">
+                    {formatMessage({ id: inputError })}
+                  </p>
+                )}
+                <p className="text-xs text-text-soft-400">
+                  {formatMessage({ id: "app.treasury.walletBalance" })}:{" "}
+                  {balance
+                    ? `${formatTokenAmount(balance.value, balance.decimals)} ${balance.symbol}`
+                    : "--"}
+                </p>
+                <p className="text-xs text-text-soft-400">
+                  {formatMessage({ id: "app.treasury.estimatedShares" })}:{" "}
+                  {previewShares !== undefined ? formatTokenAmount(previewShares, 18) : "--"}
+                </p>
+                {signatureLine ? (
+                  <p className="text-xs text-text-soft-400" aria-live="polite">
+                    {signatureLine}
+                  </p>
+                ) : null}
+              </div>
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }

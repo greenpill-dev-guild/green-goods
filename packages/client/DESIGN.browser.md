@@ -24,7 +24,7 @@ dialect: public-browser
 - **Browser `/`** renders the editorial homepage under `PublicShell`.
 - **Installed PWA entry** is `/home`; presentation-mode loaders redirect app-mode visits away from the public shell before the PWA runtime renders.
 - **`/landing`** is a legacy compatibility redirect that loads back to `/`.
-- Public route table: `/`, `/gardens`, `/gardens/:id`, `/impact`, `/fund`, `/vaults`, `/actions`, `/cookies`, `/glossary`. No new public route families beyond this list, with one recorded exception: the chat reporting ceremony pages under `/agent/reporting/*` (see below).
+- Public route table: `/`, `/gardens`, `/gardens/:id`, `/gardens/:id/passport`, `/impact`, `/fund`, `/vaults`, `/actions`, `/cookies`, `/glossary`. No new public route families beyond this list, with two recorded exceptions: the chat reporting ceremony pages under `/agent/reporting/*` (see below), and the garden passport at `/gardens/:id/passport` (Afo, 2026-11-21, DL-201; see below).
 - **Unknown URLs redirect to `/`.** Only a garden's page says "not found" (`/gardens/:id`); no other route renders a 404 (DL-083).
 - Garden identifiers in URLs accept both raw `id`/`address` and the deterministic slug from `publicGardenHelpers.deriveSlug`. Stale, missing, zero-match, or ambiguous slugs render the normal page with a localized non-blocking message, never a hard 404 on `/fund?garden=…`.
 
@@ -35,6 +35,7 @@ dialect: public-browser
 - **Keyboard focus brings the page to its top.** The header's controls stay in the tab order and in the accessibility tree while it is faded. When the keyboard reaches one, the page goes to its top, where the header is fully shown over the hero, as a header that scrolls with the page would be. A pointer press on a part-faded header does not move the page.
 - **The footer does not repeat the routes** (Afo, 2026-10-12). A visitor at the foot of a page returns to the header, and keyboard focus brings the page to its top (below). Do not move route links into the footer to solve wayfinding; that was tried and reverted.
 - Logo links home. **Nav order:** Gardens, Impact, Fund, Actions.
+- **Strategy is shared by direct link** (Afo, 2026-11-09). `/strategy` stays live, and the Contact page links to it beside the support email, but neither the header, the drawer nor the footer does.
 - **Primary CTA:** `Install App` (or `Open App` when `useInstallGuidance` reports already-installed). The CTA carries `data-install-action` from the guidance hook so the install logic stays one source of truth.
 - **No wallet connect in the header.** Wallet connect appears only at the wallet-required step inside funding flows.
 - Mobile drawer mirrors the desktop nav and footers with the same `Install App` / `Open App` CTA.
@@ -98,19 +99,20 @@ Composed of eight sections in this exact order (pinned by the section-order test
 5. **`PublicWhoTendsAGarden`**: five persona portraits walking outward from the field (Gardener → Steward → Evaluator → Funder → Community Member), mirroring the canonical user-archetypes doc (personas themselves are canon in `v1-0.mdx` § 3.1). Gardener CTA is the install path; steward and evaluator CTAs route to docs because those roles are invited by an existing garden, not open sign-ups.
 6. **`PublicFundingBridge`**: cardless trust section explaining the two public support paths, `Donate` through a garden cookie jar for direct support and `Endow` through a garden vault designed so yield supports the garden over time. One primary CTA routes to `/fund`; no wallet connect, amount form, or per-garden funding selector lives on Home.
 7. **`PublicGetInTouch`**: the closing module, with email subscribe via `POST {VITE_API_BASE_URL}/public/subscribe` (single opt-in with explicit consent copy) plus a secondary Schedule-a-Call link from `VITE_GOOGLE_APPOINTMENT_URL`. The Schedule-a-Call link is inline after a divider, not inside its own card. **Honest UX**: success only when the public Agent route returns a confirmed `subscribed` / `already_subscribed`; Luma outages render a localized failure with the Schedule-a-Call fallback.
-8. **`PublicFooter`**: compact provenance row with restored living-public-record message and links to Twitter, LinkedIn, GitHub, and Docs. Footer links are neutral by default; green is a hover/focus affordance only.
+8. **`PublicFooter`**: compact provenance footer with the living-public-record message, links to Twitter, LinkedIn, GitHub, and Docs, and a second row for Privacy, Contact, and Terms of Use. Footer links are neutral by default; green is a hover/focus affordance only.
 
 No final sitemap-style "choose your path" route grid.
 
 ### Compact utility footer
 
-Every public-browser page ends with `PublicFooter`, a single quiet row containing:
+Every public-browser page ends with `PublicFooter`, a quiet footer containing:
 
 - Small wordmark (`Green Goods`, regular Fraunces, base size, **not** the oversized italic display treatment).
-- Twitter, LinkedIn, GitHub, and Docs, each opening in a new tab, and nothing else: no site routes, Glossary, or Admin (Afo, 2026-10-12; LinkedIn added 2026-10-13; `PublicFooter.test.tsx` pins the list).
+- Two right-aligned rows of links (Afo, 2026-11-07). The first holds Twitter, LinkedIn, GitHub, and Docs, each opening in a new tab. The second holds the site's own Privacy, Contact, and Terms of Use pages. No other site routes, Glossary, or Admin (Afo, 2026-10-12; LinkedIn added 2026-10-13; `PublicFooter.test.tsx` pins both rows).
+- The site's language under the links (PRD-1041): an underline select naming each language in its own words (English, Español, Português). It sets the same language as the installed app's settings, and the choice holds on every public page and the next visit.
 - Copyright/provenance (`© <year> Green Goods. A living public record, rooted in regenerative work.`).
 
-Stacks gracefully on mobile. Schedule-a-Call lives in `PublicGetInTouch` above the footer; the footer is wayfinding + provenance, not a hero moment.
+On mobile everything stacks: wordmark, the outside links, the site's pages, the language, and the copyright line last, so it always ends the page (Afo, 2026-11-07). Schedule-a-Call lives in `PublicGetInTouch` above the footer; the footer is wayfinding + provenance, not a hero moment.
 
 ## Banner Hero
 
@@ -134,13 +136,29 @@ An ordinary editorial page, not a modal. It was briefly wired to a Radix dialog 
 - `PublicEditorialHero variant="banner"`. Image is the garden's own `bannerImage`, falling back to `getPublicHeroImage("gardens")`. The hero card shows the garden name first, followed by the location in regular sentence-case body text with normal letter spacing. Reserve two lines for the location and let longer names wrap without clipping; never style it as a kicker or eyebrow. The hero contains these identity details only; it has no description preview or expansion controls. A quiet text link, `← All Gardens`, sits directly below the overlapping hero card, without extra section-top whitespace. The full description appears once, always visible in the page body under “About this garden,” before the record strip. Long text wraps naturally; it does not change the hero card.
 - Four-cell record strip under the hero: **Approved submissions · Garden members · Assessments · Certificates**. Do not widen it: the commitment-pooling section brings its own counts. **Garden members** is the garden's gardeners and stewards, each address once: the number its card and `/fund` row show as gardeners, and the home page's total is the same people across every listed garden. All three read `publicGardenHelpers.gardenerAddresses`; do not count people from approved Work in a view.
 - Single-column numbered sections: **§ 01 Approved submissions → § 02 Commitments → § 03 Impact Certificates → § 04 Stewards**. No side rail; only the transactional `/fund` carries one, and the dialect treats boxed rails as chrome.
-- § 02 Commitments is the garden's record across seasons and campaigns. Header and body both compose directly on the canvas in the page's own grammar: headers on linen, hairline dividers, § 01-style stat rows (the 2026-08-25 supersession of the PR-748 `EditorialPanel` body; no section on this page is card-wrapped). The record reads: the pool-state sentence beside the lifetime **Commitments made · Kept · Kept rate** (the rate only when `selectPublicPromiseKeptRate` publishes it), then the open season and campaigns beside the pool-wide exact-label units, then the finished cycles newest first, then the line that ties fulfilled commitments to § 03. A section body, not a rail. Never pause reasons, providers, addresses, canceled or disputed counts, or rankings.
+- § 02 Commitments is the garden's record across seasons and campaigns. Header and body both compose directly on the canvas in the page's own grammar: headers on linen, hairline dividers, § 01-style stat rows (the 2026-08-25 supersession of the PR-748 `EditorialPanel` body; no section on this page is card-wrapped). The pool-state sentence sits beside **Garden totals · all time**, which groups promises made, kept, the kept rate (when `selectPublicPromiseKeptRate` publishes it), and pool-wide totals by unit. **Seasons and campaigns** follows. Each period opens on its own hairline, its name a step below the group headings, and keeps its dates, status, counts, and unit totals together. A lone period whose counts and unit rows match the garden totals exactly keeps its name, status, and dates, and one line says it holds every promise so far, instead of printing the same numbers twice (DL-171). A period past its end date that no steward has closed says when it ended, and its promises still count there (DL-162). Finished periods follow newest first, their closure status, dates, and kept counts lined up in shared columns, then the line that ties fulfilled commitments to § 03. A period's record line wraps between its parts, never inside a date. A section body, not a rail. Never pause reasons, providers, addresses, canceled or disputed counts, or rankings.
 - Approved submissions are an image-led grid in the `PublicGardenCard` restraint grammar (no border, radius, or shadow), twelve at a time with a local `Show more submissions`. A tile opens the `PublicRecordDrawer` record view with the full media, the gardener's note, and an attestation link.
 - People (note authors, stewards) render through shared `AddressDisplay`, so an ENS name appears where one resolves.
 - **Every section always renders.** An absent thing says it is absent. Ordinals stay stable between gardens, and a garden with nothing published yet still reads as a record in progress. A garden with no certificates shows § 03 with its empty line, never a jump from § 02 to § 04.
 - **A failed read is not an empty one.** `usePublicGardenDetail` reports `partialData` / `unavailableSources`; a count whose source failed renders an em dash, never `0`, and its section says it could not load rather than claiming the garden is empty.
-- Closes with `Support this Garden` (links to `/fund?garden=<slug>`) and `View public evidence`, then `PublicInstallCta`, then `PublicFooter variant="soil"`.
+- Closes with `Support this Garden` (links to `/fund?garden=<slug>`), `Read the Passport` for a garden that publishes one (DL-201), and `View public evidence`, then `PublicInstallCta`, then `PublicFooter variant="soil"`.
 - No admin-only controls, role tools, or public-side conviction allocation.
+
+## `/gardens/:id/passport`
+
+A garden's passport for funders: what it promised, what support reached it, what it delivered and what is still to deliver (DL-201). Its own page, so a funder has one address to share. The garden page's closing actions and the garden's `/fund` row link to it with `Read the Passport`, and only for a garden that publishes one.
+
+- **Published by consent.** A passport exists only for a garden whose stewards agreed, recorded in a reviewed list in code (`isPublicPassportPublished`). Taking part in promises is not consent to public reporting. Any other garden's passport address renders the same page frame and one sentence, `This garden has not published a passport.`, reads nothing, and asks crawlers not to index it.
+- **Live records only.** Every figure comes from the indexed record, or for the exchange pool from the voucher chain itself. No simulated or rehearsal figure appears on the page; invented figures live in Storybook and tests. A source that could not be read says so in words and shows no number.
+- `PublicEditorialHero variant="banner"` with the garden's banner, the title `Passport of {garden}` and a one-line lede. A quiet `← {garden}` link sits under the card, as `← All Gardens` does on the garden page.
+- **First view: one serif sentence, then a four-line ledger**: **Promised · Supported · Delivered · Still to deliver**. Each line is a row on the canvas under a hairline: its name, the window it covers and when its record last changed on the left; a serif figure, one row per exact unit label, and its supporting sentences on the right; stacked on a phone. `Where this comes from` under each line is a native disclosure holding the definition and the source, and it is the only place a chain is named.
+- **Wording follows § 02 of the garden page.** A promise is taken up, kept, still to deliver, or not kept. `Not kept` and `Partly delivered` are counts for the garden. Promises released by both sides stay out. Unit rows read `9 of 12` beside the garden's own label; units under different labels are never added.
+- **Numbered sections after the ledger: § 01 Vouchers → § 02 G$ payments → § 03 Reading this record.** § 01 keeps four facts on four lines: on offer, earned through work, bought, used for services, then what the exchange pool holds. A voucher going back to its issuer is not delivery; only the holder's approval is. `In the exchange pool` covers the vouchers this garden issues and is the one line read from the voucher chain itself, so it says `As read on {date}` where the other lines give a last change. What a pool holds, the most it may hold and what is outstanding are three sentences. A garden that issues no voucher the pool lists says so and reads nothing. § 02 sets what payment plans declare beside what was recorded, sent, confirmed, failed or canceled: a recorded payment is not a sent one, and a sent one is not a received one.
+- **Money appears here and only in G$** (Afo, 2026-11-21). The `/impact` band still carries no money figure. Amounts are never converted to USD, never added across tokens, and a declared amount is labeled `Declared, not yet paid`.
+- **A small record is not split.** Below the kept-rate floor (five promises due, three people who stand behind due promises) the page says `not yet kept` and does not say how many lapsed. The split also waits while any unit with something unresolved is promised by fewer than three people, because units are listed apart and a lapse could be read off by elimination. Figures about what individual members earned, booked or were paid wait for three distinct people and say they are held back, and an amount is published only once three people stand behind that amount and behind whatever a total leaves over, so none can be one person's pay or booking. The floor is three and stays three (Afo, 2026-11-21, DL-202): where three people promised a unit, a single lapsed promise in it is shown, anonymous among them. The exchange pool's figures follow the same floor: what a pool holds and how many vouchers are outstanding show only while the voucher's whole transfer history stays between the garden's reserve and the reviewed pools, because the page cannot count the people behind those numbers and one exchange, booking, award or gift would read as one person's amount. A voucher one person issues is left out altogether. After that the page says they are held back and keeps the holding limit, which is the pool's own policy. No person, account or address appears on the page.
+- **A failed read is not an empty one.** A line whose source failed says so with Try Again; the whole passport failing renders `PublicReadUnavailable`. Nothing-yet lines are a quiet italic sentence, never a zero dressed as a figure.
+- Closes with `Support This Garden` (a listed garden only) and `View the Garden`, then `PublicFooter variant="soil"`. No install call to action: the reader is a funder.
+- Not a dashboard: no stat tiles, charts, rankings or percentages.
 
 ## `/impact`
 
@@ -190,7 +208,7 @@ One name for a garden's approved work records wherever the website labels or cou
 ## Typography
 
 - **Fraunces** (serif) is reserved for editorial route heroes, large stat numbers, and garden story headings. Local font faces are declared in `packages/client/index.html`, with WOFF2 files and licenses in `packages/client/public/fonts/`; resolved by Tailwind's `font-serif` utility through `--font-serif` in shared `theme.css`.
-- **Inter** carries body, nav, cards, buttons, and dialogs on the public website, including a public page opened inside the installed app. The installed app itself reads in Plus Jakarta Sans, the cockpit's face (DL-096; `DESIGN.pwa.md` § The Field Tool).
+- **Inter** carries body, nav, cards, buttons, and dialogs on the public website, including a public page opened inside the installed app. The installed app itself reads in Plus Jakarta Sans, the Hub's face (DL-096; `DESIGN.pwa.md` § The Field Tool).
 - Editorial headlines scale to magazine sizes (text-3xl → text-5xl); body stays restrained.
 - The home page and the four navigation pages (Gardens, Impact, Fund, Actions) open on a hero title of three lines at every width. Their English titles are written as three `<line>` segments in the catalog and rendered with `EditorialTitleLine`, because the card's measure alone lets a small copy edit change the count. Keep each line within the desktop card, 456px at 60px type. Spanish and Portuguese titles are longer and wrap on their own.
 
@@ -244,7 +262,7 @@ Pairing rule: keep Inter as the sans companion; **never** pair two serifs on the
 
 ## Buttons and Fields
 
-The public site uses the same button and field system as the installed app (DL-024):
+The Green Goods Website uses the same button and field system as the installed app (DL-024):
 
 - **Actions** come from the shared `Button`, `IconButton`, and `Chip`. Every button is a capsule with a semibold label, whatever its emphasis or size, and keeps that shape while pressed (DL-026, DL-089); a text action (arrow links such as `Show more entries`) has no container, a close is a circle, and a filter chip is a capsule. The vault and cookie flows follow the same rule: square surfaces, capsule buttons.
 - **Editorial atoms** (`EditorialPrimaryButton`, `EditorialGhostButton`, their link variants, and `EditorialDomainChip`) are thin wrappers over the shared primitives that pass `size` through and add only the dialect's colors: the warm linen secondary, the walnut-surface secondary, and each domain's ink on an active filter chip.
@@ -281,5 +299,5 @@ The public site uses the same button and field system as the installed app (DL-0
 - Show `Connect Wallet` as a public header CTA.
 - Imply Donate is tax-deductible, charitable, nonprofit-backed, or a legal receipt.
 - Promise card payments before the provider proof registry confirms the exact tuple is `live`.
-- Make the public site feel like an admin dashboard or KPI grid.
+- Make the Green Goods Website feel like an admin dashboard or KPI grid.
 - Carry raw receipt tokens into analytics, query params, JSON bodies, or server-rendered URLs.

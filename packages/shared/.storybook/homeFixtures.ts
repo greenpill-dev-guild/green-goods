@@ -104,10 +104,13 @@ export function activeGarden(
       isLoaded: known,
       isError: status === "error",
       isStale: false,
+      isFetching: false,
       refetch: fn(),
     },
     // The hook's own scope rule over the story's gardens.
     inScope: (named) => isInGardenListScope({ activeGardenId: gardenId, memberGardenIds }, named),
     selectGarden: fn(),
+    addedGardens: [],
+    acknowledgeAddedGardens: fn(),
   };
 }

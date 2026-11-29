@@ -19,7 +19,7 @@ describe("components/Cards/MinimalWorkCard", () => {
     metadata: "",
   };
 
-  it("names the work, its one status pill and its short age, with the photo count on the photo", () => {
+  it("names the work, its one status pill and its short age, with the media count on the photo", () => {
     render(
       <MinimalWorkCard
         work={{ ...work, feedback: "" } as any}
@@ -32,17 +32,28 @@ describe("components/Cards/MinimalWorkCard", () => {
     expect(row).toHaveTextContent("Custom Title");
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("Approved");
-    expect(screen.getByText("1 photo")).toBeInTheDocument();
+    expect(screen.getByText("1 media item")).toBeInTheDocument();
     expect(screen.getByText("2 hr. ago")).toBeInTheDocument();
     expect(screen.queryByText("Feedback")).not.toBeInTheDocument();
   });
 
-  it("gives feedback in the age's place, never as a second pill", () => {
+  it("keeps the age when the work carries feedback, and never adds a second pill (DL-132)", () => {
     render(<MinimalWorkCard work={work as any} onClick={vi.fn()} />);
 
     expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(screen.getByText("Feedback")).toBeInTheDocument();
-    expect(screen.queryByText("2 hr. ago")).not.toBeInTheDocument();
+    expect(screen.getByText("2 hr. ago")).toBeInTheDocument();
+    expect(screen.queryByText("Feedback")).not.toBeInTheDocument();
+  });
+
+  // Upload all sends outside the page, and the queue puts the stage on the row (PRD-1552).
+  it("says where a work being sent stands, in the shared stage words", () => {
+    const sending = (sendStage: string) => ({
+      ...work,
+      status: "uploading",
+      metadata: JSON.stringify({ submissionState: "sending", sendStage }),
+    });
+    render(<MinimalWorkCard work={sending("wallet") as any} onClick={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Confirm in your wallet");
   });
 
   it("calls onClick when the compact card is pressed", async () => {

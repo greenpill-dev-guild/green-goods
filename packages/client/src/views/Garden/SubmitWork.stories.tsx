@@ -25,6 +25,7 @@ import {
   submitWorkControllerFixture,
 } from "../../../../shared/.storybook/submitWorkFixtures";
 import Work from ".";
+import { stagedWorkPhotos, stagedWorkVideo } from "../../../../shared/.storybook/workPhotoFixtures";
 
 const exitFlow = fn();
 
@@ -76,8 +77,8 @@ const meta: Meta<typeof Work> = {
 export default meta;
 type Story = StoryObj<typeof Work>;
 
-/** The four step markers, spread between Back and the bar's end gutter (decision 31). */
-const markersSpreadBesideBack = (canvasElement: HTMLElement) => {
+/** The step markers, centered in the bar and clear of Back (DL-132). */
+const markersCenteredInBar = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
   const back = canvas.getByRole("button", { name: "Go back" }).getBoundingClientRect();
   const steps = within(canvas.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
@@ -86,13 +87,14 @@ const markersSpreadBesideBack = (canvasElement: HTMLElement) => {
   return {
     steps,
     clearOfBack: first.left >= back.right,
-    endGutter: window.innerWidth - last.right,
+    // How far the markers' middle sits from the bar's; the bar spans the viewport.
+    offCenter: (first.left + last.right) / 2 - window.innerWidth / 2,
   };
 };
 
 /**
  * Frame `submit-start`: Start on the garden's actions, with no Start button and no bar at all,
- * the markers spread beside Back (DL-131).
+ * the markers centered in the bar (DL-132).
  */
 export const StartOnTheGardensActions: Story = {
   tags: ["storybook-ci"],
@@ -103,11 +105,11 @@ export const StartOnTheGardensActions: Story = {
     await expect(
       canvasElement.ownerDocument.querySelector('[data-component="FlowBar"]')
     ).toBeNull();
-    const { steps, clearOfBack, endGutter } = markersSpreadBesideBack(canvasElement);
+    const { steps, clearOfBack, offCenter } = markersCenteredInBar(canvasElement);
     await expect(steps).toHaveLength(4);
     await expect(steps[0]).toHaveAttribute("aria-current", "step");
     await expect(clearOfBack).toBe(true);
-    await expect(endGutter).toBeCloseTo(16, 0);
+    await expect(offCenter).toBeCloseTo(0, 0);
     // Back on Start leaves the flow.
     await userEvent.click(canvas.getByRole("button", { name: "Go back" }));
     await expect(exitFlow).toHaveBeenCalledTimes(1);
@@ -126,7 +128,7 @@ export const StartOnPromises: Story = {
 
 /**
  * A resumed draft whose garden is not the active one: Start in the draft's garden, which one
- * line under the steps names (decision 28).
+ * line under Start's info card names (decision 28).
  */
 export const StartForAResumedDraft: Story = {
   beforeEach: onStep("start", {
@@ -146,7 +148,9 @@ export const StartForAResumedDraft: Story = {
 export const StartSkippedForOneAction: Story = {
   beforeEach: onStep("media", { linked: false, start: startStepFixture({ skipped: true }) }),
   play: async ({ canvasElement }) => {
-    const { steps } = markersSpreadBesideBack(canvasElement);
+    const { steps } = markersCenteredInBar(canvasElement);
+    // The shape adding proof shows too: four markers, Start already checked (DL-153).
+    await expect(steps).toHaveLength(4);
     await expect(steps[1]).toHaveAttribute("aria-current", "step");
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Go back" }));
     await expect(exitFlow).toHaveBeenCalledTimes(1);
@@ -155,7 +159,7 @@ export const StartSkippedForOneAction: Story = {
 
 /**
  * Frame `submit-media`: from a promise's page the link skips Start, so Media opens with the
- * heading, the promise pinned, and the photo rule met.
+ * heading, the garden line under it, the promise pinned, and the photo rule met.
  */
 export const MediaForAPromise: Story = {
   tags: ["storybook-ci"],
@@ -168,7 +172,12 @@ export const MediaForAPromise: Story = {
     await expect(
       heading.compareDocumentPosition(pinned) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    await expect(canvas.getByText("1 photo added")).toBeVisible();
+    // Media is the first step here, so the garden line sits right under its info card and
+    // leads the pinned promise (PRD-1522).
+    const line = canvas.getByTestId("submission-garden");
+    await expect(line.previousElementSibling).toHaveAttribute("data-component", "FormInfo");
+    await expect(line.nextElementSibling).toBe(pinned);
+    await expect(canvas.getByText("1 media item added")).toBeVisible();
   },
 };
 
@@ -185,7 +194,7 @@ export const ReviewForAnOpenAsk: Story = {
   beforeEach: onStep("review", { takesUp: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const note = canvas.getByText(/^Uploading takes up the ask first\./);
+    const note = canvas.getByText(/^Uploading takes up the request first\./);
     await expect(note).toHaveTextContent("It opens 3 wallet or passkey prompts");
     await expect(canvas.getByRole("button", { name: "Upload Work" })).toHaveAccessibleDescription(
       note.textContent ?? ""
@@ -218,6 +227,27 @@ export const PromiseSheet: Story = {
 /** Work that isn't for a promise pins nothing. */
 export const MediaWithoutAPromise: Story = {
   beforeEach: onStep("media", { linked: false }),
+};
+
+/** Two required media items, met by a photo and a video, in the toolbar language. */
+export const MediaWithVideo: Story = {
+  beforeEach: () => {
+    const cleanup = onStep("media", { linked: false })();
+    const controller = submitWorkControllerFixture("media", { linked: false });
+    mocked(useWorkSubmissionFlowController).mockReturnValue({
+      ...controller,
+      images: [...stagedWorkPhotos(1), stagedWorkVideo("walkthrough.mp4")],
+      mediaConfig: {
+        ...controller.mediaConfig,
+        title: "",
+        description: "",
+        required: true,
+        minImageCount: 2,
+      },
+      minRequired: 2,
+    });
+    return cleanup;
+  },
 };
 
 /** Real photo, fictional data, no promise: the documentation's evidence example. */

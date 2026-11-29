@@ -43,6 +43,19 @@ vi.mock("../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: vi.fn(() => mockTransactionSender),
 }));
 
+/** A passkey whose rail is listed for Add and Send in one request, for as long as `run` takes. */
+async function asListedPasskey(run: () => Promise<void>) {
+  const listed = mockTransactionSender as unknown as Record<string, unknown>;
+  listed.sendAtomicBatch = vi.fn();
+  listed.canSendAtomicBatch = vi.fn(async () => true);
+  try {
+    await run();
+  } finally {
+    delete listed.sendAtomicBatch;
+    delete listed.canSendAtomicBatch;
+  }
+}
+
 // Mock primary address hook
 vi.mock("../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: vi.fn(() => "0xSmartAccount"),
@@ -65,6 +78,7 @@ vi.mock("../../components/toast", () => ({
   toastService: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
   createQueueToasts: vi.fn(() => queueToasts),
 }));
@@ -157,6 +171,7 @@ import { createFakeJobQueueHandle } from "../test-utils/job-queue-fakes";
 import { queuedTakeUpChain } from "../test-utils/queued-jobs";
 import type { JobQueueHandle } from "../../modules/job-queue";
 import type { Job, QueueEvent } from "@green-goods/shared/types";
+import { toastService } from "../../components/toast";
 import { JobQueueProvider, useJobQueue, useQueueStats } from "../../providers/JobQueue";
 
 // Type helpers for mocked functions
@@ -471,6 +486,27 @@ describe("providers/JobQueueProvider", () => {
         });
     };
 
+    it("says a kept decision was already reviewed when the work was decided elsewhere, not that it failed", async () => {
+      const emit = listen();
+      renderHook(() => useJobQueue(), { wrapper: createWrapper(mockJobQueue) });
+
+      const decided = failed("approval", "0xgardenb");
+      await emit({
+        ...decided,
+        job: {
+          ...decided.job,
+          payload: { ...(decided.job!.payload as object), workUID: "0xwork" },
+        } as Job,
+        error: "unavailable:work-already-decided",
+      });
+
+      expect(queueToasts.jobFailed).not.toHaveBeenCalled();
+      expect(toastService.info).toHaveBeenCalledWith(
+        // This harness loads no messages, so the title reads its id.
+        expect.objectContaining({ id: "approval-submit", title: "app.work.detail.alreadyReviewed" })
+      );
+    });
+
     it("names the other garden a failed upload waits in, and its action opens the switcher without switching", async () => {
       const emit = listen();
       const onOpenGardenSwitcher = vi.fn();
@@ -617,7 +653,7 @@ describe("providers/JobQueueProvider", () => {
             job: {
               id: "approval-job-1",
               kind: "approval",
-              chainId: 11155111,
+              chainId: 42161,
               payload: {
                 actionUID: 1,
                 workUID: "work-1",
@@ -638,9 +674,17 @@ describe("providers/JobQueueProvider", () => {
       });
 
       await waitFor(() => {
-        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith({
-          queryKey: queryKeys.approvals.all,
-        });
+        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith(
+          { queryKey: queryKeys.approvals.all },
+          { cancelRefetch: false }
+        );
+      });
+      // The decision lands only now, so readiness is read again too, on the job's own chain.
+      await waitFor(() => {
+        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith(
+          { queryKey: queryKeys.gardens.memberReadinessForGarden("0xgarden", 42161) },
+          { cancelRefetch: false }
+        );
       });
     });
 
@@ -678,6 +722,28 @@ describe("providers/JobQueueProvider", () => {
       expect(context.kinds).not.toContain("work");
       expect(context.kinds).not.toContain("approval");
     });
+
+    it("pairs only Add and Send's proof with its send in a flush", () =>
+      asListedPasskey(async () => {
+        Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+        mockUseAuth.mockReturnValue({ authMode: "passkey" });
+        renderHook(() => useJobQueue(), { wrapper: createWrapper() });
+
+        await waitFor(() => expect(mockJobQueue.flush).toHaveBeenCalled());
+        const [{ sendsWith }] = mockJobQueue.flush.mock.calls[0];
+        const proof = { id: "proof", kind: "evidence", chainId: 42161, payload: {} } as never;
+        const send = {
+          id: "send",
+          kind: "confirmation",
+          payload: { action: "submit", afterEvidenceJobId: "proof" },
+        } as never;
+        const workLink = { id: "link", kind: "workLink", payload: { sourceWorkJobId: "proof" } };
+        await expect(sendsWith?.(proof, send)).resolves.toMatchObject({
+          maxCalls: 2,
+          sponsorship: "required",
+        });
+        await expect(sendsWith?.(proof, workLink as never)).resolves.toBeNull();
+      }));
 
     it("holds embedded-wallet work and decisions for an explicit upload", async () => {
       Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
@@ -876,6 +942,44 @@ describe("providers/JobQueueProvider", () => {
         confirmed.mockRestore();
       }
     });
+
+    it("sends either half of an Add and Send with the other as one request, where the rail can", () =>
+      asListedPasskey(async () => {
+        // No automatic flush may run beside it in this test.
+        const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
+        try {
+          const { queue, result } = renderWithQueue({ success: true, txHash: "0xabc" });
+          vi.mocked(queue.getJobs).mockResolvedValue([
+            { id: "proof", kind: "evidence", synced: false, chainId: 42161, payload: {} },
+            {
+              id: "send",
+              kind: "confirmation",
+              synced: false,
+              chainId: 42161,
+              payload: { action: "submit", afterEvidenceJobId: "proof" },
+            },
+          ] as never);
+          vi.mocked(queue.processTogether).mockResolvedValue({
+            lead: { success: true, txHash: "0xabc" },
+            follower: { success: true, txHash: "0xabc" },
+          });
+
+          await act(async () => result.current.retryAndSend("send"));
+
+          expect(queue.retryJob).toHaveBeenCalledWith("proof");
+          expect(queue.retryJob).toHaveBeenCalledWith("send");
+          expect(queue.processTogether).toHaveBeenCalledWith(
+            "proof",
+            "send",
+            { transactionSender: mockTransactionSender, explicit: true },
+            expect.objectContaining({ maxCalls: 2, sponsorship: "required" })
+          );
+          expect(queue.processJob).not.toHaveBeenCalled();
+          expect(queueToasts.syncSuccess).toHaveBeenCalledWith(1);
+        } finally {
+          confirmed.mockRestore();
+        }
+      }));
 
     it("says the job is still queued when it cannot be sent now", async () => {
       const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);

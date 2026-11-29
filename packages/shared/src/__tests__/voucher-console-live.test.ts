@@ -16,6 +16,7 @@ import type {
 } from "../modules/commitment-pooling/service-access-voucher-types";
 import {
   prepareVoucherSafeFile,
+  prepareVoucherStartSend,
   readLiveVoucherConsole,
 } from "../modules/commitment-pooling/voucher-console-live";
 
@@ -198,11 +199,39 @@ function fixture(active = false) {
   const input = { chainId: 42161, garden };
   const deps = {
     routes: [f.route],
+    issuerRoutes: f.issuerRoutes,
     chain: f.chain,
     reader: f.reader,
     readSnapshot: async () => structuredClone(snapshot),
   };
   return { ...f, a, setup, snapshot, raw, row, input, deps };
+}
+
+function expectPoolUnavailable(
+  wallet: Awaited<ReturnType<typeof readLiveVoucherWallet>>,
+  previous: Awaited<ReturnType<typeof readLiveVoucherWallet>>
+) {
+  expect(wallet).toMatchObject({
+    evidence: "onchain",
+    reason: null,
+    complete: false,
+    bookings: previous.bookings,
+    returns: previous.returns,
+  });
+  expect(
+    wallet.holdings.map(({ available, issuer }) => ({ available, asset: issuer.asset }))
+  ).toEqual(previous.holdings.map(({ available, issuer }) => ({ available, asset: issuer.asset })));
+  for (const [index, issuer] of wallet.issuers.entries()) {
+    expect(issuer.standing).toEqual({ bookings: "open", exchange: "unavailable" });
+    expect(issuer.exchanges).toEqual(
+      previous.issuers[index]!.exchanges!.map((listing) => ({
+        ...listing,
+        status: "unavailable",
+        holding: null,
+        limit: null,
+      }))
+    );
+  }
 }
 
 describe("live voucher steward integration", () => {
@@ -291,6 +320,22 @@ describe("live voucher steward integration", () => {
     await expect(
       prepareVoucherSafeFile(f.input, { kind: "retry", booking }, f.deps)
     ).rejects.toThrow("pending or failed frozen transfer");
+  });
+
+  // PRD-1462: a booking whose promise was canceled or expired keeps its vouchers in escrow until
+  // the issuer proposes a return, so the console says it ended early, not that it is under way.
+  it.each([
+    "CANCELLED",
+    "EXPIRED",
+  ])("reads a started booking whose promise is %s as ended early", async (coreState) => {
+    const f = fixture(true);
+    f.snapshot.coreState = coreState;
+    const view = await readLiveVoucherConsole(f.input, f.deps);
+    expect(view.bookings[0]!.stage).toEqual({
+      kind: "ended-early",
+      returnLimit: 1_000_000n,
+      returnCeiling: 0n,
+    });
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {
@@ -417,13 +462,33 @@ describe("live voucher steward integration", () => {
   });
   it.each([
     "adapter",
+    "token",
+    "escrow",
     "registry",
     "limiter",
     "pool",
-  ] as const)("rejects changed %s proxy state before returning canonical wallet data", async (name) => {
+  ] as const)("invalidates only observations depending on changed %s proxy state", async (name) => {
     for (const failure of ["code", "implementation", "implementation-code", "owner"] as const) {
-      const f = fixture();
-      const pin = f.route.walletState![name];
+      const f = fixture(true);
+      const previous = await readLiveVoucherWallet(f.wallet, f.deps);
+      const pool = f.issuerRoutes[0]!.pools[0]!;
+      expect(previous.bookings).toHaveLength(1);
+      expect(previous.holdings.map((holding) => holding.available)).toEqual([17n, 3n]);
+      expect(previous.issuers[0]!.exchanges).toMatchObject([
+        {
+          poolId: pool.id,
+          poolAddress: pool.deployment.address,
+          status: "listed",
+          holding: 17n,
+          limit: 20_000_000n,
+        },
+      ]);
+      const pin =
+        name === "token"
+          ? { ...f.route.assets[0]!, address: f.route.assets[0]!.token }
+          : name === "escrow"
+            ? f.route.destination
+            : f.route.walletState![name];
       const code = f.chain.code;
       const storage = f.chain.storage;
       const read = f.chain.read;
@@ -443,13 +508,17 @@ describe("live voucher steward integration", () => {
         input.address.toLowerCase() === pin.address.toLowerCase()
           ? f.wallet.account
           : read(input);
-      expect(await readLiveVoucherWallet(f.wallet, f.deps)).toMatchObject({
-        evidence: "unavailable",
-        reason: "canonical-read-unavailable",
-        holdings: [],
-        bookings: [],
-        returns: [],
-      });
+      const wallet = await readLiveVoucherWallet(f.wallet, f.deps);
+      if (name === "adapter" || name === "token" || name === "escrow") {
+        expect(wallet).toMatchObject({
+          evidence: "unavailable",
+          reason: "canonical-read-unavailable",
+          issuers: [],
+          holdings: [],
+          bookings: [],
+          returns: [],
+        });
+      } else expectPoolUnavailable(wallet, previous);
     }
   });
   it.each([
@@ -457,21 +526,31 @@ describe("live voucher steward integration", () => {
     "have",
     "limitOf",
     "balanceOf",
-  ])("clears prior wallet observations when %s fails", async (functionName) => {
+  ])("invalidates only observations depending on %s when its read fails", async (functionName) => {
     const f = fixture(true);
-    expect((await readLiveVoucherWallet(f.wallet, f.deps)).bookings).toHaveLength(1);
+    const previous = await readLiveVoucherWallet(f.wallet, f.deps);
+    expect(previous.bookings).toHaveLength(1);
+    expect(previous.holdings.map((holding) => holding.available)).toEqual([17n, 3n]);
+    expect(previous.issuers[0]!.exchanges).toMatchObject([
+      { status: "listed", holding: 17n, limit: 20_000_000n },
+    ]);
     const read = f.chain.read;
     f.chain.read = async (input) => {
       if (input.functionName === functionName) throw new Error("RPC unavailable");
       return read(input);
     };
-    expect(await readLiveVoucherWallet(f.wallet, f.deps)).toMatchObject({
-      evidence: "unavailable",
-      reason: "canonical-read-unavailable",
-      holdings: [],
-      bookings: [],
-      returns: [],
-    });
+    const wallet = await readLiveVoucherWallet(f.wallet, f.deps);
+    if (functionName === "have" || functionName === "limitOf")
+      expectPoolUnavailable(wallet, previous);
+    else
+      expect(wallet).toMatchObject({
+        evidence: "unavailable",
+        reason: "canonical-read-unavailable",
+        issuers: [],
+        holdings: [],
+        bookings: [],
+        returns: [],
+      });
   });
   it.each([
     "core",
@@ -545,5 +624,76 @@ describe("live voucher steward integration", () => {
       asks: [],
       bookings: [],
     });
+  });
+});
+
+describe("a steward's start of a booking they accepted (DL-193)", () => {
+  const STEWARD = "0x0000000000000000000000000000000000000777" as const;
+  const target = (f: ReturnType<typeof fixture>) => ({
+    commitmentId: 7n,
+    buyer: f.a.buyer,
+    setupId: f.setup.setupId,
+  });
+  /** The source has accepted the booking; nothing has started it. */
+  const accept = (f: ReturnType<typeof fixture>) => {
+    const row = f.snapshot.voucherSetups[0]!;
+    row.source.acceptedEver = {
+      setupModule: f.a.sourceModule,
+      claimHash: f.a.claimHash,
+      termsRevision: f.a.termsRevision,
+      requestNonce: f.a.requestNonce,
+      setupId: f.setup.setupId,
+      authorizationHash: f.setup.authorizationHash,
+      depositReceiptHash: voucherDepositReceiptHash(f.a),
+    };
+    row.source.acceptedReceiptHash = hash("8");
+    f.snapshot.consent!.state = "accepted";
+  };
+
+  it("prices the start before acceptance from the booking's own message quote", async () => {
+    const f = fixture();
+    const view = await readLiveVoucherConsole(f.input, f.deps);
+    expect(view.asks[0]!.setup?.startFee).toBe(1n);
+  });
+
+  it("reads the booking again and records its start from the steward's account", async () => {
+    const f = fixture();
+    accept(f);
+    const read = vi.spyOn(f.deps, "readSnapshot");
+    const next = await prepareVoucherStartSend(f.input, target(f), STEWARD, f.deps);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(next.state).toMatchObject({
+      kind: "send",
+      act: { action: "finalizeVoucherActivation", expectedAcceptedReceiptHash: hash("8") },
+    });
+    expect(next.call).toMatchObject({
+      account: STEWARD,
+      chainId: 42161,
+      address: f.route.source.address,
+      functionName: "finalizeActivation",
+      args: [f.setup.setupId, f.setup.authorizationHash],
+      value: 0n,
+    });
+  });
+
+  it("builds nothing for a booking the source hasn't accepted", async () => {
+    const f = fixture();
+    await expect(prepareVoucherStartSend(f.input, target(f), STEWARD, f.deps)).resolves.toEqual({
+      state: { kind: "notAccepted" },
+      call: null,
+    });
+  });
+
+  it("refuses a booking from another garden", async () => {
+    const f = fixture();
+    accept(f);
+    await expect(
+      prepareVoucherStartSend(
+        { ...f.input, garden: "0x0000000000000000000000000000000000000abc" },
+        target(f),
+        STEWARD,
+        f.deps
+      )
+    ).rejects.toThrow();
   });
 });

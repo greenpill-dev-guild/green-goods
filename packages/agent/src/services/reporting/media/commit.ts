@@ -12,6 +12,7 @@ import {
 } from "../coordinator/draft-commit";
 import { announceGarden, readOwnGardens } from "../coordinator/garden-step";
 import { type CatalogView, promptNextStepFor } from "../coordinator/prompting";
+import { keepProfileRules } from "../coordinator/profile-rules";
 import { keepAcceptedPhotos, takeSoleGarden, type Working } from "../coordinator/report-work";
 import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
@@ -238,7 +239,8 @@ function commitInTransaction(
     });
     // An album's photos finish one by one and a download may be retried, so each takes its place
     // in the order sent. One past the activity's limit in that order finds no room, and the batch's
-    // reply says so.
+    // reply says so. A photo sent earlier that finishes late pushes out one already placed, and
+    // what only that one gave goes with it.
     const placed: Working = {
       content: added === content ? content : inSentOrder(core, asset.draftId, added),
       snapshot: draft.snapshot,
@@ -287,6 +289,8 @@ function commitInTransaction(
     gardenScope(core.gardens, account?.address ?? null),
     () => asset.sourceEntryId
   );
+  // A file's reading keeps the profile's rules too: a count read as 1.5 is asked again.
+  keepProfileRules(core, draft, work);
   const next =
     work.content === draft.content
       ? draft

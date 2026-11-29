@@ -49,7 +49,10 @@ export function NotificationsLauncher({
           isLoading={bell.isLoading}
           isError={bell.isError}
           isIncomplete={bell.isIncomplete}
-          markAllSeen={bell.markAllSeen}
+          markSeen={bell.markSeen}
+          clearAll={bell.clearAll}
+          refresh={bell.refresh}
+          isFetching={bell.isFetching}
         />
       ) : null}
     </>

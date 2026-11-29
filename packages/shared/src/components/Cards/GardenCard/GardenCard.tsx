@@ -1,11 +1,11 @@
 /**
  * GardenCard — a garden in the installed app, the shared media card with the garden's banner
- * (step 16 of the app and cockpit unification).
+ * (step 16 of the app and Hub unification).
  *
  * The banner is the garden's own picture, or its name's gradient when it has none; then the
  * garden's name on one line and one detail line: how many members, then where (the place
  * shortens first). Stewards, the description and how to join live on the garden's page. Explore
- * opens a garden from it with one tag on the photo (Member, Awaiting review or Open, DL-125),
+ * opens a garden from it with one tag on the photo (Member, Waiting for approval or Open, DL-125),
  * and Submit Work chooses one with `GardenPicker`, the same listbox as the action picker.
  *
  * @module components/Cards/GardenCard

@@ -8,12 +8,14 @@ import { usePrimaryAddress } from "../hooks/auth/usePrimaryAddress";
 import { useTransactionSender } from "../hooks/blockchain/useTransactionSender";
 import { useCommitmentCompletionRefresh } from "../hooks/commitment-pooling/useCommitmentCompletionRefresh";
 import { queryInvalidation } from "../config/query-keys/invalidation";
+import { refreshApprovalReads } from "../modules/work/approval-read-refresh";
 import { draftsKeys, queueKeys } from "../config/query-keys/misc";
-import { approvalsKeys, workApprovalsKeys, worksKeys } from "../config/query-keys/work";
+import { worksKeys } from "../config/query-keys/work";
 import { useQueueConfirmationSync } from "../hooks/work/useQueueConfirmationSync";
 import { useUploadFailureToast } from "../hooks/work/useUploadFailureToast";
 import { useWorkUploadPreparation } from "../hooks/work/useWorkUploadPreparation";
 import { COMMITMENT_JOB_KINDS } from "../modules/commitment-pooling/job-types";
+import { sendsWithProof, sendWithItsPartner } from "../modules/commitment-pooling/proof-and-send";
 import { jobQueue } from "../modules/job-queue/default-instance";
 import type { JobQueueHandle } from "../modules/job-queue/ports";
 import { gaveUpAfter, JOB_DISCARDED } from "../modules/job-queue/queue-policy";
@@ -29,7 +31,9 @@ import type {
   QueueStats,
   WorkJobPayload,
 } from "../types/job-queue";
+import { isSmartAccountAuthMode } from "../types/auth";
 import { requestPersistentStorageOnce, trackStorageQuota } from "../utils/storage/quota";
+import { WALLET_RECONNECT_REQUIRED } from "../utils/errors/unsent-failures";
 
 interface JobQueueContextValue {
   stats: QueueStats;
@@ -226,17 +230,13 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
       } else if (event.job.kind === "approval") {
         queueToasts.jobCompleted("approval");
         const approvalPayload = event.job.payload as ApprovalJobPayload;
-
-        // Invalidate work approvals to show the new approval
-        if (currentUserAddress) {
-          queryClient.invalidateQueries({
-            queryKey: workApprovalsKeys.byAttester(currentUserAddress, DEFAULT_CHAIN_ID),
-          });
-        }
-        queryClient.invalidateQueries({ queryKey: approvalsKeys.all });
+        const { gardenAddress, workUID } = approvalPayload;
+        // A queued decision lands only now, so reread what it changes as an online one does:
+        // approvals, readiness and the calendar's days, with the indexer-lag follow-ups.
+        const chainId = (event.job.chainId as number) || DEFAULT_CHAIN_ID;
+        refreshApprovalReads(queryClient, chainId, { gardenId: gardenAddress, workUID }, true);
 
         // Update work status in cache if available
-        const workUID = approvalPayload.workUID;
         queryClient.setQueriesData<Work[]>({ queryKey: worksKeys.all }, (oldWorks) => {
           // Defensive shape check: cached values can be undefined or
           // (rarely) a non-array if a hook stuffed something unexpected
@@ -372,6 +372,8 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
           // Work and decisions always wait for an explicit Upload action. Only
           // commitment acts keep their established background send behavior.
           kinds: COMMITMENT_JOB_KINDS,
+          // Add and Send's proof and send go as one request where the rail can do it.
+          sendsWith: sendsWithProof(sender),
         });
         if (!abortController.signal.aborted) {
           await refreshStats(abortController.signal);
@@ -398,7 +400,7 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
     // Auto-flush only once the origin has confirmed the connection: "online"
     // is also the boot state and the state while a probe is still pending, and
     // an unstable connection never sends.
-    const autoSends = authMode === "passkey" || authMode === "embedded";
+    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
     if (autoSends && connectivityStore.isConfirmedOnline()) {
       void attemptFlush();
     }
@@ -447,15 +449,19 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
           return;
         }
         try {
-          await queue.retryJob(jobId);
-          // The person asked for this one job, so nothing else in the queue is sent.
+          // Only this job is sent, with its Add and Send half where the two go as one.
           const context = { transactionSender: sender ?? null, explicit: true };
-          let result = await queue.processJob(jobId, context);
-          // A creation's first pass only submits it; a second reads the new
-          // commitment back and completes the job. A wallet has no background
-          // flush to make that pass, so it is made here, in the same tap.
-          if (!result.success && result.skipped && result.txHash) {
+          const owner = currentUserAddress;
+          let result = await sendWithItsPartner(queue, { owner, jobId, context });
+          if (!result) {
+            await queue.retryJob(jobId);
             result = await queue.processJob(jobId, context);
+            // A creation's first pass only submits it; a second reads the new
+            // commitment back and completes the job. A wallet has no background
+            // flush to make that pass, so it is made here, in the same tap.
+            if (!result.success && result.skipped && result.txHash) {
+              result = await queue.processJob(jobId, context);
+            }
           }
           await refreshStats();
           if (result.success) {
@@ -465,7 +471,7 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
             // Not syncError: one act, and a non-skipped failure is one the
             // queue gave up on rather than rescheduled.
             queueToasts.retryFailed();
-          } else {
+          } else if (result.error !== WALLET_RECONNECT_REQUIRED) {
             queueToasts.stillQueued(stillQueuedReason(Boolean(sender)));
           }
         } catch (error) {

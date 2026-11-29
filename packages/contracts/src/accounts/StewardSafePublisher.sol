@@ -8,11 +8,18 @@ import { StewardSafeLib } from "../libraries/StewardSafeLib.sol";
 /// @notice Native steward Safe and canonical publisher for the same garden's Gnosis Safe.
 /// @dev Signatures read current source authority, independently of best-effort owner cleanup.
 contract StewardSafePublisher is StewardRolePublisher {
+    // The published getters are part of the shared steward Safe readback ABI.
+    // solhint-disable-next-line immutable-vars-naming
     uint256 public immutable ownerHat;
+    // solhint-disable-next-line immutable-vars-naming
     uint256 public immutable signerHat;
+    // solhint-disable-next-line immutable-vars-naming
     IHatsSignerGateV2 public immutable gate;
+    // solhint-disable-next-line immutable-vars-naming
     IStewardSafe public immutable safe;
 
+    // Preserve the deployed event's indexed fields and log data encoding.
+    // solhint-disable-next-line gas-indexed-events
     event SourceStewardReconciled(address indexed account, bool eligible);
     event SourceReconciliationDeferred(address indexed account);
 
@@ -62,6 +69,8 @@ contract StewardSafePublisher is StewardRolePublisher {
     }
 
     function _afterSync(address account) internal override {
+        // Successful reconciliation already emitted its event.
+        // solhint-disable-next-line no-empty-blocks
         try this.reconcileSourceFromSync{ gas: 350_000 }(account) { }
         catch {
             emit SourceReconciliationDeferred(account);

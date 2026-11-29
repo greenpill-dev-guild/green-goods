@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AbiCoder, type JsonRpcProvider, type TransactionReceipt, type TransactionResponse } from "ethers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATOR } from "../cli/operations.mjs";
 import {
   positiveStewardUint,
@@ -15,13 +15,11 @@ import {
   type StewardExecution,
   type StewardRehearsal,
 } from "./steward-safe-execution";
-import type { StewardPlan } from "./steward-safe-release";
 import { voucherDigest } from "./voucher-release";
 import { withStewardActivationRoster } from "./steward-safe-activation";
 import family from "../../config/aiyeloja-steward-safe-release.json";
-import { inspectStewardManifest } from "./steward-safe-release";
+import { inspectStewardManifest, type StewardArtifacts, type StewardPlan } from "./steward-safe-release";
 import { checkStewardPeer } from "./steward-safe-readback";
-import type { StewardArtifacts } from "./steward-safe-release";
 
 const hash = `0x${"ab".repeat(32)}`;
 const address = (n: number) => `0x${String(n).padStart(40, "0")}`;
@@ -231,6 +229,32 @@ describe("bounded dual-Safe release execution", () => {
       ).toThrow();
     expect(() => validateStewardReceipt(plan, execution, tx, receipt, null)).toThrow();
   });
+  it("checks expiry again before the durable broadcast claim", () => {
+    const { execution, rehearsal } = fixture();
+    const directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
+    dirs.push(directory);
+    const store = stewardExecutionStore(directory, plan, execution);
+    const { signal } = new AbortController();
+    const expires = Date.parse(execution.expiresAt);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(expires - 1);
+    try {
+      validateStewardExecution(plan, rehearsal, execution);
+      clock.mockReturnValue(expires);
+      expect(() => store.claimBroadcast(rehearsal, signal)).toThrow("Steward execution expired");
+      expect(store.read()).toBeNull();
+
+      clock.mockReturnValue(expires - 1);
+      const canceled = new AbortController();
+      canceled.abort();
+      expect(() => store.claimBroadcast(rehearsal, canceled.signal)).toThrow();
+      expect(store.read()).toBeNull();
+      store.claimBroadcast(rehearsal, signal);
+      expect(store.read()?.state).toBe("submitting");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("retains ambiguous intent across processes and allows only the same receipt to be adopted", () => {
     const { execution } = fixture(),
       directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));

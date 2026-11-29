@@ -27,6 +27,53 @@ async function consented(): Promise<string[]> {
 }
 
 describe("story-first reporting", () => {
+  it("asks an existing participant to accept a changed policy before processing more content", async () => {
+    await consented();
+    const db = harness.core.db;
+    db.query("UPDATE consent_records SET notice_version = 'previous-policy'").run();
+    const before = (db.query("SELECT count(*) AS n FROM source_entries").get() as { n: number }).n;
+    const notice = await harness.say(ADA, "Today I weeded the east bed");
+    expect(notice.join("\n")).toContain("version 2026-11-05");
+    expect(notice.join("\n")).toContain("https://www.greengoods.app/terms");
+    expect(db.query("SELECT count(*) AS n FROM source_entries").get()).toEqual({ n: before });
+    await harness.press(ADA, "I agree");
+    expect(
+      db
+        .query(
+          "SELECT notice_version FROM consent_records WHERE purpose = 'processing' ORDER BY rowid DESC LIMIT 1"
+        )
+        .get()
+    ).toEqual({ notice_version: "2026-11-05" });
+  });
+  it("uploads nothing when a confirmed report has only an older policy receipt", async () => {
+    harness.close();
+    harness = new Harness({ settings: { noticeVersion: "previous-policy" } });
+    const { confirmLinkAndPublish } = await import("./support/flows");
+    await confirmLinkAndPublish(harness);
+    await harness.drain();
+    expect(harness.uploader.uploads).toEqual([]);
+  });
+  it.each([
+    ["en", "I agree", "Support:", "unpublished data", "can't be removed"],
+    ["es", "Acepto", "Soporte:", "datos no publicados", "no se pueden"],
+    ["pt", "Concordo", "Suporte:", "dados não publicados", "não podem"],
+  ])("keeps real %s HELP and deletion replies connected to support", async (locale, agree, support, unpublished, permanent) => {
+    const person = { ...ADA, locale };
+    const notice = await harness.say(person, "Today I planted seedlings");
+    expect(notice.join("\n")).toContain("contact@greengoods.app");
+    await harness.press(person, agree);
+
+    const help = (await harness.say(person, "HELP")).join("\n");
+    expect(help).toContain(`${support} contact@greengoods.app`);
+    expect(help).toContain(unpublished);
+    expect(help).toContain("STOP");
+
+    const deleted = (await harness.say(person, "DELETE")).join("\n");
+    expect(deleted).toContain(`${support} contact@greengoods.app`);
+    expect(deleted).toContain("IPFS");
+    expect(deleted).toContain(permanent);
+  });
+
   it("quarantines a first message until consent, then resumes it as the story", async () => {
     const notice = await harness.say(ADA, "Today I planted twelve baobab seedlings by the fence");
     expect(notice[0]).toContain("Do you agree?");
@@ -73,8 +120,7 @@ describe("story-first reporting", () => {
     const adopted = await harness.press(ADA, "Tree planting");
     // The story gave the description, so three questions are left, and each is numbered against them.
     expect(adopted).toEqual([
-      "Got it: Tree planting at TAS. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at TAS. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     expect(await harness.say(ADA, "twelve")).toEqual([
       "Seedlings planted is a number (seedlings). For example, 12.",
@@ -203,8 +249,7 @@ describe("an amount that needs a choice to mean anything", () => {
     await harness.say(ADA, "1");
     // The activity's choice comes before its unit-less amount, and both are numbered as asked.
     expect(await harness.press(ADA, "Infrastructure Milestone")).toEqual([
-      "Got it: Infrastructure Milestone at TAS. 3 quick questions, then a summary to check.",
-      "1 of 3 · Milestone Type: Select the type of milestone.\n1. Solar kW installed\n2. Battery kWh added",
+      "Got it: Infrastructure Milestone at TAS. 3 quick questions, then a summary to check.\n\n1 of 3 · Milestone Type: Select the type of milestone.\n1. Solar kW installed\n2. Battery kWh added",
     ]);
     expect(await harness.say(ADA, "1")).toEqual([
       "2 of 3 · Milestone Value: Enter the numeric value for this milestone. Send just the number.",
@@ -274,13 +319,13 @@ describe("a reply that is not one of the choices", () => {
       intent: "report_content" | "help" | "status",
       gardenKey: string | null = null
     ) => ({ intent, gardenKey, actionUID: null, facts: [], models: ["fixture-model"] });
-    // The notice says a model may read the messages, names no provider and sends help to the site.
+    // The notice says a model may read the messages and sends help to the shared support mailbox.
     const notice = (await harness.say(ADA, STORY))[0];
     expect(notice).toContain(
       "the messages and files you send here and may use AI to understand them."
     );
-    expect(notice).toContain("HELP for support (greengoods.app)");
-    expect(notice).not.toMatch(/OpenAI|TypeSafe|operated by|@/);
+    expect(notice).toContain("HELP for support (contact@greengoods.app)");
+    expect(notice).not.toMatch(/OpenAI|TypeSafe|operated by/);
     await harness.press(ADA, "I agree");
 
     harness.interpreter.responses = [read("help")];
@@ -289,11 +334,15 @@ describe("a reply that is not one of the choices", () => {
     expect(await harness.say(ADA, "where are we with this?")).toEqual([
       "Your report for your garden is still being filled in.",
     ]);
-    // The garden's one activity is read in the same turn, so the reply moves on to its first field.
-    harness.interpreter.responses = [read("report_content", AIYELOJA.key)];
+    // A model names a garden by the identifier its request gave it: the second one offered. The
+    // garden's one activity is read in the same turn, so the reply moves on to its first field.
+    expect(harness.interpreter.requests.at(-1)?.gardens).toEqual([
+      { key: "g1", label: "TAS" },
+      { key: "g2", label: "Aiyeloja Family Garden" },
+    ]);
+    harness.interpreter.responses = [read("report_content", "g2")];
     expect(await harness.say(ADA, "the family garden")).toEqual([
-      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     expect(harness.interpreter.requests.at(-1)?.message.text).toBe("the family garden");
     // Numbers and a choice's own label never go to the model.
@@ -350,8 +399,7 @@ describe("linking an account before reporting", () => {
     // The account's only garden is taken without a question, and so is that garden's one activity.
     expect(await harness.say(ADA, STORY)).toEqual([
       `Aiyeloja Family Garden ${ONLY_GARDEN}`,
-      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     // START no longer offers linking, and must not replace the report's open question.
     expect((await harness.say(ADA, "START"))[0]).toContain("Green Goods reporting:");

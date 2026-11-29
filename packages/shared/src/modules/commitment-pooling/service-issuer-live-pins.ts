@@ -1,4 +1,9 @@
-import type { ServiceIssuerProxyPin, ServiceIssuerRoute } from "./service-issuer-types";
+import { GREEN_GOODS_ACCESS_MANAGER } from "./service-access-chain-values";
+import type {
+  ServiceIssuerProxyPin,
+  ServiceIssuerRoute,
+  ServiceIssuerPool,
+} from "./service-issuer-types";
 
 /** Existing public pilot deployments; factory calldata and receipt identities verified on 27 October 2026 UTC.
  * Sources: contracts/deployments/{100,42161}-pilot-downstream.json and contracts/script/utils/clc-release.ts.
@@ -12,6 +17,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
   adapterSource: {
     address: "0x9eeA83dc46433F646707076294627E49692CC6Ed",
     owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+    accessManager: GREEN_GOODS_ACCESS_MANAGER,
     runtimeCodeHash: "0x60fd6321ecf59eb9beedf71da3689269f96cf3565fa30dc5dc84d89842516fe7",
     implementation: {
       address: "0x8e3fa2816094df0592ab62f0ed2e678d7bc84fcc",
@@ -29,6 +35,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
   adapter: {
     address: "0x80a906C175ea875af8a2afcA8F91F60b201dc824",
     owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+    accessManager: GREEN_GOODS_ACCESS_MANAGER,
     runtimeCodeHash: "0x60fd6321ecf59eb9beedf71da3689269f96cf3565fa30dc5dc84d89842516fe7",
     implementation: {
       address: "0x021368bf9958f4d535d39d571bc45f74d20e4666",
@@ -70,6 +77,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     deployment: {
       address: "0x6AFc963B583fBB536F05B2D7ae832880662b98A4",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x9e694d342cab02e295262b2290b0e64a0334160d",
@@ -91,6 +99,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     registry: {
       address: "0xf685212bB309F36F74B53ba0c9f1E49B4222d036",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x0ceb18ba6562d3227717d98c044a5849be8362ef",
@@ -112,6 +121,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     limiter: {
       address: "0xbA96741cc022F48a1F936a085b7549AEa3B01b9C",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x258aad6c933f70d7f071e112800a41fb60434048",
@@ -132,6 +142,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     quoter: {
       address: "0xC425a1d3296632062D22376106EA3778d9A3ACDa",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x0b0986c0e580377389337c453cc65a3933511165",
@@ -152,6 +163,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     feePolicy: {
       address: "0x7f1aa0f1C4628fD0931a871b1474352b8AF30a2e",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x1b97fffaf2d2e16c8f7de6826f4f658dc898e5b6",
@@ -173,6 +185,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     protocolFee: {
       address: "0x753Ed323a3ac014Fc206B9FCb7d0D1eF95fe0C31",
       owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      accessManager: GREEN_GOODS_ACCESS_MANAGER,
       runtimeCodeHash: "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
       implementation: {
         address: "0x302e6d520e7d7aefcea4813e456234b5daa23b4d",
@@ -194,6 +207,29 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     feeAddress: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
     feesDecoupled: true,
   },
-} as const satisfies Omit<ServiceIssuerRoute, "service" | "assets"> & {
+} as const satisfies Omit<ServiceIssuerRoute, "service" | "assets" | "pools"> & {
+  pool: Omit<ServiceIssuerPool, "id" | "name" | "garden" | "chainId" | "listings">;
   token: ServiceIssuerProxyPin;
+};
+
+/** Public Gnosis transaction 0x6ea6507597f2a631092692692aecbf05ad8c5eb50543d0fbd7c24705660cf016; read back 8 November 2026 UTC.
+ * Only deployment identity is pinned. TAS service capacity and source authority activation remain separate.
+ */
+export const TECH_AND_SUN_ISSUER_TOKEN: ServiceIssuerProxyPin = {
+  address: "0xB89300F212fcbdF3D5b73eADE290b3c0d6292143",
+  owner: "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+  runtimeCodeHash: GREEN_GOODS_ISSUER_DEPLOYMENT.token.runtimeCodeHash,
+  implementation: GREEN_GOODS_ISSUER_DEPLOYMENT.token.implementation,
+  receipt: {
+    transactionHash: "0x6ea6507597f2a631092692692aecbf05ad8c5eb50543d0fbd7c24705660cf016",
+    blockNumber: 48925712n,
+    blockHash: "0x1f897c35019bf415cc4c93b8817a8296ce44774c515df787296b1ecc0b5589ee",
+  },
+  factoryDeployment: {
+    deployer: "0xfbaf2a9734eae75497e1695706cc45ddfa346ad6",
+    admin: "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+    salt: "0xfbaf2a9734eae75497e1695706cc45ddfa346ad68fb52b713fb09de218d9d543",
+    initializer:
+      "0x6c94522100000000000000000000000000000000000000000000000000000000000000a000000000000000000000000000000000000000000000000000000000000000e000000000000000000000000000000000000000000000000000000000000000060000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c5465636820616e642053756e205365727669636520566f75636865720000000000000000000000000000000000000000000000000000000000000000000000035453560000000000000000000000000000000000000000000000000000000000",
+  },
 };

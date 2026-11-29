@@ -34,6 +34,7 @@ export {
   type ButtonTone,
 } from "./Button";
 export { Chip, type ChipProps } from "./Chip";
+export { GardenMembershipDates } from "./GardenMembershipDates";
 export { IconButton, type IconButtonProps } from "./IconButton";
 // Card Components
 export {
@@ -59,8 +60,12 @@ export {
 export { Surface, surfaceVariants } from "./Surface";
 export type { SurfaceProps, SurfaceVariantProps } from "./Surface";
 // Feedback Components
-export type { TxInlineFeedbackProps, TxInlineFeedbackSeverity } from "./feedback/TxInlineFeedback";
-export { TxInlineFeedback } from "./feedback/TxInlineFeedback";
+export type {
+  TxHoldFeedbackProps,
+  TxInlineFeedbackProps,
+  TxInlineFeedbackSeverity,
+} from "./feedback/TxInlineFeedback";
+export { TxHoldFeedback, TxInlineFeedback } from "./feedback/TxInlineFeedback";
 export type {
   TransactionSuccessAffordanceProps,
   TransactionSuccessMode,

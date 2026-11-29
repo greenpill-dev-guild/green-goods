@@ -6,8 +6,10 @@ import {
   type CommitmentSeat,
   selectOrdinaryConfirmer,
 } from "@green-goods/shared/commitment-pooling";
-import type { Address } from "@green-goods/shared/types/domain";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
+
 import {
+  RiCoupon3Line,
   RiGroupLine,
   RiHandHeartLine,
   RiQuestionAnswerLine,
@@ -20,14 +22,28 @@ import { useIntl } from "react-intl";
 
 import { PromiseRewardRow } from "@/components/Features/Commitments";
 
+/** A confirmer's steward role belongs to the promise's pool garden, even on another garden's route. */
+export function stewardsForPromiseGarden(
+  poolGarden: Address | null | undefined,
+  garden: Pick<Garden, "id" | "stewards"> | null | undefined
+): readonly Address[] {
+  return poolGarden && garden && garden.id.toLowerCase() === poolGarden.toLowerCase()
+    ? garden.stewards
+    : [];
+}
+
 export interface CommitmentPeopleProps {
   commitment: CommitmentReadModel;
   contributors: CommitmentContributorRecord[];
   seat: CommitmentSeat | null;
   /** The count and unit, already in words, or null when the record has none. */
   units: string | null;
+  /** What a booking of the reader's own voucher offer takes, in words. */
+  takes?: string | null;
   /** The reward it carries, in words, or null when it carries none or the page doesn't say. */
   reward?: string | null;
+  /** The reward's parts, one row each, when it pays in more than one token. */
+  rewardParts?: React.ReactNode;
   /** Who is reading, so the team can say "You" rather than their name. */
   viewer: Address | null;
   /** The stewards of the promise's garden, so whoever confirms it carries the role. */
@@ -71,7 +87,9 @@ export function CommitmentPeople({
   commitment,
   contributors,
   units,
+  takes = null,
   reward = null,
+  rewardParts = null,
   viewer,
   stewards,
 }: CommitmentPeopleProps) {
@@ -127,6 +145,14 @@ export function CommitmentPeople({
           />
         ) : null}
 
+        {takes ? (
+          <FactRow
+            icon={<RiCoupon3Line />}
+            label={formatMessage({ id: "app.commitment.people.takes" })}
+            value={takes}
+          />
+        ) : null}
+
         {commitment.dueDate ? (
           <FactRow
             icon={<RiTimeLine />}
@@ -140,6 +166,7 @@ export function CommitmentPeople({
         ) : null}
 
         {reward ? <PromiseRewardRow text={reward} /> : null}
+        {rewardParts}
 
         {commitment.leadProvider ? (
           <FactRow

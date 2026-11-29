@@ -80,7 +80,8 @@ const mediaCardVariants = tv({
       },
       wide: {
         root: "flex-row",
-        frame: "min-h-30 w-36 self-stretch",
+        frame:
+          "min-h-[var(--gg-media-wide-height,7.5rem)] w-[var(--gg-media-wide-width,9rem)] self-stretch",
         body: "justify-center",
         count: "top-2",
       },
@@ -154,8 +155,15 @@ export const MediaCard = React.forwardRef<HTMLElement, MediaCardProps>(function 
       <div className={slots.body()}>
         <h3
           className={cn(
-            "type-card-title text-text-strong",
-            titleLines === 2 ? "line-clamp-2 min-h-[2lh] [overflow-wrap:anywhere]" : "truncate"
+            "gg-media-title text-text-strong",
+            // A long word breaks where its language hyphenates it (the page's lang follows the
+            // locale): only words of ten letters or more, keeping four on each side, so a short
+            // word moves to the next line whole. A word the dictionary doesn't know (a name, a
+            // brand) is never split between letters: it ends in an ellipsis at the tile's edge,
+            // and the full title stays in its tooltip and accessible name.
+            titleLines === 2
+              ? "line-clamp-2 min-h-[2lh] hyphens-auto text-ellipsis [hyphenate-limit-chars:10_4_4]"
+              : "truncate"
           )}
           title={title}
         >
@@ -164,7 +172,7 @@ export const MediaCard = React.forwardRef<HTMLElement, MediaCardProps>(function 
         {status ? <div className="flex min-w-0">{status}</div> : null}
         {showSubtitle ? (
           <p
-            className="min-h-[1lh] truncate type-meta text-text-sub"
+            className="gg-media-subtitle min-h-[1lh] truncate text-text-sub"
             title={subtitle || undefined}
             aria-hidden={subtitle ? undefined : true}
           >
@@ -173,7 +181,8 @@ export const MediaCard = React.forwardRef<HTMLElement, MediaCardProps>(function 
         ) : null}
         {details || detailsEnd ? (
           <div
-            className="flex min-w-0 items-center justify-between gap-3 type-meta-sm"
+            data-slot="details"
+            className="gg-media-details flex min-w-0 items-center justify-between gap-3"
             title={detailsTitle}
           >
             <span className="min-w-0 truncate font-medium text-text-sub">{details}</span>
@@ -235,18 +244,23 @@ export function MediaCardSkeleton({
     <div
       aria-hidden="true"
       data-skeleton="media-card"
+      data-layout={layout}
       className={cn(slots.root(), "pointer-events-none", className)}
     >
       <div className={slots.frame()} />
       <div className={slots.body()}>
-        <span className="flex h-5 w-full items-center">
-          <span className="h-3.5 w-2/3 rounded bg-bg-soft-200" />
-        </span>
-        {titleLines === 2 ? (
+        {/* One heading's lines, with no gap between them, so the frame stands as tall as the
+            clamped title whose place it holds (DL-133). */}
+        <span className="flex w-full flex-col">
           <span className="flex h-5 w-full items-center">
-            <span className="h-3.5 w-1/2 rounded bg-bg-soft-200" />
+            <span className="h-3.5 w-2/3 rounded bg-bg-soft-200" />
           </span>
-        ) : null}
+          {titleLines === 2 ? (
+            <span className="flex h-5 w-full items-center">
+              <span className="h-3.5 w-1/2 rounded bg-bg-soft-200" />
+            </span>
+          ) : null}
+        </span>
         <span className="flex h-4 w-full items-center">
           <span className="h-2.5 w-1/2 rounded bg-bg-soft-200" />
         </span>

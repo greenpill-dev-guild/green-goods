@@ -21,6 +21,7 @@ interface GardenWorkProps {
   actions: Action[];
   works: Work[];
   gardenId?: string;
+  domainMask?: number;
   chainId?: number;
   readState?: {
     isError: boolean;
@@ -130,6 +131,7 @@ export const GardenWork = forwardRef<HTMLUListElement, GardenWorkProps>(
       availability: availabilityProp,
       lastSuccessfulRefresh: updatedProp,
       gardenId,
+      domainMask,
       readState,
       onRefresh,
       handleScroll,
@@ -170,7 +172,7 @@ export const GardenWork = forwardRef<HTMLUListElement, GardenWorkProps>(
       : null;
 
     // Type and Sort narrow and order the list (D31); Pending is today's order.
-    const view = useGardenWorkListView(works, actions);
+    const view = useGardenWorkListView(works, actions, domainMask);
     const typeAllLabel = intl.formatMessage({ id: "app.garden.work.type.all" });
     const sortLabel = (sort: GardenWorkSort) => intl.formatMessage({ id: SORT_LABEL_IDS[sort] });
     // Oldest first needs the garden's whole history, since its oldest work is on
@@ -186,16 +188,12 @@ export const GardenWork = forwardRef<HTMLUListElement, GardenWorkProps>(
       if (readsHistory && !isLoadingOlder) loadOlderWork?.();
     }, [readsHistory, isLoadingOlder, loadOlderWork]);
     // While a saved copy stands in for live data, its line takes the count's place.
-    // The count is the bare number, so the filters beside it have room; screen
-    // readers still hear what it counts.
-    const countLine = intl.formatMessage(
-      { id: "app.garden.work.count" },
-      { count: view.works.length }
-    );
+    // The count names what it counts ("20 submissions"), as Your Work's does (DL-166);
+    // the filters beside it give way first.
     const status = readsHistory
       ? intl.formatMessage({ id: "app.garden.work.loading" })
-      : (context ?? intl.formatNumber(view.works.length));
-    const srStatus = readsHistory || context ? undefined : countLine;
+      : (context ??
+        intl.formatMessage({ id: "app.garden.work.count" }, { count: view.works.length }));
 
     // Loading keeps the loaded layout (D28): the header row with the loading line
     // where the count lands and a placeholder where each filter goes, then cards
@@ -224,7 +222,7 @@ export const GardenWork = forwardRef<HTMLUListElement, GardenWorkProps>(
       );
     }
 
-    // Type appears only when the work here spans two or more actions.
+    // Type appears only when the work here spans two or more supported actions.
     const filters = hasRows ? (
       <>
         {view.typeOptions.length > 0 ? (
@@ -265,9 +263,7 @@ export const GardenWork = forwardRef<HTMLUListElement, GardenWorkProps>(
     // sheet placement), so switching tabs never moves the icon and title.
     return (
       <div>
-        {hasRows || context ? (
-          <GardenListHeader status={status} srStatus={srStatus} filters={filters} />
-        ) : null}
+        {hasRows || context ? <GardenListHeader status={status} filters={filters} /> : null}
         <ul
           ref={ref}
           onScroll={handleScroll}

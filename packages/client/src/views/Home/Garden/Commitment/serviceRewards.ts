@@ -8,6 +8,7 @@ import {
 import type { ItemRowTone } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { IntlShape } from "react-intl";
+import { voucherServiceDescriptions } from "@/components/Features/Commitments/voucherServices";
 import { formatVoucherMessage } from "./serviceBooking";
 import type { ServiceBandTone } from "./serviceBookingTypes";
 
@@ -17,6 +18,9 @@ export interface ServiceRewardRow {
   title: string;
   status: { label: string; tone: ItemRowTone };
   detail: string;
+  services: string[];
+  /** When the vouchers arrived, once the receipt dates it; nothing is drawn while it doesn't. */
+  arrival: { label: string; dateTime: string } | null;
 }
 
 export interface ServiceRewardsView {
@@ -55,7 +59,7 @@ export interface ServiceRewardsInput {
   snapshot: ServiceAccessSnapshot;
   coreState: CommitmentDerivedState;
   /** The voucher reward's issuer, from the voucher wallet's directory: a garden or a member. */
-  issuer: Pick<VoucherIssuer, "name" | "gender" | "kind"> | null;
+  issuer: Pick<VoucherIssuer, "name" | "gender" | "kind" | "services"> | null;
   /** The request's garden, whose pool pays any G$. */
   garden: string;
   /**
@@ -138,6 +142,28 @@ export function serviceRewardsView(
       title: d.kind === "voucher" ? vouchers : t("rw.gd", { amt: amount(d) }),
       status: { label: t(status.id), tone: status.tone },
       detail,
+      // What the voucher books is drawn once the wallet names the issuer's terms, and when it
+      // arrived once the receipt dates it. A line saying either is unavailable told the reader
+      // nothing and read as an error between the reward rows, so neither is drawn until known.
+      services:
+        d.kind === "voucher" && input.issuer?.services?.length && d.asset.decimals !== null
+          ? voucherServiceDescriptions(input.issuer, d.asset.decimals, intl)
+          : [],
+      arrival:
+        d.kind === "voucher" && d.status === "received" && d.receivedAt
+          ? {
+              label: intl.formatMessage(
+                { id: "app.voucher.reward.receivedAt" },
+                {
+                  date: new Intl.DateTimeFormat(intl.locale, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }).format(d.receivedAt * 1000),
+                }
+              ),
+              dateTime: new Date(d.receivedAt * 1000).toISOString(),
+            }
+          : null,
     };
   });
 
@@ -147,6 +173,9 @@ export function serviceRewardsView(
     if (!due) return OPEN.includes(input.coreState) ? t("rw.band.open") : t("rw.n.prog.b");
     if (voucher?.status === "unavailable") return t("wait.rewardUnavailableDetail");
     if (voucher?.status === "preparing") return t("wait.rewardPreparingDetail");
+    // The row's single detail line may truncate. Keep live transit guidance in the wrapping band.
+    if (voucher?.status === "on-the-way" && input.snapshot.earnedReward)
+      return t("wait.rewardInTransit");
     if (all && input.snapshot.earnedReward) return t("wait.rewardDelivered");
     if (all)
       return gd
@@ -195,7 +224,9 @@ export function serviceRewardsView(
         value: t("rw.arriveV"),
         detail: gd ? t("rw.arriveS") : t("rw.arriveSV"),
       },
-      ...(!input.snapshot.earnedReward
+      // Whether anything is set aside matters while the vouchers are still to come; once they
+      // arrived, the row says so and the question is moot.
+      ...(!input.snapshot.earnedReward && voucher?.status !== "received"
         ? [
             {
               id: "aside",

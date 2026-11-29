@@ -1,11 +1,12 @@
-import { useServiceAccess, writeWorkLinkIntent } from "@green-goods/shared/commitment-pooling";
+import { useServiceAccess } from "@green-goods/shared/commitment-pooling";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useGardenCommitmentController } from "@green-goods/shared/hooks/client-ui/commitment/useGardenCommitmentController";
 import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { Address } from "@green-goods/shared/types/domain";
 import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
-import { useMemo, useState } from "react";
+import { mayStillLand } from "@green-goods/shared/utils/errors/tx-error-classifier";
+import { useEffect, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
@@ -19,36 +20,36 @@ import { CommitmentEvidence } from "./CommitmentEvidence";
 import { CommitmentHistory } from "./CommitmentHistory";
 import { CommitmentIdentity } from "./CommitmentIdentity";
 import { CommitmentPlace } from "./CommitmentPlace";
+import { stewardsForPromiseGarden } from "./CommitmentPeople";
 import { CommitmentProgress } from "./CommitmentProgress";
 import { CommitmentTeam } from "./CommitmentTeam";
 import { CommitmentWork } from "./CommitmentWork";
 import { ConfirmSheet } from "./ConfirmSheet";
-import { commitmentActForKind, takeUpMode } from "./commitmentActions";
+import { addProofReach, commitmentActForKind, takeUpMode } from "./commitmentActions";
+import { parseCommitmentId, savedCommitmentForRoute, workSubmissionPath } from "./commitmentRoute";
 import { FailedActAlert } from "./FailedActAlert";
 import { JoinToAct, MembershipCheckFailed } from "./JoinToAct";
 import { LinkWorkSheet } from "./LinkWorkSheet";
 import { PromiseGroupNote } from "./PromiseGroupNote";
 import { proofOnPhoneLine } from "./proofOnPhone";
-import { ServicePromise, type ServicePromiseParts } from "./ServicePromise";
-import { serviceReadOutcome } from "./serviceBooking";
+import { SavedCommitment } from "./SavedCommitment";
+import { ServicePromise } from "./ServicePromise";
+import type { ServicePromiseParts } from "./servicePromiseTypes";
+import { mayBeBooking, serviceReadOutcome } from "./serviceBooking";
 import { selectStatusBand } from "./statusBand";
 import { WithdrawSheet } from "./WithdrawSheet";
-
-function parseCommitmentId(value: string | undefined): bigint | null {
-  if (!value) return null;
-  try {
-    return BigInt(value);
-  } catch {
-    return null;
-  }
-}
+import { TakeUpReviewSheet } from "./TakeUpReviewSheet";
 
 /** Errors are already surfaced by the shared mutation hooks; the view keeps its current surface. */
 function keepSurfaceOnFailure(promise: Promise<unknown>): void {
   void promise.catch(() => undefined);
 }
 
-/** One commitment rendered from the shared reader, selector, queue, and mutation contract. */
+/** Closes a sheet once its act lands or may still land (PRD-1551); a failure keeps it open. */
+function closeOnceSent(promise: Promise<unknown>, close: () => void, failed?: () => void): void {
+  void promise.then(close, (error: unknown) => (mayStillLand(error) ? close() : failed?.()));
+}
+
 export function GardenCommitment() {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -82,9 +83,10 @@ export function GardenCommitment() {
   // Member take-up follows consent; earned requests still need the stewards' ordinary decisions.
   const ordinary = serviceRead === "ordinary";
   const [withdrawOpen, setWithdrawOpen] = useState(false);
-  // Report a Problem opens the same sheet on its Not yet form.
   const [confirmOpen, setConfirmOpen] = useState<"kept" | "report" | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
+  const [takeUpReviewOpen, setTakeUpReviewOpen] = useState(false);
+  useEffect(() => setTakeUpReviewOpen(false), [controller.viewer, commitmentId]);
   const [notYetFailed, setNotYetFailed] = useState(false);
   const [linkOpen, setLinkOpen] = useState<
     { workUID: string; requirementIndex: number | null } | true | null
@@ -96,6 +98,12 @@ export function GardenCommitment() {
       return navigate("../..", { relative: "path", replace: true });
     navigate(-1);
   };
+
+  const saved =
+    !controller.isOnline && !controller.detail
+      ? savedCommitmentForRoute(location.state, gardenAddress, commitmentId)
+      : null;
+  if (saved) return <SavedCommitment commitment={saved} onBack={back} />;
 
   if (controller.status !== "ready") {
     if (controller.status === "error") {
@@ -109,12 +117,11 @@ export function GardenCommitment() {
     }
     return <CommitmentDetailState kind={controller.status} onBack={back} />;
   }
-  if (!controller.detail) {
-    return <CommitmentDetailState kind="error" onBack={back} />;
-  }
+  if (!controller.detail) return <CommitmentDetailState kind="error" onBack={back} />;
 
   const detail = controller.detail;
   const { commitment, contributors, requirements } = detail;
+  const bookingUnread = serviceRead === "unresolved" && mayBeBooking(commitment, controller.viewer);
   const requiredWorkApproved =
     requirements.length > 0 && requirements.every((row) => row.approvedCount >= row.requiredCount);
   const genericAct = commitmentActForKind(controller.actKind);
@@ -132,9 +139,7 @@ export function GardenCommitment() {
   const act = workIsPrimary
     ? { kind: "linkWork" as const, labelId: "app.commitment.act.linkWork" }
     : selectedAct;
-  // A signed-in reader who does not belong to the garden gets no act; the card
-  // under the status band says how to join instead. Nothing shows while
-  // membership is still being read, or while an act is already on its way.
+  // Nonmembers see joining guidance instead of an act, once membership is read and none is sending.
   const untaken = commitment.derivedState === "OFFERED" || commitment.derivedState === "REQUESTED";
   const noActToOffer = ordinary && !act && !controller.queue.hasPendingJob && untaken;
   const showJoinToAct = noActToOffer && controller.membership.isMember === false;
@@ -147,6 +152,8 @@ export function GardenCommitment() {
     actKind: controller.actKind,
     hasLinkedWork: detail.workAttributions.some((row) => row.linked),
     requiredWorkApproved,
+    pastDue: controller.pastDue,
+    takeUpPending: controller.takeUpPending,
   });
   const isPending = controller.isQueueing || controller.isSending;
   const proofOnPhone = proofOnPhoneLine(controller.queue, formatMessage);
@@ -155,39 +162,23 @@ export function GardenCommitment() {
     : null;
   const heading =
     controller.metadata?.title ?? units ?? formatMessage({ id: "app.commitments.row.untitled" });
-  // The stewards of the promise's own garden, so whoever confirms it carries the
-  // role. The page holds the route garden's record, which is the pool's garden
-  // unless the promise sits in another garden's pool.
-  const poolGarden = controller.pool?.garden;
-  const gardenRecord = controller.roles.garden;
-  const stewards =
-    poolGarden && gardenRecord && gardenRecord.id.toLowerCase() === poolGarden.toLowerCase()
-      ? gardenRecord.stewards
-      : [];
+  const stewards = stewardsForPromiseGarden(controller.pool?.garden, controller.roles.garden);
   const openWorkSubmission = (requirementIndex: number, actionUID: number | bigint) => {
-    const parsedActionUID = Number(actionUID);
-    if (!controller.routeGarden || !controller.workGarden || !Number.isSafeInteger(parsedActionUID))
-      return;
-    const returnTo = `/home/${controller.routeGarden}/commitments/${commitment.commitmentId.toString()}`;
-    const params = writeWorkLinkIntent(new URLSearchParams(), {
+    const path = workSubmissionPath({
+      routeGarden: controller.routeGarden,
+      workGarden: controller.workGarden,
       commitmentId: commitment.commitmentId,
+      title: heading,
       requirementIndex,
-      actionUID: parsedActionUID,
-      garden: controller.workGarden,
-      commitmentTitle: heading,
-      requirementLabel: String(requirementIndex + 1),
-      returnTo,
+      actionUID,
     });
+    if (!path) return;
     setLinkOpen(null);
-    dashboardNavigation.forward(`/home/garden?${params.toString()}`);
+    dashboardNavigation.forward(path);
   };
 
-  const claim = (context: ClaimContext) => {
-    void controller.acts
-      .claim(context)
-      .then(() => setContextOpen(false))
-      .catch(() => undefined);
-  };
+  const claim = (context: ClaimContext) =>
+    closeOnceSent(controller.acts.claim(context), () => setContextOpen(false));
   const runAct = () => {
     if (!act) return;
     switch (act.kind) {
@@ -197,7 +188,7 @@ export function GardenCommitment() {
       case "takeUp":
       case "askToTakeUp":
         if (controller.claimNeedsContext) setContextOpen(true);
-        else keepSurfaceOnFailure(controller.acts.claimPersonal());
+        else setTakeUpReviewOpen(true);
         return;
       case "sendForConfirmation":
         keepSurfaceOnFailure(controller.acts.sendForConfirmation());
@@ -229,12 +220,12 @@ export function GardenCommitment() {
       }
     }
   };
-
   const page = (service: ServicePromiseParts) => (
     <>
       <CommitmentDetailShell
         onBack={back}
         title={heading}
+        tracker={service.tracker}
         subtitle={
           <CommitmentPlace
             chainId={controller.chainId}
@@ -300,8 +291,7 @@ export function GardenCommitment() {
           joinable={controller.joinable}
           viewer={controller.viewer}
           stewards={stewards}
-          serviceBand={service.band}
-          rewardsBelow={service.rewards}
+          {...service.identity}
         />
         {service.body}
         <PromiseGroupNote
@@ -319,20 +309,23 @@ export function GardenCommitment() {
         {serviceRead === "failed" ? (
           <MembershipCheckFailed check="service" onRetry={() => void serviceAccess.refetch()} />
         ) : null}
-        <CommitmentTeam
-          commitment={commitment}
-          contributors={contributors}
-          requirements={requirements}
-          actions={controller.actions}
-          chainId={controller.chainId}
-          seat={controller.seat}
-          viewer={controller.viewer}
-          canJoin={controller.joinable}
-          isOnline={controller.isOnline}
-          isJoining={controller.isSending}
-          onJoin={() => keepSurfaceOnFailure(controller.acts.join())}
-        />
-        {ordinary || serviceAccess.data?.acceptancePolicy.kind === "earned" ? (
+        {service.booking || bookingUnread ? null : (
+          <CommitmentTeam
+            commitment={commitment}
+            contributors={contributors}
+            requirements={requirements}
+            actions={controller.actions}
+            chainId={controller.chainId}
+            seat={controller.seat}
+            viewer={controller.viewer}
+            canJoin={controller.joinable}
+            isOnline={controller.isOnline}
+            isJoining={controller.isSending}
+            onJoin={() => keepSurfaceOnFailure(controller.acts.join())}
+          />
+        )}
+        {!service.booking &&
+        (ordinary || serviceAccess.data?.acceptancePolicy.kind === "earned") ? (
           <CommitmentClaims
             commitment={commitment}
             acceptancePolicy={serviceAccess.data?.acceptancePolicy}
@@ -348,7 +341,7 @@ export function GardenCommitment() {
             isDeciding={controller.isSending}
             onAskAgain={() => {
               if (controller.claimNeedsContext) setContextOpen(true);
-              else keepSurfaceOnFailure(controller.acts.claimPersonal());
+              else setTakeUpReviewOpen(true);
             }}
             onContinue={claim}
             onBackToBrowse={() => navigate("../..", { relative: "path" })}
@@ -363,6 +356,12 @@ export function GardenCommitment() {
           commitment={commitment}
           requirements={requirements}
           delivery={service.delivery}
+          addProof={addProofReach(
+            // The bar's own act, or the one beside required work; a service's own bar has neither.
+            service.bar ? null : selectedAct,
+            controller.seat,
+            controller.takeUpOpen
+          )}
           onPhone={
             controller.queue.proofOnItsWay
               ? {
@@ -386,6 +385,7 @@ export function GardenCommitment() {
           commitment={commitment}
           requirements={requirements}
           attributions={detail.workAttributions}
+          visibility={controller.workVisibility}
           workDecisions={controller.workDecisions}
           works={controller.works}
           actions={controller.actions}
@@ -401,15 +401,23 @@ export function GardenCommitment() {
           }
           onLink={(workUID, requirementIndex) => setLinkOpen({ workUID, requirementIndex })}
         />
-        <CommitmentHistory
-          chainId={controller.chainId}
-          commitment={commitment}
-          viewer={controller.viewer}
-          localLine={proofOnPhone}
-          bookingLines={service.bookingLines}
-        />
+        {service.booking || bookingUnread ? null : (
+          <CommitmentHistory
+            chainId={controller.chainId}
+            commitment={commitment}
+            viewer={controller.viewer}
+            localLine={proofOnPhone}
+          />
+        )}
       </CommitmentDetailShell>
-
+      <TakeUpReviewSheet
+        open={ordinary && takeUpReviewOpen}
+        onOpenChange={setTakeUpReviewOpen}
+        controller={controller}
+        identity={{ commitment, contributors, band, units, stewards }}
+        heading={heading}
+        canConfirm={Boolean(mode || controller.canAskAgain)}
+      />
       <ConfirmSheet
         open={confirmOpen !== null}
         onOpenChange={(open) => !open && setConfirmOpen(null)}
@@ -429,10 +437,11 @@ export function GardenCommitment() {
         onConfirm={() => keepSurfaceOnFailure(controller.acts.confirm())}
         onNotYet={(reason) => {
           setNotYetFailed(false);
-          void controller.acts
-            .notYet(reason)
-            .then(() => setConfirmOpen(null))
-            .catch(() => setNotYetFailed(true));
+          closeOnceSent(
+            controller.acts.notYet(reason),
+            () => setConfirmOpen(null),
+            () => setNotYetFailed(true)
+          );
         }}
         onDone={() => setConfirmOpen(null)}
       />
@@ -448,12 +457,12 @@ export function GardenCommitment() {
         onSubmitRequirement={(requirement) =>
           openWorkSubmission(requirement.requirementIndex, requirement.actionUID)
         }
-        onConfirm={(workUID, requirementIndex, clientOperationId) => {
-          void controller.acts
-            .linkWork(workUID, requirementIndex, clientOperationId)
-            .then(() => setLinkOpen(null))
-            .catch(() => undefined);
-        }}
+        onConfirm={(workUID, requirementIndex, clientOperationId) =>
+          closeOnceSent(
+            controller.acts.linkWork(workUID, requirementIndex, clientOperationId),
+            () => setLinkOpen(null)
+          )
+        }
       />
       {service.sheets}
       <WithdrawSheet
@@ -462,12 +471,9 @@ export function GardenCommitment() {
         direction={commitment.direction === "REQUEST" ? "REQUEST" : "OFFER"}
         isPending={controller.isSending}
         pinFailed={controller.pinFailed}
-        onConfirm={(reason) => {
-          void controller.acts
-            .withdraw(reason)
-            .then(() => setWithdrawOpen(false))
-            .catch(() => undefined);
-        }}
+        onConfirm={(reason) =>
+          closeOnceSent(controller.acts.withdraw(reason), () => setWithdrawOpen(false))
+        }
       />
     </>
   );
@@ -476,12 +482,14 @@ export function GardenCommitment() {
     <ServicePromise
       serviceKey={serviceKey}
       access={serviceAccess}
-      coreState={commitment.derivedState}
+      commitment={commitment}
       gardenName={controller.roles.garden?.name ?? ""}
       heading={heading}
+      note={controller.metadata?.note ?? null}
       hasCoreAct={Boolean(act)}
       isOnline={controller.isOnline}
       onReport={controller.confirmation.canNotYet ? () => setConfirmOpen("report") : null}
+      confirmKept={act?.kind === "confirm" ? controller.acts.confirm : null}
       takeUp={rewardTakeUp}
     >
       {page}

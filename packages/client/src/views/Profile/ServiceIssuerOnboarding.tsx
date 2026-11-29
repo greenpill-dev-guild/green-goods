@@ -2,7 +2,6 @@ import {
   type ServiceIssuerDraft,
   type ServiceIssuerDraftRecord,
   serviceIssuerApprovalProvenance,
-  serviceIssuerDraftApproval,
 } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
@@ -11,11 +10,14 @@ import { RiCheckboxCircleLine, RiSettings3Line, RiUserLine, RiWallet3Line } from
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import { ServiceIssuerApproveSheet } from "./ServiceIssuerApproveSheet";
-import { issuerCount } from "./serviceIssuerPresentation";
+import { issuerCount } from "@/components/Features/Vouchers/serviceIssuerPresentation";
+import { draftState } from "./serviceAssetRows";
 import { draftFacts, factValue } from "./serviceIssuerDraftFacts";
-import { type IssuerBand, ServiceIssuerBand, ServiceIssuerSteps } from "./ServiceIssuerStatus";
-
-type DraftState = "review" | "approved" | "changed" | "declined";
+import {
+  type IssuerBand,
+  ServiceIssuerBand,
+  ServiceIssuerSteps,
+} from "@/components/Features/Vouchers/ServiceIssuerStatus";
 
 interface Props {
   record: ServiceIssuerDraftRecord;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /**
- * A member's draft service in their Service Assets: what they would promise, what stays theirs,
+ * A member's draft service in Your Services: what they would promise, what stays theirs,
  * and the approval only they can give, signed from their own account. A steward's help is named
  * as help; nothing a steward does reads as approval.
  */
@@ -45,14 +47,8 @@ export function ServiceIssuerOnboarding({
     intl.formatMessage({ id: `app.voucher.ob.${id}` }, values);
   const [sheet, setSheet] = useState(false);
   const { draft, approval } = record;
-  const coverage = serviceIssuerDraftApproval(draft, approval);
-  const state: DraftState = record.declinedAt
-    ? "declined"
-    : coverage === "current"
-      ? "approved"
-      : coverage === "outdated"
-        ? "changed"
-        : "review";
+  // One reading of where the draft stands, shared with its row in Your Services.
+  const state = draftState(record);
   const facts = draftFacts(draft, intl);
   const date = (seconds: bigint) =>
     intl.formatDate(Number(seconds) * 1000, { month: "short", day: "numeric", year: "numeric" });
@@ -89,7 +85,7 @@ export function ServiceIssuerOnboarding({
   }[state] as IssuerBand;
   band.from = t("kind", { name: draft.preparedBy, garden: draft.garden });
   const reviewable = state === "review" || state === "changed";
-  const secondary = state === "changed" ? onDecline : onAskForChanges;
+  const secondary = state === "changed" ? onDecline : (onAskForChanges ?? onDecline);
   const allowance = issuerCount(
     draft.terms.rewardAllowance,
     draft.terms.token.decimals,
@@ -209,14 +205,19 @@ export function ServiceIssuerOnboarding({
             <Button
               type="button"
               data-act="review"
-              disabled={!canSign}
+              disabled={!canSign || approving}
               onClick={() => setSheet(true)}
             >
               {t("a.review")}
             </Button>
             {secondary ? (
-              <Button type="button" emphasis="secondary" onClick={() => secondary(draft)}>
-                {t(state === "changed" ? "a.decline" : "a.changes")}
+              <Button
+                type="button"
+                emphasis="secondary"
+                disabled={approving}
+                onClick={() => secondary(draft)}
+              >
+                {t(secondary === onDecline ? "a.decline" : "a.changes")}
               </Button>
             ) : null}
           </div>

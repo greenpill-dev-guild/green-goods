@@ -32,6 +32,9 @@ const mocks = vi.hoisted(() => ({
   promises: vi.fn(),
   cycleNames: vi.fn(),
   serviceLines: vi.fn(),
+  // A cycle's details read its own promises and its units (DL-169).
+  cyclePromises: vi.fn(),
+  cycleDetail: vi.fn(),
   shareLink: vi.fn(),
   // The edges of the About section's access predicate (`useGardenAccess`): who is signed in,
   // the garden's vaults, the account's deposits, and the chain's answer on the evaluator role.
@@ -58,10 +61,12 @@ vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
   useCommitmentCycleNames: () => mocks.cycleNames(),
   useServiceOfferLines: (input: unknown) => mocks.serviceLines(input),
+  useCommitments: () => mocks.cyclePromises(),
+  useCommitmentCycle: () => mocks.cycleDetail(),
 }));
 
-// Needs Your Attention (step 19) and Continue (step 8), each with its own tests, stand in as
-// markers here.
+// Needs Your Attention (step 19), Continue (step 8) and the Offer or Request + (DL-181), each with
+// its own tests, stand in as markers here.
 vi.mock("@green-goods/shared/hooks/garden/useStewardDuties", () => ({
   useStewardDuties: () => ({ duties: [], isLoading: false, isError: false, refetch: () => {} }),
 }));
@@ -70,6 +75,11 @@ vi.mock("../../views/Home/Journal/NeedsYourAttention", () => ({
 }));
 vi.mock("../../views/Home/Journal/Continue", () => ({
   Continue: () => <section data-component="Continue" />,
+}));
+vi.mock("../../views/Home/Journal/OfferOrAsk", () => ({
+  OfferOrAsk: ({ gardenId }: { gardenId: string }) => (
+    <div data-component="OfferOrAsk" data-garden={gardenId} />
+  ),
 }));
 
 // The section sheets over Home wrap the garden page's own section component, which has its own
@@ -161,7 +171,6 @@ const REJECTED = work("0xwork1", "rejected", "Fence repair");
 function recent(overrides: Partial<GardenRecentActivity> = {}): GardenRecentActivity {
   return {
     state: { status: "ready", items: [PENDING, APPROVED, REJECTED], savedAt: null },
-    featured: PENDING,
     actionTitleOf: () => undefined,
     refetch: vi.fn(),
     ...overrides,
@@ -285,7 +294,7 @@ function promises(overrides: Partial<GardenOpenPromises> = {}): GardenOpenPromis
   return {
     state: { status: "ready", items: [OFFER, ASK], savedAt: null },
     all: { status: "ready", items: [OFFER, ASK], savedAt: null },
-    ask: ASK,
+    emptyReason: "none",
     titleOf: (cid) => (cid ? (TITLES[cid] ?? null) : null),
     refetch: vi.fn(),
     ...overrides,
@@ -315,6 +324,7 @@ const sheetRows = (sheet: HTMLElement) =>
 describe("Home journal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     useUIStore.setState({
       isCommitmentsSheetOpen: false,
       commitmentsSheetOpening: undefined,
@@ -332,6 +342,8 @@ describe("Home journal", () => {
     mocks.promises.mockReturnValue(promises());
     mocks.cycleNames.mockReturnValue({ byCycleId: new Map(), isLoading: false });
     mocks.serviceLines.mockReturnValue(new Map());
+    mocks.cyclePromises.mockReturnValue({ data: [], commitments: [], isLoading: false });
+    mocks.cycleDetail.mockReturnValue({ detail: null });
   });
 
   describe("Recent Activity", () => {
@@ -339,6 +351,8 @@ describe("Home journal", () => {
       render(<RecentActivity gardenId={GARDEN} />);
 
       expect(screen.getByRole("heading", { level: 2, name: "Recent Activity" })).toBeVisible();
+      // PRD-1492: a new steward could not tell whether these were their own works or the garden's.
+      expect(screen.getByText("Everyone's work in this garden")).toBeVisible();
       const rows = screen.getAllByRole("button", {
         name: /Compost turn|Seed library|Fence repair/,
       });
@@ -427,6 +441,8 @@ describe("Home journal", () => {
       render(<RecentActivity gardenId={GARDEN} />);
 
       expect(screen.getByText(/^Offline · Saved /)).toBeVisible();
+      // Whose work it is still says so beside the saved copy's note.
+      expect(screen.getByText("Everyone's work in this garden")).toBeVisible();
       expect(screen.getAllByRole("button", { name: /Seed library/ })).toHaveLength(1);
     });
   });
@@ -440,7 +456,7 @@ describe("Home journal", () => {
       const ask = screen.getByRole("button", { name: /Two hours sorting the seed library/ });
       expect(ask).toHaveAttribute("data-component", "CommitmentRow");
       expect(within(ask).getByRole("img", { name: "Request" })).toBeInTheDocument();
-      expect(ask).toHaveTextContent("Asked for");
+      expect(within(ask).getByRole("status")).toHaveTextContent("Request");
 
       await user.click(ask);
       expect(mocks.navigate).toHaveBeenCalledWith(`/home/${GARDEN}/commitments/20`);
@@ -485,6 +501,8 @@ describe("Home journal", () => {
             "21",
             {
               promisedBy: "Tech and Sun",
+              gender: "feminine",
+              takes: { units: 1_000_000n, decimals: 6 },
               booking: { kind: "hold", held: 9_000_000n, decimals: 6 },
             },
           ],
@@ -506,7 +524,7 @@ describe("Home journal", () => {
         name: /Teach the composting basics workshop/,
       });
       expect(inSheet).toHaveAttribute("data-service", "offer");
-      expect(inSheet).toHaveTextContent(/You hold 9.*Tech and Sun/);
+      expect(inSheet).toHaveTextContent(/Takes 1 Tech and Sun voucher.*You hold 9/);
       // Only the sheet asks for lines, with the garden's whole list.
       expect(mocks.serviceLines).toHaveBeenCalledWith({
         chainId: expect.any(Number),
@@ -620,7 +638,7 @@ describe("Home journal", () => {
       ]);
     });
 
-    it("tells a chain without promises, a failure, a wait and nothing open apart", async () => {
+    it("tells a chain without promises, a failure, a wait, nothing open and only the reader's own apart", async () => {
       const user = userEvent.setup();
       const refetch = vi.fn();
       mocks.promises.mockReturnValue(promises({ state: { status: "unavailable" } }));
@@ -652,6 +670,18 @@ describe("Home journal", () => {
         </MemoryRouter>
       );
       expect(screen.getByText("No open promises right now")).toBeVisible();
+
+      // A steward whose own promises are the only open ones hears that instead (DL-132).
+      mocks.promises.mockReturnValue(
+        promises({ state: { status: "empty" }, emptyReason: "yours" })
+      );
+      rerender(
+        <MemoryRouter>
+          <TakePart gardenId={GARDEN} />
+        </MemoryRouter>
+      );
+      expect(screen.getByText("Nothing new to take up")).toBeVisible();
+      expect(screen.getByText("Every open promise here is already yours")).toBeVisible();
     });
 
     it("stands each open cycle as one line when Home has no carousel, opening its details", async () => {
@@ -681,42 +711,78 @@ describe("Home journal", () => {
     });
   });
 
-  describe("Highlights", () => {
-    it("leads with the open season and campaigns, then the newest update, then an open ask", () => {
+  describe("What's Open", () => {
+    it("leads with the open season and campaigns, one card each, and nothing else (DL-133)", () => {
       render(<HighlightsCarousel gardenId={GARDEN} />);
 
-      expect(screen.getByRole("heading", { level: 2, name: "Highlights" })).toBeVisible();
-      const cards = within(screen.getByRole("list")).getAllByRole("button");
-      expect(cards.map((card) => card.getAttribute("data-highlight"))).toEqual([
-        "cycle",
-        "cycle",
-        "work",
-        "ask",
-      ]);
+      expect(screen.getByRole("heading", { level: 2, name: "What's Open" })).toBeVisible();
+      const list = screen.getByRole("list");
+      expect(list.className).toContain("snap-x");
+      const cards = within(list).getAllByRole("button");
+      expect(cards.map((card) => card.getAttribute("data-highlight"))).toEqual(["cycle", "cycle"]);
       expect(cards[0]).toHaveTextContent("Autumn Planting 2026");
       expect(cards[0]).toHaveTextContent("3 of 7 kept · 36 days left");
       // A cycle with no end date says what it has kept, and no count of days.
       expect(cards[1]).toHaveTextContent("Seed Swap Weekend");
       expect(cards[1]).not.toHaveTextContent("left");
-      expect(within(cards[2]!).getByRole("status")).toHaveTextContent("Pending");
-      expect(cards[3]).toHaveTextContent("Two hours sorting the seed library");
     });
 
-    it("opens the work's page, the ask's page, and a cycle's details with its own promises", async () => {
-      const user = userEvent.setup();
+    it("draws one open cycle as a card across the row rather than a one-card carousel", () => {
+      mocks.cycles.mockReturnValue(
+        cycles({ state: { status: "ready", items: [SEASON], savedAt: null } })
+      );
+
       render(<HighlightsCarousel gardenId={GARDEN} />);
 
-      await user.click(screen.getByRole("button", { name: /Compost turn/ }));
-      expect(mocks.navigate).toHaveBeenCalledWith(
-        `/home/${GARDEN}/work/${PENDING.id}`,
-        expect.objectContaining({ state: { from: "home", returnTo: "/home" } })
-      );
-      await user.click(screen.getByRole("button", { name: /Two hours sorting the seed library/ }));
-      expect(mocks.navigate).toHaveBeenLastCalledWith(`/home/${GARDEN}/commitments/20`);
+      const list = screen.getByRole("list");
+      expect(list.className).not.toContain("snap-x");
+      const [card] = within(list).getAllByRole("button");
+      expect(card).toHaveClass("w-full");
+    });
+
+    it("opens a cycle's details, whose Show Its Promises opens the garden's open promises at it", async () => {
+      const user = userEvent.setup();
+      // One promise in each state the details count, kept ones and one still being set up too.
+      const states = [
+        ...["OFFERED", "REQUESTED", "ACCEPTED", "ACTIVE", "EVIDENCE_SUBMITTED"],
+        ...["PARTIALLY_APPROVED", "READY_FOR_CONFIRMATION", "DISPUTED", "CANCELLED", "EXPIRED"],
+        ...["FULFILLED", "RECONCILED", "DRAFT"],
+      ];
+      const seasonPromises = states.map((derivedState) => ({ derivedState }));
+      mocks.cyclePromises.mockReturnValue({
+        data: seasonPromises,
+        commitments: seasonPromises,
+        isLoading: false,
+      });
+      mocks.cycleDetail.mockReturnValue({
+        detail: {
+          unitSummaries: [
+            { id: "u-1", unitLabel: "hours", fulfilledUnits: 12n, expectedUnits: 40n },
+          ],
+        },
+      });
+      render(<HighlightsCarousel gardenId={GARDEN} />);
 
       const card = screen.getByRole("button", { name: /Autumn Planting 2026/ });
       await user.click(card);
       const sheet = await screen.findByRole("dialog");
+      // Where its promises stand, counted from its own list in its rows' words, with Kept so far
+      // from its record; then what they add up to (DL-169).
+      const facts = (component: string) =>
+        [
+          ...sheet.querySelectorAll(`[data-component="${component}"] [data-component="FactRow"]`),
+        ].map((row) => [
+          row.querySelector(".gg-fact-label")?.textContent,
+          row.querySelector(".gg-fact-value")?.textContent,
+        ]);
+      expect(facts("CyclePromiseStanding")).toEqual([
+        ["Open to take up", "2"],
+        ["In progress", "4"],
+        ["Waiting to be confirmed", "2"],
+        ["Kept so far", "3 of 7 kept"],
+        ["Withdrawn or lapsed", "2"],
+      ]);
+      expect(facts("CycleUnits")).toEqual([["hours", "12 of 40"]]);
       const promises = recordPromisesOpener();
       await user.click(within(sheet).getByRole("button", { name: "Show Its Promises" }));
       // The garden's open promises open at the season, not the reader's own, and once the
@@ -732,82 +798,70 @@ describe("Home journal", () => {
       expect(promises.recorded.opener).toBe(card);
     });
 
-    it("keys each card by what it shows, so a season and an ask with one indexer id stay apart", () => {
-      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-      // A cycle's and a promise's indexer ids are both `${chainId}-${id}`: this season's matches
-      // the ask's, `42161-20`.
-      const season = journalCycle("42161-20", "SEASON", "Autumn Planting 2026", 36);
-      mocks.cycles.mockReturnValue(
-        cycles({ state: { status: "ready", items: [season], savedAt: null } })
-      );
-
-      render(<HighlightsCarousel gardenId={GARDEN} />);
-
-      expect(within(screen.getByRole("list")).getAllByRole("button")).toHaveLength(3);
-      expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
-      errors.mockRestore();
-    });
-
-    it("shows and opens a grouped ask at the copy still open to take up", async () => {
+    it("says when a cycle's promises or units cannot be answered, offline included (DL-169)", async () => {
       const user = userEvent.setup();
-      const asked = { direction: "REQUEST", metadataCID: "cid-20" } as const;
-      const kept = promise(23, { ...asked, onchainState: "FULFILLED", derivedState: "FULFILLED" });
-      const open = promise(22, { ...asked, onchainState: "REQUESTED", derivedState: "REQUESTED" });
-      const counts = { published: 2, available: 1, inProgress: 0, kept: 1, ended: 0, other: 0 };
-      // The newer copy was kept, so the group's first child is not the one open to take up.
-      const grouped: TakePartEntry = {
-        kind: "group",
-        group: {
-          kind: "group",
-          key: "set-1",
-          displayGroupId: "set-1",
-          children: [kept, open],
-          counts,
-        },
-        copy: open,
-      };
-      mocks.promises.mockReturnValue(promises({ ask: grouped }));
-
+      // Paused offline with nothing saved: no answer, no error, and nothing running.
+      mocks.cyclePromises.mockReturnValue({
+        data: undefined,
+        commitments: [],
+        isError: false,
+        fetchStatus: "paused",
+      });
+      mocks.cycleDetail.mockReturnValue({ detail: null, isError: false, fetchStatus: "paused" });
       render(<HighlightsCarousel gardenId={GARDEN} />);
-      const card = screen.getByRole("button", { name: /Two hours sorting the seed library/ });
-      expect(card).toHaveTextContent("Asked for");
-      await user.click(card);
 
-      expect(mocks.navigate).toHaveBeenLastCalledWith(
-        `/home/${GARDEN}/commitments/group/set-1?copy=22`
+      await user.click(screen.getByRole("button", { name: /Autumn Planting 2026/ }));
+      const sheet = await screen.findByRole("dialog");
+      // The record's own count stays, and neither section passes a missing read off as the whole.
+      expect(within(sheet).getByText("3 of 7 kept")).toBeVisible();
+      expect(within(sheet).queryByText("Open to take up")).toBeNull();
+      expect(
+        within(sheet).getByText("The rest of its promises couldn't be read just now.")
+      ).toBeVisible();
+      expect(within(sheet).getByRole("heading", { name: "What it adds up to" })).toBeVisible();
+      expect(within(sheet).getByText("Its units couldn't be read just now.")).toBeVisible();
+    });
+
+    // DL-162: the last open cycle leaves What's Open, and Take Part's lines, the second it ends;
+    // a details sheet open on it stays, and turns to Ended, rather than vanishing with its entry.
+    it.each([
+      ["What's Open", () => <HighlightsCarousel gardenId={GARDEN} />],
+      ["Take Part's cycle lines", () => <TakePart gardenId={GARDEN} withCycleLines />],
+    ])("keeps a cycle's open details in %s as that cycle ends and leaves", async (_view, view) => {
+      mocks.cycles.mockReturnValue(
+        cycles({ state: { status: "ready", items: [SEASON], savedAt: null } })
       );
-    });
+      const user = userEvent.setup();
+      const { rerender } = render(view());
+      await user.click(screen.getByRole("button", { name: /Autumn Planting 2026/ }));
+      const sheet = await screen.findByRole("dialog");
 
-    it("is absent when it has no card", () => {
       mocks.cycles.mockReturnValue(cycles({ state: { status: "empty" } }));
-      mocks.recent.mockReturnValue(recent({ featured: null }));
-      mocks.promises.mockReturnValue(promises({ ask: null }));
-
-      const { container } = render(<HighlightsCarousel gardenId={GARDEN} />);
-
-      expect(container).toBeEmptyDOMElement();
+      rerender(<MemoryRouter>{view()}</MemoryRouter>);
+      expect(screen.queryByRole("button", { name: /Autumn Planting 2026/ })).toBeNull();
+      expect(screen.getByRole("dialog")).toBe(sheet);
     });
 
-    it("waits until every read settles, then adds no card for one that failed", () => {
-      // A card slid in ahead of the one in view would scroll the row, so they arrive together.
+    it("holds its height while the cycles load, and is absent when their read failed or none is open", () => {
       mocks.cycles.mockReturnValue(cycles({ state: { status: "loading" } }));
       const { container, rerender } = render(<HighlightsCarousel gardenId={GARDEN} />);
-      expect(container).toBeEmptyDOMElement();
+      const section = container.querySelector("[data-component='HighlightsCarousel']");
+      expect(section).toHaveAttribute("aria-busy", "true");
+      expect(section?.querySelector("li")).toHaveClass("h-28");
 
-      mocks.cycles.mockReturnValue(cycles({ state: { status: "error" } }));
-      mocks.recent.mockReturnValue(recent());
-      mocks.promises.mockReturnValue(promises());
-      rerender(
-        <MemoryRouter>
-          <HighlightsCarousel gardenId={GARDEN} />
-        </MemoryRouter>
-      );
-      const cards = within(screen.getByRole("list")).getAllByRole("button");
-      expect(cards.map((card) => card.getAttribute("data-highlight"))).toEqual(["work", "ask"]);
+      for (const status of ["error", "empty"] as const) {
+        mocks.cycles.mockReturnValue(cycles({ state: { status } }));
+        rerender(
+          <MemoryRouter>
+            <HighlightsCarousel gardenId={GARDEN} />
+          </MemoryRouter>
+        );
+        expect(container).toBeEmptyDOMElement();
+      }
     });
   });
 
-  it("mounts the journal's sections in DL-127's order, closing with About This Garden", () => {
+  it("mounts the journal's sections in DL-156's order, closing with About This Garden", () => {
     const garden = { id: GARDEN, name: "Riverside Commons Garden" } as Garden;
     const { container } = render(
       <HomeJournal garden={garden} membership={{ roles: ["gardener"], pendingJoin: false }} />
@@ -827,8 +881,8 @@ describe("Home journal", () => {
         ].includes(name ?? "")
       );
     expect(order).toEqual([
-      "HomeNeedsYourAttention",
       "HighlightsCarousel",
+      "HomeNeedsYourAttention",
       "RecentActivity",
       "Continue",
       "TakePart",
@@ -840,6 +894,11 @@ describe("Home journal", () => {
       expect(read).toHaveBeenCalledWith(GARDEN);
     }
     expect(mocks.cycles).toHaveBeenCalledWith(GARDEN, { shown: true });
+    // The Offer or Request + floats over the journal in the active garden (DL-181).
+    expect(container.querySelector("[data-component='OfferOrAsk']")).toHaveAttribute(
+      "data-garden",
+      GARDEN
+    );
   });
 
   describe("About This Garden", () => {
@@ -863,6 +922,49 @@ describe("Home journal", () => {
         .getAllByRole("button")
         .map((row) => row.querySelector(".gg-item-row-title")?.textContent);
 
+    it("puts the configured Hub last in About for a steward of the selected garden", () => {
+      vi.stubEnv("VITE_ADMIN_APP_URL", "  https://hub.example.test  ");
+      mocks.account = ME;
+      mocks.vaults = [{}];
+      renderAbout(garden({ stewards: [ME] }), ["steward"]);
+
+      const about = screen.getByRole("heading", { name: "About This Garden" }).closest("section")!;
+      const hub = within(about).getByRole("link", { name: /Green Goods Hub/ });
+      expect(within(about).getAllByRole("listitem").at(-1)).toContainElement(hub);
+      expect(hub).toHaveAttribute("href", "https://hub.example.test");
+      expect(hub).toHaveAttribute("target", "_blank");
+      expect(hub).toHaveAttribute("rel", "noopener noreferrer");
+    });
+
+    it("hides both actions from an evaluator who stewards another garden", () => {
+      vi.stubEnv("VITE_ADMIN_APP_URL", "https://hub.example.test");
+      mocks.account = ME;
+      mocks.vaults = [{}];
+      mocks.evaluatorOnChain = true;
+      renderAbout(garden({ stewards: [NEIGHBOUR], gardeners: [ME] }), ["steward"]);
+
+      expect(aboutRows()).toEqual(["Insights", "Gardeners", "Share Garden"]);
+      expect(screen.queryByRole("link", { name: /Green Goods Hub/ })).toBeNull();
+    });
+
+    it("hides both actions from an owner who is not a steward", () => {
+      vi.stubEnv("VITE_ADMIN_APP_URL", "https://hub.example.test");
+      mocks.account = ME;
+      mocks.vaults = [{}];
+      renderAbout(garden({ owners: [ME] }), ["owner"]);
+
+      expect(aboutRows()).toEqual(["Insights", "Gardeners", "Share Garden"]);
+      expect(screen.queryByRole("link", { name: /Green Goods Hub/ })).toBeNull();
+    });
+
+    it.each(["", "   "])("omits the Hub when its build URL is %j", (hubUrl) => {
+      vi.stubEnv("VITE_ADMIN_APP_URL", hubUrl);
+      mocks.account = ME;
+      renderAbout(garden({ stewards: [ME] }), ["steward"]);
+
+      expect(screen.queryByRole("link", { name: /Green Goods Hub/ })).toBeNull();
+    });
+
     it("gives a gardener Insights, Gardeners and Share, and never Endowment", () => {
       mocks.account = NEIGHBOUR;
       mocks.vaults = [{}];
@@ -872,7 +974,7 @@ describe("Home journal", () => {
       expect(screen.getByText("1 member")).toBeInTheDocument();
     });
 
-    it("opens Insights as a tall sheet named for the garden, with its banner, and hands focus back to the row", async () => {
+    it("opens Insights as a full sheet named for the garden, with its banner, and hands focus back to the row", async () => {
       const user = userEvent.setup();
       mocks.account = NEIGHBOUR;
       renderAbout(garden(), ["gardener"]);
@@ -880,7 +982,7 @@ describe("Home journal", () => {
       const row = screen.getByRole("button", { name: /Insights/ });
       await user.click(row);
       const sheet = await screen.findByRole("dialog", { name: "Insights" });
-      expect(sheet).toHaveAttribute("data-sheet-size", "tall");
+      expect(sheet).toHaveAttribute("data-sheet-size", "full");
       expect(sheet).toHaveAccessibleDescription("In Riverside Commons Garden");
       // The banner is decorative: the title names the garden's section, the chip the garden.
       expect(within(sheet).getByTestId("garden-sheet-banner").querySelector("img")).toHaveAttribute(
@@ -913,9 +1015,11 @@ describe("Home journal", () => {
       await user.click(screen.getByRole("button", { name: /Gardeners/ }));
       let sheet = await screen.findByRole("dialog", { name: "Gardeners" });
       expect(within(sheet).getByTestId("garden-section")).toHaveAttribute("data-requests", "true");
-      // Check Requests is the queue's own control; no count stands beside the row (every read
+      // Check Who's Asking is the queue's own control; no count stands beside the row (every read
       // of the queue needs a signed proof, so no count exists).
-      expect(screen.queryByText(/request/i)).toBeNull();
+      expect(
+        within(sheet).queryByText(/\d+\s+(?:(?:people|person)\s+)?(?:asking|requests?)\b/i)
+      ).toBeNull();
       unmount();
       useUIStore.getState().closeGardenSheet();
 
@@ -940,25 +1044,28 @@ describe("Home journal", () => {
       const user = userEvent.setup();
       mocks.account = ME;
       mocks.vaults = [{}];
+      mocks.deposits = [{ shares: 3n }];
       renderAbout(garden({ stewards: [ME] }), ["steward"]);
 
-      expect(aboutRows()).toEqual(["Insights", "Gardeners", "Share Garden", "Endowment"]);
-      await user.click(screen.getByRole("button", { name: /Endowment/ }));
+      expect(aboutRows()).toEqual(["Insights", "Gardeners", "Endowment", "Share Garden"]);
+      const endowment = screen.getByRole("button", { name: /Endowment/ });
+      expect(endowment).toHaveTextContent("Your deposit");
+      await user.click(endowment);
       expect(await screen.findByTestId("endowment-sheet")).toHaveTextContent(GARDEN);
       // Its own state, not the app-wide flag the garden's page reads: a sheet left open on Home
       // can never open itself on a garden's page the member goes back to.
       expect(useUIStore.getState().isEndowmentSheetOpen).toBe(false);
     });
 
-    it("shows Endowment to a depositor who holds no role, naming their deposit", () => {
+    it("hides both actions from a depositor who is not a steward", () => {
+      vi.stubEnv("VITE_ADMIN_APP_URL", "https://hub.example.test");
       mocks.account = ME;
       mocks.vaults = [{}];
       mocks.deposits = [{ shares: 3n }];
       renderAbout(garden());
 
-      const endowment = screen.getByRole("button", { name: /Endowment/ });
-      expect(endowment).toHaveTextContent("Your deposit");
-      expect(screen.queryByText("Needs Your Attention")).toBeNull();
+      expect(aboutRows()).toEqual(["Insights", "Gardeners", "Share Garden"]);
+      expect(screen.queryByRole("link", { name: /Green Goods Hub/ })).toBeNull();
     });
 
     it("keeps Endowment out while the garden has no vault, and Governance out while its flag is off", () => {
@@ -1001,6 +1108,28 @@ describe("Home journal", () => {
       rerender(asHomeHolds(journal, false));
       expect(screen.queryByTestId("endowment-sheet")).not.toBeInTheDocument();
       rerender(asHomeHolds(journal, true));
+      expect(screen.queryByTestId("endowment-sheet")).not.toBeInTheDocument();
+    });
+
+    it("closes the Endowment sheet when the account stops stewarding the garden", async () => {
+      const user = userEvent.setup();
+      mocks.account = ME;
+      mocks.vaults = [{}];
+      mocks.deposits = [{ shares: 3n }];
+      const steward = garden({ stewards: [ME] });
+      const gardener = garden({ gardeners: [ME], stewards: [NEIGHBOUR] });
+      const journal = (record: Garden, role: "steward" | "gardener") =>
+        asHomeHolds(
+          <HomeJournal garden={record} membership={{ roles: [role], pendingJoin: false }} />,
+          true
+        );
+      const { rerender } = renderWithProviders(journal(steward, "steward"));
+      await user.click(screen.getByRole("button", { name: /Endowment/ }));
+      expect(await screen.findByTestId("endowment-sheet")).toBeInTheDocument();
+
+      rerender(journal(gardener, "gardener"));
+      expect(screen.queryByTestId("endowment-sheet")).not.toBeInTheDocument();
+      rerender(journal(steward, "steward"));
       expect(screen.queryByTestId("endowment-sheet")).not.toBeInTheDocument();
     });
   });

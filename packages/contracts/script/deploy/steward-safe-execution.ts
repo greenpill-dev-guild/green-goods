@@ -291,8 +291,7 @@ async function main() {
         if ((fee.gasPrice ?? 0n) > BigInt(execution!.maxFeeWei)) throw new Error("Current fee exceeds reviewed cap");
         if (fee.maxPriorityFeePerGas === null || fee.maxPriorityFeePerGas > BigInt(execution!.maxPriorityFeeWei))
           throw new Error("Current priority fee exceeds reviewed cap; prepare a fresh envelope");
-        signal.throwIfAborted();
-        store.claim();
+        store.claimBroadcast(rehearsal, signal);
         const sent = parseCastTransactionHash(
           execCastCaptured(
             stewardCreateArgs(plan, execution!, rpc),

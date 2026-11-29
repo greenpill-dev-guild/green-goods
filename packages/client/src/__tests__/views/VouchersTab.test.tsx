@@ -1,3 +1,7 @@
+import { IntlProvider } from "react-intl";
+import en from "@green-goods/shared/i18n/en";
+import es from "@green-goods/shared/i18n/es";
+import pt from "@green-goods/shared/i18n/pt";
 /**
  * The wallet's Vouchers tab (PRD-1297 surface 4): what the account holds per issuer, a voucher
  * a booking holds as its own row that opens the booking at its garden, and a return on its way
@@ -11,16 +15,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render, screen } from "../test-utils";
 
 const navigate = vi.fn();
+const awards = vi.hoisted(() => ({
+  records: [] as unknown[],
+  load: { mutate: vi.fn(), isPending: false, isError: false, isSuccess: false },
+}));
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => navigate,
 }));
 
-// A booking row reads its offer's title; the title read has its own coverage.
+// A booking row reads its offer's title and the booking itself; each read has its own coverage.
+const booked = vi.hoisted(() => ({
+  service: vi.fn((..._key: unknown[]) => ({ data: undefined as unknown })),
+  state: "OFFERED",
+}));
 vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal()),
-  useCommitment: () => ({ commitment: { metadataCID: "bafy-hub-day" } }),
+  useVoucherAwards: () => awards,
+  useCommitment: () => ({
+    commitment: { metadataCID: "bafy-hub-day", derivedState: booked.state },
+  }),
   useCommitmentMetadataFor: () => ({ version: 1, title: "Hub day, up to 4 hours" }),
+  useServiceAccess: (...key: unknown[]) => booked.service(...key),
 }));
 
 import { VouchersTab } from "../../views/Home/WalletSheet/VouchersTab";
@@ -83,7 +99,45 @@ function wallet(overrides: Partial<VoucherWalletSnapshot> = {}): VoucherWalletSn
 }
 
 describe("VouchersTab", () => {
+  it("loads award receipts only after an explicit action, separately from current holdings", async () => {
+    render(<VouchersTab wallet={wallet()} onClose={vi.fn()} />);
+    expect(awards.load.mutate).not.toHaveBeenCalled();
+    // The section and what it holds are there to be found before anything is loaded.
+    expect(screen.getByText("Awards for Past Contributions")).toBeInTheDocument();
+    expect(screen.getByText(/awarded you for past contributions show here/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load My Award Receipts" }));
+    expect(awards.load.mutate).toHaveBeenCalledOnce();
+  });
   beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ["en", en, "Hub visit: 4 hours for 1 voucher"],
+    ["es", es, "Visita al centro: 4 horas por 1 vale"],
+    ["pt", pt, "Visita ao centro: 4 horas por 1 vale"],
+  ] as const)("shows the service and booking quantity in %s when a holding opens", (locale, messages, expected) => {
+    const named = {
+      ...TECH_AND_SUN,
+      services: [
+        {
+          name: "Hub visit",
+          unit: "hours",
+          serviceUnits: 4n,
+          voucherUnits: VOUCHER,
+          serviceTermsRef: `0x${"a".repeat(64)}` as const,
+        },
+      ],
+    };
+    render(
+      <IntlProvider locale={locale} messages={messages}>
+        <VouchersTab
+          wallet={wallet({ issuers: [named], holdings: [{ issuer: named, available: VOUCHER }] })}
+          onClose={() => {}}
+        />
+      </IntlProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
 
   it("shows unavailable reads without claiming the account has no vouchers", () => {
     render(
@@ -142,6 +196,41 @@ describe("VouchersTab", () => {
     expect(navigate).toHaveBeenCalledWith(`/home/${HUB}/commitments/1023`, {
       state: { from: "home" },
     });
+  });
+
+  it.each([
+    ["awaiting-deposit", "readyToDeposit", "OFFERED", "Needs you", "to deposit"],
+    ["held", "readyToClose", "READY_FOR_CONFIRMATION", "Needs you", "in a booking"],
+    ["held", "returnProposed", "ACCEPTED", "Needs you", "in a booking"],
+    ["held", "inProgress", "ACCEPTED", "Booked", "in a booking"],
+  ] as const)("marks a %s booking at %s with what it needs from the reader", async (escrowStage, stage, state, pill, caption) => {
+    const { bookingStorySnapshot } = await import(
+      "../../../../shared/.storybook/voucherBookingFixtures"
+    );
+    booked.state = state;
+    booked.service.mockImplementation(() => ({ data: bookingStorySnapshot("hubDay", stage) }));
+    const booking = {
+      booking: ref(1023n),
+      issuer: TECH_AND_SUN.account,
+      asset: TECH_AND_SUN.asset,
+      agreed: VOUCHER,
+      held: escrowStage === "held" ? VOUCHER : 0n,
+      stage: escrowStage,
+    };
+    render(<VouchersTab wallet={wallet({ bookings: [booking] })} onClose={vi.fn()} />);
+
+    const row = screen.getByRole("button", { name: /Hub day, up to 4 hours/ });
+    expect(within(row).getByText(pill)).toBeInTheDocument();
+    expect(within(row).getByText(caption)).toBeInTheDocument();
+    // The booking is read as its own page reads it: this promise, for the wallet's own reader.
+    expect(booked.service).toHaveBeenLastCalledWith({
+      sourceChainId: 42161,
+      coreModule: "0x000000000000000000000000000000000000f100",
+      commitmentId: 1023n,
+      buyer: ACCOUNT,
+    });
+    booked.service.mockImplementation(() => ({ data: undefined }));
+    booked.state = "OFFERED";
   });
 
   it("shows a return on its way as a pending row until it arrives, not as a booking", () => {

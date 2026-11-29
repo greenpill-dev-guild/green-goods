@@ -10,6 +10,7 @@
  * @vitest-environment happy-dom
  */
 
+import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,6 +100,12 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs", () => 
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   useActions: () => mockUseActions(),
   useGardens: () => ({ data: [{ id: GARDEN, name: "Rocinha Community Garden" }] }),
+}));
+
+// An action the list doesn't hold is read by its id; here that read never answers.
+vi.mock("@green-goods/shared/hooks/action/useAction", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/hooks/action/useAction")>()),
+  useActionsByUID: () => [],
 }));
 
 vi.mock("@green-goods/shared/hooks/roles/useHasRole", () => ({
@@ -610,6 +617,46 @@ describe("ComposeCommitment", () => {
     expect(call.payload.commitmentType).toBe(1);
   });
 
+  it("returns to Home when Home's + opened it, by Done and by Back (DL-181)", async () => {
+    const user = userEvent.setup();
+    function Home() {
+      const dashboardNavigation = useDashboardNavigation();
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            dashboardNavigation.open(`/home/${GARDEN}/commitments/new?direction=offer`)
+          }
+        >
+          Offer or Request
+        </button>
+      );
+    }
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/home"]}>
+        <Routes>
+          <Route path="/home" element={<Home />} />
+          <Route path="/home/:id" element={<Outlet />}>
+            <Route index element={<p>Back on the pool</p>} />
+            <Route path="commitments/new" element={<ComposeCommitment />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const fromHome = () => user.click(screen.getByRole("button", { name: "Offer or Request" }));
+
+    await fromHome();
+    await walkServiceToReview(user);
+    await place(user, "Make This Offer");
+    await user.click(await screen.findByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: "Offer or Request" })).toBeInTheDocument();
+
+    await fromHome();
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    expect(screen.getByRole("button", { name: "Offer or Request" })).toBeInTheDocument();
+    expect(screen.queryByText("Back on the pool")).not.toBeInTheDocument();
+  });
+
   it("tells a member on a dead connection that it is saved, not sent", async () => {
     const user = userEvent.setup();
     mockUseOffline.mockReturnValue({ isOnline: false });
@@ -697,6 +744,42 @@ describe("ComposeCommitment", () => {
     expect(next()).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Remove Harvest" }));
+    await user.click(screen.getByRole("button", { name: /Prune/ }));
+    expect(next()).toBeEnabled();
+  });
+
+  it("marks a resumed action it can't find, and holds the step until it goes", async () => {
+    // Saved from a list that held this action; the list now doesn't, and its window can't be read.
+    useCommitmentComposerDraftStore.getState().saveDraft(
+      commitmentComposerDraftKey({
+        chainId: 42161,
+        viewer: VIEWER,
+        garden: GARDEN,
+        direction: "OFFER",
+      }),
+      {
+        values: {
+          title: "Mulch the north beds",
+          kind: "GARDEN_WORK",
+          requirements: [{ actionUID: "77", requiredCount: 1 }],
+        },
+        clientCommitmentId: "draft-mulch",
+      },
+      NOW - DAY_MS
+    );
+    const user = userEvent.setup();
+    render("offer");
+    await user.click(screen.getByRole("button", { name: "Resume Draft" }));
+    await user.click(next());
+
+    const rows = screen.getByRole("list", { name: "Chosen actions" });
+    expect(within(rows).getByText("Not checked yet")).toBeInTheDocument();
+    expect(
+      screen.getByText(/We can't yet check that every action you chose still takes work/)
+    ).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Remove #77" }));
     await user.click(screen.getByRole("button", { name: /Prune/ }));
     expect(next()).toBeEnabled();
   });
