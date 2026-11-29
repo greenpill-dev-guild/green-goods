@@ -66,7 +66,7 @@ export interface Observed {
 }
 
 /** How an earlier claimed attempt ended: a broadcast with its hash, or nothing sent. */
-export type Reconciliation = { hash: string } | { nothingSent: true };
+type Reconciliation = { hash: string } | { nothingSent: true };
 
 interface ClaimRecord {
   jobId: string;
