@@ -8,6 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import { Kind, type OperationDefinitionNode, parse } from "graphql";
 
 /** Private, per-machine QA profile settings. Garden ids and signer addresses never enter Git. */
 export interface QaProfile {
@@ -72,8 +74,9 @@ export function loadQaProfile(
     machine: fromFile.machine ?? hostname().replace(/\.local$/, ""),
     browserChannel: fromFile.browserChannel ?? "unknown",
     cdpEndpoint: env.GREEN_GOODS_PWA_CDP_ENDPOINT ?? fromFile.cdpEndpoint ?? "",
-    appOrigin: fromFile.appOrigin ?? "https://greengoods.app",
-    hubOrigin: fromFile.hubOrigin ?? "https://hub.greengoods.app",
+    // A settings file may spell an origin with a trailing slash or a path; compare origins only.
+    appOrigin: new URL(fromFile.appOrigin ?? "https://greengoods.app").origin,
+    hubOrigin: new URL(fromFile.hubOrigin ?? "https://hub.greengoods.app").origin,
     gardenName: fromFile.gardenName,
     gardenAddress: fromFile.gardenAddress?.toLowerCase(),
     chainId: optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId),
@@ -151,7 +154,10 @@ export function pickAppWindow<T>(
 export const KEPT_LOCAL =
   /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
 
-/** JSON-RPC methods that sign or send, lower case. A read-only run never makes one. */
+/**
+ * JSON-RPC methods that sign or send, lower case. The QA wallet refuses each of them; the request
+ * guard counts them, and every other method outside READ_RPC_METHODS, as writes.
+ */
 export const SEND_METHODS = new Set([
   "eth_sendrawtransaction",
   "eth_sendtransaction",
@@ -165,8 +171,74 @@ export const SEND_METHODS = new Set([
   "eth_signtypeddata_v4",
 ]);
 
-/** Passkey directory methods that write: they register a new passkey account. Lower case. */
-const DIRECTORY_WRITE_METHODS = new Set(["pks_startregistration", "pks_verifyregistration"]);
+/**
+ * JSON-RPC methods a read-only run may send, lower case: chain reads, bundler status reads and the
+ * passkey directory's lookups. Every other method counts as a write, so a signing or sending
+ * method this list does not name fails closed instead of passing as a read.
+ */
+const READ_RPC_METHODS = new Set([
+  "eth_accounts",
+  "eth_blocknumber",
+  "eth_call",
+  "eth_chainid",
+  "eth_createaccesslist",
+  "eth_estimategas",
+  "eth_feehistory",
+  "eth_gasprice",
+  "eth_getbalance",
+  "eth_getblockbyhash",
+  "eth_getblockbynumber",
+  "eth_getblockreceipts",
+  "eth_getcode",
+  "eth_getfilterchanges",
+  "eth_getfilterlogs",
+  "eth_getlogs",
+  "eth_getproof",
+  "eth_getstorageat",
+  "eth_gettransactionbyhash",
+  "eth_gettransactioncount",
+  "eth_gettransactionreceipt",
+  "eth_maxpriorityfeepergas",
+  "eth_syncing",
+  "net_version",
+  "web3_clientversion",
+  "eth_supportedentrypoints",
+  "eth_getuseroperationbyhash",
+  "eth_getuseroperationreceipt",
+  "pimlico_getuseroperationgasprice",
+  "pimlico_getuseroperationstatus",
+  "pks_getcredentials",
+  "pks_getdisplaynames",
+  "pks_startauthentication",
+]);
+
+/**
+ * Why a GraphQL request would write, or null for a query. The selected operation decides: the one
+ * `operationName` names, or the document's only operation. A document that does not parse, or
+ * selects no single operation, counts as a write.
+ */
+function graphQLWriteReason(
+  call: { query: string; operationName?: unknown },
+  host: string
+): string | null {
+  let operations: OperationDefinitionNode[];
+  try {
+    operations = parse(call.query).definitions.filter(
+      (definition): definition is OperationDefinitionNode =>
+        definition.kind === Kind.OPERATION_DEFINITION
+    );
+  } catch {
+    return `GraphQL document that does not parse, to ${host}`;
+  }
+  const selected =
+    typeof call.operationName === "string" && call.operationName
+      ? operations.find((operation) => operation.name?.value === call.operationName)
+      : operations.length === 1
+        ? operations[0]
+        : undefined;
+  if (!selected) return `GraphQL request without one selected operation, to ${host}`;
+  return selected.operation === "query" ? null : `GraphQL ${selected.operation} to ${host}`;
+}
 
 export interface RequestFacts {
   method: string;
@@ -176,9 +248,9 @@ export interface RequestFacts {
 
 /**
  * Says why a request would write, or null when it only reads. Reads are GET, HEAD and OPTIONS,
- * JSON-RPC calls that are not sends, signatures or passkey registrations, and GraphQL queries.
- * Everything else counts as a write, so an unknown POST fails a read-only run instead of passing
- * quietly.
+ * JSON-RPC calls whose methods are all in READ_RPC_METHODS, and GraphQL requests whose selected
+ * operation is a query. Everything else counts as a write, so an unknown POST fails a read-only
+ * run instead of passing quietly.
  */
 export function writeReason(request: RequestFacts): string | null {
   const method = request.method.toUpperCase();
@@ -193,17 +265,22 @@ export function writeReason(request: RequestFacts): string | null {
   }
   const calls = Array.isArray(body) ? body : [body];
   if (calls.length > 0 && calls.every((call) => typeof call === "object" && call !== null)) {
-    const rpc = calls as { jsonrpc?: string; method?: string; query?: string }[];
+    const rpc = calls as {
+      jsonrpc?: string;
+      method?: string;
+      query?: string;
+      operationName?: unknown;
+    }[];
     if (rpc.every((call) => typeof call.method === "string" && call.jsonrpc)) {
-      const send = rpc.find((call) => {
-        const name = String(call.method).toLowerCase();
-        return SEND_METHODS.has(name) || DIRECTORY_WRITE_METHODS.has(name);
-      });
-      return send ? `JSON-RPC ${send.method} to ${host}` : null;
+      const write = rpc.find((call) => !READ_RPC_METHODS.has(String(call.method).toLowerCase()));
+      return write ? `JSON-RPC ${write.method} to ${host}` : null;
     }
     if (rpc.every((call) => typeof call.query === "string")) {
-      const mutation = rpc.find((call) => /^\s*mutation\b/i.test(String(call.query)));
-      return mutation ? `GraphQL mutation to ${host}` : null;
+      for (const call of rpc) {
+        const reason = graphQLWriteReason(call as { query: string; operationName?: unknown }, host);
+        if (reason) return reason;
+      }
+      return null;
     }
   }
   return `POST ${host}`;
@@ -254,6 +331,24 @@ export function observeAppShim(appName: string): { running: boolean; startedAt?:
 }
 
 const RELEASE = /green-goods-(client|admin)@([0-9a-f]{7,40})/;
+
+/**
+ * The release the page itself is running, read from its own entry script through the page. When a
+ * service worker still serves a cached build, that build is what this reads, not the newest one.
+ */
+export async function readRunningRelease(page: Page): Promise<string> {
+  try {
+    const found = await page.evaluate(async (pattern) => {
+      const src = document.querySelector('script[type="module"][src]')?.getAttribute("src");
+      if (!src) return null;
+      const text = await (await fetch(src)).text();
+      return text.match(new RegExp(pattern))?.[0] ?? null;
+    }, RELEASE.source);
+    return found ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 /** The release a deployment serves, read from its entry script (no browser, no analytics). */
 export async function readDeployedRelease(origin: string): Promise<string> {

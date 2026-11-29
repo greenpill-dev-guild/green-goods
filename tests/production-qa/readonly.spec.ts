@@ -190,12 +190,22 @@ test("QA-HUB-SIGNED-IN the Hub signs in for the profile's steward", async () => 
     profile.hubOrigin,
     () => openTab(profile.hubOrigin),
     async (hub) => {
-      const connect = hub.getByText("Connect to continue");
+      // The sign-in shell by its test id (any locale), or its English heading on older builds.
+      const connect = hub
+        .getByTestId(/^(connect-shell|admin-sign-in-shell)$/)
+        .or(hub.getByText("Connect to continue"))
+        .first();
       await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({
         timeout: 45_000,
       });
       await signIn(hub, hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i }));
       await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
+      // A positive signed-in state: the canvas sheet renders only for a signed-in account.
+      await expect(hub.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible(
+        {
+          timeout: 45_000,
+        }
+      );
       // Absence proves nothing until the Hub has loaded the steward's gardens.
       await hub.waitForLoadState("networkidle", { timeout: 45_000 });
       await expect(
