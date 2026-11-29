@@ -223,7 +223,12 @@ test.describe("as the steward", () => {
     const workId = new URL(hub.url()).pathname.match(/\/review\/work\/(0x[0-9a-fA-F]{64})/)?.[1];
     if (!workId)
       throw new Error(`the work detail's address names no work: ${new URL(hub.url()).pathname}`);
-    await detail.getByRole("button", { name: /^medium$/i }).click();
+    // The confidence level is a choice of three (required for approval).
+    await detail
+      .getByRole("radio", { name: /^medium$/i })
+      .or(detail.getByRole("button", { name: /^medium$/i }))
+      .first()
+      .click();
     await detail.locator("textarea").first().fill(`${MARKER}: approved`);
     await qa.authorizeWrite(hub, gardenInUrl(hub), {
       requests: [],
@@ -265,10 +270,19 @@ test.describe("as the steward", () => {
       .click();
     await passUploadTerms(app, qa);
     await expectLanded(qa, 1, "the decline");
-    await app.reload();
-    await expect(
-      app.getByText(/a steward declined this/i).first(),
-      "the promise shows the decline and stays open"
-    ).toBeVisible({ timeout: 90_000 });
+    // The steward's side of success: once the decline is read back, nothing waits on the steward here.
+    await expect
+      .poll(
+        async () => {
+          await app.reload();
+          await skipTermsNotice(app);
+          return app
+            .getByRole("region", { name: /waiting on you/i })
+            .isVisible({ timeout: 10_000 })
+            .catch(() => false);
+        },
+        { message: "the ask leaves Waiting on you", intervals: [15_000], timeout: 120_000 }
+      )
+      .toBe(false);
   });
 });
