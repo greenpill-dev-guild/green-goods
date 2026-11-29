@@ -1,10 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AbiCoder, type JsonRpcProvider, type TransactionReceipt, type TransactionResponse } from "ethers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATOR } from "../cli/operations.mjs";
+import { buildReadOnlyCastEnv, execCastCaptured } from "./cast-env";
+import { CONTRACTS_ROOT } from "./paths";
 import {
   positiveStewardUint,
   stewardCreateArgs,
@@ -183,7 +184,12 @@ describe("bounded dual-Safe release execution", () => {
     const args = stewardCreateArgs(plan, execution, "http://127.0.0.1:1");
     // --help runs the real parser, then exits before wallet access or RPC.
     // Parent flags placed after the --create subcommand fail with exit 2.
-    expect(() => execFileSync("cast", [...args, "--help"], { stdio: "ignore" })).not.toThrow();
+    const help = execCastCaptured(
+      [...args, "--help"],
+      { cwd: CONTRACTS_ROOT, env: buildReadOnlyCastEnv() },
+      "Cast CREATE parser",
+    );
+    expect(help).toContain("Usage:");
   });
   it("accepts only the successful canonical exact CREATE within the reviewed budget", () => {
     const { execution } = fixture();

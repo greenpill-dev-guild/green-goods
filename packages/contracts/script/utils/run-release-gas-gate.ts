@@ -75,12 +75,16 @@ function loadFixtures(): FixtureRef[] {
   return fixtures;
 }
 
-async function runForge(args: string[], capture: boolean): Promise<{ code: number; stdout: string }> {
+async function runForge(
+  args: string[],
+  capture: boolean,
+  { cwd = contractsDir, env = process.env } = {},
+): Promise<{ code: number; stdout: string }> {
   const proc = Bun.spawn(["forge", ...args], {
-    cwd: contractsDir,
+    cwd,
     stdout: capture ? "pipe" : "inherit",
     stderr: "inherit",
-    env: { ...process.env, FOUNDRY_PROFILE: "production" },
+    env: { ...env, FOUNDRY_PROFILE: "production" },
   });
   const stdout = capture ? await new Response(proc.stdout).text() : "";
   const code = await proc.exited;
@@ -159,7 +163,10 @@ async function main() {
   if (run.code !== 0) fail(`release gas boundary proof failed with exit code ${run.code}`);
   log("release gas boundary proven against the production artifact");
   if (buildMode === "fresh") {
-    buildFrozenKarmaArtifact(loadKarmaUpgradePin().expectedImplementationCreationCodeHash);
+    await buildFrozenKarmaArtifact(loadKarmaUpgradePin().expectedImplementationCreationCodeHash, async (cwd, env) => {
+      const build = await runForge(["build", "--skip", "test", "--skip", "script"], false, { cwd, env });
+      if (build.code !== 0) throw new Error(`Frozen Karma build failed with exit code ${build.code}`);
+    });
   }
 }
 

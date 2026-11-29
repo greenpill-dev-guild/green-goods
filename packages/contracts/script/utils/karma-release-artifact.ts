@@ -73,7 +73,10 @@ export function loadKarmaReleaseArtifact<T extends KarmaCompilerArtifact>(curren
   return frozen;
 }
 
-export function buildFrozenKarmaArtifact(expected: string): void {
+export async function buildFrozenKarmaArtifact(
+  expected: string,
+  buildProductionWorkspace: (cwd: string, env: NodeJS.ProcessEnv) => Promise<void>,
+): Promise<void> {
   const currentPath = path.join(getFoundryOutDir("production"), KARMA_ARTIFACT);
   const current = JSON.parse(readFileSync(currentPath, "utf8")) as KarmaCompilerArtifact;
   if (keccak256(current.bytecode.object) === expected) return;
@@ -104,11 +107,7 @@ export function buildFrozenKarmaArtifact(expected: string): void {
     const out = path.join(contracts, ".generated", "foundry", "out", "production");
     // Keep output and cache inside this workspace even if the calling build uses overrides.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(FOUNDRY|DAPP)_/.test(name)));
-    execFileSync("forge", ["build", "--skip", "test", "--skip", "script"], {
-      cwd: contracts,
-      stdio: "inherit",
-      env: { ...env, FOUNDRY_PROFILE: "production" },
-    });
+    await buildProductionWorkspace(contracts, env);
     const frozen = JSON.parse(readFileSync(path.join(out, KARMA_ARTIFACT), "utf8")) as KarmaCompilerArtifact;
     assertKarmaCompilerInputs(current, frozen);
     if (keccak256(frozen.bytecode.object) !== expected)
