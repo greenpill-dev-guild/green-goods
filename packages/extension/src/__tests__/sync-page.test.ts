@@ -1,0 +1,224 @@
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sha256Hex } from "../sync/sealed";
+import { encodeDetails, sdpFromDetails, toCode, type SetupDetails } from "../sync/setup-code";
+
+const fingerprint = "aa".repeat(32);
+const offer: SetupDetails = {
+  kind: "offer",
+  ufrag: "G0ab",
+  pwd: "syntheticCredentialOnly",
+  fingerprint,
+  candidates: [{ protocol: "udp", address: "192.0.2.1", port: 5000 }],
+};
+const answer = toCode(encodeDetails({ ...offer, kind: "answer" }));
+
+class TestChannel extends EventTarget {
+  readyState: RTCDataChannelState = "connecting";
+  readonly send = vi.fn<(data: string | ArrayBuffer) => void>();
+
+  open() {
+    this.readyState = "open";
+    this.dispatchEvent(new Event("open"));
+  }
+
+  close() {
+    this.readyState = "closed";
+    this.dispatchEvent(new Event("close"));
+  }
+
+  receive(message: object | ArrayBuffer) {
+    const data = message instanceof ArrayBuffer ? message : JSON.stringify(message);
+    this.dispatchEvent(new MessageEvent("message", { data }));
+  }
+}
+
+class TestConnection {
+  static current: TestChannel;
+  static async generateCertificate() {
+    return {
+      expires: Date.now() + 60000,
+      getFingerprints: () => [{ algorithm: "sha-256", value: fingerprint }],
+    };
+  }
+
+  readonly iceGatheringState = "complete";
+  localDescription: RTCSessionDescriptionInit | null = null;
+
+  addEventListener() {}
+  close() {}
+  createDataChannel() {
+    const line = new TestChannel();
+    TestConnection.current = line;
+    return line;
+  }
+  async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return { type: "offer", sdp: sdpFromDetails(offer) };
+  }
+  async setLocalDescription(description: RTCSessionDescriptionInit) {
+    this.localDescription = description;
+  }
+  async setRemoteDescription() {}
+}
+
+interface Probe {
+  init(): Promise<unknown>;
+  offer(): Promise<unknown>;
+  complete(code: string): Promise<unknown>;
+  sync(options?: { timeoutMs?: number }): Promise<{ error: string | null; bytesIn: number; received: string[] }>;
+  fileIds(): Promise<string[]>;
+  close(): void;
+}
+
+let probe: Probe;
+let afterFilePut: (request: IDBRequest, transaction: IDBTransaction) => void;
+
+beforeEach(async () => {
+  vi.resetModules();
+  afterFilePut = () => {};
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (this: IDBObjectStore, value, key) {
+    // This test double's certificate methods cannot be cloned by fake-indexeddb.
+    const request = put.call(this, key === "certificate" ? {} : value, key);
+    if (this.name === "files") afterFilePut(request, this.transaction);
+    return request;
+  });
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("RTCPeerConnection", TestConnection);
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("document", { getElementById: () => new EventTarget() });
+  await import("../../entrypoints/sync/main");
+  probe = window.__sync as Probe;
+  await probe.init();
+});
+
+afterEach(() => {
+  probe?.close();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function connect() {
+  await probe.offer();
+  await probe.complete(answer);
+  const line = TestConnection.current;
+  line.open();
+  line.send.mockClear();
+  return line;
+}
+
+const messages = (line: TestChannel) =>
+  line.send.mock.calls.flatMap(([data]) => (typeof data === "string" ? [JSON.parse(data)] : []));
+
+async function beginReceive(line: TestChannel) {
+  const bytes = new Uint8Array([1, 2, 3]);
+  const id = await sha256Hex(bytes);
+  const round = probe.sync({ timeoutMs: 1000 });
+  line.receive({ t: "have", ids: [id] });
+  await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "want", ids: [id] }));
+  return { round, bytes: bytes.buffer, id };
+}
+
+describe("the sync page", () => {
+  it("does not send a delayed inventory on a replacement channel", async () => {
+    const request = { result: [], onsuccess: null as (() => void) | null };
+    const keys = vi.spyOn(IDBObjectStore.prototype, "getAllKeys");
+    keys.mockReturnValueOnce(request as unknown as ReturnType<IDBObjectStore["getAllKeys"]>);
+    await connect();
+    const oldRound = probe.sync({ timeoutMs: 1000 });
+    await vi.waitFor(() => expect(request.onsuccess).toBeTypeOf("function"));
+
+    const replacement = await connect();
+    request.onsuccess?.();
+    expect((await oldRound).error).toMatch(/replaced/);
+    const newRound = probe.sync({ timeoutMs: 1000 });
+    await vi.waitFor(() => expect(messages(replacement)).toEqual([{ t: "have", ids: [] }]));
+    replacement.receive({ t: "sent" });
+    replacement.receive({ t: "stored", ok: true, ids: [] });
+    expect((await newRound).error).toBeNull();
+  });
+
+  it("starts a new round after the previous inventory read fails", async () => {
+    const line = await connect();
+    vi.spyOn(IDBObjectStore.prototype, "getAllKeys").mockImplementationOnce(() => {
+      throw new Error("inventory read failed");
+    });
+    const failed = await probe.sync({ timeoutMs: 1000 });
+    expect(failed.error).toBe("inventory read failed");
+
+    const retry = probe.sync({ timeoutMs: 1000 });
+    await vi.waitFor(() => expect(messages(line)).toEqual([{ t: "have", ids: [] }]));
+    line.receive({ t: "sent" });
+    line.receive({ t: "stored", ok: true, ids: [] });
+    expect((await retry).error).toBeNull();
+  });
+
+  it("drops a file if its connection is replaced while the hash is being checked", async () => {
+    const line = await connect();
+    const { round, id, bytes } = await beginReceive(line);
+    const validHash = await crypto.subtle.digest("SHA-256", bytes);
+    let resolveHash!: (hash: ArrayBuffer) => void;
+    const pending = new Promise<ArrayBuffer>((resolve) => { resolveHash = resolve; });
+    const digest = vi.spyOn(crypto.subtle, "digest").mockReturnValueOnce(pending);
+    line.receive({ t: "file", id, size: bytes.byteLength });
+    line.receive(bytes);
+    line.receive({ t: "end", id });
+    await vi.waitFor(() => expect(digest).toHaveBeenCalledOnce());
+
+    const replacement = await connect();
+    resolveHash(validHash);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect((await round).error).toMatch(/replaced/);
+    expect(await probe.fileIds()).toEqual([]);
+    expect(messages(replacement)).toEqual([]);
+  });
+
+  it("acknowledges a file only after the write transaction commits", async () => {
+    const line = await connect();
+    const order: string[] = [];
+    afterFilePut = (_request, transaction) => transaction.addEventListener("complete", () => order.push("commit"));
+    line.send.mockImplementation((data) => {
+      if (typeof data === "string" && JSON.parse(data).t === "stored") order.push("stored");
+    });
+    const { round, id, bytes } = await beginReceive(line);
+    line.receive({ t: "file", id, size: bytes.byteLength });
+    line.receive(bytes);
+    line.receive({ t: "end", id });
+    line.receive({ t: "sent" });
+    line.receive({ t: "stored", ok: true, ids: [] });
+
+    expect(await round).toMatchObject({ error: null, received: [id] });
+    expect(order).toEqual(["commit", "stored"]);
+    expect(await probe.fileIds()).toEqual([id]);
+  });
+
+  it("does not acknowledge a put whose transaction aborts after request success", async () => {
+    const line = await connect();
+    afterFilePut = (request, transaction) => request.addEventListener("success", () => transaction.abort());
+    const { round, id, bytes } = await beginReceive(line);
+    line.receive({ t: "file", id, size: bytes.byteLength });
+    line.receive(bytes);
+    line.receive({ t: "end", id });
+    line.receive({ t: "sent" });
+    line.receive({ t: "stored", ok: true, ids: [] });
+
+    expect(await round).toMatchObject({ error: expect.stringMatching(/aborted/i), received: [] });
+    expect(messages(line)).not.toContainEqual({ t: "stored", ok: true, ids: [id] });
+    expect(await probe.fileIds()).toEqual([]);
+  });
+
+  it.each([undefined, 0, -1, 1.5, "3", 64 * 1024 * 1024 + 1])(
+    "rejects a file with declared size %s before taking chunks",
+    async (size) => {
+      const line = await connect();
+      const { round, id, bytes } = await beginReceive(line);
+      line.receive({ t: "file", id, size });
+      line.receive(bytes);
+      line.receive({ t: "end", id });
+      line.receive({ t: "sent" });
+
+      expect(await round).toMatchObject({ error: expect.stringMatching(/file size/i), bytesIn: 0, received: [] });
+      expect(await probe.fileIds()).toEqual([]);
+    },
+  );
+});
