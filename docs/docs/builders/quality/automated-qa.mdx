@@ -60,9 +60,9 @@ the app, and confirm it before any upload, queue admission or signature.
 Resolve the deployed client, admin, and recorder revisions each time. Keep the observation date,
 origin, build SHA, and deployed catalog revision in the private receipt. A previously verified SHA
 is a dated observation, never a permanent target or proof of the current deployment. Record unknown
-revisions as unknown. Prefix any case observed outside the run's environment with `[prod]`,
-`[beta]`, `[local]`, or `[alpha]` (the experiments site, which is never a run's own environment)
-as appropriate.
+revisions as unknown. Record into the run for the environment you tested. If you record in
+another environment's run, prefix the note with `[prod]`, `[beta]`, `[local]`, or `[alpha]` for
+the environment you used. Alpha has no run of its own.
 
 ## Qualify before recurring browser work
 
@@ -270,22 +270,23 @@ Recorder writes are separate from prohibited product writes. Allowlisted testers
 wallet result shards, which contribute to the shared team result. Never overwrite another tester's
 findings or treat a team verdict as proof of your own walk.
 
-The recorder has exactly one shared open run. **Start new run** closes it and opens a successor;
-closed runs remain readable. Rollover is **non-idempotent**: repeating it can close a newly opened
-run even though the intended weekly interval already exists.
+Production, beta, and local can each have one open run. Allowlisted people and agents can open,
+close, or roll over a run in the environment they select. Closed runs stay readable. Send
+`expectedOpenRun` with the ID you inspected, or `null` when the environment has no open run.
+A rollover can close a newly opened run if you repeat it without checking which run is open.
 
 For each qualified interval:
 
-1. Read the current run and durable run history. Check the environment, catalog revision, build
-   references, active human work, and unsent recorder notes before proposing a rollover.
-2. Use one unique interval label, for example `weekly-production-YYYY-MM-DD`, in the private
-   operational record. Search history for that interval before creating anything. A label is a
-   reconciliation key, not a server-side idempotency guarantee.
+1. Read the selected environment's open run and history. Check catalog and build revisions,
+   active human work, and unsent recorder notes before proposing a rollover.
+2. Use a unique interval label, such as `Production weekly YYYY-Www`, in the private operational
+   record. Check history for that interval before creating a run. Use the label to reconcile a
+   timeout or conflict.
 3. Reuse the intended open run if it already exists. If the interval is already closed, preserve
    it and report the state instead of creating a duplicate. If other work is active, defer
    rollover and request coordination; never close a human session just to satisfy the schedule.
-4. Only after reconciliation, create the successor once, targeting the current run you inspected.
-   Confirm the returned run identity, environment, and retained predecessor in durable history.
+4. Open a run if the environment has none. If you need to replace the run you inspected, roll it
+   over once. Confirm the new run ID, environment, and any predecessor in durable history.
 5. On a timeout, conflict, or uncertain response, reread the run index and history before any
    further action. Reconcile a successful creation rather than retrying blindly. If the outcome
    cannot be established, stop recorder writes and report uncertainty.
