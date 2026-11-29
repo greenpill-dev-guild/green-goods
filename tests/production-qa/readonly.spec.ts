@@ -211,7 +211,10 @@ test("QA-PASSKEY-SIGN-IN the installed App signs in with the QA passkey", async 
     async (app) => {
       // The authenticator lives as long as this session, which closes with the page.
       await addQaPasskey(app, qaPasskey);
-      const haveAccount = /already have an account|use different username/i;
+      // The deployed App's entry offers Already have an account?; newer builds offer Continue with
+      // Passkey (or Use Different Username). Each leads to the username step on a fresh profile.
+      const haveAccount =
+        /^(already have an account\?|use different username|continue with passkey)$/i;
       await app
         .getByRole("button", { name: haveAccount })
         .or(app.getByRole("link", { name: haveAccount }))
