@@ -97,7 +97,7 @@ Only after sender v2 is live and verified, remove the legacy-address sponsored-r
 |---|---|
 | 1 Support policy | Decided: decisions 7 and 8 above. The four cases map to: same passkey wanting a new name, and lost passkey wanting the exact old name, both go through operator release then assign; lost passkey wanting any new name registers under the new account; an abusive name is an operator release. |
 | 2 Recovery functions | Done on the pull request, with [handoff](handoffs/claude-contracts.md). |
-| 3 Migration manifest | Done as a fork rehearsal that rebuilds the manifest from live events and reconciles it with the sender and with L1 ([report](reports/2026-11-21-live-state-fork.md)). An operator command that writes the manifest to a file is still to build. |
+| 3 Migration manifest | A [fork rehearsal](#fork-evidence) covers the inventory and migration. The operator still needs a command to write the manifest to a file. |
 | 4 Deploy and rewire | Not started. The order to follow is below. |
 | 5 Admin and support surface | Not started. |
 | 6 Remove the legacy gate | Not started; waits for step 4. |
@@ -115,6 +115,10 @@ The previous sender cannot be paused and L1 reports nothing back when it skips a
 7. Verify on both chains: a garden registration lands on L1, and the previous sender's messages are refused.
 
 Operator recovery after cutover: release the name, confirm the L1 receiver shows it free, then assign it. If L1 skipped a registration, clear L1 and use `adminResendRegistration`.
+
+## Fork evidence
+
+The November 21 rehearsal used Arbitrum One block 526331210 and Ethereum block 26465945. It imported 28 existing names, sent a garden registration through the real CCIP router, and verified that the simulated relay released and reassigned a member name on Ethereum. The test passed on `0da818436c215c4382c740e265daab5a9ddbd5b3`. [Original rehearsal record](https://github.com/greenpill-dev-guild/green-goods/blob/3548166e0133ea6451f376dfc588acda8e89697a/.plans/backlog/ens-l2-sender-admin-recovery/reports/2026-11-21-live-state-fork.md)
 
 ## Validation
 

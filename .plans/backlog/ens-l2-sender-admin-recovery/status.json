@@ -17,7 +17,7 @@
     "spec": "spec.md",
     "plan": "plan.todo.md",
     "eval": "eval.md",
-    "fork_report_2026_11_21": "reports/2026-11-21-live-state-fork.md"
+    "fork_evidence": "plan.todo.md"
   },
   "notes": [
     "First-time sponsored passkey claims remain deployable on the current sender.",

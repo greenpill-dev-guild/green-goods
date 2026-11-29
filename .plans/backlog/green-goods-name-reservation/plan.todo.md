@@ -38,7 +38,7 @@ Still open:
 
 | Part | State |
 |---|---|
-| On-chain claim, hat gate, sponsorship limits | Done on the pull request, with [handoff](handoffs/claude-contracts.md) and [fork report](reports/2026-11-21-live-state-fork.md). |
+| On-chain claim, hat gate, sponsorship limits | Done on the pull request, with [handoff](handoffs/claude-contracts.md) and [fork evidence](#fork-evidence). |
 | Directory: grant endpoint and signing key | Not started. Follow-up pull request. |
 | Directory: one-time rename with alias | Not started. Same follow-up. |
 | Sign-up: normalize, check, confirm | Not started. Same follow-up; touches Shared auth, which is critical tier. |
@@ -226,3 +226,7 @@ expiry, and interaction with the 30-day cooldown.
 - [ ] `VITE_CHAIN_ID=11155111 bun run build`
 - [ ] Sign-up and auth changes are `critical` (`values.md § Criticality Matrix`): full local
       override plus current-head CI before any readiness claim
+
+## Fork evidence
+
+The November 23 rerun passed on `b9501ba36ef55bea943638a99fb9eb3f486c5587`, using Arbitrum One block 526331210 and Ethereum block 26465945. The test rejected a different username and a non-member, then registered the member's directory username with the quoted fee paid from the reserve. It simulated the relay to Ethereum. [Original fork record](https://github.com/greenpill-dev-guild/green-goods/blob/96ca6f5f7c5dbfccdfcbcfac360dbe27b6b2fb63/.plans/backlog/green-goods-name-reservation/reports/2026-11-21-live-state-fork.md)
