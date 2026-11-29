@@ -62,6 +62,7 @@ interface Round {
   received: string[];
   rejected: string[];
   sent: string[];
+  sendPhase: "waiting" | "sending" | "sent";
   bytesIn: number;
   bytesOut: number;
   /** Every file this device asked for has arrived and is stored (the peer said "sent"). */
@@ -381,6 +382,7 @@ function newRound(line: RTCDataChannel, other: Peer, sequence: number): Round {
     received: [],
     rejected: [],
     sent: [],
+    sendPhase: "waiting",
     bytesIn: 0,
     bytesOut: 0,
     peerFinished: false,
@@ -441,6 +443,7 @@ async function sendFiles(ids: string[], active: Round) {
   }
   // The round is not over for this side until the peer names every file as stored ("stored").
   sendRound(active, { t: "sent" });
+  active.sendPhase = "sent";
 }
 
 interface SyncMessage {
@@ -511,6 +514,8 @@ async function handleRoundMessage(active: Round, message: SyncMessage | ArrayBuf
     return;
   }
   if (message.t === "want") {
+    if (active.sendPhase !== "waiting") return;
+    active.sendPhase = "sending";
     // Sending runs beside the inbox, so files the peer sends meanwhile are still taken in. A failure
     // settles the round it belongs to, never a later one.
     sendFiles(message.ids ?? [], active).catch((error) => active.settle(asError(error)));
@@ -574,6 +579,7 @@ async function handleRoundMessage(active: Round, message: SyncMessage | ArrayBuf
     return;
   }
   if (message.t === "stored") {
+    if (active.sendPhase !== "sent") return;
     const notStored = unconfirmed(active.sent, message.ids ?? []);
     if (!message.ok || notStored.length > 0) {
       active.settle(new Error(`the peer did not confirm ${notStored.length} of ${active.sent.length} file(s) sent${message.ok ? "" : ", and reported files missing"}`));
@@ -600,7 +606,17 @@ async function sync({ timeoutMs = 120000 } = {}) {
 
 function lastRound(active = round) {
   if (!active) return null;
-  const { sequence: _sequence, line: _line, peer: _peer, inventory: _inventory, incoming: _incoming, done: _done, settle: _settle, ...rest } = active;
+  const {
+    sequence: _sequence,
+    line: _line,
+    peer: _peer,
+    inventory: _inventory,
+    incoming: _incoming,
+    sendPhase: _sendPhase,
+    done: _done,
+    settle: _settle,
+    ...rest
+  } = active;
   const seconds = rest.durationMs ? rest.durationMs / 1000 : null;
   return { ...rest, megabytesPerSecond: seconds ? Math.round(((rest.bytesIn + rest.bytesOut) / 1048576 / seconds) * 10) / 10 : null };
 }

@@ -15,6 +15,7 @@ const answer = toCode(encodeDetails({ ...offer, kind: "answer" }));
 
 class TestChannel extends EventTarget {
   readyState: RTCDataChannelState = "connecting";
+  bufferedAmount = 0;
   readonly send = vi.fn<(data: string | ArrayBuffer) => void>();
 
   open() {
@@ -62,9 +63,10 @@ class TestConnection {
 }
 
 interface Probe {
-  init(): Promise<unknown>;
+  init(): Promise<{ publicKey: string }>;
   offer(): Promise<unknown>;
   complete(code: string): Promise<unknown>;
+  createFile(options: { sizeBytes: number; forPublicKey: string }): Promise<{ id: string }>;
   sync(options?: { timeoutMs?: number }): Promise<{ error: string | null; bytesIn: number; received: string[] }>;
   fileIds(): Promise<string[]>;
   close(): void;
@@ -110,6 +112,11 @@ async function connect() {
 const messages = (line: TestChannel) =>
   line.send.mock.calls.flatMap(([data]) => (typeof data === "string" ? [JSON.parse(data)] : []));
 
+async function requestNoFiles(line: TestChannel, round: number) {
+  line.receive({ t: "want", round, ids: [] });
+  await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "sent", round }));
+}
+
 async function beginReceive(line: TestChannel) {
   const bytes = new Uint8Array([1, 2, 3]);
   const id = await sha256Hex(bytes);
@@ -133,6 +140,7 @@ describe("the sync page", () => {
     expect((await oldRound).error).toMatch(/replaced/);
     const newRound = probe.sync({ timeoutMs: 1000 });
     await vi.waitFor(() => expect(messages(replacement)).toEqual([{ t: "have", round: 1, ids: [] }]));
+    await requestNoFiles(replacement, 1);
     replacement.receive({ t: "sent", round: 1 });
     replacement.receive({ t: "stored", round: 1, ok: true, ids: [] });
     expect((await newRound).error).toBeNull();
@@ -148,6 +156,7 @@ describe("the sync page", () => {
 
     const retry = probe.sync({ timeoutMs: 1000 });
     await vi.waitFor(() => expect(messages(line)).toEqual([{ t: "have", round: 2, ids: [] }]));
+    await requestNoFiles(line, 2);
     line.receive({ t: "sent", round: 2 });
     line.receive({ t: "stored", round: 2, ok: true, ids: [] });
     expect((await retry).error).toBeNull();
@@ -169,8 +178,7 @@ describe("the sync page", () => {
 
     line.receive({ t: "have", round: 2, ids: [] });
     await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "want", round: 2, ids: [] }));
-    line.receive({ t: "want", round: 2, ids: [] });
-    await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "sent", round: 2 }));
+    await requestNoFiles(line, 2);
     line.receive({ t: "sent", round: 2 });
     line.receive({ t: "stored", round: 2, ok: true, ids: [] });
     expect((await retry).error).toBeNull();
@@ -188,6 +196,7 @@ describe("the sync page", () => {
     expect((await first).error).toMatch(/replaced/);
     expect(messages(line)).toContainEqual({ t: "have", round: 2, ids: [] });
     const retry = probe.sync({ timeoutMs: 1000 });
+    await requestNoFiles(line, 2);
 
     line.receive({ t: "have", round: 1, ids: [] });
     line.receive({ t: "file", round: 1, id: "old-file", size: 1 });
@@ -197,6 +206,37 @@ describe("the sync page", () => {
     line.receive({ t: "stored", round: 2, ok: true, ids: [] });
     expect(await retry).toMatchObject({ error: null, bytesIn: 0 });
     expect(messages(line).filter((message) => message.t === "want" && message.round === 1)).toHaveLength(1);
+  });
+
+  it.each([
+    { repeatedRequest: false, description: "with an early acknowledgment" },
+    { repeatedRequest: true, description: "with a second request and an early acknowledgment" },
+  ])("keeps sending $description", async ({ repeatedRequest }) => {
+    const line = await connect();
+    const { publicKey } = await probe.init();
+    const { id } = await probe.createFile({ sizeBytes: 1, forPublicKey: publicKey });
+    const round = probe.sync({ timeoutMs: 1000 });
+    const completed = vi.fn();
+    void round.then(completed);
+    line.receive({ t: "have", round: 1, ids: [] });
+    await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "want", round: 1, ids: [] }));
+
+    line.bufferedAmount = 8 * 1024 * 1024;
+    line.receive({ t: "want", round: 1, ids: [id] });
+    await vi.waitFor(() => expect(messages(line)).toContainEqual(expect.objectContaining({ t: "file", round: 1, id })));
+    if (repeatedRequest) line.receive({ t: "want", round: 1, ids: [] });
+    line.receive({ t: "stored", round: 1, ok: true, ids: [] });
+    line.receive({ t: "sent", round: 1 });
+    await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "stored", round: 1, ok: true, ids: [] }));
+    expect(completed).not.toHaveBeenCalled();
+    expect(messages(line)).not.toContainEqual({ t: "sent", round: 1 });
+
+    line.bufferedAmount = 0;
+    line.dispatchEvent(new Event("bufferedamountlow"));
+    await vi.waitFor(() => expect(messages(line)).toContainEqual({ t: "sent", round: 1 }));
+    expect(completed).not.toHaveBeenCalled();
+    line.receive({ t: "stored", round: 1, ok: true, ids: [id] });
+    expect(await round).toMatchObject({ error: null, sent: [id] });
   });
 
   it("drops a file if its connection is replaced while the hash is being checked", async () => {
@@ -227,6 +267,7 @@ describe("the sync page", () => {
       if (typeof data === "string" && JSON.parse(data).t === "stored") order.push("stored");
     });
     const { round, id, bytes } = await beginReceive(line);
+    await requestNoFiles(line, 1);
     line.receive({ t: "file", round: 1, id, size: bytes.byteLength });
     line.receive(bytes);
     line.receive({ t: "end", round: 1, id });
@@ -242,6 +283,7 @@ describe("the sync page", () => {
     const line = await connect();
     afterFilePut = (request, transaction) => request.addEventListener("success", () => transaction.abort());
     const { round, id, bytes } = await beginReceive(line);
+    await requestNoFiles(line, 1);
     line.receive({ t: "file", round: 1, id, size: bytes.byteLength });
     line.receive(bytes);
     line.receive({ t: "end", round: 1, id });
