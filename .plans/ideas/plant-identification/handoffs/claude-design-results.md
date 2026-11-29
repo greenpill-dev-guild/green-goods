@@ -14,7 +14,7 @@ The mock spent no credits and made no network request. Every score, taxon id, co
 
 ## Recommendation
 
-Ship the **A+ overlay**: the compact card (plant name, scientific name, source line, Details and Change) plus one status row that appears only when it says something the name does not: a health suggestion on Survival Check and Maintenance, or "supports your existing entry" when a second photo joins a row. Compare `01-media-layout-a-guava.png`, `02c-media-layout-a-plus-tomato-health.png` and `02b-media-layout-b-tomato-health.png`.
+I recommend the **A+ overlay**. The compact card shows the common and scientific names, source, Details and Change. On Survival Check and Maintenance it also shows the health status, starting with “Health not checked”. A second photo that supports an existing entry gets its own status row. Both rows can appear together. Compare `01-media-layout-a-guava.png`, `02c-media-layout-a-plus-tomato-health.png` and `02b-media-layout-b-tomato-health.png`.
 
 Why not A alone: on the two health actions, Check health and Include end up a sheet away, and a paid, deliberate request should be visible where the photo is. Why not B: the expanded card covers 40 to 70 percent of a 4:3 photo on a phone once the health row is present, and its "Added to Species planted" line repeats what the plant name already says. A+ keeps B's only two informative rows and A's photo visibility. All three layouts share one behaviour; only the card changes.
 
@@ -37,7 +37,7 @@ The September run recorded 85 passing assertions, zero page or console errors, a
 |---|---|---|
 | Planting success | Pass. Identify guava; overlay; Species planted fills; total, participants and per-species counts stay editable. | S1, `01`, `02`, `07` |
 | Ambiguous identity | Pass. Three chips wait for a choice; Details and Review agree; the top guess stays as the original in the disclosure. | S3, `03`, `12` |
-| Preserve measurements | Pass. Change to Strawberry guava keeps 8 seedlings and the note; editing the name field by hand keeps the amount and records the corrected taxon; typing the suggestion back restores it. | S1, S4b |
+| Preserve measurements | Pass. Choosing Strawberry guava keeps the 8 seedlings and the note. A free-text edit keeps the amount and the original taxon reference, with no taxon assigned to the typed name. Typing the suggested name back restores its taxon. | S1, S4b |
 | Manual value conflict | Pass. Failed request, typed "Cashew", Try again suggests Mango: the overlay asks Keep or Use, nothing is overwritten. | S5, `04` |
 | Duplicate evidence | Pass. A second guava photo supports the existing entry with the amount unchanged; Add as a separate entry still works. | S2 |
 | Remove/replace photo | S6 covered an empty generated entry and replacement of photo bytes. Removing the last supporting photo or identification also deletes a gardener-edited health note when it is the row’s only manual input. | S6, `19` |
