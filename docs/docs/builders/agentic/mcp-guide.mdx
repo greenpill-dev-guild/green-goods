@@ -9,26 +9,12 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - .mcp.json
   - AGENTS.md
-  - docs/routines/bug-intake.md
-  - docs/routines/growth-pulse.md
-  - docs/routines/health-watch.md
-  - docs/routines/release-prep.md
-  - docs/routines/research-synthesis.md
-  - docs/routines/research-week.md
-  - docs/routines/sync-triage-pulse.md
   - scripts/data/agent-connectors.json
   - scripts/mcp/brave-devtools.mjs
-source_digest: "sha256:b824c29e8cf6e95d52de9500b26ac4d3aa23ba8ec9f12c9b3eca0e1e6ed33481"
+source_digest: "sha256:7a200f36977505cd053d562f6a68ea68b20fb3c5c41def95a38ee294bed165f5"
 source_of_truth:
   - .mcp.json
   - AGENTS.md
-  - docs/routines/bug-intake.md
-  - docs/routines/growth-pulse.md
-  - docs/routines/health-watch.md
-  - docs/routines/release-prep.md
-  - docs/routines/research-synthesis.md
-  - docs/routines/research-week.md
-  - docs/routines/sync-triage-pulse.md
   - scripts/data/agent-connectors.json
   - scripts/mcp/brave-devtools.mjs
 ---
@@ -65,16 +51,13 @@ Projected from the checked-in MCP configuration, `.mcp.json`.
 
 ## Connected services
 
-These are not in `.mcp.json`, and the routines' rules say to keep it that way. Each person connects them once in their coding app (Claude Code or Codex), and an agent may then use them inside the limits its guide sets. The third column is read from the connectors each scheduled routine declares; working sessions use the same services under the same rules.
+These are not in `.mcp.json`, and they stay out of it. Each person connects them once in their coding app (Claude Code or Codex), and an agent may then use them inside the limits its guide sets.
 
-| Service | What agents use it for | Routines that declare it | Rules |
-|---|---|---|---|
-| Linear | The durable backlog. Agents read issues and projects, file and update issues under the routing contract, and post review comments and status updates. | `bug-intake`, `growth-pulse`, `health-watch`, `release-prep`, `research-synthesis`, `research-week`, `sync-triage-pulse` | [.claude/context/linear-routing-rules.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/linear-routing-rules.md) |
-| PostHog | Product telemetry, read-only, across three projects: App, Admin, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query. | `bug-intake`, `growth-pulse`, `health-watch`, `sync-triage-pulse` | [docs/routines/posthog-questions.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/docs/routines/posthog-questions.md) |
-| Vercel | Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request. | `bug-intake`, `health-watch`, `sync-triage-pulse` | [docs/routines/health-watch.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/docs/routines/health-watch.md) |
-| Sentry | Error detail beside the PostHog evidence, when a Sentry connection is available. Every routine is written to work without it. | none | [docs/routines/README.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/docs/routines/README.md) |
-| GitHub | Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present. | `release-prep` | [.claude/skills/resolve-pr-comments/SKILL.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/resolve-pr-comments/SKILL.md) |
-| Google Drive | The meeting notes that feed bug intake, QA triage and research, and the research routines' own documents: research-synthesis reads the Gemini call notes and writes its weekly memo, and research-week writes up to two drafts a week, both in the guild's Research folder. | `bug-intake`, `research-synthesis`, `research-week`, `sync-triage-pulse` | [docs/routines/README.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/docs/routines/README.md) |
-| Google Calendar | Upcoming events that explain a change in the numbers, such as a demo or a planting season. Optional context only. | `growth-pulse`, `health-watch` | [docs/routines/health-watch.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/docs/routines/health-watch.md) |
-
-The routine definitions live in [docs/routines](https://github.com/greenpill-dev-guild/green-goods/tree/develop/docs/routines), each with the connectors it may use in its frontmatter.
+| Service | What agents use it for | Rules |
+|---|---|---|
+| Linear | The durable backlog. Agents read issues and projects, file and update issues under the routing contract, and post review comments and status updates. | [.claude/context/linear-routing-rules.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/linear-routing-rules.md) |
+| PostHog | Product telemetry, read-only, across three projects: App, Admin, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query. | [.claude/context/posthog-questions.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/posthog-questions.md) |
+| Vercel | Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |
+| Sentry | Error detail beside the PostHog evidence, when a Sentry connection is available. Work that uses it still has to run without it. | [.agents/adapter.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.agents/adapter.md) |
+| GitHub | Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present. | [.claude/skills/resolve-pr-comments/SKILL.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/resolve-pr-comments/SKILL.md) |
+| Google Drive | The Gemini notes of team calls that QA triage reads, and the QA Sheet it records findings in. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |

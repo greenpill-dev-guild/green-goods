@@ -27,7 +27,6 @@ import {
   publicAgentRouteSources,
   readJson,
   routeConstants,
-  routineConnectors,
   selectSafeDeploymentFields,
   selectSafeFields,
   supportedChainIds,
@@ -397,40 +396,19 @@ test("a field recorded on another network counts for the network that depends on
   }
 });
 
-test("MCP guide lists each connected service with the routines that declare it", () => {
+test("MCP guide lists each connected service with its rules", () => {
   const projection = createProjections(REPO_ROOT).find((item) => item.output === "docs/docs/builders/agentic/mcp-guide.mdx");
   assert.ok(projection);
   const rendered = renderProjection(REPO_ROOT, projection);
   const catalog = readJson(REPO_ROOT, "scripts/data/agent-connectors.json").connectors;
-  const declared = routineConnectors(REPO_ROOT, projection.sources.filter((source) => source.startsWith("docs/routines/")));
-  assert.ok(declared.size >= 4, "the routines declare connectors");
-  for (const [connector, routines] of declared) {
-    const row = rendered.split("\n").find((line) => line.startsWith(`| ${catalog[connector]?.display} |`));
-    assert.ok(row, `${connector} has a row`);
-    for (const routine of routines) assert.ok(row.includes(`\`${routine}\``), `${connector}: ${routine}`);
+  for (const entry of Object.values(catalog)) {
+    const row = rendered.split("\n").find((line) => line.startsWith(`| ${entry.display} |`));
+    assert.ok(row, `${entry.display} has a row`);
+    assert.ok(row.includes(`[${entry.rules}]`), `${entry.display} links its rules`);
   }
   // The guide a row points at must be about that service, or the pointer teaches nothing.
   for (const [id, entry] of Object.entries(catalog)) {
     assert.match(readFileSync(path.join(REPO_ROOT, entry.rules), "utf8"), new RegExp(entry.display.split(" ").at(-1), "i"), id);
-  }
-});
-
-test("routine connectors drop comments and refuse a list they cannot read", () => {
-  const root = fixture();
-  try {
-    const routine = (name, list) => writeFileSync(path.join(root, `sources/${name}.md`), `---\nroutine-name: ${name}\nconnectors:\n${list}model: any\n---\n\n# Prompt\n`);
-    routine("b-watch", "  - posthog  # read-only\n  - linear\n");
-    routine("a-intake", "  - linear\n");
-    assert.deepEqual([...routineConnectors(root, ["sources/b-watch.md", "sources/a-intake.md"])], [
-      ["posthog", ["b-watch"]],
-      ["linear", ["a-intake", "b-watch"]],
-    ]);
-    routine("odd", "  - Linear Cloud\n");
-    assert.throws(() => routineConnectors(root, ["sources/odd.md"]), /unreadable connector entry: - Linear Cloud/);
-    writeFileSync(path.join(root, "sources/bare.md"), "---\nconnectors:\n  - linear\n---\n");
-    assert.throws(() => routineConnectors(root, ["sources/bare.md"]), /no readable routine-name and connectors list/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
 });
 

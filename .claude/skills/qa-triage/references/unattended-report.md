@@ -117,7 +117,7 @@ run needs when nobody is watching. These rules ran as the `qa-call-report` cloud
   PostHog error hash. Wording or surface alone never matches. On a match, comment on the existing
   Issue with the date and the new evidence after the privacy sweep, link it to the parent with
   `relatedTo`, give it a project by
-  [Project routing](../../../../docs/routines/README.md#project-routing) when it has none or a
+  [project routing](../../../context/linear-routing-rules.md#invariant-rules) when it has none or a
   closed one, and list it under Slices as `already tracked: <key>`.
 
 ## Privacy sweep

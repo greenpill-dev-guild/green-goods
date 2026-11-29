@@ -17,7 +17,6 @@ import {
   readJson,
   readText,
   routeConstants,
-  routineConnectors,
   workflowInventory,
 } from "./source-readers.mjs";
 import {
@@ -83,17 +82,12 @@ const REPO_BLOB = "https://github.com/greenpill-dev-guild/green-goods/blob/devel
 
 /**
  * The two ways an agent reaches a tool here: MCP servers checked into the repository, and hosted
- * services reached through a connector in the coding app. The second list joins the connector
- * catalog with what each routine declares, and refuses a routine connector the catalog lacks.
+ * services reached through a connector in the coding app, from the connector catalog.
  */
-export function renderMcpGuide({ root, sources, digest, connectorCatalog, routines }) {
+export function renderMcpGuide({ root, sources, digest, connectorCatalog }) {
   const config = readJson(root, declaredSource(sources, ".mcp.json"));
   const servers = Object.entries(config.mcpServers ?? {}).sort(([a], [b]) => a.localeCompare(b));
   const catalog = readJson(root, declaredSource(sources, connectorCatalog)).connectors;
-  const routinesByConnector = routineConnectors(root, routines.map((source) => declaredSource(sources, source)));
-  for (const connector of routinesByConnector.keys()) {
-    if (!catalog[connector]) throw new Error(`A routine declares the connector "${connector}", which ${connectorCatalog} does not describe`);
-  }
   let body = pageHeader(
     { title: "Agent and MCP Guide", slug: "/builders/agentic/mcp-guide", sources, digest },
     "Agent and MCP Guide",
@@ -111,14 +105,12 @@ export function renderMcpGuide({ root, sources, digest, connectorCatalog, routin
     for (const note of config.agentAccess?.[name]?.notes ?? []) body += `- ${esc(note)}\n`;
   }
   body += "\n## Connected services\n\n";
-  body += "These are not in `.mcp.json`, and the routines' rules say to keep it that way. Each person connects them once in their coding app (Claude Code or Codex), and an agent may then use them inside the limits its guide sets. The third column is read from the connectors each scheduled routine declares; working sessions use the same services under the same rules.\n\n";
-  body += "| Service | What agents use it for | Routines that declare it | Rules |\n|---|---|---|---|\n";
+  body += "These are not in `.mcp.json`, and they stay out of it. Each person connects them once in their coding app (Claude Code or Codex), and an agent may then use them inside the limits its guide sets.\n\n";
+  body += "| Service | What agents use it for | Rules |\n|---|---|---|\n";
   for (const [id, entry] of Object.entries(catalog)) {
     if (!existsSync(path.join(root, entry.rules))) throw new Error(`Connector ${id} points at a rules file that does not exist: ${entry.rules}`);
-    const users = routinesByConnector.get(id) ?? [];
-    body += `| ${esc(entry.display)} | ${esc(entry.purpose)} | ${users.length ? users.map((name) => `\`${esc(name)}\``).join(", ") : "none"} | [${esc(entry.rules)}](${REPO_BLOB}/${entry.rules}) |\n`;
+    body += `| ${esc(entry.display)} | ${esc(entry.purpose)} | [${esc(entry.rules)}](${REPO_BLOB}/${entry.rules}) |\n`;
   }
-  body += `\nThe routine definitions live in [docs/routines](${REPO_BLOB.replace("/blob/", "/tree/")}/docs/routines), each with the connectors it may use in its frontmatter.\n`;
   return body;
 }
 

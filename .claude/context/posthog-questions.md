@@ -1,18 +1,20 @@
 # PostHog Curated Questions
 
-> Canonical curated-question library for PostHog reads across Green Goods routines and
-> skills. Two lenses (product/quality, growth/BD), one privacy boundary, one shared answer
-> per question. The retired `.claude/skills/posthog-questions/SKILL.md` moved here in the
-> 2026-07 round-2 consolidation because it is a data dictionary, not a procedure.
+> Canonical curated-question library for PostHog reads across Green Goods skills and
+> agents. Two lenses (product/quality, growth/BD), one privacy boundary, one shared answer
+> per question. The retired posthog-questions skill moved here in the
+> 2026-07 round-2 consolidation because it is a data dictionary, not a procedure. The library
+> moved from `docs/routines/` to `.claude/context/` in November 2026, when the scheduled routine
+> specs left this repository.
 
-Single source of truth for every PostHog read a routine or interactive skill should need. Routines reference questions **by name** (`errors.recent`, `funnel.onboarding`, etc.) — never paste raw HogQL into a routine prompt. When a question's underlying query needs to evolve, edit it here once and every consumer picks up the change.
+Single source of truth for every PostHog read an agent or interactive skill should need. Consumers reference questions **by name** (`errors.recent`, `funnel.onboarding`, etc.) — never paste raw HogQL into a prompt. When a question's underlying query needs to evolve, edit it here once and every consumer picks up the change.
 
 ## When to use this library
 
-- Authoring or editing a routine that needs PostHog data — pick a named question instead of writing HogQL.
+- Authoring or editing an agent workflow that needs PostHog data — pick a named question instead of writing HogQL.
 - Authoring or editing a skill that pulls PostHog evidence (e.g. `debug`) — reference the same library so privacy boundaries match.
-- Reviewing a routine for compliance — every PostHog call should resolve to a name in this file. Raw HogQL outside this file is a `routine-self-audit` violation.
-- Designing a new metric — propose a new question entry here first, then wire routines.
+- Reviewing an agent workflow for compliance: every PostHog call should resolve to a name in this file.
+- Designing a new metric — propose a new question entry here first, then wire its consumers.
 
 Treat this file as the registry of allowed question names, privacy modes, output fields, and current invocation paths.
 
@@ -25,10 +27,11 @@ Default flow:
 
 ## Question index
 
-All 17 questions at a glance. Names are the stable identifiers consumers reference; each links to its full entry (HogQL, bind variables, output schema, consumers) below. ⚠️ = private-only default, 🚫 = blocked (do not run).
+All 18 questions at a glance. Names are the stable identifiers consumers reference; each links to its full entry (HogQL, bind variables, output schema, consumers) below. ⚠️ = private-only default, 🚫 = blocked (do not run).
 
 | Question | Lens | Privacy default | Answers |
 |---|---|---|---|
+| [`errors.payload-health`](#errorspayload-health) | product-quality | ⚠️ private-only | Whether either error event carries a type or message in one project's last 14 days |
 | [`errors.recent`](#errorsrecent) | product-quality | public-safe (aggregates) | Recent errors grouped by message + URL with affected-session counts |
 | [`errors.detail`](#errorsdetail) | product-quality | ⚠️ private-only | Full detail for one error hash incl. top stack frame + replay links |
 | [`errors.recurring`](#errorsrecurring) | product-quality | public-safe | Distinct-session count per error hash over 30 days (bug-intake roll-up input) |
@@ -58,33 +61,33 @@ Each question has:
 - **Saved-Insight ID** — populated when a human has created a tunable Insight in the PostHog UI for this question. When present, the connector path prefers the Insight; the script path still uses HogQL.
 - **Output schema** — exact field names + which fields are public-safe vs private-only.
 - **Required emit-side events** — the events the question depends on. If any are absent in production, the question is `blocked` and consumers must skip it gracefully.
-- **Used by** — list of routines/skills that reference this question. Updated as new consumers wire in.
+- **Used by** — list of skills and agent workflows that reference this question. Updated as new consumers wire in.
 
 > **Promotion rule**: every question starts as HogQL-only. Promote to a Saved Insight only when a human actually wants to tune the underlying query in the PostHog UI. Don't pre-create Insights nobody is going to maintain.
 
-## Calling pattern (for routines and skills)
+## Calling pattern (for agents and skills)
 
-**There is no `posthog.run_question(name, vars)` RPC and no `script ask <name>` subcommand.** The concrete invocation a routine actually writes:
+**There is no `posthog.run_question(name, vars)` RPC and no `script ask <name>` subcommand.** The concrete invocation an agent actually uses:
 
-- **Claude routines and interactive Claude Code work**: use the PostHog connector as the primary path. Switch to the right project (`POSTHOG_PROJECT_ID_APP`, `POSTHOG_PROJECT_ID_ADMIN`, or `POSTHOG_PROJECT_ID_AGENT`) and run the HogQL block from this file verbatim through connector `query-run`. The routine prompt should reference the question by name in its `## PostHog usage` section and point to this file as the source of the HogQL.
+- **Interactive Claude Code work and agents with the connector**: use the PostHog connector as the primary path. Switch to the right project (`POSTHOG_PROJECT_ID_APP`, `POSTHOG_PROJECT_ID_ADMIN`, or the Agent project, `262124`) and run the HogQL block from this file verbatim through connector `query-run`. A prompt should reference the question by name and point to this file as the source of the HogQL.
   ```
   Run question `funnel.onboarding` (window 30d) via the PostHog connector's
   query-run, using the HogQL block defined under that name in
-  docs/routines/posthog-questions.md. Privacy mode: public.
+  .claude/context/posthog-questions.md. Privacy mode: public.
   ```
-- **Local/Codex/non-Claude fallback only**: product/quality questions that match a script command (`errors.recent` → `errors`, `errors.detail` → `error-detail`, `errors.recurring` → `recurring`, `errors.match-bug-report` → `match-bug-report`, `replay.user-sessions` → `user-sessions`) may use `scripts/agents/posthog-query.ts` when the connector is unavailable and the local environment explicitly provides `POSTHOG_PROJECT_API_KEY`, single-project `POSTHOG_PROJECT_ID`, and `POSTHOG_HOST`. The script's `error_hash` is a SHA-256 prefix, not this library's `cityHash64`, so a hash from one path cannot be looked up in the other.
+- **Local/Codex/non-Claude fallback only**: product/quality questions that match a script command (`errors.recent` → `errors`, `errors.detail` → `error-detail`, `errors.recurring` → `recurring`, `errors.match-bug-report` → `match-bug-report`, `replay.user-sessions` → `user-sessions`) may use `scripts/agents/posthog-query.ts` when the connector is unavailable and the local environment explicitly provides `POSTHOG_PROJECT_API_KEY`, single-project `POSTHOG_PROJECT_ID`, and `POSTHOG_HOST`. The script's `error_hash` is a SHA-256 prefix, not this library's cityHash64, so a hash from one path cannot be looked up in the other.
   ```bash
   bun scripts/agents/posthog-query.ts errors --recent 24h --privacy public
   bun scripts/agents/posthog-query.ts error-detail <error-hash> --window 7d
   ```
 
-Reviewing a routine: any HogQL block must match a HogQL block in this file verbatim, or it's a `routine-self-audit` violation.
+Reviewing an agent workflow: any HogQL block must match a HogQL block in this file verbatim.
 
 ## Privacy boundary
 
 > ⚠️ **Hard boundary — non-negotiable.** Applies to every question below and every consumer (routine, skill, agent), on every shared surface (Linear body, Discord, PR, doc). A question's `public-safe` default never overrides this table. When unsure, treat a field as private.
 
-The same boundary the bug-intake routine uses, applied to every consumer. Never violate this even when a question's default privacy is `public-safe`.
+The same boundary applies to every consumer. Never violate this even when a question's default privacy is `public-safe`.
 
 | Field class | Allowed in shared surface (Linear body, Discord, PR, doc) | Private-only |
 |---|---|---|
@@ -234,11 +237,33 @@ garden address; and `sentry_event_id` on unhandled errors.
 
 ## Product/quality lens
 
-Private-default. The eight bug-intake / debug / release-health questions.
+Private-default. These questions support QA triage, error investigation and release health.
 
-**Error events.** The `errors.*` questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
+**Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
 
-**Error hash.** Each of these questions hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
+**Error hash.** Each matching question hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
+
+### `errors.payload-health`
+
+- **Lens**: product-quality
+- **Default privacy**: private-only. Keep the counts in the QA working context and share only the per-surface health flag.
+- **What it answers**: whether the selected project produced any usable error type or message in the last 14 days. Use the same field precedence and cancellation filter as the matching questions. A fallback field is selected when its primary field is null. A blank selected field provides no usable payload.
+- **HogQL**:
+  ```sql
+  SELECT
+    count() AS sampled_events,
+    countIf(
+      trim(coalesce(properties.$exception_type, properties.error_type, '')) != ''
+      OR trim(coalesce(properties.$exception_message, properties.error_message, '')) != ''
+    ) AS events_with_payload
+  FROM events
+  WHERE event IN ('$exception', 'error_tracked') AND timestamp > now() - INTERVAL 14 DAY
+    AND NOT (coalesce(properties.contract_error_name, '') = 'UserRejected' OR match(lower(coalesce(properties.$exception_message, properties.error_message, '')), 'user rejected|user denied|rejected by user|user cancelled|user canceled|rejected the request|user declined|action_rejected|transaction cancelled|transaction canceled'))
+  ```
+- **Bind variables**: none. Switch to the project being checked before running it.
+- **Output schema**: `sampled_events` and `events_with_payload` are private counts. A positive sample with zero usable rows signals degraded telemetry. A zero sample means no recent error events remained after filtering out cancellations.
+- **Required emit-side events**: `$exception` (PostHog exception autocapture) or `error_tracked` (`trackError`).
+- **Used by**: `/qa-triage` call mode.
 
 ### `errors.recent`
 
@@ -838,20 +863,20 @@ Do not write a question for these until the underlying events ship. **Consuming*
 
 - `actions.template-creation-rate` — depends on `admin_action_create_success`, which is defined but unwired (no tracker, no call site; the whole `admin_action_*` family is orphaned constants). Marked 🚫 BLOCKED in its entry above (2026-05-24). Wire the event (`trackAdminActionCreateSuccess` + a call in `CreateAction.tsx`) or repoint the question at the indexer `Action` entity before any consumer uses it again.
 
-## Routine integration checklist
+## Integration checklist
 
-A routine wiring this library should:
+An agent workflow wiring this library should:
 
 1. List the question names it consumes in a `## PostHog usage` section near the top of its prompt.
 2. State each connector call with the named question, project env var, bind variables, and privacy mode, e.g. `funnel.onboarding` on `POSTHOG_PROJECT_ID_APP` with `{ window: "30d" }`, privacy `public`.
-3. Map output fields to the routine's Discord post / Linear body / Drive doc, **only** using fields marked public in the question's output schema (or pass `privacy: "public"` to the call).
-4. State a fail-soft behavior: if the question returns an error or no data, log it in the routine's failure block and continue rather than aborting the run.
-5. Never inline raw HogQL; never invent a question name not in this file. Both are `routine-self-audit` violations once Phase 3 lands.
+3. Map only fields marked public in the question's output schema to Discord, Linear, or Drive. Apply the privacy boundary to every returned field, including when the call specifies `privacy: "public"`.
+4. State a fail-soft behavior: if the question returns an error or no data, log it in the run's failure block and continue rather than aborting the run.
+5. Never inline raw HogQL; never invent a question name not in this file.
 
 ## Anti-Patterns
 
-- Inlining raw HogQL in routine prompts when a named question already exists.
-- Adding a routine-specific PostHog query outside this file instead of promoting it to a named question first.
+- Inlining raw HogQL in agent prompts when a named question already exists.
+- Adding a one-off PostHog query outside this file instead of promoting it to a named question first.
 - Sharing replay URLs, session IDs, distinct IDs, wallet addresses, reporter identifiers, or full stack/query-string details in public surfaces.
 - Treating aspirational `posthog.run_question(...)` examples as callable runtime until the wrapper actually exists.
 - Marking a question public-safe when it returns one row per user or any single-user evidence.
@@ -859,15 +884,14 @@ A routine wiring this library should:
 ## Related Skills
 
 - `debug` uses product-quality questions for bug investigation and reporter/session lookup.
-- Routine setup, cloud-run configuration, and automation wiring live in [`docs/routines/README.md`](README.md).
 - `plan` owns follow-up implementation planning when a new question needs emit-side events or a wrapper script.
 
 ## Versioning
 
 Versions are recorded **inline on the question entry** as a dated `vX.Y.Z` bullet (see
 `failures.conversion-kill` v1.3.0). The `version:` front-matter field this section used to
-reference was removed when `.claude/skills/posthog-questions/SKILL.md` was retired. No
-routine doc carries one — don't reintroduce it, record the bump on the question instead.
+reference was removed when the posthog-questions skill was retired. No
+consumer carries one — don't reintroduce it, record the bump on the question instead.
 
 Bump a question's inline version when:
 
@@ -875,4 +899,4 @@ Bump a question's inline version when:
 - Changing a question's HogQL in a way that alters the output schema (consumers must re-validate).
 - Changing the privacy boundary (consumers must re-audit their public surfaces).
 
-Pure HogQL refactors that preserve the output schema do not need a bump but should record a one-line note in the routine self-audit log.
+Pure HogQL refactors that preserve the output schema do not need a bump but should record a one-line note on the question entry.

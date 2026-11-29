@@ -243,7 +243,7 @@ actions as WebMCP tools.
 | QA application or catalog changes | [QA application guide](packages/qa/AGENTS.md) and [QA contract](.claude/context/qa.md) |
 | Live QA or deferred QA findings | `qa-session` or `qa-triage`, respectively, and the [QA contract](.claude/context/qa.md) |
 | Linear records or issue-dispatched work | [Linear routing and execution contract](.claude/context/linear-routing-rules.md) |
-| PostHog queries | [Surface selection and privacy](docs/routines/posthog-questions.md); select the project before every query |
+| PostHog queries | [Surface selection and privacy](.claude/context/posthog-questions.md); select the project before every query |
 | Contract deployment or upgrade review | [Contracts guide](packages/contracts/AGENTS.md#phase-aware-artifact-review); distinguish pending broadcast from post-broadcast blockers |
 | Plans, team coordination, or hub closeout | `plan`; use its closeout procedure and preserve the owning hub's execution truth |
 | Commit, push, PR, or release | `ship` and the [validation pipeline](.claude/context/validation-pipeline.md) |
@@ -259,8 +259,8 @@ state instead of caching teams, states, or project inventories here. An audit al
 external writes. Every pull request names one Linear issue, found or filed before it opens, per
 [Every pull request names an issue](.claude/context/linear-routing-rules.md#every-pull-request-names-an-issue).
 A merge does not finish a Linear record; after one, follow
-[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Cloud routine ownership and
-limits live in [docs/routines](docs/routines/README.md).
+[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Scheduled agent routines are
+maintained outside this repository.
 
 ## Writing and completion
 

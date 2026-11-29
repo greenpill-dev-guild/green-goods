@@ -13,7 +13,7 @@ intake and filing; fixes return to `debug` or a separately authorized implementa
 
 The [QA contract](../../context/qa.md) owns Test IDs and evidence privacy. The
 [Linear contract](../../context/linear-routing-rules.md) owns record routing and write authority.
-The [bug-intake routine](../../../docs/routines/bug-intake.md) is the unattended multi-source sibling.
+Bug intake, a scheduled agent loop maintained outside this repository, is the unattended multi-source sibling.
 
 ## Select the mode
 
