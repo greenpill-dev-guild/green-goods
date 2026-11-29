@@ -4,7 +4,7 @@ sidebar_label: Automated QA
 slug: /builders/quality/automated-qa
 audience: developer
 owner: product
-last_verified: 2026-11-27
+last_verified: 2026-11-28
 feature_status: In progress
 source_of_truth:
   - .claude/context/qa.md
@@ -18,6 +18,8 @@ source_of_truth:
   - tests/installed-pwa/playwright.config.ts
   - tests/production-qa/playwright.config.ts
   - tests/fixtures/qa-cdp.ts
+  - tests/fixtures/qa-browser.ts
+  - tests/fixtures/qa-wallet.ts
   - tests/fixtures/production-qa-guard.ts
 keywords: [QA, automated QA, dry run, qualification, PWA, admin, QA profile, CDP]
 ---
@@ -117,7 +119,8 @@ operational record holds each machine's settings, approvals, receipts and qualif
    is empty.
 4. Write the machine's private settings file (its path goes in `GREEN_GOODS_QA_CONFIG`). It names
    the machine, the browser channel, the CDP endpoint, the App and Hub origins, the test garden's
-   name and address, and the evidence folder. It stays outside Git.
+   name and address, the chain (`chainId`), the signer address the read-only checks sign in as
+   (`signer`), and the evidence folder. It stays outside Git.
 
 Start the QA profile before opening Green Goods from the Dock: the installed app then opens in the
 running instance, where CDP can see it. Opened first, the app would start the browser without its
@@ -143,12 +146,29 @@ Qualify it twice per machine: once as prepared, then quit the installed app, ope
 the Dock and run it again. Qualify wallet and passkey prompts in the installed window separately
 when the scope needs them; the smoke never opens one.
 
-### Run cases in ordinary tabs
+### Run the read-only production checks
 
-`tests/production-qa` holds the cases that run in ordinary tabs of the same profile. Each test
-title starts with its catalog Test ID or check name, so a run selects cases with `--grep`. Its
-read-only checks confirm the App origin, the wallet's chain and signer against the private
-settings, and that the Hub opens signed in.
+`tests/production-qa` holds the read-only checks. They do not use the QA profile: each run
+launches Playwright's own Chromium with a fresh, throwaway profile, so a browser update, a wallet
+extension's integrity check or a locked wallet cannot stop a scheduled run, and no desktop session
+is needed. The run installs the App from its manifest and opens it in an app window, since
+production shows the App only in installed display mode.
+
+The run signs in with the QA wallet (`tests/fixtures/qa-wallet.ts`). It announces itself to the
+App and the Hub as `Green Goods QA` and answers with the settings' `signer` on their `chainId`. It
+holds no key and refuses every signature, send and wallet change, so the checks can only read. The
+App and the Hub sign in with a wallet connection alone. A signature or send the wallet refuses
+fails the case, like any request that would write.
+
+```bash
+GREEN_GOODS_QA_CONFIG=<private settings file> \
+  bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts
+```
+
+Each test title starts with its catalog Test ID or check name, so a run selects cases with
+`--grep`. `QA-PREFLIGHT` opens the installed App, signs in and confirms the signer and chain.
+`QA-HUB-SIGNED-IN` signs in to the Hub and confirms the signer has garden access. Each case writes
+a receipt with the machine, session type, browser, deployed build and verdict.
 
 ### Write cases need an approval
 
@@ -171,6 +191,8 @@ retry.
 | The window shows the login screen | Sign in as the operator; the smoke does not sign in. |
 | A write was refused | Treat it as a finding. Read the receipt's refused requests before any rerun. |
 | The wallet is on another chain or account | Switch it as the operator. The preflight blocks the case until both match. |
+| The App window does not open in installed display mode | Install Playwright's Chromium on the QA machine (`bun --no-env-file run playwright install chromium`). The default headless shell cannot install web apps. |
+| The Hub says the signer has no garden access | The settings' `signer` is not a steward or evaluator of a garden. Correct the settings; the run cannot change roles. |
 
 ## Select canonical cases and roles
 

@@ -16,6 +16,29 @@ describe("QA browser connection", () => {
     const profile = loadQaProfile({ GREEN_GOODS_PWA_CDP_ENDPOINT: "http://127.0.0.1:9333" });
     expect(profile.appOrigin).toBe("https://greengoods.app");
   });
+
+  it("needs no endpoint for a run that launches its own browser", () => {
+    expect(loadQaProfile({}, { needsCdp: false }).cdpEndpoint).toBe("");
+    expect(() =>
+      loadQaProfile({ GREEN_GOODS_PWA_CDP_ENDPOINT: "http://192.0.2.10:9333" }, { needsCdp: false })
+    ).toThrow(/loopback/);
+  });
+
+  it("reads the expected chain and signer, lower case, from the environment", () => {
+    const profile = loadQaProfile(
+      {
+        GREEN_GOODS_QA_CHAIN_ID: "42161",
+        GREEN_GOODS_QA_SIGNER: "0x027EFCF069847641BBE1E76DCA2379BD2E428C2F",
+      },
+      { needsCdp: false }
+    );
+    expect(profile.chainId).toBe(42161);
+    expect(profile.signer).toBe("0x027efcf069847641bbe1e76dca2379bd2e428c2f");
+    expect(loadQaProfile({}, { needsCdp: false }).chainId).toBeUndefined();
+    expect(() =>
+      loadQaProfile({ GREEN_GOODS_QA_CHAIN_ID: "arbitrum" }, { needsCdp: false })
+    ).toThrow(/positive integer/);
+  });
 });
 
 describe("finding the installed app window", () => {

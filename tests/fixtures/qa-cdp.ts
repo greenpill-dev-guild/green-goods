@@ -1,6 +1,8 @@
-// Helpers for QA runs that attach to a dedicated, already-running QA browser profile over the
-// Chrome DevTools Protocol (CDP): the installed-app smoke and the production QA suite. The profile,
-// its identities and its private settings live outside the repository; this module only reads them.
+// Helpers for QA runs on a QA machine: the private settings both routes read, and the helpers for
+// runs that attach to a dedicated, already-running QA browser profile over the Chrome DevTools
+// Protocol (CDP), such as the installed-app smoke. The read-only production checks launch their own
+// browser instead (qa-browser.ts). Profiles, identities and settings live outside the repository;
+// this module only reads them.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -12,11 +14,16 @@ export interface QaProfile {
   machine: string;
   /** How the QA browser was declared on this machine, for example "chrome" or "brave-beta". */
   browserChannel: string;
+  /** Empty when the run launches its own browser (`needsCdp: false`). */
   cdpEndpoint: string;
   appOrigin: string;
   hubOrigin: string;
   gardenName?: string;
   gardenAddress?: string;
+  /** The chain the run's cases expect, such as 42161 for Arbitrum One. */
+  chainId?: number;
+  /** The signer address the run's cases expect, lower case. */
+  signer?: string;
   evidenceDir: string;
 }
 
@@ -49,9 +56,14 @@ function expandHome(path: string): string {
 
 /**
  * Reads the private profile file named by GREEN_GOODS_QA_CONFIG (when set) and applies the
- * environment overrides. GREEN_GOODS_PWA_CDP_ENDPOINT wins over the file's endpoint.
+ * environment overrides: GREEN_GOODS_PWA_CDP_ENDPOINT, GREEN_GOODS_QA_CHAIN_ID and
+ * GREEN_GOODS_QA_SIGNER win over the file's endpoint, chainId and signer. A run that launches its
+ * own browser passes `needsCdp: false` and needs no endpoint.
  */
-export function loadQaProfile(env: NodeJS.ProcessEnv = process.env): QaProfile {
+export function loadQaProfile(
+  env: NodeJS.ProcessEnv = process.env,
+  { needsCdp = true }: { needsCdp?: boolean } = {}
+): QaProfile {
   const file = env.GREEN_GOODS_QA_CONFIG;
   const fromFile = file
     ? (JSON.parse(readFileSync(expandHome(file), "utf8")) as Partial<QaProfile>)
@@ -64,20 +76,31 @@ export function loadQaProfile(env: NodeJS.ProcessEnv = process.env): QaProfile {
     hubOrigin: fromFile.hubOrigin ?? "https://hub.greengoods.app",
     gardenName: fromFile.gardenName,
     gardenAddress: fromFile.gardenAddress?.toLowerCase(),
+    chainId: optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId),
+    signer: (env.GREEN_GOODS_QA_SIGNER ?? fromFile.signer)?.toLowerCase(),
     // Private evidence stays outside Git: the profile's folder, or the gitignored tmp/ by default.
     evidenceDir: resolve(
       expandHome(env.GREEN_GOODS_QA_EVIDENCE_DIR ?? fromFile.evidenceDir ?? DEFAULT_EVIDENCE_DIR)
     ),
   };
-  if (!profile.cdpEndpoint) {
+  if (needsCdp && !profile.cdpEndpoint) {
     throw new Error("Set GREEN_GOODS_PWA_CDP_ENDPOINT (or cdpEndpoint in GREEN_GOODS_QA_CONFIG)");
   }
-  assertLoopbackEndpoint(profile.cdpEndpoint);
+  if (profile.cdpEndpoint) assertLoopbackEndpoint(profile.cdpEndpoint);
   for (const origin of [profile.appOrigin, profile.hubOrigin]) {
     if (new URL(origin).protocol !== "https:")
       throw new Error(`QA origins must be https: ${origin}`);
   }
   return profile;
+}
+
+function optionalChainId(value: string | number | undefined): number | undefined {
+  if (value === undefined || value === "") return undefined;
+  const chainId = Number(value);
+  if (!Number.isSafeInteger(chainId) || chainId <= 0) {
+    throw new Error(`The QA chain id must be a positive integer, got ${value}`);
+  }
+  return chainId;
 }
 
 export interface PageFacts {
@@ -123,13 +146,17 @@ export function pickAppWindow<T>(
 /** Analytics and error reports are answered inside the browser, as Scout's lanes do. */
 export const KEPT_LOCAL = /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io)\//i;
 
-const SEND_METHODS = new Set([
+/** JSON-RPC methods that sign or send, lower case. A read-only run never makes one. */
+export const SEND_METHODS = new Set([
   "eth_sendrawtransaction",
   "eth_sendtransaction",
   "eth_senduseroperation",
   "wallet_sendcalls",
   "eth_sign",
+  "eth_signtransaction",
   "personal_sign",
+  "eth_signtypeddata",
+  "eth_signtypeddata_v3",
   "eth_signtypeddata_v4",
 ]);
 
