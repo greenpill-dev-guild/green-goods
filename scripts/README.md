@@ -110,18 +110,47 @@ perform no live broadcasts, Safe creation, issuer approvals or activation, and d
 canonical deployment or dependent app/indexer configuration. The full live pilot also needs the
 published CLC pool preparation and separate activation operations described below.
 
-The Tech and Sun steward Safe preparation path is
+The steward Safe preparation path is
 `bun run contracts -- release steward-safe --mode preflight`, handled by
 `packages/contracts/script/deploy/steward-safe-release.ts`. Its public draft is
 `packages/contracts/config/steward-safe-release.json`. Preflight reports missing inputs without RPC.
 With committed sources and complete inputs, `--mode plan` binds two CREATE deployments and separate
 HatsModule-owner observer-registration calldata; `--mode simulate --plan
 .generated/steward-safe/<release-id>.plan.json` rehearses deployments on owned Arbitrum/Gnosis forks.
-The Gnosis receiver creates a new Tech and Sun Safe with locked Hats Signer Gate v2, a dedicated
-receiver-controlled signer Hat and two required valid steward signatures. It leaves the existing
-Green Goods pool/reserve Safe unchanged. No live broadcast, observer registration, Hat delivery or
-activation occurs in these modes. Upgrade the source HatsModule through the existing reviewed
-`upgrade hats-module` operation before separately registering its observer.
+Version 1 retains the existing source publisher and Gnosis Safe. Version 2 also creates a native
+Arbitrum Safe through `StewardSafePublisher`; its source root and salt are pinned in `sourceSafe`.
+Both Safes use a locked Hats Signer Gate v2 and a dedicated endpoint-owned signer Hat. The threshold
+is one signature with one reconciled steward, two with two or more. With zero valid stewards,
+spending is blocked. Version 2 forbids a bootstrap signer. The family draft is
+`config/aiyeloja-steward-safe-release.json`; it retains the existing Green Goods pool/reserve Safe.
+These preparation modes do not broadcast, register an observer, deliver Hats or activate authority.
+The source HatsModule must already support its observer hook before registration.
+
+Run `bun run contracts -- release steward-safe-execution --help` for dual-Safe execution options. The handler is
+`packages/contracts/script/deploy/steward-safe-execution.ts`. Every mode requires `--manifest`,
+`--plan` and `--rehearsal` from the same committed source revision. Generated JSON belongs in
+`.generated/steward-safe/`; no secrets or private roster evidence belongs in Git.
+
+| Mode | Additional inputs and result |
+|---|---|
+| `prepare` | `--target-chain arbitrum\|gnosis --max-fee-wei N --max-cost-wei N --output <execution.json>`; estimates the exact CREATE and writes a one-hour gas/fee envelope |
+| `broadcast` | `--envelope <execution.json>`; sends one zero-value CREATE through the fixed deployer keystore after live nonce, constructor, balance and budget checks |
+| `adopt` | `--envelope <execution.json> --receipt <hash>`; verifies the canonical transaction and exact rehearsed runtime, guard, modules, locked gate, threshold and roster at the receipt block |
+| `activation` | `--output <activation.json>` and optional `--roster <roster.json>`; verifies source authority and exports observer registration plus initial refresh calldata without sending |
+| `verify` | `--output <readback.json>` and optional `--roster <roster.json>`; checks current owners, valid signers, thresholds, source/dispatched/destination revisions and fuel; exits nonzero while coordination is pending |
+
+The private roster format is `{ "garden": "0x…", "stewardHat": "…", "accounts": ["0x…"] }`.
+It refines readiness checks; canonical HatsModule authority still decides membership. Neither a
+manifest roster nor a fork proves control of a signer account on either chain.
+An exclusive journal is persisted before each send. If submission is ambiguous or its receipt is
+pending, retain the envelope and use `adopt`; never delete the journal to retry. Expired envelopes
+can still adopt their exact receipts. A changed nonce or next Hats root requires a refreshed,
+committed manifest and new rehearsal. Deployment and coordination proof do not grant issuer,
+earned-reward, reserve or booking authority; those remain separately reviewed activation calls.
+Before either CREATE, execution rechecks both chains: an absent peer must retain its nonce, next
+Hats root and successful constructor estimate; an existing peer must match the exact rehearsal.
+Reserve both deployer nonces until the pair is verified. If one peer is already deployed, its
+immutable address binding must be preserved; do not rewrite half of a deployed plan.
 
 Role hooks refresh canonical changes and automatically dispatch when the publisher has enough native
 transport fuel. Fund that Arbitrum address only for CCIP fees; it has no withdrawal or arbitrary
@@ -130,9 +159,11 @@ retry with `syncSteward(account)`, or pay exactly `quoteSteward(account)` to
 `dispatchSteward(account)`. Initial existing stewards need one refresh after observer registration.
 The receiver reconciles owners after authenticated CCIP delivery; failed cleanup can be retried
 with `reconcile(account)`.
-Revocation takes effect on Gnosis when delivered; source changes outside HatsModule hooks require
-refreshing the affected account. Below two owners, Safe's displayed threshold can be one while HSG
-still blocks spending. Activate only after two confirmed steward accounts are valid on Gnosis.
+The native publisher also reconciles its Safe during the same source hook. Native signatures read
+current canonical authority and explicitly deny a revoked, remapped or unavailable role even if
+cleanup fails; `reconcileSource(account)` retries cleanup. Gnosis revocation takes effect when
+delivered. Source changes outside HatsModule hooks require refreshing the affected account.
+Before granting value authority, verify the complete roster and two usable signers on both chains.
 
 Published CLC preparation is `bun run contracts -- release clc --mode preflight`, handled by
 `packages/contracts/script/deploy/clc-release.ts` with `config/clc-pilot-release.json`.
@@ -384,7 +415,7 @@ workflow does not merge PRs or change required checks.
 | `qa-workbook-build.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Catalog validation (unique IDs, prefix↔tab consistency, enums), output-path reservation, and projection coverage for the run-sheet generator |
 | `qa-state.ts` | `bun run qa pull` (root package.json) / `qa-state.test.ts` | Pure merge and projection rules for QA app session state — folds each tester's shard into one case-keyed view, rolls up the standing verdict when testers disagree (most severe wins), and projects `results.csv` for the `qa-session` skill |
 | `qa-state.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Two testers on one case both survive the merge, verdict rollup ordering, and CSV quoting for dictated notes full of commas and quotes |
-| `qa-state-pull.ts` | `bun run qa pull` (root package.json) / `qa-session` skill close-out | Pulls one QA app run (packages/qa; `--run open`, `latest-closed`, or `run-N`, falling back to the pre-runs shards with a warning when the store has no run index yet) from its private Blob store into `tmp/qa-session/<slug>/` as `results.csv` + `qa-state.json` (which names the run). Reads the store directly, so it works while the app is password-protected. Refuses to land on an existing session unless `--force`, since severity and redactions live only in the pulled files, and fails on a malformed shard rather than dropping that tester from a complete-looking sheet. Resolves directory links before accepting the gitignored `tmp/` boundary, stages both mode-`0600` artifacts before replacement, restores the prior pair on commit failure, and blocks reports while a pull is in progress |
+| `qa-state-pull.ts` | `bun run qa pull` (root package.json) / `qa-session` skill close-out | Pulls one QA app run (packages/qa; `--run open:<environment>`, `latest-closed:<environment>`, or `run-N`. Plain selectors prefer beta. Open beta falls back to the pre-runs shards with a warning when the store has no index) from its private Blob store into `tmp/qa-session/<slug>/` as `results.csv` + `qa-state.json` (which names the run). Reads the store directly, so it works while the app is password-protected. Refuses to land on an existing session unless `--force`, since severity and redactions live only in the pulled files, and fails on a malformed shard rather than dropping that tester from a complete-looking sheet. Resolves directory links before accepting the gitignored `tmp/` boundary, stages both mode-`0600` artifacts before replacement, restores the prior pair on commit failure, and blocks reports while a pull is in progress |
 | `qa-state-pull.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Proves custom pull destinations and directory symlinks cannot escape the repo's gitignored `tmp/` privacy boundary, existing artifact symlinks are safely replaced, reruns name what they would replace, and malformed or misattributed shards fail the pull |
 | `qa-status.ts` | `bun run qa status` (root package.json) | Reads the open run of the QA app's live private store, names it on the first line, and prints privacy-safe per-surface coverage, never-walked and stale Test IDs, and failing or blocked cases. Accepts an agent-produced Test ID → open Linear issue-key map without adding a Linear credential; never prints notes or tester names |
 | `qa-status.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Proves per-surface rollups, entry-timestamp recency, agent-fed issue linkage, and the output boundary that excludes notes and tester names |

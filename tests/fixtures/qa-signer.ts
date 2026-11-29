@@ -1,0 +1,283 @@
+// The QA signer: the half of the QA wallet that signs, for lane B's write cases. It lives in the
+// test process; the page's QA wallet asks it to send and never sees a key. Each key comes from the
+// secret the run is given (GREEN_GOODS_QA_KEY_<ROLE>), is taken out of the environment before any
+// browser starts, and is never written or printed.
+//
+// Nothing is signed without Afo's private approval file (GREEN_GOODS_QA_APPROVAL). Before a case's
+// first upload or queue admission, `authorize` checks the case's target against it and names the
+// contracts the case may call; before each broadcast, `sendTransaction` refuses any other contract
+// and any value, checks the real fee, claims the broadcast in the ledger, signs, sends and
+// reconciles the claim with the hash. So a write case can record, never move funds. A broadcast that certainly did not leave is
+// reconciled as nothing sent; one whose fate is unknown stays unreconciled, so later jobs are
+// refused until a person checks the chain (tests/fixtures/production-qa-guard.ts).
+import { readFileSync } from "node:fs";
+import {
+  type Address,
+  BaseError,
+  type Chain,
+  createPublicClient,
+  createWalletClient,
+  getAddress,
+  type Hex,
+  http,
+  isAddress,
+  isHex,
+  keccak256,
+  RpcRequestError,
+} from "viem";
+import { type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
+import * as chains from "viem/chains";
+import {
+  type Approval,
+  claimBroadcast,
+  type Observed,
+  preflight,
+  reconcileBroadcast,
+} from "./production-qa-guard";
+
+export type SignerRole = "steward" | "gardener" | "evaluator";
+
+export const QA_KEY_ENV: Record<SignerRole, string> = {
+  steward: "GREEN_GOODS_QA_KEY_STEWARD",
+  gardener: "GREEN_GOODS_QA_KEY_GARDENER",
+  evaluator: "GREEN_GOODS_QA_KEY_EVALUATOR",
+};
+
+export const QA_APPROVAL_ENV = "GREEN_GOODS_QA_APPROVAL";
+
+/**
+ * The gas a case's broadcast is assumed to need when `authorize` runs, before the transaction
+ * exists: today's fee for this much gas must fit the approved cap. The real fee is checked again
+ * before signing.
+ */
+const AUTHORIZE_GAS = 1_000_000n;
+
+/**
+ * Takes the QA wallets' keys out of the environment, so the browser and its helpers never inherit
+ * them. A role without a key is left out; a malformed key fails, naming the role, never the value.
+ */
+export function takeQaKeys(
+  env: NodeJS.ProcessEnv = process.env
+): Partial<Record<SignerRole, PrivateKeyAccount>> {
+  const accounts: Partial<Record<SignerRole, PrivateKeyAccount>> = {};
+  for (const [role, name] of Object.entries(QA_KEY_ENV) as [SignerRole, string][]) {
+    const raw = env[name]?.trim();
+    delete env[name];
+    if (!raw) continue;
+    const key = raw.startsWith("0x") ? raw : `0x${raw}`;
+    if (!isHex(key) || key.length !== 66) {
+      throw new Error(`The QA ${role} key is not a 32-byte hex private key`);
+    }
+    accounts[role] = privateKeyToAccount(key);
+  }
+  return accounts;
+}
+
+/** Reads Afo's approval file. Errors name what is missing, never a value. */
+export function loadApproval(path: string): Approval {
+  let approval: Approval;
+  try {
+    approval = JSON.parse(readFileSync(path, "utf8")) as Approval;
+  } catch {
+    throw new Error("The QA approval file cannot be read as JSON");
+  }
+  if (typeof approval.id !== "string" || !approval.id || !Array.isArray(approval.cases)) {
+    throw new Error("The QA approval file has no id or no cases");
+  }
+  return approval;
+}
+
+/** The chain a write case signs on, from viem's chain list. */
+function chainById(chainId: number): Chain {
+  const chain = Object.values(chains).find(
+    (candidate) => (candidate as { id?: unknown }).id === chainId
+  ) as Chain | undefined;
+  if (!chain) throw new Error(`No chain is known for id ${chainId}`);
+  return chain;
+}
+
+/** Where a write case runs, and what it writes to. */
+export interface WriteTarget {
+  caseId: string;
+  machine: string;
+  chainId: number;
+  /** The claim ledger: kept between runs, one per environment. */
+  ledgerDir: string;
+  jobId: string;
+  approval: Approval;
+}
+
+/** What the page shows just before a write: its origin and the garden it writes to. */
+export type Observe = () => Promise<{ origin: string; gardenAddress: string }>;
+
+/** A transaction the page asked the wallet to send (eth_sendTransaction's first parameter). */
+export interface SendRequest {
+  from?: string;
+  to?: string;
+  data?: string;
+  value?: string;
+  gas?: string;
+}
+
+/** A send the wallet refuses: the page gets it as an EIP-1193 error with this code. */
+export class SendRefused extends Error {
+  constructor(
+    readonly code: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "SendRefused";
+  }
+}
+
+export class QaSigner {
+  /** Hashes broadcast in this case, in order. */
+  readonly sent: Hex[] = [];
+  private authorized = false;
+  private contracts = new Set<Address>();
+  private calldata: string[] = [];
+  private readonly chain: Chain;
+  private readonly publicClient;
+  private readonly walletClient;
+
+  constructor(
+    private readonly account: PrivateKeyAccount,
+    private readonly target: WriteTarget,
+    private readonly observe: Observe,
+    rpcUrl: string
+  ) {
+    this.chain = chainById(target.chainId);
+    this.publicClient = createPublicClient({ chain: this.chain, transport: http(rpcUrl) });
+    this.walletClient = createWalletClient({ account, chain: this.chain, transport: http(rpcUrl) });
+  }
+
+  get address(): Address {
+    return this.account.address;
+  }
+
+  /** The approval this case writes under, for its receipt. */
+  get approvalId(): string {
+    return this.target.approval.id;
+  }
+
+  private async observed(feeWei: bigint): Promise<Observed> {
+    const { origin, gardenAddress } = await this.observe();
+    return {
+      caseId: this.target.caseId,
+      machine: this.target.machine,
+      origin: new URL(origin).origin,
+      chainId: this.target.chainId,
+      gardenAddress,
+      signerAddress: this.account.address,
+      feeWei: feeWei.toString(),
+    };
+  }
+
+  /**
+   * Runs before the case's first upload or queue admission: the case, its origin, chain, garden
+   * and signer must be the approved ones, and a broadcast at today's gas price must fit the fee
+   * cap. Throws the guard's refusal otherwise. Only the named contracts may then be called, with
+   * calldata that carries every given fragment (an address or id the write must be about).
+   */
+  async authorize(contracts: string[], calldata: string[] = []): Promise<void> {
+    if (!contracts.length || !contracts.every((c) => isAddress(c))) {
+      throw new Error("A write case names the contracts it calls");
+    }
+    const { maxFeePerGas } = await this.publicClient.estimateFeesPerGas();
+    preflight(this.target.approval, await this.observed(maxFeePerGas * AUTHORIZE_GAS));
+    this.contracts = new Set(contracts.map((c) => getAddress(c)));
+    this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
+    this.authorized = true;
+  }
+
+  /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
+  get acceptsUploadTerms(): boolean {
+    return this.target.approval.acceptUploadTerms === true;
+  }
+
+  /** Waits for every broadcast's receipt and fails on one that reverted or never landed. */
+  async confirm(timeoutMs = 120_000): Promise<void> {
+    for (const hash of this.sent) {
+      const receipt = await this.publicClient.waitForTransactionReceipt({
+        hash,
+        timeout: timeoutMs,
+      });
+      if (receipt.status !== "success") throw new Error(`Transaction ${hash} reverted`);
+    }
+  }
+
+  get isAuthorized(): boolean {
+    return this.authorized;
+  }
+
+  /**
+   * eth_sendTransaction for the page: checks, claims, signs, broadcasts and reconciles one
+   * transaction, and returns its hash. The fee fields are the signer's own, never the page's.
+   */
+  async sendTransaction(request: SendRequest): Promise<Hex> {
+    if (!this.authorized) {
+      throw new SendRefused(4100, "This case has not been authorized to write");
+    }
+    if (request.from && (!isAddress(request.from) || getAddress(request.from) !== this.address)) {
+      throw new SendRefused(4100, "The page asked to send from another account");
+    }
+    if (!request.to || !isAddress(request.to) || !this.contracts.has(getAddress(request.to))) {
+      throw new SendRefused(4001, "The QA signer calls only the contracts this case named");
+    }
+    const prepared = await this.walletClient.prepareTransactionRequest({
+      account: this.account,
+      chain: this.chain,
+      to: getAddress(request.to),
+      data: request.data && isHex(request.data) ? request.data : undefined,
+      value: request.value ? BigInt(request.value) : undefined,
+      gas: request.gas ? BigInt(request.gas) : undefined,
+      type: "eip1559",
+    });
+    if (prepared.value && prepared.value > 0n) {
+      throw new SendRefused(4001, "The QA signer never sends value");
+    }
+    const data = (prepared.data ?? "0x").toLowerCase();
+    if (!this.calldata.every((fragment) => data.includes(fragment))) {
+      throw new SendRefused(4001, "The transaction is not about what this case authorized");
+    }
+    const feeWei = prepared.gas * (prepared.maxFeePerGas ?? 0n);
+    const approved = preflight(this.target.approval, await this.observed(feeWei));
+    const claim = claimBroadcast(
+      this.target.ledgerDir,
+      this.target.approval,
+      approved,
+      this.target.jobId
+    );
+    let serialized: Hex;
+    try {
+      serialized = await this.walletClient.signTransaction(prepared);
+    } catch (error) {
+      reconcileBroadcast(claim, { nothingSent: true });
+      throw error;
+    }
+    const hash = keccak256(serialized);
+    try {
+      await this.publicClient.sendRawTransaction({ serializedTransaction: serialized });
+    } catch (error) {
+      // The node said no, or the request may never have arrived: only the chain can tell.
+      const known = await this.publicClient
+        .getTransaction({ hash })
+        .then(() => true)
+        .catch(() => false);
+      if (known) {
+        reconcileBroadcast(claim, { hash });
+        this.sent.push(hash);
+        return hash;
+      }
+      // An answer from the node is a refusal; a transport failure leaves the outcome unknown.
+      const rejected =
+        error instanceof BaseError &&
+        Boolean(error.walk((cause) => cause instanceof RpcRequestError));
+      if (rejected) reconcileBroadcast(claim, { nothingSent: true });
+      throw error;
+    }
+    reconcileBroadcast(claim, { hash });
+    this.sent.push(hash);
+    return hash;
+  }
+}

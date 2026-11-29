@@ -155,9 +155,13 @@ test('E2E rejects unknown flags and preset overrides before startup', () => {
   assert.deepEqual(resolveE2e(['--', '--grep', 'focus']).rest, ['--grep', 'focus']);
 });
 
-test('QA pull preserves valid run selector limits and rejects zero stale days', () => {
-  for (const run of ['run-0', 'run-1000000', 'run-01']) assert.throws(() => resolveQa(['pull', '--run', run]));
-  assert.ok(resolveQa(['pull', '--run', 'run-999999']));
+test('QA validates scoped run selectors, run IDs and stale days', () => {
+  for (const run of ['run-0', 'run-1000000', 'run-01', 'open:staging', 'latest-closed:', 'open:beta:local']) {
+    assert.throws(() => resolveQa(['pull', '--run', run]));
+  }
+  for (const run of ['run-999999', 'open:production', 'latest-closed:local']) {
+    assert.deepEqual(resolveQa(['pull', '--run', run])[0].args, ['scripts/agents/qa-state-pull.ts', '--run', run]);
+  }
   for (const command of ['status', 'report']) assert.throws(() => resolveQa([command, ...(command === 'report' ? ['--slug', 'sample'] : []), '--stale-days', '0']));
   assert.ok(resolveQa(['status', '--stale-days', '30.0']));
 });

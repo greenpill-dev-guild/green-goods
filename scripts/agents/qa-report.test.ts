@@ -692,7 +692,10 @@ describe("QA report review hardening", () => {
     expect(existsSync(path.join(sessionDir, "report.md"))).toBe(false);
   });
 
-  it("refuses a baseline pulled while its run was still open", async () => {
+  it.each([
+    [{ ...RUN_1, closedAt: null }, /still open/],
+    [{ ...RUN_1, environment: "production" }, /same environment/],
+  ])("refuses an invalid comparison baseline (%j)", async (baseline, error) => {
     const root = mkdtempSync(path.join(tmpdir(), "qa-report-"));
     const sessionDir = path.join(root, "tmp", "qa-session", SLUG);
     mkdirSync(path.join(sessionDir, "previous"), { recursive: true });
@@ -702,12 +705,12 @@ describe("QA report review hardening", () => {
     );
     writeFileSync(
       path.join(sessionDir, "previous", "qa-state.json"),
-      JSON.stringify({ slug: "2026-09-04", pulledAt: PULLED_AT, run: { ...RUN_1, closedAt: null }, entries: {} }),
+      JSON.stringify({ slug: "2026-09-04", pulledAt: PULLED_AT, run: baseline, entries: {} }),
     );
     const catalog: Catalog = { version: 2, tabs: ["Green Goods Website"], kinds: KINDS, statuses: [], cases: [makeCase()] };
     await expect(
       runReport(parseArgs(["--slug", SLUG, "--previous", `tmp/qa-session/${SLUG}/previous/qa-state.json`]), { catalog, repoRoot: root }),
-    ).rejects.toThrow(/still open/);
+    ).rejects.toThrow(error);
     expect(existsSync(path.join(sessionDir, "report.md"))).toBe(false);
   });
 

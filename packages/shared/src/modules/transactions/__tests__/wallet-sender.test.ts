@@ -19,6 +19,7 @@ import {
   type FakeWagmiDeps,
 } from "../../../__tests__/test-utils/transaction-fakes";
 import { MOCK_ADDRESSES, MOCK_TX_HASH } from "../../../__tests__/test-utils/mock-factories";
+import { BatchNotSubmittedError } from "../batch-types";
 import { TransactionRevertedError } from "../types";
 import { WalletSender, type WalletSenderDeps } from "../wallet-sender";
 
@@ -80,6 +81,23 @@ describe("WalletSender", () => {
   });
 
   describe("sendContractCall", () => {
+    it("refuses a connection takeover during buffered gas estimation", async () => {
+      mockDeps.estimateGas = async () => {
+        mockDeps.getAccount = () => ({ address: "0x1111111111111111111111111111111111111111" });
+        return 200_000n;
+      };
+      await expect(
+        sender.sendContractCall({ ...TEST_CALL, gasBuffer: 1_000_000n })
+      ).rejects.toThrow();
+      expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    });
+
+    it("refuses buffered atomic batches instead of dropping their callback budget", async () => {
+      await expect(
+        sender.sendAtomicBatch([{ ...TEST_CALL, gasBuffer: 1_000_000n }])
+      ).rejects.toThrow("Gas-buffered calls require individual execution");
+      expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    });
     it("gives a call that asks for headroom that much gas over the node's estimate", async () => {
       const estimateGas = vi.fn(async () => 100_000n);
       mockDeps.estimateGas = estimateGas;
@@ -104,20 +122,38 @@ describe("WalletSender", () => {
       const estimateGas = vi.fn(async () => 100_000n);
       mockDeps.estimateGas = estimateGas;
       mockDeps.preflightBatch = vi.fn(async () => ({
-        gas: "140000",
+        gas: "2140000",
         maxFeePerGas: "1",
-        maxFee: "140000",
+        maxFee: "2140000",
         sponsored: false,
         authority: "wallet" as const,
       }));
 
-      await sender.sendContractCall(createMockContractCall({ gasHeadroomPercent: 50 }), {
-        batchBudget: createMockBatchBudget(),
-      });
+      await sender.sendContractCall(
+        createMockContractCall({ gasHeadroomPercent: 10, gasBuffer: 2_000_000n }),
+        {
+          batchBudget: createMockBatchBudget(),
+        }
+      );
       expect(estimateGas).not.toHaveBeenCalled();
       expect(mockWriteContractAsync).toHaveBeenCalledWith(
-        expect.objectContaining({ gas: 140_000n })
+        expect.objectContaining({ gas: 2_140_000n })
       );
+    });
+
+    it("reports a refused buffered quote before any prompt or submission checkpoint", async () => {
+      mockDeps.preflightBatch = vi.fn(async () => {
+        throw new Error("batch-budget-exceeded");
+      });
+      const onBeforeBroadcast = vi.fn();
+      await expect(
+        sender.sendContractCall(
+          { ...TEST_CALL, gasBuffer: 2_000_000n },
+          { batchBudget: createMockBatchBudget(), onBeforeBroadcast }
+        )
+      ).rejects.toBeInstanceOf(BatchNotSubmittedError);
+      expect(mockWriteContractAsync).not.toHaveBeenCalled();
+      expect(onBeforeBroadcast).not.toHaveBeenCalled();
     });
 
     it("sends transaction via writeContractAsync", async () => {

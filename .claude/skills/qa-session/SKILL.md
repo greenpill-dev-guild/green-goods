@@ -223,9 +223,11 @@ Per accepted fix (or batched in a fix window):
    scope lock, Linear templates, and Sheet Defects flow run unchanged. If the user is out of
    time, the handoff command is the named next step in the receipt.
 3. **Pull results, then report.** Run `bun run qa pull --slug <slug> --run <run id from the
-   header>` (`latest-closed` if the run was rolled over after the walk), and when the walk was a
-   re-QA also `bun run qa pull --slug <slug> --run <previous run id> --out
-   tmp/qa-session/<slug>/previous`, then `bun run qa report --slug <slug> --window <walk
+   header>` whether the run is open or closed. If the header lacks an ID, inspect the walk's
+   environment and confirm the run before pulling. Use `latest-closed:<environment>` only when
+   it selects that run. For re-QA, pull the earlier closed run in the same environment with
+   `bun run qa pull --slug <slug> --run <previous run id> --out tmp/qa-session/<slug>/previous`,
+   then run `bun run qa report --slug <slug> --window <walk
    start>..<walk end>` (add `--previous tmp/qa-session/<slug>/previous/qa-state.json` for the
    run-versus-run delta) — the UTC times the walk
    actually began and ended, noted at pre-flight and at close (an OBS span would drop pass-only

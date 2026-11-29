@@ -156,12 +156,16 @@ describe("departure submission recovery", () => {
 });
 
 describe("default departure sender ownership", () => {
-  it("gives the departure sender gas headroom without changing recovery's receipt-first behavior", async () => {
+  it.each([
+    "wallet",
+    "embedded",
+    "passkey",
+  ] as const)("reserves one possible callback on a %s departure", async (authMode) => {
     const p = ports();
     const sendContractCall = vi.fn().mockResolvedValue({ hash: "0x123", sponsored: false });
     const defaults = createDefaultLeaveGardenPorts({
       transactionSender: {
-        authMode: "wallet",
+        authMode,
         supportsBatching: false,
         supportsSponsorship: false,
         sendContractCall,
@@ -172,7 +176,14 @@ describe("default departure sender ownership", () => {
     });
     await defaults.send(command, moduleAddress);
     expect(sendContractCall).toHaveBeenCalledWith(
-      expect.objectContaining({ functionName: "leaveGarden", gasHeadroomPercent: 10 }),
+      expect.objectContaining({
+        functionName: "leaveGarden",
+        gasHeadroomPercent: 10,
+        gasBuffer: 1_000_000n,
+        account: command.userAddress,
+        chainId: command.chainId,
+        args: [command.gardenAddress],
+      }),
       expect.any(Object)
     );
   });

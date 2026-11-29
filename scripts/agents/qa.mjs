@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parseRunSelector, RUN_SELECTOR_ERROR } from '../../packages/qa/runs.ts';
 import { isDirectRun, parseOptions, runCommands } from '../lib/command-runner.mjs';
 
 const commands = {
@@ -22,7 +23,7 @@ export function resolveQa(argv) {
   if (options['--help'] || options['-h']) return { help: `Usage: bun run qa ${command} [options]\n${[...(spec.flags || []), ...spec.values.map((key) => `${key} <value>`)].join('\n')}` };
   if (options['--stale-days'] && (!Number.isInteger(Number(options['--stale-days'])) || Number(options['--stale-days']) <= 0)) throw new Error('--stale-days requires a positive whole number');
   if (command === 'report' && !options['--slug']) throw new Error('--slug is required');
-  if (options['--run'] && !/^(open|latest-closed|run-[1-9]\d{0,5})$/.test(options['--run'])) throw new Error('--run requires open, latest-closed, or run-N');
+  if (options['--run'] && !parseRunSelector(options['--run'])) throw new Error(RUN_SELECTOR_ERROR);
   const forwarded = Object.entries(options).flatMap(([key, value]) => value === true ? [key] : [key, value]);
   return [{ command: 'bun', args: [`scripts/agents/${spec.handler}`, ...forwarded] }];
 }
