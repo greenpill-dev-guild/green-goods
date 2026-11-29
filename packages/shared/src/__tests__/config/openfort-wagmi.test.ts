@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hex } from "viem";
 import { createOpenfortWalletRuntime } from "../../config/openfort-wagmi";
+import { CONNECTOR_RESTORE_DEADLINE_MS } from "../../modules/auth/connector-restore-deadline";
 
 type Connection = { accounts: Hex[]; chainId: number };
 type RelayStorage = {
@@ -20,6 +21,7 @@ const relays = vi.hoisted(
       {
         connect: ReturnType<typeof vi.fn>;
         disconnect: ReturnType<typeof vi.fn>;
+        isAuthorized: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
         uri: (value: string) => void;
         approve: (value: Connection) => void;
         storage: RelayStorage;
@@ -86,11 +88,11 @@ vi.mock("wagmi/connectors", () => ({
               if (key.startsWith("wc@2:universal_provider:")) await storage.removeItem(key);
             }
           }),
-          async isAuthorized() {
+          isAuthorized: vi.fn(async function (this: { requestedChainsStorageKey: string }) {
             const session = await storage.getItem(rawSdkKey);
             const requestedChains = await wagmiStorage.getItem(this.requestedChainsStorageKey);
             return Boolean(session) && chains.every(({ id }) => requestedChains?.includes(id));
-          },
+          }),
           getProvider: async () => ({ prefix: customStoragePrefix }),
           uri: (value: string) => emitter.emit("message", { type: "display_uri", data: value }),
           approve,
@@ -114,6 +116,27 @@ const createRuntime = () =>
     icons: [],
   });
 
+function announceRabby(
+  runtime: ReturnType<typeof createRuntime>,
+  requestAccounts?: Promise<Hex[]>
+) {
+  const provider = {
+    on: vi.fn(),
+    removeListener: vi.fn(),
+    request: vi.fn(async ({ method }: { method: string }) => {
+      if (method === "eth_chainId") return "0xaa36a7";
+      if (method === "wallet_requestPermissions") return [];
+      return requestAccounts ?? [account];
+    }),
+  };
+  runtime.announceProvider(
+    new CustomEvent("eip6963:announceProvider", {
+      detail: { info: { rdns: "io.rabby" }, provider },
+    })
+  );
+  return provider;
+}
+
 describe("Openfort WalletConnect pairing", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -122,7 +145,114 @@ describe("Openfort WalletConnect pairing", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("discards stale relay authorization while a browser sign-in is pending", async () => {
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[0];
+    await connector.getProvider();
+    const relay = relays.get("io.rabby")!;
+    const relayAnswer = Promise.withResolvers<boolean>();
+    relay.isAuthorized.mockReturnValueOnce(relayAnswer.promise);
+    const restoring = connector.isAuthorized();
+    await vi.waitFor(() => expect(relay.isAuthorized).toHaveBeenCalledOnce());
+
+    const browserAnswer = Promise.withResolvers<Hex[]>();
+    const browser = announceRabby(runtime, browserAnswer.promise);
+    const connecting = connector.connect({});
+    await vi.waitFor(() =>
+      expect(browser.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" })
+    );
+    relayAnswer.resolve(true);
+    await expect(restoring).resolves.toBe(false);
+    browserAnswer.resolve([account]);
+    await expect(connecting).resolves.toEqual(connection);
+    await expect(connector.getProvider()).resolves.toBe(browser);
+    expect(connector.type).toBe("injected");
+  });
+
+  it("does not select a relay that authorizes after the restore deadline", async () => {
+    vi.useFakeTimers();
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[0];
+    await connector.getProvider();
+    const relay = relays.get("io.rabby")!;
+    const answer = Promise.withResolvers<boolean>();
+    relay.isAuthorized.mockReturnValueOnce(answer.promise);
+    const expired = expect(connector.isAuthorized()).rejects.toThrow("did not answer isAuthorized");
+    await vi.advanceTimersByTimeAsync(CONNECTOR_RESTORE_DEADLINE_MS);
+    await expired;
+    expect(relay.isAuthorized).toHaveBeenCalledOnce();
+
+    answer.resolve(true);
+    await vi.advanceTimersByTimeAsync(0);
+    const browser = announceRabby(runtime);
+    await expect(connector.getProvider()).resolves.toBe(browser);
+    expect(connector.type).toBe("injected");
+  });
+
+  it("keeps an authorized relay available for reconnect when the browser has no accounts", async () => {
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[0];
+    await connector.getProvider();
+    const relay = relays.get("io.rabby")!;
+    relay.isAuthorized.mockResolvedValueOnce(true);
+    const browser = announceRabby(runtime, Promise.resolve([]));
+
+    await expect(connector.isAuthorized()).resolves.toBe(true);
+    await expect(connector.getProvider()).resolves.toBe(browser);
+    const reconnecting = connector.connect({ isReconnecting: true });
+    await vi.waitFor(() => expect(relay.connect).toHaveBeenCalledOnce());
+    relay.approve(connection);
+    await expect(reconnecting).resolves.toEqual(connection);
+    expect(connector.type).toBe("walletConnect");
+    await expect(connector.getProvider()).resolves.toEqual({ prefix: "io.rabby" });
+  });
+
+  it("lets browser sign-in take over an expired relay reconnect", async () => {
+    vi.useFakeTimers();
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[0];
+    await connector.getProvider();
+    const relay = relays.get("io.rabby")!;
+    relay.isAuthorized.mockResolvedValueOnce(true);
+    await expect(connector.isAuthorized()).resolves.toBe(true);
+    const expired = expect(connector.connect({ isReconnecting: true })).rejects.toThrow(
+      "did not answer reconnect"
+    );
+    await vi.advanceTimersByTimeAsync(CONNECTOR_RESTORE_DEADLINE_MS);
+    await expired;
+    expect(relay.connect).toHaveBeenCalledOnce();
+
+    const browser = announceRabby(runtime);
+    await expect(connector.connect({})).resolves.toEqual(connection);
+    relay.approve(connection);
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(connector.getProvider()).resolves.toBe(browser);
+    expect(connector.type).toBe("injected");
+  });
+
+  it("disconnects the relay selected by an in-flight reconnect", async () => {
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[0];
+    await connector.getProvider();
+    const relay = relays.get("io.rabby")!;
+    relay.isAuthorized.mockResolvedValueOnce(true);
+    await expect(connector.isAuthorized()).resolves.toBe(true);
+    const superseded = expect(connector.connect({ isReconnecting: true })).rejects.toThrow(
+      "Wallet connection superseded"
+    );
+    await vi.waitFor(() => expect(relay.connect).toHaveBeenCalledOnce());
+
+    const browser = announceRabby(runtime);
+    await connector.disconnect();
+    expect(relay.disconnect).toHaveBeenCalledOnce();
+    await expect(connector.connect({})).resolves.toEqual(connection);
+    relay.approve(connection);
+    await superseded;
+    await expect(connector.getProvider()).resolves.toBe(browser);
   });
 
   it("settles cancellation while SDK approval is still pending", async () => {
@@ -141,13 +271,17 @@ describe("Openfort WalletConnect pairing", () => {
     expect(report).toHaveBeenLastCalledWith({ type: "failed", reason: "cancelled" });
   });
 
-  it("isolates a late approval and only disconnects the abandoned relay", async () => {
+  it.each([
+    "cancel",
+    "disconnect",
+  ] as const)("isolates late approval after %s and only disconnects the abandoned relay", async (stop) => {
     const runtime = createRuntime();
     const connector = runtime.config.connectors[0];
     const failure = expect(connector.connect({})).rejects.toThrow("Wallet pairing cancelled");
     await vi.waitFor(() => expect(relays.get("io.rabby")?.connect).toHaveBeenCalled());
     const oldRelay = relays.get("io.rabby")!;
-    runtime.cancelPairing();
+    if (stop === "cancel") runtime.cancelPairing();
+    else await connector.disconnect();
     await failure;
 
     const retry = connector.connect({});

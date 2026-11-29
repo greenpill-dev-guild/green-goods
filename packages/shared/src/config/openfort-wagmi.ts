@@ -4,12 +4,11 @@ import { createConfig, createStorage } from "wagmi";
 import { hardhat } from "viem/chains";
 import { walletConnect } from "wagmi/connectors";
 import type { WalletConnectEvent } from "../modules/app/authWalletConnectAnalytics";
-import { logger } from "../modules/app/logger";
-import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
+import { withinConnectorRestoreDeadline } from "../modules/auth/connector-restore-deadline";
 import { type AppKitMetadata, createAppKitTransports } from "./appkit";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
 import { DEFAULT_CHAIN_ID } from "./default-chain";
-import { createRelayStorage } from "./openfort-relay-storage";
+import { createOpenfortRelay } from "./openfort-relay";
 
 const wallets = [
   {
@@ -88,53 +87,37 @@ function createNamedConnector(
         };
       },
     })(config);
-    const prefixKey = `${wallet.id}.openfortRelayPrefix`;
-    function makeRelay(prefix: string) {
-      let abandoned = false;
-      const emitter = Object.create(config.emitter) as typeof config.emitter;
-      emitter.emit = (...args) => {
-        if (!abandoned) config.emitter.emit(...args);
-      };
-      const connector = {
-        ...walletConnect({
-          projectId,
-          metadata,
-          showQrModal: false,
-          customStoragePrefix: prefix,
-          storage: createRelayStorage(prefix),
-        })({ ...config, emitter }),
-        id: prefix,
-        // The spread reads Wagmi's getter before the relay ID is applied.
-        requestedChainsStorageKey: `${prefix}.requestedChains`,
-      };
-      return { connector, prefix, abandon: () => (abandoned = true) };
-    }
-    let relayPromise: Promise<ReturnType<typeof makeRelay>> | undefined;
-    const getRelay = () => {
-      relayPromise ??= Promise.resolve(config.storage?.getItem(prefixKey)).then((stored) =>
-        makeRelay(
-          typeof stored === "string" && stored.startsWith(`${wallet.id}.`) ? stored : wallet.id
-        )
-      );
-      return relayPromise;
-    };
-    let active: "browser" | "relay" | undefined;
-    let manualConnection = false;
+    type Transport = "browser" | "relay";
+    let active: Transport | undefined;
+    let restoreTransport: Transport | undefined;
+    let operation: { kind: "authorize" | "restore" | "user" } | undefined;
 
-    const select = async () =>
-      active === "browser"
+    const select = async (preferred = active) =>
+      preferred === "browser"
         ? browser
-        : active === "relay"
-          ? (await getRelay()).connector
+        : preferred === "relay"
+          ? relay.getConnector()
           : (await browser.getProvider()) || !projectId
             ? browser
-            : (await getRelay()).connector;
+            : relay.getConnector();
 
     const reportFailure = (error: unknown) =>
       report({
         type: "failed",
         reason: error instanceof UserRejectedRequestError ? "rejected" : "connect_error",
       });
+
+    const relay = createOpenfortRelay(config, {
+      walletId: wallet.id,
+      analyticsName: wallet.analyticsName,
+      projectId,
+      metadata,
+      getPlatform: () => (isMobileWalletBrowser() ? "mobile" : "qrcode"),
+      showPairing: (uri) => showPairing({ wallet, uri }),
+      trackPairing,
+      report,
+      reportFailure,
+    });
 
     return {
       ...browser,
@@ -153,97 +136,109 @@ function createNamedConnector(
         return (await select()).getProvider();
       },
       async isAuthorized() {
-        if ((await browser.getProvider()) && (await browser.isAuthorized())) {
-          active = "browser";
+        if (operation && operation.kind !== "authorize") return false;
+        const attempt = { kind: "authorize" } as const;
+        operation = attempt;
+        restoreTransport = undefined;
+        const authorize = async (): Promise<Transport | undefined> => {
+          if (
+            (await browser.getProvider()) &&
+            operation === attempt &&
+            (await browser.isAuthorized())
+          ) {
+            return "browser";
+          }
+          if (!projectId || operation !== attempt) return;
+          const connector = await relay.getConnector();
+          if (operation === attempt && (await connector.isAuthorized())) return "relay";
+        };
+        try {
+          const transport = await withinConnectorRestoreDeadline(
+            authorize(),
+            wallet.id,
+            "isAuthorized"
+          );
+          if (operation !== attempt || !transport) return false;
+          // The authorization result chooses how to restore. A completed connect owns the transport.
+          restoreTransport = transport;
           return true;
+        } finally {
+          if (operation === attempt) operation = undefined;
         }
-        if (projectId && (await (await getRelay()).connector.isAuthorized())) {
-          active = "relay";
-          return true;
-        }
-        return false;
       },
       async connect(params) {
-        const connector = await select();
-        const next = connector === browser ? "browser" : "relay";
-        if (next === "browser" || params?.isReconnecting) {
-          const manual = !params?.isReconnecting;
-          if (manual)
-            report({ type: "selected", wallet: wallet.analyticsName, platform: "browser" });
-          try {
-            const result = await connector.connect(params);
-            active = next;
-            return result;
-          } catch (error) {
-            if (manual) reportFailure(error);
-            throw error;
-          }
+        const restoring = params?.isReconnecting;
+        if (operation && (operation.kind === "user" || restoring)) {
+          throw new Error("A wallet connection is already in progress");
         }
+        const preferred = restoring ? (restoreTransport ?? active) : active;
+        if (!restoring) restoreTransport = undefined;
+        const attempt = { kind: restoring ? "restore" : "user" } as const;
+        operation = attempt;
+        const checkCurrent = () => {
+          if (operation !== attempt) {
+            throw new UserRejectedRequestError(new Error("Wallet connection superseded"));
+          }
+        };
 
-        if (manualConnection) throw new Error("A wallet pairing is already in progress");
-        manualConnection = true;
-        const relay = await getRelay();
-        const platform = isMobileWalletBrowser() ? "mobile" : "qrcode";
-        let hidePairing: (() => void) | undefined;
-        let cancelled = false;
-        const rejected = () => new UserRejectedRequestError(new Error("Wallet pairing cancelled"));
-        let rejectCancelled!: (error: Error) => void;
-        const cancellation = new Promise<never>((_, reject) => {
-          rejectCancelled = reject;
-        });
-        const cancel = () => {
-          if (cancelled) return;
-          cancelled = true;
-          relay.abandon();
-          // The SDK can still approve the old proposal. Isolate its provider and persistence
-          // so a late approval or its cleanup cannot change the session from another attempt.
-          relayPromise = Promise.resolve(makeRelay(`${wallet.id}.${crypto.randomUUID()}`));
-          report({ type: "failed", reason: "cancelled" });
-          rejectCancelled(rejected());
-        };
-        const stopTracking = trackPairing(cancel);
-        report({ type: "selected", wallet: wallet.analyticsName, platform });
-        const showUri = ({ type, data }: { type: string; data?: unknown }) => {
-          if (
-            cancelled ||
-            type !== "display_uri" ||
-            typeof data !== "string" ||
-            !data.startsWith("wc:")
-          )
-            return;
-          hidePairing?.();
-          hidePairing = showPairing({ wallet, uri: data });
-        };
-        config.emitter.on("message", showUri);
-        try {
-          const pending = relay.connector.connect(params).then(async (connection) => {
-            if (cancelled) {
-              await relay.connector.disconnect().catch(() => {
-                logger.warn("[Openfort] A cancelled WalletConnect session could not disconnect");
-              });
-              throw rejected();
+        const connect = async () => {
+          const connector = await select(preferred);
+          checkCurrent();
+          const transport = connector === browser ? "browser" : "relay";
+          if (transport === "browser" || restoring) {
+            if (!restoring) {
+              report({ type: "selected", wallet: wallet.analyticsName, platform: "browser" });
             }
-            return connection;
-          });
-          const connection = await Promise.race([pending, cancellation]);
-          active = "relay";
-          void Promise.resolve(config.storage?.setItem(prefixKey, relay.prefix)).catch(() => {
-            logger.warn("[Openfort] The WalletConnect session could not be remembered");
-          });
-          return connection;
-        } catch (error) {
-          if (!cancelled) reportFailure(error);
-          throw error;
+            try {
+              return {
+                transport,
+                result: await connector.connect(params),
+                remember: undefined,
+              } as const;
+            } catch (error) {
+              if (!restoring) reportFailure(error);
+              throw error;
+            }
+          }
+
+          const pairing = await relay.pair((connector) => connector.connect(params), checkCurrent);
+          return { transport, ...pairing } as const;
+        };
+
+        try {
+          const { transport, result, remember } = restoring
+            ? await withinConnectorRestoreDeadline(connect(), wallet.id, "reconnect")
+            : await connect();
+          checkCurrent();
+          active = transport;
+          remember?.();
+          return result;
         } finally {
-          manualConnection = false;
-          stopTracking();
-          config.emitter.off("message", showUri);
-          hidePairing?.();
+          if (operation === attempt) {
+            restoreTransport = undefined;
+            operation = undefined;
+          }
         }
       },
       async disconnect() {
-        await (await select()).disconnect();
-        active = undefined;
+        const attempt = { kind: "user" } as const;
+        const preferred = active ?? restoreTransport;
+        const cancel = relay.pendingCancel;
+        operation = attempt;
+        restoreTransport = undefined;
+        try {
+          if (cancel && !preferred) {
+            cancel();
+            return;
+          }
+          const connector = await select(preferred);
+          if (operation !== attempt) return;
+          cancel?.();
+          await connector.disconnect();
+          if (operation === attempt) active = undefined;
+        } finally {
+          if (operation === attempt) operation = undefined;
+        }
       },
       async getAccounts() {
         return (await select()).getAccounts();
@@ -309,7 +304,6 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitM
       )
     ),
   });
-  boundConnectorRestores(config);
   return {
     config,
     announceProvider(event: Event) {
