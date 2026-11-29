@@ -404,6 +404,11 @@ export function createGardenOperation(
               abi: targetAbi,
               functionName: targetFunctionName,
               gasHeadroomPercent: GARDEN_ROLE_GAS_HEADROOM_PERCENT,
+              // Estimation can succeed when HatsModule catches the 800k steward callback
+              // running out of gas. Reserve its full limit and call-frame overhead.
+              ...(["owner", "steward"].includes(config.memberType)
+                ? { gasBuffer: 1_000_000n }
+                : {}),
               args: targetArgs,
               chainId,
             },

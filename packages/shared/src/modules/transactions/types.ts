@@ -51,6 +51,8 @@ export interface ContractCall {
    * A sender that sets the limit applies it; a wallet's own batch request (EIP-5792) cannot.
    */
   gasHeadroomPercent?: number;
+  /** Minimum extra execution gas for this call's best-effort callbacks. */
+  gasBuffer?: bigint;
 }
 
 export type BroadcastReference =
