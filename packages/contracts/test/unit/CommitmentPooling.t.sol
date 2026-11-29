@@ -233,6 +233,31 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         assertEq(stored.totalVerifiedCredits, 1);
     }
 
+    function testCommitmentPooling_revertsWhenEvidenceCidIsAlreadyAttached() public {
+        uint256 commitmentId = _createOffer(keccak256("evidence-twice"));
+        _acceptOffer(commitmentId);
+        address contributor = address(0xC01);
+        _setMember(contributor);
+        vm.prank(CREATOR);
+        module.addContributor(commitmentId, contributor);
+        address[] memory credited = new address[](1);
+        credited[0] = contributor;
+        vm.prank(CREATOR);
+        module.attachEvidence(commitmentId, "bafy-evidence-once", credited);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ICommitmentPoolingModule.EvidenceAlreadyAttached.selector,
+                commitmentId,
+                keccak256(bytes("bafy-evidence-once"))
+            )
+        );
+        vm.prank(CREATOR);
+        module.attachEvidence(commitmentId, "bafy-evidence-once", credited);
+
+        assertEq(module.getCommitment(commitmentId).evidenceCount, 1);
+    }
+
     function testAssessmentIsWriteOnceAcceptedAndUnfrozen() public {
         uint256 commitmentId = _createOffer(keccak256("assessment"));
         _acceptOffer(commitmentId);
@@ -663,7 +688,7 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
 
         // The terminal machinery is the recovery: dispute from ReadyForConfirmation has no
         // time gate, so the provider is not stranded by a garden that went dark.
-        vm.prank(poolSteward);
+        vm.prank(CREATOR);
         module.raiseDispute(commitmentId, "bafy-claiming-garden-dark");
         vm.prank(poolSteward);
         module.resolveDispute(
@@ -700,7 +725,7 @@ contract CommitmentPoolingProductionPathsTest is CommitmentPoolingFixture {
         module.confirmFulfillmentAsFallback(commitmentId, "only steward is a contributor");
 
         // Same recovery: the contributor-only garden is resolved through dispute, not confirmation.
-        vm.prank(poolSteward);
+        vm.prank(CREATOR);
         module.raiseDispute(commitmentId, "bafy-only-steward-is-contributor");
         vm.prank(poolSteward);
         module.resolveDispute(

@@ -1,0 +1,232 @@
+// The checks a production QA case passes before any upload, queue admission or signature. An
+// approved write case carries Afo's approval as a private file (never in Git): the case, its chain,
+// garden, signer role and address, its limits and how many broadcasts it may make. A run claims a
+// broadcast before it signs, so a repeated or duplicated job is refused until the earlier attempt
+// is reconciled. Claims are kept per write target (case, chain, garden, signer), so a renewed or
+// replaced approval still sees an earlier attempt that was never reconciled.
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
+import { join } from "node:path";
+
+export type GuardCode =
+  | "not-approved"
+  | "expired"
+  | "wrong-target"
+  | "wrong-chain"
+  | "wrong-garden"
+  | "wrong-signer"
+  | "over-limit"
+  | "no-fee-estimate"
+  | "duplicate";
+
+export class GuardRefusal extends Error {
+  constructor(
+    readonly code: GuardCode,
+    message: string
+  ) {
+    super(`${code}: ${message}`);
+    this.name = "GuardRefusal";
+  }
+}
+
+/** One case of Afo's approval, as the private approval file records it. */
+export interface ApprovedCase {
+  caseId: string;
+  machine: string;
+  origin: string;
+  chainId: number;
+  gardenAddress: string;
+  signerRole: "gardener" | "steward";
+  signerAddress: string;
+  maxBroadcasts: number;
+  /** The largest network fee the signer may accept for one broadcast, in wei. */
+  maxFeeWei: string;
+}
+
+export interface Approval {
+  id: string;
+  approvedBy: string;
+  approvedAt: string;
+  expiresAt: string;
+  cases: ApprovedCase[];
+  /**
+   * Afo's consent for the QA accounts to accept the App's upload Terms of Use ("Before You Share")
+   * when a fresh QA browser asks before an upload. Without it a write case that meets the terms
+   * stops as Blocked.
+   */
+  acceptUploadTerms?: boolean;
+}
+
+/** What the run observed in the browser and the wallet just before the first write. */
+export interface Observed {
+  caseId: string;
+  machine: string;
+  origin: string;
+  chainId: number;
+  gardenAddress: string;
+  signerAddress: string;
+  /**
+   * The wallet's fee estimate for the broadcast about to be signed, in wei ("0" when sponsored).
+   * Without one the approved maximum cannot be checked, so the preflight refuses.
+   */
+  feeWei?: string;
+}
+
+/** How a claimed attempt ended: a broadcast with its hash, or nothing sent. */
+export type Reconciliation = { hash: string } | { nothingSent: true };
+
+interface ClaimRecord {
+  jobId: string;
+  approvalId?: string;
+  claimedAt?: string;
+  reconciled?: unknown;
+}
+
+function reconciliationOf(value: unknown): Reconciliation | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.hash === "string" && /^0x[0-9a-fA-F]{64}$/.test(record.hash)) {
+    return { hash: record.hash };
+  }
+  if (record.nothingSent === true) return { nothingSent: true };
+  return null;
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Returns the approved case the observation matches, or throws the first refusal. */
+export function preflight(approval: Approval, observed: Observed, now = new Date()): ApprovedCase {
+  const approved = approval.cases.find((c) => c.caseId === observed.caseId);
+  if (!approved) {
+    throw new GuardRefusal("not-approved", `${observed.caseId} is not in approval ${approval.id}`);
+  }
+  if (!(Date.parse(approval.expiresAt) > now.getTime())) {
+    throw new GuardRefusal("expired", `approval ${approval.id} expired at ${approval.expiresAt}`);
+  }
+  if (approved.machine !== observed.machine || approved.origin !== observed.origin) {
+    throw new GuardRefusal(
+      "wrong-target",
+      `approved for ${approved.origin} on ${approved.machine}, observed ${observed.origin} on ${observed.machine}`
+    );
+  }
+  if (approved.chainId !== observed.chainId) {
+    throw new GuardRefusal(
+      "wrong-chain",
+      `approved chain ${approved.chainId}, the app or wallet is on ${observed.chainId}`
+    );
+  }
+  if (!same(approved.gardenAddress, observed.gardenAddress)) {
+    throw new GuardRefusal("wrong-garden", "the selected garden is not the approved garden");
+  }
+  if (!same(approved.signerAddress, observed.signerAddress)) {
+    throw new GuardRefusal("wrong-signer", `the wallet is not the approved ${approved.signerRole}`);
+  }
+  if (observed.feeWei === undefined || !/^\d+$/.test(observed.feeWei)) {
+    throw new GuardRefusal(
+      "no-fee-estimate",
+      "the wallet gave no fee estimate for this broadcast, so the approved maximum fee cannot be checked"
+    );
+  }
+  if (BigInt(observed.feeWei) > BigInt(approved.maxFeeWei)) {
+    throw new GuardRefusal(
+      "over-limit",
+      `fee ${observed.feeWei} wei is above the approved ${approved.maxFeeWei} wei`
+    );
+  }
+  return approved;
+}
+
+/**
+ * Claims the next broadcast for a case before signing. Each claim is a create-only file in the
+ * write target's folder (case, chain, garden, signer), so two jobs racing for the same broadcast
+ * cannot both win, and a replaced approval still sees the earlier claims. Before claiming:
+ * - any claim that is not reconciled (with a broadcast hash or as nothing sent) refuses the job,
+ *   whichever approval made it;
+ * - only claims reconciled with a hash, under this approval, use up its maxBroadcasts. A claim
+ *   reconciled as nothing sent leaves the allowance as it was, so the attempt can be retried.
+ */
+export function claimBroadcast(
+  ledgerDir: string,
+  approval: Approval,
+  approved: ApprovedCase,
+  jobId: string
+): string {
+  const target = [approved.chainId, approved.gardenAddress, approved.signerAddress]
+    .map((part) => String(part).toLowerCase())
+    .join("-");
+  const dir = join(ledgerDir, approved.caseId, target);
+  mkdirSync(dir, { recursive: true });
+  const claimNumber = (name: string) => Number(name.match(/^claim-(\d+)\.json$/)?.[1] ?? 0);
+  const claims = readdirSync(dir)
+    .filter((name) => claimNumber(name) > 0)
+    .sort((a, b) => claimNumber(a) - claimNumber(b));
+  let used = 0;
+  for (const name of claims) {
+    const prior = JSON.parse(readFileSync(join(dir, name), "utf8")) as ClaimRecord;
+    const outcome = reconciliationOf(prior.reconciled);
+    if (!outcome) {
+      throw new GuardRefusal(
+        "duplicate",
+        `${name} of ${approved.caseId} was claimed by job ${prior.jobId} and is not reconciled`
+      );
+    }
+    if ("hash" in outcome && prior.approvalId === approval.id) used++;
+  }
+  if (used >= approved.maxBroadcasts) {
+    throw new GuardRefusal(
+      "over-limit",
+      `${approved.caseId} already sent its ${approved.maxBroadcasts} approved broadcast(s) under approval ${approval.id}`
+    );
+  }
+  const next = claims.length ? claimNumber(claims[claims.length - 1]) + 1 : 1;
+  const claim = join(dir, `claim-${next}.json`);
+  let fd: number;
+  try {
+    fd = openSync(claim, "wx");
+  } catch (error) {
+    // Only a file that already exists means another job claimed it; any other failure is a
+    // storage problem the caller must see.
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new GuardRefusal(
+        "duplicate",
+        `another job claimed attempt ${next} of ${approved.caseId}`
+      );
+    }
+    throw error;
+  }
+  const record: ClaimRecord = {
+    jobId,
+    approvalId: approval.id,
+    claimedAt: new Date().toISOString(),
+  };
+  writeSync(fd, `${JSON.stringify(record)}\n`);
+  closeSync(fd);
+  return claim;
+}
+
+/**
+ * Records, once, how a claimed attempt ended: the broadcast's hash, or that nothing was sent. A run
+ * that cannot tell whether its broadcast left leaves the claim unreconciled, so later jobs stay
+ * refused until a person checks the chain and reconciles it.
+ */
+export function reconcileBroadcast(claim: string, outcome: Reconciliation): void {
+  if (!reconciliationOf(outcome)) {
+    throw new Error("A reconciliation is a 32-byte transaction hash or nothing sent");
+  }
+  const record = JSON.parse(readFileSync(claim, "utf8")) as ClaimRecord;
+  if (record.reconciled !== undefined) throw new Error(`${claim} is already reconciled`);
+  const next = `${claim}.next`;
+  writeFileSync(
+    next,
+    `${JSON.stringify({ ...record, reconciled: outcome, reconciledAt: new Date().toISOString() })}\n`
+  );
+  renameSync(next, claim);
+}
