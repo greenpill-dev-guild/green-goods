@@ -94,6 +94,7 @@ contract ArbitrumPasskeyRecoveryForkTest is Test {
     // The 0.3.3 account recipe pinned in packages/shared/src/modules/auth/account-profile.ts.
     address internal constant PASSKEY_VALIDATOR = 0x7ab16Ff354AcB328452F1D445b3Ddee9a91e9e69;
     address internal constant KERNEL_FACTORY = 0x2577507b78c2008Ff367261CB6285d44ba5eF2E9;
+    address internal constant KERNEL_IMPLEMENTATION = 0xd6CEDDe84be40893d153Be9d467CD6aD37875b28;
     address internal constant META_FACTORY = 0xd703aaE79538628d27099B8c4f621bE4CCd142d5;
     IEntryPoint07 internal constant ENTRY_POINT = IEntryPoint07(0x0000000071727De22E5E9d8BAf0edAc6f37da032);
     // The signer and policy contracts a Kernel permission is built from. Reporting grants use
@@ -125,18 +126,20 @@ contract ArbitrumPasskeyRecoveryForkTest is Test {
         forked = _tryFork();
         if (!forked) return;
         guardian = vm.addr(guardianKey);
-        executor = new PasskeyRecoveryExecutor(PASSKEY_VALIDATOR);
+        executor = new PasskeyRecoveryExecutor(PASSKEY_VALIDATOR, KERNEL_IMPLEMENTATION);
         target = new CallTarget();
         account = _deployAccount(ORIGINAL_PASSKEY, ORIGINAL_CREDENTIAL);
         vm.deal(address(this), 10 ether);
         ENTRY_POINT.depositTo{ value: 1 ether }(address(account));
 
-        // Enrollment: the member's working passkey installs the executor with their wallet as guardian.
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes32 digest = executor.enrollmentDigest(address(account), guardian, DELAY, 1, deadline);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(guardianKey, digest);
+        bytes memory data = abi.encode(guardian, DELAY, deadline, abi.encodePacked(r, s, v));
         _sendAsOwner(
             ORIGINAL_PASSKEY,
             abi.encodeCall(
-                IKernel033.installModule,
-                (2, address(executor), abi.encodePacked(address(0), abi.encode(abi.encode(guardian, DELAY), bytes(""))))
+                IKernel033.installModule, (2, address(executor), abi.encodePacked(address(0), abi.encode(data, bytes(""))))
             )
         );
     }
@@ -167,7 +170,7 @@ contract ArbitrumPasskeyRecoveryForkTest is Test {
         IKernel033 other = _deployAccount(REPLACEMENT_PASSKEY, REPLACEMENT_CREDENTIAL);
         vm.prank(address(other));
         vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
-        executor.setGuardian(makeAddr("some wallet"), DELAY);
+        executor.setGuardian(makeAddr("some wallet"), DELAY, 0, "");
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

@@ -15,7 +15,7 @@
 | # | Decision | Rationale |
 |---|---|---|
 | 1 | Start with deployed, pinned Kernel 0.3.3 WebAuthn accounts on Arbitrum One. | The fork proved this deployment shape. Eligibility and grant compatibility are version-specific. |
-| 2 | Use one owner-enrolled EOA with single-use recovery authority. Keep rotation atomic and narrowly scoped. | The recovery wallet must work after total loss. Atomic replacement avoids leaving the original account without a signer. |
+| 2 | Enroll one guardian wallet with its signed consent. Each signed approval starts one request, and the guardian stays enrolled until replaced or removed. | The recovery wallet must work after total loss, including after a prior recovery. Atomic replacement avoids leaving the original account without a signer. |
 | 3 | Resolve the account by a chain-verified recovery binding in the existing passkey directory. | The replacement passkey derives a different factory address. A clean browser needs a durable way to find the original. |
 | 4 | Discover and remove verified reporting grants by permission ID on 0.3.3. | The fork's nonce sweep broke owner ERC-1271. Targeted removal retired the tested grants and preserved signing. |
 | 5 | Treat grant review as an explicit post-recovery step. | Rotation leaves the grants active. The recovered owner chooses which reporting permissions to retire and can finish later. |

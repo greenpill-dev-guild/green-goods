@@ -1,8 +1,16 @@
 /** @vitest-environment node */
 
 import "fake-indexeddb/auto";
+import serviceOffersABI from "@green-goods/contracts/abis/ICommitmentServiceOffers.json";
 import type { Config } from "@wagmi/core";
-import { encodeAbiParameters, encodeEventTopics } from "viem";
+import {
+  type Abi,
+  ContractFunctionRevertedError,
+  encodeAbiParameters,
+  encodeErrorResult,
+  encodeEventTopics,
+  ExecutionRevertedError,
+} from "viem";
 import { describe, expect, it, vi } from "vitest";
 import type { EASConfig } from "../../config/blockchain";
 import {
@@ -13,6 +21,7 @@ import {
   hashWorkLinkPayload,
 } from "../../modules/commitment-pooling/jobs";
 import { executeApprovalJob } from "../../modules/job-queue/approval-executor";
+import { ApprovalAlreadyDecidedError } from "../../modules/work/submit-approval-command";
 import {
   type CommitmentChainReads,
   createCommitmentChainReads,
@@ -27,7 +36,11 @@ import {
   createJobQueueDependencies,
 } from "../test-utils/job-queue-fakes";
 import { isDiscardableJob } from "../../modules/job-queue/job-recovery";
-import { hasRecordedSend, sendCheckpointOf } from "../../modules/job-queue/queue-policy";
+import {
+  ActRefusedByChain,
+  hasRecordedSend,
+  sendCheckpointOf,
+} from "../../modules/job-queue/queue-policy";
 import { intentHead } from "../../modules/job-queue/send-chain-reads";
 import { executeWorkJob } from "../../modules/job-queue/work-executor";
 import { WorkSendCancelledError } from "../../modules/work/send-outcome";
@@ -58,6 +71,11 @@ vi.mock("../../modules/data/greengoods", async (importOriginal) => ({
 
 import { MOCK_TX_HASH } from "../test-utils/mock-factories";
 import { uploadConsent } from "../test-utils/upload-policy";
+
+// A kept decision is rechecked on chain before it sends; these tests send undecided works.
+vi.mock("../../modules/work/review-chain", () => ({
+  createReviewChain: () => ({ isDecided: async () => false }),
+}));
 
 const USER = "0x1111111111111111111111111111111111111111" as Address;
 const GARDEN = "0x2222222222222222222222222222222222222222" as Address;
@@ -352,6 +370,36 @@ describe("work and approval job executors", () => {
         easConfig: EAS_CONFIG,
       })
     ).rejects.toThrow("IPFS upload service is not configured");
+  });
+
+  it("never sends a kept decision on a work the chain has decided since", async () => {
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const approval = job<ApprovalJobPayload>("approval", {
+      actionUID: 7,
+      workUID: HASH,
+      gardenAddress: GARDEN,
+      gardenerAddress: USER,
+      approved: true,
+      confidence: 2,
+      verificationMethod: 1,
+    });
+
+    await expect(
+      executeApprovalJob(approval, 11155111, sender, {
+        encodeApproval: vi.fn().mockReturnValue(HASH),
+        easConfig: EAS_CONFIG,
+        isDecided: vi.fn().mockResolvedValue(true),
+      })
+    ).rejects.toBeInstanceOf(ApprovalAlreadyDecidedError);
+    // A read that cannot tell leaves the job to try again, and sends nothing either.
+    await expect(
+      executeApprovalJob(approval, 11155111, sender, {
+        encodeApproval: vi.fn().mockReturnValue(HASH),
+        easConfig: EAS_CONFIG,
+        isDecided: vi.fn().mockRejectedValue(new Error("rpc down")),
+      })
+    ).rejects.toThrow("rpc down");
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps the production approval encoder and EAS config as defaults", async () => {
@@ -1519,6 +1567,87 @@ describe("commitment acts record their sends", () => {
     );
     expect(sender.sendContractCall).not.toHaveBeenCalled();
     expect(hasRecordedSend(claim)).toBe(false);
+  });
+
+  it("stops a claim whose signer is the promise's creator", async () => {
+    const claim = takeUp("claim-reverted");
+    const reverted = new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({ abi: CommitmentPoolingModuleABI, errorName: "SelfCounterparty" }),
+      functionName: "claimCommitment",
+    });
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    const refusal = await executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+      demoActive: () => false,
+      reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+      store: store(),
+    }).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ActRefusedByChain);
+    expect((refusal as Error).message).toBe(reverted.message);
+    expect((refusal as Error).cause).toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("stops an ordinary take-up when the service offer requires booking", async () => {
+    const claim = takeUp("service-offer-claim");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const data = encodeErrorResult({
+      abi: serviceOffersABI as Abi,
+      errorName: "ServiceClaimPathRequired",
+      args: [1n],
+    });
+    const simulateContract = vi.fn(async (_config: Config, request: { abi: Abi }) => {
+      throw new ContractFunctionRevertedError({
+        abi: request.abi,
+        data,
+        functionName: "claimCommitment",
+      });
+    });
+    const { simulateSend } = createCommitmentChainReads({
+      chainId: 42161,
+      moduleAddress: MODULE,
+      config: {} as Config,
+      simulateContract: simulateContract as never,
+    });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend },
+        store: store(),
+      })
+    ).rejects.toMatchObject({
+      name: "ActRefusedByChain",
+      cause: { data: { errorName: "ServiceClaimPathRequired" } },
+    });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    new ExecutionRevertedError(),
+    new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({
+        abi: CommitmentPoolingModuleABI,
+        errorName: "CommitmentNotInState",
+        args: [1n, 0],
+      }),
+      functionName: "claimCommitment",
+    }),
+  ])("keeps an opaque or state-dependent refusal retryable", async (reverted) => {
+    const claim = takeUp("claim-retryable");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+        store: store(),
+      })
+    ).rejects.toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 });
 

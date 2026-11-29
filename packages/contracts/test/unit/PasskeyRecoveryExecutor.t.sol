@@ -42,6 +42,7 @@ contract MockPasskeyValidator {
 /// batches that only an installed executor may run from the account.
 contract MockKernel {
     error InvalidExecutor();
+    bytes32 private constant IMPLEMENTATION_SLOT = bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1);
 
     struct Execution {
         address target;
@@ -54,6 +55,14 @@ contract MockKernel {
 
     constructor(address validator) {
         rootValidator = bytes21(abi.encodePacked(bytes1(0x01), validator));
+        setImplementation(validator);
+    }
+
+    function setImplementation(address implementation) public {
+        bytes32 slot = IMPLEMENTATION_SLOT;
+        assembly ("memory-safe") {
+            sstore(slot, implementation)
+        }
     }
 
     function setRootValidator(bytes21 root) external {
@@ -85,6 +94,13 @@ contract MockKernel {
 
     function executeFromExecutor(bytes32 mode, bytes calldata executionCalldata) external payable returns (bytes[] memory) {
         if (!executors[msg.sender]) revert InvalidExecutor();
+        if (mode == bytes32(bytes1(0xff))) {
+            (bool ok, bytes memory value) = address(bytes20(executionCalldata[:20])).delegatecall(executionCalldata[20:]);
+            require(ok, "implementation probe failed");
+            bytes[] memory returnData = new bytes[](1);
+            returnData[0] = value;
+            return returnData;
+        }
         require(mode == bytes32(bytes1(0x01)), "batch only");
         Execution[] memory batch = abi.decode(executionCalldata, (Execution[]));
         bytes[] memory results = new bytes[](batch.length);
@@ -109,21 +125,27 @@ contract ContractGuardian {
         signer = signer_;
     }
 
-    function isValidSignature(bytes32 hash, bytes calldata signature) external view returns (bytes4) {
+    function isValidSignature(bytes32 hash, bytes calldata signature) public view virtual returns (bytes4) {
         (bytes32 r, bytes32 s) = abi.decode(signature[0:64], (bytes32, bytes32));
         return ecrecover(hash, uint8(signature[64]), r, s) == signer ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
     }
 }
 
-/// @dev A contract guardian that does not say yes: it answers the wrong value, or reverts.
-contract FaultyGuardian {
+/// @dev A guardian that can later stop accepting signatures.
+contract FaultyGuardian is ContractGuardian {
     bool internal immutable reverts;
+    bool internal refuses;
 
-    constructor(bool reverts_) {
+    constructor(address signer_, bool reverts_) ContractGuardian(signer_) {
         reverts = reverts_;
     }
 
-    function isValidSignature(bytes32, bytes calldata) external view returns (bytes4) {
+    function stopApproving() external {
+        refuses = true;
+    }
+
+    function isValidSignature(bytes32 hash, bytes calldata signature) public view override returns (bytes4) {
+        if (!refuses) return super.isValidSignature(hash, signature);
         if (reverts) revert("refused");
         return bytes4(0x1626ba7f);
     }
@@ -159,12 +181,42 @@ contract PasskeyRecoveryExecutorTest is Test {
         vm.warp(1_800_000_000);
         guardian = vm.addr(guardianKey);
         validator = new MockPasskeyValidator();
-        executor = new PasskeyRecoveryExecutor(address(validator));
+        executor = new PasskeyRecoveryExecutor(address(validator), address(validator));
         account = new MockKernel(address(validator));
         // The account's first passkey.
         vm.prank(address(account));
         validator.onInstall(abi.encode(GX, GY, keccak256("first credential")));
-        account.install(address(executor), abi.encode(guardian, DELAY));
+        _install(account);
+    }
+
+    function _install(MockKernel kernel) internal {
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory consent = _consent(address(kernel), guardian, DELAY, deadline, guardianKey);
+        kernel.install(address(executor), abi.encode(guardian, DELAY, deadline, consent));
+    }
+
+    function _setGuardian(address next, uint48 delay, uint256 signerKey) internal {
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory consent = _consent(address(account), next, delay, deadline, signerKey);
+        vm.prank(address(account));
+        executor.setGuardian(next, delay, deadline, consent);
+    }
+
+    function _consent(
+        address kernel,
+        address wallet,
+        uint48 delay,
+        uint256 deadline,
+        uint256 signerKey
+    )
+        internal
+        view
+        returns (bytes memory)
+    {
+        uint32 generation = executor.enrollmentOf(kernel).generation + 1;
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(signerKey, executor.enrollmentDigest(kernel, wallet, delay, generation, deadline));
+        return abi.encodePacked(r, s, v);
     }
 
     function _replacement() internal pure returns (IPasskeyRecoveryExecutor.PasskeyKey memory) {
@@ -206,14 +258,15 @@ contract PasskeyRecoveryExecutorTest is Test {
 
     function testEnroll_refusesAnAccountOnAnotherRootValidator() public {
         MockKernel other = new MockKernel(makeAddr("another validator"));
+        bytes memory installData = abi.encode(guardian, DELAY, block.timestamp + 1 hours, bytes(""));
         vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
-        other.install(address(executor), abi.encode(guardian, DELAY));
+        other.install(address(executor), installData);
     }
 
     function testEnroll_refusesAnAddressWithNoCode() public {
         vm.prank(stranger);
         vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
-        executor.setGuardian(guardian, DELAY);
+        executor.setGuardian(guardian, DELAY, 0, "");
     }
 
     function testEnroll_refusesAnAccountThatHasNotInstalledTheExecutor() public {
@@ -221,13 +274,12 @@ contract PasskeyRecoveryExecutorTest is Test {
         MockKernel other = new MockKernel(address(validator));
         vm.prank(address(other));
         vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
-        executor.setGuardian(guardian, DELAY);
+        executor.setGuardian(guardian, DELAY, 0, "");
     }
 
     function testRequest_acceptsAContractGuardianThroughERC1271() public {
         ContractGuardian safe = new ContractGuardian(guardian);
-        vm.prank(address(account));
-        executor.setGuardian(address(safe), DELAY);
+        _setGuardian(address(safe), DELAY, guardianKey);
         IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
         uint256 deadline = block.timestamp + 1 hours;
         // Generation 2: the guardian was just replaced.
@@ -238,12 +290,50 @@ contract PasskeyRecoveryExecutorTest is Test {
     function testEnroll_refusesItselfTheZeroAddressAndAnOverlongDelay() public {
         vm.startPrank(address(account));
         vm.expectRevert(IPasskeyRecoveryExecutor.InvalidGuardian.selector);
-        executor.setGuardian(address(0), DELAY);
+        executor.setGuardian(address(0), DELAY, 0, "");
         vm.expectRevert(IPasskeyRecoveryExecutor.InvalidGuardian.selector);
-        executor.setGuardian(address(account), DELAY);
+        executor.setGuardian(address(account), DELAY, 0, "");
         vm.expectRevert(IPasskeyRecoveryExecutor.InvalidDelay.selector);
-        executor.setGuardian(guardian, 30 days + 1);
+        executor.setGuardian(guardian, 30 days + 1, 0, "");
         vm.stopPrank();
+    }
+
+    function testEnroll_revertsWhenConsentIsMissingAlteredOrReused() public {
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory consent = _consent(address(account), guardian, DELAY, deadline, guardianKey);
+        vm.startPrank(address(account));
+        vm.expectRevert(IPasskeyRecoveryExecutor.GuardianConsentRequired.selector);
+        executor.setGuardian(guardian, DELAY, deadline, "");
+        vm.expectRevert(IPasskeyRecoveryExecutor.GuardianConsentRequired.selector);
+        executor.setGuardian(guardian, DELAY + 1, deadline, consent);
+
+        executor.setGuardian(guardian, DELAY, deadline, consent);
+        vm.expectRevert(IPasskeyRecoveryExecutor.GuardianConsentRequired.selector);
+        executor.setGuardian(guardian, DELAY, deadline, consent);
+        vm.stopPrank();
+        assertEq(executor.enrollmentOf(address(account)).generation, 2);
+    }
+
+    function testEnroll_revertsWhenTheKernelImplementationIsDifferent() public {
+        account.setImplementation(address(executor));
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory consent = _consent(address(account), guardian, DELAY, deadline, guardianKey);
+        vm.prank(address(account));
+        vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
+        executor.setGuardian(guardian, DELAY, deadline, consent);
+    }
+
+    function testExecute_revertsWhenTheKernelImplementationChangedDuringTheDelay() public {
+        IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
+        vm.prank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+        account.setImplementation(address(executor));
+        vm.warp(block.timestamp + DELAY);
+
+        vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
+        executor.executeRecovery(address(account), key);
+        assertEq(_currentKeyX(), GX);
+        assertEq(executor.pendingRecoveryOf(address(account)).generation, 1);
     }
 
     // ───────────── Request and delay ─────────────
@@ -266,7 +356,7 @@ contract PasskeyRecoveryExecutorTest is Test {
         bytes memory approval = _approval(key, 1, deadline, guardianKey);
 
         // A different key under the same approval.
-        IPasskeyRecoveryExecutor.PasskeyKey memory otherKey = key;
+        IPasskeyRecoveryExecutor.PasskeyKey memory otherKey = _replacement();
         otherKey.authenticatorIdHash = keccak256("another credential");
         vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
         executor.requestRecovery(address(account), otherKey, deadline, approval);
@@ -279,7 +369,7 @@ contract PasskeyRecoveryExecutorTest is Test {
         MockKernel second = new MockKernel(address(validator));
         vm.prank(address(second));
         validator.onInstall(abi.encode(GX, GY, keccak256("second account")));
-        second.install(address(executor), abi.encode(guardian, DELAY));
+        _install(second);
         vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
         executor.requestRecovery(address(second), key, deadline, approval);
     }
@@ -354,8 +444,7 @@ contract PasskeyRecoveryExecutorTest is Test {
     }
 
     function testRequest_withNoDelayReplacesTheKeyAtOnce() public {
-        vm.prank(address(account));
-        executor.setGuardian(guardian, 0);
+        _setGuardian(guardian, 0, guardianKey);
         IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
         vm.prank(guardian);
         executor.requestRecovery(address(account), key, 0, "");
@@ -488,9 +577,9 @@ contract PasskeyRecoveryExecutorTest is Test {
         uint256 deadline = block.timestamp + 1 hours;
         bool[2] memory reverts = [false, true];
         for (uint256 i = 0; i < reverts.length; i++) {
-            FaultyGuardian faulty = new FaultyGuardian(reverts[i]);
-            vm.prank(address(account));
-            executor.setGuardian(address(faulty), DELAY);
+            FaultyGuardian faulty = new FaultyGuardian(guardian, reverts[i]);
+            _setGuardian(address(faulty), DELAY, guardianKey);
+            faulty.stopApproving();
             uint32 generation = executor.enrollmentOf(address(account)).generation;
             bytes memory approval = _approval(key, generation, deadline, guardianKey);
             vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
@@ -502,7 +591,7 @@ contract PasskeyRecoveryExecutorTest is Test {
         IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
         uint256 deadline = block.timestamp + 1 hours;
 
-        PasskeyRecoveryExecutor other = new PasskeyRecoveryExecutor(address(validator));
+        PasskeyRecoveryExecutor other = new PasskeyRecoveryExecutor(address(validator), address(validator));
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(guardianKey, other.recoveryDigest(address(account), key, 1, deadline));
         vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
         executor.requestRecovery(address(account), key, deadline, abi.encodePacked(r, s, v));
@@ -520,9 +609,9 @@ contract PasskeyRecoveryExecutorTest is Test {
         vm.prank(guardian);
         executor.requestRecovery(address(account), key, 0, "");
 
-        address next = makeAddr("next guardian");
-        vm.prank(address(account));
-        executor.setGuardian(next, DELAY);
+        uint256 nextKey = 0xB0B;
+        address next = vm.addr(nextKey);
+        _setGuardian(next, DELAY, nextKey);
         vm.warp(block.timestamp + DELAY);
         vm.expectRevert(IPasskeyRecoveryExecutor.NoPendingRecovery.selector);
         executor.executeRecovery(address(account), key);
@@ -592,7 +681,7 @@ contract PasskeyRecoveryExecutorTest is Test {
         executor.requestRecovery(address(account), key, 0, "");
         vm.warp(block.timestamp + DELAY);
         vm.store(address(account), keccak256(abi.encode(address(executor), uint256(1))), bytes32(0));
-        vm.expectRevert(MockKernel.InvalidExecutor.selector);
+        vm.expectRevert(IPasskeyRecoveryExecutor.UnsupportedAccount.selector);
         executor.executeRecovery(address(account), key);
         assertEq(_currentKeyX(), GX);
     }

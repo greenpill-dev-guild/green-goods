@@ -27,6 +27,7 @@ interface IPasskeyRecoveryExecutor {
     }
 
     error InvalidGuardian();
+    error GuardianConsentRequired();
     error InvalidDelay();
     error InvalidKey();
     error UnsupportedAccount();

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import { ECDSA } from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import { StorageSlot } from "@openzeppelin/contracts/utils/StorageSlot.sol";
 
 import { IPasskeyValidator, IRecoverableKernel } from "../interfaces/IKernelPasskey.sol";
-import { IPasskeyRecoveryExecutor } from "../interfaces/IPasskeyRecoveryExecutor.sol";
+import { PasskeyRecoveryApprovals } from "../lib/PasskeyRecoveryApprovals.sol";
 
 /// @title PasskeyRecoveryExecutor
 /// @notice Lets a wallet the member enrolled replace the passkey of their Kernel account, so the
 /// member returns to the same address after losing the passkey.
 /// @dev A Kernel executor module (ERC-7579 type 2) for accounts whose root validator is the pinned
-/// WebAuthn validator. The only calls it ever makes from an account are that validator's
+/// WebAuthn validator. The only calls that change state from the account are that validator's
 /// `onUninstall` and `onInstall`, in one batch: the account's root, implementation and every other
 /// validation stay as they were.
 ///
@@ -25,7 +25,7 @@ import { IPasskeyRecoveryExecutor } from "../interfaces/IPasskeyRecoveryExecutor
 ///
 /// Replay: every enrollment, cancellation and recovery moves the account to a new generation, and
 /// a guardian's approval names one generation, one chain and this contract.
-contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
+contract PasskeyRecoveryExecutor is PasskeyRecoveryApprovals {
     /// @dev Kernel's `Execution`, the element of a batch.
     struct Execution {
         address target;
@@ -33,16 +33,10 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
         bytes callData;
     }
 
-    bytes32 private constant DOMAIN_TYPEHASH =
-        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
-    /// @dev ERC-1271's answer for a signature a contract accepts.
-    bytes4 private constant ERC1271_MAGIC = 0x1626ba7e;
-    bytes32 private constant RECOVERY_TYPEHASH = keccak256(
-        "RecoveryRequest(address account,uint256 pubKeyX,uint256 pubKeyY,"
-        "bytes32 authenticatorIdHash,uint32 generation,uint256 deadline)"
-    );
     /// @dev Kernel's batch call type with the default (revert on failure) execution type.
     bytes32 private constant BATCH_EXEC_MODE = bytes32(bytes1(0x01));
+    bytes32 private constant DELEGATE_EXEC_MODE = bytes32(bytes1(0xff));
+    bytes32 private constant IMPLEMENTATION_SLOT = bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1);
     uint256 private constant MODULE_TYPE_EXECUTOR = 2;
     /// @dev A longer wait would leave a member without their account for longer than a hold helps.
     uint48 public constant MAX_DELAY = 30 days;
@@ -57,6 +51,7 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
 
     /// @notice The WebAuthn validator whose key this executor replaces.
     IPasskeyValidator public immutable PASSKEY_VALIDATOR;
+    address public immutable KERNEL_IMPLEMENTATION;
     /// @dev Kernel's validation ID of that validator as a root: type 0x01, then the address.
     bytes21 public immutable ROOT_VALIDATION_ID;
 
@@ -68,17 +63,19 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
     /// @notice How many times an account's passkey has been replaced through this executor.
     mapping(address account => uint64 count) public recoveryCount;
 
-    constructor(address passkeyValidator) {
-        if (passkeyValidator.code.length == 0) revert UnsupportedAccount();
+    constructor(address passkeyValidator, address kernelImplementation) {
+        if (passkeyValidator.code.length == 0 || kernelImplementation.code.length == 0) revert UnsupportedAccount();
         PASSKEY_VALIDATOR = IPasskeyValidator(passkeyValidator);
+        KERNEL_IMPLEMENTATION = kernelImplementation;
         ROOT_VALIDATION_ID = bytes21(abi.encodePacked(bytes1(0x01), passkeyValidator));
     }
 
     /// @notice Kernel calls this when the account installs the executor.
-    /// @param data `abi.encode(address guardian, uint48 delay)`
+    /// @param data `abi.encode(address guardian, uint48 delay, uint256 deadline, bytes signature)`
     function onInstall(bytes calldata data) external payable {
-        (address guardian, uint48 delay) = abi.decode(data, (address, uint48));
-        _enroll(msg.sender, guardian, delay);
+        (address guardian, uint48 delay, uint256 deadline, bytes memory signature) =
+            abi.decode(data, (address, uint48, uint256, bytes));
+        _enroll(msg.sender, guardian, delay, deadline, signature);
     }
 
     /// @notice Kernel calls this when the account uninstalls the executor.
@@ -87,8 +84,8 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
     }
 
     /// @notice Enroll or replace the guardian, or change the delay.
-    function setGuardian(address guardian, uint48 delay) external {
-        _enroll(msg.sender, guardian, delay);
+    function setGuardian(address guardian, uint48 delay, uint256 deadline, bytes calldata signature) external {
+        _enroll(msg.sender, guardian, delay, deadline, signature);
     }
 
     /// @notice Remove the guardian and any pending request without uninstalling the executor.
@@ -185,36 +182,7 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
         }
     }
 
-    /// @notice The digest a guardian signs to approve one recovery.
-    function recoveryDigest(
-        address account,
-        PasskeyKey calldata key,
-        uint32 generation,
-        uint256 deadline
-    )
-        public
-        view
-        returns (bytes32)
-    {
-        bytes32 domainSeparator = keccak256(
-            abi.encode(
-                DOMAIN_TYPEHASH, keccak256("Green Goods Passkey Recovery"), keccak256("1"), block.chainid, address(this)
-            )
-        );
-        return keccak256(
-            abi.encodePacked(
-                "\x19\x01",
-                domainSeparator,
-                keccak256(
-                    abi.encode(
-                        RECOVERY_TYPEHASH, account, key.pubKeyX, key.pubKeyY, key.authenticatorIdHash, generation, deadline
-                    )
-                )
-            )
-        );
-    }
-
-    function _enroll(address account, address guardian, uint48 delay) private {
+    function _enroll(address account, address guardian, uint48 delay, uint256 deadline, bytes memory signature) private {
         if (guardian == address(0) || guardian == account) revert InvalidGuardian();
         if (delay > MAX_DELAY) revert InvalidDelay();
         _requireSupportedAccount(account);
@@ -226,6 +194,10 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
         Enrollment storage enrollment = enrollments[account];
         // Generations start at 1, so an account that never enrolled has no pending request.
         uint32 generation = enrollment.generation + 1;
+        if (block.timestamp > deadline) revert ApprovalExpired();
+        if (!_guardianSigned(guardian, enrollmentDigest(account, guardian, delay, generation, deadline), signature)) {
+            revert GuardianConsentRequired();
+        }
         enrollment.guardian = guardian;
         enrollment.delay = delay;
         enrollment.generation = generation;
@@ -265,15 +237,6 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
         approvalUsed[digest] = true;
     }
 
-    /// @dev A plain wallet's signature, or a contract guardian's own answer (ERC-1271), as a Safe gives.
-    function _guardianSigned(address guardian, bytes32 digest, bytes calldata signature) private view returns (bool) {
-        (address signer, ECDSA.RecoverError recoverError) = ECDSA.tryRecover(digest, signature);
-        if (recoverError == ECDSA.RecoverError.NoError && signer == guardian) return true;
-        if (guardian.code.length == 0) return false;
-        (bool ok, bytes memory answer) = guardian.staticcall(abi.encodeWithSelector(ERC1271_MAGIC, digest, signature));
-        return ok && answer.length == 32 && abi.decode(answer, (bytes32)) == bytes32(ERC1271_MAGIC);
-    }
-
     /// @dev State moves before the account is called. A failed rotation reverts everything, so the
     /// old key, the request and the enrollment all stay as they were.
     function _rotate(address account, Enrollment memory enrollment, PasskeyKey calldata key) private {
@@ -306,14 +269,29 @@ contract PasskeyRecoveryExecutor is IPasskeyRecoveryExecutor {
         emit PasskeyRecovered(account, sequence, enrollment.guardian, key.pubKeyX, key.pubKeyY, key.authenticatorIdHash);
     }
 
-    /// @dev Only an account whose root is the pinned validator: the executor replaces that
-    /// validator's key and nothing else, so on any other account it would rotate a key that
-    /// does not control the account.
+    /// @notice Read the EIP-1967 slot of the calling context when delegated by Kernel.
+    function readKernelImplementation() external view returns (address implementation) {
+        return StorageSlot.getAddressSlot(IMPLEMENTATION_SLOT).value;
+    }
+
     function _requireSupportedAccount(address account) private view {
         if (account.code.length == 0) revert UnsupportedAccount();
         try IRecoverableKernel(account).rootValidator() returns (bytes21 root) {
             if (root != ROOT_VALIDATION_ID) revert UnsupportedAccount();
         } catch {
+            revert UnsupportedAccount();
+        }
+        // The proxy offers no implementation getter. Dispatch a fixed slot read under a static
+        // call so neither the account nor any executor hook can write while checking the pin.
+        (bool ok, bytes memory result) = account.staticcall(
+            abi.encodeCall(
+                IRecoverableKernel.executeFromExecutor,
+                (DELEGATE_EXEC_MODE, abi.encodePacked(address(this), this.readKernelImplementation.selector))
+            )
+        );
+        if (!ok) revert UnsupportedAccount();
+        bytes[] memory values = abi.decode(result, (bytes[]));
+        if (values.length != 1 || values[0].length != 32 || abi.decode(values[0], (address)) != KERNEL_IMPLEMENTATION) {
             revert UnsupportedAccount();
         }
     }

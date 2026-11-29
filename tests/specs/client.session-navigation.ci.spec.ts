@@ -35,13 +35,17 @@ async function expectLoginAfterBoot(helper: ClientTestHelper) {
 test.describe("Client Navigation", () => {
   test.use({ baseURL: TEST_URLS.client });
 
-  test("redirects unauthenticated users from protected routes", async ({ page }) => {
-    const helper = new ClientTestHelper(page);
-    for (const route of ["/home?presentation=pwa", "/home/profile", "/home/garden"]) {
+  for (const route of [
+    "/home?presentation=pwa",
+    "/home/profile?presentation=pwa",
+    "/home/garden?presentation=pwa",
+  ]) {
+    test(`redirects signed-out users from ${route}`, async ({ page }) => {
+      const helper = await setupAuthenticatedClient(page, "disconnected");
       await page.goto(route);
       await expectLoginAfterBoot(helper);
-    }
-  });
+    });
+  }
 
   test("opens Profile from the mobile navigation", async ({ page }) => {
     const helper = await setupAuthenticatedClient(page);

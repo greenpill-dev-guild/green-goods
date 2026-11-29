@@ -55,7 +55,7 @@ export const SHARDS = {
     description:
       "Arbitrum core, ENS, Gardens module, EAS, Hypercerts, Karma GAP, passkey recovery, and full-protocol fork coverage",
     glob:
-      "test/fork/{ArbitrumActionRegistry,ArbitrumAssessmentReleaseSequence,ArbitrumCommitmentPooling,ArbitrumConvictionVoting,ArbitrumENS,ArbitrumGardenAccount,ArbitrumGardenAccountConfig,ArbitrumGardenAccountMembership,ArbitrumGardenAccountMetadata,ArbitrumGardenToken,ArbitrumGardensModule,ArbitrumGardensNegativePaths,ArbitrumGoodsToken,ArbitrumHats,ArbitrumHatsModuleUpgrade,ArbitrumHypercerts,ArbitrumKarmaGAP,ArbitrumLiveGardenSignalPoolRepair,ArbitrumMultiGardenIsolation,ArbitrumNegativePaths,ArbitrumPasskeyRecovery,ArbitrumRewardPayer,ArbitrumRoleRevocation,e2e/ArbitrumFullProtocolE2E,eas/ArbitrumEASAttestationLifecycle}.t.sol",
+      "test/fork/{ArbitrumActionRegistry,ArbitrumAssessmentReleaseSequence,ArbitrumCommitmentPooling,ArbitrumConvictionVoting,ArbitrumENS,ArbitrumGardenAccount,ArbitrumGardenAccountConfig,ArbitrumGardenAccountMembership,ArbitrumGardenAccountMetadata,ArbitrumGardenToken,ArbitrumGardensModule,ArbitrumGardensNegativePaths,ArbitrumGoodsToken,ArbitrumHats,ArbitrumHatsModuleUpgrade,ArbitrumHypercerts,ArbitrumKarmaGAP,ArbitrumLiveGardenSignalPoolRepair,ArbitrumMultiGardenIsolation,ArbitrumNegativePaths,ArbitrumPasskeyRecovery,ArbitrumRewardPayer,ArbitrumRewardSafe,ArbitrumRoleRevocation,e2e/ArbitrumFullProtocolE2E,eas/ArbitrumEASAttestationLifecycle}.t.sol",
     testEnv: {
       HATS_MODULE_UPGRADE_FORK_BLOCK_NUMBER: "488774048",
       HATS_MODULE_UPGRADE_GARDEN_COUNT: "18",
@@ -86,7 +86,7 @@ export const SHARDS = {
   "conviction-sync-activation-arbitrum": {
     chain: "ARBITRUM",
     description:
-      "PRD-1377 conviction sync activation rehearsal; passes only before the Hats upgrade and pool authorizations",
+      "PRD-1377 conviction sync proof against the live upgraded HatsModule; authorizes any still-unauthorized pool on the fork",
     glob: "test/fork/ArbitrumConvictionSyncActivation.t.sol",
     requiredPositiveIntegerEnv: HATS_MODULE_REHEARSAL_INPUTS,
     requiredAddressEnv: HATS_MODULE_REHEARSAL_ADDRESS_INPUTS,
@@ -166,10 +166,17 @@ export const SHARDS = {
   },
   "gnosis-vouchers": {
     description:
-      "Gnosis voucher pilot, purchase, redemption, reserve and steward Safe suites against published CLC, Hats, HSG and Safe bytecode",
-    // Each suite selects its own pinned Gnosis (and Arbitrum) forks, so no process fork is set.
-    glob: "test/fork/{GnosisStewardSafe,GnosisVoucherPilot,GnosisVoucherPurchase,GnosisVoucherRedemption,GnosisVoucherReserve}.t.sol",
+      "Gnosis voucher journeys and dual-chain steward Safes against published CLC, Hats, HSG and Safe bytecode",
+    // Each suite selects its own fork; no older process-wide block overrides the current source hook proof.
+    glob: "test/fork/{ArbitrumStewardSafe,GnosisStewardSafe,GnosisVoucherPilot,GnosisVoucherPurchase,GnosisVoucherRedemption,GnosisVoucherReserve}.t.sol",
     productionTargets: VOUCHER_PRODUCTION_TARGETS,
+    extraRuns: [{
+      profile: "production",
+      glob: "test/fork/ArbitrumStewardSafe.t.sol",
+      matchTest: "testArbitrumStewardSafe_",
+      isolate: true,
+      description: "Production native Safe role hooks and CCIP dispatch under the cold callback gas limit",
+    }],
     // The journey and member-project setUps load about twenty production artifacts through
     // cheatcodes in one call frame. Memory expansion takes them past the fork profile's 120M
     // harness ceiling (MemoryOOG), so this shard runs at Forge's default ceiling, the one these
@@ -184,7 +191,7 @@ export const SHARD_ORDER = ["arbitrum", "settlement-lane", "sepolia", "ethereum"
 export const MANUAL_FORK_FILES = {
   "test/fork/ArbitrumAuditHardening.t.sol": "Audit-hardening release proof requires the pinned Arbitrum block and private exact predecessor, candidate Safe packet and garden inventory files; run explicitly before packet approval, including the cold six-proposal role-revocation case.",
   "test/fork/CeloHats.t.sol": "Legacy unpinned probe of Celo Hats tree 31; it reads the latest block and skips without CELO_RPC_URL.",
-  "test/fork/ArbitrumConvictionSyncActivation.t.sol": "PRD-1377 conviction sync rehearsal against current Arbitrum state; it needs a fresh reviewed block, the live garden count and the live Hats implementation. It asserts the pre-activation state, so it passes only before the Hats upgrade and pool authorizations: run the conviction-sync-activation-arbitrum shard by hand before them.",
+  "test/fork/ArbitrumConvictionSyncActivation.t.sol": "PRD-1377 conviction sync proof against current Arbitrum state; it needs a fresh reviewed block, the live garden count and the live upgraded Hats implementation, so run the conviction-sync-activation-arbitrum shard by hand before signing a garden's pool authorizations and after the Hats upgrade.",
   "test/fork/ArbitrumHatsProtocolDelegation.t.sol": "PRD-615 release proof requires a reviewed current-state block and private exact Safe packet/prerequisite files; run explicitly before packet approval, with the seven-call rehearsal recorded in private release evidence.",
 };
 
@@ -339,6 +346,7 @@ export function shardForgeRuns(name) {
       extraRun.glob,
       "--match-test",
       extraRun.matchTest,
+      ...(extraRun.isolate ? ["--isolate"] : []),
       ...forkArgsForChain(extraRun.chain || shard.chain, extraRun.profile || "fork"),
       ...commonArgs(),
     ],
