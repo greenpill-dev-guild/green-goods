@@ -143,8 +143,13 @@ export function pickAppWindow<T>(
   };
 }
 
-/** Analytics and error reports are answered inside the browser, as Scout's lanes do. */
-export const KEPT_LOCAL = /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io)\//i;
+/**
+ * Analytics and error reports are answered inside the browser, as Scout's lanes do. That includes
+ * the Coinbase wallet SDK's usage reports (cca-lite.coinbase.com), which the App and the Hub send
+ * while their wallet connectors load.
+ */
+export const KEPT_LOCAL =
+  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com)\//i;
 
 /** JSON-RPC methods that sign or send, lower case. A read-only run never makes one. */
 export const SEND_METHODS = new Set([

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { assertLoopbackEndpoint, loadQaProfile, pickAppWindow, writeReason } from "./qa-cdp";
+import {
+  assertLoopbackEndpoint,
+  KEPT_LOCAL,
+  loadQaProfile,
+  pickAppWindow,
+  writeReason,
+} from "./qa-cdp";
 
 describe("QA browser connection", () => {
   it("keeps the debugging endpoint on loopback", () => {
@@ -121,5 +127,15 @@ describe("telling reads from writes", () => {
       writeReason({ method: "POST", url: "https://upload.example/", postData: "binary" })
     ).toMatch(/not JSON/);
     expect(writeReason({ method: "PUT", url: "https://upload.example/file" })).toMatch(/PUT/);
+  });
+});
+
+describe("analytics kept local", () => {
+  it("answers analytics and error reports, and nothing else on those companies' sites", () => {
+    expect(KEPT_LOCAL.test("https://us.i.posthog.com/e/")).toBe(true);
+    expect(KEPT_LOCAL.test("https://o1.ingest.sentry.io/api/1/envelope/")).toBe(true);
+    expect(KEPT_LOCAL.test("https://cca-lite.coinbase.com/metrics")).toBe(true);
+    expect(KEPT_LOCAL.test("https://api.coinbase.com/rpc/v2/")).toBe(false);
+    expect(KEPT_LOCAL.test("https://hub.greengoods.app/")).toBe(false);
   });
 });
