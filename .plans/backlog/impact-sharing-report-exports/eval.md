@@ -3,6 +3,7 @@
 | Case | Observable completion evidence |
 |---|---|
 | Public consent | Unaccepted fields/media and stale source consent cannot appear in the snapshot |
+| Work eligibility | An approved rehearsal and work pending review are absent from previews, crawler metadata and report totals. An unavailable classification blocks the affected output. |
 | Evidence meaning | Missing, target, observed and interpreted values remain distinct; Work is counted once |
 | Preview parity | Public HTML and crawler metadata use the same approved version and permitted assets |
 | Corrections | Later source corrections label stale snapshots and invalidate/update caches under the accepted policy |

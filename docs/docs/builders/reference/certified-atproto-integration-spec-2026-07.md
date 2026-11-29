@@ -10,6 +10,7 @@ source_of_truth:
   - packages/contracts/src/resolvers/WorkApproval.sol
   - packages/shared/src/modules/work/submit-approval-command.ts
   - packages/shared/src/modules/job-queue/process-job.ts
+  - packages/shared/src/modules/work/work-visibility.ts
   - packages/agent/src/services/reporting/outbox.ts
 ---
 
@@ -437,7 +438,13 @@ Select an activation block during onboarding. Historical backfill is an explicit
 The [sync workflow](./impact-sync-and-sharing-architecture.md#3-historical-sync-and-reconciliation-are-product-workflows)
 defines range manifests, dry runs, current consent, adoption of existing records, checkpoint recovery
 and manual/scheduled comparison. These are required in the first publishing slice, not deferred
-until automation. A source scan cursor is not a remote-delivery acknowledgement.
+until automation. The cursor records how far discovery has progressed. Each destination has its own delivery receipt.
+
+Before including work in a preview or sending it, apply the chain-specific public reporting
+policy in `packages/shared/src/modules/work/work-visibility.ts`. Exclude hidden work and its
+approvals, including rehearsals and work pending review. If classification is unavailable,
+record a coverage gap and pause publication for the affected records. Apply the same check to
+historical selections and queued retries. A later exclusion invalidates the saved preview.
 
 Approval decisions remain attributable to their reviewers. Current Work reads select the latest
 `createdAt` bucket and treat conflicting decisions in that bucket as unknown. The proposed scanner
@@ -494,7 +501,7 @@ sequenceDiagram
   participant W as Worker
   participant P as CGS / PDS
   W->>D: Save key K and payload hash H before request
-  W->>P: Write K with payload H
+  W->>P: Create K only if absent, using payload H
   P--xW: Response lost after possible commit
   W->>D: Mark uncertain, do not allocate another key
   W->>P: Read exact repository / collection / K
@@ -502,8 +509,8 @@ sequenceDiagram
     W->>D: Record recovered URI/CID, continue remaining stages
   else Record exists with different content
     W->>D: Block conflict for review
-  else Confirmed absent and grant still valid
-    W->>P: Retry same K and H
+  else Confirmed absent and still eligible to create
+    W->>P: Retry create-only at K with H
   end
   W->>P: Read project collection and CID C1
   W->>P: Conditional update using C1
@@ -522,9 +529,15 @@ sequenceDiagram
   W->>D: Record actual outcome, no further writes with revoked grant
 ```
 
-An absent read is sufficient for retry only after the provider's read-after-write/consistency
-contract is verified (D3). A local lock cannot prevent other clients overwriting a project.
-Without supported remote compare-and-swap, automatic collection mutation stays blocked.
+For a new record, require a create-only operation at the reserved key, such as
+`com.atproto.repo.createRecord` with an explicit `rkey`. D3 must prove this behavior through
+the delegated provider. If another writer takes the key after readback, compare the stored
+content and treat a mismatch as a conflict. For an authorized update, condition the write on
+the expected record CID, including updates to activities, attachments and evaluations. If the
+provider cannot enforce the precondition, leave the operation blocked. Retry a lost create
+only when authoritative evidence distinguishes a failed create from a subsequent deletion
+and consent is still current. A confirmed deletion requires an explicit restore decision.
+[Create record](https://docs.bsky.app/docs/api/com-atproto-repo-create-record), [put record](https://docs.bsky.app/docs/api/com-atproto-repo-put-record).
 Disconnect cannot promise removal from a public replicated network. A separate authorized
 correction/withdrawal workflow is required for records already published.
 
@@ -564,7 +577,7 @@ stateDiagram-v2
   Sending --> Uncertain: Timeout or worker interruption
   Sending --> RetryWait: Known transient failure
   Sending --> Blocked: Permanent or policy failure
-  Uncertain --> Sending: Reconcile absent write, same key and payload
+  Uncertain --> Ready: Safe create-only retry after reconciliation
   Uncertain --> Published: All stages verified by readback
   Uncertain --> Blocked: Different remote content or revoked authority
   RetryWait --> Ready: Backoff elapsed within retry budget
@@ -587,7 +600,7 @@ Later evaluations do not inherently supersede earlier evaluations in the protoco
 behavior must be demonstrated with Ma Earth (D6): keep the new source decision, update the earlier
 published summary with an explicit correction where authorized, and preserve its old CID in the
 audit. Do not assume a new negative evaluation hides an old positive one. Until the display
-semantics are proven, contradictory decisions require operator review and broad automatic
+semantics are proven, contradictory decisions require steward review and broad automatic
 publishing remains disabled.
 
 ## 11. Activity diagram: publication eligibility
@@ -667,7 +680,8 @@ classDiagram
   class CertifiedAdapter {
     inspectCapabilities(grant)
     readRecord(recordKey)
-    writeRecord(recordKey, payload)
+    createIfAbsent(recordKey, payload)
+    updateIfCurrent(recordKey, payload, expectedCid)
     mergeProjectItem(projectRef, item, expectedCid)
     checkVisibility(receipts)
   }
@@ -720,12 +734,12 @@ first release unless D4/D5 make them necessary.
 
 | Phase | Deliverable | Exit evidence |
 |---|---|---|
-| 0 — Conformance and decisions | Resolve provider contract, authorship, custody, privacy, and runtime choices | D1–D9 evidence matrix with explicit pass/block results; test identities and projects agreed |
-| 1 — Link and configure | Verified account link, read-only project discovery, Garden destination, disconnect | Correct account/DID displayed; unauthorized Garden denied; no publication enabled by linking alone |
-| 2 — Preview, history and publish | Durable source discovery, historical preview, explicit consent, native receipts and reconciliation controls | Current consent covers old work; direct/queued/batch approvals converge; partial sends, unknown outcomes and remote conflicts remain distinguishable |
-| 3 — Supervised Ma Earth pilot | Real project visibility, attribution, correction and recovery exercises | Actual Ma Earth display verified; positive-to-negative correction, disconnect during send, and lost-response recovery demonstrated |
-| 4 — Standing automatic policy | Opt-in automation, monitoring, bounded retries, restore drills, staged rollout | D6–D8 satisfied; no silent loss or stale positive report; pause/revoke controls demonstrated |
-| 5 — Evidence and other platforms | Separately scope a GainForest monitoring pilot, then selected Bloom, Silvi and Regen mappings | G1–G5 for GainForest; A1–A4 for broader source actions/provider mappings; each native contract verified before implementation |
+| 0. Conformance and decisions | Resolve provider contract, authorship, custody, privacy, and runtime choices | D1–D9 evidence matrix with explicit pass/block results; test identities and projects agreed |
+| 1. Link and configure | Verified account link, read-only project discovery, Garden destination, disconnect | Correct account/DID displayed; unauthorized Garden denied; no publication enabled by linking alone |
+| 2. Preview, history and publish | Durable source discovery, historical preview, explicit consent, native receipts and reconciliation controls | Current consent covers old work; direct/queued/batch approvals converge; partial sends, unknown outcomes and remote conflicts remain distinguishable |
+| 3. Supervised Ma Earth pilot | Real project visibility, attribution, correction and recovery exercises | Actual Ma Earth display verified; positive-to-negative correction, disconnect during send, and lost-response recovery demonstrated |
+| 4. Standing automatic policy | Opt-in automation, monitoring, bounded retries, restore drills, staged rollout | D6–D8 satisfied; no silent loss or stale positive report; pause/revoke controls demonstrated |
+| 5. Evidence and other platforms | Separately scope a GainForest monitoring pilot, then selected Bloom, Silvi and Regen mappings | G1–G5 for GainForest; A1–A4 for broader source actions/provider mappings; each native contract verified before implementation |
 
 Phase 1 may ship linking while publication remains visibly unavailable. Phase 2 may prove Certified
 publishing while Ma Earth discovery is still blocked, but that is not a completed Ma Earth pilot.

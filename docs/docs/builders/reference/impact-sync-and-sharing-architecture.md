@@ -10,6 +10,8 @@ source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/utils/app/clipboard.ts
   - packages/client/src/views/Home/Garden/shareGarden.ts
+  - packages/client/src/views/Public/WorkDetail.tsx
+  - packages/shared/src/modules/work/work-visibility.ts
   - packages/agent/src/services/db.ts
 ---
 
@@ -61,7 +63,7 @@ flowchart TB
 persistence and verification patterns; they do not own report semantics. The existing
 `packages/shared/src/utils/app/clipboard.ts#shareLink` and Client `shareGarden` already support
 native link sharing with a copy fallback. They do not produce public per-record metadata,
-report images or distinguish cancelled, copied and handed-off outcomes. Extend these capabilities
+report images or distinguish canceled, copied and handed-off outcomes. Extend these capabilities
 at their owners; do not build social sharing on top of the Work upload queue. The browser queue
 continues to own unconfirmed/offline Work uploads, while Agent owns confirmed-source publication.
 
@@ -115,7 +117,8 @@ classDiagram
   }
   class ATRepositoryTransport {
     readRecord(uri)
-    writeRecord(key, expectedCid)
+    createIfAbsent(key, payload)
+    updateIfCurrent(key, payload, expectedCid)
     resolvePublisher(did)
   }
   class SocialShareService {
@@ -208,6 +211,9 @@ new binding and copy/migration decision; never replay the prior queue into it au
    a checkpoint is discovery progress, not proof of successful remote delivery.
 3. Resolve current effective source state, including later rejection, expiration and correction
    history. Historical approval does not authorize publishing a now-rejected Work as approved.
+   Use Shared’s chain-specific work visibility policy before counting, previewing or publishing
+   work and its approvals. If classification fails, keep the affected records out of public output
+   and record the gap. Recheck eligibility before dispatch, including after a retry or restore.
    Current authorization and current public-disclosure consent apply to old records too.
 4. Compare desired projections against persisted operations and fresh remote readback. Existing
    records created outside GG require an explicit adoption preview: exact source provenance,
@@ -311,7 +317,7 @@ server-generated fields, the adapter defines the canonical comparison and versio
 | L changed, R still equals B | Local update pending | Preview if needed; conditional update or provider-native correction |
 | R changed, L still equals B | Remote edit | Conflict/review; adopt only after provenance and consent checks |
 | L and R both changed differently | Conflict | Show both versions; no last-write-wins overwrite |
-| Authoritatively absent, no prior send/receipt | Missing | Create using the previously reserved identity, if current consent permits |
+| Authoritatively absent, no prior send/receipt | Missing | With current consent, create at the reserved identity only if the provider can reject a concurrent create at that identity |
 | Absent after a known prior publication | Remote deletion | Ask for an explicit restore/correction decision; never resurrect automatically |
 | Timeout, unavailable read or unproven consistency | Uncertain | Recheck within budget; no blind resend or false “missing” |
 | Source is invalid or no longer eligible | Source correction needed | Cancel stale unsent operations; plan native correction for published records |
@@ -448,15 +454,17 @@ flowchart TD
 ```
 
 Public pages require crawlable server/static HTML, canonical HTTPS URLs, per-snapshot Open Graph
-and X metadata, accessible text and stable public images. Existing client-only or fragment routes
-are insufficient for per-record crawler previews. Add a bounded rendering route at an existing
+and X metadata, accessible text and stable public images. The existing public work detail page
+(`packages/client/src/views/Public/WorkDetail.tsx`) already serves a curated reader view.
+Reuse its visibility rules for the approved snapshot, metadata and exports. Per-record crawler
+previews also need metadata in the initial HTML response. Add a bounded rendering route at an existing
 server/build owner after deployment review; do not assume a Vite SPA renders metadata for bots.
 Render from the same public snapshot as the preview, with escaping, safe remote asset retrieval,
 size/time limits and no arbitrary HTML from evidence. Credentials/private routes never enter URLs.
 
 `SHARE_SNAPSHOT` records selected source revisions, public-field policy, content hash and consent;
 `EXPORT_ASSET` records format/template/version/checksum; `SHARE_ATTEMPT` records target plus
-copied/downloaded/cancelled/handed-off/failed. The current `shareLink` returns `void`, including
+copied/downloaded/canceled/handed-off/failed. The current `shareLink` returns `void`, including
 on cancellation, so implementation must expose honest outcomes before displaying success text.
 Neither a popup close nor a resolved Web Share promise marks a provider post Published.
 A voluntarily supplied post URL may be stored as user-reported, separately from API-verified posts.

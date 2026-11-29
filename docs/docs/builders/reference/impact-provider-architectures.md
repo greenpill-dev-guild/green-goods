@@ -461,7 +461,7 @@ Evidence prepared → available → anchor confirmed is one lifecycle. Verifier 
 registry acceptance are distinct lifecycles; no state is called “impact verified” on the strength
 of an anchor. Store signed transaction bytes/hash, chain, signer, sequence, message digest and fee
 before broadcast. Serialize sequence use per signer. On a lost response, query transaction result
-and target state; a broadcast acknowledgement is not successful inclusion. If absent, establish
+and target state; a broadcast acknowledgment is not successful inclusion. If absent, establish
 mempool/timeout/sequence conditions before rebroadcasting the same bytes or asking for a newly
 signed transaction. Never create fresh paid transactions merely because a UI timed out.
 

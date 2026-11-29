@@ -102,7 +102,7 @@ reads diagnosis, targets, selected Actions and evidence from the config/metrics 
 for an absent target must not become a reported observed zero. The exporter needs a validated raw
 assessment projection that distinguishes missing, intended, observed and interpreted values.
 
-The [acknowledgement schema](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/acknowledgement.json)
+The [acknowledgment schema](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/acknowledgement.json)
 expresses acceptance/rejection of a record or relationship. It may support an author's response to
 an evaluation or consent to inclusion; it does not replace the evidence-bearing GG Work Approval.
 Likewise GainForest's native evaluator record has its own results/correction contract. Its records
@@ -112,7 +112,7 @@ measurement references; use explicit evidence links or a validated derived measu
 Before activating assessments, resolve A1 with concrete examples: which initial diagnoses warrant
 an evaluation, which evaluator/subject is appropriate, how kind 2 is interpreted, and how baseline
 and delta semantics enter the canonical ontology. D5/D6 also apply to authorship and correction.
-An operator/steward-authored assessment must not be presented as an independent ecological audit.
+Identify a steward-authored assessment as a review by the garden.
 Hypercerts v1.5.1 has no evaluation `supersedes`/`neg` fields, so another evaluation alone does not
 supersede an old conclusion. Prove the destination's correction display before automation.
 Acceptance covers the observation/interpretation/recommended-work split. Only the interpretation
@@ -167,7 +167,7 @@ below means appropriately typed attachment/content, not a new invented provider 
 |---|---|---|
 | Garden Creation | Bind to an existing project collection; Garden and external project keep separate identities | Select the actual organization/project and site records used by the application. A `dwc.event.projectRef` names organization info, not automatically the Hypercerts collection URI |
 | Initial Assessment | Baseline/strategy attachment; diagnosis evaluation where present; project/feature subject and measurements only for actual observations | Sampling `dwc.event`, organism `dwc.occurrence`, typed `dwc.measurement`; an assessment plan is not a field observation |
-| Season/Campaign Creation | Optional nested collection or linked cycle report, with explicit parent project and cycle identity | Monitoring programme/event grouping only if the cycle actually represents a survey programme; a funding Campaign is not a sampling event |
+| Season/Campaign Creation | Optional nested collection or linked cycle report, with explicit parent project and cycle identity | Group monitoring events only when the cycle represents an actual survey program |
 | Commitment Creation | A labeled promise/requirements report linked to the project; no direct commitment contract equivalent is established | Optional project plan reference. Do not emit organism observations or performed activities for promises |
 | Work Submission | Candidate `org.hypercerts.claim.activity` and `org.hypercerts.context.attachment`; publish after approval in the pilot | The activity can reference already authorized field observations, files or acoustic deployments. Work can have many observations; observation and Work identities remain separate |
 | Work Approval | `org.hypercerts.context.evaluation` of the exact activity version, with explicit GG reviewer relationship | Reuse the shared review if supported by the AppView. A native `app.gainforest.evaluator.evaluation` needs its own evaluator/result contract; never translate GG confidence 0–3 mechanically into its 0–1000 confidence scale |

@@ -18,7 +18,7 @@ is accepted; they are not claims that every lifecycle trigger belongs in the fir
 | AC6 | Native provider mapping | Pinned schema fixtures validate; correct key shapes, typed content and strong references; project fields preserved | state_api / 2 |
 | AC7 | Attribution and privacy | Verified reviewer consent, no invented independent evaluator or impact score; indirect private metadata/media excluded | state_api, ui / 2 |
 | AC8 | Durable delivery | Crash after every stage; timeout after remote commit; readback conflict; leases; partial success; bounded retry; restart | state_api / 2 |
-| AC9 | Provider concurrency | Concurrent project mutation uses remote CAS; capacity limit produces blocked status | state_api / 2 |
+| AC9 | Provider concurrency | Another writer takes the reserved key after an absent read: preserve their record and report conflict. Reject a stale CID on record or project updates; block at the project capacity limit | state_api / 2 |
 | AC10 | User-visible status | GG approval, Certified publication and Ma Earth visibility separate; preview matches saved payload hash | ui / 2 |
 | AC11 | Live Ma Earth display | Actual authorized project visibly displays the native records and correct reviewer/source relationship | qa_pass_1 / 3 |
 | AC12 | Corrections | Later negative decision, multiple reviewers, changed activity CID and source invalidation produce correct downstream interpretation | state_api, qa_pass_1 / 3 |
@@ -32,8 +32,7 @@ is accepted; they are not claims that every lifecycle trigger belongs in the fir
 | AC20 | Commitment source completeness | Seeded is not Open; promise is not Work; both normal and dispute fulfillment are discovered; cancellation/correction and chain readiness proven; no inferred payment | state_api / A2 |
 | AC21 | Certificate provenance | New mint and existing-token registration remain distinct; active chain/product and evidence bundle checked; no implied Regen credits or automatic mint authority | state_api / A3 |
 | AC22 | External consent and loop prevention | Native schema/authority fixtures, ecological/community disclosure and license policy; imported evidence keeps origin; our own export cannot become new GG Work or re-export indefinitely | state_api, ui, qa_pass_1 / 5 |
-
-| AC23 | Historical coverage | Bounded range/upper watermark, page crash, overlapping live scan and gaps; old work uses current effective decision and consent | state_api, ui / 2 |
+| AC23 | Historical coverage | Bounded range/upper watermark, page crash, overlapping live scan and gaps; excluded work and its reviews stay out of public counts, previews and sends; unavailable visibility blocks the affected items, including retries; old work uses current effective decision and consent | state_api, ui / 2 |
 | AC24 | Comparison and adoption | Desired/base/remote comparisons, exact-match lost response, changed remote payload, deleted record and pre-existing adoption; unsupported readback never means missing | state_api / 2 |
 | AC25 | Sync controls | Preview selection and exclusions, scope counts/freshness, pause/cancel, partial resume and read-only Check sync; no false all-synced result | ui, state_api / 2 |
 | AC26 | Reconnect and restore | Same identity rotates grants without losing mappings; different identity blocks replay; backup restore retains reserved keys and uncertain outcomes | state_api / 2–3 |

@@ -141,6 +141,7 @@ expected source state. A completed discovery cursor never means delivery is comp
 **Proposed files:** Shared `modules/impact-publication/projection.ts`, its tests,
 Agent `api/routes/integration-publications.ts`, and projection snapshot store extension.
 
+- [ ] Apply Shared’s public work visibility policy to live and historical previews and recheck it before sending. Record incomplete classification as a gap.
 - [ ] Map allowed Work/Approval fields to pinned lexicons and verified reviewer attribution.
 - [ ] Persist exact payload hashes and versioned consent, rejecting indirect private metadata links.
 
@@ -153,7 +154,7 @@ be published; confidence is preserved as review evidence, not an invented impact
 under `services/impact-publication`.
 
 - [ ] Implement tested write/readback and project merge with correct record key rules and strong references.
-- [ ] Classify provider failures and conditional-update conflicts without losing unrelated project data.
+- [ ] Prove create-only writes at reserved keys and CID-conditional updates for every record type. A concurrent create or remote edit must preserve the other writer’s content.
 
 **Verify:** exact deployed API fixtures prove unknown-outcome recovery and CAS behavior; a missing
 remote capability blocks the operation instead of falling back to blind overwrite.
