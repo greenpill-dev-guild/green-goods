@@ -1,6 +1,6 @@
 # Email-first endowment pilot — US and EU first
 
-[Linear project](https://linear.app/greenpill-dev-guild/project/garden-fiat-contributions-3675da59ceb3) · [pilot roadmap](https://linear.app/greenpill-dev-guild/issue/PRD-1031) · [readable Linear specification](https://linear.app/greenpill-dev-guild/document/email-first-endowment-pilot-useu-priorities-and-regional-gates-f0623203e286). The repository hub owns execution detail; the existing issues provide visibility. See the [sync handoff](handoffs/linear-sync.md) for their mapping and verified state.
+[Linear project](https://linear.app/greenpill-dev-guild/project/garden-fiat-contributions-3675da59ceb3) · [pilot roadmap](https://linear.app/greenpill-dev-guild/issue/PRD-1031) · [readable Linear specification](https://linear.app/greenpill-dev-guild/document/email-first-endowment-pilot-useu-priorities-and-regional-gates-f0623203e286). The repository hub owns execution detail; the existing issues provide visibility. See the [sync handoff](handoffs/linear-sync.md) for their mapping as of 2026-10-15. The [execution plan](plan.todo.md) lists changes pending sync to Linear.
 
 Prioritize donors in the **United States and European Union**. These regions have a documented Stripe on-ramp path and are the user's expected initial sources of capital. The capital-flow expectation is a product strategy assumption, not a measured demand finding. Gardens in Brazil, South Africa and Nigeria can remain intended beneficiaries; donor eligibility and garden location are separate checks.
 

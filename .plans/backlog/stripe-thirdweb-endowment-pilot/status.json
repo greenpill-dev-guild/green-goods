@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-10-14",
-    "updated_at": "2026-11-29T23:38:36Z"
+    "updated_at": "2026-11-29T23:46:39Z"
   },
   "links": {
     "brief": "brief.md",
@@ -49,7 +49,7 @@
     "US and EU donors are the initial acquisition priority by user direction and expected capital origin; this demand assumption is not measured market evidence. US L0 and EU required L2 are separate cohorts.",
     "Later conditional routes: Brazil Ramp Pix versus Fonbnk Pix; South Africa Fonbnk bank redirect; Nigeria Fonbnk remains no-go for the target checkout while manual confirmation and verification gaps persist. MoonPay is comparison-only.",
     "All regions require email recovery, donor-owned shares, bounded automatic execution after payment and no second endowment confirmation. A passing route does not certify another country or method.",
-    "Existing Linear project Garden Fiat Contributions and PRD-1031 mirror this hub; existing delivery issues are retained without creating duplicate lane issues. Reconciled live fields use preserve_existing sync behavior.",
+    "The Garden Fiat Contributions mirror in PRD-1031 is stale. The 2026-10-15 sync predates the deposit pause and minimum vault shares safeguards. Both are pending sync to the existing issues under preserve_existing.",
     "The linked Linear specification and verified issue/dependency mapping are recorded in handoffs/linear-sync.md. All implementation/QA proofs remain pending; a plan-only branch and draft PR were subsequently requested."
   ],
   "lanes": {

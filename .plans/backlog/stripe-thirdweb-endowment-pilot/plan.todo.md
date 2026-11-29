@@ -8,7 +8,7 @@
 
 **Linear Source:** `source:plans`
 
-**Tracking:** Parent-only hub mirror, reconciled with the existing delivery/qualification issues; no duplicate lane issues. Keep live Linear states and assignments unless a later user request changes them. The [sync handoff](handoffs/linear-sync.md) links the readable specification and work mapping.
+**Tracking:** Parent-only hub mirror, reconciled with the existing delivery/qualification issues; no duplicate lane issues. The Linear mirror is stale. Its last confirmed sync was 2026-10-15. The deposit pause and signed minimum vault shares added on 2026-11-29 are pending sync to PRD-1031 and its linked delivery issues. Use checkpoints 1 and 2 below when starting that work. Keep live Linear states and assignments unless a later user request changes them. The [sync handoff](handoffs/linear-sync.md) links the readable specification and work mapping.
 
 **Status:** Backlog; plan prepared, implementation and live testing pending
 
