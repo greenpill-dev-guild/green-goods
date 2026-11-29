@@ -223,12 +223,8 @@ test.describe("as the steward", () => {
     const workId = new URL(hub.url()).pathname.match(/\/review\/work\/(0x[0-9a-fA-F]{64})/)?.[1];
     if (!workId)
       throw new Error(`the work detail's address names no work: ${new URL(hub.url()).pathname}`);
-    // The confidence level is a choice of three (required for approval).
-    await detail
-      .getByRole("radio", { name: /^medium$/i })
-      .or(detail.getByRole("button", { name: /^medium$/i }))
-      .first()
-      .click();
+    // The confidence level is a radio group (required for approval); each chip is named "<level> confidence".
+    await detail.getByRole("radio", { name: /^medium confidence$/i }).click();
     await detail.locator("textarea").first().fill(`${MARKER}: approved`);
     await qa.authorizeWrite(hub, gardenInUrl(hub), {
       requests: [],
