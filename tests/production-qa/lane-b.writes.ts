@@ -156,7 +156,12 @@ test.describe("as the gardener", () => {
     await signInApp(app);
     await openDeclineFixture(app);
     const ask = app.getByRole("button", { name: /^(ask to take up|ask again|request it again)$/i });
-    if (!(await ask.first().isVisible())) {
+    const canAsk = await ask
+      .first()
+      .waitFor({ timeout: 30_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!canAsk) {
       blocked("the decline fixture has an ask still waiting for a steward (PWA-103 declines it)");
     }
     await qa.authorizeWrite(app, gardenInUrl(app), { requests: [], contracts: [COMMITMENTS] });
