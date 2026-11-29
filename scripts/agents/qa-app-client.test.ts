@@ -1423,7 +1423,7 @@ async function carryPromptHarness() {
   const openRunRecord = (n, label) => ({ id: "run-" + n, n, label, openedAt: "2026-09-20T14:00:00.000Z", openedBy: OWNER, openedByLabel: "Tester A", closedByLabel: null, environment: "beta", catalog: null, builds: {}, window: null });
 
   /** One page life. `seed` writes localStorage before the page script runs. */
-  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo, holdSave }, body) {
+  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo, holdSave, prepareStorage }, body) {
     const posts = [];
     const rollovers = [];
     const timers = new Map();
@@ -1441,6 +1441,7 @@ async function carryPromptHarness() {
       virtualConsole,
       beforeParse(window) {
         if (seed) for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, value);
+        prepareStorage?.(window);
         window.setTimeout = (callback, delay = 0) => {
           const id = ++timerId;
           timers.set(id, { callback, delay });
@@ -1748,7 +1749,7 @@ async function carryPromptHarness() {
   );
 
   // An exact beta queue can coexist with keys from before runs existed.
-  // Its status wins, while the older note and separate case both survive.
+  // Its status wins. Older notes and drafts added by another tab survive.
   await pageLife(
     {
       runs: [openRunRecord(1, "Current beta"), production],
@@ -1766,6 +1767,18 @@ async function carryPromptHarness() {
           owner: OWNER, person: "Tester A", run: "run-1", delta: { "PWA-051": { s: "pass" } },
         }),
       },
+      prepareStorage(window) {
+        const read = window.Storage.prototype.getItem;
+        let reads = 0;
+        window.Storage.prototype.getItem = function (key) {
+          if (key === legacyKey + ":run-1" && ++reads === 2) {
+            const current = JSON.parse(read.call(this, key));
+            current.delta["PWA-053"] = { n: "Synthetic newer draft" };
+            this.setItem(key, JSON.stringify(current));
+          }
+          return read.call(this, key);
+        };
+      },
     },
     async ({ dom, posts, runTimer }) => {
       const document = dom.window.document;
@@ -1781,6 +1794,7 @@ async function carryPromptHarness() {
         entries: {
           "PWA-051": { s: "pass", n: "Synthetic legacy note" },
           "PWA-052": { s: "fail" },
+          "PWA-053": { n: "Synthetic newer draft" },
         },
       }]);
       assert.equal(dom.window.localStorage.getItem(legacyKey), null);

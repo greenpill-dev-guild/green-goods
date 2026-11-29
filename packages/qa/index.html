@@ -550,13 +550,16 @@
    * to tell them. A queue an older page left carries no stamp at all; the
    * prompt then omits the age rather than inventing one.
    */
-  function writeOutbox(owner, person, delta, touched) {
+  function writeOutbox(owner, person, delta, touched, expected) {
     try {
       const key = outboxKey(owner, openRunId);
-      if (Object.keys(delta).length) {
+      const hasEntries = Object.keys(delta).length > 0;
+      const serialized = hasEntries || expected !== undefined ? localStorage.getItem(key) : null;
+      if (expected !== undefined && serialized !== expected) return "changed";
+      if (hasEntries) {
         let previous = null;
         try {
-          previous = JSON.parse(localStorage.getItem(key) || "null");
+          previous = JSON.parse(serialized || "null");
         } catch (e) {}
         const kept = previous && typeof previous.updatedAt === "string" ? previous.updatedAt : "";
         const updatedAt = touched || kept;
@@ -566,9 +569,7 @@
             owner,
             person,
             ...(openRunId ? { run: openRunId } : {}),
-            // Absent when nothing knows it: a queue an older page left has no
-            // stamp, and inventing "now" here would report a walk from days ago
-            // as edited this minute — the one thing the prompt exists to say.
+            // An older queue may have no timestamp. Preserve that uncertainty.
             ...(updatedAt ? { updatedAt } : {}),
             delta,
           }),
@@ -576,8 +577,8 @@
       } else {
         localStorage.removeItem(key);
       }
-      return true;
-    } catch (e) { return false; }
+      return "written";
+    } catch (e) { return "unavailable"; }
   }
 
   /**
@@ -818,7 +819,7 @@
    * Apply a recovered queue onto the rendered entries and schedule its send.
    * Unsent work from an earlier page life wins over the server copy.
    */
-  function adoptRecoveredOutbox() {
+  function adoptRecoveredOutbox(persisted) {
     if (!who || !Object.keys(outbox).length) return;
     outbox = normalizeOutbox(outbox);
     for (const [caseId, patch] of Object.entries(outbox)) {
@@ -832,7 +833,7 @@
       // into a different run without the tester saying so.
       recovered[caseId] = true;
     }
-    saveOutbox();
+    if (!persisted) saveOutbox();
     if (Object.keys(outbox).length) queueSave(400);
   }
 
@@ -1674,14 +1675,11 @@
     dirty = false;
   }
 
-  function loadQueue() {
-    if (runsSupported && !openRunId) return;
-    outboxNeedsLoad = false;
-    const exact = readOutbox("localStorage", outboxKey(identity, openRunId), identity, who);
-    outbox = dictionary(exact?.delta);
-    const legacy = legacyOutboxesFor(identity, who);
-    if (legacy.length) {
-      outbox = normalizeOutbox(outbox);
+  function migrateLegacyOutboxes(legacy) {
+    const target = outboxKey(identity, openRunId);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const exact = readOutbox("localStorage", target, identity, who);
+      outbox = normalizeOutbox(dictionary(exact?.delta));
       for (const queue of legacy) {
         for (const [caseId, patch] of Object.entries(normalizeOutbox(queue.delta))) {
           mergeOlderOutboxPatch(caseId, patch);
@@ -1689,17 +1687,28 @@
       }
       const stamp = [exact, ...legacy].map((queue) => queue?.updatedAt)
         .filter((value) => typeof value === "string" && value).sort().pop();
-      // Keep the original keys until the destination is durable. A key
-      // updated by another tab since the read still belongs to that tab.
-      if (writeOutbox(identity, who, outbox, stamp)) {
-        for (const { storage, key, serialized } of legacy) {
-          try {
-            if (storage.getItem(key) === serialized) storage.removeItem(key);
-          } catch (e) {}
-        }
+      const result = writeOutbox(identity, who, outbox, stamp, exact?.serialized ?? null);
+      // A second tab changed the destination while this tab built its merge.
+      // Rebuild from that newer queue so its edits and deletions take precedence.
+      if (result === "changed") continue;
+      if (result !== "written") return false;
+      for (const { storage, key, serialized } of legacy) {
+        try {
+          if (storage.getItem(key) === serialized) storage.removeItem(key);
+        } catch (e) {}
       }
+      return true;
     }
-    adoptRecoveredOutbox();
+    return false;
+  }
+
+  function loadQueue() {
+    if (runsSupported && !openRunId) return;
+    outboxNeedsLoad = false;
+    const legacy = legacyOutboxesFor(identity, who);
+    const migrated = legacy.length > 0 && migrateLegacyOutboxes(legacy);
+    if (!migrated) outbox = dictionary(storedOutboxFor(identity, who));
+    adoptRecoveredOutbox(migrated);
   }
 
   async function selectEnvironment(environment) {
