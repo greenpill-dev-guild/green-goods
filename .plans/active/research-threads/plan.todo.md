@@ -64,7 +64,7 @@
   closure; frontmatter status.
 - `docs/routines/README.md`: portfolio rows, connector matrix, channel mapping, notification
   policy, scope discipline, model tier.
-- `.claude/skills/research-agenda/SKILL.md` and its README: `review` mode as the delegated
+- `.claude/skills/research-agenda/SKILL.md` (retired in November 2026) and its README: `review` mode as the delegated
   review (R20).
 - `.claude/context/linear-routing-rules.md`: one clause on the Customer Need line for partner
   research asks (R8), with link, routing and consistency proof.
@@ -124,7 +124,7 @@ Verification: `check-guidance-links.mjs`; the rows match the two specs' frontmat
 
 ### Step 5: Delegated review mode (shipped in PR #1512)
 
-Rewrite the `review` mode of `.claude/skills/research-agenda/SKILL.md` per R20 and update its
+Rewrite the `review` mode of `.claude/skills/research-agenda/SKILL.md` (retired in November 2026) per R20 and update its
 README: rule-based classification, the numbered round for stage, horizon, order, question and
 implementable-when changes, the `## Delegated review · {date}` section, the edition bump through
 `apply`, and the hand-off of commit and PR to the session. Add to the Saturday spec that the

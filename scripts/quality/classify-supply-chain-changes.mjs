@@ -23,7 +23,6 @@ const guidancePrefixes = [
   ".codex/",
   ".claude/",
   ".plans/",
-  "docs/routines/",
   "scripts/harness/",
   "scripts/quality/check-guidance-links",
   "scripts/quality/check-skill-behavior-contracts",

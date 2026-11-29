@@ -123,9 +123,10 @@ degraded source becomes one flag line in the run's summary.
    The Blob store holds no build SHA, so this line ties the verdicts to a deployable. Pass the SHAs
    to `qa report --build client=<sha>,admin=<sha>`.
 2. **PostHog.** Switch to each surface's project (App `163591` for the PWA and website, Admin
-   `262122` for admin; skip docs). First run the degraded-telemetry probe from
-   [`sync-triage-pulse.md` § Phase 3](../../../../docs/routines/sync-triage-pulse.md); when the
-   exception payloads are structurally empty, flag `posthog: degraded` and skip matching. When
+   `262122` for admin; skip docs). First run the degraded-telemetry probe: query the last 14 days
+   of `$exception` events on both projects; when `properties.$exception_type` and
+   `properties.$exception_message` are null on every row, the exception payloads are structurally
+   empty, so flag `posthog: degraded` and skip matching. When
    healthy, match each fail or blocked slice to in-window exceptions on its surface and route, and
    keep only safe-summary fields: error hash, sessions, users, first and last seen, confidence.
    The parent gets at most one line of per-surface counts. An in-window error hash that matches no

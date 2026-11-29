@@ -26,7 +26,6 @@ import {
 import {
   publicAgentRouteSources,
   readJson,
-  routineConnectorSources,
   skillCatalogSources,
   supportedChainIds,
   workflowSourcePaths,
@@ -89,7 +88,6 @@ export function createProjections(root = REPO_ROOT) {
   ];
   const workflows = workflowSourcePaths(root);
   const publicAgentRoutes = publicAgentRouteSources(root, AGENT_API, PUBLIC_ROUTE_CONTRACTS);
-  const connectorRoutines = routineConnectorSources(root, "docs/routines");
   const routedSkillSources = [...new Set((taskRouting.tasks ?? []).map((task) => task.skill).filter(Boolean))]
     .sort()
     .map((skill) => `.claude/skills/${skill}/SKILL.md`);
@@ -98,8 +96,8 @@ export function createProjections(root = REPO_ROOT) {
     {
       scope: "package",
       output: "docs/docs/builders/agentic/mcp-guide.mdx",
-      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS, ...connectorRoutines],
-      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS, routines: connectorRoutines }),
+      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS],
+      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS }),
     },
     { scope: "package", output: "docs/docs/builders/packages/commands.mdx", sources: [
       "package.json",

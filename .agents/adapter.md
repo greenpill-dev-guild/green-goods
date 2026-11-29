@@ -181,7 +181,7 @@ Hook-location complaints in general: `bash .claude/scripts/validate-hook-locatio
 - Current events, health endpoints, and logger interfaces: their code and package exports.
 
 ### Telemetry
-PostHog measures scale, version range, regional distribution, and session patterns; Sentry supplies stack, release, and suspect-code context. Curated question library and privacy-safe outputs: `docs/routines/posthog-questions.md` and `docs/routines/README.md`.
+PostHog measures scale, version range, regional distribution, and session patterns; Sentry supplies stack, release, and suspect-code context. Curated question library and privacy-safe outputs: `.claude/context/posthog-questions.md`.
 
 ### Known-failure notes
 A project memory per subsystem, such as `project_<subsystem>_known_failures.md`.
@@ -203,7 +203,7 @@ A project memory per subsystem, such as `project_<subsystem>_known_failures.md`.
 Read-only on Linear while debugging, except the slice states above (only on the slice being worked) and the merge closeout the routing rules authorize. Shared core (team routing, `.plans` and `source:plans`, projects, labels, privacy, prompt before create): `.claude/context/linear-routing-rules.md`. After a bug is reproduced and root-caused:
 - raw user or telemetry signal → a Linear Customer Need on the Product team, with the body Source / Customer type / Need statement / Evidence / Disposition;
 - accepted fixes, QA follow-ups, or product investigations → a Product issue with `activity:build` (`activity:maintenance` for hygiene), the relevant `package:*`, and `protocol:*`;
-- PostHog and Sentry privacy for Linear: `AGENTS.md` § Linear Workspace and `docs/routines/README.md`.
+- PostHog and Sentry privacy for Linear: `AGENTS.md` § Linear Workspace and the privacy boundary in `.claude/context/posthog-questions.md`.
 
 ## plan
 

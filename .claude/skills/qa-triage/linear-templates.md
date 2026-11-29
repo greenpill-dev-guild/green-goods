@@ -1,6 +1,6 @@
 # Linear Body Templates — `/qa-triage`
 
-These templates mirror [`bug-intake`](../../../docs/routines/bug-intake.md) Phase 3's body shape, adapted for the interactive single-source case (no Discord ack, no daily summary — those belong to the routine).
+These templates mirror the scheduled bug intake's body shape, adapted for the interactive single-source case (no Discord ack and no daily summary: those belong to the scheduled loop).
 
 **Drop any section you cannot fill.** A heading followed by `—`, "needs repro",
 or a paragraph explaining that PostHog matched nothing costs the reader a stop
@@ -18,7 +18,7 @@ headings: the problem in prose, a short **Done when**, one source line.
 
 Three hard constraints Linear enforces on every payload:
 
-1. **`ai:*` is single-value-per-Issue.** Only ONE of `ai:codex`, `ai:routine` may be applied (`ai:claude` was retired 2026-09-11 — interactive Claude writes carry no ai:* label). When both an "origin" agent and a "delegate-to" agent apply to the same Issue (e.g., Claude created it, Codex is fixing it), the **delegate-to** wins as the label; the originating agent goes in a comment, not the body (the `## Provenance` section was retired 2026-08-27). If only one role applies (no delegation), use the originating agent. **When to route to Codex:** apply `ai:codex` when the Issue clears the **Codex-ready bar** (clear behavior + named surface + suggestable fix + validation — see [`docs/routines/README.md` § Codex hand-off](../../../docs/routines/README.md)); also set the Linear **delegate** to the Codex agent (the human stays assignee/reviewer) when it clears the **autonomous-confident bar** (concrete fix + bounded non-`critical` surface + mechanical + validation). Otherwise keep `ai:routine` / the originating agent.
+1. **`ai:*` is single-value-per-Issue.** Only ONE of `ai:codex`, `ai:routine` may be applied (`ai:claude` was retired 2026-09-11 — interactive Claude writes carry no ai:* label). When both an "origin" agent and a "delegate-to" agent apply to the same Issue (e.g., Claude created it, Codex is fixing it), the **delegate-to** wins as the label; the originating agent goes in a comment, not the body (the `## Provenance` section was retired 2026-08-27). If only one role applies (no delegation), use the originating agent. **When to route to Codex:** apply `ai:codex` when the Issue clears the **Codex-ready bar** (clear behavior + named surface + suggestable fix + a validation command); also set the Linear **delegate** to the Codex agent (the human stays assignee/reviewer) when it clears the **autonomous-confident bar** (concrete fix + bounded non-`critical` surface + mechanical + validation). Otherwise keep `ai:routine` / the originating agent.
 2. **`package:*` is single-value-per-Issue.** When a bug spans two packages (e.g., admin display + indexer enrichment, or shared hook + client view), the **primary surface** wins as the label; the secondary package(s) are named in the problem sentence (the `## Surface` block is retired) with a one-line note explaining the constraint.
 3. **Customer Needs cannot be standalone.** Linear's API requires `Exactly one of projectId or issueId must be defined` — every Customer Need must link to an Issue via the `issue` parameter. There is no standalone Need disposition; use `track-only` (Customer Need + lightweight Backlog tracking Issue).
 

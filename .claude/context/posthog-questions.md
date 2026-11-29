@@ -1,18 +1,20 @@
 # PostHog Curated Questions
 
-> Canonical curated-question library for PostHog reads across Green Goods routines and
-> skills. Two lenses (product/quality, growth/BD), one privacy boundary, one shared answer
-> per question. The retired `.claude/skills/posthog-questions/SKILL.md` moved here in the
-> 2026-07 round-2 consolidation because it is a data dictionary, not a procedure.
+> Canonical curated-question library for PostHog reads across Green Goods skills and
+> agents. Two lenses (product/quality, growth/BD), one privacy boundary, one shared answer
+> per question. The retired posthog-questions skill moved here in the
+> 2026-07 round-2 consolidation because it is a data dictionary, not a procedure. The library
+> moved from `docs/routines/` to `.claude/context/` in November 2026, when the scheduled routine
+> specs left this repository.
 
-Single source of truth for every PostHog read a routine or interactive skill should need. Routines reference questions **by name** (`errors.recent`, `funnel.onboarding`, etc.) — never paste raw HogQL into a routine prompt. When a question's underlying query needs to evolve, edit it here once and every consumer picks up the change.
+Single source of truth for every PostHog read an agent or interactive skill should need. Consumers reference questions **by name** (`errors.recent`, `funnel.onboarding`, etc.) — never paste raw HogQL into a prompt. When a question's underlying query needs to evolve, edit it here once and every consumer picks up the change.
 
 ## When to use this library
 
-- Authoring or editing a routine that needs PostHog data — pick a named question instead of writing HogQL.
+- Authoring or editing an agent workflow that needs PostHog data — pick a named question instead of writing HogQL.
 - Authoring or editing a skill that pulls PostHog evidence (e.g. `debug`) — reference the same library so privacy boundaries match.
-- Reviewing a routine for compliance — every PostHog call should resolve to a name in this file. Raw HogQL outside this file is a `routine-self-audit` violation.
-- Designing a new metric — propose a new question entry here first, then wire routines.
+- Reviewing an agent workflow for compliance: every PostHog call should resolve to a name in this file.
+- Designing a new metric — propose a new question entry here first, then wire its consumers.
 
 Treat this file as the registry of allowed question names, privacy modes, output fields, and current invocation paths.
 
@@ -58,33 +60,33 @@ Each question has:
 - **Saved-Insight ID** — populated when a human has created a tunable Insight in the PostHog UI for this question. When present, the connector path prefers the Insight; the script path still uses HogQL.
 - **Output schema** — exact field names + which fields are public-safe vs private-only.
 - **Required emit-side events** — the events the question depends on. If any are absent in production, the question is `blocked` and consumers must skip it gracefully.
-- **Used by** — list of routines/skills that reference this question. Updated as new consumers wire in.
+- **Used by** — list of skills and agent workflows that reference this question. Updated as new consumers wire in.
 
 > **Promotion rule**: every question starts as HogQL-only. Promote to a Saved Insight only when a human actually wants to tune the underlying query in the PostHog UI. Don't pre-create Insights nobody is going to maintain.
 
-## Calling pattern (for routines and skills)
+## Calling pattern (for agents and skills)
 
-**There is no `posthog.run_question(name, vars)` RPC and no `script ask <name>` subcommand.** The concrete invocation a routine actually writes:
+**There is no `posthog.run_question(name, vars)` RPC and no `script ask <name>` subcommand.** The concrete invocation an agent actually uses:
 
-- **Claude routines and interactive Claude Code work**: use the PostHog connector as the primary path. Switch to the right project (`POSTHOG_PROJECT_ID_APP`, `POSTHOG_PROJECT_ID_ADMIN`, or `POSTHOG_PROJECT_ID_AGENT`) and run the HogQL block from this file verbatim through connector `query-run`. The routine prompt should reference the question by name in its `## PostHog usage` section and point to this file as the source of the HogQL.
+- **Interactive Claude Code work and agents with the connector**: use the PostHog connector as the primary path. Switch to the right project (`POSTHOG_PROJECT_ID_APP`, `POSTHOG_PROJECT_ID_ADMIN`, or the Agent project, `262124`) and run the HogQL block from this file verbatim through connector `query-run`. A prompt should reference the question by name and point to this file as the source of the HogQL.
   ```
   Run question `funnel.onboarding` (window 30d) via the PostHog connector's
   query-run, using the HogQL block defined under that name in
-  docs/routines/posthog-questions.md. Privacy mode: public.
+  .claude/context/posthog-questions.md. Privacy mode: public.
   ```
-- **Local/Codex/non-Claude fallback only**: product/quality questions that match a script command (`errors.recent` → `errors`, `errors.detail` → `error-detail`, `errors.recurring` → `recurring`, `errors.match-bug-report` → `match-bug-report`, `replay.user-sessions` → `user-sessions`) may use `scripts/agents/posthog-query.ts` when the connector is unavailable and the local environment explicitly provides `POSTHOG_PROJECT_API_KEY`, single-project `POSTHOG_PROJECT_ID`, and `POSTHOG_HOST`. The script's `error_hash` is a SHA-256 prefix, not this library's `cityHash64`, so a hash from one path cannot be looked up in the other.
+- **Local/Codex/non-Claude fallback only**: product/quality questions that match a script command (`errors.recent` → `errors`, `errors.detail` → `error-detail`, `errors.recurring` → `recurring`, `errors.match-bug-report` → `match-bug-report`, `replay.user-sessions` → `user-sessions`) may use `scripts/agents/posthog-query.ts` when the connector is unavailable and the local environment explicitly provides `POSTHOG_PROJECT_API_KEY`, single-project `POSTHOG_PROJECT_ID`, and `POSTHOG_HOST`. The script's `error_hash` is a SHA-256 prefix, not this library's cityHash64, so a hash from one path cannot be looked up in the other.
   ```bash
   bun scripts/agents/posthog-query.ts errors --recent 24h --privacy public
   bun scripts/agents/posthog-query.ts error-detail <error-hash> --window 7d
   ```
 
-Reviewing a routine: any HogQL block must match a HogQL block in this file verbatim, or it's a `routine-self-audit` violation.
+Reviewing an agent workflow: any HogQL block must match a HogQL block in this file verbatim.
 
 ## Privacy boundary
 
 > ⚠️ **Hard boundary — non-negotiable.** Applies to every question below and every consumer (routine, skill, agent), on every shared surface (Linear body, Discord, PR, doc). A question's `public-safe` default never overrides this table. When unsure, treat a field as private.
 
-The same boundary the bug-intake routine uses, applied to every consumer. Never violate this even when a question's default privacy is `public-safe`.
+The same boundary applies to every consumer. Never violate this even when a question's default privacy is `public-safe`.
 
 | Field class | Allowed in shared surface (Linear body, Discord, PR, doc) | Private-only |
 |---|---|---|
@@ -838,20 +840,20 @@ Do not write a question for these until the underlying events ship. **Consuming*
 
 - `actions.template-creation-rate` — depends on `admin_action_create_success`, which is defined but unwired (no tracker, no call site; the whole `admin_action_*` family is orphaned constants). Marked 🚫 BLOCKED in its entry above (2026-05-24). Wire the event (`trackAdminActionCreateSuccess` + a call in `CreateAction.tsx`) or repoint the question at the indexer `Action` entity before any consumer uses it again.
 
-## Routine integration checklist
+## Integration checklist
 
-A routine wiring this library should:
+An agent workflow wiring this library should:
 
 1. List the question names it consumes in a `## PostHog usage` section near the top of its prompt.
 2. State each connector call with the named question, project env var, bind variables, and privacy mode, e.g. `funnel.onboarding` on `POSTHOG_PROJECT_ID_APP` with `{ window: "30d" }`, privacy `public`.
-3. Map output fields to the routine's Discord post / Linear body / Drive doc, **only** using fields marked public in the question's output schema (or pass `privacy: "public"` to the call).
-4. State a fail-soft behavior: if the question returns an error or no data, log it in the routine's failure block and continue rather than aborting the run.
-5. Never inline raw HogQL; never invent a question name not in this file. Both are `routine-self-audit` violations once Phase 3 lands.
+3. Map output fields to its Discord post / Linear body / Drive doc, **only** using fields marked public in the question's output schema (or pass `privacy: "public"` to the call).
+4. State a fail-soft behavior: if the question returns an error or no data, log it in the run's failure block and continue rather than aborting the run.
+5. Never inline raw HogQL; never invent a question name not in this file.
 
 ## Anti-Patterns
 
-- Inlining raw HogQL in routine prompts when a named question already exists.
-- Adding a routine-specific PostHog query outside this file instead of promoting it to a named question first.
+- Inlining raw HogQL in agent prompts when a named question already exists.
+- Adding a one-off PostHog query outside this file instead of promoting it to a named question first.
 - Sharing replay URLs, session IDs, distinct IDs, wallet addresses, reporter identifiers, or full stack/query-string details in public surfaces.
 - Treating aspirational `posthog.run_question(...)` examples as callable runtime until the wrapper actually exists.
 - Marking a question public-safe when it returns one row per user or any single-user evidence.
@@ -859,15 +861,14 @@ A routine wiring this library should:
 ## Related Skills
 
 - `debug` uses product-quality questions for bug investigation and reporter/session lookup.
-- Routine setup, cloud-run configuration, and automation wiring live in [`docs/routines/README.md`](README.md).
 - `plan` owns follow-up implementation planning when a new question needs emit-side events or a wrapper script.
 
 ## Versioning
 
 Versions are recorded **inline on the question entry** as a dated `vX.Y.Z` bullet (see
 `failures.conversion-kill` v1.3.0). The `version:` front-matter field this section used to
-reference was removed when `.claude/skills/posthog-questions/SKILL.md` was retired. No
-routine doc carries one — don't reintroduce it, record the bump on the question instead.
+reference was removed when the posthog-questions skill was retired. No
+consumer carries one — don't reintroduce it, record the bump on the question instead.
 
 Bump a question's inline version when:
 
@@ -875,4 +876,4 @@ Bump a question's inline version when:
 - Changing a question's HogQL in a way that alters the output schema (consumers must re-validate).
 - Changing the privacy boundary (consumers must re-audit their public surfaces).
 
-Pure HogQL refactors that preserve the output schema do not need a bump but should record a one-line note in the routine self-audit log.
+Pure HogQL refactors that preserve the output schema do not need a bump but should record a one-line note on the question entry.
