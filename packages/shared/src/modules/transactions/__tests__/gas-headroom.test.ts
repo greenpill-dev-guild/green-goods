@@ -20,7 +20,17 @@ describe("gas headroom", () => {
       calls: [{ gasHeadroomPercent: 10 }, {}, { gasHeadroomPercent: 50 }],
       gas: 300_000n,
     },
-  ])("adds the most any call asks for to the estimate when $name", ({ calls, gas }) => {
+    {
+      name: "two callbacks need more gas than the requested percentage",
+      calls: [{ gasBuffer: 1_000_000n }, { gasBuffer: 1_000_000n, gasHeadroomPercent: 50 }],
+      gas: 2_200_000n,
+    },
+    {
+      name: "the requested percentage needs more gas than the callback",
+      calls: [{ gasBuffer: 20_000n, gasHeadroomPercent: 50 }],
+      gas: 300_000n,
+    },
+  ])("applies the required allowance when $name", ({ calls, gas }) => {
     expect(withGasHeadroom(200_000n, calls)).toBe(gas);
   });
 
