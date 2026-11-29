@@ -66,6 +66,7 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
     (await cards.first().innerText()).split("\n").find((l) => l.trim().length > 3) ?? ""
   ).trim();
   if (!firstName) blocked("the first garden card has no readable name to search for");
+  const firstHref = await cards.first().getAttribute("href");
   await search.fill(firstName);
   if (all > 1) {
     await expect
@@ -75,9 +76,10 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
       })
       .toBeLessThan(all);
   }
-  expect(await cards.count(), `searching "${firstName}" still finds that garden`).toBeGreaterThan(
-    0
-  );
+  await expect(
+    page.locator(`main a[href="${firstHref}"]`).first(),
+    `searching "${firstName}" keeps that garden in the listing`
+  ).toBeVisible();
 
   await search.fill("zzqxqzzqxqzz");
   await expect

@@ -51,10 +51,10 @@ test("QA-PASSKEY-SIGN-IN the installed App signs in with the QA passkey", async 
   qa,
   qaPasskey,
 }) => {
-  if (!qaPasskey) throw new Error("No QA passkey was given (GREEN_GOODS_QA_PASSKEY)");
+  if (!qaPasskey.passkey) throw new Error(qaPasskey.problem);
   const app = await qa.openApp();
   // The authenticator lives as long as this session, which closes with the page.
-  await addQaPasskey(app, qaPasskey);
+  await addQaPasskey(app, qaPasskey.passkey);
   // The deployed App's entry offers Already have an account?; newer builds offer Continue with
   // Passkey (or Use Different Username). Each leads to the username step on a fresh profile.
   const haveAccount = /^(already have an account\?|use different username|continue with passkey)$/i;
@@ -64,7 +64,11 @@ test("QA-PASSKEY-SIGN-IN the installed App signs in with the QA passkey", async 
     .first()
     .click({ timeout: 45_000 });
   const name = /username or ens handle/i;
-  await app.getByLabel(name).or(app.getByPlaceholder(name)).first().fill(qaPasskey.userName);
+  await app
+    .getByLabel(name)
+    .or(app.getByPlaceholder(name))
+    .first()
+    .fill(qaPasskey.passkey.userName);
   // The deployed App names this button Sign in with Passkey and only signs in. A later build
   // names it Continue and also creates a missing account; creation is refused either way, so
   // a wrong username fails here instead of registering.

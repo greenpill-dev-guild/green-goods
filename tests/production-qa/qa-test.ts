@@ -58,22 +58,25 @@ export function blocked(reason: string): never {
   throw new Error("unreachable");
 }
 
-export const test = base.extend<
-  { identity: Identity; qa: QaCase },
-  { qaPasskey: QaPasskey | null }
->({
+/** The QA passkey the run was given, or why there is none: absent, or present but unreadable. */
+export type QaPasskeyGiven =
+  | { passkey: QaPasskey; problem?: never }
+  | { passkey: null; problem: string };
+
+export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey: QaPasskeyGiven }>({
   identity: ["steward", { option: true }],
 
   // Taken once per worker before any browser starts, so no browser inherits the secret.
   qaPasskey: [
     async ({}, use) => {
-      let passkey: QaPasskey | null = null;
+      let given: QaPasskeyGiven;
       try {
-        passkey = takeQaPasskey();
-      } catch {
-        passkey = null;
+        given = { passkey: takeQaPasskey() };
+      } catch (error) {
+        // takeQaPasskey's messages name the missing or invalid field, never a value.
+        given = { passkey: null, problem: error instanceof Error ? error.message : String(error) };
       }
-      await use(passkey);
+      await use(given);
     },
     { scope: "worker", auto: true },
   ],
@@ -109,69 +112,83 @@ export const test = base.extend<
       });
       throw error;
     }
-    await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
-    if (address && profile.chainId) {
-      await installQaWallet(browser.context, address, profile.chainId, (method) =>
-        writes.push(`wallet refused ${method}`)
-      );
-    }
-    await browser.context.route("**/*", async (route) => {
-      const request = route.request();
-      if (KEPT_LOCAL.test(request.url())) {
-        keptLocal++;
-        return route.fulfill({ status: 204, body: "" });
-      }
-      const reason = writeReason({
-        method: request.method(),
-        url: request.url(),
-        postData: request.postData(),
-      });
-      if (reason) {
-        writes.push(reason);
-        return route.abort("blockedbyclient");
-      }
-      return route.continue();
-    });
-    // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
-    // the QA browser opens.
-    const tab = async (origin: string, path = "/") => {
-      const page = await browser.context.newPage();
-      await page.setViewportSize(DESKTOP);
-      await page.goto(new URL(path, origin).toString());
-      return page;
-    };
-    const qa: QaCase = {
-      browser,
-      identity,
-      writes,
-      openApp: () => browser.openInstalledApp(profile.appOrigin),
-      openSite: (path) => tab(profile.appOrigin, path),
-      openHub: (path) => tab(profile.hubOrigin, path),
-    };
     try {
-      await use(qa);
-      expect(writes, "no request would have written").toEqual([]);
-    } finally {
-      const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
-      writeReceipt(profile.evidenceDir, receiptName, {
-        kind: caseId,
-        at: startedAt.toISOString(),
-        machine: profile.machine,
-        environment,
-        identity,
-        sessionType: observeSessionType(),
-        browserChannel: "playwright-chromium",
-        browserApp: browser.label,
-        wallet: address ? QA_WALLET_NAME : "none",
-        url: profile.appOrigin,
-        deployedBuild: await readDeployedRelease(profile.appOrigin),
-        analyticsKeptLocal: keptLocal,
-        refusedWrites: writes,
-        verdict: blockedNote ? "blocked" : testInfo.status === "passed" ? "pass" : "fail",
-        blockedReason: blockedNote,
-        failure: testInfo.error?.message?.split("\n")[0],
+      await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
+      if (address && profile.chainId) {
+        await installQaWallet(browser.context, address, profile.chainId, (method) =>
+          writes.push(`wallet refused ${method}`)
+        );
+      }
+      await browser.context.route("**/*", async (route) => {
+        const request = route.request();
+        if (KEPT_LOCAL.test(request.url())) {
+          keptLocal++;
+          return route.fulfill({ status: 204, body: "" });
+        }
+        const reason = writeReason({
+          method: request.method(),
+          url: request.url(),
+          postData: request.postData(),
+        });
+        if (reason) {
+          writes.push(reason);
+          return route.abort("blockedbyclient");
+        }
+        return route.continue();
       });
-      await browser.close();
+      // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
+      // the QA browser opens.
+      const tab = async (origin: string, path = "/") => {
+        const page = await browser.context.newPage();
+        await page.setViewportSize(DESKTOP);
+        await page.goto(new URL(path, origin).toString());
+        return page;
+      };
+      const qa: QaCase = {
+        browser,
+        identity,
+        writes,
+        openApp: () => browser.openInstalledApp(profile.appOrigin),
+        openSite: (path) => tab(profile.appOrigin, path),
+        openHub: (path) => tab(profile.hubOrigin, path),
+      };
+      await use(qa);
+    } finally {
+      // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
+      await browser.close().catch(() => undefined);
+      const refused = [...writes];
+      const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
+      const verdict = refused.length
+        ? "fail"
+        : blockedNote
+          ? "blocked"
+          : testInfo.status === "passed"
+            ? "pass"
+            : "fail";
+      try {
+        writeReceipt(profile.evidenceDir, receiptName, {
+          kind: caseId,
+          at: startedAt.toISOString(),
+          machine: profile.machine,
+          environment,
+          identity,
+          sessionType: observeSessionType(),
+          browserChannel: "playwright-chromium",
+          browserApp: browser.label,
+          wallet: address ? QA_WALLET_NAME : "none",
+          url: profile.appOrigin,
+          deployedBuild: await readDeployedRelease(profile.appOrigin),
+          analyticsKeptLocal: keptLocal,
+          refusedWrites: refused,
+          verdict,
+          blockedReason: refused.length ? undefined : blockedNote,
+          failure: refused.length
+            ? `requests refused as writes: ${refused.join("; ")}`
+            : testInfo.error?.message?.split("\n")[0],
+        });
+      } finally {
+        expect(refused, "no request would have written").toEqual([]);
+      }
     }
   },
 });

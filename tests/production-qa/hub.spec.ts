@@ -157,7 +157,27 @@ test("ADM-007 Endowment and vault routes are role-gated and readable", async ({ 
     const funding = hub.getByRole("button", {
       name: /deposit|withdraw|harvest|distribute|endow|fund/i,
     });
-    const labels = (await funding.allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    // Funding controls render once the vault has loaded: wait until nothing on the sheet is marked
+    // busy, then until the set of controls stops changing. (Decorative skeletons, such as an image
+    // placeholder, are not loading state.) A route with no vault legitimately shows none.
+    await expect(
+      hub.getByTestId("main-sheet").locator('[aria-busy="true"], [data-loading="true"]'),
+      `${path} has finished loading`
+    ).toHaveCount(0, { timeout: 30_000 });
+    const readLabels = async () =>
+      (await funding.allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    let labels = await readLabels();
+    await expect
+      .poll(
+        async () => {
+          const now = await readLabels();
+          const settled = now.join("|") === labels.join("|");
+          labels = now;
+          return settled;
+        },
+        { message: `${path}'s funding controls settle`, intervals: [2_000], timeout: 20_000 }
+      )
+      .toBe(true);
     test.info().annotations.push({
       type: `funding controls on ${path}`,
       description: labels.join(", ") || "none",
