@@ -7,13 +7,13 @@
  * expects, so a session that ran in the browser closes out exactly like one
  * driven from the terminal.
  *
- *   bun run qa pull [--slug 2026-09-02] [--run open|latest-closed|run-N] [--out tmp/qa-session/<slug>] [--force]
+ *   bun run qa pull [--slug 2026-09-02] [--run open[:environment]|latest-closed[:environment]|run-N] [--out tmp/qa-session/<slug>] [--force]
  *
  * Reads the per-tester shards of ONE run straight from the Blob store with
  * BLOB_READ_WRITE_TOKEN, NOT through the deployed app — so ingestion works
  * without an app session, and still works if the deploy is down. The default
  * is the open run; a call report that ran after a rollover pulls the run the
- * call recorded into by id, or `latest-closed`.
+ * call recorded into by ID, even if it has since closed.
  *
  * Results never enter git: everything lands under gitignored tmp/.
  */
@@ -39,11 +39,14 @@ import { fileURLToPath } from "node:url";
 import {
   LEGACY_SHARD_PREFIX,
   RUN_INDEX_PATH,
+  RUN_SELECTOR_ERROR,
   type RunIndex,
   type RunRecord,
+  describeOpenRuns,
   describeRun,
   legacyRunRecord,
-  openRun,
+  openRuns,
+  parseRunSelector,
   runIndexShapeError,
   runShardPrefix,
 } from "../../packages/qa/runs";
@@ -60,11 +63,9 @@ export interface Options {
   slug: string;
   outDir: string;
   force: boolean;
-  /** `open`, `latest-closed`, or a run id such as `run-2`. */
+  /** An open or latest-closed selector, optionally scoped by environment, or a run id. */
   run: string;
 }
-
-const RUN_SELECTOR = /^(?:open|latest-closed|run-[1-9]\d{0,5})$/;
 
 /** The run a pull read, with every shard it holds. */
 export interface PulledRun {
@@ -465,7 +466,7 @@ export function parseArgs(argv: string[]): Options {
     if (!value || value.startsWith("--")) throw new Error(`missing value for '${flag}'`);
     if (flag === "--slug") slug = value;
     else if (flag === "--run") {
-      if (!RUN_SELECTOR.test(value)) throw new Error("--run must be open, latest-closed, or a run id such as run-2");
+      if (!parseRunSelector(value)) throw new Error(RUN_SELECTOR_ERROR);
       run = value;
     } else outDir = value;
     index++;
@@ -667,19 +668,32 @@ export async function readRunIndex(token: string, access?: Pick<BlobAccess, "get
   return parsed as RunIndex;
 }
 
-/** Resolve `open`, `latest-closed`, or a run id against the index, or throw a message that names the runs. */
 export function selectRun(index: RunIndex, selector: string): RunRecord {
-  if (selector === "open") return openRun(index);
-  if (selector === "latest-closed") {
-    const closed = index.runs.filter((run) => run.closedAt);
-    if (!closed.length) throw new Error("no run has been closed yet — pass --run open or a run id");
-    return closed[closed.length - 1];
+  const parsed = parseRunSelector(selector);
+  if (!parsed) throw new Error(RUN_SELECTOR_ERROR);
+  if (parsed.id) {
+    const run = index.runs.find((candidate) => candidate.id === parsed.id);
+    if (run) return run;
+    throw new Error(`run ${selector} does not exist — the store holds ${index.runs.map((run) => run.id).join(", ")}`);
   }
-  const run = index.runs.find((candidate) => candidate.id === selector);
-  if (!run) {
-    throw new Error(`run ${selector} does not exist — the store holds ${index.runs.map((r) => r.id).join(", ")}`);
+
+  const latest = parsed.kind === "open" ? openRuns(index) : {};
+  if (parsed.kind === "latest-closed") {
+    for (const run of index.runs) {
+      if (run.closedAt) latest[run.environment] = run;
+    }
   }
-  return run;
+  const candidates = Object.values(latest);
+  const run = parsed.environment
+    ? latest[parsed.environment]
+    : latest.beta ?? (candidates.length === 1 ? candidates[0] : undefined);
+  if (run) return run;
+
+  const ambiguous = !parsed.environment && candidates.length > 1;
+  const hint = ambiguous
+    ? `matches multiple environments (${candidates.map((run) => `${run.environment}: ${run.id}`).join(", ")}); choose an environment or run id`
+    : "has no matching run";
+  throw new Error(`--run ${selector} ${hint}. Open runs: ${describeOpenRuns(index)}`);
 }
 
 /**
@@ -687,8 +701,8 @@ export function selectRun(index: RunIndex, selector: string): RunRecord {
  *
  * A store the deployed app has not touched since runs shipped has no index
  * yet; its legacy shards are exactly what Run 1 will be migrated from, so the
- * open run is read from there and the caller is told. Any other selector needs
- * a real index, because nothing else exists to select.
+ * beta open run is read from there and the caller is told. Other environments
+ * and closed runs need a stored index.
  */
 export async function readRun(
   token: string,
@@ -698,8 +712,8 @@ export async function readRun(
 ): Promise<PulledRun> {
   const index = await readRunIndex(token, access);
   if (!index) {
-    if (selector !== "open") {
-      throw new Error("the store has no run index yet, so only --run open (the legacy shards) can be pulled");
+    if (selector !== "open" && selector !== "open:beta") {
+      throw new Error("the store has no run index yet, so only --run open or open:beta (the legacy shards) can be pulled");
     }
     warn("qa:pull: the store has no run index yet — reading the legacy shards as Run 1; open the deployed app once to migrate");
     const shards = await readShards(token, access, LEGACY_SHARD_PREFIX);

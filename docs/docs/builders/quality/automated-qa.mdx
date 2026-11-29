@@ -1,0 +1,335 @@
+---
+title: Automated QA
+sidebar_label: Automated QA
+slug: /builders/quality/automated-qa
+audience: developer
+owner: product
+last_verified: 2026-11-28
+feature_status: In progress
+source_of_truth:
+  - .claude/context/qa.md
+  - scripts/data/qa-test-catalog.json
+  - scripts/data/qa-test-id-ledger.json
+  - packages/qa/README.md
+  - packages/qa/auth.ts
+  - packages/qa/runs.ts
+  - packages/qa/api/runs.ts
+  - docs/docs/builders/quality/product-experience-qa.mdx
+  - tests/installed-pwa/playwright.config.ts
+  - tests/production-qa/playwright.config.ts
+  - tests/fixtures/qa-cdp.ts
+  - tests/fixtures/qa-browser.ts
+  - tests/fixtures/qa-wallet.ts
+  - tests/fixtures/qa-passkey.ts
+  - tests/fixtures/production-qa-guard.ts
+keywords: [QA, automated QA, dry run, qualification, PWA, admin, QA profile, CDP]
+---
+
+# Automated QA
+
+Use this workflow to repeat a bounded product dry run and record what it actually proves.
+It covers a dedicated test garden in the Green Goods App and Hub, stopping before any product
+write. It complements [Product QA](./product-experience-qa) and the automated runners in the
+[Testing Guide](/builders/testing).
+
+This workflow is **in progress**. An assisted walkthrough does not qualify unattended execution.
+Keep recurring execution read-only until profile persistence, authentication, production analytics
+controls or recurring permission, and recorder rollover have passed the gates below. This page defines the procedure;
+private operational records own qualification evidence, actual runs, and schedule configuration.
+
+## Scope and environments
+
+Agree on one dedicated test garden and a case list before starting. Run in a dedicated QA
+browser profile on a local QA machine: Google Chrome on the QA workstation and Brave Beta on the
+second QA machine. Each profile holds only QA identities: separate Rabby gardener and steward
+wallets and the QA passkey. Never use a profile, wallet or passkey that belongs to a person's own
+accounts, and never attach automation to a browser instance that also holds one. Keep garden
+identity, account addresses, credentials, and membership evidence in the restricted operational
+record.
+
+The protocol runs on several chains, so every case names its chain. Take it from the catalog and
+the app, and confirm it before any upload, queue admission or signature.
+
+| Surface | Target and interpretation |
+|---|---|
+| Production client and PWA | [greengoods.app](https://greengoods.app) (`www` redirects there). Record whether this is a desktop tab or an installed app on actual hardware. On production an ordinary tab always shows the website: App cases run only in the installed window. |
+| Production admin | [hub.greengoods.app](https://hub.greengoods.app). Verify the selected garden and steward access before opening review views. |
+| QA recorder | [qa.greengoods.app](https://qa.greengoods.app). This records findings; its hostname does not make a product run a beta run. |
+| Beta, staging, or local product | Use only the explicitly selected deployment and record its origin and environment separately. Results do not establish production coverage. |
+
+Resolve the deployed client, admin, and recorder revisions each time. Keep the observation date,
+origin, build SHA, and deployed catalog revision in the private receipt. A previously verified SHA
+is a dated observation, never a permanent target or proof of the current deployment. Record unknown
+revisions as unknown. Record into the run for the environment you tested. If you record in
+another environment's run, prefix the note with `[prod]`, `[beta]`, `[local]`, or `[alpha]` for
+the environment you used. Alpha has no run of its own.
+
+## Qualify before recurring browser work
+
+The operating cadence is Monday at 09:00 in `America/Los_Angeles`, beginning October 26, 2026.
+Preserve that timezone through daylight saving changes. Scheduling a task does not qualify its
+browser work or authorize product writes.
+
+Before enabling recurring browser coverage, retain private evidence for every gate:
+
+1. **Scope and roles.** Confirm the dedicated garden, gardener membership, steward membership
+   and badge, accessible surfaces, and exact active catalog cases. Missing roles or fixtures
+   cannot be replaced by a different garden or an elevated identity.
+2. **Profile continuity.** Demonstrate that the execution context (the QA machine's logged-in
+   desktop session) can reach the intended QA profile over its loopback CDP port and keeps its
+   separate wallet identities after a browser relaunch, a machine restart and between runs. A
+   manual login or walkthrough is insufficient.
+3. **Authentication renewal.** The recorder requires allowlisted Sign-In With Ethereum (SIWE)
+   and has 12-hour sessions. Prove authorized renewal in the scheduled context, including expiry
+   and rejection handling, without exporting credentials or weakening the allowlist. Product
+   sessions need their own continuity check. A weekly run cannot rely on last week's cookie.
+4. **Analytics isolation or permission.** Verify production analytics suppression for both product
+   surfaces, or retain explicit recurring permission covering the bounded synthetic traffic,
+   hosts, and identities. One-off approval for manual test analytics alone is not recurring
+   permission. If neither route is qualified, keep production browser coverage blocked.
+5. **Safe interactions.** Verify the last non-mutating step for each selected flow against the
+   current build. Stop earlier whenever upload, remote save, or queue behavior is uncertain.
+6. **Recorder coordination.** Prove access, own-wallet saves, durable history reads, and the
+   rollover reconciliation procedure below. Record permission to write QA results separately
+   from permission to interact with the product.
+
+When a gate fails, continue only authorized read-only connector and HTTP checks. Record browser
+coverage as blocked with the missing prerequisite. HTTP success is availability evidence, not
+rendered or authenticated proof. Do not repair access by changing credentials, permissions,
+allowlists, dependencies, CI, or deployments within this workflow.
+
+## Run on a local QA profile
+
+The QA machine runs the browser, Playwright and the debugging connection; nothing reaches the
+browser from another machine. The repository holds the procedure and the tests. The private
+operational record holds each machine's settings, approvals, receipts and qualification results.
+
+### Prepare the profile once per machine
+
+1. Give the QA profile its own user data folder. Browsers ignore a debugging port on their default
+   folder, and a separate folder keeps the QA profile apart from anyone's own profiles. Start it
+   with `--user-data-dir=<QA folder> --remote-debugging-port=<port>` and keep the port on
+   `127.0.0.1`. If a prepared QA profile already lives in a browser's default folder, copy it into
+   the dedicated folder while that browser is closed, so its test identities are preserved, and
+   leave the original untouched.
+2. In that profile, enable the wallet extension with the gardener and steward identities and the
+   QA passkey's password manager. Unlock them as the operator; unlock passwords come from the QA
+   password vault and never enter a job, a log or a capture.
+3. Open the production App in a tab and use the browser's **Install** action. Open Green Goods from
+   the Dock, sign in, enter the test garden, close any open sheet, and confirm the submission queue
+   is empty.
+4. Write the machine's private settings file (its path goes in `GREEN_GOODS_QA_CONFIG`). It names
+   the machine, the browser channel, the CDP endpoint, the App and Hub origins, the test garden's
+   name and address, the chain (`chainId`), the signer address the read-only checks sign in as
+   (`signer`), and the evidence folder. It stays outside Git.
+
+Start the QA profile before opening Green Goods from the Dock: the installed app then opens in the
+running instance, where CDP can see it. Opened first, the app would start the browser without its
+debugging port.
+
+### Run the installed-app smoke
+
+Run it on the QA machine, from a checkout at the commit under test:
+
+```bash
+GREEN_GOODS_PWA_CDP_ENDPOINT=http://127.0.0.1:9222 \
+  bun --no-env-file run playwright test --config tests/installed-pwa/playwright.config.ts
+```
+
+Replace `9222` with the QA profile's port. The smoke opens an ordinary tab of the site beside the
+installed window and passes only when it finds exactly one window in standalone display mode and
+tells it apart from the tab. In that window it checks Home with a garden entered, no sheet open and
+an empty queue, opens the test garden and returns Home. It answers analytics and error-report
+requests inside the browser, refuses any request that would write, and saves a receipt with the
+machine, session type, browser, the Dock app's launch trace, the deployed build and the verdict.
+
+Qualify it twice per machine: once as prepared, then quit the installed app, open it again from
+the Dock and run it again. Qualify wallet and passkey prompts in the installed window separately
+when the scope needs them; the smoke never opens one.
+
+### Run the read-only production checks
+
+`tests/production-qa` holds the read-only checks. They do not use the QA profile: each run
+launches Playwright's own Chromium with a fresh, throwaway profile, so a browser update, a wallet
+extension's integrity check or a locked wallet cannot stop a scheduled run, and no desktop session
+is needed. The run installs the App from its manifest and opens it in an app window, since
+production shows the App only in installed display mode.
+
+The run signs in with the QA wallet (`tests/fixtures/qa-wallet.ts`). It announces itself to the
+App and the Hub as `Green Goods QA` and answers with the settings' `signer` on their `chainId`. It
+holds no key and refuses every signature, send and wallet change, so the checks can only read. The
+App and the Hub sign in with a wallet connection alone. A signature or send the wallet refuses
+fails the case, like any request that would write.
+
+```bash
+GREEN_GOODS_QA_CONFIG=<private settings file> \
+  bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts
+```
+
+The run signs in with passkeys through Chromium's virtual authenticator
+(`tests/fixtures/qa-passkey.ts`), loaded with the QA identity's real passkey. Production's passkey
+directory, its sign-in check and the passkey account see the real credential; only the password
+manager's own prompt is left out. The run reads the passkey from `GREEN_GOODS_QA_PASSKEY`: one
+credential in Bitwarden's export shape (a `fido2Credentials` entry). It removes the value from the
+environment before any browser starts and never writes or prints it; the QA machine fetches it from
+the QA password vault for each run. The run never registers a passkey: page calls to create one are
+refused, and the request guard counts passkey registration as a write.
+
+Each case starts its own fresh browser. Each test title starts with its catalog Test ID or check
+name, so a run selects cases with `--grep`. `QA-PREFLIGHT` opens the installed App, signs in with
+the QA wallet and confirms the signer and chain. `QA-HUB-SIGNED-IN` signs in to the Hub and confirms
+the signer has garden access. `QA-PASSKEY-SIGN-IN` opens the installed App and signs in with the QA
+passkey under its username. Catalog cases run in the same suite, one spec file per surface
+(`website.spec.ts`, `hub.spec.ts`), each titled by its Test ID and run as the identity the case
+names, through the shared test object in `tests/production-qa/qa-test.ts`. A case whose
+preconditions the live data does not meet ends Blocked with its reason, never Pass. Each case writes
+a receipt with the machine, environment, identity, session type, browser, deployed build and
+verdict.
+
+### Write cases need an approval
+
+A case that uploads, enqueues, signs or broadcasts runs only under a private approval that names
+the case, its chain, the garden, the signer and role, the side effects, the maximum fee and the
+number of broadcasts. Before its first write, the run passes the preflight in
+`tests/fixtures/production-qa-guard.ts`: approved case, approval not expired, machine and origin,
+chain, garden, signer and fee. The wallet must give a fee estimate (`0` when sponsored), or the
+preflight refuses. The run then claims the attempt with a create-only record, kept per write
+target (case, chain, garden and signer) so a renewed or replaced approval still sees it. Any
+attempt not yet reconciled refuses the next job. Reconcile each attempt with its broadcast hash, or
+as nothing sent: only broadcasts use up the approval's allowance, so an attempt that sent nothing
+can be retried. Prove these refusals with local fixtures before the first production write.
+
+### Recover
+
+| Symptom | What to do |
+|---|---|
+| The endpoint refuses the connection | Start the QA profile with its debugging port, then reopen the app from the Dock. |
+| No installed window is found | The app opened in another instance or is closed. Quit it, start the QA profile, open the app from the Dock. |
+| Several installed windows are found | Close the extra windows; the smoke never guesses. |
+| The window shows the login screen | Sign in as the operator; the smoke does not sign in. |
+| A write was refused | Treat it as a finding. Read the receipt's refused requests before any rerun. |
+| The wallet is on another chain or account | Switch it as the operator. The preflight blocks the case until both match. |
+| The App window does not open in installed display mode | Install Playwright's Chromium on the QA machine (`bun --no-env-file run playwright install chromium`). The default headless shell cannot install web apps. |
+| `QA-PASSKEY-SIGN-IN` says no QA passkey was given | The QA machine could not fetch the passkey from the QA password vault. Check the vault access, then rerun. |
+| `QA-PASSKEY-SIGN-IN` stays on the sign-in screen | The App refused the passkey: the credential is not the one the directory holds for that username. Export it again; never register a new one from a run. |
+| The Hub says the signer has no garden access | The settings' `signer` is not a steward or evaluator of a garden. Correct the settings; the run cannot change roles. |
+
+## Select canonical cases and roles
+
+Use active IDs from `scripts/data/qa-test-catalog.json` and the generated [Test Cases](./test-cases)
+page. The append-only `scripts/data/qa-test-id-ledger.json` preserves issued IDs. Resolve the
+catalog pinned by the recorder deployment before recording; do not invent IDs, reuse retired IDs,
+or edit the generated page. If there is no exact case, retain the observation privately for catalog
+review without assigning a guessed ID.
+
+These examples identify relevant catalog cases, not a fixed weekly inventory or permission to
+complete every step in a case. Read each case's current steps, expected result, priority,
+`requiresProduction`, `requiresDevice`, and transaction tags before selecting it.
+
+| Role and surface | Canonical examples | Dry-run coverage boundary |
+|---|---|---|
+| Gardener, PWA | `PWA-097`, `PWA-098`, `PWA-099` | Read garden context, assessments, and membership with the intended identity. |
+| Gardener, PWA work | `PWA-077`, `PWA-137` | Use synthetic local draft content; inspect validation and review only where proven non-mutating. Do not submit. |
+| Gardener, PWA offers and requests | `PWA-081`, `PWA-108`, `PWA-109` | Inspect composition and final review; leave placement buttons untouched. |
+| Gardener, commitment detail | `PWA-101`, `PWA-084`, `PWA-088`, `PWA-091` | Read detail; stop before Take Up, Send for Confirmation, or Link Work. |
+| Steward, admin | `ADM-004`, `ADM-107` | Inspect pending work and the review dialog without approving or rejecting. |
+| Steward, admin assessment | `ADM-005`, `ADM-046` | Inspect input validation and safe review states; stop before submission or upload. |
+| Steward, admin certificates | `ADM-106`, `ADM-194` | Read existing records or a safe form state; do not mint or upload. |
+| Device and additional roles | `PWA-IOS-001`, `PWA-AND-001`, `ADM-196` | Require actual devices or the evaluator role. A desktop viewport or steward session is not a substitute. |
+
+Keep missing fixture, device, passkey, evaluator, deployer, and other-garden cases Blocked when
+required by the agreed scope, or explicitly N/A when excluded at scope-setting. Leave unwalked
+cases without an entry; N/A must not hide a skipped case. A desktop QA profile does not establish mobile
+hardware acceptance. Do not inherit completion of a multi-role journey from one role's review.
+
+## Stop before product writes
+
+The stop point is the **last verified non-mutating form or review state**, not the wallet prompt.
+Final Work, Assessment, Hypercert, avatar, and banner actions may upload or mutate before signing.
+**Take Up**, **Send for Confirmation**, and **Link Work** enqueue immediately. Do not click them
+as a way to inspect the next step. An absent transaction tag does not prove an action is read-only.
+
+Local synthetic drafts are permitted only where they remain local and do not enter a submission
+queue. No production upload, remote save, queue admission, transaction, attestation, confirmation,
+payment, role change, or deployment is allowed. Do not test rejection by initiating a prohibited
+action and then declining the wallet prompt. Stop if existing queued work could be sent; do not
+flush, replay, or discard someone else's work to make the test possible.
+
+Walk the gardener and steward surfaces independently, retaining the same identity per role.
+Capture each reached stage before moving on. A final-review observation is a stage note, never a
+full end-to-end Pass for a case that also requires submission, review decisions, or settlement.
+Use Blocked for the required remainder when the write boundary prevents completion, and explain
+which stages were observed. Only record Pass when the whole selected catalog case was proved.
+
+An approved write case is the exception to this section's stop point, and only for the writes its
+approval names (see [Write cases need an approval](#write-cases-need-an-approval)).
+
+## Coordinate the shared recorder
+
+Recorder writes are separate from prohibited product writes. Allowlisted testers write their own
+wallet result shards, which contribute to the shared team result. Never overwrite another tester's
+findings or treat a team verdict as proof of your own walk.
+
+Production, beta, and local can each have one open run. Allowlisted people and agents can open,
+close, or roll over a run in the environment they select. Closed runs stay readable. Send
+`expectedOpenRun` with the ID you inspected, or `null` when the environment has no open run.
+A rollover can close a newly opened run if you repeat it without checking which run is open.
+
+For each qualified interval:
+
+1. Read the selected environment's open run and history. Check catalog and build revisions,
+   active human work, and unsent recorder notes before proposing a rollover.
+2. Use a unique interval label, such as `Production weekly YYYY-Www`, in the private operational
+   record. Check history for that interval before creating a run. Use the label to reconcile a
+   timeout or conflict.
+3. Reuse the intended open run if it already exists. If the interval is already closed, preserve
+   it and report the state instead of creating a duplicate. If other work is active, defer
+   rollover and request coordination; never close a human session just to satisfy the schedule.
+4. Open a run if the environment has none. If you need to replace the run you inspected, roll it
+   over once. Confirm the new run ID, environment, and any predecessor in durable history.
+5. On a timeout, conflict, or uncertain response, reread the run index and history before any
+   further action. Reconcile a successful creation rather than retrying blindly. If the outcome
+   cannot be established, stop recorder writes and report uncertainty.
+6. Save stage notes and verdicts only to your authenticated shard in the intended open run.
+   Verify durable readback and the receiving run. If rollover races with saving, reconcile where
+   the note landed; do not move old findings into a new interval or overwrite others' results.
+
+An expired session or allowlist rejection blocks recording; it does not justify bypassing auth.
+Keep sanitized pending observations in restricted storage and report the needed action. Do not
+claim a successful QA-app run until both creation or reuse and result persistence are confirmed.
+
+## Evidence and closeout
+
+For each case, keep a private receipt with the interval and run identity, timestamp and timezone,
+environment and origins, observed build and catalog revisions, role, browser engine and session,
+device or viewport, steps reached, expected and observed behavior, verdict, safe stop point, and
+remaining gate. Record the machine, browser channel and session type
+in each receipt. Label evidence as authenticated only when authentication was actually verified in
+that session, and name the browser that produced it. Label public navigation, blocked login
+attempts, and HTTP-only checks according to what was observed; a dedicated QA profile alone proves
+no authentication.
+Distinguish desktop, real installed mobile hardware, and mock or clean-room browser evidence.
+
+Keep screenshots, recordings, garden contents, account addresses, tester attribution, actual run
+labels and results, historical telemetry, and private evidence links out of repository docs.
+Use synthetic examples here. Never log credentials, signatures, session cookies, sensitive raw
+errors, or private replays. Store inspected evidence only in the restricted QA locations defined
+by the QA contract; sanitize summaries before sharing.
+
+Close each interval with covered IDs and stages, blocked and excluded cases, recorder persistence
+status, and needed action. Preserve historical runs. Report missed intervals without catch-up
+browser work or retroactive runs. Notify only for a new failure, recovery, missed run, changed
+access, or needed action; do not send repeated unchanged-status messages. A partial dry run must
+not be described as comprehensive QA or successful unattended execution.
+
+## Ownership and maintenance
+
+Product owns scope and qualification. The operator maintains private schedule and qualification
+records; this page does not enable a schedule. Requalify affected gates when origins, builds,
+authentication, profiles, analytics controls, catalog expectations, or write boundaries change.
+
+The catalog owns case definitions; `.claude/context/qa.md` owns privacy, attribution, verdicts,
+and artifact locations. `packages/qa/README.md` and its implementation own authentication and run
+storage behavior. Keep this page aligned with those authorities without copying private results.
+See [Product QA](./product-experience-qa) for human sessions and [QA package](../packages/qa) for
+the recorder's implementation boundaries.

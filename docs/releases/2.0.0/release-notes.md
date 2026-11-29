@@ -1,4 +1,4 @@
-# October 2026 — v2.0.0
+# October 2026: v2.0.0
 
 Published October 14, 2026 as the curated section of the [v2.0.0 GitHub Release](https://github.com/greenpill-dev-guild/green-goods/releases/tag/v2.0.0), above the generated PR notes. Scope narrowed October 13 to the app-only cut. The original October 11 date is not a deployment receipt.
 
@@ -34,5 +34,6 @@ G$ settlement actions, contributor payouts, settlement-account configuration and
 - [Open Green Goods](https://greengoods.app)
 - [Open the steward workspace](https://admin.greengoods.app)
 - [Install or update the app](https://docs.greengoods.app/community/gardener-guide/installing-and-updating)
+- [Make and keep a promise](https://docs.greengoods.app/community/gardener-guide/commitments)
 - [Run a commitment pool](https://docs.greengoods.app/community/steward-guide/commitment-pooling)
 - [Passkey sign-in and recovery](https://docs.greengoods.app/builders/integrations/passkey)
