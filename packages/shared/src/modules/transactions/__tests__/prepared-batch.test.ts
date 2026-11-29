@@ -1,3 +1,4 @@
+import { keccak256, stringToHex } from "viem";
 import { describe, expect, it } from "vitest";
 import {
   createMockContractCall,
@@ -40,6 +41,41 @@ describe("prepared batch intent", () => {
     expect(() => assertPreparedBatch(prepared)).not.toThrow();
     prepared.items[0].call.data = "0x1234";
     expect(() => assertPreparedBatch(prepared)).toThrow("batch-intent-changed");
+  });
+  it("keeps the legacy unbuffered hash and binds a buffered intent", () => {
+    const request = input();
+    const legacy = prepareBatch(request);
+    const [{ id, call }] = legacy.items;
+    const legacyHash = keccak256(
+      stringToHex(
+        JSON.stringify([
+          legacy.account.toLowerCase(),
+          legacy.chainId,
+          legacy.domain,
+          legacy.mode,
+          [[id, call.address.toLowerCase(), call.data.toLowerCase(), call.value]],
+        ])
+      )
+    );
+    expect(legacy.fingerprint).toBe(legacyHash);
+    expect(() => assertPreparedBatch(legacy)).not.toThrow();
+
+    request.items[0].call.gasBuffer = 2_000_000n;
+    const buffered = prepareBatch(request);
+    expect(buffered.fingerprint).not.toBe(legacyHash);
+    expect(() => assertPreparedBatch(structuredClone(buffered))).not.toThrow();
+    delete buffered.items[0].call.gasBuffer;
+    expect(() => assertPreparedBatch(buffered)).toThrow("batch-intent-changed");
+  });
+  it("rejects a single-call group whose rows disagree on the callback gas reserve", () => {
+    const request = input();
+    request.items.push({
+      id: "another",
+      call: { ...request.items[0].call, gasBuffer: 2_000_000n },
+    });
+    expect(() => prepareBatch({ ...request, mode: "single-call" })).toThrow(
+      "batch-single-call-mismatch"
+    );
   });
   it.each(["account", "chain"])("rejects a mixed %s before submission", (kind) => {
     const request = input();
