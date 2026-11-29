@@ -1,15 +1,20 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { AbiCoder, type JsonRpcProvider, type TransactionReceipt, type TransactionResponse } from "ethers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATOR } from "../cli/operations.mjs";
+import * as cast from "./cast-env";
 import { buildReadOnlyCastEnv, execCastCaptured } from "./cast-env";
 import { CONTRACTS_ROOT } from "./paths";
 import {
   positiveStewardUint,
+  readCanonicalStewardReceipt,
   stewardCreateArgs,
   stewardExecutionStore,
+  submitStewardCreate,
   validateStewardExecution,
   validateStewardReceipt,
   validateStewardRehearsal,
@@ -82,8 +87,12 @@ function fixture() {
   };
   return { rehearsal, execution };
 }
+const receiptHash = `0x${"cd".repeat(32)}`;
+const receiptEvidence = { receiptBlock: 42, receiptBlockHash: hash, readback: { safe: { address: address(4) } } };
+const runBun = promisify(execFile);
 const dirs: string[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 describe("bounded dual-Safe release execution", () => {
@@ -261,22 +270,168 @@ describe("bounded dual-Safe release execution", () => {
     }
   });
 
-  it("retains ambiguous intent across processes and allows only the same receipt to be adopted", () => {
+  it("checks the local unlocked signer before creating an intent or sending", () => {
+    const { rehearsal, execution } = fixture();
+    const directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
+    dirs.push(directory);
+    const store = stewardExecutionStore(directory, plan, execution);
+    const { signal } = new AbortController();
+    const launch = vi.spyOn(cast, "execCastCaptured");
+    const submit = () =>
+      submitStewardCreate(plan, rehearsal, execution, store, {
+        environment: {},
+        rpc: "http://127.0.0.1:1",
+        signal,
+      });
+
+    launch
+      .mockImplementationOnce(() => {
+        throw new Error("test unlock failure");
+      })
+      .mockReturnValueOnce(address(99));
+    expect(submit).toThrow("test unlock failure");
+    expect(submit).toThrow("signer mismatch");
+    expect(store.read()).toBeNull();
+    expect(launch.mock.calls.map(([args]) => args)).toEqual([
+      ["wallet", "address", "--account", "green-goods-deployer"],
+      ["wallet", "address", "--account", "green-goods-deployer"],
+    ]);
+  });
+
+  it("keeps a complete exclusive intent if an RPC submission may have started", () => {
+    const { rehearsal, execution } = fixture();
+    const directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
+    dirs.push(directory);
+    const store = stewardExecutionStore(directory, plan, execution);
+    const { signal } = new AbortController();
+    vi.spyOn(cast, "execCastCaptured")
+      .mockReturnValueOnce(OPERATOR)
+      .mockImplementationOnce(([command]) => {
+        expect(command).toBe("send");
+        expect(readdirSync(directory)).toEqual([`create-42161-${address(2)}.journal.json`]);
+        expect(stewardExecutionStore(directory, plan, execution).read()?.state).toBe("submitting");
+        throw new Error("submission response lost");
+      });
+    expect(() =>
+      submitStewardCreate(plan, rehearsal, execution, store, {
+        environment: {},
+        rpc: "http://127.0.0.1:1",
+        signal,
+      }),
+    ).toThrow("submission response lost");
+    expect(stewardExecutionStore(directory, plan, execution).read()?.state).toBe("submitting");
+    expect(() => store.claim()).toThrow("Existing deployment intent");
+  });
+
+  it("rechecks the canonical block after awaited readback and rejects a reorg", async () => {
+    const { execution } = fixture();
+    const tx = {
+      ...plan.transactions[0],
+      chainId: 42161n,
+      hash: receiptHash,
+      value: 0n,
+      gasLimit: 130n,
+      maxFeePerGas: 2n,
+    } as unknown as TransactionResponse;
+    const receipt = {
+      status: 1,
+      hash: receiptHash,
+      blockHash: hash,
+      blockNumber: 42,
+      contractAddress: plan.transactions[0].address,
+      gasUsed: 100n,
+      gasPrice: 2n,
+    } as TransactionReceipt;
+    const getBlock = vi.fn().mockResolvedValueOnce({ hash }).mockResolvedValueOnce({ hash: receiptHash });
+    const readback = async () => {
+      expect(getBlock).toHaveBeenCalledTimes(1);
+      return receiptEvidence;
+    };
+    await expect(
+      readCanonicalStewardReceipt(plan, execution, hash, tx, receipt, { getBlock }, readback),
+    ).rejects.toThrow("requested transaction hash");
+    expect(getBlock).not.toHaveBeenCalled();
+    await expect(
+      readCanonicalStewardReceipt(plan, execution, receiptHash, tx, receipt, { getBlock }, readback),
+    ).rejects.toThrow("block changed during deployment readback");
+    expect(getBlock.mock.calls).toEqual([[42], [42]]);
+    getBlock.mockClear().mockResolvedValue({ hash });
+    await expect(
+      readCanonicalStewardReceipt(plan, execution, receiptHash, tx, receipt, { getBlock }, readback),
+    ).resolves.toEqual(receiptEvidence);
+  });
+
+  it("recovers a published hash without evidence and never downgrades an adopted receipt", () => {
     const { execution } = fixture(),
       directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
     dirs.push(directory);
     const store = stewardExecutionStore(directory, plan, execution);
     store.claim();
+    store.record(receiptHash);
     const resumed = stewardExecutionStore(directory, plan, execution);
-    expect(resumed.read()?.state).toBe("submitting");
-    expect(() => resumed.claim()).toThrow();
-    resumed.record(hash);
-    expect(() => resumed.record(`0x${"cd".repeat(32)}`)).toThrow("hash mismatch");
-    resumed.record(hash, { verified: true });
-    expect(resumed.read()?.state).toBe("verified");
-    expect(() => resumed.record(hash)).toThrow("downgrade");
+    expect(resumed.read()?.state).toBe("submitted");
+    expect(() => resumed.adopt(hash, receiptEvidence)).toThrow("hash mismatch");
+    resumed.adopt(receiptHash, receiptEvidence);
+    expect(store.record(receiptHash)).toMatchObject({ state: "verified", evidence: receiptEvidence });
+    expect(resumed.adopt(receiptHash, { ...receiptEvidence, readback: { safe: null } }).evidence).toEqual(
+      receiptEvidence,
+    );
+    expect(() => resumed.adopt(receiptHash, { ...receiptEvidence, receiptBlockHash: receiptHash })).toThrow(
+      "different canonical block",
+    );
     expect(() => stewardExecutionStore(directory, plan, { ...execution, gasLimit: "150" }).read()).toThrow(
       "different reviewed inputs",
     );
+  });
+
+  it("reads legacy inline states and preserves first verified evidence without rewriting the journal", () => {
+    const { execution } = fixture(),
+      directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
+    dirs.push(directory);
+    const file = path.join(directory, `create-42161-${address(2)}.journal.json`);
+    const binding = { planHash: voucherDigest(plan), executionHash: voucherDigest(execution) };
+    const store = stewardExecutionStore(directory, plan, execution);
+    const legacyVerified = { ...binding, state: "verified", hash: receiptHash, evidence: receiptEvidence };
+    for (const row of [
+      { ...binding, state: "submitting" },
+      { ...binding, state: "submitted", hash: receiptHash },
+      legacyVerified,
+    ]) {
+      writeFileSync(file, JSON.stringify(row));
+      expect(store.read()).toEqual(row);
+    }
+    const original = readFileSync(file, "utf8");
+    expect(store.adopt(receiptHash, receiptEvidence)).toEqual(legacyVerified);
+    expect(readFileSync(file, "utf8")).toBe(original);
+    writeFileSync(file, JSON.stringify({ ...binding, state: "verified", hash: receiptHash }));
+    expect(() => store.read()).toThrow("Invalid steward journal record");
+    const backup = path.join(directory, "original.json");
+    writeFileSync(backup, original);
+    rmSync(file);
+    symlinkSync(backup, file);
+    expect(() => store.read()).toThrow("Invalid steward journal file");
+  });
+
+  it("keeps verification monotonic across independent broadcast and adoption processes", async () => {
+    const { execution } = fixture(),
+      directory = mkdtempSync(path.join(os.tmpdir(), "steward-release-test-"));
+    dirs.push(directory);
+    const store = stewardExecutionStore(directory, plan, execution);
+    store.claim();
+    const worker = `
+      const { stewardExecutionStore } = await import(process.argv[1]);
+      const { directory, plan, execution, receiptHash, evidence } = JSON.parse(process.argv[2]);
+      const store = stewardExecutionStore(directory, plan, execution);
+      if (evidence) store.adopt(receiptHash, evidence);
+      else store.record(receiptHash);
+    `;
+    const args = { directory, plan, execution, receiptHash };
+    const module = new URL("./steward-safe-execution.ts", import.meta.url).href;
+    await Promise.all([
+      runBun("bun", ["-e", worker, module, JSON.stringify(args)]),
+      runBun("bun", ["-e", worker, module, JSON.stringify({ ...args, evidence: receiptEvidence })]),
+    ]);
+    expect(store.read()).toMatchObject({ state: "verified", hash: receiptHash, evidence: receiptEvidence });
+    expect(store.record(receiptHash)).toMatchObject({ state: "verified", evidence: receiptEvidence });
   });
 });

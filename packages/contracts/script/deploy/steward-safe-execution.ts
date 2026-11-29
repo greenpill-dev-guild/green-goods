@@ -5,7 +5,6 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { Contract, Interface, JsonRpcProvider } from "ethers";
 import { validateStewardExecutionMode } from "../cli/operations.mjs";
-import { execCastCaptured, parseCastTransactionHash } from "../utils/cast-env";
 import { redactRpcUrlsInText } from "../utils/cli-parser";
 import { withKeystorePassword } from "../utils/keystore-session";
 import { NetworkManager } from "../utils/network";
@@ -14,10 +13,11 @@ import { writeReleaseJsonAtomic } from "../utils/release-artifacts";
 import { releaseJsonPath, releaseRevision } from "../utils/release-inputs";
 import {
   positiveStewardUint,
+  readCanonicalStewardReceipt,
   stewardCreateArgs,
   stewardExecutionStore,
+  submitStewardCreate,
   validateStewardExecution,
-  validateStewardReceipt,
   validateStewardRehearsal,
   type StewardExecution,
   type StewardRehearsal,
@@ -291,17 +291,7 @@ async function main() {
         if ((fee.gasPrice ?? 0n) > BigInt(execution!.maxFeeWei)) throw new Error("Current fee exceeds reviewed cap");
         if (fee.maxPriorityFeePerGas === null || fee.maxPriorityFeePerGas > BigInt(execution!.maxPriorityFeeWei))
           throw new Error("Current priority fee exceeds reviewed cap; prepare a fresh envelope");
-        store.claimBroadcast(rehearsal, signal);
-        const sent = parseCastTransactionHash(
-          execCastCaptured(
-            stewardCreateArgs(plan, execution!, rpc),
-            { cwd: CONTRACTS_ROOT, env: environment },
-            "Steward deployment",
-          ),
-          "Steward deployment",
-        );
-        store.record(sent);
-        return sent;
+        return submitStewardCreate(plan, rehearsal, execution!, store, { environment, rpc, signal });
       });
       // Do not keep credentials open or poll indefinitely while a receipt is pending.
     }
@@ -310,30 +300,37 @@ async function main() {
       transaction = await provider.getTransaction(hash);
     if (!receipt || !transaction)
       throw new Error("Receipt is pending; run adopt with the same envelope and transaction hash");
-    const block = await provider.getBlock(receipt.blockNumber);
-    validateStewardReceipt(plan, execution!, transaction, receipt, block?.hash ?? null);
-    const readback = await readStewardDeployment(
+    const evidence = await readCanonicalStewardReceipt(
       plan,
-      manifest,
-      artifacts,
-      network,
+      execution!,
+      hash,
+      transaction,
+      receipt,
       provider,
-      // Permissionless steward claims may follow CREATE in the same block. The exact rehearsal
-      // proves empty constructor state; receipt adoption must not become unrecoverable after a claim.
-      false,
-      receipt.blockNumber,
+      async () => {
+        const readback = await readStewardDeployment(
+          plan,
+          manifest,
+          artifacts,
+          network,
+          provider,
+          // Same-block permissionless claims are valid after the rehearsed empty constructor state.
+          false,
+          receipt.blockNumber,
+        );
+        if (readback.runtimeHash !== rehearsal.rows.find((row) => row.network === network)!.runtimeHash)
+          throw new Error("Deployed runtime differs from the exact rehearsed runtime");
+        unchanged();
+        return { receiptBlock: receipt.blockNumber, receiptBlockHash: receipt.blockHash, readback };
+      },
     );
-    if (readback.runtimeHash !== rehearsal.rows.find((row) => row.network === network)!.runtimeHash)
-      throw new Error("Deployed runtime differs from the exact rehearsed runtime");
-    unchanged();
-    if (!store.read()) store.claim();
-    store.record(hash, { receiptBlock: receipt.blockNumber, receiptBlockHash: receipt.blockHash, readback });
+    const adopted = store.adopt(hash, evidence);
     console.log(
       JSON.stringify({
         state: "deployment-verified",
         network,
         hash,
-        safe: readback.safe,
+        safe: adopted.evidence.readback.safe,
         liveBroadcast: mode === "broadcast",
         activationIncluded: false,
       }),

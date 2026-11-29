@@ -1,8 +1,10 @@
-import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import path from "node:path";
-import type { TransactionReceipt, TransactionResponse } from "ethers";
+import type { JsonRpcProvider, TransactionReceipt, TransactionResponse } from "ethers";
 import { OPERATOR } from "../cli/operations.mjs";
-import { writeReleaseJsonAtomic } from "./release-artifacts";
+import { execCastCaptured, parseCastTransactionHash } from "./cast-env";
+import { CONTRACTS_ROOT } from "./paths";
+import { readStandaloneJson, writeStandaloneJson } from "./standalone-operation";
 import type { StewardNetwork, StewardPlan } from "./steward-safe-release";
 import type { simulateStewardNetwork } from "./steward-safe-simulation";
 import { voucherDigest } from "./voucher-release";
@@ -95,6 +97,8 @@ export function validateStewardExecution(
   if (!Number.isFinite(expires) || (checkExpiry && (expires <= Date.now() || expires > Date.now() + 86_400_000)))
     throw new Error("Steward execution expired or exceeds the one-day validity window");
 }
+const STEWARD_DEPLOYER = "green-goods-deployer";
+
 export function stewardCreateArgs(plan: StewardPlan, execution: StewardExecution, rpc: string) {
   const tx = plan.transactions.find((row) => row.network === execution.network)!;
   if (tx.from.toLowerCase() !== OPERATOR.toLowerCase() || tx.to !== null || tx.value !== "0")
@@ -116,7 +120,7 @@ export function stewardCreateArgs(plan: StewardPlan, execution: StewardExecution
     "--priority-gas-price",
     `${execution.maxPriorityFeeWei}wei`,
     "--account",
-    "green-goods-deployer",
+    STEWARD_DEPLOYER,
     "--rpc-url",
     rpc,
     "--async",
@@ -152,36 +156,172 @@ export function validateStewardReceipt(
     throw new Error("Steward receipt does not match the canonical bounded CREATE");
 }
 
-/** Never clear a submitted intent. An ambiguous send is resolved only by adopting its exact receipt. */
+/** A number-based readback is evidence only while the receipt's block remains canonical. */
+export async function readCanonicalStewardReceipt<T>(
+  plan: StewardPlan,
+  execution: StewardExecution,
+  expectedHash: string,
+  transaction: TransactionResponse,
+  receipt: TransactionReceipt,
+  provider: Pick<JsonRpcProvider, "getBlock">,
+  readback: () => Promise<T>,
+): Promise<T> {
+  if (receipt.hash.toLowerCase() !== expectedHash.toLowerCase())
+    throw new Error("Steward receipt does not match the requested transaction hash");
+  const first = await provider.getBlock(receipt.blockNumber);
+  validateStewardReceipt(plan, execution, transaction, receipt, first?.hash ?? null);
+  const evidence = await readback();
+  const last = await provider.getBlock(receipt.blockNumber);
+  if (last?.hash !== receipt.blockHash) throw new Error("Steward receipt block changed during deployment readback");
+  return evidence;
+}
+
+interface StewardReceiptEvidence {
+  receiptBlock: number;
+  receiptBlockHash: string;
+  readback: { safe: unknown };
+}
+
+const TRANSACTION_HASH = /^0x[0-9a-fA-F]{64}$/u;
+
+function isReceiptEvidence(value: unknown): value is StewardReceiptEvidence {
+  if (!value || typeof value !== "object") return false;
+  const evidence = value as Partial<StewardReceiptEvidence>;
+  return (
+    Number.isSafeInteger(evidence.receiptBlock) &&
+    Number(evidence.receiptBlock) > 0 &&
+    typeof evidence.receiptBlockHash === "string" &&
+    TRANSACTION_HASH.test(evidence.receiptBlockHash) &&
+    evidence.readback !== null &&
+    typeof evidence.readback === "object" &&
+    "safe" in evidence.readback
+  );
+}
+
+function sameReceiptBlock(left: StewardReceiptEvidence, right: StewardReceiptEvidence): boolean {
+  return (
+    left.receiptBlock === right.receiptBlock &&
+    left.receiptBlockHash.toLowerCase() === right.receiptBlockHash.toLowerCase()
+  );
+}
+
+export function submitStewardCreate(
+  plan: StewardPlan,
+  rehearsal: StewardRehearsal,
+  execution: StewardExecution,
+  store: ReturnType<typeof stewardExecutionStore>,
+  { environment, rpc, signal }: { environment: NodeJS.ProcessEnv; rpc: string; signal: AbortSignal },
+): string {
+  signal.throwIfAborted();
+  const args = stewardCreateArgs(plan, execution, rpc);
+  const options = { cwd: CONTRACTS_ROOT, env: environment };
+  const signer = execCastCaptured(
+    ["wallet", "address", "--account", STEWARD_DEPLOYER],
+    options,
+    "Steward deployer unlock",
+  );
+  if (signer.trim().toLowerCase() !== OPERATOR.toLowerCase()) throw new Error("Steward deployment signer mismatch");
+  store.claimBroadcast(rehearsal, signal);
+  // A send failure after the claim may have reached RPC. Keep the intent for receipt adoption.
+  const hash = parseCastTransactionHash(execCastCaptured(args, options, "Steward deployment"), "Steward deployment");
+  store.record(hash);
+  return hash;
+}
+
+/** Preserve the original journal as the durable intent, including legacy inline receipt records. */
 export function stewardExecutionStore(directory: string, plan: StewardPlan, execution: StewardExecution) {
   const tx = plan.transactions.find((row) => row.network === execution.network)!;
-  const file = path.join(directory, `create-${tx.chainId}-${tx.address.toLowerCase()}.journal.json`);
+  const prefix = path.join(directory, `create-${tx.chainId}-${tx.address.toLowerCase()}.journal`);
+  const files = {
+    intent: `${prefix}.json`,
+    submitted: `${prefix}.submitted.json`,
+    verified: `${prefix}.verified.json`,
+  };
   const binding = { planHash: voucherDigest(plan), executionHash: voucherDigest(execution) };
-  type Journal = typeof binding & { state: "submitting" | "submitted" | "verified"; hash?: string; evidence?: unknown };
+  type Journal = typeof binding &
+    (
+      | { state: "submitting" }
+      | { state: "submitted"; hash: string }
+      | { state: "verified"; hash: string; evidence: StewardReceiptEvidence }
+    );
+
+  function readEntry(file: string): Journal | null {
+    try {
+      if (!lstatSync(file).isFile()) throw new Error("Invalid steward journal file");
+      const row = readStandaloneJson<Journal>(directory, file, "steward journal");
+      if (!row || row.planHash !== binding.planHash || row.executionHash !== binding.executionHash)
+        throw new Error("Existing steward journal binds different reviewed inputs");
+      if (row.state === "submitting" && !("hash" in row) && !("evidence" in row)) return row;
+      if (
+        (row.state === "verified" || row.state === "submitted") &&
+        typeof row.hash === "string" &&
+        TRANSACTION_HASH.test(row.hash) &&
+        (row.state === "verified" ? isReceiptEvidence(row.evidence) : !("evidence" in row))
+      )
+        return row;
+      throw new Error("Invalid steward journal record");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
   function read(): Journal | null {
-    if (!existsSync(file)) return null;
-    if (!lstatSync(file).isFile() || lstatSync(file).isSymbolicLink()) throw new Error("Invalid steward journal file");
-    const row = JSON.parse(readFileSync(file, "utf8")) as Journal;
-    if (row.planHash !== binding.planHash || row.executionHash !== binding.executionHash)
-      throw new Error("Existing steward journal binds different reviewed inputs");
-    return row;
+    // Observe later records first. Their prerequisite files were already published.
+    const verified = readEntry(files.verified);
+    const submitted = readEntry(files.submitted);
+    const intent = readEntry(files.intent);
+    if ((verified && verified.state !== "verified") || (submitted && submitted.state !== "submitted"))
+      throw new Error("Invalid steward journal record");
+    if (!intent) {
+      if (verified || submitted) throw new Error("Steward receipt requires a durable intent");
+      return null;
+    }
+    const hash = (intent.state === "submitting" ? submitted?.hash : intent.hash)?.toLowerCase();
+    if ((submitted && submitted.hash.toLowerCase() !== hash) || (verified && verified.hash.toLowerCase() !== hash))
+      throw new Error("Steward journal transaction hash mismatch");
+    if (intent.state === "verified") {
+      if (verified && !sameReceiptBlock(intent.evidence, verified.evidence))
+        throw new Error("Steward receipt was already verified in a different canonical block");
+      return intent;
+    }
+    return verified ?? submitted ?? intent;
   }
+
+  function publish(file: string, row: Journal): boolean {
+    try {
+      writeStandaloneJson(directory, file, row, "steward journal", true);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw error;
+    }
+  }
+
   function claim() {
-    mkdirSync(directory, { recursive: true });
-    const fd = openSync(file, "wx", 0o600);
-    try {
-      writeFileSync(fd, JSON.stringify({ ...binding, state: "submitting" }));
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    const parent = openSync(directory, "r");
-    try {
-      fsyncSync(parent);
-    } finally {
-      closeSync(parent);
-    }
+    if (!publish(files.intent, { ...binding, state: "submitting" }))
+      throw new Error("Existing deployment intent; adopt the receipt instead of resubmitting");
   }
+
+  function checkHash(hash: string, row: Journal | null): asserts row is Exclude<Journal, { state: "submitting" }> {
+    if (!row || row.state === "submitting" || row.hash.toLowerCase() !== hash)
+      throw new Error("Steward journal transaction hash mismatch");
+  }
+
+  function record(hash: string) {
+    if (!TRANSACTION_HASH.test(hash)) throw new Error("Steward journal transaction hash mismatch");
+    const normalizedHash = hash.toLowerCase();
+    let current = read();
+    if (!current) throw new Error("Steward receipt requires a durable intent");
+    if (current.state === "submitting") {
+      // A broadcast reply or an adoption may win, but only one hash can be bound.
+      publish(files.submitted, { ...binding, state: "submitted", hash: normalizedHash });
+      current = read();
+    }
+    checkHash(normalizedHash, current);
+    return current;
+  }
+
   return {
     read,
     claim,
@@ -190,13 +330,21 @@ export function stewardExecutionStore(directory: string, plan: StewardPlan, exec
       validateStewardExecution(plan, rehearsal, execution);
       claim();
     },
-    record(hash: string, evidence?: unknown) {
-      const previous = read();
-      if (!previous) throw new Error("Steward receipt requires a durable intent");
-      if (!/^0x[0-9a-fA-F]{64}$/.test(hash) || (previous.hash && previous.hash !== hash))
-        throw new Error("Steward journal transaction hash mismatch");
-      if (previous.state === "verified" && !evidence) throw new Error("Cannot downgrade verified steward receipt");
-      writeReleaseJsonAtomic(file, { ...binding, state: evidence ? "verified" : "submitted", hash, evidence });
+    record,
+    adopt(hash: string, evidence: StewardReceiptEvidence) {
+      if (!TRANSACTION_HASH.test(hash) || !isReceiptEvidence(evidence))
+        throw new Error("Invalid steward receipt evidence");
+      // Receipt adoption may establish a missing intent without ever starting a send.
+      if (!read()) publish(files.intent, { ...binding, state: "submitting" });
+      let current: Journal | null = record(hash);
+      if (current.state !== "verified") {
+        publish(files.verified, { ...binding, state: "verified", hash: current.hash, evidence });
+        current = read();
+      }
+      checkHash(hash.toLowerCase(), current);
+      if (current.state !== "verified" || !sameReceiptBlock(current.evidence, evidence))
+        throw new Error("Steward receipt was already verified in a different canonical block");
+      return current;
     },
   };
 }
