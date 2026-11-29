@@ -1,6 +1,6 @@
 # Acceptance checks
 
-The [research fork](reports/2026-11-08-arbitrum-fork.md) establishes feasibility. These gates apply to the implementation on its tested revision.
+The [research fork](plan.todo.md#fork-evidence) establishes feasibility. These gates apply to the implementation on its tested revision.
 
 | Gate | Pass condition |
 |---|---|

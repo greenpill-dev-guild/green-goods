@@ -17,8 +17,7 @@
     "spec": "spec.md",
     "plan": "plan.todo.md",
     "eval": "eval.md",
-    "fork_report": "reports/2026-11-08-arbitrum-fork.md",
-    "fork_report_2026_11_21": "reports/2026-11-21-arbitrum-fork.md"
+    "fork_evidence": "plan.todo.md"
   },
   "linear": {
     "parentIssue": "PRD-1447",

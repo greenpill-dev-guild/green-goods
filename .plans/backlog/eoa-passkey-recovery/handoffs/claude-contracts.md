@@ -38,7 +38,7 @@
 ## Validation
 
 - Unit: authority, replay across accounts, generations and deadlines, expiry, cancellation, failure keeping the old key, contract guardians.
-- Fork (Arbitrum One, deployed Kernel 0.3.3, WebAuthn validator, permission signer, EntryPoint 0.7): see [the fork report](../reports/2026-11-21-arbitrum-fork.md).
+- Fork (Arbitrum One, deployed Kernel 0.3.3, WebAuthn validator, permission signer, EntryPoint 0.7): see [fork evidence](../plan.todo.md#fork-evidence).
 
 ## Validation Receipt
 

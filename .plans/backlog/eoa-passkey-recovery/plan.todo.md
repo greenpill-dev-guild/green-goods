@@ -43,7 +43,7 @@
 | Step | State on 2026-11-21 |
 |---|---|
 | 1 | Done on the pull request: the executor refuses an account on another root validator, an address with no code, a Kernel that has not installed it, and a guardian bound to another account. The implementation and chain pins the app must check before offering enrollment are still to be captured in Shared. |
-| 2 | Done on the pull request: enrollment, replacement, removal, delay, cancellation, expiry and one atomic rotation, with unit tests and [fork proof](reports/2026-11-21-arbitrum-fork.md). |
+| 2 | Done on the pull request: enrollment, replacement, removal, delay, cancellation, expiry and one atomic rotation, with unit tests and [fork evidence](#fork-evidence). |
 | 3 to 10 | Not started. Step 3 waits on a deployment decision; steps 4 to 6 wait on where the recovered-account record lives. |
 
 ## Dependencies and ownership
@@ -51,6 +51,10 @@
 Contracts owns rotation authority and its events. The existing passkey directory owns binding persistence and the public lookup contract. Shared auth owns resolving and using the verified account. Shared reporting owns permission discovery and revocation. Client composes these flows. Read the owning package guides before editing, plus the [reuse contract](../../../.claude/context/codebase-architecture.md#reuse-and-capability-ownership) and [testing contract](../../../.claude/context/testing.md).
 
 The [passkey continuity hub](../../active/passkey-account-continuity/spec.md) owns adoption and related origins. Reuse its directory and RP rules and reconcile the migration sequence before changing stored credentials. Keep pilot proof semantics intact unless that cohort is separately accepted. The [agent messaging hub](../../active/agent-messaging-channels/spec.md) owns current delegation rollout. Introducing production grant issuance on 0.3.3 is a separate acceptance decision.
+
+## Fork evidence
+
+The November 8 research run used an Arbitrum One fork at block 522329710 to demonstrate same-address passkey recovery and compare targeted grant removal with the nonce sweep. The November 21 run at block 526331210 passed eight tests on `0763777bbbb2f63d2e8a1c2a60e3725ada7e685a`, covering rotation, cancellation, replay, guardian removal, and existing agent access. [November 8 research record](https://github.com/greenpill-dev-guild/green-goods/blob/d3e005a8c35716b06807e360d072a9283dbf8211/.plans/backlog/eoa-passkey-recovery/reports/2026-11-08-arbitrum-fork.md) · [November 21 test record](https://github.com/greenpill-dev-guild/green-goods/blob/d3e005a8c35716b06807e360d072a9283dbf8211/.plans/backlog/eoa-passkey-recovery/reports/2026-11-21-arbitrum-fork.md)
 
 ## Test strategy and execution gate
 
