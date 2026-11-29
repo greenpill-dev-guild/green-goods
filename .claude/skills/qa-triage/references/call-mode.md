@@ -124,11 +124,12 @@ degraded source becomes one flag line in the run's summary.
    The Blob store holds no build SHA, so this line ties the verdicts to a deployable. Pass the SHAs
    to `qa report --build client=<sha>,admin=<sha>`.
 2. **PostHog.** Switch to each surface's project (App `163591` for the PWA and website, Admin
-   `262122` for admin; skip docs). First run the degraded-telemetry probe: query the last 14 days
-   of `$exception` events on both projects; when `properties.$exception_type` and
-   `properties.$exception_message` are null on every row, the exception payloads are structurally
-   empty, so flag `posthog: degraded` and skip matching. When
-   healthy, match each fail or blocked slice to in-window exceptions on its surface and route, and
+   `262122` for admin; skip docs). Run [`errors.payload-health`](../../../context/posthog-questions.md#errorspayload-health)
+   separately in each project. If a project has sampled events and zero events with a usable
+   type or message, flag `posthog: degraded` for that surface and skip matching only there. If the
+   probe fails, record that surface as unavailable and continue with the other project. A zero
+   sample means no recent error events were observed. For projects with usable payloads or zero
+   sampled events, match each fail or blocked slice to in-window errors on its surface and route, and
    keep only safe-summary fields: error hash, sessions, users, first and last seen, confidence.
    The parent gets at most one line of per-surface counts. An in-window error hash that matches no
    recorded case becomes a `[derived:telemetry]` line under `Not sliced`: the query has no tester

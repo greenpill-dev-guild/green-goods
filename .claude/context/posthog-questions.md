@@ -27,10 +27,11 @@ Default flow:
 
 ## Question index
 
-All 17 questions at a glance. Names are the stable identifiers consumers reference; each links to its full entry (HogQL, bind variables, output schema, consumers) below. ⚠️ = private-only default, 🚫 = blocked (do not run).
+All 18 questions at a glance. Names are the stable identifiers consumers reference; each links to its full entry (HogQL, bind variables, output schema, consumers) below. ⚠️ = private-only default, 🚫 = blocked (do not run).
 
 | Question | Lens | Privacy default | Answers |
 |---|---|---|---|
+| [`errors.payload-health`](#errorspayload-health) | product-quality | ⚠️ private-only | Whether either error event carries a type or message in one project's last 14 days |
 | [`errors.recent`](#errorsrecent) | product-quality | public-safe (aggregates) | Recent errors grouped by message + URL with affected-session counts |
 | [`errors.detail`](#errorsdetail) | product-quality | ⚠️ private-only | Full detail for one error hash incl. top stack frame + replay links |
 | [`errors.recurring`](#errorsrecurring) | product-quality | public-safe | Distinct-session count per error hash over 30 days (bug-intake roll-up input) |
@@ -236,11 +237,32 @@ garden address; and `sentry_event_id` on unhandled errors.
 
 ## Product/quality lens
 
-Private-default. The eight bug-intake / debug / release-health questions.
+Private-default. These questions support QA triage, error investigation and release health.
 
-**Error events.** The `errors.*` questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
+**Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
 
-**Error hash.** Each of these questions hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
+**Error hash.** Each matching question hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
+
+### `errors.payload-health`
+
+- **Lens**: product-quality
+- **Default privacy**: private-only. Keep the counts in the QA working context and share only the per-surface health flag.
+- **What it answers**: whether the selected project produced any usable error type or message in the last 14 days. Whitespace-only values count as missing, so a populated fallback field still counts.
+- **HogQL**:
+  ```sql
+  SELECT
+    count() AS sampled_events,
+    countIf(
+      coalesce(nullIf(trim(properties.$exception_type), ''), nullIf(trim(properties.error_type), ''), '') != ''
+      OR coalesce(nullIf(trim(properties.$exception_message), ''), nullIf(trim(properties.error_message), ''), '') != ''
+    ) AS events_with_payload
+  FROM events
+  WHERE event IN ('$exception', 'error_tracked') AND timestamp > now() - INTERVAL 14 DAY
+  ```
+- **Bind variables**: none. Switch to the project being checked before running it.
+- **Output schema**: `sampled_events` and `events_with_payload` are private counts. A positive sample with zero usable rows signals degraded telemetry. A zero sample means no recent error events were observed.
+- **Required emit-side events**: `$exception` (PostHog exception autocapture) or `error_tracked` (`trackError`).
+- **Used by**: `/qa-triage` call mode.
 
 ### `errors.recent`
 
@@ -846,7 +868,7 @@ An agent workflow wiring this library should:
 
 1. List the question names it consumes in a `## PostHog usage` section near the top of its prompt.
 2. State each connector call with the named question, project env var, bind variables, and privacy mode, e.g. `funnel.onboarding` on `POSTHOG_PROJECT_ID_APP` with `{ window: "30d" }`, privacy `public`.
-3. Map output fields to its Discord post / Linear body / Drive doc, **only** using fields marked public in the question's output schema (or pass `privacy: "public"` to the call).
+3. Map only fields marked public in the question's output schema to Discord, Linear, or Drive. Apply the privacy boundary to every returned field, including when the call specifies `privacy: "public"`.
 4. State a fail-soft behavior: if the question returns an error or no data, log it in the run's failure block and continue rather than aborting the run.
 5. Never inline raw HogQL; never invent a question name not in this file.
 
