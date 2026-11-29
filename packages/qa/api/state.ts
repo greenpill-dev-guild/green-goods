@@ -16,12 +16,10 @@
  * that was read, and a losing write re-reads and re-merges instead of retrying
  * blind.
  *
- * Runs make past passes immutable: writes land only in the open run, a write
- * that names a closed run is refused with the open run's id so the page can
- * re-target it, and the first request after the deploy migrates the legacy
- * `qa/entries/` shards into Run 1 (see ../store.ts and ../runs.ts). A save
- * validates its run and writes its shard under the store lock that rollover
- * also takes, so a run cannot close between the check and the write.
+ * Runs make past passes immutable. A save validates its run and writes
+ * its shard under the store lock shared with run actions. A closed run can
+ * only be read; a save racing its closure can follow an open successor in
+ * the same environment after restoring the closed shard.
  */
 
 import { BlobPreconditionFailedError, put } from "@vercel/blob";
@@ -30,7 +28,17 @@ import { BlobPreconditionFailedError, put } from "@vercel/blob";
 // Node's resolver demands an explicit extension on a relative import. Without
 // it the function crashes at load with ERR_MODULE_NOT_FOUND — which it did.
 import { isSameOriginMutation, resolveCaller } from "../auth.js";
-import { type RunIndex, type RunRecord, describeRun, findRun, openRun, runShardPath, validateRunId } from "../runs.js";
+import {
+  type RunIndex,
+  type RunRecord,
+  closedRunRefusal,
+  findRun,
+  openRunFor,
+  openRunIds,
+  runShardPath,
+  selectReadRun,
+  selectWriteRun,
+} from "../runs.js";
 import {
   type Address,
   type Entry,
@@ -285,15 +293,9 @@ export async function handler(request: Request): Promise<Response> {
     } catch (error) {
       return fail(error, "the runs could not be read");
     }
-    const open = openRun(index);
-    const requested = new URL(request.url).searchParams.get("run");
-    let served: RunRecord = open;
-    if (requested) {
-      const runId = validateRunId(requested);
-      const run = runId ? findRun(index, runId) : undefined;
-      if (!run) return json({ error: `run ${requested.slice(0, 32)} does not exist here`, openRun: open.id }, 404);
-      served = run;
-    }
+    const params = new URL(request.url).searchParams;
+    const served = selectReadRun(index, params.get("run"), params.get("environment"));
+    if ("status" in served) return json({ error: served.error, openRuns: openRunIds(index) }, served.status);
 
     // The roster is everyone who recorded into this run plus everyone allowed
     // to record now. Removing an address from the allowlist stops it making
@@ -346,7 +348,7 @@ export async function handler(request: Request): Promise<Response> {
       readAt: new Date().toISOString(),
       runs: labelledRuns(index, nameFor),
       run: served.id,
-      openRun: open.id,
+      openRuns: openRunIds(index),
     });
   }
 
@@ -378,51 +380,40 @@ export async function handler(request: Request): Promise<Response> {
       // Lock contention is a 503 the page answers by keeping its outbox.
       return await withStoreLock(async () => {
         const index = (await ensureRunIndex(caller.allowlist)).index;
-        const open = openRun(index);
+        const selected = selectWriteRun(index, body.run);
+        if ("status" in selected) {
+          const { status, ...refusal } = selected;
+          return json(refusal, status);
+        }
 
-        // A page that names no run — the version deployed before runs existed —
-        // records into the open run. A page that names a run must name the open
-        // one: a closed or unknown run is refused WITHOUT a write, and the refusal
-        // carries the open run's id so the page can re-target its outbox there.
-        // Never a 404: the page treats any other failure as "retry every 5s".
-        let target: RunRecord = open;
-        if (body.run !== undefined && body.run !== null && body.run !== "") {
-          const runId = validateRunId(body.run);
-          if (!runId) return json({ error: "run id is malformed" }, 400);
-          const run = findRun(index, runId);
-          if (!run) return json({ error: `run ${runId} does not exist here`, reason: "unknown", openRun: open.id }, 409);
-          if (run.closedAt) {
-            return json(
-              { error: `${describeRun(run)} is closed`, reason: "closed", openRun: open.id, closedAt: run.closedAt },
-              409,
-            );
+        let target = selected;
+        for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+          const written = await writeDelta(caller.address, delta, declaredName, target.id);
+          // If the lease expired, a close can race this write. Restore the
+          // closed shard before following an open run in the same environment.
+          const after = await readRunIndex();
+          const closed = after && findRun(after.index, target.id);
+          if (after && closed?.closedAt) {
+            await restoreShard(caller.address, target.id, written.previous);
+            const successor = openRunFor(after.index, target.environment);
+            if (!successor) {
+              const { status, ...refusal } = closedRunRefusal(after.index, closed);
+              return json(refusal, status);
+            }
+            target = successor;
+            continue;
           }
-          target = run;
-        }
 
-        const written = await writeDelta(caller.address, delta, declaredName, target.id);
-        let shard = written.shard;
-        let landed = target.id;
-        // Defence in depth for a lease that ran out under a slow save, when a
-        // rollover may have taken the lock over and closed the target: put its
-        // shard back exactly as it was and re-apply the delta to the run that
-        // is open now, so a closed run stays what it was at close and the
-        // tester's verdicts still land somewhere that records.
-        const after = await readRunIndex();
-        if (after && findRun(after.index, target.id)?.closedAt) {
-          const openAfter = openRun(after.index);
-          await restoreShard(caller.address, target.id, written.previous);
-          shard = (await writeDelta(caller.address, delta, declaredName, openAfter.id)).shard;
-          landed = openAfter.id;
+          const { shard } = written;
+          return json({
+            ok: true,
+            person: shard.person || fallbackName(shard.address),
+            count: Object.keys(shard.entries).length,
+            run: target.id,
+            ...(target.id !== selected.id ? { retargeted: true } : {}),
+          });
         }
-
-        return json({
-          ok: true,
-          person: shard.person || fallbackName(shard.address),
-          count: Object.keys(shard.entries).length,
-          run: landed,
-          ...(landed !== target.id ? { retargeted: true } : {}),
-        });
+        return json({ error: "the run changed repeatedly; retry the save" }, 503);
       });
     } catch (error) {
       // The page keeps the unsent delta in localStorage and retries.

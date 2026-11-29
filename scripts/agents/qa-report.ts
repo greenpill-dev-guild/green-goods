@@ -760,6 +760,9 @@ export async function runReport(
       if (!existsSync(previousPath)) throw new Error(`--previous file ${options.previous} is missing`);
       const previousState = readState(previousPath, "--previous file");
       // A later run passed as the baseline would read every fix as a regression.
+      if (previousState.run && state.run && previousState.run.environment !== state.run.environment) {
+        throw new Error("--previous must name a run in the same environment as qa-state.json");
+      }
       if (previousState.run && state.run && previousState.run.n >= state.run.n) {
         throw new Error("--previous must name an earlier run than qa-state.json");
       }

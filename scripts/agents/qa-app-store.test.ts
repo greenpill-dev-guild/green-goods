@@ -21,7 +21,7 @@ vi.mock("@vercel/blob", () => {
 import { BlobPreconditionFailedError } from "@vercel/blob";
 
 import { issueSession } from "../../packages/qa/auth";
-import { POST as rollover } from "../../packages/qa/api/runs";
+import { GET as getRuns, POST as rollover } from "../../packages/qa/api/runs";
 import {
   applyDelta,
   displayLabels,
@@ -34,15 +34,17 @@ import {
   RUN_INDEX_PATH,
   type RunIndex,
   legacyRunRecord,
-  rolloverIndex,
+  applyRunAction,
+  openRunFor,
+  openRuns,
   runIndexShapeError,
   runShardPath,
 } from "../../packages/qa/runs";
 import { STORE_LOCK_PATH, ensureRunIndex, releaseStoreLock, strongETag } from "../../packages/qa/store";
 
 /** Shards are keyed by owner address; the display name inside is only a label. */
-const ADDRESS = "0x2aa64e6d80390f5c017f0313cb908051be2fd35e";
-const OTHER_ADDRESS = "0x22682c3d3848294ff9bcbf3f0ddf48a605446b56";
+const ADDRESS = "0x0000000000000000000000000000000000000001";
+const OTHER_ADDRESS = "0x0000000000000000000000000000000000000002";
 const SECRET = "test-secret-that-is-long-enough-to-pass-the-length-check";
 const ORIGIN = "https://qa.greengoods.app";
 const NOW = "2026-09-07T10:00:00.000Z";
@@ -304,20 +306,27 @@ describe("run index shape", () => {
     ],
   });
 
-  it("accepts an index with exactly one open run, the newest", () => {
+  it("accepts existing one-open indexes, closed history, and one open per environment", () => {
     expect(runIndexShapeError(index())).toBeNull();
-  });
 
-  it("refuses zero or two open runs and a malformed record", () => {
     const none = index();
     none.runs[1] = { ...none.runs[1], closedAt: NOW, closedBy: ADDRESS, window: { from: NOW, to: NOW } };
-    expect(runIndexShapeError(none)).toMatch(/no open run/);
+    expect(runIndexShapeError(none)).toBeNull();
 
     const two = index();
-    delete (two.runs[0] as { closedAt?: string }).closedAt;
-    delete (two.runs[0] as { closedBy?: string }).closedBy;
-    expect(runIndexShapeError(two)).toMatch(/more than one open run/);
+    two.runs[0] = { ...two.runs[0], environment: "production", closedAt: undefined, closedBy: undefined };
+    expect(runIndexShapeError(two)).toBeNull();
+  });
 
+  it("requires the open run to be newest within its environment", () => {
+    const two = index();
+    two.runs[0] = { ...two.runs[0], closedAt: undefined, closedBy: undefined };
+    expect(runIndexShapeError(two)).toMatch(/newest.*beta/);
+    two.runs[1] = { ...two.runs[1], closedAt: NOW, closedBy: ADDRESS };
+    expect(runIndexShapeError(two)).toMatch(/newest.*beta/);
+  });
+
+  it("refuses out-of-order and malformed records", () => {
     const wrongOrder = index();
     wrongOrder.runs.reverse();
     expect(runIndexShapeError(wrongOrder)).toMatch(/out of order/);
@@ -335,7 +344,8 @@ describe("run index shape", () => {
     delete (current.runs[0] as { closedBy?: string }).closedBy;
     current.runs[0].window = { from: "2026-08-29T09:00:00.000Z", to: "2026-09-04T20:00:00.000Z" };
     const later = "2026-09-08T15:00:00.000Z";
-    const { index: next, closed, opened } = rolloverIndex(current, {
+    const result = applyRunAction(current as RunIndex, {
+      action: "rollover",
       label: "Re-QA 2026-09-08",
       environment: "beta",
       builds: { client: "d4d860573" },
@@ -343,6 +353,8 @@ describe("run index shape", () => {
       by: OTHER_ADDRESS,
       now: later,
     });
+    if (!("index" in result)) throw new Error(result.error);
+    const { index: next, closed, opened } = result;
     expect(closed).toMatchObject({
       id: "run-1",
       closedAt: later,
@@ -353,6 +365,35 @@ describe("run index shape", () => {
     expect(opened).toMatchObject({ id: "run-2", n: 2, openedAt: later, openedBy: OTHER_ADDRESS, window: null });
     expect(next.runs.map((run) => run.id)).toEqual(["run-1", "run-2"]);
     expect(runIndexShapeError(next)).toBeNull();
+  });
+
+  it("opens, closes and rolls over independently, numbering across environments", () => {
+    const original = index() as RunIndex;
+    const beta = openRunFor(original, "beta");
+    const input = { label: "Routine", environment: "production", builds: {}, catalog: null, by: ADDRESS, now: NOW } as const;
+
+    const opened = applyRunAction(original, { ...input, action: "open", expectedOpenRun: null });
+    if (!("index" in opened)) throw new Error(opened.error);
+    expect(openRuns(opened.index)).toEqual({ beta, production: opened.opened });
+    expect(opened.opened?.id).toBe("run-3");
+    expect(opened.closed).toBeNull();
+    expect(applyRunAction(opened.index, { ...input, action: "open" })).toMatchObject({ reason: "already-open" });
+    expect(applyRunAction(opened.index, { ...input, action: "close", expectedOpenRun: null })).toMatchObject({ reason: "stale" });
+
+    const closed = applyRunAction(opened.index, { ...input, action: "close", by: OTHER_ADDRESS, expectedOpenRun: "run-3" });
+    if (!("index" in closed)) throw new Error(closed.error);
+    expect(closed.closed).toMatchObject({ id: "run-3", closedBy: OTHER_ADDRESS, closedAt: NOW });
+    expect(openRuns(closed.index)).toEqual({ beta });
+    expect(closed.opened).toBeNull();
+    expect(applyRunAction(closed.index, { ...input, action: "close" })).toMatchObject({ reason: "no-open-run" });
+
+    const rolled = applyRunAction(closed.index, { ...input, action: "rollover", expectedOpenRun: null });
+    if (!("index" in rolled)) throw new Error(rolled.error);
+    expect(rolled.closed).toBeNull();
+    expect(rolled.opened?.id).toBe("run-4");
+    expect(openRuns(rolled.index)).toEqual({ beta, production: rolled.opened });
+    expect(runIndexShapeError(rolled.index)).toBeNull();
+    expect(openRuns(original)).toEqual({ beta });
   });
 
   it("takes the legacy run's start and window from the earliest and latest entries", () => {
@@ -410,13 +451,13 @@ describe("state endpoint runs", () => {
     await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
       const open = await (await handler(await signedAs(ADDRESS))).json();
       expect(Object.keys(open).sort()).toEqual(
-        ["address", "entries", "named", "openRun", "readAt", "run", "runs", "team", "you"].sort(),
+        ["address", "entries", "named", "openRuns", "readAt", "run", "runs", "team", "you"].sort(),
       );
       expect(open.run).toBe("run-2");
-      expect(open.openRun).toBe("run-2");
+      expect(open.openRuns).toEqual({ beta: "run-2" });
       expect(open.entries).toEqual({});
       expect(open.runs.map((run: { id: string; closedByLabel: string | null }) => [run.id, run.closedByLabel])).toEqual([
-        ["run-1", "0x2aa6…d35e"],
+        ["run-1", "0x0000…0001"],
         ["run-2", null],
       ]);
 
@@ -427,7 +468,7 @@ describe("state endpoint runs", () => {
 
       const missing = await handler(await signedAs(ADDRESS, { path: "/api/state?run=run-9" }));
       expect(missing.status).toBe(404);
-      expect(await missing.json()).toMatchObject({ openRun: "run-2" });
+      expect(await missing.json()).toMatchObject({ openRuns: { beta: "run-2" } });
     });
   });
 
@@ -441,7 +482,7 @@ describe("state endpoint runs", () => {
         }),
       );
       expect(refused.status).toBe(409);
-      expect(await refused.json()).toMatchObject({ reason: "closed", openRun: "run-2", closedAt: NOW });
+      expect(await refused.json()).toMatchObject({ reason: "closed", openRuns: { beta: "run-2" }, closedAt: NOW });
       expect(store.objects.get(runShardPath("run-1", ADDRESS))?.etag).toBe("etag-run1-afo");
       expect(store.puts.filter((write) => write.pathname !== STORE_LOCK_PATH)).toHaveLength(0);
 
@@ -449,7 +490,7 @@ describe("state endpoint runs", () => {
         await signedAs(ADDRESS, { method: "POST", body: JSON.stringify({ run: "run-7", entries: {} }) }),
       );
       expect(unknown.status).toBe(409);
-      expect(await unknown.json()).toMatchObject({ reason: "unknown", openRun: "run-2" });
+      expect(await unknown.json()).toMatchObject({ reason: "unknown", openRuns: { beta: "run-2" } });
 
       const malformed = await handler(
         await signedAs(ADDRESS, { method: "POST", body: JSON.stringify({ run: "latest", entries: {} }) }),
@@ -508,7 +549,7 @@ describe("state endpoint runs", () => {
       expect(rolled).toBeDefined();
       const rolledResponse = await (rolled as Promise<Response>);
       expect(rolledResponse.status).toBe(200);
-      expect(await rolledResponse.json()).toMatchObject({ ok: true, openRun: "run-2" });
+      expect(await rolledResponse.json()).toMatchObject({ ok: true, openRuns: { beta: "run-2" } });
       // The verdict landed in Run 1 before it closed; the index write came after the shard write.
       expect(store.json(runShardPath("run-1", ADDRESS)).entries["PWA-021"]).toMatchObject({ s: "pass", n: "join visible now" });
       expect(store.index()?.runs.find((run) => run.id === "run-1")?.closedAt).toBeTruthy();
@@ -621,11 +662,91 @@ describe("state endpoint runs", () => {
     });
   });
 
+  it("keeps concurrent saves by one tester in separate environment shards", async () => {
+    const store = rolledOver();
+    await withConfig([ADDRESS], async () => {
+      const action = await signedAs(ADDRESS, { path: "/api/runs", method: "POST", body: JSON.stringify({
+        action: "open", environment: "production", label: "Routine", expectedOpenRun: null,
+      }) });
+      expect((await rollover(action)).status).toBe(200);
+      const save = async (run: string, s: string) => handler(await signedAs(ADDRESS, {
+        method: "POST", body: JSON.stringify({ run, entries: { "PWA-021": { s } } }),
+      }));
+      const responses = await Promise.all([save("run-2", "pass"), save("run-3", "blocked")]);
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      expect(store.json(runShardPath("run-2", ADDRESS)).entries["PWA-021"].s).toBe("pass");
+      expect(store.json(runShardPath("run-3", ADDRESS)).entries["PWA-021"].s).toBe("blocked");
+      const read = async (query = "") => (await handler(await signedAs(ADDRESS, { path: "/api/state" + query }))).json();
+      expect(await read()).toMatchObject({ run: "run-2", openRuns: { beta: "run-2", production: "run-3" } });
+      expect(await read("?environment=production")).toMatchObject({ run: "run-3" });
+    });
+  });
+
+  it("requires a selector when beta is closed and multiple environments are open", async () => {
+    const store = rolledOver();
+    await withConfig([ADDRESS], async () => {
+      const change = async (body: object) => rollover(await signedAs(ADDRESS, {
+        path: "/api/runs", method: "POST", body: JSON.stringify(body),
+      }));
+      expect((await change({ action: "close", environment: "beta", expectedOpenRun: "run-2" })).status).toBe(200);
+      const read = async (query = "") => handler(await signedAs(ADDRESS, { path: "/api/state" + query }));
+      const empty = await read();
+      expect(empty.status).toBe(400);
+      expect(await empty.json()).toMatchObject({ openRuns: {}, error: expect.stringContaining("open runs: none") });
+      expect((await change({ action: "open", environment: "production", label: "Routine" })).status).toBe(200);
+      expect(await (await read()).json()).toMatchObject({ run: "run-3" });
+      expect((await change({ action: "open", environment: "local", label: "Rehearsal" })).status).toBe(200);
+      const ambiguous = await read();
+      expect(ambiguous.status).toBe(400);
+      expect(await ambiguous.json()).toMatchObject({
+        openRuns: { production: "run-3", local: "run-4" },
+        error: expect.stringContaining("production: run-3, local: run-4"),
+      });
+      expect((await read("?environment=beta")).status).toBe(404);
+      expect(store.index()?.runs[1]).toMatchObject({ id: "run-2", closedBy: ADDRESS });
+    });
+  });
+
+  it.each(["close", "rollover"])("restores a beta save racing %s and never writes it to production", async (action) => {
+    const store = legacyStore();
+    await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
+      const change = async (body: object) => rollover(await signedAs(OTHER_ADDRESS, {
+        path: "/api/runs", method: "POST", body: JSON.stringify(body),
+      }));
+      expect((await change({ action: "open", environment: "production", label: "Routine" })).status).toBe(200);
+      const betaBefore = store.objects.get(runShardPath("run-1", ADDRESS))?.body;
+      const prodBefore = store.objects.get(runShardPath("run-2", ADDRESS))?.body;
+      process.env.QA_STORE_LOCK_TTL_MS = "0";
+      try {
+        store.onNextPut(async (pathname) => {
+          expect(pathname).toBe(runShardPath("run-1", ADDRESS));
+          expect((await change({ action, environment: "beta", label: "Beta pass", expectedOpenRun: "run-1" })).status).toBe(200);
+        });
+        const saved = await handler(await signedAs(ADDRESS, {
+          method: "POST",
+          body: JSON.stringify({ run: "run-1", entries: { "PWA-021": { s: "pass" } } }),
+        }));
+        if (action === "close") {
+          expect(saved.status).toBe(409);
+          expect(await saved.json()).toMatchObject({ reason: "closed", openRuns: { production: "run-2" } });
+        } else {
+          expect(saved.status).toBe(200);
+          expect(await saved.json()).toMatchObject({ run: "run-3", retargeted: true });
+          expect(store.json(runShardPath("run-3", ADDRESS)).entries["PWA-021"].s).toBe("pass");
+        }
+      } finally {
+        delete process.env.QA_STORE_LOCK_TTL_MS;
+      }
+      expect(store.objects.get(runShardPath("run-1", ADDRESS))?.body).toBe(betaBefore);
+      expect(store.objects.get(runShardPath("run-2", ADDRESS))?.body).toBe(prodBefore);
+    });
+  });
+
   it("migrates on the first request and answers from Run 1", async () => {
     const store = legacyStore();
     await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
       const first = await (await handler(await signedAs(OTHER_ADDRESS))).json();
-      expect(first.openRun).toBe("run-1");
+      expect(first.openRuns).toEqual({ beta: "run-1" });
       expect(first.you).toBe("Dida");
       expect(first.named).toBe(true);
       expect(first.entries["ADM-004"].Dida.s).toBe("fail");
@@ -667,7 +788,7 @@ describe("rollover endpoint", () => {
         catalog: { revision: "abc123def456", activeCases: 156 },
         openedBy: OTHER_ADDRESS,
       });
-      expect(body.openRun).toBe("run-2");
+      expect(body.openRuns).toEqual({ beta: "run-2" });
 
       const indexWrites = store.puts.filter((write) => write.pathname === RUN_INDEX_PATH);
       expect(indexWrites.at(-1)?.options).toMatchObject({ allowOverwrite: true, ifMatch: expect.any(String) });
@@ -698,9 +819,44 @@ describe("rollover endpoint", () => {
       const statuses = [a.status, b.status].sort();
       expect(statuses).toEqual([200, 409]);
       const loser = a.status === 409 ? a : b;
-      expect(await loser.json()).toMatchObject({ reason: "stale", openRun: "run-2" });
+      expect(await loser.json()).toMatchObject({ reason: "stale", openRuns: { beta: "run-2" } });
       expect(store.index()?.runs).toHaveLength(2);
       expect(leaseReleased(store)).toBe(true);
+    });
+  });
+
+  it.each(["production", "beta"])("checks the environment after an index ETag conflict from %s", async (environment) => {
+    const store = legacyStore();
+    await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
+      await ensureRunIndex([ADDRESS, OTHER_ADDRESS], () => NOW);
+      process.env.QA_STORE_LOCK_TTL_MS = "0";
+      try {
+        store.onNextPut(async (pathname) => {
+          expect(pathname).toBe(RUN_INDEX_PATH);
+          const first = await rolloverRequest(OTHER_ADDRESS, {
+            action: "rollover", environment, label: "Other tester",
+          }).then(rollover);
+          expect(first.status).toBe(200);
+        });
+        const second = await rolloverRequest(ADDRESS, {
+          action: "rollover", environment: "beta", label: "Beta pass",
+        }).then(rollover);
+        if (environment === "production") {
+          expect(second.status).toBe(200);
+          expect(await second.json()).toMatchObject({ openRuns: { production: "run-2", beta: "run-3" } });
+        } else {
+          expect(second.status).toBe(409);
+          expect(await second.json()).toMatchObject({ reason: "stale", openRuns: { beta: "run-2" } });
+          expect(store.index()?.runs).toHaveLength(2);
+        }
+        const reads = await getRuns(await signedAs(ADDRESS, { path: "/api/runs" }));
+        expect(await reads.json()).toEqual({
+          runs: store.index()?.runs,
+          openRuns: environment === "production" ? { production: "run-2", beta: "run-3" } : { beta: "run-2" },
+        });
+      } finally {
+        delete process.env.QA_STORE_LOCK_TTL_MS;
+      }
     });
   });
 
@@ -734,7 +890,7 @@ describe("rollover endpoint", () => {
         await rolloverRequest(ADDRESS, { action: "rollover", label: "Again", environment: "beta", expectedOpenRun: "run-1" }),
       );
       expect(stale.status).toBe(409);
-      expect(await stale.json()).toMatchObject({ reason: "stale", openRun: "run-2" });
+      expect(await stale.json()).toMatchObject({ reason: "stale", openRuns: { beta: "run-2" } });
       expect(store.index()?.runs).toHaveLength(2);
       const malformed = await rollover(
         await rolloverRequest(ADDRESS, { action: "rollover", label: "Again", environment: "beta", expectedOpenRun: "latest" }),
@@ -910,7 +1066,7 @@ describe("display labels", () => {
         { address: ADDRESS, person: "Afo" },
         { address: OTHER_ADDRESS, person: "" },
       ]),
-    ).toEqual(["Afo", "0x2268…6b56"]);
+    ).toEqual(["Afo", "0x0000…0002"]);
   });
 
   it("keeps same-name address shards distinct", () => {

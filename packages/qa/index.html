@@ -319,25 +319,29 @@
   const LOCALE_KEY = "qa-locale";
   /** The single shared key this page used before it kept one queue per tester. */
   const LEGACY_OUTBOX_KEY = "qa-outbox";
-  const ENVIRONMENTS = [["beta", "beta (staging)"], ["production", "production"], ["local", "local"]];
+  const ENVIRONMENTS = [["beta", "Beta"], ["production", "Production"], ["local", "Local"]];
+  const ENVIRONMENT_PREFIX = "qa-environment:";
+  const RUN_ACTIONS = {
+    open: ["runOpen", "Open run"],
+    close: ["runClose", "Close run"],
+    rollover: ["runRollover", "Start new run"],
+  };
 
-  // ── Runs ─────────────────────────────────────────────────────────────
-  // A run is one team pass over the catalog. The server keeps one open run;
-  // closed runs are immutable and readable, and the page can compare the run
-  // it shows against any closed one. A server that sends no `openRun` (an
-  // older deploy, or an old fixture) puts the page in tolerant mode: no run
-  // controls, one outbox key per tester, and saves that name no run.
+  // An older server without a run index still uses the run-less tester queue.
   let RUNS = [];
+  let OPEN_RUNS = Object.create(null);
   let runsSupported = false;
+  let selectedEnvironment = "beta";
   let openRunId = "";
   let selectedRun = "";
   let compareRun = "";
   /** The compared run's entries. Closed runs are immutable, so one fetch per page life. */
   let compared = null;
   let compareLoading = false;
-  let rolloverOpen = false;
+  let runAction = null;
   let rolloverBusy = false;
   let rolloverProblem = "";
+  let switchingEnvironment = false;
   let refreshAfterSave = false;
   let CATALOG_META = null;
 
@@ -462,7 +466,7 @@
     return hasOwn(row, person) ? row[person] : null;
   }
   function versionKey(person, caseId) {
-    return person + "|" + caseId;
+    return openRunId + "|" + person + "|" + caseId;
   }
 
   // ── Local durability ────────────────────────────────────────────────
@@ -588,20 +592,22 @@
    * eventually disagree about whether anything is still unsent.
    */
   function parkedQueues() {
-    if (!identity || !openRunId) return [];
+    if (!identity) return [];
     const prefix = outboxKey(identity, "");
     const parked = [];
     try {
       for (let index = 0; index < localStorage.length; index++) {
         const key = localStorage.key(index);
         if (!key || !key.startsWith(prefix + ":") || key === outboxKey(identity, openRunId)) continue;
+        const run = runById(key.slice(prefix.length + 1));
+        if (!run?.closedAt || run.environment !== selectedEnvironment) continue;
         const stored = JSON.parse(localStorage.getItem(key) || "null");
         if (!stored || !stored.delta || stored.owner !== identity) continue;
         const cases = Object.keys(stored.delta).length;
         if (!cases) continue;
         parked.push({
           key,
-          run: key.slice(prefix.length + 1),
+          run: run.id,
           cases,
           updatedAt: typeof stored.updatedAt === "string" ? stored.updatedAt : "",
         });
@@ -757,7 +763,7 @@
    * silent about every other.
    */
   function saveOutbox(touched) {
-    if (!identity || !who) return;
+    if (!identity || !who || (runsSupported && !openRunId)) return;
     writeOutbox(identity, who, mergedDictionary(storedOutboxFor(identity, who), outbox), touched);
   }
 
@@ -872,6 +878,7 @@
    * records it, so it follows any later boundary the way a fresh edit does.
    */
   function sendCarry() {
+    if (!openRunId) return;
     const moved = [];
     for (const queue of parkedQueues()) {
       let stored = null;
@@ -1061,21 +1068,31 @@
     const run = runById(runId);
     return run ? `Run ${run.n} · ${run.label}` : runId;
   }
-  /** Whether verdicts may be recorded into the run on screen. */
+  function environmentLabel(environment) {
+    const [, fallback] = ENVIRONMENTS.find(([value]) => value === environment);
+    return uiText("environment_" + environment, fallback);
+  }
+  function runActionLabel(action) {
+    return uiText(...RUN_ACTIONS[action]);
+  }
   function runOpen() {
-    return !runsSupported || selectedRun === openRunId;
+    return !runsSupported || Boolean(openRunId && selectedRun === openRunId && !switchingEnvironment);
   }
   function shortDate(iso) {
     return typeof iso === "string" && iso.length >= 10 ? iso.slice(0, 10) : "";
   }
   function runSummaryLine() {
+    if (!runsSupported) return "";
+    const environment = esc(environmentLabel(selectedEnvironment));
     const run = runById(selectedRun);
-    if (!run) return "";
+    const noOpen = esc(uiText("runNone", "No open run"));
+    if (!run) return `<b>${environment}</b> · ${noOpen}`;
     const who_ = run.openedByLabel ? ` · opened by ${esc(run.openedByLabel)} on ${esc(shortDate(run.openedAt))}` : "";
     const state = run.closedAt
-      ? ` · <b>closed</b> ${esc(shortDate(run.closedAt))} — read only`
+      ? ` · <b>closed</b> ${esc(shortDate(run.closedAt))} · read only`
       : " · <b>open</b>";
-    return `<b>${esc(describeRunId(run.id))}</b> · ${esc(run.environment)}${run.legacy ? " · migrated baseline" : ""}${who_}${state}`;
+    const availability = openRunId ? "" : ` · ${noOpen}`;
+    return `<b>${esc(describeRunId(run.id))}</b> · ${environment}${run.legacy ? " · migrated baseline" : ""}${who_}${state}${availability}`;
   }
   function comparedRollup(caseId) {
     const all = Object.values(compared && hasOwn(compared.entries, caseId) ? compared.entries[caseId] : {})
@@ -1336,41 +1353,69 @@
     // on screen are offered; the report CLI refuses the reverse the same way.
     const shown = runById(selectedRun);
     const closedRuns = RUNS.filter((run) => run.closedAt && run.id !== selectedRun && (!shown || run.n < shown.n));
-    const runSelect = `<label class="view-control run-control" for="qa-run-select"><span class="grouplabel">run</span>
-          <select id="qa-run-select" data-run-select aria-label="QA run">
-            ${RUNS.map((run) => `<option value="${esc(run.id)}"${run.id === selectedRun ? " selected" : ""}>${esc(describeRunId(run.id))} · ${run.closedAt ? "closed" : "open"}</option>`).join("")}
+    const environmentSelect = `<label class="view-control run-control" for="qa-environment-select">
+          <span class="grouplabel">${esc(uiText("runEnvironment", "Environment"))}</span>
+          <select id="qa-environment-select"${switchingEnvironment || rolloverBusy ? " disabled" : ""}>
+            ${ENVIRONMENTS.map(([value]) => {
+              const state = OPEN_RUNS[value] ? describeRunId(OPEN_RUNS[value]) : uiText("runNone", "No open run");
+              return `<option value="${value}"${value === selectedEnvironment ? " selected" : ""}>${esc(environmentLabel(value))} · ${esc(state)}</option>`;
+            }).join("")}
           </select>
         </label>`;
+    const environmentRuns = RUNS.filter((run) => run.environment === selectedEnvironment);
+    const runSelect = environmentRuns.length ? `<label class="view-control run-control" for="qa-run-select"><span class="grouplabel">run</span>
+          <select id="qa-run-select" data-run-select aria-label="QA run">
+            ${environmentRuns.map((run) => `<option value="${esc(run.id)}"${run.id === selectedRun ? " selected" : ""}>${esc(describeRunId(run.id))} · ${run.closedAt ? "closed" : "open"}</option>`).join("")}
+          </select>
+        </label>` : "";
     const compareSelect = closedRuns.length || compareRun
       ? `<label class="view-control compare-control" for="qa-compare-select"><span class="grouplabel">compare</span>
           <select id="qa-compare-select" data-compare-select aria-label="Compare with run">
             <option value=""${compareRun === "" ? " selected" : ""}>no comparison</option>
-            ${closedRuns.map((run) => `<option value="${esc(run.id)}"${run.id === compareRun ? " selected" : ""}>${esc(describeRunId(run.id))}</option>`).join("")}
+            ${closedRuns.map((run) => `<option value="${esc(run.id)}"${run.id === compareRun ? " selected" : ""}>${esc(describeRunId(run.id))} · ${esc(environmentLabel(run.environment))}</option>`).join("")}
           </select>
         </label>`
       : "";
-    return runSelect + compareSelect;
+    return environmentSelect + runSelect + compareSelect;
   }
 
   function rolloverForm() {
-    if (!runsSupported || !rolloverOpen) return "";
-    const current = runById(openRunId);
-    const nextNumber = current ? current.n + 1 : "?";
+    if (!runAction) return "";
+    const { action, environment, expectedOpenRun } = runAction;
     const today = new Date().toISOString().slice(0, 10);
-    return `<div class="header-row rollover-row"><form class="rollover-form" id="qa-rollover" aria-label="Start a new run">
-        <label>Label <input id="qa-rollover-label" name="label" type="text" maxlength="60" required value="Re-QA ${esc(today)}" autocomplete="off"></label>
-        <label>Environment <select id="qa-rollover-environment" name="environment">${ENVIRONMENTS.map(([value, label]) =>
-          `<option value="${value}"${value === "beta" ? " selected" : ""}>${label}</option>`).join("")}</select></label>
-        <label>Client build <input name="client" type="text" placeholder="sha (optional)" pattern="[0-9a-fA-F]{7,40}" autocomplete="off"></label>
-        <label>Admin build <input name="admin" type="text" placeholder="sha (optional)" pattern="[0-9a-fA-F]{7,40}" autocomplete="off"></label>
-        <label>Website build <input name="website" type="text" placeholder="sha (optional)" pattern="[0-9a-fA-F]{7,40}" autocomplete="off"></label>
-        <p class="rollover-confirm">Close <b>${esc(describeRunId(openRunId))}</b> and open Run ${esc(nextNumber)}? The closed run stays readable and comparable; nothing is deleted.</p>
+    const values = { run: describeRunId(expectedOpenRun), environment: environmentLabel(environment) };
+    const existingForm = mount.querySelector("#qa-rollover");
+    const draft = existingForm ? new FormData(existingForm) : null;
+    const confirmation = action === "close"
+      ? uiText("runConfirmClose", "Close {run} in {environment}? The run stays readable.")
+      : expectedOpenRun
+        ? uiText("runConfirmRollover", "Close {run} and open a new run in {environment}? The closed run stays readable.")
+        : uiText("runConfirmOpen", "Open a run in {environment}?");
+    const openingFields = action === "close" ? "" : `
+        <label>${esc(uiText("runLabel", "Label"))} <input id="qa-rollover-label" name="label" type="text" maxlength="60" required value="${esc(draft?.get("label") ?? (environmentLabel(environment) + " " + today))}" autocomplete="off"></label>
+        ${[
+          ["client", "runClientBuild", "Client build"],
+          ["admin", "runAdminBuild", "Admin build"],
+          ["website", "runWebsiteBuild", "Website build"],
+        ].map(([name, key, fallback]) => `<label>${esc(uiText(key, fallback))}
+          <input name="${name}" type="text" value="${esc(draft?.get(name) || "")}" placeholder="${esc(uiText("runBuildSha", "Optional SHA"))}" pattern="[0-9a-fA-F]{7,40}" autocomplete="off">
+        </label>`).join("")}`;
+    return `<div class="header-row rollover-row"><form class="rollover-form" id="qa-rollover" aria-label="${esc(runActionLabel(action))}">
+        ${openingFields}
+        <p class="rollover-confirm">${esc(fill(confirmation, values))}</p>
         <div class="rollover-actions">
-          <button type="submit" class="rollover-btn" id="qa-rollover-submit"${rolloverBusy ? " disabled" : ""}>${rolloverBusy ? "Starting…" : `Close ${esc(describeRunId(openRunId))} and open Run ${esc(nextNumber)}`}</button>
-          <button type="button" class="cancel-btn" id="qa-rollover-cancel">Cancel</button>
+          <button type="submit" class="rollover-btn" id="qa-rollover-submit"${rolloverBusy ? " disabled" : ""}>${esc(rolloverBusy ? uiText("runUpdating", "Updating run…") : runActionLabel(action))}</button>
+          <button type="button" class="cancel-btn" id="qa-rollover-cancel"${rolloverBusy ? " disabled" : ""}>${esc(uiText("runCancel", "Cancel"))}</button>
           ${rolloverProblem ? `<span class="rollover-err" role="alert">${esc(rolloverProblem)}</span>` : ""}
         </div>
       </form></div>`;
+  }
+
+  function runActionButtons() {
+    if (!runsSupported || !who || runAction) return "";
+    return (openRunId ? ["close", "rollover"] : ["open"]).map((action) =>
+      `<button type="button" class="rollover-btn" id="qa-run-${action}" data-run-action="${action}"${switchingEnvironment ? " disabled" : ""}>${esc(runActionLabel(action))}</button>`
+    ).join("");
   }
 
   /**
@@ -1392,6 +1437,10 @@
       : fill(uiText("carrySummaryMany", "{count} verdicts recorded in {runs} never reached the server"), { count: cases, runs: sources });
     const when = age ? fill(uiText("carryWhen", ", last edited {age}"), { age: esc(age) }) : "";
     const summary = `${counted}${when}.`;
+    if (!openRunId) {
+      const waiting = uiText("carryWaiting", "Open a run in this environment to review where to send them.");
+      return `<div class="header-row carry-row" lang="${esc(locale)}"><div class="carry-line">${summary} ${esc(waiting)}</div></div>`;
+    }
     if (!carryOpen) {
       return `<div class="header-row carry-row" lang="${esc(locale)}"><div class="carry-line">${summary}
         <button type="button" class="carry-review" id="qa-carry-review">${esc(uiText("carryReview", "Review"))}</button></div></div>`;
@@ -1417,17 +1466,15 @@
       : scope === who
         ? runOpen()
           ? `Recording as ${esc(who)} — your wallet owns these entries`
-          : `${esc(who)}'s entries in a closed run — read only`
+          : runById(selectedRun) ? `${esc(who)}'s entries in a closed run · read only` : ""
         : `Reviewing ${esc(scope)} — read only`;
     const runLine = runSummaryLine();
     const helpLine = runsSupported
-      ? `<div class="helpline">A note starting with [beta], [prod], [local], or [alpha] marks a verdict taken outside this run's environment. N/A means out of scope for this run; a skipped case has no entry.</div>`
+      ? `<div class="helpline">${esc(uiText("runEnvironmentHelp", "Use [beta], [prod], [local], or [alpha] only for a verdict observed outside this run’s environment. N/A means out of scope. Skipped cases have no entry."))}</div>`
       : "";
-    const startRun = runsSupported && who && !rolloverOpen
-      ? '<button type="button" class="rollover-btn" id="qa-run-rollover">Start new run</button>'
-      : "";
+    const runButtons = runActionButtons();
     const head = `<header>
-      <div class="title-row"><div><h1>Green Goods QA</h1>${runLine ? `<div class="runline run-summary">${runLine}</div>` : ""}<div class="runline">${modeDescription}</div>${helpLine}</div><div class="header-actions">${startRun}${themeControl()}${who ? '<button type="button" class="signout-btn">Sign out</button>' : ""}</div></div>
+      <div class="title-row"><div><h1>Green Goods QA</h1>${runLine ? `<div class="runline run-summary">${runLine}</div>` : ""}<div class="runline">${modeDescription}</div>${helpLine}</div><div class="header-actions">${runButtons}${themeControl()}${who ? '<button type="button" class="signout-btn">Sign out</button>' : ""}</div></div>
       <div class="header-row tab-row">
         <div class="tabs" role="group" aria-label="QA surface">${surfaceButtons()}</div>
         <div class="scoperow">${runControls()}<label class="view-control" for="qa-view-select"><span class="grouplabel">view</span>
@@ -1505,6 +1552,9 @@
     mount.querySelector("[data-view-select]")?.addEventListener("change", (event) => {
       scope = event.target.value === "" ? null : event.target.value; saveView(); render();
     });
+    mount.querySelector("#qa-environment-select")?.addEventListener("change", (event) => {
+      void selectEnvironment(event.target.value);
+    });
     mount.querySelector("[data-run-select]")?.addEventListener("change", (event) => {
       selectRun(event.target.value);
       mount.querySelector("[data-run-select]")?.focus({ preventScroll: true });
@@ -1513,15 +1563,17 @@
       setCompare(event.target.value);
       mount.querySelector("[data-compare-select]")?.focus({ preventScroll: true });
     });
-    mount.querySelector("#qa-run-rollover")?.addEventListener("click", () => {
-      rolloverOpen = true;
+    mount.querySelectorAll("[data-run-action]").forEach((button) => button.addEventListener("click", () => {
+      const action = button.dataset.runAction;
+      runAction = { action, environment: selectedEnvironment, expectedOpenRun: openRunId || null };
       rolloverProblem = "";
-      renderAndRestoreFocus("#qa-rollover-label");
-    });
+      renderAndRestoreFocus(action === "close" ? "#qa-rollover-submit" : "#qa-rollover-label");
+    }));
     mount.querySelector("#qa-rollover-cancel")?.addEventListener("click", () => {
-      rolloverOpen = false;
+      const action = runAction.action;
+      runAction = null;
       rolloverProblem = "";
-      renderAndRestoreFocus("#qa-run-rollover");
+      renderAndRestoreFocus("#qa-run-" + action);
     });
     mount.querySelector("#qa-carry-review")?.addEventListener("click", () => {
       carryOpen = true;
@@ -1620,6 +1672,7 @@
         part: activePart,
         surface: journeySurface,
         run: selectedRun,
+        environment: selectedEnvironment,
         compare: compareRun,
         scroll: window.scrollY,
       }));
@@ -1636,6 +1689,58 @@
     savebar.className = "savebar " + (tone || "saved");
     savebar.textContent = text;
     noticeHold = 3;
+  }
+
+  function preferredRun(environment) {
+    if (OPEN_RUNS[environment]) return OPEN_RUNS[environment];
+    for (let i = RUNS.length - 1; i >= 0; i--) {
+      if (RUNS[i].environment === environment) return RUNS[i].id;
+    }
+    return "";
+  }
+
+  function resetQueue(runId) {
+    clearTimeout(saveTimer);
+    openRunId = runId;
+    outbox = Object.create(null);
+    outboxVersions = Object.create(null);
+    recovered = Object.create(null);
+    dirty = false;
+  }
+
+  function loadQueue() {
+    if (runsSupported && !openRunId) return;
+    outbox = dictionary(storedOutboxFor(identity, who));
+    saveOutbox();
+    retireLegacyOutbox(identity, who);
+    adoptRecoveredOutbox();
+  }
+
+  async function selectEnvironment(environment) {
+    if (environment === selectedEnvironment || switchingEnvironment || rolloverBusy) return;
+    if (!ENVIRONMENTS.some(([value]) => value === environment)) return;
+    switchingEnvironment = true;
+    // Let any acknowledgement settle against the queue that sent it. An
+    // unsuccessful save stays under its original run's key for the next visit.
+    render();
+    if (saving || Object.keys(outbox).length) await save();
+    lastAppliedPoll = ++pollSequence;
+    selectedEnvironment = environment;
+    try { localStorage.setItem(ENVIRONMENT_PREFIX + identity, environment); } catch (e) {}
+    runAction = null;
+    resetQueue(OPEN_RUNS[environment] || "");
+    selectedRun = preferredRun(environment);
+    compareRun = "";
+    compared = null;
+    compareLoading = false;
+    if (filter === "reqa") filter = "all";
+    carryOpen = Boolean(parkedQueues().length);
+    entries = Object.create(null);
+    saveView();
+    await poll();
+    loadQueue();
+    switchingEnvironment = false;
+    renderAndRestoreFocus("#qa-environment-select");
   }
 
   /**
@@ -1694,38 +1799,57 @@
       });
   }
 
-  /**
-   * A teammate rolled the run over. Pending edits move to the run that is
-   * open now, and a tester who was looking at the old open run follows it.
-   */
-  function adoptRollover(data) {
-    const closedId = openRunId;
-    const openedId = data.openRun;
-    RUNS = Array.isArray(data.runs) ? data.runs : RUNS;
-    const parked = rekeyOutbox(closedId, openedId);
-    if (selectedRun === closedId) {
-      selectedRun = openedId;
-      saveView();
-    }
-    const opener = runById(openedId)?.openedByLabel;
-    notice(
-      parked
-        ? `${describeRunId(openedId)} opened${opener ? ` by ${opener}` : ""} — ${parked} unsent verdict${parked === 1 ? "" : "s"} from ${describeRunId(closedId)} need${parked === 1 ? "s" : ""} a decision`
-        : `${describeRunId(openedId)} opened${opener ? ` by ${opener}` : ""} — recording continues there`,
-      parked ? "ro" : undefined,
-    );
-    if (Object.keys(outbox).length) queueSave(400);
+  function showRunChange(from, to, parked, saved) {
+    const values = { from: describeRunId(from), to: describeRunId(to), count: parked };
+    const message = parked
+      ? uiText(parked === 1 ? "runParkedOne" : "runParkedMany", parked === 1
+        ? "{to} opened. 1 unsent verdict from {from} needs a decision."
+        : "{to} opened. {count} unsent verdicts from {from} need a decision.")
+      : saved
+        ? uiText("runSaveMoved", "{from} was closed. Your saves went to {to}.")
+        : to
+          ? uiText("runOpenedNotice", "{to} opened. Recording continues there.")
+          : uiText("runClosedNotice", "{from} closed. Pending edits stay on this device.");
+    notice(fill(message, values), parked || !to ? "ro" : undefined);
   }
 
-  /** Close the open run and open its successor from the form. */
+  function applyRunIndex(data) {
+    if (!data.openRuns) return false;
+    const previous = openRunId;
+    const follow = selectedRun === preferredRun(selectedEnvironment);
+    const changed = ENVIRONMENTS.some(([env]) => OPEN_RUNS[env] !== data.openRuns[env]);
+    OPEN_RUNS = dictionary(data.openRuns);
+    if (Array.isArray(data.runs)) RUNS = data.runs;
+    const next = OPEN_RUNS[selectedEnvironment] || "";
+    if (previous === next) return changed;
+
+    const parked = previous && next ? rekeyOutbox(previous, next) : 0;
+    if (!previous || !next) resetQueue(next);
+    if (follow || selectedRun === previous) {
+      selectedRun = preferredRun(selectedEnvironment);
+      entries = Object.create(null);
+      saveView();
+    }
+    if (parkedQueues().length) carryOpen = true;
+    showRunChange(previous, next, parked, false);
+    if (next && !saving && Object.keys(outbox).length) queueSave(400);
+    return true;
+  }
+
   async function rollover(form) {
-    if (rolloverBusy) return;
+    if (rolloverBusy || !runAction) return;
+    const action = runAction;
     const fields = new FormData(form);
     const builds = {};
     for (const surface of ["client", "admin", "website"]) {
       const sha = String(fields.get(surface) || "").trim().toLowerCase();
       if (sha) builds[surface] = sha;
     }
+    const opening = action.action === "close" ? {} : {
+      label: String(fields.get("label") || "").trim(),
+      builds,
+      ...(CATALOG_META ? { catalog: CATALOG_META } : {}),
+    };
     rolloverBusy = true;
     rolloverProblem = "";
     render();
@@ -1733,47 +1857,28 @@
       const response = await fetch("/api/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "rollover",
-          // The run this tester confirmed closing; the server refuses to close
-          // a different one, so a stale tab cannot roll the next run over too.
-          expectedOpenRun: openRunId,
-          label: String(fields.get("label") || "").trim(),
-          environment: String(fields.get("environment") || "beta"),
-          builds,
-          ...(CATALOG_META ? { catalog: CATALOG_META } : {}),
-        }),
+        body: JSON.stringify({ ...action, ...opening }),
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) {
-        showSignIn("Your QA session expired. Sign in again to start a new run.");
+        showSignIn(uiText("runSignIn", "Sign in again to manage runs."));
         return;
       }
+      if (saving) await saving;
+      lastAppliedPoll = ++pollSequence;
       if (!response.ok) {
-        rolloverProblem = result.error || `HTTP ${response.status}`;
-        if (Array.isArray(result.runs) && result.openRun) {
-          RUNS = result.runs;
-          if (result.openRun !== openRunId) adoptRollover(result);
-        }
+        rolloverProblem = response.status === 409
+          ? uiText("runConflict", "This environment’s run changed. Cancel and review the open run before trying again.")
+          : fill(uiText("runActionFailed", "Could not update the run (HTTP {status})."), { status: response.status });
+        applyRunIndex(result);
         return;
       }
-      const closedId = openRunId;
-      RUNS = Array.isArray(result.runs) ? result.runs : RUNS;
-      const parked = rekeyOutbox(closedId, result.openRun);
-      selectedRun = result.openRun;
-      rolloverOpen = false;
-      entries = Object.create(null);
-      saveView();
-      notice(
-        parked
-          ? `${describeRunId(result.openRun)} opened — ${parked} unsent verdict${parked === 1 ? "" : "s"} from ${describeRunId(closedId)} need${parked === 1 ? "s" : ""} a decision before they count anywhere`
-          : `${describeRunId(result.openRun)} opened — recording continues there`,
-        parked ? "ro" : undefined,
-      );
-      if (Object.keys(outbox).length) queueSave(400);
+      applyRunIndex(result);
+      if (result.opened && selectedRun !== result.opened.id) selectRun(result.opened.id);
+      runAction = null;
       poll();
     } catch (error) {
-      rolloverProblem = "could not reach the server — try again";
+      rolloverProblem = uiText("runNetwork", "Could not reach the server. Try again.");
     } finally {
       rolloverBusy = false;
       render();
@@ -1909,7 +2014,7 @@
         const response = await fetch("/api/state", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ person: chosen, entries: {} }),
+          body: JSON.stringify({ person: chosen, entries: {}, ...(openRunId ? { run: openRunId } : {}) }),
         });
         if (response.status === 401 || response.status === 403) {
           location.reload();
@@ -1956,7 +2061,7 @@
   function save(owner) {
     if (saving) return saving;
     const person = owner || who;
-    if (!person) return Promise.resolve();
+    if (!person || (runsSupported && !openRunId)) return Promise.resolve();
     saving = postDelta(person).finally(() => {
       saving = null;
       // A save that discovered a rollover switched runs; fetch the run that
@@ -1988,29 +2093,28 @@
         throw new Error(`HTTP ${response.status}`);
       }
       if (response.status === 409) {
-        // The run this queue targeted was closed under us (a teammate rolled
-        // over, or this tab was offline through a rollover). Nothing is lost:
-        // the server names the open run, the queue moves there, and the send
-        // is repeated once against it before the ordinary retry takes over.
         const refusal = await response.json().catch(() => ({}));
-        if (refusal.openRun && refusal.openRun !== openRunId && !retargeted) {
-          const closedId = openRunId;
-          const parked = rekeyOutbox(closedId, refusal.openRun);
-          if (selectedRun === closedId) {
-            selectedRun = refusal.openRun;
-            saveView();
-          }
+        if (refusal.reason === "closed" && refusal.openRuns) {
+          const closed = openRunId;
+          const next = refusal.openRuns[selectedEnvironment] || "";
+          const runs = RUNS.map((run) => run.id === closed
+            ? { ...run, closedAt: refusal.closedAt || run.closedAt || new Date().toISOString() }
+            : run);
+          const wasViewingOpen = selectedRun === closed;
+          applyRunIndex({ openRuns: refusal.openRuns, runs });
+          // The refusal names the successor even before its record arrives.
+          if (wasViewingOpen && next) selectedRun = next;
+          lastAppliedPoll = ++pollSequence;
+          saveView();
           refreshAfterSave = true;
-          notice(
-            parked
-              ? `${describeRunId(closedId)} was closed — ${parked} unsent verdict${parked === 1 ? "" : "s"} from it need${parked === 1 ? "s" : ""} a decision`
-              : `${describeRunId(closedId)} was closed — your pending saves went to ${describeRunId(refusal.openRun)}`,
-            parked ? "ro" : undefined,
-          );
-          // Only when there is something new to show: a save in flight should
-          // not otherwise rebuild the list under the tester's cursor.
-          if (parked) render();
-          return postDelta(person, true);
+          render();
+          if (next && !retargeted) {
+            await postDelta(person, true);
+            if (!dirty && openRunId === next && !parkedQueues().length) showRunChange(closed, next, 0, true);
+          } else if (next && Object.keys(outbox).length) {
+            queueSave(400);
+          }
+          return;
         }
         throw new Error("HTTP 409");
       }
@@ -2021,18 +2125,20 @@
       // The server may have re-targeted the write itself: the run closed
       // between its check and its write, so it landed the delta in the run
       // that is open now. Follow it the way a refusal is followed.
-      if (result && typeof result.run === "string" && openRunId && result.run !== openRunId) {
+      if (result?.retargeted && typeof result.run === "string" && openRunId && result.run !== openRunId) {
         const closedId = openRunId;
         // `accepted`: this response IS the write landing. Nothing here is
         // unsent, so nothing is held back for a decision and the message is
         // the plain one it always was.
         rekeyOutbox(closedId, result.run, { accepted: true });
+        OPEN_RUNS[selectedEnvironment] = result.run;
+        lastAppliedPoll = ++pollSequence;
         if (selectedRun === closedId) {
           selectedRun = result.run;
           saveView();
         }
         refreshAfterSave = true;
-        notice(`${describeRunId(closedId)} was closed — your saves went to ${describeRunId(result.run)}`);
+        showRunChange(closedId, result.run, 0, true);
       }
       // Confirm the exact local version this response represents. Anything
       // typed during the request has a later version and remains pending.
@@ -2114,9 +2220,8 @@
     const sequence = ++pollSequence;
     const startedLocalVersions = dictionary(localVersions);
     const startedConfirmedVersions = dictionary(confirmedVersions);
-    // The run on screen. The open run needs no query; a closed run is asked
-    // for by id and comes back read-only.
-    const requestedRun = runsSupported && selectedRun !== openRunId ? selectedRun : "";
+    // Always name the run so beta defaults cannot redirect an environment view.
+    const requestedRun = runsSupported ? (selectedRun || RUNS[RUNS.length - 1]?.id || "") : "";
     try {
       const response = await fetch("/api/state" + (requestedRun ? "?run=" + encodeURIComponent(requestedRun) : ""), { cache: "no-store" });
       if (response.status === 401 || response.status === 403) {
@@ -2127,14 +2232,18 @@
       if (!response.ok) return;
       const data = await response.json();
       // A slower, older GET must never apply after a newer poll already did.
-      if (sequence < lastAppliedPoll) return;
+      if (saving || rolloverBusy || sequence < lastAppliedPoll) return;
       lastAppliedPoll = sequence;
-      if (runsSupported && typeof data.openRun === "string" && data.openRun) {
-        RUNS = Array.isArray(data.runs) ? data.runs : RUNS;
-        if (data.openRun !== openRunId) adoptRollover(data);
-        // The view moved on while this request was in flight; the next poll
-        // asks for the run that is on screen now.
-        if (data.run !== selectedRun) return;
+      const runsChanged = runsSupported && applyRunIndex(data);
+      if (runsSupported && data.run !== selectedRun) {
+        if (runsChanged) render();
+        if (selectedRun && requestedRun !== selectedRun) void poll();
+        return;
+      }
+      if (data.named === false && data.address && runOpen()) {
+        clearInterval(pollTimer);
+        askForName(data.address);
+        return;
       }
       const previousWho = who;
       const nextWho = typeof data.you === "string" && data.you ? data.you : previousWho;
@@ -2150,7 +2259,7 @@
       // pending edits belong to the run that is recording, not to the one on
       // screen.
       const versionOwner = identity || previousWho;
-      const overlayPending = !runsSupported || data.run === data.openRun;
+      const overlayPending = !runsSupported || data.run === openRunId;
       for (const caseId of new Set(Object.keys(remote).concat(Object.keys(entries), Object.keys(outbox)))) {
         if (!overlayPending) break;
         const key = versionKey(versionOwner, caseId);
@@ -2181,7 +2290,7 @@
       else if (scope !== null && !TEAM.includes(scope)) scope = who || null;
       entries = remote;
       const changed = before !== JSON.stringify({ team: TEAM, who, entries });
-      if (changed) {
+      if (changed || runsChanged) {
         const active = document.activeElement;
         const focusedNote = active && active.dataset ? active.dataset.note : null;
         const caret = focusedNote ? active.selectionStart : null;
@@ -2214,7 +2323,7 @@
   // ── Boot ────────────────────────────────────────────────────────────
   (async () => {
     try {
-      const [catalogResponse, stateResponse] = await Promise.all([
+      let [catalogResponse, stateResponse] = await Promise.all([
         fetch("catalog.json"),
         fetch("/api/state"),
       ]);
@@ -2230,23 +2339,45 @@
         ? { revision: catalog.revision, activeCases: CASES.length }
         : null;
 
+      // With no default open run, read a historical run to identify the
+      // tester. The API still rejects an ambiguous state request.
+      if (stateResponse.status === 400) {
+        const response = await fetch("/api/runs", { cache: "no-store" });
+        if (response.ok) {
+          const index = await response.json();
+          const anchor = index.runs[index.runs.length - 1]?.id;
+          if (anchor) stateResponse = await fetch("/api/state?run=" + encodeURIComponent(anchor), { cache: "no-store" });
+        }
+      }
+
       if (stateResponse.ok) {
-        const data = await stateResponse.json();
-        entries = entryRows(data.entries);
-        if (Array.isArray(data.team) && data.team.length) TEAM = data.team;
-        // The server names you from your signed session. The page never guesses.
+        let data = await stateResponse.json();
         who = typeof data.you === "string" ? data.you : "";
         identity = typeof data.address === "string" && data.address ? data.address.toLowerCase() : who;
-        // Runs ride in the state payload. A server without them leaves the
-        // page in tolerant mode: one queue per tester, saves that name no run.
-        if (typeof data.openRun === "string" && data.openRun) {
+        if (data.openRuns) {
           runsSupported = true;
-          RUNS = Array.isArray(data.runs) ? data.runs : [];
-          openRunId = data.openRun;
-          selectedRun = openRunId;
+          RUNS = data.runs;
+          OPEN_RUNS = dictionary(data.openRuns);
+          try {
+            const remembered = localStorage.getItem(ENVIRONMENT_PREFIX + identity);
+            if (ENVIRONMENTS.some(([value]) => value === remembered)) selectedEnvironment = remembered;
+          } catch (e) {}
+          openRunId = OPEN_RUNS[selectedEnvironment] || "";
+          selectedRun = preferredRun(selectedEnvironment);
+          if (selectedRun && selectedRun !== data.run) {
+            const response = await fetch("/api/state?run=" + encodeURIComponent(selectedRun), { cache: "no-store" });
+            if (response.ok) {
+              data = await response.json();
+              applyRunIndex(data);
+            }
+          }
         }
-        // Allowlisted but unnamed: ask once, then reload into a named session.
-        if (data.named === false && data.address) {
+        if (!runsSupported || data.run === selectedRun) {
+          entries = entryRows(data.entries);
+          if (typeof data.you === "string") who = data.you;
+        }
+        if (Array.isArray(data.team) && data.team.length) TEAM = data.team;
+        if (data.named === false && data.address && runOpen() && (!runsSupported || data.run === openRunId)) {
           askForName(data.address);
           return;
         }
@@ -2261,17 +2392,7 @@
         savebar.textContent = "state unavailable — entries will not save";
       }
       if (!TEAM.length) TEAM = ["Afo", "Nansel", "Gui"];
-      // Now that the session has named this tester, pick up anything a previous
-      // page life left unsent for them.
-      outbox = dictionary(storedOutboxFor(identity, who));
-      // Queues left under runs that have since closed stay there and are
-      // offered; they are not sent into a run they were never recorded against.
       if (parkedQueues().length) carryOpen = true;
-      // Persist the migrated copy before removing any legacy name-based key.
-      saveOutbox();
-      // The contents are in memory now; retire the legacy copy so a drained
-      // queue is not rediscovered on the next lookup.
-      retireLegacyOutbox(identity, who);
 
       activeTab = TABS.includes(view.tab) ? view.tab : TABS[0];
       filter = ["all", "issues", "open"].includes(view.filter) ? view.filter : "all";
@@ -2297,7 +2418,7 @@
       const storedScope = view.scope === "all" ? OVERVIEW : view.scope;
       scope = storedScope === OVERVIEW ? null : TEAM.includes(storedScope) ? storedScope : who || null;
 
-      adoptRecoveredOutbox();
+      loadQueue();
 
       render();
       try { if (view.scroll) window.scrollTo(0, view.scroll); } catch (e) {}
@@ -2311,7 +2432,8 @@
       // A remembered closed run or comparison needs its own fetch; do that
       // after the open run has rendered so nothing waits on it.
       if (rememberedCompare) setCompare(rememberedCompare);
-      if (runsSupported && view.run && view.run !== selectedRun && runById(view.run)) selectRun(view.run);
+      if (runsSupported && view.run && view.run !== selectedRun && runById(view.run)?.environment === selectedEnvironment
+        && runById(view.run)?.closedAt && view.environment === selectedEnvironment) selectRun(view.run);
     } catch (e) {
       mount.innerHTML = `<main><p class="empty">Could not load the checklist: ${esc(e.message)}. Reload to retry.</p></main>`;
       savebar.className = "savebar ro";

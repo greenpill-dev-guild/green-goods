@@ -36,6 +36,8 @@ Each surface groups its cases by priority (the same P0/P1/P2 bands as the [QA ap
 
 **Release scope:** Rollout Readiness (`ROLL-` IDs) contains only in-progress features. Its cases and journeys require an explicit activation gate and stay separate from the regression surfaces. An active case is available to test; it does not mean the feature is deployed or the case has passed. Confirm the build and environment before recording a verdict.
 
+In the QA app, production, beta, and local can each have one open run. Choose the environment you are testing. If you record in another environment's run, prefix the note with `[beta]`, `[prod]`, `[local]`, or `[alpha]` for the environment you tested. Alpha has no run of its own.
+
 - **P0**: walk first (the highest-priority coverage for an applicable session).
 - **P1**: walk next (important coverage after the P0 band).
 - **P2**: walk after P0 and P1 when the session scope allows.

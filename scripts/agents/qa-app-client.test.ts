@@ -1146,7 +1146,7 @@ async function runsHarness() {
     readAt: new Date().toISOString(),
     runs,
     run: runId,
-    openRun: server.openRun,
+    openRuns: { beta: server.openRun },
   });
   const openNext = (label) => {
     const current = runs[runs.length - 1];
@@ -1193,7 +1193,7 @@ async function runsHarness() {
           const body = JSON.parse(String(init.body));
           rollovers.push(body);
           const { closed, opened } = openNext(body.label);
-          return response({ ok: true, closed, opened, runs, openRun: opened.id });
+          return response({ ok: true, closed, opened, runs, openRuns: { beta: opened.id } });
         }
         const [route, query] = target.split("?");
         if (route !== "/api/state") throw new Error("unexpected fetch " + target);
@@ -1202,7 +1202,7 @@ async function runsHarness() {
           posts.push(body);
           const run = runs.find((candidate) => candidate.id === body.run);
           if (body.run && (!run || run.closedAt)) {
-            return response({ error: body.run + " is closed", reason: run ? "closed" : "unknown", openRun: server.openRun }, 409);
+            return response({ error: body.run + " is closed", reason: run ? "closed" : "unknown", openRuns: { beta: server.openRun } }, 409);
           }
           const target = body.run || server.openRun;
           for (const [caseId, patch] of Object.entries(body.entries || {})) {
@@ -1309,12 +1309,12 @@ async function runsHarness() {
     await runTimer(900);
     assert.equal(posts[1].run, "run-2");
     assert.deepEqual(posts[2], { entries: { "PWA-052": { s: "blocked" } }, run: "run-3" });
-    assert.ok(document.querySelector("#savebar")?.textContent.includes("Run 2 · Re-QA 2026-09-08 was closed — your pending saves went to run-3"), document.querySelector("#savebar")?.textContent);
+    assert.ok(document.querySelector("#savebar")?.textContent.includes("Run 2 · Re-QA 2026-09-08 was closed. Your saves went to run-3."), document.querySelector("#savebar")?.textContent);
     assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-2"), null);
     assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-3"), null);
     await flush();
     await flush();
-    assert.equal(gets[gets.length - 1], "open");
+    assert.equal(gets[gets.length - 1], "run-3");
     assert.equal(document.querySelector("#qa-run-select")?.value, "run-3");
     assert.ok(document.querySelector(".run-summary")?.textContent.includes("Run 3 · Re-QA later"));
     assert.equal(JSON.parse(dom.window.sessionStorage.getItem("qa-view")).run, "run-3");
@@ -1332,7 +1332,7 @@ async function runsHarness() {
     document.querySelector("#qa-run-rollover")?.click();
     const form = document.querySelector("#qa-rollover");
     assert.ok(form, "rollover form");
-    assert.ok(form.querySelector(".rollover-confirm")?.textContent.includes("Close Run 3 · Re-QA later and open Run 4"));
+    assert.ok(form.querySelector(".rollover-confirm")?.textContent.includes("Close Run 3 · Re-QA later and open a new run in Beta"));
     form.querySelector("#qa-rollover-label").value = " Re-QA   2026-09-09 ";
     form.querySelector('[name="client"]').value = "D4D860573";
     form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -1342,7 +1342,7 @@ async function runsHarness() {
     assert.deepEqual(rollovers[0], { action: "rollover", expectedOpenRun: "run-3", label: "Re-QA   2026-09-09", environment: "beta", builds: { client: "d4d860573" }, catalog: { revision: "abc123def456", activeCases: 4 } });
     assert.equal(document.querySelector("#qa-rollover"), null);
     assert.equal(document.querySelector("#qa-run-select")?.value, "run-4");
-    assert.ok(document.querySelector("#savebar")?.textContent.includes("opened — recording continues there"));
+    assert.ok(document.querySelector("#savebar")?.textContent.includes("opened. Recording continues there."));
     assert.equal(jsdomError, null, jsdomError);
   } finally {
     dom.window.close();
@@ -1465,7 +1465,7 @@ async function carryPromptHarness() {
             const opened = openRunRecord(current.n + 1, requested.label);
             server.runs.push(opened);
             server.openRun = opened.id;
-            return response({ ok: true, closed: current, opened, runs: server.runs, openRun: opened.id });
+            return response({ ok: true, closed: current, opened, runs: server.runs, openRuns: { beta: opened.id } });
           }
           const [route, query] = target.split("?");
           if (route !== "/api/state") throw new Error("unexpected fetch " + target);
@@ -1502,7 +1502,7 @@ async function carryPromptHarness() {
             readAt: new Date().toISOString(),
             runs: server.runs,
             run: requested || server.openRun,
-            openRun: server.openRun,
+            openRuns: Object.fromEntries(server.runs.filter((run) => !run.closedAt).map((run) => [run.environment, run.id])),
           });
         };
       },
@@ -1678,6 +1678,38 @@ async function carryPromptHarness() {
       assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-2"), null);
     },
   );
+  // A closed production queue is never offered or sent into the open beta
+  // run, even when both runs are loaded by the same tester in the same tab.
+  await pageLife(
+    {
+      runs: [
+        { ...closedRun(2, "Previous production", "2026-09-20T14:00:00.000Z"), environment: "production" },
+        openRunRecord(3, "Current beta"),
+        { ...openRunRecord(4, "Current production"), environment: "production" },
+      ],
+      openRun: "run-3",
+      seed: { ["qa-outbox:" + OWNER + ":run-2"]: strandedQueue },
+    },
+    async ({ dom, posts, runTimer }) => {
+      const document = dom.window.document;
+      assert.equal(document.querySelector("#qa-environment-select")?.value, "beta");
+      assert.equal(document.querySelector(".carry-row"), null, "beta cannot adopt production work");
+      const environment = document.querySelector("#qa-environment-select");
+      environment.value = "production";
+      environment.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      assert.equal(dom.window.localStorage.getItem("qa-environment:" + OWNER), "production");
+      assert.equal(document.querySelector("#qa-run-select")?.value, "run-4");
+      assert.match(document.querySelector(".carry-confirm")?.textContent || "", /Send them to Run 4 · Current production/);
+      assert.deepEqual(posts, []);
+      document.querySelector("#qa-carry-send").click();
+      await runTimer(400);
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].run, "run-4");
+      assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-3"), null);
+    },
+  );
+
 }
 
 describe("QA app client races", () => {
