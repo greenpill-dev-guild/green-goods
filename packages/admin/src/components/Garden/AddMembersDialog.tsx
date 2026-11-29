@@ -354,7 +354,7 @@ export function AddMembersDialog({
       : formatMessage({ id: "admin.addMember.openAction" });
   const pastCeilings = memberListKey(batchRows) === overCeilings;
   const signatureCount =
-    batch?.available && !pastCeilings ? batch.signaturesFor(batchCount) : batchCount;
+    batch?.available && !pastCeilings ? batch.signaturesFor(batchRoles) : batchCount;
   const ceilingNote = pastCeilings
     ? formatMessage({ id: "admin.addMember.needsMoreSignatures" }, { action: submitLabel })
     : null;

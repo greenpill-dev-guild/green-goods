@@ -37,8 +37,8 @@ export interface RestoreRolesNoticeProps {
     roles: readonly GardenRole[],
     live: () => boolean
   ) => Promise<boolean>;
-  /** How many signatures granting this many roles takes: one batch, or one per role without it. */
-  signaturesFor?: (count: number) => number;
+  /** How many signatures the selected roles can take on the current rail. */
+  signaturesFor?: (roles: readonly GardenRole[]) => number;
   /** The chain or the history answered differently from this row, so the roster is behind them. */
   onRosterStale?: () => void;
   /**
@@ -65,7 +65,7 @@ export function RestoreRolesNotice({
   restore,
   onRosterStale,
   startRun,
-  signaturesFor = (count) => count,
+  signaturesFor = (roles) => roles.length,
 }: RestoreRolesNoticeProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -181,7 +181,7 @@ export function RestoreRolesNotice({
           <span className="type-meta text-text-sub">
             {formatMessage(
               { id: "admin.addMember.signatureCount" },
-              { count: signaturesFor(missing.length) }
+              { count: signaturesFor(missing) }
             )}
           </span>
         </div>

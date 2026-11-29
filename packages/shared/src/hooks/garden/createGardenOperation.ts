@@ -17,7 +17,10 @@ import {
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
 import { logger } from "../../modules/app/logger";
-import { GARDEN_ROLE_GAS_HEADROOM_PERCENT } from "../../modules/garden/role-gas-headroom";
+import {
+  gardenRoleGasHeadroom,
+  roleNotifiesStewardObserver,
+} from "../../modules/garden/role-gas-headroom";
 import {
   TransactionReplacementError,
   TransactionRevertedError,
@@ -403,12 +406,7 @@ export function createGardenOperation(
               account: address,
               abi: targetAbi,
               functionName: targetFunctionName,
-              gasHeadroomPercent: GARDEN_ROLE_GAS_HEADROOM_PERCENT,
-              // Estimation can succeed when HatsModule catches the 800k steward callback
-              // running out of gas. Reserve its full limit and call-frame overhead.
-              ...(["owner", "steward"].includes(config.memberType)
-                ? { gasBuffer: 1_000_000n }
-                : {}),
+              ...gardenRoleGasHeadroom(roleNotifiesStewardObserver(config.memberType) ? 1 : 0),
               args: targetArgs,
               chainId,
             },

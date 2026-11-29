@@ -1178,6 +1178,7 @@ export function renderQaCatalog({ root, sources, digest }) {
   );
   body += "Each surface groups its cases by priority (the same P0/P1/P2 bands as the [QA app's](https://qa.greengoods.app) Priority view) and sorts by ID within a band. IDs are permanent addresses: never renumbered, never reused; retired cases keep their ID in the catalog history.\n\n";
   body += "**Release scope:** Rollout Readiness (`ROLL-` IDs) contains only in-progress features. Its cases and journeys require an explicit activation gate and stay separate from the regression surfaces. An active case is available to test; it does not mean the feature is deployed or the case has passed. Confirm the build and environment before recording a verdict.\n\n";
+  body += "In the QA app, production, beta, and local can each have one open run. Choose the environment you are testing. If you record in another environment's run, prefix the note with `[beta]`, `[prod]`, `[local]`, or `[alpha]` for the environment you tested. Alpha has no run of its own.\n\n";
   body += QA_PRIORITY_MEANINGS.map(([priority, meaning]) => `- **${priority}**: ${meaning}.`).join("\n");
   body += "\n\nPriority sets run order only. A failure's severity is assigned separately during triage.";
   body += "\n\nEach case carries one **kind**, the category axis:\n\n";

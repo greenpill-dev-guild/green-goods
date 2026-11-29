@@ -148,7 +148,7 @@ function batchWith(overrides: Partial<AddMembersBatch> = {}): AddMembersBatch {
     checkAgain: vi.fn(async () => undefined),
     moveOn: vi.fn(async () => undefined),
     available: true,
-    signaturesFor: (count) => Math.ceil(count / 10),
+    signaturesFor: (roles) => Math.ceil(roles.length / 10),
     add: vi.fn<AddMembersBatch["add"]>(async () => NOTHING),
     ...overrides,
   };
