@@ -20,7 +20,7 @@ Why not A alone: on the two health actions, Check health and Include end up a sh
 
 Two secondary calls the artifact takes and the review should confirm:
 
-- Removing an identification and removing a photo stay separate operations. An entry with the gardener's own amount or notes always survives either one; an empty generated entry goes with its photo, with a visible notice.
+- Removing an identification and removing a photo stay separate operations. Keep entries with a gardener-entered amount or note when their last photo is removed. The mock does this for quantity and ordinary notes but loses an edited health note when that is the only edit.
 - A health suggestion becomes a note on the plant entry only when the gardener includes it, and the note text is editable. Nothing in the flow ticks Pest control or records a treatment.
 
 ## What the artifact does
@@ -29,9 +29,9 @@ Reviewer bar (outside the gardener experience): layout A / A+ / B, mobile 390 / 
 
 Screens: Media (photo cards with independent preview, replace, remove and Identify controls; identifying, queued, suggested, ambiguous, no-plant, failed, credit-limit and photo-changed states; first-use explanation), plant disclosure sheet, Change sheet, Details (real fields from `agro.ts` plus editable plant rows per action), Review (publication reminder, pending-analysis notice, edit without losing state), saved work (gardener view, later results, attached updates, steward preview as a centered dialog on desktop and a bottom sheet on mobile), and the garden report concept (relationship filters, source filter, unallocated and unknown amounts, drill-through to the source work).
 
-## Tested behaviour (eval.md walk)
+## What the September evaluation covered
 
-All 85 scripted checks passed with zero page or console errors; axe (WCAG 2.1 A/AA plus best practice) reported no violations on 12 screens. Check names in the JSON start with the scenario code below.
+The September run recorded 85 passing assertions, zero page or console errors, and no axe violations across 12 screens. The scenario codes below identify the recorded assertions. A November 29 check of the same archived mock in offline Chromium 158 found the exceptions listed below. Use the [follow-up cases](../eval.md#follow-up-cases-before-promotion) when reviewing a revised design.
 
 | eval.md scenario | Result | Evidence |
 |---|---|---|
@@ -40,19 +40,19 @@ All 85 scripted checks passed with zero page or console errors; axe (WCAG 2.1 A/
 | Preserve measurements | Pass. Change to Strawberry guava keeps 8 seedlings and the note; editing the name field by hand keeps the amount and records the corrected taxon; typing the suggestion back restores it. | S1, S4b |
 | Manual value conflict | Pass. Failed request, typed "Cashew", Try again suggests Mango: the overlay asks Keep or Use, nothing is overwritten. | S5, `04` |
 | Duplicate evidence | Pass. A second guava photo supports the existing entry with the amount unchanged; Add as a separate entry still works. | S2 |
-| Remove/replace photo | Pass. Removing asks first and lists what stays; an empty generated entry leaves with its photo, visibly; replacing bytes invalidates the analysis and flags the row with Keep / Remove / Identify again. | S6, `19` |
+| Remove/replace photo | S6 covered an empty generated entry and replacement of photo bytes. Removing the last supporting photo or identification also deletes a gardener-edited health note when it is the row’s only manual input. | S6, `19` |
 | Site assessment | Pass. Identification enters Existing plants; only Add to planting plan creates a Planned entry, measured against Planned Seedlings. | S7, `10` |
 | Harvest | Pass. 12 kg with 8 kg tomato shows 4 kg unallocated; 13 kg is rejected and blocks Review; no Check health control. | S8, `09` |
-| Optional health | Pass. Separate request and credit; possible issue shown as a suggestion; include, edit, remove; no activity or treatment inferred. | S9, `02b`, `02c`, `11` |
-| Offline queue | Pass. Queued intent with Cancel; edits kept; Reconnect sends each queued request once; a second Reconnect sends nothing. | S10, `05` |
-| Late result | Pass. Submit while queued; the snapshot has no plant rows; the result arrives as a labelled later result; Attach as a separate update creates a separate record and the snapshot stays byte-identical. | S11, `14` |
-| Failure/credit limit | Pass. Failure and credit limit preserve the draft and spend nothing; opening the disclosure twice spends nothing. | S5, S12, `06`, `06b` |
+| Optional health | S9 covered a separate simulated credit and an editable note. Removing the note clears the plant row’s observation. The metadata still includes the prediction and its score. | S9, `02b`, `02c`, `11` |
+| Offline queue | S10 covered cancellation, retained edits and a second reconnect. With two photos queued and one simulated credit left, reconnect completes both requests. | S10, `05` |
+| Late result | S11 attached a successful late result to work with no plant rows. A failed request or an exhausted balance after submission leaves saved work showing “Still identifying”. | S11, `14` |
+| Failure/credit limit | S5 and S12 covered failure or zero credits before submission and opening results without spending. See Offline queue and Late result for failures after queuing. | S5, S12, `06`, `06b` |
 | Action scope | Pass. Learning Reflection and Solar show no Identify; Planting and Harvest show no Check health; Survival and Maintenance do. | S8, S9, S13 |
-| Review/saved work | Pass. Gardener view and steward preview list the same entries, amounts and photo links; approval needs a confidence level and leaves identity labelled as a suggestion. | S15, `13`, `15`, `16` |
-| Report | Pass. Observed, planned, planted, checked, worked on and harvested stay separate; unallocated and unknown amounts are visible; the drill-through shows "Of 20 seedlings planted: Guava 8 + Mango 5 = 13 allocated · 7 unallocated". | S17, `17` |
-| Privacy | Pass. First-use sheet, Review reminder, and a metadata preview that lists what is deliberately absent (key, token, retrieval id, private URLs, precise location, raw response). | S1, S11, `20` |
+| Review/saved work | S15 compared gardener and steward views and kept approval separate from identity. After saving an 8 kg tomato row and switching to Planting, the saved Harvest metadata preview keeps the value 8 but loses its unit. | S15, `13`, `15`, `16` |
+| Report | S17 traced the fixture’s 20 seedlings to 13 allocated and 7 unallocated. A new submission with 20 seedlings and no species rows instead increases the total labelled as predating plant entries, with no link back to that work. | S17, `17` |
+| Privacy | The first-use notice says removed suggestions will stay out of the submission. Removing a health note while keeping the plant leaves the predictions and scores in the simulated public metadata with `includedByGardener: false`. Resolve this discrepancy before testing with real photos. | S1, S11, `20` |
 
-Accessibility and interaction checks beyond eval.md: every button has an accessible name and a 44 px target (visible box plus hit area); tab order on a photo card runs preview, replace, remove, then the overlay actions; sheets are `role="dialog"` with `aria-modal`, take focus on open, close on Escape, return focus to their trigger, and make the app inert behind them; asynchronous outcomes announce through one polite live region (errors through the alert region), mirrored in the reviewer bar's "Last announcement"; `prefers-reduced-motion` collapses every animation; `prefers-contrast: more` makes the light card solid.
+The saved results record passing accessible-name and 44 px target checks without identifying the screen tested. In the November check, the saved-work view toggle measured 36 px high and a report source-work button measured 39 px high, both without an expanded hit area. On a photo card the tab order runs preview, replace, remove, then overlay actions; sheets are `role="dialog"` with `aria-modal`, take focus on open, close on Escape, return focus to their trigger, and make the app inert behind them; asynchronous outcomes announce through one polite live region (errors through the alert region), mirrored in the reviewer bar's "Last announcement"; `prefers-reduced-motion` collapses every animation; `prefers-contrast: more` makes the light card solid.
 
 Not measured: contrast of the thick material over the busiest stand-in photo was reviewed by eye only. The card is 88 percent linen with an 8 px blur; ink and stone text read clearly on every stand-in, but a photo with white highlights under the card would need a real check.
 

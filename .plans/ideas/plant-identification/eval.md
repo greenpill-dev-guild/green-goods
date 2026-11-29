@@ -2,7 +2,7 @@
 
 **Status**: Mock evaluated on 2026-09-29. See the [scenario results and screenshots](handoffs/claude-design-results.md).
 
-**Last Updated**: 2026-09-29
+**Last Updated**: 2026-11-29
 
 ## Mock completion criteria
 
@@ -26,6 +26,20 @@ Use a deterministic interactive artifact with labeled synthetic fixtures. State 
 | Review/saved work | Final entries, measurements and photo links agree; identity/health suggestion differs from work approval. |
 | Report | Observed/planted/harvested remain separate; unknown/unallocated amounts are visible; contributing work opens. |
 | Privacy | Explain third-party processing and public publication. Metadata preview contains no provider secrets or precise location. |
+
+## Follow-up cases before promotion
+
+The November review reproduced these gaps in the archived mock. Use the same synthetic fixtures to check a revised design.
+
+| Case | Expected result |
+|---|---|
+| Remove a health note, keep the plant, then submit | Inspect the submitted metadata. Its health predictions and scores must match what the gardener agreed to publish. If the notice promises exclusion, those fields must be absent. |
+| Edit only the health note, then remove its last photo or identification | Keep the gardener’s text or ask before discarding it. Exercise both removal controls. |
+| Queue two photos with one simulated credit, then reconnect | Only one request can spend the credit. Show the other as unsent and keep the draft editable. |
+| Submit a queued photo, then simulate a failed response or zero credits at reconnect | Saved work leaves the pending state and explains the outcome in both cases. The submitted metadata stays unchanged. |
+| Save an 8 kg tomato row, change the reviewer action to Planting, then reopen the saved Harvest metadata | The saved value and its kg unit survive switching actions and attaching a later result. |
+| Submit 20 seedlings with no species rows and open the report | The unknown-species total links back to this work. The label also fits a newly submitted record. |
+| Measure the saved-work toggle and report source links | Check the actual hit areas against the mock’s 44 px target on both layouts. |
 
 ## Design comparison
 

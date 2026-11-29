@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-09-30T05:15:51.236Z",
-    "updated_at": "2026-11-29T23:36:03Z"
+    "updated_at": "2026-11-29T23:44:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -41,6 +41,7 @@
     "Confirmed: five field actions; health only on Survival Check and Maintenance initially; per-species quantities/per-crop weights; offline identification queue; labeled late results with deliberate separate updates.",
     "All six asked product questions are answered. Credit caps, confidence thresholds, vendor terms, category mappings and technical late-update design remain for mock/pilot review.",
     "Claude built the interactive artifact and ran the mock evaluation on 2026-09-29: 85 scripted checks and an axe pass over 12 screens passed in headless Chromium; layout A+ is recommended; eight selection questions are in handoffs/claude-design-results.md. No credits spent, no external tracker writes.",
+    "The archived mock has known gaps in publication consent, edited health notes, queued credits, late failures, saved units, report source links and touch targets. See the follow-up cases in eval.md before promotion.",
     "Canonical lanes are not applicable during discovery; reactivate applicable lanes with required proof after design acceptance."
   ],
   "lanes": {

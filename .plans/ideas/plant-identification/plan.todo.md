@@ -31,7 +31,7 @@
 - [ ] User reviews/selects layout and health inclusion semantics.
 - [ ] Resolve production decisions and obtain explicit spec acceptance.
 
-The results handoff links to the original HTML and records the A+ recommendation and the eight selection questions.
+The results handoff links to the original HTML and records the A+ recommendation and eight selection questions. The November review reproduced gaps in the archived mock. Check the [follow-up cases](eval.md#follow-up-cases-before-promotion) before promoting the design.
 
 ## Requirements coverage
 
