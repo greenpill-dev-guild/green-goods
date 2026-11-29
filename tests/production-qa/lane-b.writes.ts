@@ -120,6 +120,7 @@ test.describe("as the gardener", () => {
     await app
       .getByRole("radio", { name: /learning reflection/i })
       .or(app.getByRole("button", { name: /learning reflection/i }))
+      .or(app.getByRole("option", { name: /learning reflection/i }))
       .first()
       .click({ timeout: 45_000 });
     // Media (optional for this action), then Details.
@@ -199,7 +200,14 @@ test.describe("as the steward", () => {
         await rows.nth(i).click();
         await expect(detail).toBeVisible({ timeout: 30_000 });
         ours = await detail.getByText(MARKER).isVisible();
-        if (!ours) await hub.getByTestId("admin-dialog-close").click();
+        if (!ours) {
+          await hub.getByTestId("admin-dialog-close").click();
+          // The next row is clickable only once the dialog and its overlay have gone.
+          await expect(detail)
+            .toBeHidden({ timeout: 10_000 })
+            .catch(() => hub.keyboard.press("Escape"));
+          await expect(detail).toBeHidden({ timeout: 10_000 });
+        }
       }
       if (!ours) await hub.waitForTimeout(20_000);
     }
