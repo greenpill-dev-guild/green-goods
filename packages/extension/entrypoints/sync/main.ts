@@ -1,3 +1,4 @@
+import { describeShortfall, receiverShortfall, unconfirmed } from "../../src/sync/round";
 import { createDeviceKeys, exportPublicKey, missingFrom, open, seal, sha256Hex } from "../../src/sync/sealed";
 import {
   decodeDetails,
@@ -129,7 +130,11 @@ let remoteAppliedAt: number | null = null;
 let refused = false;
 let abortAfterBytes: number | null = null;
 let round: Round | null = null;
-let incoming: { id: string; size: number; chunks: Uint8Array[]; received: number } | null = null;
+let incoming: { id: string; size: number; chunks: Uint8Array[]; received: number; unrequested: boolean } | null = null;
+// A test hook: files named here are left out when sending, as if the sender had lost them.
+const skipOnSend = new Set<string>();
+
+const memberNow = () => Boolean(peer && roster.has(peer.fingerprint));
 
 function close(reason = "closed by the page") {
   if (round && !round.durationMs) round.settle(new Error(reason));
@@ -287,15 +292,19 @@ async function status() {
   };
 }
 
-function send(message: unknown) {
-  if (channel?.readyState !== "open") throw new Error("channel is not open");
-  if (message instanceof ArrayBuffer) channel.send(message);
-  else channel.send(typeof message === "string" ? message : JSON.stringify(message));
+function sendOn(line: RTCDataChannel, message: unknown) {
+  if (line.readyState !== "open") throw new Error("channel is not open");
+  if (message instanceof ArrayBuffer) line.send(message);
+  else line.send(typeof message === "string" ? message : JSON.stringify(message));
 }
 
-async function drain() {
-  if (!channel || channel.bufferedAmount <= HIGH_WATER_BYTES) return;
-  const open = channel;
+function send(message: unknown) {
+  if (!channel) throw new Error("channel is not open");
+  sendOn(channel, message);
+}
+
+async function drainOn(open: RTCDataChannel) {
+  if (open.bufferedAmount <= HIGH_WATER_BYTES || open.readyState !== "open") return;
   await new Promise<void>((resolve) => {
     const finish = () => {
       open.removeEventListener("bufferedamountlow", finish);
@@ -348,27 +357,38 @@ async function startRound() {
   return round;
 }
 
-async function sendFiles(ids: string[]) {
-  const active = round!;
+async function sendFiles(ids: string[], active: Round, line: RTCDataChannel) {
+  // A transfer belongs to the connection and the round it started on. It stops rather than write
+  // onto a replacement connection, or keep sending to a peer that has left the roster.
+  const post = (message: unknown) => {
+    if (channel !== line || round !== active) throw new Error("the connection this transfer started on was replaced");
+    if (!memberNow()) throw new Error("the peer is no longer a member");
+    sendOn(line, message);
+  };
   for (const id of ids) {
+    if (skipOnSend.has(id)) continue;
     const held = await read<HeldFile>("files", id);
     if (!held) continue;
-    send({ t: "file", id, size: held.size });
+    post({ t: "file", id, size: held.size });
     const bytes = new Uint8Array(held.bytes);
     for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
-      await drain();
+      await drainOn(line);
       const piece = bytes.slice(offset, offset + CHUNK_BYTES);
-      send(piece.buffer);
+      post(piece.buffer);
       active.bytesOut += piece.length;
     }
-    send({ t: "end", id });
+    post({ t: "end", id });
     active.sent.push(id);
   }
-  // The round is not over for this side until the peer says it stored them ("stored").
-  send({ t: "sent" });
+  // The round is not over for this side until the peer names every file as stored ("stored").
+  post({ t: "sent" });
 }
 
 async function handle(data: string | ArrayBuffer) {
+  if (!memberNow()) {
+    close("the peer is no longer a member");
+    return;
+  }
   if (data instanceof ArrayBuffer) {
     if (!incoming || !round) throw new Error("file data outside a file");
     incoming.chunks.push(new Uint8Array(data));
@@ -382,7 +402,7 @@ async function handle(data: string | ArrayBuffer) {
     }
     return;
   }
-  const message = JSON.parse(data) as { t: string; ids?: string[]; id?: string; size?: number; publicKey?: string };
+  const message = JSON.parse(data) as { t: string; ids?: string[]; id?: string; size?: number; publicKey?: string; ok?: boolean };
   if (message.t === "id") {
     if (peer) peer.publicKey = message.publicKey ?? null;
     return;
@@ -394,18 +414,27 @@ async function handle(data: string | ArrayBuffer) {
     return;
   }
   if (message.t === "want") {
-    // Sending runs beside the inbox, so files the peer sends meanwhile are still taken in.
-    sendFiles(message.ids ?? []).catch((error) => round?.settle(error instanceof Error ? error : new Error(String(error))));
+    const active = round;
+    const line = channel;
+    if (!active || !line) throw new Error("a request for files outside a round");
+    // Sending runs beside the inbox, so files the peer sends meanwhile are still taken in. A failure
+    // settles the round it belongs to, never a later one.
+    sendFiles(message.ids ?? [], active, line).catch((error) => active.settle(error instanceof Error ? error : new Error(String(error))));
     return;
   }
   if (message.t === "file") {
-    incoming = { id: message.id!, size: message.size!, chunks: [], received: 0 };
+    const unrequested = !round || !round.wanted.includes(message.id!);
+    incoming = { id: message.id!, size: message.size!, chunks: [], received: 0, unrequested };
     return;
   }
   if (message.t === "end") {
     const file = incoming;
     incoming = null;
     if (!file || file.id !== message.id) throw new Error("file end without its start");
+    if (file.unrequested) {
+      note(`dropped ${file.id.slice(0, 12)}…: not asked for`);
+      return;
+    }
     const bytes = new Uint8Array(file.received);
     let offset = 0;
     for (const chunk of file.chunks) {
@@ -422,24 +451,33 @@ async function handle(data: string | ArrayBuffer) {
     return;
   }
   if (message.t === "sent") {
-    // The inbox handles messages in order, so every file before this "sent" is already stored.
-    if (round) {
-      round.peerFinished = true;
-      send({ t: "stored", count: round.received.length });
-      maybeFinish();
+    // The inbox handles messages in order, so every file before this "sent" is already stored or
+    // refused. The receiver confirms only when every file it asked for arrived and passed.
+    if (!round) return;
+    const problem = describeShortfall(receiverShortfall(round.wanted, round.received, round.rejected));
+    send({ t: "stored", ok: !problem, ids: round.received });
+    if (problem) {
+      round.settle(new Error(problem));
+      return;
     }
+    round.peerFinished = true;
+    maybeFinish();
     return;
   }
   if (message.t === "stored") {
-    if (round) {
-      round.weFinished = true;
-      maybeFinish();
+    if (!round) return;
+    const notStored = unconfirmed(round.sent, message.ids ?? []);
+    if (!message.ok || notStored.length > 0) {
+      round.settle(new Error(`the peer did not confirm ${notStored.length} of ${round.sent.length} file(s) sent${message.ok ? "" : ", and reported files missing"}`));
+      return;
     }
+    round.weFinished = true;
+    maybeFinish();
   }
 }
 
 async function sync({ timeoutMs = 120000 } = {}) {
-  if (!peer?.member || channel?.readyState !== "open") throw new Error("no open connection with a member");
+  if (!memberNow() || channel?.readyState !== "open") throw new Error("no open connection with a member");
   const active = await startRound();
   const timer = setTimeout(() => active.settle(new Error(`sync did not finish within ${timeoutMs} ms`)), timeoutMs);
   try {
@@ -494,7 +532,17 @@ window.__sync = {
     roster.clear();
     roster.add(me().fingerprint);
     for (const value of fingerprints) roster.add(normalizeFingerprint(value));
+    // A peer removed from the roster is disconnected at once, not at its next sync.
+    if (peer) {
+      peer.member = roster.has(peer.fingerprint);
+      if (!peer.member && channel) close("the peer was removed from the roster");
+    }
     return [...roster];
+  },
+  skipOnSend: (ids: string[]) => {
+    skipOnSend.clear();
+    for (const id of ids) skipOnSend.add(id);
+    return true;
   },
   offer,
   answer,

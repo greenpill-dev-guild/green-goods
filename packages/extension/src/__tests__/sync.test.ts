@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { describeShortfall, receiverShortfall, unconfirmed } from "../sync/round";
 import { createDeviceKeys, exportPublicKey, missingFrom, open, seal, sha256Hex } from "../sync/sealed";
 import {
   decodeDetails,
@@ -90,5 +91,18 @@ describe("the stand-in sealed file", () => {
 
   it("lists the files a peer lacks", () => {
     expect(missingFrom(["a", "b"], ["b", "c", "c", "d"])).toEqual(["c", "d"]);
+  });
+});
+
+describe("the end of a sync round", () => {
+  it("lets the receiver confirm only when every wanted file arrived and passed its check", () => {
+    expect(describeShortfall(receiverShortfall(["a", "b"], ["a", "b"], []))).toBeNull();
+    expect(receiverShortfall(["a", "b", "c"], ["a"], ["b"])).toEqual({ missing: ["c"], rejected: ["b"] });
+    expect(describeShortfall(receiverShortfall(["a", "b", "c"], ["a"], ["b"]))).toBe("1 file(s) never arrived and 1 failed their check");
+  });
+
+  it("lets the sender finish only when the receiver names every file it sent", () => {
+    expect(unconfirmed(["a", "b"], ["b", "a"])).toEqual([]);
+    expect(unconfirmed(["a", "b"], ["a"])).toEqual(["b"]);
   });
 });

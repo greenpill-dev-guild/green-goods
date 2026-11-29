@@ -347,7 +347,7 @@ await step("encoder", async () => {
   return result;
 });
 await step("webrtc", async () => {
-  const result = await runWebrtc({ launch, log });
+  const result = await runWebrtc({ launch, log, extensionDir });
   // Each case that missed its expected outcome counts as a failure of the run.
   for (const failure of result.failures) {
     log(`webrtc ${failure.phase} FAILED: ${failure.error}`);

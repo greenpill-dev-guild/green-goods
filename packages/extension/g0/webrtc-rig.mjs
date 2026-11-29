@@ -6,7 +6,9 @@
 // It proves the protocol and the page, not a two-laptop Wi-Fi: every browser shares this machine's
 // network interfaces. A run on two laptops over a hotspot is a separate, manual step.
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
+import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const MIB = 1024 * 1024;
@@ -36,14 +38,16 @@ function lanAddress() {
   return null;
 }
 
-async function openSyncPage(browser, requests) {
-  const url = `chrome-extension://${browser.extensionId}/sync.html`;
+// Opens the sync page and records every request it makes outside its own origin.
+async function openSyncPage(browser, requests, url = `chrome-extension://${browser.extensionId}/sync.html`) {
+  // URL.origin is "null" for chrome-extension:, so the prefix is cut from the URL itself.
+  const origin = url.slice(0, url.indexOf("/", url.indexOf("//") + 2));
   const page = await browser.cdp.openPage(url);
   await browser.cdp.send("Network.enable", {}, page.sessionId);
   browser.cdp.on((message) => {
     if (message.sessionId === page.sessionId && message.method === "Network.requestWillBeSent") {
       const requested = message.params.request.url;
-      if (!requested.startsWith("chrome-extension://") && !requested.startsWith("data:") && !requested.startsWith("blob:")) requests.push(requested);
+      if (!requested.startsWith(origin) && !requested.startsWith("data:") && !requested.startsWith("blob:")) requests.push(requested);
     }
   });
   const started = Date.now();
@@ -183,7 +187,7 @@ async function nonMember(a, d) {
   return { refusedByMember: link.to.refused, opened: link.open, filesReceivedByOutsider: after.length - before.length, pass: link.to.refused && after.length === before.length };
 }
 
-async function reload(b) {
+async function reload(b, members) {
   const before = await call(b, () => globalThis.__sync.init());
   const filesBefore = (await ids(b)).length;
   await b.browser.cdp.send("Page.reload", {}, b.page.sessionId);
@@ -193,122 +197,150 @@ async function reload(b) {
     await sleep(100);
   }
   const after = await call(b, () => globalThis.__sync.init());
+  // The roster lives in the page, so a reload forgets it, as a restart would before C0 stores it.
+  await call(b, (list) => globalThis.__sync.setRoster(list), [members]);
   const filesAfter = (await ids(b)).length;
   return { sameFingerprint: before.fingerprint === after.fingerprint, reused: after.reused, filesBefore, filesAfter, pass: before.fingerprint === after.fingerprint && after.reused && filesAfter === filesBefore };
 }
 
-// A web page, not an extension page, whose origin the browser is told to treat as public: the
-// position of the Green Goods app served from the internet. Chrome's Local Network Access permission
-// gates its requests to the local network; this case checks whether it also gates WebRTC.
-async function webOrigin(launch) {
+async function incomplete(a, b) {
+  // A advertises a file and then leaves it out, as if it had lost it: neither side may finish.
+  const file = await createFile(a, MIB, b);
+  const link = await connect(a, b);
+  if (!link.open) return { link, pass: false, reason: "the channel did not open" };
+  await call(a, (list) => globalThis.__sync.skipOnSend(list), [[file.id]]);
+  const short = await sync(a);
+  const other = await lastRound(b);
+  const heldAfterShort = (await ids(b)).includes(file.id);
+  await call(a, () => globalThis.__sync.skipOnSend([]));
+  const full = await sync(a);
+  const heldAfterFull = (await ids(b)).includes(file.id);
+  await closeBoth(a, b);
+  const pass = Boolean(short?.error && other?.error) && !heldAfterShort && !full?.error && heldAfterFull;
+  return { senderError: short?.error ?? null, receiverError: other?.error ?? null, heldAfterShort, heldAfterFull, pass };
+}
+
+async function removedMember(a, b, c, members) {
+  // B learns that A has left the garden while they are connected: the connection closes, and A
+  // can send nothing more.
+  const before = (await ids(b)).length;
+  const link = await connect(a, b);
+  if (!link.open) return { link, pass: false, reason: "the channel did not open" };
+  await createFile(a, MIB, b);
+  await call(b, (list) => globalThis.__sync.setRoster(list), [[c.fingerprint]]);
+  await sleep(500);
+  const bState = await call(b, () => globalThis.__sync.status());
+  let syncError = null;
+  try {
+    const round = await sync(a, 10000);
+    syncError = round?.error ?? null;
+  } catch (error) {
+    syncError = String(error.message ?? error);
+  }
+  const after = (await ids(b)).length;
+  await call(b, (list) => globalThis.__sync.setRoster(list), [members]);
+  await closeBoth(a, b);
+  return { bChannel: bState.channel, syncRefused: Boolean(syncError), syncError, filesReceived: after - before, pass: bState.channel !== "open" && Boolean(syncError) && after === before };
+}
+
+// Serves the built extension's files over HTTP, so its sync page runs as an ordinary web page.
+function serveDirectory(root) {
+  const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+  return createServer((request, response) => {
+    const file = path.join(root, decodeURIComponent(new URL(request.url, "http://localhost").pathname));
+    if (!file.startsWith(root + path.sep)) {
+      response.writeHead(403);
+      response.end();
+      return;
+    }
+    readFile(file).then(
+      (bytes) => {
+        response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
+        response.end(bytes);
+      },
+      () => {
+        response.writeHead(404);
+        response.end();
+      },
+    );
+  });
+}
+
+// The real sync page, served as a web page from an origin the browser is told to treat as public:
+// the position of the Green Goods app on the internet. Chrome's Local Network Access permission
+// gates that page's plain requests to the local network; this case checks whether it also gates the
+// sync itself, setup codes, certificate check, storage and a file, end to end.
+async function webOrigin(launch, extensionDir) {
   const lan = lanAddress();
   if (!lan) return { skipped: "no private IPv4 interface", pass: false };
-  const page = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>web origin</title><p>web origin</p>");
-  });
+  const site = serveDirectory(extensionDir);
   const target = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
     response.end("local");
   });
-  await new Promise((resolve) => page.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
   await new Promise((resolve) => target.listen(0, "0.0.0.0", resolve));
-  const pagePort = page.address().port;
-  const targetPort = target.address().port;
-  const override = [`--ip-address-space-overrides=127.0.0.1:${pagePort}=public`];
-  const browsers = [];
+  const sitePort = site.address().port;
+  const controlUrl = `http://${lan}:${target.address().port}/`;
+  const override = [`--ip-address-space-overrides=127.0.0.1:${sitePort}=public`];
+  const requests = [];
+  const devices = [];
   try {
-    for (const name of ["webrtc-web-a", "webrtc-web-b"]) browsers.push(await launch(name, { flag: false, extension: false, freshProfile: true, args: override }));
-    const pages = [];
-    for (const browser of browsers) {
-      const opened = await browser.cdp.openPage(`http://127.0.0.1:${pagePort}/`);
-      await browser.cdp.waitForLoad(opened.sessionId);
-      pages.push(opened);
+    for (const name of ["web-a", "web-b"]) {
+      const browser = await launch(`webrtc-${name}`, { flag: false, extension: false, freshProfile: true, args: override });
+      const page = await openSyncPage(browser, requests, `http://127.0.0.1:${sitePort}/sync.html`);
+      const device = { name, browser, page };
+      const identity = await call(device, () => globalThis.__sync.init());
+      devices.push({ ...device, fingerprint: identity.fingerprint, publicKey: identity.publicKey });
     }
-    const run = (index, fn, args = [], timeoutMs = 30000) => browsers[index].cdp.callFunction(pages[index].sessionId, fn, args, { timeoutMs });
-    const permission = await run(0, async () => {
+    const [a, b] = devices;
+    for (const device of devices) await call(device, (list) => globalThis.__sync.setRoster(list), [[a.fingerprint, b.fingerprint]]);
+    const permission = await call(a, async () => {
       try {
         return (await navigator.permissions.query({ name: "local-network" })).state;
       } catch (error) {
         return `query failed: ${error.message}`;
       }
     });
-    // Positive control: a plain request from this page to a local address must be gated.
-    const control = await run(0, async (url) => {
+    // Positive control: a plain request from the same page to a local address must be gated.
+    const control = await call(a, async (url) => {
       try {
         const response = await fetch(url, { targetAddressSpace: "local" });
         return `allowed (status ${response.status})`;
       } catch (error) {
         return `blocked: ${error.message}`;
       }
-    }, [`http://${lan}:${targetPort}/`]);
-    const setup = async () => {
-      const connection = new RTCPeerConnection({ iceServers: [] });
-      globalThis.connection = connection;
-      connection.ondatachannel = (event) => {
-        globalThis.channel = event.channel;
-      };
-      return true;
-    };
-    const gather = () =>
-      new Promise((resolve) => {
-        const connection = globalThis.connection;
-        const finish = () => resolve(connection.localDescription.sdp);
-        if (connection.iceGatheringState === "complete") return finish();
-        connection.addEventListener("icegatheringstatechange", () => connection.iceGatheringState === "complete" && finish());
-        setTimeout(finish, 5000);
-      });
-    await run(0, setup);
-    await run(1, setup);
-    const offer = await run(0, async (gatherSource) => {
-      globalThis.channel = globalThis.connection.createDataChannel("probe");
-      await globalThis.connection.setLocalDescription(await globalThis.connection.createOffer());
-      return new Function(`return (${gatherSource})()`)();
-    }, [String(gather)]);
-    const answer = await run(1, async (sdp, gatherSource) => {
-      await globalThis.connection.setRemoteDescription({ type: "offer", sdp });
-      await globalThis.connection.setLocalDescription(await globalThis.connection.createAnswer());
-      return new Function(`return (${gatherSource})()`)();
-    }, [offer, String(gather)]);
-    await run(0, async (sdp) => {
-      await globalThis.connection.setRemoteDescription({ type: "answer", sdp });
-      return true;
-    }, [answer]);
-    const outcome = await run(0, () =>
-      new Promise((resolve) => {
-        const started = Date.now();
-        const check = () => {
-          const state = globalThis.connection.connectionState;
-          if (globalThis.channel?.readyState === "open" || state === "failed" || Date.now() - started > 12000) resolve({ channel: globalThis.channel?.readyState ?? "none", connectionState: state });
-          else setTimeout(check, 100);
-        };
-        check();
-      }),
-    [], 20000);
-    const candidates = offer
-      .split("\r\n")
-      .filter((line) => line.startsWith("a=candidate"))
-      .map((line) => {
-        const parts = line.split(" ");
-        return `${parts[7]}/${parts[4].endsWith(".local") ? "mdns" : parts[4].includes(":") ? "ipv6" : "ipv4"}`;
-      });
+    }, [controlUrl]);
+    const link = await connect(a, b);
+    let delivered = null;
+    let round = null;
+    if (link.open) {
+      const file = await createFile(a, 4 * MIB, b);
+      round = await sync(a);
+      const opened = (await openAll(b)).find((entry) => entry.id === file.id);
+      delivered = Boolean(opened?.opened && opened.plaintextSha256 === file.plaintextSha256);
+    }
+    const controlBlocked = control.startsWith("blocked");
     return {
       pageAddressSpace: "public (overridden)",
       localNetworkPermission: permission,
       plainRequestToLocalAddress: control,
-      offerCandidateTypes: candidates,
-      webrtc: outcome,
-      // Only meaningful when the control was gated: then an open channel means WebRTC is not.
-      pass: outcome.channel === "open",
+      offerCandidates: link.offer.candidates,
+      open: link.open,
+      round: round && { error: round.error, received: round.received?.length ?? null, sent: round.sent.length },
+      delivered,
+      requestsOffOrigin: requests.filter((url) => url !== controlUrl),
+      // The case proves something only while the control is gated and the permission not granted.
+      pass: controlBlocked && permission !== "granted" && link.open && delivered === true && requests.every((url) => url === controlUrl),
     };
   } finally {
-    for (const browser of browsers) await browser.kill().catch(() => undefined);
-    page.close();
+    for (const device of devices) await device.browser.kill().catch(() => undefined);
+    site.close();
     target.close();
   }
 }
 
-export async function runWebrtc({ launch, log }) {
+export async function runWebrtc({ launch, log, extensionDir }) {
   const failures = [];
   const result = { network: networkSummary(), cases: {}, failures };
   const requests = [];
@@ -346,13 +378,15 @@ export async function runWebrtc({ launch, log }) {
     await caseOf("wrongPin", () => wrongPin(a, b, c));
     await caseOf("carried", () => carried(a, b, c));
     await caseOf("nonMember", () => nonMember(a, d));
-    await caseOf("reload", () => reload(b));
+    await caseOf("reload", () => reload(b, members));
+    await caseOf("incomplete", () => incomplete(a, b));
+    await caseOf("removedMember", () => removedMember(a, b, c, members));
     result.requestsFromSyncPages = requests;
     if (requests.length > 0) failures.push({ phase: "network", error: `${requests.length} request(s) left the extension` });
     result.pageEvents = Object.fromEntries(await Promise.all(devices.map(async (device) => [device.name, await call(device, () => globalThis.__sync.events()).catch(() => [])])));
   } finally {
     for (const device of devices) await device.browser.kill().catch(() => undefined);
   }
-  await caseOf("webOrigin", () => webOrigin(launch));
+  await caseOf("webOrigin", () => webOrigin(launch, extensionDir));
   return result;
 }
