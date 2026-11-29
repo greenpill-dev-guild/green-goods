@@ -24,6 +24,8 @@ export interface QaProfile {
   chainId?: number;
   /** The signer address the run's cases expect, lower case. */
   signer?: string;
+  /** Public addresses of the QA identities by role (steward, gardener, evaluator), lower case. */
+  signers?: Record<string, string>;
   evidenceDir: string;
 }
 
@@ -78,6 +80,11 @@ export function loadQaProfile(
     gardenAddress: fromFile.gardenAddress?.toLowerCase(),
     chainId: optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId),
     signer: (env.GREEN_GOODS_QA_SIGNER ?? fromFile.signer)?.toLowerCase(),
+    signers: fromFile.signers
+      ? Object.fromEntries(
+          Object.entries(fromFile.signers).map(([role, address]) => [role, address.toLowerCase()])
+        )
+      : undefined,
     // Private evidence stays outside Git: the profile's folder, or the gitignored tmp/ by default.
     evidenceDir: resolve(
       expandHome(env.GREEN_GOODS_QA_EVIDENCE_DIR ?? fromFile.evidenceDir ?? DEFAULT_EVIDENCE_DIR)

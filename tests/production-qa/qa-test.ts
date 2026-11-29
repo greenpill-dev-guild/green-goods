@@ -1,0 +1,202 @@
+// The test object for the production QA suite. Every case gets its own fresh QA browser
+// (tests/fixtures/qa-browser.ts) with the read-only request guard, passkey creation refused and,
+// for a wallet identity, the QA wallet answering as that identity (tests/fixtures/qa-wallet.ts).
+// When the case ends it fails if any request would have written, and it leaves a receipt in the
+// private evidence folder. A case picks its identity with test.use({ identity }); titles start with
+// the catalog Test ID, so a job selects cases with --grep and results map back to the catalog.
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
+import {
+  KEPT_LOCAL,
+  loadQaProfile,
+  observeSessionType,
+  readDeployedRelease,
+  writeReason,
+  writeReceipt,
+} from "../fixtures/qa-cdp";
+import { type QaPasskey, refusePasskeyCreation, takeQaPasskey } from "../fixtures/qa-passkey";
+import { installQaWallet, QA_WALLET_NAME } from "../fixtures/qa-wallet";
+
+export { expect };
+
+const DESKTOP = { width: 1280, height: 800 };
+
+export const profile = loadQaProfile(process.env, { needsCdp: false });
+
+/** Who a case runs as: a QA wallet the settings name, or signed out. */
+export type Identity = "steward" | "gardener" | "evaluator" | "visitor";
+
+export interface QaCase {
+  browser: QaBrowser;
+  identity: Identity;
+  /** Requests the guard refused, and signatures or sends the wallet refused, in this case. */
+  writes: string[];
+  /** The installed App, opened at its start page. */
+  openApp(): Promise<Page>;
+  /** An ordinary tab at a path of the App's origin (the website) or of the Hub's. */
+  openSite(path?: string): Promise<Page>;
+  openHub(path?: string): Promise<Page>;
+}
+
+/** The address a wallet identity answers with, from the private settings. */
+export function identityAddress(identity: Identity): string | undefined {
+  if (identity === "visitor") return undefined;
+  if (identity === "steward") return profile.signers?.steward ?? profile.signer;
+  return profile.signers?.[identity];
+}
+
+/** beta or production, from the App origin the run targets. */
+export const environment = new URL(profile.appOrigin).hostname.startsWith("beta.")
+  ? "beta"
+  : "production";
+
+/**
+ * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
+ * The recorder writes Blocked with this reason, never Pass or N/A.
+ */
+export function blocked(reason: string): never {
+  test.info().annotations.push({ type: "blocked", description: reason });
+  test.skip(true, `blocked: ${reason}`);
+  throw new Error("unreachable");
+}
+
+export const test = base.extend<
+  { identity: Identity; qa: QaCase },
+  { qaPasskey: QaPasskey | null }
+>({
+  identity: ["steward", { option: true }],
+
+  // Taken once per worker before any browser starts, so no browser inherits the secret.
+  qaPasskey: [
+    async ({}, use) => {
+      let passkey: QaPasskey | null = null;
+      try {
+        passkey = takeQaPasskey();
+      } catch {
+        passkey = null;
+      }
+      await use(passkey);
+    },
+    { scope: "worker", auto: true },
+  ],
+
+  qa: async ({ identity }, use, testInfo) => {
+    const startedAt = new Date();
+    const writes: string[] = [];
+    let keptLocal = 0;
+    const address = identityAddress(identity);
+    if (identity !== "visitor" && !address) {
+      throw new Error(`The private QA settings name no ${identity} address (signers.${identity})`);
+    }
+    if (identity !== "visitor" && !profile.chainId) {
+      throw new Error("The private QA settings must name the run's chainId");
+    }
+    const browser = await launchQaBrowser();
+    await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
+    if (address && profile.chainId) {
+      await installQaWallet(browser.context, address, profile.chainId, (method) =>
+        writes.push(`wallet refused ${method}`)
+      );
+    }
+    await browser.context.route("**/*", async (route) => {
+      const request = route.request();
+      if (KEPT_LOCAL.test(request.url())) {
+        keptLocal++;
+        return route.fulfill({ status: 204, body: "" });
+      }
+      const reason = writeReason({
+        method: request.method(),
+        url: request.url(),
+        postData: request.postData(),
+      });
+      if (reason) {
+        writes.push(reason);
+        return route.abort("blockedbyclient");
+      }
+      return route.continue();
+    });
+    // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
+    // the QA browser opens.
+    const tab = async (origin: string, path = "/") => {
+      const page = await browser.context.newPage();
+      await page.setViewportSize(DESKTOP);
+      await page.goto(new URL(path, origin).toString());
+      return page;
+    };
+    const qa: QaCase = {
+      browser,
+      identity,
+      writes,
+      openApp: () => browser.openInstalledApp(profile.appOrigin),
+      openSite: (path) => tab(profile.appOrigin, path),
+      openHub: (path) => tab(profile.hubOrigin, path),
+    };
+    try {
+      await use(qa);
+      expect(writes, "no request would have written").toEqual([]);
+    } finally {
+      const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+      const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
+      writeReceipt(
+        profile.evidenceDir,
+        `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`,
+        {
+          kind: caseId,
+          at: startedAt.toISOString(),
+          machine: profile.machine,
+          environment,
+          identity,
+          sessionType: observeSessionType(),
+          browserChannel: "playwright-chromium",
+          browserApp: browser.label,
+          wallet: address ? QA_WALLET_NAME : "none",
+          url: profile.appOrigin,
+          deployedBuild: await readDeployedRelease(profile.appOrigin),
+          analyticsKeptLocal: keptLocal,
+          refusedWrites: writes,
+          verdict: blockedNote ? "blocked" : testInfo.status === "passed" ? "pass" : "fail",
+          blockedReason: blockedNote,
+          failure: testInfo.error?.message?.split("\n")[0],
+        }
+      );
+      await browser.close();
+    }
+  },
+});
+
+/**
+ * Starts the wallet sign-in, and picks the QA wallet if a wallet list opens. Newer builds keep the
+ * wallet button behind Other Ways to Sign In, so that opens first when the button is not shown.
+ */
+export async function signInWithWallet(page: Page, button: Locator): Promise<void> {
+  const otherWays = page.getByRole("button", { name: /^other ways to sign in$/i });
+  await expect(button.or(otherWays).first(), "the sign-in button").toBeVisible({ timeout: 45_000 });
+  if (!(await button.first().isVisible())) await otherWays.click();
+  await button.first().click();
+  // With one wallet announced the App and the Hub connect at once; a list may still open.
+  const choice = page.getByText(QA_WALLET_NAME, { exact: true }).first();
+  const listed = await choice
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (listed) await choice.click();
+}
+
+/** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
+export async function signInApp(app: Page): Promise<void> {
+  await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
+  await expect(app.getByTestId("authenticated-nav"), "the App signed in").toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+/** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
+export async function signInHub(hub: Page): Promise<void> {
+  const connect = hub.getByText("Connect to continue");
+  await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({ timeout: 45_000 });
+  await signInWithWallet(
+    hub,
+    hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i })
+  );
+  await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
+}

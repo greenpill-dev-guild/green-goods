@@ -1,0 +1,105 @@
+// Lane A website cases (QA catalog tab "Green Goods Website"), signed out, read-only. Each title starts with
+// its catalog Test ID; the steps and expected results are the catalog's.
+import { blocked, expect, test } from "./qa-test";
+
+test.use({ identity: "visitor" });
+
+const PUBLIC_ROUTES = ["/", "/gardens", "/fund", "/impact", "/actions", "/cookies", "/vaults"];
+const DIRECT_LINK_ONLY = ["/cookies", "/vaults"];
+
+test("PUB-001 Public routes use website shell, not PWA shell", async ({ qa }) => {
+  const page = await qa.openSite("/");
+  for (const path of PUBLIC_ROUTES) {
+    await page.goto(new URL(path, page.url()).toString());
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav, `${path} shows the website header`).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { level: 1 }).first(),
+      `${path} has its page heading`
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("authenticated-nav"),
+      `${path} has no App bottom bar`
+    ).toHaveCount(0);
+    if (DIRECT_LINK_ONLY.includes(path)) {
+      await expect(
+        nav.locator(`a[href="${path}"], a[href^="${path}?"]`),
+        `${path} is reachable only by direct link, not from the main navigation`
+      ).toHaveCount(0);
+    }
+  }
+});
+
+test("PUB-003 Gardens listing renders real data at volume with search", async ({ qa }) => {
+  const page = await qa.openSite("/gardens");
+  const cards = page.locator('main a[href^="/gardens/"]');
+  await expect(cards.first(), "the listing shows gardens from the live record").toBeVisible({
+    timeout: 30_000,
+  });
+  const all = await cards.count();
+
+  // Scroll the whole listing and add up layout shifts the page did not cause by input.
+  const shift = await page.evaluate(async () => {
+    let total = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[]) {
+        if (!entry.hadRecentInput) total += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+    for (let y = 0; y < document.body.scrollHeight; y += Math.round(window.innerHeight * 0.8)) {
+      window.scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+    return total;
+  });
+  test.info().annotations.push({ type: "layout shift", description: shift.toFixed(3) });
+  // 0.25 is where layout shift counts as poor (Core Web Vitals); above it the listing visibly jumps.
+  expect(shift, "the listing does not jump while it loads and scrolls").toBeLessThan(0.25);
+
+  const search = page.getByPlaceholder(/search gardens/i);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const firstName = (
+    (await cards.first().innerText()).split("\n").find((l) => l.trim().length > 3) ?? ""
+  ).trim();
+  if (!firstName) blocked("the first garden card has no readable name to search for");
+  await search.fill(firstName);
+  if (all > 1) {
+    await expect
+      .poll(async () => cards.count(), {
+        message: `searching "${firstName}" narrows the listing`,
+        timeout: 15_000,
+      })
+      .toBeLessThan(all);
+  }
+  expect(await cards.count(), `searching "${firstName}" still finds that garden`).toBeGreaterThan(
+    0
+  );
+
+  await search.fill("zzqxqzzqxqzz");
+  await expect
+    .poll(async () => cards.count(), { message: "nonsense finds no garden", timeout: 15_000 })
+    .toBe(0);
+  await expect(
+    page
+      .locator("main")
+      .getByText(/no gardens|nothing (here|found|matches)|no results|no matches|try another/i)
+      .first(),
+    "the empty state says so"
+  ).toBeVisible();
+
+  await search.fill("");
+  await expect.poll(async () => cards.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+  const href = await cards.first().getAttribute("href");
+  await cards.first().click();
+  await expect(page, "a card opens its garden").toHaveURL(new RegExp(`${href}$`));
+  await expect(
+    page.getByRole("heading", { level: 1 }).first(),
+    "the garden page has its heading"
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+});

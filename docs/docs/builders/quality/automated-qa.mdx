@@ -179,8 +179,12 @@ Each case starts its own fresh browser. Each test title starts with its catalog 
 name, so a run selects cases with `--grep`. `QA-PREFLIGHT` opens the installed App, signs in with
 the QA wallet and confirms the signer and chain. `QA-HUB-SIGNED-IN` signs in to the Hub and confirms
 the signer has garden access. `QA-PASSKEY-SIGN-IN` opens the installed App and signs in with the QA
-passkey under its username. Each case writes a receipt with the machine, session type, browser,
-deployed build and verdict.
+passkey under its username. Catalog cases run in the same suite, one spec file per surface
+(`website.spec.ts`, `hub.spec.ts`), each titled by its Test ID and run as the identity the case
+names, through the shared test object in `tests/production-qa/qa-test.ts`. A case whose
+preconditions the live data does not meet ends Blocked with its reason, never Pass. Each case writes
+a receipt with the machine, environment, identity, session type, browser, deployed build and
+verdict.
 
 ### Write cases need an approval
 
