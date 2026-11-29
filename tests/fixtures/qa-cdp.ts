@@ -145,11 +145,11 @@ export function pickAppWindow<T>(
 
 /**
  * Analytics and error reports are answered inside the browser, as Scout's lanes do. That includes
- * the Coinbase wallet SDK's usage reports (cca-lite.coinbase.com), which the App and the Hub send
- * while their wallet connectors load.
+ * the wallet SDKs' usage reports, which the App and the Hub send while their wallet connectors
+ * load: Coinbase's (cca-lite.coinbase.com) and WalletConnect's (pulse.walletconnect.org).
  */
 export const KEPT_LOCAL =
-  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com)\//i;
+  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
 
 /** JSON-RPC methods that sign or send, lower case. A read-only run never makes one. */
 export const SEND_METHODS = new Set([
@@ -165,6 +165,9 @@ export const SEND_METHODS = new Set([
   "eth_signtypeddata_v4",
 ]);
 
+/** Passkey directory methods that write: they register a new passkey account. Lower case. */
+const DIRECTORY_WRITE_METHODS = new Set(["pks_startregistration", "pks_verifyregistration"]);
+
 export interface RequestFacts {
   method: string;
   url: string;
@@ -173,8 +176,9 @@ export interface RequestFacts {
 
 /**
  * Says why a request would write, or null when it only reads. Reads are GET, HEAD and OPTIONS,
- * JSON-RPC calls that are not sends or signatures, and GraphQL queries. Everything else counts as
- * a write, so an unknown POST fails a read-only run instead of passing quietly.
+ * JSON-RPC calls that are not sends, signatures or passkey registrations, and GraphQL queries.
+ * Everything else counts as a write, so an unknown POST fails a read-only run instead of passing
+ * quietly.
  */
 export function writeReason(request: RequestFacts): string | null {
   const method = request.method.toUpperCase();
@@ -191,7 +195,10 @@ export function writeReason(request: RequestFacts): string | null {
   if (calls.length > 0 && calls.every((call) => typeof call === "object" && call !== null)) {
     const rpc = calls as { jsonrpc?: string; method?: string; query?: string }[];
     if (rpc.every((call) => typeof call.method === "string" && call.jsonrpc)) {
-      const send = rpc.find((call) => SEND_METHODS.has(String(call.method).toLowerCase()));
+      const send = rpc.find((call) => {
+        const name = String(call.method).toLowerCase();
+        return SEND_METHODS.has(name) || DIRECTORY_WRITE_METHODS.has(name);
+      });
       return send ? `JSON-RPC ${send.method} to ${host}` : null;
     }
     if (rpc.every((call) => typeof call.query === "string")) {

@@ -2,9 +2,10 @@
 // in with the QA wallet (tests/fixtures/qa-wallet.ts): a fresh profile for every run, whose wallet
 // answers with the private settings' signer on their chain and refuses every signature and send.
 // They prove what every later case relies on: the installed App opens and signs in as the expected
-// signer on the expected chain, and the Hub signs in for the profile's steward. Nothing here signs,
-// uploads or enqueues; a request that would write, or a signature or send the wallet refuses,
-// fails the case.
+// signer on the expected chain, the Hub signs in for the profile's steward, and the App signs in
+// with the QA passkey in Chromium's virtual authenticator (tests/fixtures/qa-passkey.ts). Nothing
+// here uploads, enqueues, sends or registers; a request that would write, a signature or send the
+// wallet refuses, or an attempt to create a passkey fails the case.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import {
@@ -15,20 +16,43 @@ import {
   writeReason,
   writeReceipt,
 } from "../fixtures/qa-cdp";
+import {
+  addQaPasskey,
+  type QaPasskey,
+  refusePasskeyCreation,
+  takeQaPasskey,
+} from "../fixtures/qa-passkey";
 import { installQaWallet, QA_WALLET_NAME, QA_WALLET_RDNS } from "../fixtures/qa-wallet";
 
 const profile = loadQaProfile(process.env, { needsCdp: false });
 
 let qa: QaBrowser;
+let passkey: QaPasskey | undefined;
+let passkeyProblem = "";
 const writes: string[] = [];
 let keptLocal = 0;
 
-test.beforeAll(async () => {
+test.beforeAll(() => {
   if (!profile.signer || !profile.chainId) {
     throw new Error("The private QA settings must name the run's signer and chainId");
   }
+  // Taken before any browser starts, so no browser inherits the secret.
+  try {
+    passkey = takeQaPasskey();
+  } catch (error) {
+    passkeyProblem = error instanceof Error ? error.message : String(error);
+  }
+});
+
+// Each case gets its own fresh browser, so no sign-in carries over from another case and a case
+// selected alone behaves as it does in the whole suite.
+test.beforeEach(async () => {
+  const signer = profile.signer as string;
+  const chainId = profile.chainId as number;
+  keptLocal = 0;
   qa = await launchQaBrowser();
-  await installQaWallet(qa.context, profile.signer, profile.chainId, (method) =>
+  await refusePasskeyCreation(qa.context, (what) => writes.push(`refused ${what}`));
+  await installQaWallet(qa.context, signer, chainId, (method) =>
     writes.push(`wallet refused ${method}`)
   );
   await qa.context.route("**/*", async (route) => {
@@ -50,7 +74,7 @@ test.beforeAll(async () => {
   });
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await qa?.close();
 });
 
@@ -173,6 +197,37 @@ test("QA-HUB-SIGNED-IN the Hub signs in for the profile's steward", async () => 
         hub.getByText("No garden access yet"),
         "the signer is a steward or evaluator of a garden"
       ).toHaveCount(0);
+    }
+  );
+});
+
+test("QA-PASSKEY-SIGN-IN the installed App signs in with the QA passkey", async () => {
+  if (!passkey) throw new Error(passkeyProblem || "No QA passkey was given");
+  const qaPasskey = passkey;
+  await runCase(
+    "qa-passkey-sign-in",
+    profile.appOrigin,
+    () => qa.openInstalledApp(profile.appOrigin),
+    async (app) => {
+      // The authenticator lives as long as this session, which closes with the page.
+      await addQaPasskey(app, qaPasskey);
+      const haveAccount = /already have an account|use different username/i;
+      await app
+        .getByRole("button", { name: haveAccount })
+        .or(app.getByRole("link", { name: haveAccount }))
+        .first()
+        .click({ timeout: 45_000 });
+      const name = /username or ens handle/i;
+      await app.getByLabel(name).or(app.getByPlaceholder(name)).first().fill(qaPasskey.userName);
+      // The deployed App names this button Sign in with Passkey and only signs in. A later build
+      // names it Continue and also creates a missing account; creation is refused either way, so
+      // a wrong username fails here instead of registering.
+      await app.getByRole("button", { name: /^(sign in with passkey|continue)$/i }).click();
+      await expect(
+        app.getByTestId("authenticated-nav"),
+        "the App signs in with the QA passkey"
+      ).toBeVisible({ timeout: 60_000 });
+      await expect(app, "the App stays inside its scope").toHaveURL(/\/home(\/|\?|$)/);
     }
   );
 });

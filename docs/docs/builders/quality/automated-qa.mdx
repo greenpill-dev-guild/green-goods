@@ -20,6 +20,7 @@ source_of_truth:
   - tests/fixtures/qa-cdp.ts
   - tests/fixtures/qa-browser.ts
   - tests/fixtures/qa-wallet.ts
+  - tests/fixtures/qa-passkey.ts
   - tests/fixtures/production-qa-guard.ts
 keywords: [QA, automated QA, dry run, qualification, PWA, admin, QA profile, CDP]
 ---
@@ -165,10 +166,21 @@ GREEN_GOODS_QA_CONFIG=<private settings file> \
   bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts
 ```
 
-Each test title starts with its catalog Test ID or check name, so a run selects cases with
-`--grep`. `QA-PREFLIGHT` opens the installed App, signs in and confirms the signer and chain.
-`QA-HUB-SIGNED-IN` signs in to the Hub and confirms the signer has garden access. Each case writes
-a receipt with the machine, session type, browser, deployed build and verdict.
+The run signs in with passkeys through Chromium's virtual authenticator
+(`tests/fixtures/qa-passkey.ts`), loaded with the QA identity's real passkey. Production's passkey
+directory, its sign-in check and the passkey account see the real credential; only the password
+manager's own prompt is left out. The run reads the passkey from `GREEN_GOODS_QA_PASSKEY`: one
+credential in Bitwarden's export shape (a `fido2Credentials` entry). It removes the value from the
+environment before any browser starts and never writes or prints it; the QA machine fetches it from
+the QA password vault for each run. The run never registers a passkey: page calls to create one are
+refused, and the request guard counts passkey registration as a write.
+
+Each case starts its own fresh browser. Each test title starts with its catalog Test ID or check
+name, so a run selects cases with `--grep`. `QA-PREFLIGHT` opens the installed App, signs in with
+the QA wallet and confirms the signer and chain. `QA-HUB-SIGNED-IN` signs in to the Hub and confirms
+the signer has garden access. `QA-PASSKEY-SIGN-IN` opens the installed App and signs in with the QA
+passkey under its username. Each case writes a receipt with the machine, session type, browser,
+deployed build and verdict.
 
 ### Write cases need an approval
 
@@ -192,6 +204,8 @@ retry.
 | A write was refused | Treat it as a finding. Read the receipt's refused requests before any rerun. |
 | The wallet is on another chain or account | Switch it as the operator. The preflight blocks the case until both match. |
 | The App window does not open in installed display mode | Install Playwright's Chromium on the QA machine (`bun --no-env-file run playwright install chromium`). The default headless shell cannot install web apps. |
+| `QA-PASSKEY-SIGN-IN` says no QA passkey was given | The QA machine could not fetch the passkey from the QA password vault. Check the vault access, then rerun. |
+| `QA-PASSKEY-SIGN-IN` stays on the sign-in screen | The App refused the passkey: the credential is not the one the directory holds for that username. Export it again; never register a new one from a run. |
 | The Hub says the signer has no garden access | The settings' `signer` is not a steward or evaluator of a garden. Correct the settings; the run cannot change roles. |
 
 ## Select canonical cases and roles

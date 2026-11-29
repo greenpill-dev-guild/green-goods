@@ -135,6 +135,8 @@ describe("analytics kept local", () => {
     expect(KEPT_LOCAL.test("https://us.i.posthog.com/e/")).toBe(true);
     expect(KEPT_LOCAL.test("https://o1.ingest.sentry.io/api/1/envelope/")).toBe(true);
     expect(KEPT_LOCAL.test("https://cca-lite.coinbase.com/metrics")).toBe(true);
+    expect(KEPT_LOCAL.test("https://pulse.walletconnect.org/e")).toBe(true);
+    expect(KEPT_LOCAL.test("https://relay.walletconnect.org/")).toBe(false);
     expect(KEPT_LOCAL.test("https://api.coinbase.com/rpc/v2/")).toBe(false);
     expect(KEPT_LOCAL.test("https://hub.greengoods.app/")).toBe(false);
   });
