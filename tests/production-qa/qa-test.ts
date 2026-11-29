@@ -4,7 +4,14 @@
 // When the case ends it fails if any request would have written, and it leaves a receipt in the
 // private evidence folder. A case picks its identity with test.use({ identity }); titles start with
 // the catalog Test ID, so a job selects cases with --grep and results map back to the catalog.
+//
+// A lane B write case also sets test.use({ writes: true }): its wallet then signs through the QA
+// signer with the identity's key (tests/fixtures/qa-signer.ts), and before its first upload or
+// queue admission it calls qa.authorizeWrite with the requests it will make. Only after Afo's
+// approval file accepts the case do those requests go through; every other write stays refused.
+import { existsSync } from "node:fs";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { GuardRefusal } from "../fixtures/production-qa-guard";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import {
   KEPT_LOCAL,
@@ -15,7 +22,14 @@ import {
   writeReceipt,
 } from "../fixtures/qa-cdp";
 import { type QaPasskey, refusePasskeyCreation, takeQaPasskey } from "../fixtures/qa-passkey";
-import { installQaWallet, QA_WALLET_NAME } from "../fixtures/qa-wallet";
+import {
+  loadApproval,
+  QA_APPROVAL_ENV,
+  QaSigner,
+  type SignerRole,
+  takeQaKeys,
+} from "../fixtures/qa-signer";
+import { installQaWallet, publicRpcUrl, QA_WALLET_NAME } from "../fixtures/qa-wallet";
 
 export { expect };
 
@@ -36,6 +50,19 @@ export interface QaCase {
   /** An ordinary tab at a path of the App's origin (the website) or of the Hub's. */
   openSite(path?: string): Promise<Page>;
   openHub(path?: string): Promise<Page>;
+  /**
+   * A write case's gate, called before its first upload or queue admission: the case, the page's
+   * origin, the garden it writes to and the signer must be the ones Afo's approval names, and a
+   * broadcast must fit its fee cap. Then the listed requests go through, and the wallet signs.
+   * Without an approval in force the case is Blocked; a refused target fails it.
+   */
+  authorizeWrite(page: Page, gardenAddress: string, writes: WriteScope): Promise<void>;
+  /** Transaction hashes the case broadcast, in order. */
+  broadcasts: string[];
+  /** Waits until every broadcast landed on chain and fails on a revert. */
+  confirmBroadcasts(): Promise<void>;
+  /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
+  acceptsUploadTerms(): boolean;
 }
 
 /** The address a wallet identity answers with, from the private settings. */
@@ -63,8 +90,25 @@ export type QaPasskeyGiven =
   | { passkey: QaPasskey; problem?: never }
   | { passkey: null; problem: string };
 
-export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey: QaPasskeyGiven }>({
+/** What a write case may do once authorized: the requests that write, and the contracts it calls. */
+interface WriteScope {
+  requests: RegExp[];
+  contracts: string[];
+  /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
+  calldata?: string[];
+}
+
+/** The QA wallets' keys, taken out of the environment once, before any browser starts. */
+type QaKeys = ReturnType<typeof takeQaKeys>;
+
+export const test = base.extend<
+  { identity: Identity; writes: boolean; qa: QaCase },
+  { qaPasskey: QaPasskeyGiven; qaKeys: QaKeys }
+>({
   identity: ["steward", { option: true }],
+  writes: [false, { option: true }],
+
+  qaKeys: [async ({}, use) => use(takeQaKeys()), { scope: "worker", auto: true }],
 
   // Taken once per worker before any browser starts, so no browser inherits the secret.
   qaPasskey: [
@@ -81,9 +125,11 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
     { scope: "worker", auto: true },
   ],
 
-  qa: async ({ identity }, use, testInfo) => {
+  qa: async ({ identity, writes: writeCase, qaKeys }, use, testInfo) => {
     const startedAt = new Date();
     const writes: string[] = [];
+    const allowedWrites: string[] = [];
+    let allowed: RegExp[] = [];
     let keptLocal = 0;
     const address = identityAddress(identity);
     if (identity !== "visitor" && !address) {
@@ -93,6 +139,37 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
       throw new Error("The private QA settings must name the run's chainId");
     }
     const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+    // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
+    let writePage: { page: Page; gardenAddress: string } | undefined;
+    let signer: QaSigner | undefined;
+    if (writeCase) {
+      const role = identity as SignerRole;
+      const account = identity === "visitor" ? undefined : qaKeys[role];
+      const approvalPath = process.env[QA_APPROVAL_ENV];
+      const ledgerDir = process.env.GREEN_GOODS_QA_LEDGER;
+      const jobId = process.env.GREEN_GOODS_QA_JOB;
+      if (!account) blocked(`no QA ${identity} key was given to this run`);
+      if (!approvalPath || !existsSync(approvalPath) || !ledgerDir || !jobId) {
+        blocked("no write approval is in force for this environment");
+      }
+      if (!profile.chainId) throw new Error("The private QA settings must name the run's chainId");
+      signer = new QaSigner(
+        account,
+        {
+          caseId,
+          machine: profile.machine,
+          chainId: profile.chainId,
+          ledgerDir,
+          jobId,
+          approval: loadApproval(approvalPath),
+        },
+        async () => {
+          if (!writePage) throw new Error("The case wrote before qa.authorizeWrite named its page");
+          return { origin: writePage.page.url(), gardenAddress: writePage.gardenAddress };
+        },
+        publicRpcUrl(profile.chainId)
+      );
+    }
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     try {
@@ -115,8 +192,12 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
     try {
       await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
       if (address && profile.chainId) {
-        await installQaWallet(browser.context, address, profile.chainId, (method) =>
-          writes.push(`wallet refused ${method}`)
+        await installQaWallet(
+          browser.context,
+          address,
+          profile.chainId,
+          (method) => writes.push(`wallet refused ${method}`),
+          signer
         );
       }
       await browser.context.route("**/*", async (route) => {
@@ -130,6 +211,14 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
           url: request.url(),
           postData: request.postData(),
         });
+        if (
+          reason &&
+          signer?.isAuthorized &&
+          allowed.some((pattern) => pattern.test(request.url()))
+        ) {
+          allowedWrites.push(reason);
+          return route.continue();
+        }
         if (reason) {
           writes.push(reason);
           return route.abort("blockedbyclient");
@@ -151,6 +240,26 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
         openApp: () => browser.openInstalledApp(profile.appOrigin),
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
+        broadcasts: signer?.sent ?? [],
+        confirmBroadcasts: async () => {
+          if (!signer) throw new Error("Only a write case broadcasts");
+          await signer.confirm();
+        },
+        acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? false,
+        authorizeWrite: async (page, gardenAddress, scope) => {
+          if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
+          writePage = { page, gardenAddress };
+          try {
+            await signer.authorize(scope.contracts, scope.calldata);
+          } catch (error) {
+            // An approval that is missing this case or has run out is a precondition, not a product failure.
+            if (error instanceof GuardRefusal && ["not-approved", "expired"].includes(error.code)) {
+              blocked(`the write approval does not cover this run (${error.code})`);
+            }
+            throw error;
+          }
+          allowed = scope.requests;
+        },
       };
       await use(qa);
     } finally {
@@ -180,6 +289,13 @@ export const test = base.extend<{ identity: Identity; qa: QaCase }, { qaPasskey:
           deployedBuild: await readDeployedRelease(profile.appOrigin),
           analyticsKeptLocal: keptLocal,
           refusedWrites: refused,
+          ...(writeCase
+            ? {
+                allowedWrites,
+                broadcasts: signer?.sent ?? [],
+                approvalId: signer ? signer.approvalId : undefined,
+              }
+            : {}),
           verdict,
           blockedReason: refused.length ? undefined : blockedNote,
           failure: refused.length

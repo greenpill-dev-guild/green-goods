@@ -10,9 +10,9 @@ type Provider = {
 const STEWARD = "0x027efcf069847641bbe1e76dca2379bd2e428c2f";
 
 /** Runs the page script against a stand-in window and returns what it announced. */
-function announceInStandInWindow(refusals: string[]) {
+function announceInStandInWindow(refusals: string[], signing = false) {
   const page = new EventTarget() as EventTarget & Record<string, unknown>;
-  const config = qaWalletConfig(STEWARD, 42161);
+  const config = qaWalletConfig(STEWARD, 42161, signing);
   page[config.binding] = async (method: string) => {
     refusals.push(method);
   };
@@ -116,6 +116,33 @@ describe("the QA wallet", () => {
       announced[0].provider.request({ method: "wallet_getCapabilities" })
     ).rejects.toMatchObject({ code: 4200 });
     expect(rpcBodies).toEqual([]);
+  });
+
+  it("hands only eth_sendTransaction to the QA signer when one is attached", async () => {
+    const { page, announced, config } = announceInStandInWindow(refusals, true);
+    const sends: unknown[] = [];
+    const binding = config.signing?.binding;
+    if (!binding) throw new Error("no signing binding");
+    page[binding] = async (method: string, params: unknown) => {
+      sends.push({ method, params });
+      return sends.length === 1
+        ? { ok: true, result: `0x${"ab".repeat(32)}` }
+        : { ok: false, code: 4001, message: "not-approved: PWA-077 is not in approval x" };
+    };
+    const wallet = announced[0].provider;
+    const tx = { from: STEWARD, to: STEWARD, data: "0x" };
+    await expect(wallet.request({ method: "eth_sendTransaction", params: [tx] })).resolves.toBe(
+      `0x${"ab".repeat(32)}`
+    );
+    await expect(
+      wallet.request({ method: "eth_sendTransaction", params: [tx] })
+    ).rejects.toMatchObject({ code: 4001, message: expect.stringMatching(/^not-approved/) });
+    await expect(wallet.request({ method: "personal_sign", params: [] })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(sends).toHaveLength(2);
+    expect(refusals).toEqual(["personal_sign"]);
+    expect(new Set(config.refused)).not.toContain("eth_sendtransaction");
   });
 
   it("needs an address and a chain it knows", () => {

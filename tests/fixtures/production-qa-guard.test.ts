@@ -8,6 +8,7 @@ import {
   GuardRefusal,
   type Observed,
   preflight,
+  reconcileBroadcast,
 } from "./production-qa-guard";
 
 // Synthetic fixtures only: these addresses belong to no garden or tester.
@@ -188,6 +189,16 @@ describe("broadcast claims", () => {
     expect(claimBroadcast(dir, renewed, preflight(renewed, observed, now), "j-2")).toMatch(
       /claim-2\.json$/
     );
+  });
+
+  it("reconciles a claim once, with a hash or nothing sent", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const approved = preflight(approval, observed, now);
+    const claim = claimBroadcast(dir, approval, approved, "j-1");
+    expect(() => reconcileBroadcast(claim, { hash: "0x1234" })).toThrow(/32-byte/);
+    reconcileBroadcast(claim, { hash: HASH });
+    expect(() => reconcileBroadcast(claim, { nothingSent: true })).toThrow(/already reconciled/);
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("over-limit");
   });
 
   it("treats a reconciliation it cannot read as unreconciled", () => {

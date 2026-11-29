@@ -4,7 +4,16 @@
 // broadcast before it signs, so a repeated or duplicated job is refused until the earlier attempt
 // is reconciled. Claims are kept per write target (case, chain, garden, signer), so a renewed or
 // replaced approval still sees an earlier attempt that was never reconciled.
-import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export type GuardCode =
@@ -48,6 +57,12 @@ export interface Approval {
   approvedAt: string;
   expiresAt: string;
   cases: ApprovedCase[];
+  /**
+   * Afo's consent for the QA accounts to accept the App's upload Terms of Use ("Before You Share")
+   * when a fresh QA browser asks before an upload. Without it a write case that meets the terms
+   * stops as Blocked.
+   */
+  acceptUploadTerms?: boolean;
 }
 
 /** What the run observed in the browser and the wallet just before the first write. */
@@ -65,8 +80,8 @@ export interface Observed {
   feeWei?: string;
 }
 
-/** How an earlier claimed attempt ended: a broadcast with its hash, or nothing sent. */
-type Reconciliation = { hash: string } | { nothingSent: true };
+/** How a claimed attempt ended: a broadcast with its hash, or nothing sent. */
+export type Reconciliation = { hash: string } | { nothingSent: true };
 
 interface ClaimRecord {
   jobId: string;
@@ -195,4 +210,23 @@ export function claimBroadcast(
   writeSync(fd, `${JSON.stringify(record)}\n`);
   closeSync(fd);
   return claim;
+}
+
+/**
+ * Records, once, how a claimed attempt ended: the broadcast's hash, or that nothing was sent. A run
+ * that cannot tell whether its broadcast left leaves the claim unreconciled, so later jobs stay
+ * refused until a person checks the chain and reconciles it.
+ */
+export function reconcileBroadcast(claim: string, outcome: Reconciliation): void {
+  if (!reconciliationOf(outcome)) {
+    throw new Error("A reconciliation is a 32-byte transaction hash or nothing sent");
+  }
+  const record = JSON.parse(readFileSync(claim, "utf8")) as ClaimRecord;
+  if (record.reconciled !== undefined) throw new Error(`${claim} is already reconciled`);
+  const next = `${claim}.next`;
+  writeFileSync(
+    next,
+    `${JSON.stringify({ ...record, reconciled: outcome, reconciledAt: new Date().toISOString() })}\n`
+  );
+  renameSync(next, claim);
 }

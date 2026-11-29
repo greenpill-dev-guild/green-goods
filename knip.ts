@@ -15,6 +15,9 @@ const config: KnipConfig = {
         // by the runner's approved suites and the Automated QA runbook, never imported.
         "tests/installed-pwa/playwright.config.ts",
         "tests/production-qa/playwright.config.ts",
+        "tests/production-qa/playwright.writes.config.ts",
+        // Its write cases, which that config selects by name (knip reads only playwright.config.*).
+        "tests/production-qa/*.writes.ts",
       ],
       // PM2 loads ecosystem.config.cjs directly. Disable Knip's PM2 plugin so
       // dead-code analysis never executes that config's root-env bootstrap.
