@@ -97,7 +97,7 @@ async function withTab<T>(name: string, url: string, check: (tab: Page) => Promi
 
 test("QA-PREFLIGHT the App origin answers and the wallet is the expected signer on the expected chain", async () => {
   await withTab("qa-preflight", profile.appOrigin, async (tab) => {
-    await expect(tab).toHaveURL(new RegExp(`^${profile.appOrigin.replace(/[.]/g, "\\.")}/`));
+    expect(new URL(tab.url()).origin, "the tab stays on the App origin").toBe(profile.appOrigin);
     // eth_accounts and eth_chainId only read: they never open the wallet's prompt.
     const wallet = await tab.evaluate(async () => {
       const ethereum = (
