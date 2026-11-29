@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hex } from "viem";
 import { createOpenfortWalletRuntime } from "../../config/openfort-wagmi";
 
@@ -121,6 +121,10 @@ describe("Openfort WalletConnect pairing", () => {
     relays.clear();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("settles cancellation while SDK approval is still pending", async () => {
     const runtime = createRuntime();
     const report = vi.fn();
@@ -168,12 +172,81 @@ describe("Openfort WalletConnect pairing", () => {
     await expect(restored.getProvider()).resolves.toEqual({ prefix });
   });
 
-  it("keeps each connector ID stable without broadening the wallet list", () => {
+  it("keeps the supported wallets in their preferred order", () => {
     expect(createRuntime().config.connectors.map(({ id }) => id)).toEqual([
       "io.rabby",
       "me.rainbow",
       "io.metamask",
+      "com.coinbase.wallet",
     ]);
+  });
+
+  it.each([
+    "announced",
+    "extension global",
+    "legacy injection",
+  ] as const)("uses the %s Coinbase provider for sign-in and restore", async (discovery) => {
+    const coinbase = {
+      isCoinbaseWallet: true,
+      isMetaMask: true,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      request: vi.fn(async ({ method }: { method: string }) =>
+        method === "eth_chainId"
+          ? "0xaa36a7"
+          : method === "wallet_requestPermissions"
+            ? []
+            : [account]
+      ),
+    };
+    vi.stubGlobal("ethereum", discovery === "legacy injection" ? coinbase : undefined);
+    if (discovery === "extension global") vi.stubGlobal("coinbaseWalletExtension", coinbase);
+    const runtime = createRuntime();
+    if (discovery === "announced") {
+      runtime.announceProvider(
+        new CustomEvent("eip6963:announceProvider", {
+          detail: { info: { rdns: "com.coinbase.wallet" }, provider: coinbase },
+        })
+      );
+    }
+    const [, , metaMaskConnector, coinbaseConnector] = runtime.config.connectors;
+
+    await expect(coinbaseConnector.getProvider()).resolves.toBe(coinbase);
+    await expect(coinbaseConnector.isAuthorized()).resolves.toBe(true);
+    await expect(coinbaseConnector.connect({})).resolves.toEqual(connection);
+    expect(coinbase.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
+    await expect(metaMaskConnector.getProvider()).resolves.toEqual({ prefix: "io.metamask" });
+    expect(relays.has("com.coinbase.wallet")).toBe(false);
+  });
+
+  it("pairs with Coinbase Wallet on mobile and keeps the relay restorable", async () => {
+    vi.stubGlobal("navigator", { userAgent: "iPhone", maxTouchPoints: 1 });
+    const runtime = createRuntime();
+    const report = vi.fn();
+    runtime.subscribeConnection(report);
+    const connector = runtime.config.connectors[3];
+    const pending = connector.connect({});
+    const id = "com.coinbase.wallet";
+    await vi.waitFor(() => expect(relays.get(id)?.connect).toHaveBeenCalledOnce());
+    const relay = relays.get(id)!;
+    await relay.storage.setItem(rawSdkKey, "Coinbase Wallet session");
+    relay.uri("wc:coinbase");
+    expect(runtime.getPairing()).toMatchObject({
+      wallet: { name: "Coinbase Wallet", mobileUrl: "https://go.cb-w.com/wc" },
+      uri: "wc:coinbase",
+    });
+    expect(report).toHaveBeenCalledWith({
+      type: "selected",
+      wallet: "coinbase",
+      platform: "mobile",
+    });
+
+    relay.approve(connection);
+    await expect(pending).resolves.toEqual(connection);
+    expect(runtime.getPairing()).toBeNull();
+    const restored = createRuntime().config.connectors[3];
+    await expect(restored.isAuthorized()).resolves.toBe(true);
+    await expect(restored.getProvider()).resolves.toEqual({ prefix: id });
   });
 
   it("reports cancellation before selecting another wallet", async () => {

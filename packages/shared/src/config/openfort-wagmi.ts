@@ -33,6 +33,13 @@ const wallets = [
     flag: "isMetaMask",
     mobileUrl: "https://metamask.app.link/wc",
   },
+  {
+    id: "com.coinbase.wallet",
+    name: "Coinbase Wallet",
+    analyticsName: "coinbase",
+    flag: "isCoinbaseWallet",
+    mobileUrl: "https://go.cb-w.com/wc",
+  },
 ] as const;
 
 type NamedWallet = (typeof wallets)[number];
@@ -60,18 +67,18 @@ function createNamedConnector(
     const browser = injected({
       target: () => {
         type BrowserWallet = EIP1193Provider & {
-          [flag in NamedWallet["flag"] | "isBraveWallet" | "isCoinbaseWallet"]?: boolean;
+          [flag in NamedWallet["flag"] | "isBraveWallet"]?: boolean;
         };
-        const ethereum = (
-          window as Window & {
-            ethereum?: BrowserWallet & { providers?: BrowserWallet[] };
-          }
-        ).ethereum;
+        const { ethereum, coinbaseWalletExtension } = window as Window & {
+          ethereum?: BrowserWallet & { providers?: BrowserWallet[] };
+          coinbaseWalletExtension?: BrowserWallet;
+        };
         return {
           id: wallet.id,
           name: wallet.name,
           provider: () =>
             providers.get(wallet.id) ??
+            (wallet.flag === "isCoinbaseWallet" ? coinbaseWalletExtension : undefined) ??
             (ethereum?.providers ?? (ethereum ? [ethereum] : [])).find(
               (p) =>
                 p[wallet.flag] &&
