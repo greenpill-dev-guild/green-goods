@@ -140,8 +140,9 @@ const config: KnipConfig = {
       entry: [
         "script/*.{ts,mjs}",
         "script/utils/*.{ts,mjs}",
-        // Run by path from script/cli/operations.mjs (`release conviction-sync`).
+        // Run by path from script/cli/operations.mjs.
         "script/deploy/conviction-sync.ts",
+        "script/deploy/steward-safe-execution.ts",
       ],
       ignoreDependencies: [
         // Consumed by Solidity through remappings.txt, which TS analysis

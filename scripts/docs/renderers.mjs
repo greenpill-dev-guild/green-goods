@@ -387,7 +387,7 @@ const ADDRESS_GROUPS = [
   },
   {
     title: "Commitment pooling and settlement",
-    intro: "Pools, registries, settlement, and their upgradeable implementations.",
+    intro: "Pools, registries, settlement, reward payouts, and their upgradeable implementations.",
     fields: [
       "commitmentPoolingModule",
       "commitmentPoolingModuleImpl",
@@ -399,6 +399,7 @@ const ADDRESS_GROUPS = [
       "settlementModuleImpl",
       "celoSettlementExecutor",
       "celoSettlementExecutorImpl",
+      "rewardPayer",
     ],
   },
   {
@@ -457,6 +458,7 @@ const CONTRACT_LABELS = {
   octantFactory: "Octant vault factory",
   octantModule: "Octant module",
   previousEnsReceiver: "ENS receiver (previous)",
+  rewardPayer: "Reward payer",
   rootGarden: "Root garden",
   "rootGarden.address": "Root garden",
   settlementModule: "Settlement module",
@@ -1356,7 +1358,9 @@ export function renderContractOperations({ root, sources, digest }) {
       body += "| Command | Networks | Modes |\n|---|---|---|\n";
       for (const operation of cluster) {
         const required = (operation.required ?? []).map((key) => ` --${key} <value>`).join("");
-        const command = `bun run contracts -- ${operation.command}${operation.positional ? " <input>" : ""}${operation.network ? " --network <network>" : ""}${operation.modes && !operation.modeOptional ? " --mode <mode>" : ""}${required}`;
+        const command = operation.exampleArgs
+          ? `bun run contracts -- ${operation.command} ${operation.exampleArgs.join(" ")}`
+          : `bun run contracts -- ${operation.command}${operation.positional ? " <input>" : ""}${operation.network ? " --network <network>" : ""}${operation.modes && !operation.modeOptional ? " --mode <mode>" : ""}${required}`;
         const modes = operation.modes ? `${Object.keys(operation.modes).join(", ")}${operation.modeOptional ? " (optional)" : ""}` : "none";
         body += `| ${copyCommand(command)} | ${operation.network ? operation.networks.join(", ") : "not network-scoped"} | ${modes} |\n`;
       }

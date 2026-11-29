@@ -109,9 +109,9 @@ The previous sender cannot be paused and L1 reports nothing back when it skips a
 1. Deploy the registrar and its proxy. Do not authorize the garden token on it yet.
 2. Freeze the previous sender with owner calls: set its protocol hat to one nobody wears, withdraw its ETH, and remove the garden token as an authorized caller. Member claims and garden registrations through it now revert. Precondition: the member-names layer (PRD-1402) is ready, and the registrar's proxy is upgraded to it before step 6, since this registrar alone has no member claim. Without it, member names stop from this step until that upgrade, which needs Afo's explicit acceptance.
 3. Wait until every message the previous sender already sent has landed on L1.
-4. Build the manifest from the previous sender's registration and release events. Check every row against the sender's state and against the L1 receiver (same account, same type). Stop on any mismatch. Check the other direction too: the L1 receiver must hold no name the manifest lacks, counting its own registration events and any name its owner registered directly. A name only L1 holds would make L1 skip a later registration without a word.
+4. Enumerate candidate slugs from the previous sender's registration events. Read current sender state to keep each active slug once, with its current holder and type. Compare every row with the L1 receiver and stop on any mismatch. Independently enumerate the receiver's registration events, including names registered directly by its owner, and stop if any active L1 name is missing from the manifest.
 5. Import the manifest into the registrar, check the import against the sender, and end the import.
-6. Point the L1 receiver at the registrar (`setL2Sender`), then point the garden token at it (`setENSModule`) and authorize the garden token on the registrar.
+6. Point the L1 receiver at the registrar (`setL2Sender`). On Arbitrum, authorize the garden token on the registrar before pointing the token at it (`setENSModule`). Execute both Arbitrum calls together when the owners can batch them.
 7. Verify on both chains: a garden registration lands on L1, and the previous sender's messages are refused.
 
 Operator recovery after cutover: release the name, confirm the L1 receiver shows it free, then assign it. If L1 skipped a registration, clear L1 and use `adminResendRegistration`.

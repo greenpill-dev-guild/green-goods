@@ -30,6 +30,7 @@ interface IGreenGoodsENSRegistrar {
     error OwnershipCannotBeRenounced();
     error ReferenceRequired();
     error NoRefundAvailable();
+    error InvalidRefundAmount();
     error RefundTransferFailed();
     error NoWithdrawableBalance();
     error WithdrawTransferFailed();

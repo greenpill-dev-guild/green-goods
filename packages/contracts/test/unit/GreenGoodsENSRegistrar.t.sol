@@ -313,15 +313,40 @@ contract GreenGoodsENSRegistrarTest is Test {
         address minter = makeAddr("minter");
         vm.prank(stranger);
         vm.expectRevert("Ownable: caller is not the owner");
-        registrar.adminRedirectRefund(gardenToken, minter);
+        registrar.adminRedirectRefund(gardenToken, minter, 1 gwei);
         vm.prank(owner);
-        registrar.adminRedirectRefund(gardenToken, minter);
+        registrar.adminRedirectRefund(gardenToken, minter, 1 gwei);
         assertEq(minter.balance, 1 gwei);
         assertEq(registrar.failedRefunds(gardenToken), 0);
         assertEq(registrar.totalPendingRefunds(), 0);
         vm.prank(owner);
         vm.expectRevert(IGreenGoodsENSRegistrar.NoRefundAvailable.selector);
-        registrar.adminRedirectRefund(gardenToken, minter);
+        registrar.adminRedirectRefund(gardenToken, minter, 1 gwei);
+    }
+
+    function testAdminRedirectRefund_paysSharedCreditorRefundsIndividually() public {
+        _finishImport();
+        vm.etch(gardenToken, hex"60006000fd");
+        vm.startPrank(gardenToken);
+        registrar.registerGarden{ value: FEE + 1 gwei }("miyawaki-park", garden);
+        registrar.registerGarden{ value: FEE + 2 gwei }("other-garden", newAccount);
+        vm.stopPrank();
+
+        address firstMinter = makeAddr("first minter");
+        address secondMinter = makeAddr("second minter");
+        vm.startPrank(owner);
+        vm.expectRevert(IGreenGoodsENSRegistrar.InvalidRefundAmount.selector);
+        registrar.adminRedirectRefund(gardenToken, firstMinter, 4 gwei);
+        registrar.adminRedirectRefund(gardenToken, firstMinter, 1 gwei);
+        assertEq(firstMinter.balance, 1 gwei);
+        assertEq(registrar.failedRefunds(gardenToken), 2 gwei);
+        assertEq(registrar.totalPendingRefunds(), 2 gwei);
+
+        registrar.adminRedirectRefund(gardenToken, secondMinter, 2 gwei);
+        vm.stopPrank();
+        assertEq(secondMinter.balance, 2 gwei);
+        assertEq(registrar.failedRefunds(gardenToken), 0);
+        assertEq(registrar.totalPendingRefunds(), 0);
     }
 
     function testClaimRefund_paysACreditorThatCanReceiveItLater() public {

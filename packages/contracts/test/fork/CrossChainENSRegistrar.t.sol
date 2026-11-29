@@ -83,12 +83,13 @@ contract CrossChainENSRegistrarForkTest is Test {
     uint256 internal arbHeight;
     GreenGoodsENSRegistrar internal registrar;
     IGreenGoodsENSRegistrar.ImportedName[] internal liveNames;
+    mapping(bytes32 => bool) internal carriedSlugs;
 
     function testCutover_registrarTakesOverTheLiveSenderAndRecoversAMemberName() public {
-        // Skipped, never passed, without both forks or the live sender's event history.
+        // Skipped without both RPC URLs. With RPCs configured, inventory failures fail the rehearsal.
         if (!_tryDualFork()) ISkipCheat(address(vm)).skip(true);
         vm.selectFork(arbFork);
-        if (!_readLiveNames()) ISkipCheat(address(vm)).skip(true);
+        _readLiveNames();
         vm.makePersistent(address(this));
 
         // ── Arbitrum: carry every live name over ──
@@ -126,15 +127,14 @@ contract CrossChainENSRegistrarForkTest is Test {
                 memberSlug = name.slug;
             }
         }
-        assertGe(liveNames.length, 28, "the live sender held at least 28 names when this proof was written");
         assertGt(members, 0, "the live sender holds member names");
 
         // ── Arbitrum: the garden token follows the registrar, and a mint-time registration
         //    goes out through the real CCIP router ──
+        registrar.setAuthorizedCaller(GARDEN_TOKEN, true);
         vm.prank(IOwned(GARDEN_TOKEN).owner());
         IGardenTokenENS(GARDEN_TOKEN).setENSModule(address(registrar));
         assertEq(IGardenTokenENS(GARDEN_TOKEN).ensModule(), address(registrar));
-        registrar.setAuthorizedCaller(GARDEN_TOKEN, true);
         // This registration only proves the real router takes the message; it is not delivered to L1 below.
         address newGarden = makeAddr("fork proof garden account");
         uint256 gardenFee =
@@ -170,6 +170,7 @@ contract CrossChainENSRegistrarForkTest is Test {
             assertEq(onL1.owner, liveNames[i].owner, "L1 holds the carried-over name for the same account");
             assertEq(uint8(onL1.nameType), uint8(liveNames[i].nameType), "L1 holds it as the same type");
         }
+        _assertNoReceiverOnlyNames(receiver);
 
         vm.prank(receiver.owner());
         receiver.setL2Sender(address(registrar));
@@ -226,36 +227,40 @@ contract CrossChainENSRegistrarForkTest is Test {
         revert("no garden name on the live sender");
     }
 
-    /// @dev The migration manifest, rebuilt from the live sender's registration events and checked
-    /// row by row against its current state. The sender's mappings cannot be listed on chain, so
-    /// the events are the only inventory; a name released since would fail the reconciliation.
-    function _readLiveNames() internal returns (bool) {
+    /// @dev Registration events enumerate candidate slugs. Current sender state determines whether
+    /// each slug is still held and by whom, including after a release and re-registration.
+    function _readLiveNames() internal {
+        ILiveSender sender = ILiveSender(LIVE_SENDER);
         bytes32[] memory topics = new bytes32[](1);
         topics[0] = keccak256("NameRegistrationSent(bytes32,string,address,uint8,uint256)");
-        ILogCheats.EthGetLogs[] memory logs;
-        try LOGS.eth_getLogs(SENDER_FIRST_LOG_BLOCK, arbHeight, LIVE_SENDER, topics) returns (
-            ILogCheats.EthGetLogs[] memory found
-        ) {
-            logs = found;
-        } catch {
-            return false;
-        }
-        if (logs.length == 0) return false;
+        ILogCheats.EthGetLogs[] memory logs = LOGS.eth_getLogs(SENDER_FIRST_LOG_BLOCK, arbHeight, LIVE_SENDER, topics);
 
         for (uint256 i; i < logs.length; ++i) {
-            (string memory slug, uint8 nameType,) = abi.decode(logs[i].data, (string, uint8, uint256));
-            address holder = address(uint160(uint256(logs[i].topics[2])));
+            (string memory slug,,) = abi.decode(logs[i].data, (string, uint8, uint256));
             bytes32 slugHash = keccak256(bytes(slug));
-            assertEq(ILiveSender(LIVE_SENDER).slugOwner(slugHash), holder, "event and live owner agree");
-            assertEq(ILiveSender(LIVE_SENDER).slugNameType(slugHash), nameType, "event and live type agree");
-            assertEq(ILiveSender(LIVE_SENDER).ownerToSlug(holder), slug, "event and live name agree");
+            if (carriedSlugs[slugHash]) continue;
+            address holder = sender.slugOwner(slugHash);
+            if (holder == address(0)) continue;
+            carriedSlugs[slugHash] = true;
+            assertEq(sender.ownerToSlug(holder), slug, "sender forward and reverse lookups agree");
             liveNames.push(
                 IGreenGoodsENSRegistrar.ImportedName({
-                    slug: slug, owner: holder, nameType: IGreenGoodsENSRegistrar.NameType(nameType)
+                    slug: slug, owner: holder, nameType: IGreenGoodsENSRegistrar.NameType(sender.slugNameType(slugHash))
                 })
             );
         }
-        return true;
+    }
+
+    function _assertNoReceiverOnlyNames(GreenGoodsENSReceiver receiver) internal {
+        bytes32[] memory topics = new bytes32[](1);
+        topics[0] = keccak256("NameRegistered(string,address,uint8,bytes32)");
+        ILogCheats.EthGetLogs[] memory logs = LOGS.eth_getLogs(0, block.number, address(receiver), topics);
+        assertGt(logs.length, 0, "receiver registration events are available");
+        for (uint256 i; i < logs.length; ++i) {
+            (string memory slug,) = abi.decode(logs[i].data, (string, uint8));
+            if (receiver.resolve(slug) == address(0)) continue;
+            assertTrue(carriedSlugs[keccak256(bytes(slug))], string.concat("name exists only on Ethereum: ", slug));
+        }
     }
 
     function _tryDualFork() internal returns (bool) {
