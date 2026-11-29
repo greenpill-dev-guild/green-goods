@@ -115,13 +115,20 @@ function mdnsBytes(address: string): number[] | null {
 
 const hex = (bytes: number[]) => bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
+function checkedIceCredential(value: string): string {
+  if (value.length === 0 || value.length > 255 || /[^\x21-\x7e]/.test(value)) {
+    throw new Error("ICE credential is not short printable ASCII");
+  }
+  return value;
+}
+
 /** Packs the details: version, flags, ICE credentials, fingerprint unless pinned, candidates. */
 export function encodeDetails(details: SetupDetails, { includeFingerprint = true } = {}): Uint8Array {
   const out: number[] = [VERSION];
   const withFingerprint = includeFingerprint && details.fingerprint !== null;
   out.push((details.kind === "answer" ? 1 : 0) | (withFingerprint ? 2 : 0));
   for (const text of [details.ufrag, details.pwd]) {
-    if (text.length > 255 || !/^[\x21-\x7e]+$/.test(text)) throw new Error("ICE credential is not short printable ASCII");
+    checkedIceCredential(text);
     out.push(text.length, ...Array.from(text, (char) => char.charCodeAt(0)));
   }
   if (withFingerprint) out.push(...details.fingerprint!.match(/../g)!.map((byte) => parseInt(byte, 16)));
@@ -151,9 +158,8 @@ export function decodeDetails(bytes: Uint8Array): SetupDetails {
   const version = byte();
   if (version !== VERSION) throw new Error(`unsupported setup code version ${version}`);
   const flags = byte();
-  const text = () => String.fromCharCode(...take(byte()));
-  const ufrag = text();
-  const pwd = text();
+  const ufrag = checkedIceCredential(String.fromCharCode(...take(byte())));
+  const pwd = checkedIceCredential(String.fromCharCode(...take(byte())));
   const fingerprint = flags & 2 ? hex(take(32)) : null;
   const count = byte();
   const candidates: SetupCandidate[] = [];

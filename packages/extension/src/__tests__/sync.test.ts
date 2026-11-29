@@ -70,6 +70,14 @@ describe("setup codes", () => {
     expect(() => fromCode("XYZ" + toCode(bytes).slice(4))).toThrow(/not a Green Goods setup code/);
   });
 
+  it.each(["ufrag", "pwd"])("rejects a line break in the decoded ICE %s", (credential) => {
+    const bytes = encodeDetails(detailsFromSdp(OFFER, "offer"));
+    const lengthOffset = credential === "ufrag" ? 2 : 3 + bytes[2]!;
+    bytes[lengthOffset + bytes[lengthOffset]!] = 0x0a;
+
+    expect(() => decodeDetails(fromCode(toCode(bytes)))).toThrow(/ICE credential/);
+  });
+
   it("refuses a description with no host candidate", () => {
     const none = OFFER.replace(/a=candidate:[^\r]*\r\n/, "");
     expect(() => detailsFromSdp(none, "offer")).toThrow(/no host candidate/);
