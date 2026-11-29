@@ -98,8 +98,7 @@ describe("fetchJson", () => {
   });
 
   it("persists only successful immutable Effect results", async () => {
-    // TestIndexer omits Effect cache tables. Exercise the registered effect's
-    // persistence decision directly, separately from the handler recovery proof.
+    // TestIndexer omits Effect cache tables, so this calls the effect's persistence decision directly.
     const effect = hypercertMetadataEffect as unknown as {
       handler: (args: {
         input: string;
@@ -236,6 +235,12 @@ describe("parseHypercertMetadata", () => {
       hidden_properties: { attestationRefs: ["not-an-object", { uid: "0xatt-1" }, null] },
     });
     assert.deepEqual(result.attestationUIDs, ["0xatt-1"]);
+  });
+
+  it("normalizes mixed-case attestation UIDs for case-sensitive containment filters", () => {
+    const uid = "0x" + "aB".repeat(32);
+    const result = parseHypercertMetadata({ hidden_properties: { attestationRefs: [{ uid }] } });
+    assert.deepEqual(result.attestationUIDs, [uid.toLowerCase()]);
   });
 
   it("returns undefined attestationUIDs when refs have no uids", () => {

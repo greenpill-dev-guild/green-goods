@@ -75,6 +75,9 @@ const meta: Meta<typeof GroupInspector> = {
     onOpenCommitment: () => undefined,
     onSeedMore: () => undefined,
     onEditReward: () => undefined,
+    // Four copies are still untaken, so who confirms them can change.
+    canEditConfirmers: true,
+    onEditConfirmers: () => undefined,
   },
   decorators: [withSeededQueryClient(STORYBOOK_ADMIN_SHELL_SEEDS)],
 };
@@ -92,6 +95,11 @@ export const FiveDaysIn: Story = {
 
 export const EditRewardOpen: Story = {
   args: { group: NEWER, terms: termsOf(NEWER), canEditReward: true },
+};
+
+/** Offline: both edits are sent right away, never queued, so they wait for a connection. */
+export const Offline: Story = {
+  args: { group: NEWER, terms: termsOf(NEWER), canEditReward: true, isOnline: false },
 };
 
 /** Without the pool's activity the dates are left out; what the records say still shows. */
@@ -124,5 +132,17 @@ export const Portuguese: Story = {
     title: "Pesquisa sobre a água das famílias",
     cycleName: "Temporada das primeiras chuvas",
     terms: termsOf(SURVEY, STORY_GROUP_EVENTS, createIntl({ locale: "pt", messages: pt })),
+  },
+};
+
+export const RewardDeferred: Story = {
+  args: { canSeedMore: false, canEditReward: false },
+  play: async () => {
+    await expect(
+      await screen.findByText("G$ reward promises cannot be copied in this release.")
+    ).toBeVisible();
+    await expect(
+      screen.queryByRole("button", { name: "Seed More Like This" })
+    ).not.toBeInTheDocument();
   },
 };

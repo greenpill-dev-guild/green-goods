@@ -5,12 +5,16 @@
 import type { GardenActivityEvent } from "@green-goods/shared/types/garden-detail";
 import type { KarmaIntegrationController } from "@green-goods/shared/hooks/garden/useKarmaIntegration";
 import pt from "@green-goods/shared/i18n/pt.json";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { IntlProvider } from "react-intl";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { OverviewTab } from "./OverviewTab";
 
+vi.mock("@green-goods/shared/hooks/ens/useAddressDisplayName", () => ({
+  useAddressDisplayName: () => ({ display: "", preferredName: null }),
+}));
+vi.mock("./GardenSetupCard", () => ({ GardenSetupPanel: () => null }));
 vi.mock("@green-goods/shared/hooks/action/useAction", () => ({
   useActionsByUID: () => [
     { id: "42161-7", slug: "agro.harvest_yield", title: "Harvest & Yield Record", inputs: [] },
@@ -35,23 +39,38 @@ const karmaIntegration = {
   isReconciling: false,
   isPending: false,
   error: null,
-  reconcile: vi.fn(async () => "0x1" as const),
+  reconcile: vi.fn(async () => undefined),
+  signatures: 1,
+  progress: null,
+  hold: null,
+  isSettlingHold: false,
+  checkHoldAgain: vi.fn(async () => undefined),
+  moveOnFromHold: vi.fn(async () => undefined),
 } satisfies KarmaIntegrationController;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function RouteProbe() {
+  return <output aria-label="Route">{useLocation().pathname}</output>;
+}
+
 function renderOverview({
   activity = [],
   medianReviewLatencyMs = null,
+  mode = "health",
 }: {
   activity?: GardenActivityEvent[];
   medianReviewLatencyMs?: number | null;
+  mode?: "health" | "activity";
 }) {
   return render(
     <IntlProvider locale="pt" messages={pt}>
       <MemoryRouter>
+        <RouteProbe />
         <OverviewTab
-          mode="health"
+          gardenId="0x1111111111111111111111111111111111111111"
+          canManage={false}
+          mode={mode}
           section={undefined}
           selectedItem={undefined}
           selectedRange="30d"
@@ -78,13 +97,22 @@ function renderOverview({
 }
 
 describe("OverviewTab", () => {
-  it("leads with the alerts card on a phone, above the health card (DL-051)", () => {
+  it.each([
+    [375, true],
+    [768, true],
+    [900, true],
+    [1023, true],
+    [1024, false],
+    [1440, false],
+  ] as const)("places alerts first at %spx: %s (DL-051)", (width, alertsLead) => {
     const matchMedia = vi.mocked(window.matchMedia);
     const original = matchMedia.getMockImplementation();
     matchMedia.mockImplementation(
       (query: string) =>
         ({
-          matches: query === "(max-width: 767px)",
+          matches: query.includes("min-width")
+            ? width >= Number(query.match(/min-width: (\d+)px/)?.[1])
+            : width <= Number(query.match(/max-width: (\d+)px/)?.[1]),
           media: query,
           onchange: null,
           addListener: vi.fn(),
@@ -99,22 +127,14 @@ describe("OverviewTab", () => {
       const alerts = screen.getAllByText("Atenção necessária");
       expect(alerts).toHaveLength(1);
       const health = screen.getByText("Saúde do jardim");
-      expect(
+      const followsAlerts = Boolean(
         alerts[0].compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
+      );
+      expect(followsAlerts).toBe(alertsLead);
+      expect(Boolean(alerts[0].closest("aside"))).toBe(!alertsLead);
     } finally {
       if (original) matchMedia.mockImplementation(original);
     }
-  });
-
-  it("keeps the alerts card in the rail, after the health card, above phone width", () => {
-    renderOverview({});
-    const alerts = screen.getAllByText("Atenção necessária");
-    expect(alerts).toHaveLength(1);
-    const health = screen.getByText("Saúde do jardim");
-    expect(
-      alerts[0].compareDocumentPosition(health) & Node.DOCUMENT_POSITION_PRECEDING
-    ).toBeTruthy();
   });
 
   it.each([
@@ -159,5 +179,31 @@ describe("OverviewTab", () => {
     renderOverview({ medianReviewLatencyMs });
 
     expect(screen.getByText(label)).toBeInTheDocument();
+  });
+  it("shows twenty ItemRows under day labels before Show More reveals the rest", () => {
+    const activity = Array.from({ length: 23 }, (_, index) => ({
+      id: `event-${index}`,
+      category: "work" as const,
+      title: `Work ${index}`,
+      description: "Submitted work",
+      statusLabel: "Pending",
+      href: `/review/work/event-${index}`,
+      timestamp: 1_790_000_000_000 - index * DAY_MS,
+    }));
+    const { container } = renderOverview({ activity, mode: "activity" });
+    expect(container.querySelectorAll(".gg-item-row")).toHaveLength(20);
+    expect(screen.queryByText("Work 20")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: new Intl.DateTimeFormat("pt", { dateStyle: "full" }).format(activity[0].timestamp),
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: pt["app.common.showMore"] }));
+    expect(container.querySelectorAll(".gg-item-row")).toHaveLength(23);
+    expect(
+      screen.queryByRole("button", { name: pt["app.common.showMore"] })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Work 22/ }));
+    expect(screen.getByLabelText("Route")).toHaveTextContent("/review/work/event-22");
   });
 });

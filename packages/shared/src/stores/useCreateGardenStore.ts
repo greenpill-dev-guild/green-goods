@@ -1,12 +1,13 @@
 import { getAddress, isAddress } from "viem";
 import { create } from "zustand";
+import { getTransactionScopeKey, type TxResult } from "../modules/transactions/types";
 import { persist } from "zustand/middleware";
 
 import {
   createGardenSchema,
   type GardenStepId,
   gardenStepFields,
-} from "../hooks/garden/useCreateGardenForm";
+} from "../modules/garden/create-form";
 import type { CreateGardenParams } from "../types/contracts";
 import { type Address, Domain } from "../types/domain";
 import { WeightScheme } from "../types/gardens-community";
@@ -40,7 +41,33 @@ export interface CreateGardenStep {
   description?: string;
 }
 
+/** Why an address did not join the team plan. The form says it in the person's language. */
+export type AddGardenMemberFailure = "invalid-address" | "already-added";
+
+export type AddGardenMemberResult =
+  | { success: true }
+  | { success: false; reason: AddGardenMemberFailure };
+
 export interface CreateGardenStore {
+  draftScope: string | null;
+  selectDraftScope: (account: Address, chainId: number) => void;
+  // Accepted submissions keep their own chain:address scope across identity changes.
+  pendingSubmissions: Record<
+    string,
+    {
+      accountAddress: Address;
+      chainId: number;
+      gardenName: string;
+      successTracked?: boolean;
+      result: TxResult;
+    }
+  >;
+  getPendingSubmission: (
+    account: Address,
+    chainId: number
+  ) => CreateGardenStore["pendingSubmissions"][string] | undefined;
+  recordPendingSubmission: (submission: CreateGardenStore["pendingSubmissions"][string]) => void;
+  clearPendingSubmission: (account: Address, chainId: number) => void;
   form: CreateGardenFormState;
   steps: CreateGardenStep[];
   currentStep: number;
@@ -48,10 +75,13 @@ export interface CreateGardenStore {
     field: K,
     value: CreateGardenFormState[K]
   ) => void;
-  addGardener: (address: string) => { success: boolean; error?: string };
+  addGardener: (address: string) => AddGardenMemberResult;
   removeGardener: (index: number) => void;
-  addSteward: (address: string) => { success: boolean; error?: string };
+  addSteward: (address: string) => AddGardenMemberResult;
   removeSteward: (index: number) => void;
+  /** Someone typed an address in a team field and has not added it. Never persisted. */
+  hasUnaddedMember: boolean;
+  setHasUnaddedMember: (hasUnaddedMember: boolean) => void;
   nextStep: () => void;
   previousStep: () => void;
   goToStep: (index: number) => void;
@@ -65,9 +95,9 @@ export interface CreateGardenStore {
 }
 
 const defaultSteps: CreateGardenStep[] = [
-  { id: "details", title: "Garden details", description: "Name, location & media" },
-  { id: "team", title: "Community", description: "Gardeners & stewards" },
-  { id: "review", title: "Review & deploy", description: "Confirm your setup" },
+  { id: "details", title: "Garden Details", description: "Name, location and media" },
+  { id: "team", title: "Community", description: "Gardeners and stewards" },
+  { id: "review", title: "Review and Create", description: "Confirm your setup" },
 ];
 
 export function createEmptyGardenForm(): CreateGardenFormState {
@@ -108,6 +138,28 @@ export function isValidAddress(address: string): boolean {
 export const useCreateGardenStore = create<CreateGardenStore>()(
   persist(
     (set, get) => ({
+      draftScope: null,
+      selectDraftScope: (account, chainId) => {
+        const draftScope = getTransactionScopeKey(account, chainId);
+        if (get().draftScope !== draftScope)
+          set({ ...resetGardenTransition(get(), createEmptyGardenForm()), draftScope });
+      },
+      pendingSubmissions: {},
+      getPendingSubmission: (account, chainId) =>
+        get().pendingSubmissions[getTransactionScopeKey(account, chainId)],
+      recordPendingSubmission: (submission) =>
+        set((state) => ({
+          pendingSubmissions: {
+            ...state.pendingSubmissions,
+            [getTransactionScopeKey(submission.accountAddress, submission.chainId)]: submission,
+          },
+        })),
+      clearPendingSubmission: (account, chainId) =>
+        set((state) => {
+          const { [getTransactionScopeKey(account, chainId)]: _removed, ...pendingSubmissions } =
+            state.pendingSubmissions;
+          return { pendingSubmissions };
+        }),
       form: createEmptyGardenForm(),
       steps: defaultSteps,
       currentStep: 0,
@@ -115,7 +167,7 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
       addGardener: (address) => {
         const sanitized = sanitizeAddress(address);
         if (!isValidAddress(sanitized)) {
-          return { success: false, error: "Enter a valid wallet address" };
+          return { success: false, reason: "invalid-address" };
         }
 
         const validAddress = sanitized as Address;
@@ -123,7 +175,7 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
 
         // Check if already a gardener (case-insensitive via checksummed comparison)
         if (form.gardeners.includes(validAddress)) {
-          return { success: false, error: "Address already added as gardener" };
+          return { success: false, reason: "already-added" };
         }
 
         set((state) =>
@@ -137,7 +189,7 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
       addSteward: (address) => {
         const sanitized = sanitizeAddress(address);
         if (!isValidAddress(sanitized)) {
-          return { success: false, error: "Enter a valid wallet address" };
+          return { success: false, reason: "invalid-address" };
         }
 
         const validAddress = sanitized as Address;
@@ -145,7 +197,7 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
 
         // Check if already a steward (case-insensitive via checksummed comparison)
         if (form.stewards.includes(validAddress)) {
-          return { success: false, error: "Address already added as steward" };
+          return { success: false, reason: "already-added" };
         }
 
         set((state) =>
@@ -156,6 +208,8 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
       },
       removeSteward: (index) =>
         set((state) => removeGardenMemberTransition(state, { role: "stewards", index })),
+      hasUnaddedMember: false,
+      setHasUnaddedMember: (hasUnaddedMember) => set({ hasUnaddedMember }),
       nextStep: () => set((state) => moveGardenStepTransition(state, { direction: 1 })),
       previousStep: () => set((state) => moveGardenStepTransition(state, { direction: -1 })),
       goToStep: (index) => set((state) => moveGardenStepTransition(state, { index })),
@@ -231,9 +285,22 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
       },
       // Deep-merge persisted form with defaults so new/renamed fields are always present
       merge: (persisted, current) => {
-        const p = persisted as Partial<CreateGardenStore>;
+        const p = persisted as Partial<CreateGardenStore> & {
+          pendingSubmission?: CreateGardenStore["pendingSubmissions"][string];
+        };
         return {
           ...current,
+          draftScope: p.draftScope ?? null,
+          pendingSubmissions:
+            p.pendingSubmissions ??
+            (p.pendingSubmission
+              ? {
+                  [getTransactionScopeKey(
+                    p.pendingSubmission.accountAddress,
+                    p.pendingSubmission.chainId
+                  )]: p.pendingSubmission,
+                }
+              : {}),
           currentStep: p.currentStep ?? current.currentStep,
           form: {
             ...createEmptyGardenForm(),
@@ -241,18 +308,26 @@ export const useCreateGardenStore = create<CreateGardenStore>()(
           },
         };
       },
-      // Only persist form and currentStep, not steps (static) or functions
+      // Persist the draft and its accepted submission, not static steps or functions
       partialize: (state) =>
-        ({ form: state.form, currentStep: state.currentStep }) as CreateGardenStore,
+        ({
+          draftScope: state.draftScope,
+          form: state.form,
+          currentStep: state.currentStep,
+          pendingSubmissions: state.pendingSubmissions,
+        }) as CreateGardenStore,
     }
   )
 );
 
 export function resetCreateGardenStore() {
   useCreateGardenStore.setState({
+    draftScope: null,
+    pendingSubmissions: {},
     form: createEmptyGardenForm(),
     steps: defaultSteps,
     currentStep: 0,
+    hasUnaddedMember: false,
   });
   // Also clear the persisted state from sessionStorage
   sessionStorage.removeItem(CREATE_GARDEN_STORAGE_KEY);

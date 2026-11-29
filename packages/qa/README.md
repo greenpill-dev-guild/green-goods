@@ -25,9 +25,9 @@ and a laptop on admin at once. Three things make that safe:
 - The poll adopts your own entries too, but rejects an own-entry snapshot that began before a local
   edit was confirmed. That lets the phone and laptop converge without allowing a slow GET to roll
   the UI back after `saved ✓`.
-- Every save and every rollover runs under one **store lock** (`qa/lock.json`, a create-only
+- Every save and run action runs under one **store lock** (`qa/lock.json`, a create-only
   object with an eight-second lease). A save validates its run and writes its shard under the same
-  lease a rollover takes to close that run, so a run cannot close between the check and the write,
+  lease a run action takes to close that run, so a run cannot close between the check and the write,
   and one tester's two clients never interleave. A lease that outlives its holder is taken over
   conditionally, and a holder releases by expiring its own lease conditionally on the version that
   carries its token, so an old holder can never remove a successor's lease. Contention is a few
@@ -56,36 +56,34 @@ Two more details that look like bugs if you get them wrong:
 
 A **run** is one team pass over the catalog. The store keeps a small index at `qa/runs.json`
 (label, environment, who opened and closed it and when, the catalog revision and optional build
-SHAs) beside the per-run shards, and exactly one run is open at any time:
+SHAs) beside the per-run shards. Production, beta, and local can each have one open run. An
+environment can also have none. The page remembers each tester's selected environment on that
+browser and starts at beta on a first visit.
 
 - The first authenticated request after the runs deploy copied every pre-runs shard
-  (`qa/entries/<address>.json`) byte for byte into **Run 1 · Baseline** and created the index with
-  Run 1 open. Every copy and the index are create-only, so concurrent first requests cannot
-  clobber each other and running the migration again changes nothing; the legacy shards are never
-  written or deleted, which keeps it reversible. A tester the allowlist no longer names is not
-  migrated (the app never showed them either); `qa:pull`'s legacy fallback still reads them.
-- **Start new run** (any allowlisted tester) closes the open run and opens its successor in one
-  ETag-conditional write of the index. Two testers pressing it at once get one winner and one 409
-  carrying the fresh index — never two open runs. The closed run stays readable and comparable;
-  nothing is ever deleted. The winner also carries every named tester into the new run as an
-  empty shard, so the roster does not fall back to short addresses.
-- `POST /api/state` writes only to the open run. A save that names a closed or unknown run is
-  refused with `409 { reason, openRun }` and no write. What the page does next depends on whose
-  work it is: edits typed in this page session move to the open run and are sent once more, and the
-  page says which run received them, while work recovered from storage is parked rather than
-  re-aimed (**Work stranded by a closed run**). A save whose run closes between the server's check
-  and its shard write is caught
-  after the write: the closed shard is put back exactly as it was, the delta is re-applied to
-  the run that is open now, and the response names that run with `retargeted: true`, which the
-  page follows the same way. A rollover names the run the tester confirmed closing
-  (`expectedOpenRun`); a stale tab gets `409 { reason: "stale" }` instead of closing the next
-  run too. A page that names no run — the version before runs — records into the open run.
-- The page can show any run (closed runs render read-only) and compare the run on screen with
-  any closed run: the compared verdict and notes sit under every row, the tally adds fixed, still
-  failing, regressed, and newly walked, and the **Re-QA** filter lists what the compared run left
-  failing or blocked. A verdict on a case retired since that run is read on each active successor
-  named by the catalog's `replacedBy` chain (the build ships that reverse map as `replaces`) and
-  labelled *inherited*.
+  (`qa/entries/<address>.json`) byte for byte into **Run 1 · Baseline** and opened it in beta.
+  The copies and index are create-only. Legacy shards remain available to the pull tool's
+  fallback. Existing run indexes need no migration.
+- Any allowlisted tester can **Open run**, **Close run**, or **Start new run** in the selected
+  environment. Starting a new run closes that environment's open run, if any, and opens the
+  successor in the same ETag-conditional index write. Run numbers increment across environments.
+  Closed runs stay readable. The new run carries tester names in empty shards.
+- A run action can include `expectedOpenRun`, the run ID the tester confirmed or `null` if the
+  environment had none. A stale expectation or a concurrent change in that environment returns
+  `409` with the fresh index. The server retries index conflicts caused by another environment.
+- `GET /api/state` reads a named run with `?run=<id>`, or an open run with
+  `?environment=<env>`. Without either, it reads beta, then the sole open run if beta has none.
+  With no clear default, it returns `400` and lists the open runs.
+- `POST /api/state` writes to any open run by ID. Closed and unknown runs are refused before
+  writing, with a reason and the `openRuns` map. Pre-runs clients that omit the ID use the same
+  default as a read. If a run closes mid-write, the server restores the shard only if the
+  racing write still owns that exact version. This preserves any later acknowledged write.
+  The server returns `409` if that environment has no successor, or reapplies the delta to
+  its open run and returns the receiving run with `retargeted: true`.
+- The page renders closed runs read-only and can compare the selected run with an earlier closed
+  run. The tally shows fixed, still failing, regressed, and newly walked cases. **Re-QA** shows
+  what the compared run left failing or blocked. Verdicts from retired cases appear on active
+  successors named by the catalog's `replacedBy` chain and are labeled *inherited*.
 
 ### Work stranded by a closed run
 
@@ -93,13 +91,16 @@ A pending queue is keyed by tester and run (`qa-outbox:<address>:<runId>`). When
 happens to it depends on who typed it, because the page cannot tell a verdict recorded a minute ago
 from one recorded on another day:
 
-- **Typed in this page session** — it follows the run boundary and is sent, which is the case the
-  behaviour exists for: a tester mid-save when a teammate rolls over, where losing the work is the
-  worse outcome.
-- **Recovered from storage** — it stays under the run it was recorded in and is offered instead, with
-  how many cases it holds and when the tester last edited them. They send it to the open run or keep
-  it where it is; keeping collapses the offer to a standing line rather than hiding it. Nothing is
-  sent into a run it was never recorded against without somebody choosing that.
+- **Typed in this page session** follows a rollover in the active environment. If the run closes
+  without a successor, the queue stays under the closed run and the page offers it when that
+  environment has an open run again. Switching environments keeps unsent work under its original
+  run and retries it when the tester returns to that environment.
+- **Recovered from storage** stays under the run it was recorded in if that run closes. The
+  page shows how many cases the queue holds and when the tester last edited them. The tester can
+  send it to the open run in the same environment or keep it for later.
+- **Saved before runs existed** waits for an open beta run. That queue has no run ID, and beta
+  is where the recorder migrated the legacy baseline. When both queues exist, the beta queue
+  keeps its edits and fills missing fields from the legacy queue.
 
 This is not hypothetical tidiness. On 2026-09-22 a PWA walk from two days earlier — held locally
 because every save had been refused since the shard passed a kilobyte — was adopted by a rollover
@@ -112,11 +113,12 @@ an older page left carries no stamp, and the offer omits the age rather than inv
 render through `Intl.RelativeTimeFormat`, so they follow the tester's language without a phrase per
 unit in each locale file.
 
-- N/A means out of scope for this run; a skipped case has no entry. A note starting with
-  `[beta]`, `[prod]`, or `[local]` marks a verdict taken outside the run's environment.
+N/A means out of scope, and a skipped case has no entry. Record into the run for the environment
+you tested. If you record a verdict in another environment's run, prefix the note with `[beta]`,
+`[prod]`, `[local]`, or `[alpha]` for the environment you actually used. Alpha always needs a
+prefix because it has no run of its own.
 
-The run lifecycle itself — what a run is, the index shape, rollover, the legacy baseline — lives
-in `runs.ts`, one pure module both the deployed functions and the local server import.
+The deployed functions and local server share the run lifecycle and index validation in `runs.ts`.
 
 ### The trust boundary
 
@@ -143,17 +145,41 @@ person's real-world name, support ERC-1271 contract-wallet signatures, protect a
 browser origin, or hide one tester's notes from another allowlisted tester. An allowlisted tester can
 read the shared run and change only their own address-owned shard.
 
+## Driving runs from an agent
+
+Use the agent's own allowlisted wallet and keep its signing key and session cookie private.
+
+1. Call `GET /api/auth?address=<wallet>` on the recorder origin. Sign the exact returned
+   `message` with that wallet before the five-minute challenge expires.
+2. Send `{ "message": "...", "signature": "..." }` to `POST /api/auth`. Keep the session
+   cookie from `Set-Cookie` and send it with subsequent requests. Send the recorder's exact
+   `Origin` on every state-changing request, including sign-in and run actions.
+3. Read `GET /api/runs`. To open a run, send `POST /api/runs` with `action: "open"`, the
+   `environment`, a `label`, and `expectedOpenRun: null`. To close a run, send `action: "close"`
+   with the environment and its current run ID in `expectedOpenRun`. Use `action: "rollover"`
+   with a label to close the inspected run and open its successor in one write. Opening and
+   rollover also accept optional `builds` and `catalog`. On `409`, inspect the returned index
+   before deciding whether to act again.
+4. Batch changes for several cases in one `POST /api/state`. Set `run` to the exact run ID and
+   key the `entries` delta by Test ID. A status uses `s`, a note uses `n`, and
+   `{ "delete": true }` clears a case. Send only fields you changed. Check the receiving run in
+   the response and read it back with `GET /api/state?run=<id>`.
+
+Use labels that identify the pass, such as `Production weekly YYYY-Www`, `Release <version>`,
+or `Beta YYYY-MM-DD`. Check the environment's history for the label before repeating an action
+after an uncertain response.
+
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `index.html` | The whole UI — static, inline CSS/JS, no bundler |
 | `auth.ts` | SIWE message, nonce, allowlist, cookie, session verification, and the caller resolver both endpoints share |
-| `runs.ts` | What a run is: the index shape and its validation, the legacy baseline, and the rollover — pure, imported by the functions and by `dev.mjs` |
+| `runs.ts` | Run selection, index validation, the legacy baseline, and run transitions shared by the functions and `dev.mjs` |
 | `store.ts` | The Blob-facing half: shard shape, create-only and ETag-conditional writes, the run index, and the one-time migration |
 | `api/auth.ts` | `GET` issues a challenge, `POST` consumes it once and creates a session, `DELETE` signs out |
-| `api/state.ts` | Authenticated `GET` merges one run's shards (`?run=<id>`, default open); authenticated `POST` merges the caller's delta into the open run and refuses a closed one |
-| `api/runs.ts` | Authenticated `GET` lists the runs; `POST { action: "rollover" }` closes the open run and opens its successor |
+| `api/state.ts` | Authenticated `GET` merges one run's shards. Authenticated `POST` merges the caller's delta into the named open run |
+| `api/runs.ts` | Authenticated `GET` lists the runs and open IDs by environment. `POST` opens, closes, or rolls over one environment |
 | `locales/{en,es,pt}.json` | Journey controls, roles, case instructions, handoffs, and gates in each supported language |
 | `build.mjs` | Copies the page and Warm Earth radius tokens, then projects the active catalog (with the retired ids each case replaces and the catalog revision) and journey locales into `dist/catalog.json` |
 | `dev.mjs` | Loopback-only rehearsal server with a local identity bypass and state in `tmp/qa/` (`runs.json` plus `runs/<runId>/<name>.json`; `QA_DEV_STATE_DIR` points it elsewhere) |
@@ -168,6 +194,24 @@ case; top-level journeys describe how multiple cases are walked together.
 Journey copy lives in the three locale files beside the page. The build requires every locale to
 cover the same journeys, lanes, phases, case instructions, handoffs, and gates, and requires English
 to match the canonical catalog so the two sources cannot quietly drift.
+
+### Regression and rollout scope
+
+The Green Goods Website, Green Goods App, Green Goods Hub, Docs, Agent Reporting, and QA Operations tabs define
+regression checks. Confirm the deployment and prerequisites before running them; an `active` case
+means available to test, not deployed or passed.
+
+**Rollout Readiness** is separate. Every `ROLL-` case carries an `in-progress` tag, an
+`In progress:` scenario label, and an `Activation gate:` prerequisite. Its journeys use only
+rollout cases and carry the same visible label. The catalog validator rejects mixed journeys or
+missing gates. Select `--surface rollout` when preparing a rollout-only workbook. A release owner
+must confirm activation and review the definitions before rollout coverage becomes part of the
+shipped release's regression scope; preserve issued IDs and their histories.
+
+The required CI Guidance integrity job runs `agent-tools-test` for QA application and tooling
+changes, including the catalog, localization, authentication, concurrent recording, run rollover,
+and reporting tests. It also checks the append-only ID ledger. These automated checks do not
+replace the authenticated two-person recording journey (`QA-001` through `QA-004`).
 
 ## Journey mode
 
@@ -194,7 +238,7 @@ commitment records: the protocol Request stays in the protocol pool with the Gar
 then the Garden creates a separate local commitment for its member. The treasury top-up has no
 commitment identity and does not substitute for earned compensation.
 
-Two-person sessions use two allowlisted wallets throughout. The protocol reviewer and Garden member
+Two-person sessions use two allowlisted wallets throughout. The protocol reviewer and garden member
 each select their own Part, wait for the other person to observe every named handoff, and may both
 record a verdict on explicitly shared verification cases. Existing results remain keyed only by Test
 ID and signing wallet, so Journey mode needs no state API, Blob, or migration change.
@@ -241,8 +285,7 @@ or the repository root `.env`; do not add a package-level `.env`.
 3. **Enable "Include source files outside of the Root Directory in the Build Step"** — required, not
    optional. `build.mjs` reads `scripts/data/qa-test-catalog.json` from the repository root, which
    the build sandbox excludes without this, and the deploy fails on a missing catalog. The
-   Storybook project needs the same setting for the same reason
-   (`docs/docs/builders/testing/storybook.mdx`).
+   Storybook project (`packages/shared/vercel.json`) needs the same setting for the same reason.
 4. **Set wallet authentication environment** — add `QA_SESSION_SECRET` and `QA_ALLOWLIST` as described
    above. Confirm the connected Blob store supplied `BLOB_READ_WRITE_TOKEN`.
 5. **Verify** before relying on it: use two allowlisted wallets in two browser profiles, sign in, and
@@ -252,17 +295,18 @@ or the repository root `.env`; do not add a package-level `.env`.
 ## Getting results back into the repo
 
 ```bash
-bun run qa pull --slug <slug> --run open        # or latest-closed, or run-N
+bun run qa pull --slug <slug> --run open:production
 ```
 
-Reads one run's shards straight from the Blob store (needs `BLOB_READ_WRITE_TOKEN` in the process
-environment or root `.env`) and writes `tmp/qa-session/<slug>/results.csv` plus `qa-state.json`
-(which names the run), the artifacts the `qa-session` skill closes out with. Pull the previous run
-into `tmp/qa-session/<slug>/previous` and hand it to `qa report --previous` for a run-versus-run
-delta; `bun run qa status` reads the open run and names it first. It reads the store rather than the app, so it needs no browser session and
-still works if the deployment is down. Results stay in gitignored `tmp/` —
-definitions live in git, results never do. It lists address-keyed shards from the store rather than
-copying the deployment allowlist into the repository.
+The pull reads one run's shards from the Blob store and writes `results.csv` and `qa-state.json`
+under `tmp/qa-session/<slug>/`. It needs `BLOB_READ_WRITE_TOKEN` in the process environment or
+root `.env`. Select a run ID, `open:<environment>`, or `latest-closed:<environment>`. Plain
+`open` and `latest-closed` prefer beta and otherwise require a single matching environment.
+
+Pull an earlier closed run from the same environment into `tmp/qa-session/<slug>/previous` for
+`qa report --previous`. The public projection from `bun run qa status` uses the same selection
+as `--run open`. The tools read Blob directly and work even when the app deployment is down.
+Keep the pulled artifacts under gitignored `tmp/`.
 
 A pull that would land on an existing session **refuses**, because severity, redactions and rows
 added by hand live only in the pulled files and never in the store. Pull the refresh somewhere new

@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  escapeMdxTableCode,
   renderAgentManifest,
   renderMarketingClaimsMdx,
   renderOntologyMdx,
@@ -31,7 +32,7 @@ const SCHEMAS_JSON_PATH = "packages/contracts/config/schemas.json";
 const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
-const GENERATED_CLAIMS_PATH = "docs/docs/community/green-goods-claims.generated.mdx";
+const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 
 // Product surfaces a term may appear on. `community` is carried verbatim from the
@@ -67,13 +68,10 @@ export function evalNumericToken(token) {
   return null;
 }
 
-// Comments are stripped from the WHOLE source before any declaration regex
-// runs: a commented-out legacy declaration must never win the non-greedy
-// match, and a `;` inside a trailing comment must never terminate a union
-// capture early. Vocabulary declarations never contain string literals with
-// comment markers, so whole-source stripping is safe for these extractors.
+// Remove comments before declaration extraction without changing quoted bytes:
+// schema UIDs and registration names depend on the complete literal value.
 function stripCode(source) {
-  return stripLineComments(stripBlockComments(source), "//");
+  return maskNonCode(source, { preserveStrings: true });
 }
 
 function escapeRegExp(value) {
@@ -82,6 +80,67 @@ function escapeRegExp(value) {
 
 export function sourceContainsSymbol(source, symbol) {
   return new RegExp(`(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`).test(stripCode(source));
+}
+
+function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
+  const masked = source.split("");
+  for (let index = 0; index < source.length; index += 1) {
+    let end = index;
+    let literal = false;
+    if (source.startsWith(lineComment, index)) {
+      end = source.indexOf("\n", index);
+      if (end === -1) end = source.length;
+    } else if (source.startsWith("/*", index)) {
+      end = source.indexOf("*/", index + 2);
+      end = end === -1 ? source.length : end + 2;
+    } else if (source.startsWith('"""', index)) {
+      literal = true;
+      end = source.indexOf('"""', index + 3);
+      while (end !== -1 && source[end - 1] === "\\") end = source.indexOf('"""', end + 3);
+      end = end === -1 ? source.length : end + 3;
+    } else if ('"\'`'.includes(source[index])) {
+      literal = true;
+      end = skipQuoted(source, index) + 1;
+    }
+    if (end === index) continue;
+    if (!literal || !preserveStrings) {
+      for (let cursor = index; cursor < Math.min(end, source.length); cursor += 1) {
+        if (masked[cursor] !== "\n") masked[cursor] = " ";
+      }
+    }
+    index = end - 1;
+  }
+  return masked.join("");
+}
+
+export function checkEntityAnchorSymbols(ontology, sourceOf) {
+  const errors = [];
+  let checked = 0;
+  for (const entity of ontology.entities) {
+    const anchors = [
+      ...(entity.layers?.solidity ?? []).map((anchor) => ({ ...anchor, layer: "solidity" })),
+      ...(entity.layers?.shared ?? []).map((anchor) => ({ ...anchor, layer: "shared" })),
+      ...(entity.layers?.indexer ? [{
+        file: entity.layers.indexer.file, symbol: entity.layers.indexer.type, layer: "indexer",
+      }] : []),
+    ];
+    for (const anchor of anchors) {
+      const source = sourceOf(anchor.file);
+      if (source === null) continue; // sourceOf records missing-file infrastructure failures.
+      checked += 1;
+      const code = maskNonCode(source, { lineComment: anchor.layer === "indexer" ? "#" : "//" });
+      const declaration = anchor.layer === "indexer" ? "type" : anchor.kind === "value"
+        ? "(?:function|const|let)" : "(?:interface|type|class|enum|contract|struct|library)";
+      const body = anchor.layer === "indexer" ? "(?=\\s*(?:\\{|@|implements\\b))"
+        : anchor.kind === "value" ? "" : "(?=\\s*(?:[<{=]|extends\\b|implements\\b|is\\b))";
+      const matches = [...code.matchAll(new RegExp(`\\b${declaration}\\s+${escapeRegExp(anchor.symbol)}(?![\\w$])${body}`, "g"))];
+      if (!matches.some((match) => anchor.layer !== "shared" ||
+          !/\bimport\s*$/.test(stripCode(source).slice(0, match.index)))) {
+        errors.push(`[anchor-symbol] entity "${entity.id}" no longer declares ${anchor.symbol} in ${anchor.file}`);
+      }
+    }
+  }
+  return { errors, checked };
 }
 
 export function parseSolidityEnum(source, symbol) {
@@ -161,9 +220,44 @@ export function parseTsInterfaceKeys(source, symbol) {
   return keys;
 }
 
+function skipQuoted(source, start) {
+  const quote = source[start];
+  for (let index = start + 1; index < source.length; index += 1) {
+    if (source[index] === "\\") index += 1;
+    else if (source[index] === quote) return index;
+  }
+  return source.length;
+}
+
+function closingDelimiter(source, start, opening, closing) {
+  let depth = 0;
+  for (let index = start; index < source.length; index += 1) {
+    if ('"\'`'.includes(source[index])) index = skipQuoted(source, index);
+    else if (source[index] === opening) depth += 1;
+    else if (source[index] === closing && --depth === 0) return index;
+  }
+  return -1;
+}
+
 function extractObjectBody(source, symbol) {
-  const match = new RegExp(`const ${symbol}[^={]*=\\s*\\{([\\s\\S]*?)\\}`).exec(stripCode(source));
-  return match ? match[1] : null;
+  const code = stripCode(source);
+  const declaration = new RegExp(`\\bconst\\s+${escapeRegExp(symbol)}(?![\\w$])`).exec(maskNonCode(code));
+  if (!declaration) return null;
+  let depth = 0;
+  for (let index = declaration.index + declaration[0].length; index < code.length; index += 1) {
+    const character = code[index];
+    if ('"\'`'.includes(character)) index = skipQuoted(code, index);
+    else if ("{[(".includes(character)) depth += 1;
+    else if ("}])".includes(character)) depth -= 1;
+    else if (character === ";" && depth === 0) return null;
+    else if (character === "=" && code[index + 1] !== ">" && depth === 0) {
+      const start = index + 1 + /^\s*/.exec(code.slice(index + 1))[0].length;
+      if (code[start] !== "{") return null;
+      const end = closingDelimiter(code, start, "{", "}");
+      return end === -1 ? null : code.slice(start + 1, end);
+    }
+  }
+  return null;
 }
 
 export function parseTsObjectKeys(source, symbol) {
@@ -194,8 +288,74 @@ export function parseTsReadonlyArray(source, symbol) {
 }
 
 export function extractQuotedConstant(source, symbol) {
-  const match = new RegExp(`${symbol}\\s*=\\s*"([^"]*)"`).exec(stripCode(source));
-  return match ? match[1] : null;
+  const code = stripCode(source);
+  const declarations = [...maskNonCode(code).matchAll(new RegExp(`\\bstring\\b[^;{}]*\\bconstant\\s+${escapeRegExp(symbol)}\\s*=`, "g"))];
+  if (declarations.length !== 1) return null;
+  const declaration = declarations[0];
+  const value = /^\s*"((?:\\.|[^"\\])*)"\s*;/.exec(code.slice(declaration.index + declaration[0].length));
+  return value ? value[1] : null;
+}
+
+export function checkStandaloneSchemaRegistration(schema, source) {
+  const fatal = [];
+  const diffs = [];
+  const code = stripCode(source);
+  const compact = (value) => value.replace(/\s+/g, "");
+  const fields = extractQuotedConstant(code, schema.source_symbol);
+  if (fields === null) fatal.push(`could not extract quoted constant ${schema.source_symbol}`);
+  else {
+    // The registry hashes the schema bytes, including separator whitespace.
+    const expected = schema.fields.map((field) => `${field.type} ${field.name}`).join(", ");
+    if (fields !== expected) diffs.push(`registration string expected "${expected}" found "${fields}"`);
+  }
+  const registration = schema.registration;
+  if (!registration) return { fatal: [...fatal, "missing registration metadata"], diffs };
+  const name = extractQuotedConstant(code, registration.name_symbol);
+  if (name === null) fatal.push(`could not extract quoted constant ${registration.name_symbol}`);
+  else if (name !== schema.name) diffs.push(`name expected "${schema.name}" found "${name}"`);
+  const revocableConstants = [...maskNonCode(code).matchAll(new RegExp(`\\bbool\\b[^;{}]*\\bconstant\\s+${escapeRegExp(registration.revocable_symbol)}\\s*=\\s*(true|false)\\s*;`, "g"))];
+  const revocable = revocableConstants[0];
+  if (revocableConstants.length !== 1) fatal.push(`expected one boolean constant ${registration.revocable_symbol}; found ${revocableConstants.length}`);
+  else if ((revocable[1] === "true") !== schema.revocable) {
+    diffs.push(`revocable expected ${schema.revocable} found ${revocable[1]}`);
+  }
+
+  // Standalone schema sources register exactly one declared schema. Additional
+  // registrations require an explicit extension, rather than selecting a lucky match.
+  const calls = [...maskNonCode(code).matchAll(/\.register\s*\(/g)];
+  if (calls.length !== 1) fatal.push(`expected one register call; found ${calls.length}`);
+  else {
+    const start = code.indexOf("(", calls[0].index);
+    const end = closingDelimiter(code, start, "(", ")");
+    if (end === -1) fatal.push("could not parse register call arguments");
+    else {
+      const args = [];
+      let argumentStart = start + 1;
+      let depth = 0;
+      for (let index = argumentStart; index < end; index += 1) {
+        const character = code[index];
+        if ('"\'`'.includes(character)) index = skipQuoted(code, index);
+        else if ("{[(".includes(character)) depth += 1;
+        else if ("}])".includes(character)) depth -= 1;
+        else if (character === "," && depth === 0) {
+          args.push(compact(code.slice(argumentStart, index)));
+          argumentStart = index + 1;
+        }
+      }
+      args.push(compact(code.slice(argumentStart, end)));
+      if (args.length !== 3) fatal.push(`register call requires three arguments; found ${args.length}`);
+      else {
+        for (const [index, label, expected] of [
+          [0, "schema", schema.source_symbol],
+          [1, "resolver", compact(registration.resolver_argument)],
+          [2, "revocable", registration.revocable_symbol],
+        ]) {
+          if (args[index] !== expected) diffs.push(`registration ${label} argument expected "${expected}" found "${args[index]}"`);
+        }
+      }
+    }
+  }
+  return { fatal, diffs };
 }
 
 export function parseTsPropertyUnion(source, container, property) {
@@ -213,6 +373,10 @@ export function parseTsPropertyUnion(source, container, property) {
 
 export function normalizeDocText(text) {
   return text
+    .replace(/<TermAnchor id="[^"]+" \/>/g, "")
+    .replace(/<a\s+id=["\'][^"\']+["\']><\/a>/g, "")
+    .replaceAll("&#96;", "")
+    .replaceAll("&amp;", "&")
     .replaceAll("**", "")
     .replaceAll("*", "")
     .replaceAll("`", "")
@@ -234,15 +398,16 @@ export function parseGlossaryTable(source, sectionHeading) {
   const sectionEnd = nextHeading ? nextHeading.index + 1 : -1;
   const section = sectionEnd === -1 ? rest : rest.slice(0, sectionEnd);
   const rows = [];
-  for (const line of section.split("\n")) {
-    // Every data row counts — an unbolded row must surface as drift, not vanish.
-    if (!line.startsWith("|")) continue;
+  const lines = section.split("\n").filter(line => line.startsWith("|"));
+  const header = lines.length ? splitTableRow(lines[0]).map(normalizeDocText) : [];
+  const surfacesIndex = header.findIndex(label => label === "Surfaces" || label === "Allowed surfaces");
+  const definitionIndex = header.findIndex(label => label === "Definition" || label === "Why it is not an entity");
+  for (const line of lines.slice(1)) {
     const cells = splitTableRow(line);
-    // cells[0] is the empty string before the leading pipe.
-    if (cells.length < 5) continue;
+    if (cells.length < 4) continue;
     const name = normalizeDocText(cells[1]);
-    if (!name || name === "Term" || /^-+$/.test(name)) continue;
-    rows.push({ name, surfaces: normalizeDocText(cells.at(-3)), definition: cells.at(-2) });
+    if (!name || /^[-: ]+$/.test(name)) continue;
+    rows.push({ name, surfaces: normalizeDocText(cells[surfacesIndex] ?? ""), definition: cells[definitionIndex] ?? "" });
   }
   return rows;
 }
@@ -260,11 +425,12 @@ export function slugifyHeading(text) {
 }
 
 /**
- * The hand-written Term Reference section: every `### Term` heading with its
- * effective anchor (an explicit `{#id}` wins over the slugified heading).
+ * Every `### Term` heading in one level-two glossary section, with its effective
+ * anchor (an explicit `{#id}` wins over the slugified heading). Null when the
+ * section is absent.
  */
-export function parseTermReferenceHeadings(source) {
-  const headingMatch = /^## Term Reference[^\n]*$/m.exec(source);
+function parseSectionTermHeadings(source, sectionPattern) {
+  const headingMatch = sectionPattern.exec(source);
   if (!headingMatch) return null;
   const rest = source.slice(headingMatch.index);
   const nextHeading = /\n## (?!#)/.exec(rest.slice(1));
@@ -281,11 +447,27 @@ export function parseTermReferenceHeadings(source) {
   return out;
 }
 
-/** Every heading anchor the glossary exposes, at any level — the docs' public API. */
+/** The Term Reference section's headings: the formal definitions of the remaining vocabulary. */
+export function parseTermReferenceHeadings(source) {
+  return parseSectionTermHeadings(source, /^## Term Reference[^\n]*$/m);
+}
+
+/**
+ * Every community term heading, including the legacy formal section when present.
+ * Either section can stand alone during the migration; a page with neither fails.
+ */
+export function parseGlossaryTermHeadings(source) {
+  const reference = parseTermReferenceHeadings(source);
+  const everyday = parseSectionTermHeadings(source, /^## Everyday terms[^\n]*$/m);
+  if (reference === null && everyday === null) return null;
+  return [...(everyday ?? []), ...(reference ?? [])];
+}
+
+/** Public heading and explicit targets. Docusaurus strips IDs from H1 headings. */
 export function parseGlossaryAnchors(source) {
   const anchors = new Set();
   for (const line of source.split("\n")) {
-    const match = /^#{1,6} (.+?)\s*$/.exec(line);
+    const match = /^#{2,6} (.+?)\s*$/.exec(line);
     if (!match) continue;
     const explicit = /\{#([A-Za-z0-9_-]+)\}\s*$/.exec(match[1]);
     anchors.add(
@@ -295,6 +477,7 @@ export function parseGlossaryAnchors(source) {
   for (const match of source.matchAll(/<a\s+id=["']([A-Za-z0-9_-]+)["']\s*><\/a>/g)) {
     anchors.add(match[1]);
   }
+  for (const match of source.matchAll(/<TermAnchor id="([A-Za-z0-9_-]+)"(?: to="[^"]+")? \/>/g)) anchors.add(match[1]);
   return anchors;
 }
 
@@ -456,9 +639,9 @@ export function collectAnchorFiles(ontology) {
     for (const file of integration.additional_sources ?? []) files.add(file);
   }
   for (const entity of ontology.entities) {
-    for (const file of entity.layers?.solidity ?? []) files.add(file);
+    for (const anchor of entity.layers?.solidity ?? []) if (typeof anchor?.file === "string") files.add(anchor.file);
     if (entity.layers?.indexer) files.add(entity.layers.indexer.file);
-    for (const file of entity.layers?.shared ?? []) files.add(file);
+    for (const anchor of entity.layers?.shared ?? []) if (typeof anchor?.file === "string") files.add(anchor.file);
     if (entity.layers?.docs) files.add(entity.layers.docs);
     if (entity.spec_source) files.add(entity.spec_source);
   }
@@ -654,6 +837,48 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
     }
   }
 
+  // Persona journeys: what each persona does, when, and on which surfaces. Every persona has
+  // exactly one, and an interaction that is built must say where it happens and point at its code.
+  // The code paths are pointers for readers, checked for existence whenever this gate runs. They
+  // are not capability evidence, so they stay out of the evidence list the Ontology workflow's
+  // path filter has to cover: that would rerun the workflow on most view changes.
+  const journeys = projections.persona_journeys ?? [];
+  unique("persona journeys", journeys.map((item) => item.ref));
+  const journeyRefs = new Set(journeys.map((item) => item.ref));
+  for (const ref of personaRefs) {
+    if (!journeyRefs.has(ref)) errors.push(`persona journeys: missing ${ref}`);
+  }
+  const surfaces = new Set(ONTOLOGY_SURFACES);
+  for (const journey of journeys) {
+    const label = `persona journey ${journey.ref}`;
+    if (!personaRefs.has(journey.ref)) errors.push(`${label}: unknown persona`);
+    if (!journey.context?.trim()) errors.push(`${label}: context is required`);
+    if (!journey.engagements?.length) errors.push(`${label}: at least one engagement is required`);
+    for (const [index, engagement] of (journey.engagements ?? []).entries()) {
+      const row = `${label} engagement ${index + 1}`;
+      for (const field of ["when", "what"]) {
+        if (!engagement[field]?.trim()) errors.push(`${row}: ${field} is required`);
+      }
+      for (const surface of engagement.where ?? []) {
+        if (!surfaces.has(surface)) errors.push(`${row}: unknown surface "${surface}"`);
+      }
+      for (const ref of engagement.term_refs ?? []) {
+        if (!entityRefs.has(ref)) errors.push(`${row}: unknown term ${ref}`);
+      }
+      const unbuilt = (engagement.term_refs ?? []).some((ref) =>
+        ["planned", "vision"].includes(capabilityByRef.get(ref)?.availability)
+      );
+      if (!unbuilt && !engagement.where?.length) errors.push(`${row}: where is required once the interaction is built`);
+      if (!unbuilt && !engagement.code?.length) errors.push(`${row}: code is required once the interaction is built`);
+      for (const file of engagement.code ?? []) {
+        if (!fileExists(file)) errors.push(`${row}: code path does not exist: ${file}`);
+      }
+      if (engagement.guide !== undefined && !/^\/[a-z0-9/-]+$/.test(engagement.guide)) {
+        errors.push(`${row}: guide must be a docs route such as /community/gardener-guide/joining-a-garden`);
+      }
+    }
+  }
+
   for (const file of collectProjectionFiles(projections)) {
     if (!fileExists(file)) errors.push(`projection evidence does not exist: ${file}`);
   }
@@ -671,6 +896,35 @@ export function checkQaCatalogRoles(ontology, catalog) {
     }
   }
   return errors;
+}
+
+function vocabularyRepresentation(vocabulary, id) {
+  return id === "canonical"
+    ? { ...vocabulary.canonical, id, file: SIDECAR_PATH }
+    : vocabulary.representations.find((representation) => representation.id === id);
+}
+
+function hasCanonicalRepresentation(vocabulary) {
+  const canonical = vocabulary.canonical;
+  if (vocabulary.representations.some((representation) => compareMembers(
+    canonical.members, representation.members,
+    { ordered: canonical.ordered && representation.ordered }
+  ).length === 0)) return true;
+
+  // A conceptual spelling may have no verbatim live representation. It must then
+  // declare a complete one-to-one bridge, including any target-only sentinels.
+  return (vocabulary.mappings ?? []).some((mapping) => {
+    if (mapping.from !== "canonical" || mapping.kind !== "explicit" ||
+        !mapping.total_from || !mapping.bijective || mapping.unmapped_from?.length) return false;
+    const target = vocabulary.representations.find((representation) => representation.id === mapping.to);
+    if (!target) return false;
+    const keys = Object.keys(mapping.pairs ?? {});
+    const values = Object.values(mapping.pairs ?? {});
+    return compareMembers(canonical.members, keys, { ordered: false }).length === 0 &&
+      new Set(values).size === values.length &&
+      values.every((value) => target.members.includes(value)) &&
+      target.members.every((member) => values.includes(member) || mapping.unmapped_to?.includes(member));
+  });
 }
 
 export function checkSidecarIntegrity(ontology, fileExists) {
@@ -745,6 +999,17 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     } else if (new Set(integration.deployment_fields).size !== integration.deployment_fields.length) {
       errors.push(`integration ${integration.id}: deployment_fields contains duplicates`);
     }
+    // A field recorded on another network's artifact: { field: { chainId: hostChainId } }.
+    for (const [field, hosts] of Object.entries(integration.remote_deployment_fields ?? {})) {
+      if (!integration.deployment_fields?.includes(field)) {
+        errors.push(`integration ${integration.id}: remote_deployment_fields names ${field}, which is not a deployment field`);
+      }
+      for (const [chain, host] of Object.entries(hosts ?? {})) {
+        if (!/^\d+$/.test(chain) || !Number.isInteger(host) || Number(chain) === host) {
+          errors.push(`integration ${integration.id}: remote_deployment_fields.${field} must map a chain id to a different chain id`);
+        }
+      }
+    }
     for (const key of ["indexer_contracts", "additional_sources"]) {
       if (!Array.isArray(integration[key])) {
         errors.push(`integration ${integration.id ?? "?"}: ${key} must be an array`);
@@ -759,8 +1024,48 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
 
+  // A matrix column is a vocabulary mapping; whether code stands behind it is a separate fact.
+  // Every column is either claimed by exactly one catalog integration or explained by a note,
+  // so the entity matrix can never again call an unbuilt protocol an active integration.
+  const matrixProtocols = ontology.integration_matrix?.protocols ?? [];
+  const claimedColumns = new Map();
+  for (const integration of ontology.integrations ?? []) {
+    if (!Object.hasOwn(integration, "matrix_column")) {
+      errors.push(`integration ${integration.id ?? "?"}: matrix_column is required (a declared integration_matrix protocol, or null when the integration has no column)`);
+      continue;
+    }
+    const column = integration.matrix_column;
+    if (column === null) continue;
+    if (typeof column !== "string" || !matrixProtocols.includes(column)) {
+      errors.push(`integration ${integration.id}: matrix_column "${column}" is not a declared integration_matrix protocol`);
+      continue;
+    }
+    if (claimedColumns.has(column)) {
+      errors.push(`integration ${integration.id}: matrix_column "${column}" is already claimed by ${claimedColumns.get(column)}`);
+      continue;
+    }
+    claimedColumns.set(column, integration.id);
+  }
+  const columnNotes = ontology.integration_matrix?.column_notes ?? {};
+  for (const [column, note] of Object.entries(columnNotes)) {
+    if (!matrixProtocols.includes(column)) errors.push(`matrix column note "${column}": not a declared protocol`);
+    else if (claimedColumns.has(column)) {
+      errors.push(`matrix column note "${column}": column is claimed by integration ${claimedColumns.get(column)}; notes describe unclaimed columns only`);
+    }
+    if (typeof note !== "string" || !note.trim()) errors.push(`matrix column note "${column}": text is required`);
+  }
+  for (const column of matrixProtocols) {
+    if (!claimedColumns.has(column) && !Object.hasOwn(columnNotes, column)) {
+      errors.push(`matrix column "${column}": no integration claims it and integration_matrix.column_notes has no entry; add one or the other`);
+    }
+  }
+
   for (const vocabulary of ontology.vocabularies) {
     if (vocabulary.canonical.members.length === 0) errors.push(`vocabulary ${vocabulary.id}: empty canonical member list`);
+    uniq(`vocabulary ${vocabulary.id} canonical members`, vocabulary.canonical.members);
+    if (vocabulary.source_status !== "specified" && !hasCanonicalRepresentation(vocabulary)) {
+      errors.push(`vocabulary ${vocabulary.id}: canonical members must match a live representation or a total bijective canonical mapping`);
+    }
     // Display labels are the wire-vs-human seam: a member whose deployed name is not
     // the name people read. Every key must be a real member, and the divergence must
     // carry its reason so the split never degrades back into folklore.
@@ -804,6 +1109,7 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
     const repIds = new Set();
     for (const rep of vocabulary.representations) {
+      if (rep.id === "canonical") errors.push(`vocabulary ${vocabulary.id}: representation id "canonical" is reserved`);
       if (repIds.has(rep.id)) errors.push(`vocabulary ${vocabulary.id}: duplicate representation id "${rep.id}"`);
       repIds.add(rep.id);
       if (rep.extract === "ts-property-union" && !rep.property) {
@@ -814,8 +1120,8 @@ export function checkSidecarIntegrity(ontology, fileExists) {
       }
     }
     for (const mapping of vocabulary.mappings ?? []) {
-      const from = vocabulary.representations.find((r) => r.id === mapping.from);
-      const to = vocabulary.representations.find((r) => r.id === mapping.to);
+      const from = vocabularyRepresentation(vocabulary, mapping.from);
+      const to = vocabularyRepresentation(vocabulary, mapping.to);
       if (!from) errors.push(`vocabulary ${vocabulary.id}/mapping ${mapping.id}: unknown "from" rep ${mapping.from}`);
       if (!to) errors.push(`vocabulary ${vocabulary.id}/mapping ${mapping.id}: unknown "to" rep ${mapping.to}`);
     }
@@ -906,6 +1212,18 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
 
   for (const entity of ontology.entities) {
+    const indexer = entity.layers?.indexer;
+    if (indexer && (!validSymbol(indexer.type) || typeof indexer.file !== "string" || !indexer.file)) {
+      errors.push(`entity ${entity.id}: indexer anchor requires a file and type identifier`);
+    }
+    for (const layer of ["solidity", "shared"]) {
+      for (const anchor of entity.layers?.[layer] ?? []) {
+        if (typeof anchor?.file !== "string" || !anchor.file || !validSymbol(anchor.symbol) ||
+            (anchor.kind !== undefined && !["type", "value"].includes(anchor.kind))) {
+          errors.push(`entity ${entity.id}: ${layer} anchor requires a file and symbol identifier`);
+        }
+      }
+    }
     for (const relationship of entity.relationships ?? []) {
       if (!entityIds.has(relationship.to)) {
         errors.push(`entity ${entity.id}: relationship targets unknown entity "${relationship.to}"`);
@@ -914,8 +1232,18 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
 
   for (const [key, schema] of Object.entries(ontology.schemas)) {
-    if (schema.check === "existence-only" && !schema.source_symbol) {
+    if (schema.check === "existence-only" && !validSymbol(schema.source_symbol)) {
       errors.push(`schema ${key}: existence-only check requires source_symbol`);
+    }
+    if (schema.check === "existence-only") {
+      const registration = schema.registration;
+      if (!registration || !validSymbol(registration.name_symbol) ||
+          !validSymbol(registration.revocable_symbol) || typeof registration.resolver_argument !== "string" ||
+          !registration.resolver_argument.trim()) {
+        errors.push(`schema ${key}: existence-only check requires registration name, revocable and resolver metadata`);
+      } else if (schema.resolver === null && registration.resolver_argument.replace(/\s/g, "") !== "address(0)") {
+        errors.push(`schema ${key}: a null resolver requires registration resolver_argument address(0)`);
+      }
     }
   }
 
@@ -948,6 +1276,200 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
 
   return errors;
+}
+
+export function checkDomainDocumentation(ontology, projections, glossary, reference) {
+  const fatal = [];
+  const findings = [];
+  const counts = {};
+  const projectionAliases = (projections.human_concepts ?? []).flatMap(concept => (concept.aliases ?? []).map(alias => ({alias, ref: concept.ref})));
+  if (glossary === null || parseGlossaryTermHeadings(glossary) === null) fatal.push(`could not parse Everyday terms in ${GLOSSARY_PATH}`);
+  // G5: formal ontology tables and canonical definition lock.
+  if (reference === null) fatal.push(`missing formal reference ${GENERATED_REFERENCE_PATH}`);
+  if (reference !== null) {
+    const liveEntities = ontology.entities;
+    const canonicalCount = liveEntities.filter(entity => entity.semantic_status === "canonical").length;
+    const proseCounts = parseCanonicalEntityCounts(reference);
+    if (proseCounts.length === 0) {
+      fatal.push(`could not parse a canonical entity count in ${GENERATED_REFERENCE_PATH}`);
+    } else {
+      const staleCounts = proseCounts.filter((count) => count !== canonicalCount);
+      if (staleCounts.length > 0) {
+        findings.push({
+          guard: "docs-glossary",
+          subject: "docs:entity-count",
+          file: GENERATED_REFERENCE_PATH,
+          detail: `expected ${canonicalCount}; found [${proseCounts.join(", ")}]`,
+          message: "formal reference canonical entity count deviates from the sidecar",
+        });
+      }
+    }
+    const entityRows = parseGlossaryTable(reference, "Entities");
+    if (!entityRows || entityRows.length === 0) fatal.push(`could not parse the Domain Entities table in ${GENERATED_REFERENCE_PATH}`);
+    else {
+      const nameDiffs = compareMembers(
+        liveEntities.map((e) => e.display),
+        entityRows.map((r) => r.name),
+        { ordered: true }
+      );
+      if (nameDiffs.length > 0) {
+        findings.push({
+          guard: "docs-glossary",
+          subject: "docs:entities",
+          file: GENERATED_REFERENCE_PATH,
+          detail: nameDiffs.join("; "),
+          message: "formal reference Entities table deviates from the sidecar entity set",
+        });
+      } else {
+        for (let i = 0; i < liveEntities.length; i += 1) {
+          const wantSurfaces = liveEntities[i].surfaces.join(" · ");
+          if (wantSurfaces !== entityRows[i].surfaces) {
+            findings.push({
+              guard: "docs-glossary",
+              subject: `docs:surfaces:${liveEntities[i].id}`,
+              file: GENERATED_REFERENCE_PATH,
+              detail: `surfaces expected "${wantSurfaces}" found "${entityRows[i].surfaces}"`,
+              message: `formal reference allowed surfaces for ${liveEntities[i].display} deviate from the sidecar`,
+            });
+          }
+          const want = normalizeDocText(escapeMdxTableCode(liveEntities[i].definition).replaceAll("\\|", "|"));
+          const got = normalizeDocText(entityRows[i].definition);
+          if (want !== got) {
+            findings.push({
+              guard: "docs-glossary",
+              subject: `docs:definition:${liveEntities[i].id}`,
+              file: GENERATED_REFERENCE_PATH,
+              detail: `definition mismatch — sidecar "${want}" vs glossary "${got}"`,
+              message: `formal reference definition for ${liveEntities[i].display} deviates from the sidecar canon`,
+            });
+          }
+        }
+      }
+    }
+    const personaRows = parseGlossaryTable(reference, "Personas");
+    if (!personaRows || personaRows.length === 0) fatal.push(`could not parse the Personas table in ${GENERATED_REFERENCE_PATH}`);
+    else {
+      const personaDiffs = compareMembers(
+        ontology.personas.map((p) => p.display),
+        personaRows.map((r) => r.name),
+        { ordered: true }
+      );
+      if (personaDiffs.length > 0) {
+        findings.push({
+          guard: "docs-glossary",
+          subject: "docs:personas",
+          file: GENERATED_REFERENCE_PATH,
+          detail: personaDiffs.join("; "),
+          message: "formal reference Personas table deviates from the sidecar persona set",
+        });
+      } else {
+        for (let i = 0; i < ontology.personas.length; i += 1) {
+          const wantSurfaces = ontology.personas[i].surfaces.join(" · ");
+          if (wantSurfaces !== personaRows[i].surfaces) {
+            findings.push({
+              guard: "docs-glossary",
+              subject: `docs:surfaces:persona:${ontology.personas[i].id}`,
+              file: GENERATED_REFERENCE_PATH,
+              detail: `surfaces expected "${wantSurfaces}" found "${personaRows[i].surfaces}"`,
+              message: `formal reference allowed surfaces for ${ontology.personas[i].display} deviate from the sidecar`,
+            });
+          }
+          const want = normalizeDocText(escapeMdxTableCode(ontology.personas[i].definition).replaceAll("\\|", "|"));
+          const got = normalizeDocText(personaRows[i].definition);
+          if (want !== got) {
+            findings.push({
+              guard: "docs-glossary",
+              subject: `docs:definition:persona:${ontology.personas[i].id}`,
+              file: GENERATED_REFERENCE_PATH,
+              detail: `definition mismatch — sidecar "${want}" vs glossary "${got}"`,
+              message: `formal reference definition for ${ontology.personas[i].display} deviates from the sidecar canon`,
+            });
+          }
+        }
+      }
+    }
+    const capitalsNote = parseCapitalsNote(reference);
+    const capitalVocabulary = ontology.vocabularies.find((v) => v.id === "capital");
+    if (!capitalsNote) fatal.push(`could not parse the Capital machine-ordering note in ${GENERATED_REFERENCE_PATH}`);
+    else if (capitalVocabulary) {
+      const expected = capitalVocabulary.canonical.members.map((m, i) => `${titleCase(m)}:${i}`);
+      const actual = capitalsNote.map((c) => `${c.name}:${c.value}`);
+      const capitalDiffs = compareMembers(expected, actual, { ordered: true });
+      if (capitalDiffs.length > 0) {
+        findings.push({
+          guard: "docs-glossary",
+          subject: "docs:capital-order",
+          file: GENERATED_REFERENCE_PATH,
+          detail: capitalDiffs.join("; "),
+          message: "formal reference Capital machine-ordering note deviates from the canonical order",
+        });
+      }
+    }
+  }
+  counts["docs-glossary"] = 1;
+
+  // G6: community headings and formal ontology rows must resolve to a term, alias, or a
+  // supporting term — otherwise orphan nouns (the "Report" problem) accumulate in
+  // prose that nothing checks.
+  let termReferenceChecked = 0;
+  if (glossary !== null) {
+    const headings = (parseGlossaryTermHeadings(glossary) ?? []).map(heading => ({...heading, file: GLOSSARY_PATH}));
+    for (const section of ["Entities", "Personas", "Supporting terms"]) {
+      const rows = reference === null ? null : parseGlossaryTable(reference, section);
+      if (!rows?.length) fatal.push(`could not parse ${section} in ${GENERATED_REFERENCE_PATH}`);
+      for (const row of rows ?? []) headings.push({display: row.name, anchor: slugifyHeading(row.name), file: GENERATED_REFERENCE_PATH});
+    }
+    if (!headings || headings.length === 0) {
+      fatal.push(`could not parse the Term Reference section in ${GLOSSARY_PATH}`);
+    } else {
+      const resolvable = new Map();
+      const remember = (label, owner) => {
+        if (label?.trim()) resolvable.set(label.trim().toLowerCase(), owner);
+      };
+      for (const entity of ontology.entities) remember(entity.display, `entity:${entity.id}`);
+      for (const persona of ontology.personas) remember(persona.display, `persona:${persona.id}`);
+      for (const concept of projectionAliases) remember(concept.alias, concept.ref);
+      const supportingSeen = new Set();
+      for (const term of ontology.supporting_terms) remember(term.display, `supporting:${term.id}`);
+
+      for (const heading of headings) {
+        termReferenceChecked += 1;
+        const owner = resolvable.get(heading.display.toLowerCase());
+        if (!owner) {
+          findings.push({
+            guard: "docs-term-reference",
+            subject: `docs:term:${heading.anchor}`,
+            file: heading.file,
+            detail: `"${heading.display}" resolves to no entity, persona, declared alias, or supporting term`,
+            message: "documentation defines an undeclared term",
+          });
+        } else if (owner.startsWith("supporting:")) {
+          supportingSeen.add(owner.slice("supporting:".length));
+        }
+      }
+      for (const term of ontology.supporting_terms) {
+        if (!supportingSeen.has(term.id)) {
+          findings.push({
+            guard: "docs-term-reference",
+            subject: `sidecar:supporting-term:${term.id}`,
+            file: SIDECAR_PATH,
+            detail: `no formal reference entry for ${term.display}`,
+            message: "supporting term is declared but no longer defined in the formal reference",
+          });
+        }
+      }
+    }
+  }
+  counts["docs-term-reference"] = termReferenceChecked;
+
+  const formalAnchors = reference === null ? new Set() : parseGlossaryAnchors(reference);
+  for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms]) {
+    if (!formalAnchors.has(term.id)) findings.push({guard: "docs-formal-anchor", subject: `docs:anchor:${term.id}`, file: GENERATED_REFERENCE_PATH, detail: "declared term has no formal destination", message: "formal term anchor is missing"});
+  }
+  for (const match of (glossary ?? "").matchAll(/(?:\]\(|to=")\/reference\/ontology#([a-z0-9-]+)/g)) {
+    if (!formalAnchors.has(match[1])) findings.push({guard: "docs-glossary-link", subject: `docs:link:${match[1]}`, file: GLOSSARY_PATH, detail: "formal destination anchor is missing", message: "glossary points at a missing formal definition"});
+  }
+  return {fatal, findings, counts};
 }
 
 function runGuards(ontology, projections) {
@@ -1062,27 +1584,12 @@ function runGuards(ontology, projections) {
           schemaChecked += 1;
           const declSource = sourceOf(schema.source);
           if (declSource !== null) {
-            // Exact equality against the full quoted registration constant —
-            // an infix test would let fields ADDED around the declared list
-            // (which change the schema UID) pass silently.
-            const quoted = extractQuotedConstant(declSource, schema.source_symbol);
-            if (quoted === null) {
-              fatal.push(
-                `schema ${key}: could not extract quoted constant ${schema.source_symbol} from ${schema.source}`
-              );
-            } else {
-              const expectedSchemaString = schema.fields.map((f) => `${f.type} ${f.name}`).join(",");
-              const squash = (text) => text.replace(/\s+/g, "");
-              if (squash(quoted) !== squash(expectedSchemaString)) {
-                findings.push({
-                  guard: "eas-schemas",
-                  subject: `schema:${key}`,
-                  file: schema.source,
-                  detail: `registration string expected "${expectedSchemaString}" found "${quoted}"`,
-                  message: `schema ${key} deviates from its registration source`,
-                });
-              }
-            }
+            const checked = checkStandaloneSchemaRegistration(schema, declSource);
+            fatal.push(...checked.fatal.map((error) => `schema ${key}: ${error} in ${schema.source}`));
+            if (checked.diffs.length) findings.push({
+              guard: "eas-schemas", subject: `schema:${key}`, file: schema.source,
+              detail: checked.diffs.join("; "), message: `schema ${key} deviates from its registration source`,
+            });
           }
           continue;
         }
@@ -1139,178 +1646,13 @@ function runGuards(ontology, projections) {
   counts["eas-schemas"] = schemaChecked;
   counts["eas-schemas-skipped"] = schemaSkipped;
 
-  // G5: glossary tables + definition lock.
   const glossary = sourceOf(GLOSSARY_PATH);
-  if (glossary !== null) {
-    const liveEntities = ontology.entities.filter((e) => e.semantic_status === "canonical");
-    const proseCounts = parseCanonicalEntityCounts(glossary);
-    if (proseCounts.length === 0) {
-      fatal.push(`could not parse a canonical entity count in ${GLOSSARY_PATH}`);
-    } else {
-      const staleCounts = proseCounts.filter((count) => count !== liveEntities.length);
-      if (staleCounts.length > 0) {
-        findings.push({
-          guard: "docs-glossary",
-          subject: "docs:entity-count",
-          file: GLOSSARY_PATH,
-          detail: `expected ${liveEntities.length}; found [${proseCounts.join(", ")}]`,
-          message: "glossary canonical entity count deviates from the sidecar",
-        });
-      }
-    }
-    const entityRows = parseGlossaryTable(glossary, "Domain Entities");
-    if (!entityRows || entityRows.length === 0) fatal.push(`could not parse the Domain Entities table in ${GLOSSARY_PATH}`);
-    else {
-      const nameDiffs = compareMembers(
-        liveEntities.map((e) => e.display),
-        entityRows.map((r) => r.name),
-        { ordered: true }
-      );
-      if (nameDiffs.length > 0) {
-        findings.push({
-          guard: "docs-glossary",
-          subject: "docs:entities",
-          file: GLOSSARY_PATH,
-          detail: nameDiffs.join("; "),
-          message: "glossary Domain Entities table deviates from the sidecar entity set",
-        });
-      } else {
-        for (let i = 0; i < liveEntities.length; i += 1) {
-          const wantSurfaces = liveEntities[i].surfaces.join(" · ");
-          if (wantSurfaces !== entityRows[i].surfaces) {
-            findings.push({
-              guard: "docs-glossary",
-              subject: `docs:surfaces:${liveEntities[i].id}`,
-              file: GLOSSARY_PATH,
-              detail: `surfaces expected "${wantSurfaces}" found "${entityRows[i].surfaces}"`,
-              message: `glossary allowed surfaces for ${liveEntities[i].display} deviate from the sidecar`,
-            });
-          }
-          const want = normalizeDocText(liveEntities[i].definition);
-          const got = normalizeDocText(entityRows[i].definition);
-          if (want !== got) {
-            findings.push({
-              guard: "docs-glossary",
-              subject: `docs:definition:${liveEntities[i].id}`,
-              file: GLOSSARY_PATH,
-              detail: `definition mismatch — sidecar "${want}" vs glossary "${got}"`,
-              message: `glossary definition for ${liveEntities[i].display} deviates from the sidecar canon`,
-            });
-          }
-        }
-      }
-    }
-    const personaRows = parseGlossaryTable(glossary, "Personas");
-    if (!personaRows || personaRows.length === 0) fatal.push(`could not parse the Personas table in ${GLOSSARY_PATH}`);
-    else {
-      const personaDiffs = compareMembers(
-        ontology.personas.map((p) => p.display),
-        personaRows.map((r) => r.name),
-        { ordered: true }
-      );
-      if (personaDiffs.length > 0) {
-        findings.push({
-          guard: "docs-glossary",
-          subject: "docs:personas",
-          file: GLOSSARY_PATH,
-          detail: personaDiffs.join("; "),
-          message: "glossary Personas table deviates from the sidecar persona set",
-        });
-      } else {
-        for (let i = 0; i < ontology.personas.length; i += 1) {
-          const wantSurfaces = ontology.personas[i].surfaces.join(" · ");
-          if (wantSurfaces !== personaRows[i].surfaces) {
-            findings.push({
-              guard: "docs-glossary",
-              subject: `docs:surfaces:persona:${ontology.personas[i].id}`,
-              file: GLOSSARY_PATH,
-              detail: `surfaces expected "${wantSurfaces}" found "${personaRows[i].surfaces}"`,
-              message: `glossary allowed surfaces for ${ontology.personas[i].display} deviate from the sidecar`,
-            });
-          }
-          const want = normalizeDocText(ontology.personas[i].definition);
-          const got = normalizeDocText(personaRows[i].definition);
-          if (want !== got) {
-            findings.push({
-              guard: "docs-glossary",
-              subject: `docs:definition:persona:${ontology.personas[i].id}`,
-              file: GLOSSARY_PATH,
-              detail: `definition mismatch — sidecar "${want}" vs glossary "${got}"`,
-              message: `glossary definition for ${ontology.personas[i].display} deviates from the sidecar canon`,
-            });
-          }
-        }
-      }
-    }
-    const capitalsNote = parseCapitalsNote(glossary);
-    const capitalVocabulary = ontology.vocabularies.find((v) => v.id === "capital");
-    if (!capitalsNote) fatal.push(`could not parse the Capital machine-ordering note in ${GLOSSARY_PATH}`);
-    else if (capitalVocabulary) {
-      const expected = capitalVocabulary.canonical.members.map((m, i) => `${titleCase(m)}:${i}`);
-      const actual = capitalsNote.map((c) => `${c.name}:${c.value}`);
-      const capitalDiffs = compareMembers(expected, actual, { ordered: true });
-      if (capitalDiffs.length > 0) {
-        findings.push({
-          guard: "docs-glossary",
-          subject: "docs:capital-order",
-          file: GLOSSARY_PATH,
-          detail: capitalDiffs.join("; "),
-          message: "glossary Capital machine-ordering note deviates from the canonical order",
-        });
-      }
-    }
-  }
-  counts["docs-glossary"] = 1;
-
-  // G6: the glossary's hand-written Term Reference. Every heading must resolve to a
-  // canonical term, a declared alias, or a supporting term — otherwise orphan nouns
-  // (the "Report" problem) accumulate in prose that nothing checks.
-  let termReferenceChecked = 0;
+  const reference = sourceOf(GENERATED_REFERENCE_PATH);
+  const docs = checkDomainDocumentation(ontology, projections, glossary, reference);
+  fatal.push(...docs.fatal);
+  findings.push(...docs.findings);
+  Object.assign(counts, docs.counts);
   const glossaryAnchors = glossary === null ? new Set() : parseGlossaryAnchors(glossary);
-  if (glossary !== null) {
-    const headings = parseTermReferenceHeadings(glossary);
-    if (!headings || headings.length === 0) {
-      fatal.push(`could not parse the Term Reference section in ${GLOSSARY_PATH}`);
-    } else {
-      const resolvable = new Map();
-      const remember = (label, owner) => {
-        if (label?.trim()) resolvable.set(label.trim().toLowerCase(), owner);
-      };
-      for (const entity of ontology.entities) remember(entity.display, `entity:${entity.id}`);
-      for (const persona of ontology.personas) remember(persona.display, `persona:${persona.id}`);
-      for (const concept of projectionAliases) remember(concept.alias, concept.ref);
-      const supportingSeen = new Set();
-      for (const term of ontology.supporting_terms) remember(term.display, `supporting:${term.id}`);
-
-      for (const heading of headings) {
-        termReferenceChecked += 1;
-        const owner = resolvable.get(heading.display.toLowerCase());
-        if (!owner) {
-          findings.push({
-            guard: "docs-term-reference",
-            subject: `docs:term:${heading.anchor}`,
-            file: GLOSSARY_PATH,
-            detail: `"${heading.display}" resolves to no entity, persona, declared alias, or supporting term`,
-            message: "glossary Term Reference defines an undeclared term",
-          });
-        } else if (owner.startsWith("supporting:")) {
-          supportingSeen.add(owner.slice("supporting:".length));
-        }
-      }
-      for (const term of ontology.supporting_terms) {
-        if (!supportingSeen.has(term.id)) {
-          findings.push({
-            guard: "docs-term-reference",
-            subject: `sidecar:supporting-term:${term.id}`,
-            file: SIDECAR_PATH,
-            detail: `no "### ${term.display}" heading in the glossary Term Reference`,
-            message: "supporting term is declared but no longer defined in the glossary",
-          });
-        }
-      }
-    }
-  }
-  counts["docs-term-reference"] = termReferenceChecked;
 
   // G7: the client's editorial glossary. Its ids must resolve to canonical terms and
   // its docsPath anchors must exist, so a renamed heading cannot silently break the
@@ -1368,8 +1710,8 @@ function runGuards(ontology, projections) {
   for (const vocabulary of ontology.vocabularies) {
     for (const mapping of vocabulary.mappings ?? []) {
       mappingCount += 1;
-      const from = vocabulary.representations.find((r) => r.id === mapping.from);
-      const to = vocabulary.representations.find((r) => r.id === mapping.to);
+      const from = vocabularyRepresentation(vocabulary, mapping.from);
+      const to = vocabularyRepresentation(vocabulary, mapping.to);
       if (!from || !to) continue; // reported by integrity
       const diffs = [];
       if (mapping.kind === "explicit") {
@@ -1434,7 +1776,9 @@ function runGuards(ontology, projections) {
       }
     }
   }
-  counts["anchor-symbols"] = anchorSymbolCount;
+  const entityAnchors = checkEntityAnchorSymbols(ontology, sourceOf);
+  errors.push(...entityAnchors.errors);
+  counts["anchor-symbols"] = anchorSymbolCount + entityAnchors.checked;
 
   let arrivalWatched = 0;
   for (const { kind, id, anchor } of collectPlannedAnchors(ontology)) {

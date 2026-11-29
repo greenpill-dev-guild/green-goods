@@ -18,8 +18,7 @@
     "plan": "plan.todo.md",
     "eval": "eval.md",
     "claude_design_prompt": "handoffs/claude-design-exploration.md",
-    "claude_design_results": "handoffs/claude-design-results.md",
-    "design_artifact": "artifacts/plant-identification-flow.html"
+    "claude_design_results": "handoffs/claude-design-results.md"
   },
   "linear": {
     "parentIssue": null,

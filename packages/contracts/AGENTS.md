@@ -6,7 +6,7 @@ The contracts package contains Solidity smart contracts for the Green Goods prot
 
 - `bun run build`
 - `bun run test`
-- `bun run lint`
+- `bun run lint` (solhint's warnings are held to the shrink-only `scripts/data/solhint-baseline.json`; `node ../../scripts/contracts/check-solhint-baseline.mjs --baseline-shrink` records a lower count or a renamed file)
 - `bun run test:audit full`
 
 ## Validation
@@ -21,8 +21,9 @@ The contracts package contains Solidity smart contracts for the Green Goods prot
 - Use package scripts for deploys, upgrades, migrations, and verification. Do not hand operators raw
   `forge` commands or ad hoc shell sequences.
 - The contracts CLI preserves operation-specific Arbitrum defaults, including `FOUNDRY_KEYSTORE_ACCOUNT=green-goods-deployer`.
-- Applicable contract operations clear `PINATA_JWT_OP_REF`; media upload credentials must not block contract
-  upgrades.
+- Release-boundary operations (the reporting-policy deployment; the commitment-schemas, pooling and
+  assessment-resolver steps in plan and broadcast mode; the release operator session) blank
+  `PINATA_JWT` and `PINATA_GATEWAY`. They must not depend on media upload credentials.
 - Arbitrum upgrade/broadcast scripts that need the proxy owner use sender
   `0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6`.
 - Signal-pool/yield lane commands, in order:
@@ -64,7 +65,7 @@ src/
 
 ### DRY (Don't Repeat Yourself)
 
-- Shared libraries in `src/lib/` (EAS.sol, StringUtils.sol, TBA.sol)
+- Shared libraries in `src/lib/` (for example StringUtils.sol and TBA.sol)
 - Common patterns extracted to base contracts
 - Reuse OpenZeppelin implementations
 
@@ -235,18 +236,9 @@ function invariant_totalSupplyMatchesBalance() public {
 }
 ```
 
-### Static Analysis (CI/CD)
+### Static Analysis
 
-**Integrate Slither in CI pipeline:**
-
-```yaml
-# .github/workflows/security.yml
-- name: Run Slither
-  uses: crytic/slither-action@v0.3.0
-  with:
-    target: 'packages/contracts/'
-    fail-on: medium
-```
+No CI job runs Slither (there is no `security.yml`); run it by hand when a change warrants it.
 
 ### Open/Closed (SOLID)
 
@@ -506,13 +498,12 @@ test/
 │   ├── ActionRegistry.t.sol
 │   ├── GardenToken.t.sol
 │   ├── WorkResolver.t.sol
+│   ├── GAPJsonBuilder.t.sol   # Production GAP JSON schema and escaping
 │   └── ...
 ├── integration/             # Multi-contract flows
 │   ├── GardenAccessControl.t.sol
 │   ├── GreenWillWorkflow.t.sol
 │   └── HatsModule.t.sol
-├── schema/                  # Schema validation
-│   └── KarmaGAPSchemaValidation.t.sol
 ├── helpers/                 # Test utilities
 ├── E2EWorkflow.t.sol        # End-to-end workflow
 ├── FuzzTests.t.sol          # Fuzz testing

@@ -12,6 +12,7 @@ import {
   RiShareLine,
 } from "@remixicon/react";
 import { type CSSProperties, useState } from "react";
+import { CountBadge } from "../../src/components/Badge/Badge";
 import { Button, type ButtonEmphasis, type ButtonTone } from "../../src/components/Button";
 import { Chip } from "../../src/components/Chip";
 import {
@@ -93,7 +94,7 @@ export function ButtonStates({ rules }: { rules: ClientRules }) {
       <Specimen
         title="pressed corner (simulated)"
         expect={{ radius: rules.cornerPressed, weight: rules.weight }}
-        note="The resting corner token is swapped for the pressed one: one step tighter (DL-001, DL-026). No morph under reduced motion."
+        note={rules.pressedNote}
       >
         <div data-pressed-demo style={PRESSED} className="flex flex-wrap items-center gap-3">
           <Button>Create Garden</Button>
@@ -157,11 +158,7 @@ export function IconButtons({ rules }: { rules: ClientRules }) {
           size="compact"
           emphasis="secondary"
           icon={<RiNotification3Line />}
-          badge={
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-action px-1 text-[10px] font-semibold text-primary-action-foreground">
-              3
-            </span>
-          }
+          badge={<CountBadge count={3} ring />}
         />
       </Specimen>
       <Specimen title="loading / disabled · md" target=".gg-icon-button" all expect={rules.iconButton("md")}>
@@ -318,11 +315,13 @@ export function ClientTokens({ rules, scopeSelector }: { rules: ClientRules; sco
       tokens={[
         { name: "--gg-button-radius", expected: `${rules.cornerRest}px`, note: "every emphasis" },
         { name: "--gg-button-radius-pressed", expected: `${rules.cornerPressed}px`, note: "while pressed" },
+        { name: "--gg-button-radius-compact", expected: `${rules.cornerCompactRest}px`, note: "the 32px compact size" },
+        { name: "--gg-button-radius-compact-pressed", expected: `${rules.cornerCompactPressed}px`, note: "compact, while pressed" },
         { name: "--gg-button-weight", expected: String(rules.weight), note: "label weight" },
         { name: "--radius-squircle", expected: "12px", note: "the app's pressed corner, DesignMD rounded.squircle" },
         { name: "--radius-lg", expected: "16px", note: "fields, DesignMD rounded.lg" },
         { name: "--radius-md", expected: "8px", note: "tags and text badges, DesignMD rounded.md" },
-        { name: "--radius-full", expected: "9999px", note: "chips" },
+        { name: "--radius-full", expected: "9999px", note: "chips, website buttons" },
         { name: "--text-label-md", expected: "16px", note: "lg and md button labels" },
         { name: "--text-label-sm", expected: "14px", note: "sm and compact labels, chips" },
         { name: "--text-label-sm--font-weight", expected: "400", note: "the app's label weight" },

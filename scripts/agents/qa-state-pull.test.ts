@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const blob = { get: vi.fn(), list: vi.fn() };
 
-import { RUN_INDEX_PATH, legacyRunRecord } from "../../packages/qa/runs";
+import { RUN_INDEX_PATH, type RunIndex, legacyRunRecord } from "../../packages/qa/runs";
 import {
   assertPrivateOutputPath,
   existingArtifacts,
@@ -26,6 +26,7 @@ import {
   readShard,
   readShards,
   runPull,
+  selectRun,
   SESSION_ARTIFACTS,
   verifyPrivateArtifactSet,
   writePrivateArtifactSetAtomically,
@@ -35,8 +36,8 @@ import { parseArgs as parseReportArgs, runReport } from "./qa-report";
 import type { Catalog, CatalogCase } from "./qa-workbook-build";
 
 /** Shards live at their owner address. */
-const PATH = "qa/entries/0x2aa64e6d80390f5c017f0313cb908051be2fd35e.json";
-const OTHER_PATH = "qa/entries/0x22682c3d3848294ff9bcbf3f0ddf48a605446b56.json";
+const PATH = "qa/entries/0x0000000000000000000000000000000000000001.json";
+const OTHER_PATH = "qa/entries/0x0000000000000000000000000000000000000002.json";
 
 const repoRoot = path.join(import.meta.dirname, "..", "..");
 
@@ -188,7 +189,7 @@ describe("qa:pull artifact-set commit", () => {
     const outDir = mkdtempSync(path.join(repoRoot, "tmp", "qa-pull-snapshot-lock-"));
     const testCase: CatalogCase = {
       id: "PUB-001",
-      tab: "Public Website",
+      tab: "Green Goods Website",
       platform: "Desktop Browser",
       priority: "P0",
       kind: "journey",
@@ -204,7 +205,7 @@ describe("qa:pull artifact-set commit", () => {
     };
     const catalog: Catalog = {
       version: 3,
-      tabs: ["Public Website"],
+      tabs: ["Green Goods Website"],
       kinds: [{ id: "journey", label: "Journey", verifies: "An end-to-end journey" }],
       statuses: [],
       cases: [testCase],
@@ -234,7 +235,7 @@ describe("qa:pull artifact-set commit", () => {
               reportError = error;
             }
             const shards = [{
-              address: "0x2aa64e6d80390f5c017f0313cb908051be2fd35e",
+              address: "0x0000000000000000000000000000000000000001",
               person: "Tester",
               updatedAt: "2026-09-02T20:00:00.000Z",
               entries: {
@@ -258,7 +259,7 @@ describe("qa:pull artifact-set commit", () => {
         { catalog, repoRoot },
       );
       const report = readFileSync(written.report, "utf8");
-      expect(report).toContain("- P0: 1/1 — 1 pass");
+      expect(report).toContain("- P0: 1/1 (1 pass)");
       expect(report).not.toContain("1 fail");
     } finally {
       rmSync(outDir, { recursive: true, force: true });
@@ -426,7 +427,7 @@ describe("qa:pull artifact-set commit", () => {
 
 describe("qa:pull shard validation", () => {
   const good = JSON.stringify({
-    address: "0x2aa64e6d80390f5c017f0313cb908051be2fd35e",
+    address: "0x0000000000000000000000000000000000000001",
     person: "Afo",
     updatedAt: "2026-08-30T10:00:00.000Z",
     entries: { "PUB-014": { s: "fail", n: "approve never fired", at: "2026-08-30T10:00:00.000Z" } },
@@ -444,26 +445,26 @@ describe("qa:pull shard validation", () => {
     expect(() => parseShard(PATH, "null")).toThrow(/not an object/i);
     expect(() => parseShard(PATH, "[]")).toThrow(/not an object/i);
     expect(() => parseShard(PATH, '{"person":"Afo","entries":{}}')).toThrow(/owner address/i);
-    expect(() => parseShard(PATH, '{"address":"0x2aa64e6d80390f5c017f0313cb908051be2fd35e","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":[]}')).toThrow(/no entries object/i);
+    expect(() => parseShard(PATH, '{"address":"0x0000000000000000000000000000000000000001","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":[]}')).toThrow(/no entries object/i);
   });
 
   it("refuses a shard filed under the wrong owner", () => {
     // The path names the owner. A shard claiming a different address is not
     // what its path says it is, whatever display name it carries.
-    expect(() => parseShard(PATH, '{"address":"0x22682c3d3848294ff9bcbf3f0ddf48a605446b56","person":"Gui","updatedAt":"2026-08-30T10:00:00.000Z","entries":{}}')).toThrow(/owner as/);
+    expect(() => parseShard(PATH, '{"address":"0x0000000000000000000000000000000000000002","person":"Gui","updatedAt":"2026-08-30T10:00:00.000Z","entries":{}}')).toThrow(/owner as/);
   });
 
   it("accepts a shard whose display name changed, since the name is not the key", () => {
-    expect(parseShard(PATH, '{"address":"0x2aa64e6d80390f5c017f0313cb908051be2fd35e","person":"Afo the second","updatedAt":"2026-08-30T10:00:00.000Z","entries":{}}').person).toBe(
+    expect(parseShard(PATH, '{"address":"0x0000000000000000000000000000000000000001","person":"Afo the second","updatedAt":"2026-08-30T10:00:00.000Z","entries":{}}').person).toBe(
       "Afo the second",
     );
   });
 
   it("refuses an entry that is not a verdict and a note", () => {
-    expect(() => parseShard(PATH, '{"address":"0x2aa64e6d80390f5c017f0313cb908051be2fd35e","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":{"PUB-014":null}}')).toThrow(
+    expect(() => parseShard(PATH, '{"address":"0x0000000000000000000000000000000000000001","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":{"PUB-014":null}}')).toThrow(
       /PUB-014 is malformed/,
     );
-    expect(() => parseShard(PATH, '{"address":"0x2aa64e6d80390f5c017f0313cb908051be2fd35e","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":{"PUB-014":{"s":"fail"}}}')).toThrow(
+    expect(() => parseShard(PATH, '{"address":"0x0000000000000000000000000000000000000001","person":"Afo","updatedAt":"2026-08-30T10:00:00.000Z","entries":{"PUB-014":{"s":"fail"}}}')).toThrow(
       /PUB-014 is malformed/,
     );
   });
@@ -478,8 +479,8 @@ describe("qa:pull store enumeration", () => {
       .mockResolvedValueOnce({ blobs: [{ pathname: OTHER_PATH }], hasMore: false });
     blob.get.mockImplementation(async (pathname: string) => {
       const address = pathname === PATH
-        ? "0x2aa64e6d80390f5c017f0313cb908051be2fd35e"
-        : "0x22682c3d3848294ff9bcbf3f0ddf48a605446b56";
+        ? "0x0000000000000000000000000000000000000001"
+        : "0x0000000000000000000000000000000000000002";
       const body = JSON.stringify({
         address,
         person: pathname === PATH ? "Afo" : "Gui",
@@ -518,7 +519,7 @@ describe("qa:pull run selection", () => {
         openedAt: "2026-08-29T09:00:00.000Z",
         openedBy: null,
         closedAt: NOW,
-        closedBy: "0x2aa64e6d80390f5c017f0313cb908051be2fd35e",
+        closedBy: "0x0000000000000000000000000000000000000001",
         environment: "beta",
         catalog: null,
         builds: {},
@@ -529,7 +530,7 @@ describe("qa:pull run selection", () => {
         n: 2,
         label: "Re-QA 2026-09-08",
         openedAt: NOW,
-        openedBy: "0x2aa64e6d80390f5c017f0313cb908051be2fd35e",
+        openedBy: "0x0000000000000000000000000000000000000001",
         environment: "beta",
         catalog: null,
         builds: {},
@@ -548,7 +549,7 @@ describe("qa:pull run selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     blob.list.mockImplementation(async ({ prefix }: { prefix: string }) => ({
-      blobs: [{ pathname: `${prefix}0x2aa64e6d80390f5c017f0313cb908051be2fd35e.json` }],
+      blobs: [{ pathname: `${prefix}0x0000000000000000000000000000000000000001.json` }],
       hasMore: false,
     }));
   });
@@ -576,6 +577,37 @@ describe("qa:pull run selection", () => {
     await expect(readRun("token", "run-9", blob)).rejects.toThrow(/run run-9 does not exist — the store holds run-1, run-2/);
   });
 
+  it("prefers beta and resolves qualified selectors to the latest match in the named environment", () => {
+    const [closed, open] = (index as RunIndex).runs;
+    const multi: RunIndex = { ...index, version: 1, runs: [
+      closed, open,
+      { ...closed, environment: "production", n: 3, id: "run-3" },
+      { ...closed, environment: "production", n: 4, id: "run-4" },
+      { ...open, environment: "production", n: 5, id: "run-5" },
+    ] };
+    expect(selectRun(multi, "open").id).toBe("run-2");
+    expect(selectRun(multi, "latest-closed").id).toBe("run-1");
+    expect(selectRun(multi, "open:production").id).toBe("run-5");
+    expect(selectRun(multi, "latest-closed:production").id).toBe("run-4");
+    const production = { ...multi, runs: multi.runs.slice(2) };
+    expect(selectRun(production, "open").id).toBe("run-5");
+    expect(selectRun(production, "latest-closed").id).toBe("run-4");
+    expect(() => selectRun(production, "open:local")).toThrow(/no matching run.*production: run-5/);
+    expect(() => selectRun({ ...production, runs: production.runs.slice(0, -1) }, "open")).toThrow(/Open runs: none/);
+  });
+
+  it("requires a qualifier when beta has no match and multiple other environments do", () => {
+    const [closed, open] = (index as RunIndex).runs;
+    const multi: RunIndex = { ...index, version: 1, runs: [
+      { ...closed, environment: "production" },
+      { ...open, environment: "production" },
+      { ...closed, environment: "local", id: "run-3", n: 3 },
+      { ...open, environment: "local", id: "run-4", n: 4 },
+    ] };
+    expect(() => selectRun(multi, "open")).toThrow(/multiple environments.*production: run-2, local: run-4/);
+    expect(() => selectRun(multi, "latest-closed")).toThrow(/multiple environments.*production: run-1, local: run-3.*Open runs: production: run-2, local: run-4/);
+  });
+
   it("falls back to the legacy shards with a warning when the store has no run index", async () => {
     blob.get.mockImplementation(async (pathname: string) =>
       pathname === RUN_INDEX_PATH ? null : { statusCode: 200, stream: new Response(shardAt(pathname)).body },
@@ -601,6 +633,9 @@ describe("qa:pull run selection", () => {
     expect(parseArgs(["--slug", "2026-09-08"]).run).toBe("open");
     expect(parseArgs(["--slug", "2026-09-08", "--run", "run-1"]).run).toBe("run-1");
     expect(parseArgs(["--run", "latest-closed"]).run).toBe("latest-closed");
+    expect(parseArgs(["--run", "open:beta"]).run).toBe("open:beta");
+    expect(parseArgs(["--run", "latest-closed:production"]).run).toBe("latest-closed:production");
+    expect(() => parseArgs(["--run", "open:staging"])).toThrow(/--run must be/);
     expect(() => parseArgs(["--run", "latest"])).toThrow(/--run must be open, latest-closed, or a run id/);
   });
 });

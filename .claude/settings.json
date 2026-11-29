@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '%s\\n' 'Green Goods Claude Code' '  /review /audit /clean /qa-triage /qa-session /doc-feedback' '  planning, debugging: describe the intent (no slash)'",
+            "command": "printf '%s\\n' 'Green Goods Claude Code' '  /review /audit /clean /qa-triage /qa-session /doc-feedback /research-agenda /verify-green-goods' '  planning, debugging: describe the intent (no slash)'",
             "once": true
           }
         ]
@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '## Post-Compaction Reminders\\n- Use `bun run test` (NEVER `bun test`) — bun test ignores vitest config\\n- Never use `forge build`/`forge test` directly — always use bun wrappers\\n- ALL hooks MUST live in packages/shared/src/hooks/ (not client or admin)\\n- Single .env at root only — never create package-specific .env files\\n- Import only from declared `@green-goods/shared` export paths — never `shared/src` internals\\n- Use `Address` type (not string) for Ethereum addresses\\n- Use `logger` from shared (not console.log)\\n- Use `parseContractError()` + `USER_FRIENDLY_ERRORS` for contract errors\\n- Critical surfaces require line-by-line review; log-only failure handling is never enough on auth, queue, or contract paths'"
+            "command": "echo '## Post-Compaction Reminders\\n- Use `bun run test` (NEVER `bun test`) — bun test ignores vitest config\\n- Never use `forge build`/`forge test` directly — always use bun wrappers\\n- ALL hooks MUST live in packages/shared/src/hooks/ (not client or admin)\\n- Single .env at root only — never create package-specific .env files\\n- Import only from declared `@green-goods/shared` export paths — never `shared/src` internals\\n- Use `Address` type (not string) for Ethereum addresses\\n- Use `logger` from shared (not console.log)\\n- Use `parseContractError()` (and `formatErrorForToast()` to show it) for contract errors\\n- Critical surfaces require line-by-line review; log-only failure handling is never enough on auth, queue, or contract paths'"
           }
         ]
       }
@@ -120,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty'); if [ -n \"$FILE\" ] && echo \"$FILE\" | grep -qE '\\.(ts|tsx|js|jsx|json)$' && ! echo \"$FILE\" | grep -q 'packages/contracts/out/'; then bunx @biomejs/biome format --write \"$FILE\" 2>/dev/null; fi; exit 0"
+            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty'); BIOME=\"$CLAUDE_PROJECT_DIR/node_modules/.bin/biome\"; if [ -n \"$FILE\" ] && [ -x \"$BIOME\" ] && echo \"$FILE\" | grep -qE '\\.(ts|tsx|js|jsx|json)$' && ! echo \"$FILE\" | grep -q 'packages/contracts/out/'; then \"$BIOME\" format --write \"$FILE\" 2>/dev/null; fi; exit 0"
           },
           {
             "type": "command",
@@ -153,7 +153,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "osascript -e 'display notification \"Claude Code needs your attention\" with title \"Green Goods\"'"
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && exit 0; command -v osascript >/dev/null 2>&1 || exit 0; osascript -e 'display notification \"Claude Code needs your attention\" with title \"Green Goods\"'"
           }
         ]
       }

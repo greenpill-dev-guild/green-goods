@@ -6,13 +6,13 @@ import { act, render, waitFor } from "@testing-library/react";
 import { IntlProvider } from "react-intl";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useCreateAssessmentController } from "../../../hooks/admin-ui/hub/useCreateAssessmentController";
+import { useCreateAssessmentController } from "../../../hooks/admin-ui/review/useCreateAssessmentController";
 import { useDirtyClose } from "../../../hooks/admin-ui/useDirtyClose";
 import { useCreateAssessmentStore } from "../../../stores/useCreateAssessmentStore";
 import { Domain } from "../../../types/domain";
 
 const GARDEN_ID = "0x1111111111111111111111111111111111111111";
-const CREATE_PATH = "/hub/assess/create";
+const CREATE_PATH = "/review/assess/create";
 // The garden documents Agroforestry only (bit 1), unless a test unsets it.
 const domainsState = vi.hoisted(() => ({
   data: 2 as number | undefined,
@@ -46,6 +46,10 @@ const workflow = vi.hoisted(() => {
     },
   };
 });
+
+vi.mock("../../../hooks/admin-ui/useAdminUploadPolicy", () => ({
+  useAdminUploadPolicy: () => async () => true,
+}));
 
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: domainsState.walletAddress }),
@@ -109,6 +113,9 @@ vi.mock("../../../hooks/assessment/useCreateAssessmentWorkflow", async () => {
           workflow.set("idle");
         },
         canRetry: false,
+        isPending: value === "pending" || value === "reconciling",
+        isCheckingConfirmation: value === "reconciling",
+        checkConfirmation: vi.fn(),
         draft: {
           loadDraft: async () => null,
           saveDraft: (payload: unknown) => mockSaveDraft(payload),
@@ -308,6 +315,35 @@ describe("useCreateAssessmentController submit", () => {
     expect(result.current.currentStep).toBe(REVIEW_STEP);
   });
 
+  it("keeps an indeterminate assessment on Review and refuses the normal submit/reset path", async () => {
+    fillAssessment();
+    const { result } = renderController();
+    act(() => workflow.set("pending"));
+    expect(result.current.isPending).toBe(true);
+    expect(result.current.isSubmitting).toBe(false);
+    expect(result.current.isDirty).toBe(false);
+    expect(result.current.currentStep).toBe(REVIEW_STEP);
+    expect(result.current.hasError).toBe(false);
+    await act(() => result.current.handleSubmit());
+    expect(mockResetWorkflow).not.toHaveBeenCalled();
+    expect(mockStartCreation).not.toHaveBeenCalled();
+    expect(mockSubmitCreation).not.toHaveBeenCalled();
+  });
+
+  it("allows pending assessments to leave without discarding or submitting again", async () => {
+    fillAssessment();
+    const { result, guard, router } = renderController();
+    act(() => workflow.set("pending"));
+    await act(async () => {
+      await result.current.handleSubmit();
+      await router.navigate("/review/work");
+    });
+    expect(router.state.location.pathname).toBe("/review/work");
+    expect(guard.current.confirmOpen).toBe(false);
+    expect(mockSubmitCreation).not.toHaveBeenCalled();
+    expect(mockResetWorkflow).not.toHaveBeenCalled();
+  });
+
   it("keeps a successful send on the Review, with its answers, and never asks to discard", async () => {
     fillAssessment();
     const { result, guard, router } = renderController();
@@ -341,7 +377,7 @@ describe("useCreateAssessmentController submit", () => {
     expect(mockSaveDraft).not.toHaveBeenCalled();
 
     act(() => result.current.handleClose());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/hub/assess"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/review/assess"));
     expect(guard.current.confirmOpen).toBe(false);
   });
 

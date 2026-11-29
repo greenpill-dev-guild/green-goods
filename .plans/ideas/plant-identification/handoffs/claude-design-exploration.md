@@ -34,7 +34,7 @@ All six product questions asked so far are answered in the brief. Credit quotas,
 
 ## Deliverable
 
-In Claude Code, create one self-contained runnable HTML artifact at `.plans/ideas/plant-identification/artifacts/plant-identification-flow.html`, with inline CSS/JavaScript and deterministic fixtures. No build, install, CDN or external API is needed.
+In Claude Code, create one self-contained runnable HTML artifact on a prototype branch, with inline CSS/JavaScript and deterministic fixtures. No build, install, CDN or external API is needed.
 
 If running in Claude's artifact interface without repository access, produce the equivalent interactive React artifact using the embedded rules here; state which repository references you could not inspect. Ask for the brief/spec only if a missing decision materially blocks exploration. Do not claim repository visual alignment without inspection.
 

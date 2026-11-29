@@ -1,3 +1,4 @@
+import { ENDOWMENT_DEPOSITS_ENABLED } from "@green-goods/shared/config/app";
 import { formatApy } from "@green-goods/shared/utils/blockchain/aave";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import {
@@ -8,8 +9,8 @@ import {
   type PublicGardenVaultSummary,
   type PublicVaultSummary,
   type PublicVaultSummaryAsset,
-} from "@green-goods/shared/hooks/public/usePublicVaultSummary";
-import { usePublicVaultCatalogSummary } from "@green-goods/shared/hooks/public/usePublicVaultCatalogSummary";
+  usePublicVaultCatalogSummary,
+} from "@green-goods/shared/hooks/public/usePublicVaultCatalogSummary";
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { selectPublicSurfaceState } from "@green-goods/shared/public";
 import type { PublicFundingIntentKind } from "@green-goods/shared/public-contracts/core";
@@ -22,10 +23,10 @@ import {
   EditorialKicker,
   EditorialListRowSkeleton,
   EditorialLinkArrow,
-  EditorialNumeral,
   EditorialVaultAssetCardSkeleton,
   editorialTitleTags,
 } from "@/components/Public/atoms";
+import { FundSupportPaths } from "@/components/Public/FundSupportPaths";
 import { PublicEditorialHero } from "@/components/Public/PublicEditorialHero";
 import { PublicFooter } from "@/components/Public/PublicFooter";
 import { PublicFundingReceipt } from "@/components/Public/PublicFundingReceipt";
@@ -43,71 +44,9 @@ const PublicEndowmentPanel = lazy(() =>
     default: module.PublicEndowmentPanel,
   }))
 );
-const WalletRuntimeProviders = lazy(() => import("@/routes/WalletRuntimeProviders"));
-interface SupportPathProps {
-  numeral: string;
-  titleId: string;
-  defaultTitle: string;
-  ledeId: string;
-  defaultLede: string;
-  routesId: string;
-  defaultRoutes: string;
-  bestForId: string;
-  defaultBestFor: string;
-  learnMoreId: string;
-  defaultLearnMore: string;
-  learnMoreHref: string;
-}
-
-function SupportPath({
-  numeral,
-  titleId,
-  defaultTitle,
-  ledeId,
-  defaultLede,
-  routesId,
-  defaultRoutes,
-  bestForId,
-  defaultBestFor,
-  learnMoreId,
-  defaultLearnMore,
-  learnMoreHref,
-}: SupportPathProps) {
-  const { formatMessage } = useIntl();
-  return (
-    <article className="flex flex-col gap-5">
-      <EditorialNumeral>{numeral}</EditorialNumeral>
-      <h3 className="font-serif text-2xl font-normal leading-[1.05] tracking-[-0.012em] text-text-strong-950 md:text-3xl">
-        {formatMessage({ id: titleId, defaultMessage: defaultTitle })}
-      </h3>
-      <p className="text-base leading-[1.6] text-text-sub-600 md:text-lg">
-        {formatMessage({ id: ledeId, defaultMessage: defaultLede })}
-      </p>
-      <dl className="space-y-3 text-sm leading-[1.55] text-text-sub-600">
-        <div>
-          <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-soft-400">
-            {formatMessage({ id: "public.fund.support.routes", defaultMessage: "Where it goes" })}
-          </dt>
-          <dd className="mt-1">{formatMessage({ id: routesId, defaultMessage: defaultRoutes })}</dd>
-        </div>
-        <div>
-          <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-soft-400">
-            {formatMessage({ id: "public.fund.support.bestFor", defaultMessage: "Best for" })}
-          </dt>
-          <dd className="mt-1">
-            {formatMessage({ id: bestForId, defaultMessage: defaultBestFor })}
-          </dd>
-        </div>
-      </dl>
-      <div>
-        <EditorialLinkArrow to={learnMoreHref} external>
-          {formatMessage({ id: learnMoreId, defaultMessage: defaultLearnMore })}
-        </EditorialLinkArrow>
-      </div>
-    </article>
-  );
-}
-
+const PublicWalletRuntimeProviders = lazy(
+  () => import("@/components/Public/PublicWalletRuntimeProviders")
+);
 // The endowment engine always supports these two assets, so the metrics
 // section keeps their cards visible even when the live figures cannot be
 // fetched — a blank section reads as "broken" rather than "no data yet".
@@ -124,7 +63,7 @@ function VaultAggregationSection({ summary }: { summary: PublicVaultSummary }) {
     <section
       ref={sectionRef}
       data-revealed={revealed}
-      className="editorial-section-reveal bg-bg-weak-50 px-6 pt-32 pb-16 sm:px-10 sm:pt-36 md:pt-40 md:pb-20"
+      className="editorial-section-reveal bg-bg-weak-50 px-6 pb-16 sm:px-10 md:pb-20"
       aria-labelledby="public-fund-vaults-title"
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
@@ -145,7 +84,7 @@ function VaultAggregationSection({ summary }: { summary: PublicVaultSummary }) {
             {formatMessage({
               id: "public.fund.vaults.lede",
               defaultMessage:
-                "Endow places a long-term deposit in a Garden's Vault. Donate sends support straight to a Garden's shared fund.",
+                "Endow places a long-term deposit in a garden's vault. Donate sends support straight to a garden's shared fund.",
             })}
           </p>
         </header>
@@ -153,7 +92,11 @@ function VaultAggregationSection({ summary }: { summary: PublicVaultSummary }) {
         {assets.length > 0 ? (
           <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
             {assets.map((asset) => (
-              <VaultAssetCard key={`${asset.chainId}:${asset.asset}`} asset={asset} />
+              <VaultAssetCard
+                key={`${asset.chainId}:${asset.asset}`}
+                asset={asset}
+                isYieldLoading={summary.isYieldLoading}
+              />
             ))}
           </div>
         ) : showSkeleton ? (
@@ -219,17 +162,25 @@ function VaultAssetUnavailableCard({ symbol, errored }: { symbol: string; errore
   );
 }
 
-function VaultAssetCard({ asset }: { asset: PublicVaultSummaryAsset }) {
+function VaultAssetCard({
+  asset,
+  isYieldLoading,
+}: {
+  asset: PublicVaultSummaryAsset;
+  isYieldLoading: boolean;
+}) {
   const { formatMessage } = useIntl();
-  const aprValue =
-    typeof asset.apr === "number"
+  const aprValue = asset.isAprLoading
+    ? formatMessage({ id: "public.fund.vaults.loading", defaultMessage: "Loading..." })
+    : typeof asset.apr === "number"
       ? formatApy(asset.apr)
       : formatMessage({
           id: "public.fund.vaults.aprUnavailable",
           defaultMessage: "APR unavailable",
         });
-  const readyToHarvestValue =
-    asset.accruingYield !== undefined
+  const readyToHarvestValue = isYieldLoading
+    ? formatMessage({ id: "public.fund.vaults.loading", defaultMessage: "Loading..." })
+    : asset.accruingYield !== undefined
       ? formatVaultAssetAmount(asset.accruingYield, asset)
       : formatMessage({
           id: "public.fund.vaults.liveYieldUnavailable",
@@ -273,14 +224,14 @@ function VaultAssetCard({ asset }: { asset: PublicVaultSummaryAsset }) {
         <VaultMetric
           label={formatMessage({
             id: "public.fund.vaults.readyToHarvest",
-            defaultMessage: "Yield ready for Gardens",
+            defaultMessage: "Yield ready for gardens",
           })}
           value={readyToHarvestValue}
         />
         <VaultMetric
           label={formatMessage({
             id: "public.fund.vaults.routed",
-            defaultMessage: "Routed to Gardens",
+            defaultMessage: "Routed to gardens",
           })}
           value={routedValue}
         />
@@ -345,6 +296,8 @@ function FundPageContent() {
   const { formatMessage } = useIntl();
   const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
   const vaultSummary = usePublicVaultCatalogSummary();
+  // A cold Vault read that failed: rows say so rather than look like Gardens without Vaults.
+  const vaultsUnavailable = vaultSummary.isError && !vaultSummary.hasVaults;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const intentId = searchParams.get("intent");
@@ -371,7 +324,6 @@ function FundPageContent() {
   const [isEndowmentPanelOpen, setEndowmentPanelOpen] = useState(false);
   const isEndowmentPanelClosePendingRef = useRef(false);
   const hasWalletRuntime = Boolean(selectorState);
-  const { ref: pathsRef, revealed: pathsRevealed } = useInViewReveal<HTMLElement>();
   const { ref: gardensRef, revealed: gardensRevealed } = useInViewReveal<HTMLElement>();
 
   const matchHighlightRef = useRef<HTMLDivElement | null>(null);
@@ -438,6 +390,7 @@ function FundPageContent() {
 
   const handleSupport = useCallback(
     (garden: PublicGardenSummary, intent: PublicFundingIntentKind) => {
+      if (intent === "endow" && !ENDOWMENT_DEPOSITS_ENABLED) return;
       setSelectorState({ garden, intent });
     },
     []
@@ -460,50 +413,66 @@ function FundPageContent() {
           editorialTitleTags
         )}
         lede={formatMessage({
-          id: "public.fund.heroLede",
-          defaultMessage:
-            "Choose a Garden whose work you want to support. Donate to its shared fund, or explore a longer-term endowment. You can read its approved work before contributing.",
+          ...(ENDOWMENT_DEPOSITS_ENABLED
+            ? {
+                id: "public.fund.heroLede",
+                defaultMessage:
+                  "Choose a garden whose work you want to support. Donate to its shared fund, or explore a longer-term endowment. You can read its approved submissions before contributing.",
+              }
+            : {
+                id: "public.fund.heroDonationLede",
+                defaultMessage:
+                  "Choose a garden whose work you want to support. You can read its approved submissions and donate to its shared fund.",
+              }),
         })}
       />
 
-      {intentId ? (
-        <section className="bg-bg-weak-50 px-6 pt-32 pb-8 sm:px-10 sm:pt-36 md:pt-40">
-          <div className="mx-auto max-w-3xl">
-            <PublicFundingReceipt intentId={intentId} />
-          </div>
-        </section>
-      ) : null}
+      {/* The first block after the hero clears its card: a receipt, a Garden-query notice, or § 01. */}
+      <div className="bg-bg-weak-50 pt-32 sm:pt-36 md:pt-40">
+        {intentId ? (
+          <section className="px-6 pb-8 sm:px-10">
+            <div className="mx-auto max-w-3xl">
+              <PublicFundingReceipt intentId={intentId} />
+            </div>
+          </section>
+        ) : null}
 
-      {!intentId && (resolved.status === "stale" || resolved.status === "ambiguous") ? (
-        <section className="bg-bg-weak-50 px-6 pt-32 pb-4 sm:px-10 sm:pt-36 md:pt-40">
-          <div className="mx-auto max-w-3xl">
-            <p
-              role="status"
-              className="border-l-2 border-text-soft-400 bg-bg-white-0 px-4 py-3 text-sm text-text-sub-600"
-            >
-              {formatMessage(
-                {
-                  id:
-                    resolved.status === "ambiguous"
-                      ? "public.fund.gardenQuery.ambiguous"
-                      : "public.fund.gardenQuery.stale",
-                  defaultMessage:
-                    resolved.status === "ambiguous"
-                      ? 'We couldn\'t tell which Garden you meant by "{query}". Pick one below.'
-                      : 'We couldn\'t find a Garden matching "{query}". Browse the list below.',
-                },
-                { query: resolved.rawQuery ?? "" }
-              )}
-            </p>
-          </div>
-        </section>
-      ) : null}
+        {!intentId && (resolved.status === "stale" || resolved.status === "ambiguous") ? (
+          <section className="px-6 pb-4 sm:px-10">
+            <div className="mx-auto max-w-3xl">
+              <p
+                role="status"
+                className="border-l-2 border-text-soft-400 bg-bg-white-0 px-4 py-3 text-sm text-text-sub-600"
+              >
+                {formatMessage(
+                  {
+                    id:
+                      resolved.status === "ambiguous"
+                        ? "public.fund.gardenQuery.ambiguous"
+                        : "public.fund.gardenQuery.stale",
+                    defaultMessage:
+                      resolved.status === "ambiguous"
+                        ? 'We couldn\'t tell which garden you meant by "{query}". Pick one below.'
+                        : 'We couldn\'t find a garden matching "{query}". Browse the list below.',
+                  },
+                  { query: resolved.rawQuery ?? "" }
+                )}
+              </p>
+            </div>
+          </section>
+        ) : null}
 
-      {/* § 03 — Choose a Garden to donate to or endow */}
+        {/* § 01: the endowment totals, so a visitor first sees what already supports Gardens */}
+        <VaultAggregationSection summary={vaultSummary} />
+      </div>
+
+      {ENDOWMENT_DEPOSITS_ENABLED && <FundSupportPaths />}
+
+      {/* Choose a garden to support. */}
       <section
         ref={gardensRef}
         data-revealed={gardensRevealed}
-        className="editorial-section-reveal bg-bg-weak-50 px-6 pt-32 pb-16 sm:px-10 sm:pt-36 md:pt-40 md:pb-20"
+        className="editorial-section-reveal bg-bg-weak-50 px-6 pb-16 sm:px-10 md:pb-20"
         aria-labelledby="public-fund-gardens-title"
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
@@ -511,10 +480,15 @@ function FundPageContent() {
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <EditorialKicker className="mb-3">
-                  {formatMessage({
-                    id: "public.fund.gardens.kicker",
-                    defaultMessage: "§ 01: Choose a Garden",
-                  })}
+                  {ENDOWMENT_DEPOSITS_ENABLED
+                    ? formatMessage({
+                        id: "public.fund.gardens.kicker",
+                        defaultMessage: "§ 03: Choose a garden",
+                      })
+                    : formatMessage({
+                        id: "public.fund.gardens.donateKicker",
+                        defaultMessage: "§ 02: Choose a garden",
+                      })}
                 </EditorialKicker>
                 <EditorialHeading id="public-fund-gardens-title">
                   {formatMessage({
@@ -536,6 +510,23 @@ function FundPageContent() {
                 })}
               </EditorialGhostButton>
             </div>
+            {!ENDOWMENT_DEPOSITS_ENABLED && (
+              <div className="mt-5 max-w-2xl text-sm text-text-sub-600">
+                <p className="font-semibold text-text-strong-950">
+                  {formatMessage({
+                    id: "public.fund.endowmentPause.title",
+                    defaultMessage: "New endowment deposits are paused",
+                  })}
+                </p>
+                <p className="mt-1">
+                  {formatMessage({
+                    id: "public.fund.endowmentPause.body",
+                    defaultMessage:
+                      "We’re updating our endowment vaults. You can still review your existing endowments and withdraw what’s available.",
+                  })}
+                </p>
+              </div>
+            )}
           </header>
 
           <PublicSurfaceState
@@ -557,7 +548,7 @@ function FundPageContent() {
                   {formatMessage({
                     id: "public.fund.empty",
                     defaultMessage:
-                      "Gardens will appear here after their first approved work submission.",
+                      "Gardens will appear here after their first approved submission.",
                   })}
                 </p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
@@ -597,6 +588,7 @@ function FundPageContent() {
                     <PublicGardenRow
                       garden={garden}
                       vaultSummary={getGardenVaultSummary(vaultSummary, garden)}
+                      vaultsUnavailable={vaultsUnavailable}
                       onSupport={handleSupport}
                     />
                   </div>
@@ -607,94 +599,8 @@ function FundPageContent() {
         </div>
       </section>
 
-      {/* § 02 — Ways to support: Donate + Endow path context */}
-      <section
-        ref={pathsRef}
-        data-revealed={pathsRevealed}
-        className="editorial-section-reveal bg-bg-weak-50 px-6 pb-16 sm:px-10 md:pb-20"
-        aria-labelledby="public-fund-paths-title"
-      >
-        <div className="editorial-cascade mx-auto max-w-7xl">
-          <header className="border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.fund.paths.kicker",
-                defaultMessage: "§ 02: Ways to support",
-              })}
-            </EditorialKicker>
-            <EditorialHeading id="public-fund-paths-title">
-              {formatMessage({
-                id: "public.fund.paths.title",
-                defaultMessage: "Choose how your support helps.",
-              })}
-            </EditorialHeading>
-          </header>
-
-          <div className="mt-12 grid grid-cols-1 gap-12 md:grid-cols-2 md:gap-16">
-            <SupportPath
-              numeral="1."
-              titleId="public.fund.paths.donateTitle"
-              defaultTitle="Donate"
-              ledeId="public.fund.paths.donateLede"
-              defaultLede="Direct support that reaches a Garden's shared fund today and funds the season's most immediate work."
-              routesId="public.fund.paths.donateRoutes"
-              defaultRoutes="Goes to this Garden's shared fund."
-              bestForId="public.fund.paths.donateBestFor"
-              defaultBestFor="Immediate needs and near-term work."
-              learnMoreId="public.fund.paths.donateLearnMore"
-              defaultLearnMore="How direct support works"
-              learnMoreHref="https://docs.greengoods.app/community/funder-guide"
-            />
-            <SupportPath
-              numeral="2."
-              titleId="public.fund.paths.endowTitle"
-              defaultTitle="Endow"
-              ledeId="public.fund.paths.endowLede"
-              defaultLede="A long-term deposit in the Garden's Vault that stays withdrawable, its yield supporting the Garden season after season — not a personal return."
-              routesId="public.fund.paths.endowRoutes"
-              defaultRoutes="Goes to this Garden's Vault endowment."
-              bestForId="public.fund.paths.endowBestFor"
-              defaultBestFor="Long-term support that keeps working."
-              learnMoreId="public.fund.paths.endowLearnMore"
-              defaultLearnMore="Learn about Octant V2 vaults"
-              learnMoreHref="https://octant.build"
-            />
-          </div>
-
-          <aside
-            className="mt-10 border-t border-stroke-soft-200 pt-6 text-xs leading-[1.6] text-text-soft-400"
-            aria-label={formatMessage({
-              id: "public.fund.paths.disclosures",
-              defaultMessage: "Important disclosures",
-            })}
-          >
-            <p>
-              {formatMessage({
-                id: "public.fund.dialog.taxDisclaimer",
-                defaultMessage:
-                  "Both paths support the Garden directly. Neither is tax-deductible, charitable, or nonprofit-backed unless separately configured.",
-              })}
-            </p>
-            <p className="mt-2">
-              <span className="font-mono uppercase tracking-[0.16em] text-text-soft-400">
-                {formatMessage({
-                  id: "public.fund.paths.endowRiskLabel",
-                  defaultMessage: "On Endow",
-                })}
-                {" — "}
-              </span>
-              {formatMessage({
-                id: "public.fund.dialog.endow.risk",
-                defaultMessage:
-                  "Heads up: deposit value can move with the underlying token, and withdrawals can take time.",
-              })}
-            </p>
-          </aside>
-        </div>
-      </section>
-
       <div className="bg-bg-weak-50 px-6 pb-16 sm:px-10">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-7xl border-t border-stroke-soft-200 pt-10">
           <p className="max-w-2xl text-base leading-relaxed text-text-sub-600">
             {formatMessage({ id: "public.home.getInTouch.callBody" })}
           </p>
@@ -703,12 +609,6 @@ function FundPageContent() {
               {formatMessage({ id: "public.gardenDetail.discussFunding" })}
             </EditorialLinkArrow>
           </div>
-          <details className="mt-10 border-t border-stroke-soft-200 pt-5">
-            <summary className="min-h-11 cursor-pointer text-sm font-medium text-primary-action focus-visible:outline-2 focus-visible:outline-offset-2">
-              {formatMessage({ id: "public.fund.endowmentDetails" })}
-            </summary>
-            <VaultAggregationSection summary={vaultSummary} />
-          </details>
         </div>
       </div>
 
@@ -732,27 +632,27 @@ function FundPageContent() {
           }
         >
           {selectorState ? (
-            <WalletRuntimeProviders>
+            <PublicWalletRuntimeProviders>
               <PublicFundingCard
                 open
                 garden={selectorState.garden}
                 intent={selectorState.intent}
                 onClose={closeSelector}
               />
-            </WalletRuntimeProviders>
+            </PublicWalletRuntimeProviders>
           ) : null}
         </Suspense>
       ) : null}
 
       {isEndowmentPanelOpen ? (
         <Suspense fallback={null}>
-          <WalletRuntimeProviders>
+          <PublicWalletRuntimeProviders>
             <PublicEndowmentPanel
               open
               onExitComplete={handleEndowmentPanelExitComplete}
               onOpenChange={handleEndowmentPanelOpenChange}
             />
-          </WalletRuntimeProviders>
+          </PublicWalletRuntimeProviders>
         </Suspense>
       ) : null}
     </>

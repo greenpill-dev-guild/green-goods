@@ -155,9 +155,13 @@ test('E2E rejects unknown flags and preset overrides before startup', () => {
   assert.deepEqual(resolveE2e(['--', '--grep', 'focus']).rest, ['--grep', 'focus']);
 });
 
-test('QA pull preserves valid run selector limits and rejects zero stale days', () => {
-  for (const run of ['run-0', 'run-1000000', 'run-01']) assert.throws(() => resolveQa(['pull', '--run', run]));
-  assert.ok(resolveQa(['pull', '--run', 'run-999999']));
+test('QA validates scoped run selectors, run IDs and stale days', () => {
+  for (const run of ['run-0', 'run-1000000', 'run-01', 'open:staging', 'latest-closed:', 'open:beta:local']) {
+    assert.throws(() => resolveQa(['pull', '--run', run]));
+  }
+  for (const run of ['run-999999', 'open:production', 'latest-closed:local']) {
+    assert.deepEqual(resolveQa(['pull', '--run', run])[0].args, ['scripts/agents/qa-state-pull.ts', '--run', run]);
+  }
   for (const command of ['status', 'report']) assert.throws(() => resolveQa([command, ...(command === 'report' ? ['--slug', 'sample'] : []), '--stale-days', '0']));
   assert.ok(resolveQa(['status', '--stale-days', '30.0']));
 });
@@ -192,11 +196,11 @@ test('exploration accepts only a replayable unsigned seed and preserves it throu
 
 test('qualified reports reject missing, skipped, failed, stale and retried scenarios', async () => {
   const { assertQualifiedReport } = await import('./test-e2e.js');
-  // The passkey preset needs the server-rejection case and both account-step journeys.
+  // The passkey preset needs the server-rejection case and the three account-step journeys.
   const passkeyCase = () => ({ projectName: 'passkey-mock', results: [{ status: 'passed', retry: 0 }] });
   const passed = {
-    stats: { startTime: '2026-10-05T00:00:00Z', expected: 3, skipped: 0, unexpected: 0, flaky: 0 },
-    errors: [], suites: [{ specs: [{ tests: Array.from({ length: 3 }, passkeyCase) }] }],
+    stats: { startTime: '2026-10-05T00:00:00Z', expected: 4, skipped: 0, unexpected: 0, flaky: 0 },
+    errors: [], suites: [{ specs: [{ tests: Array.from({ length: 4 }, passkeyCase) }] }],
   };
   assert.doesNotThrow(() => assertQualifiedReport(passed, 'passkey', 0));
   for (const patch of [{ expected: 0 }, { skipped: 1 }, { unexpected: 1 }, { flaky: 1 }]) {

@@ -12,6 +12,7 @@ import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import { useCallback, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { workInputLabel } from "@/components/Features/Work/workInputLabel";
 import { PublicRecordDrawer } from "@/components/Public/PublicRecordDrawer";
 import { formatNoteDate, NoteAuthor, NotePlaceholderTile } from "./GardenDetailAtoms";
 
@@ -53,7 +54,11 @@ function NoteMediaMosaic({
       key={src}
       type="button"
       data-pressable="media"
-      onClick={() => onOpen(media.indexOf(src))}
+      onClick={(event) => {
+        // Safari leaves a clicked button unfocused; the viewer must remember this photo.
+        event.currentTarget.focus();
+        onOpen(media.indexOf(src));
+      }}
       aria-label={formatMessage(
         { id: "public.gardenDetail.notes.viewPhoto", defaultMessage: "View photo {n}" },
         { n: index + 1 }
@@ -106,8 +111,10 @@ function NoteMediaMosaic({
 type FormatMessage = ReturnType<typeof useIntl>["formatMessage"];
 
 function detailLabel(input: WorkInput | undefined, key: string, formatMessage: FormatMessage) {
-  const title = input?.title ?? fallbackDetailLabel(key, formatMessage);
-  return input?.unit && !title.includes(`(${input.unit})`) ? `${title} (${input.unit})` : title;
+  return workInputLabel({
+    title: input?.title ?? fallbackDetailLabel(key, formatMessage),
+    unit: input?.unit,
+  });
 }
 
 function formatDetailValue(
@@ -197,7 +204,10 @@ export function FieldNoteDialog({
   // A stored title can end in timestamps older submissions appended; readers see the title alone.
   const title = toWorkDisplayTitle(
     note.title,
-    formatMessage({ id: "public.gardenDetail.notes.untitled", defaultMessage: "Untitled entry" })
+    formatMessage({
+      id: "public.gardenDetail.notes.untitled",
+      defaultMessage: "Untitled submission",
+    })
   );
 
   const legacy = metadata as WorkMetadataV1 | null;
@@ -259,7 +269,7 @@ export function FieldNoteDialog({
       dismissOnEscape={viewerIndex === null}
       eyebrow={formatMessage({
         id: "public.gardenDetail.notes.recordHeader",
-        defaultMessage: "Field note",
+        defaultMessage: "Approved submission",
       })}
     >
       <h2
@@ -293,7 +303,7 @@ export function FieldNoteDialog({
         {note.feedback ||
           formatMessage({
             id: "public.gardenDetail.notes.noDescription",
-            defaultMessage: "No description was logged with this entry.",
+            defaultMessage: "No description was logged with this submission.",
           })}
       </p>
 

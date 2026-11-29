@@ -18,6 +18,7 @@ import { WagmiProvider, createConfig, mock } from "wagmi";
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from "wagmi/chains";
 import toast from "react-hot-toast";
 import { createProofToasts } from "../src/components/Toast/presets/proof";
+import { createQueueToasts } from "../src/components/Toast/presets/queue";
 import { ToastViewport } from "../src/components/Toast/ToastViewport";
 import { JobQueueProvider } from "../src/providers/JobQueue";
 import { WorkProvider } from "../src/providers/Work";
@@ -28,9 +29,14 @@ import {
   type DevMockAuthRole,
 } from "../src/providers/DevAuthProvider";
 import { useAdminStore, type Garden as AdminStoreGarden } from "../src/stores/useAdminStore";
+import { type ListingSubmission, listingSubmissionKey, useListingSubmissionStore } from "../src/stores/useListingSubmissionStore";
 import { resetAdminStoryState } from "./adminStoryIsolation";
 import { STORYBOOK_NOW_SECONDS } from "./fixtures";
 import messages from "../src/i18n/en.json";
+import es from "../src/i18n/es.json";
+import pt from "../src/i18n/pt.json";
+
+export { DEV_MOCK_AUTH_ADDRESSES };
 
 /**
  * Freeze wall-clock time inside the Storybook preview iframe so fixture
@@ -101,11 +107,19 @@ function createStorybookQueryClient() {
   });
 }
 
-export const withI18n: Decorator = (Story) => (
-  <IntlProvider locale="en" messages={messages}>
-    <Story />
-  </IntlProvider>
-);
+const MESSAGES = { en: messages, es, pt } as const;
+type StorybookLocale = keyof typeof MESSAGES;
+
+/** Every story reads in the toolbar's language (`globals.locale`); English until one is picked. */
+export const withI18n: Decorator = (Story, context) => {
+  const picked = context.globals.locale as string | undefined;
+  const locale: StorybookLocale = picked && picked in MESSAGES ? (picked as StorybookLocale) : "en";
+  return (
+    <IntlProvider locale={locale} messages={MESSAGES[locale]}>
+      <Story />
+    </IntlProvider>
+  );
+};
 
 export const withQueryClient: Decorator = (Story, context) => {
   const queryClient = useMemo(() => createStorybookQueryClient(), [context.id]);
@@ -140,8 +154,8 @@ export const withAdminStoryIsolation: Decorator = (Story, context) => {
  * it: the admin M3 type scale, Plus Jakarta Sans, and the Tier 1a colour
  * aliases for `admin`; the client typography rules for `app` and `website`;
  * and `data-site="website"` (the public shell's attribute, DL-026) around
- * website stories so the shared buttons take the square corner and semibold
- * label (DL-029).
+ * website stories so the shared buttons take the capsule corner and semibold
+ * label (DL-089).
  *
  * `withSurface` runs globally (preview.tsx) and infers the surface from the
  * story title — `Admin/*` → admin, `Client/Public/*` and `Public/*` → website,
@@ -224,13 +238,13 @@ export function withDataRouter(path = "/"): Decorator {
 interface CanvasFrameOptions {
   className?: string;
   heightClassName?: string;
-  workspace?: "home" | "hub" | "garden" | "community" | "actions" | "profile";
+  workspace?: "home" | "review" | "garden" | "community" | "actions" | "profile";
 }
 
 export function withCanvasFrame({
   className = "",
   heightClassName = "min-h-[560px]",
-  workspace = "hub",
+  workspace = "review",
 }: CanvasFrameOptions = {}): Decorator {
   return (Story) => (
     <div
@@ -325,7 +339,7 @@ export function withInstalledPwa({
 
 export const withAdminPrimitiveFrame: Decorator = (Story) => (
   <div
-    data-workspace="hub"
+    data-workspace="review"
     className="admin-m3 storybook-canvas-frame min-h-[520px] overflow-auto p-6 text-[rgb(var(--m3-on-surface))] sm:p-8"
   >
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 rounded-[var(--m3-shape-lg)] border border-[rgb(var(--m3-outline-variant))] bg-[rgb(var(--m3-surface))] p-6 shadow-[var(--m3-elevation-1)]">
@@ -519,6 +533,21 @@ export function withSeededQueryClient(
   };
 }
 
+export function withPendingListing(submission: ListingSubmission): Decorator {
+  return (Story, context) => {
+    useLayoutEffect(() => {
+      const store = useListingSubmissionStore.getState();
+      store.record(submission);
+      const key = listingSubmissionKey(submission.account, submission.chainId, submission.garden, submission.hypercertId);
+      return () => {
+        if (useListingSubmissionStore.getState().pending[key] === submission)
+          useListingSubmissionStore.getState().clear(key);
+      };
+    }, [context.id]);
+    return <Story {...context} />;
+  };
+}
+
 export function withSelectedAdminGarden(garden: AdminStoreGarden): Decorator {
   return (Story, context) => {
     useState(() => {
@@ -590,4 +619,17 @@ function showProofToast(moment: ProofToastMoment, formatMessage: IntlShape["form
 /** A client page with one proof toast over it, where the app's viewport draws it. */
 export function withProofToast(moment: ProofToastMoment): Decorator {
   return withHeldToast((formatMessage) => showProofToast(moment, formatMessage));
+}
+
+/**
+ * A client page with the queue's failure toast over it, for an upload that waits in another of
+ * the member's gardens: it names the garden and offers the switcher (PWA Home step 12).
+ */
+export function withQueueFailureToast(kind: "work" | "approval", gardenName: string): Decorator {
+  return withHeldToast((formatMessage) =>
+    createQueueToasts(formatMessage).jobFailed(kind, undefined, {
+      gardenName,
+      openSwitcher: () => undefined,
+    })
+  );
 }

@@ -27,12 +27,13 @@ import {
 import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { logger } from "../../modules/app/logger";
-import { getGardenAssessments } from "../../modules/data/eas";
+import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
+import { getPublicGardenAssessments, getPublicGardenHypercerts } from "./publicReportingRecords";
 import { getActions, getGardens } from "../../modules/data/greengoods";
-import { getGardenHypercerts } from "../../modules/data/hypercerts-fetch";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 import {
   createPublicImpactSlice,
+  PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP,
   PUBLIC_IMPACT_DEFAULT_PAGE_SIZE,
   PUBLIC_IMPACT_GARDEN_FETCH_CAP,
   type PublicImpactEvidenceRecord,
@@ -55,6 +56,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
   return useQuery({
     queryKey: publicKeys.impactEvidence(chainId, page, pageSize),
     queryFn: async (): Promise<PublicImpactSlice> => {
+      const reporting = createPublicReportingRead(chainId);
       const gardens = await getGardens();
       // Same predicate the archive and the proof counters use. A garden hidden
       // from the website must not leak back in through its work records.
@@ -67,7 +69,8 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       const { works, partial: worksPartial } = await fetchListedApprovedWorks(
         queryClient,
         visibleGardens.map((garden) => garden.id),
-        chainId
+        chainId,
+        reporting
       );
 
       const latestWorkByGarden = new Map<string, number>();
@@ -100,10 +103,20 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
       // `actionUID` but no `domain` field of their own.
       const [assessmentResults, hypercertResults, actions] = await Promise.all([
         Promise.allSettled(
-          cappedGardenSources.map((garden) => getGardenAssessments(garden.id, chainId))
+          cappedGardenSources.map((garden) =>
+            getPublicGardenAssessments(garden.id, chainId, reporting)
+          )
         ),
         Promise.allSettled(
-          cappedGardenSources.map((garden) => getGardenHypercerts(garden.id, chainId))
+          // One past the cap tells a Garden at the cap from one beyond it.
+          cappedGardenSources.map((garden) =>
+            getPublicGardenHypercerts(
+              garden.id,
+              chainId,
+              PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP + 1,
+              reporting
+            )
+          )
         ),
         getActions().catch((error) => {
           logger.warn("[usePublicImpactEvidence] action catalogue fetch failed", { error });
@@ -120,6 +133,10 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
 
       const easFailed = assessmentResults.some((result) => result.status === "rejected");
       const certFailed = hypercertResults.some((result) => result.status === "rejected");
+      const certCapped = hypercertResults.some(
+        (result) =>
+          result.status === "fulfilled" && result.value.length > PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP
+      );
       if (easFailed) {
         logger.warn("[usePublicImpactEvidence] one or more EAS assessment reads failed");
       }
@@ -183,7 +200,7 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
         if (result.status !== "fulfilled") return;
         const garden = cappedGardenSources[index];
         if (!garden) return;
-        for (const cert of result.value) {
+        for (const cert of result.value.slice(0, PUBLIC_IMPACT_CERTIFICATE_FETCH_CAP)) {
           records.push({
             id: `certificate:${cert.id}`,
             kind: "certificate",
@@ -207,6 +224,8 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
         page,
         pageSize,
         easFailed,
+        certificatesFailed: certFailed,
+        certificatesCapped: certCapped,
         partialData: easFailed || certFailed || worksPartial,
       });
     },

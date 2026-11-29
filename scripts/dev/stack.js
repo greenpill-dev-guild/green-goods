@@ -36,7 +36,14 @@ const pm2 = require("pm2");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
-const PRODUCTION_INDEXER_URL = "https://indexer.hyperindex.xyz/e6edffd/v1/graphql";
+/**
+ * The prod profile reads the hosted indexer from the environment; there is no built-in deployment.
+ * Empty when the environment names none, and `main` refuses to launch the profile then.
+ */
+function hostedIndexerUrl() {
+  const url = process.env.VITE_ENVIO_INDEXER_URL?.trim() ?? "";
+  return /^https?:\/\//.test(url) && !/\/\/(localhost|127\.0\.0\.1)[:/]/.test(url) ? url : "";
+}
 const PRODUCTION_AGENT_URL = "https://agent.greengoods.app";
 const LOCAL_INDEXER_URL = "http://localhost:3006/v1/graphql";
 const ARBITRUM_PUBLIC_RPC_URL = "https://arb1.arbitrum.io/rpc";
@@ -517,15 +524,18 @@ function productionProfileEnv(group) {
     VITE_LOCAL_FORK_RPC_URL: fork ? "http://127.0.0.1:3009" : "",
     ARBITRUM_RPC_URL: fork ? "http://127.0.0.1:3009" : ARBITRUM_PUBLIC_RPC_URL,
     VITE_ENABLE_ANVIL_WALLETS: String(fork),
-    VITE_ENVIO_INDEXER_URL: group === "prod" ? PRODUCTION_INDEXER_URL : LOCAL_INDEXER_URL,
+    VITE_ENVIO_INDEXER_URL: group === "prod" ? hostedIndexerUrl() : LOCAL_INDEXER_URL,
     VITE_API_BASE_URL: hostedAgent ? PRODUCTION_AGENT_URL : "http://127.0.0.1:3005",
   };
 }
 
 /**
  * Apply a stack profile without re-enabling explicitly disabled local Vite connections.
- * Hosted and fork profiles always use their own indexer: fork writes land only in the
- * local fork indexer, so a configured hosted indexer would hide them.
+ * Hosted and fork profiles always use their own indexer. For fork that is the local indexer this
+ * stack starts and its smoke check reads, so a configured hosted indexer cannot leave the apps
+ * on a service the stack never checked. It is not an indexer of the fork: the indexer's Envio
+ * config has no RPC source and its container is given no RPC variable, so it reads live Arbitrum
+ * through HyperSync and writes made on the Anvil fork never reach indexed reads.
  */
 export function applyGroupEnvironment(app, group) {
   const profileEnv = productionProfileEnv(group);
@@ -592,7 +602,7 @@ export function productionModeNotice(group, connections = launchConnections([], 
   const { VITE_CHAIN_ID: chainId, VITE_ENVIO_INDEXER_URL: indexerUrl } = connections.env;
   const arbitrum = chainId === "42161";
   const indexerMode =
-    indexerUrl === PRODUCTION_INDEXER_URL
+    group === "prod"
       ? "hosted production indexer"
       : indexerUrl === LOCAL_INDEXER_URL
         ? "local live-indexer mirror on localhost:3006"
@@ -731,6 +741,10 @@ async function main() {
   }
 
   const group = parsed.mode === "group" ? parsed.group : "";
+  if (group === "prod" && !hostedIndexerUrl()) {
+    console.error("[stack] The prod profile needs VITE_ENVIO_INDEXER_URL set to the hosted indexer URL.");
+    process.exit(1);
+  }
   const apps = allApps
     .filter((app) => parsed.names.includes(app.name))
     .map((app) => applyGroupEnvironment(app, group));

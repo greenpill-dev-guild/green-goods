@@ -36,6 +36,7 @@ const mockActions = [
     domain: 1, // AGRO
     capitals: [3], // LIVING
     media: ["https://example.com/tree.jpg"],
+    instructions: "ipfs://bafkreitreeplantinginstructions",
     inputs: [],
     startTime: 1700000000,
     endTime: 1800000000,
@@ -143,7 +144,7 @@ describe("ActionsGallery", () => {
     expect(screen.getByRole("img", { name: "Tree Planting" })).toBeInTheDocument();
   });
 
-  it.each(["{Enter}", " "])("opens an action with the keyboard (%s)", async (key) => {
+  it.each(["{Enter}", " "])("opens an action by keyboard (%s) and returns focus", async (key) => {
     const user = userEvent.setup();
     renderView();
     const card = screen.getByRole("button", { name: /Tree Planting/ });
@@ -152,9 +153,23 @@ describe("ActionsGallery", () => {
     for (let step = 0; step < 20 && document.activeElement !== card; step++) await user.tab();
     expect(card).toHaveFocus();
     await user.keyboard(key);
-    expect(screen.getByRole("dialog", { name: "Tree Planting" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Tree Planting" });
+    // Opening moves focus into the dialog; closing it hands focus back to the card.
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
+  });
+
+  it("returns focus to a card the browser left unfocused when it was pressed", () => {
+    renderView();
+    const card = screen.getByRole("button", { name: /Tree Planting/ });
+    // A bare click moves no focus, as a click or tap on a button moves none in Safari.
+    fireEvent.click(card);
+    expect(screen.getByRole("dialog", { name: "Tree Planting" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
   });
 
   it("reserves square-cornered dialog media before load and after load or failure", () => {
@@ -180,6 +195,25 @@ describe("ActionsGallery", () => {
     expect(within(dialog).queryByText(/Install the Green Goods app/)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("img")).not.toBeInTheDocument();
     expect(within(dialog).getByText(mockActions[1].description)).toBeInTheDocument();
+  });
+
+  // PUB-055: an action's dialog links the instructions it was published with.
+  it("links an action's published instructions as its source, and nothing it lacks", () => {
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: /Tree Planting/ }));
+    const source = within(screen.getByRole("dialog", { name: "Tree Planting" })).getByRole("link", {
+      name: "View Source",
+    });
+    expect(source.getAttribute("href")).toMatch(/\/ipfs\/bafkreitreeplantinginstructions$/);
+    expect(source).toHaveAttribute("target", "_blank");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /Solar Panel Installation/ }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Solar Panel Installation" })).queryByRole("link", {
+        name: "View Source",
+      })
+    ).not.toBeInTheDocument();
   });
 
   it("uses a full-width mobile sheet and caps its width only on desktop", () => {

@@ -19,7 +19,7 @@ async function clientRaceHarness() {
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const testCase = {
     id: "PUB-001",
-    tab: "Public Website",
+    tab: "Green Goods Website",
     area: "Funding",
     pri: "P0",
     scenario: "Donate end to end",
@@ -175,7 +175,7 @@ async function outboxDurabilityHarness() {
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const testCase = {
     id: "PUB-001",
-    tab: "Public Website",
+    tab: "Green Goods Website",
     area: "Funding",
     pri: "P0",
     scenario: "Donate end to end",
@@ -361,7 +361,7 @@ async function inFlightFieldHarness() {
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const testCase = {
     id: "PUB-001",
-    tab: "Public Website",
+    tab: "Green Goods Website",
     area: "Funding",
     pri: "P0",
     scenario: "Donate end to end",
@@ -477,7 +477,7 @@ async function authRecoveryHarness() {
   const other = "0x22682c3d3848294ff9bcbf3f0ddf48a605446b56";
   const testCase = {
     id: "PUB-001",
-    tab: "Public Website",
+    tab: "Green Goods Website",
     area: "Funding",
     pri: "P0",
     scenario: "Donate end to end",
@@ -572,7 +572,7 @@ async function displayLabelHarness() {
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const testCase = {
     id: "PUB-001",
-    tab: "Public Website",
+    tab: "Green Goods Website",
     area: "Funding",
     pri: "P0",
     scenario: "Donate end to end",
@@ -731,9 +731,9 @@ async function journeyModeHarness() {
 
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const cases = [
-    { id: "ADM-002", tab: "Admin Dashboard", area: "Delivery", pri: "P0", scenario: "Third", preconditions: ["Third condition"], steps: ["Third step"], expected: "Third result", role: "steward", rp: false, rd: false, tx: true },
-    { id: "PWA-001", tab: "PWA", area: "Claim", pri: "P0", scenario: "Second", preconditions: ["Second condition"], steps: ["Second step"], expected: "Second result", role: "gardener", rp: false, rd: false, tx: true },
-    { id: "ADM-001", tab: "Admin Dashboard", area: "Prepare", pri: "P1", scenario: "First", preconditions: ["First condition", "Shared cycle visible"], steps: ["First step"], expected: "First result", role: "steward", rp: false, rd: false, tx: true },
+    { id: "ADM-002", tab: "Green Goods Hub", area: "Delivery", pri: "P0", scenario: "Third", preconditions: ["Third condition"], steps: ["Third step"], expected: "Third result", role: "steward", rp: false, rd: false, tx: true },
+    { id: "PWA-001", tab: "Green Goods App", area: "Claim", pri: "P0", scenario: "Second", preconditions: ["Second condition"], steps: ["Second step"], expected: "Second result", role: "gardener", rp: false, rd: false, tx: true },
+    { id: "ADM-001", tab: "Green Goods Hub", area: "Prepare", pri: "P1", scenario: "First", preconditions: ["First condition", "Shared cycle visible"], steps: ["First step"], expected: "First result", role: "steward", rp: false, rd: false, tx: true },
   ];
   const lanes = [
     { id: "review", label: "Protocol & review", role: "Protocol steward" },
@@ -899,7 +899,7 @@ async function journeyModeHarness() {
     beforeParse(window) {
       Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
       window.sessionStorage.setItem("qa-view", JSON.stringify({
-        tab: "Admin Dashboard",
+        tab: "Green Goods Hub",
         filter: "all",
         sort: "journey",
         scope: "overview",
@@ -920,7 +920,7 @@ async function journeyModeHarness() {
       window.fetch = async (input, init = {}) => {
         const target = String(input);
         if (target === "catalog.json") {
-          return response({ tabs: ["PWA", "Admin Dashboard"], journeys, locales, cases });
+          return response({ tabs: ["Green Goods App", "Green Goods Hub"], journeys, locales, cases });
         }
         if (target !== "/api/state") throw new Error(`unexpected fetch ${target}`);
         if (init.method === "POST") {
@@ -1053,7 +1053,8 @@ async function journeyModeHarness() {
     assert.equal(dom.window.localStorage.getItem("qa-locale"), "pt");
 
     const mobileRules = [...document.styleSheets[0].cssRules]
-      .filter((rule) => rule.conditionText === "(max-width:720px)")
+      // CSSOM serializers can insert spaces without changing the media query.
+      .filter((rule) => rule.conditionText?.replace(/\s+/g, "") === "(max-width:720px)")
       .flatMap((rule) => [...rule.cssRules]);
     const mobileVerdicts = mobileRules.find((rule) => rule.selectorText === ".st");
     const mobileSavebar = mobileRules.find((rule) => rule.selectorText === ".savebar");
@@ -1066,7 +1067,7 @@ async function journeyModeHarness() {
     document.querySelector('[data-f="open"]')?.click();
     assert.deepEqual([...document.querySelectorAll(".rid b")].map((node) => node.textContent), ["ADM-001"]);
     document.querySelector('[data-f="all"]')?.click();
-    document.querySelector('[data-tab="Admin Dashboard"]')?.click();
+    document.querySelector('[data-tab="Green Goods Hub"]')?.click();
     assert.deepEqual([...document.querySelectorAll(".rid b")].map((node) => node.textContent), ["ADM-001"]);
     assert.equal([...timers.values()].filter((timer) => timer.delay === 900).length, 0);
     assert.equal(posts.length, 1, "filtering journey rows must remain read-only");
@@ -1104,10 +1105,10 @@ async function runsHarness() {
   const OWNER = "0x0000000000000000000000000000000000000001";
   const at = "2026-09-04T19:00:00.000Z";
   const cases = [
-    { id: "PWA-051", tab: "PWA", area: "Garden Join", pri: "P0", scenario: "Join an open garden", preconditions: [], steps: ["Join"], expected: "Joined", role: "gardener", rp: false, rd: false, tx: true, replaces: ["PWA-021"] },
-    { id: "PWA-052", tab: "PWA", area: "Garden Join", pri: "P0", scenario: "Request to join", preconditions: [], steps: ["Request"], expected: "Pending", role: "gardener", rp: false, rd: false, tx: true, replaces: ["PWA-021"] },
-    { id: "PUB-001", tab: "PWA", area: "Home", pri: "P1", scenario: "Home renders", preconditions: [], steps: ["Open /"], expected: "Usable", role: "none", rp: false, rd: false, tx: false },
-    { id: "ADM-001", tab: "Admin Dashboard", area: "Shell", pri: "P0", scenario: "Admin shell", preconditions: [], steps: ["Open /hub"], expected: "Usable", role: "steward", rp: false, rd: false, tx: false },
+    { id: "PWA-051", tab: "Green Goods App", area: "Garden Join", pri: "P0", scenario: "Join an open garden", preconditions: [], steps: ["Join"], expected: "Joined", role: "gardener", rp: false, rd: false, tx: true, replaces: ["PWA-021"] },
+    { id: "PWA-052", tab: "Green Goods App", area: "Garden Join", pri: "P0", scenario: "Request to join", preconditions: [], steps: ["Request"], expected: "Pending", role: "gardener", rp: false, rd: false, tx: true, replaces: ["PWA-021"] },
+    { id: "PUB-001", tab: "Green Goods App", area: "Home", pri: "P1", scenario: "Home renders", preconditions: [], steps: ["Open /"], expected: "Usable", role: "none", rp: false, rd: false, tx: false },
+    { id: "ADM-001", tab: "Green Goods Hub", area: "Shell", pri: "P0", scenario: "Admin shell", preconditions: [], steps: ["Open /review"], expected: "Usable", role: "steward", rp: false, rd: false, tx: false },
   ];
   const runs = [
     { id: "run-1", n: 1, label: "Baseline", legacy: true, openedAt: "2026-08-29T09:00:00.000Z", openedBy: null, openedByLabel: null, closedAt: "2026-09-08T14:00:00.000Z", closedBy: OWNER, closedByLabel: "Tester A", environment: "beta", catalog: null, builds: {}, window: { from: "2026-08-29T09:00:00.000Z", to: "2026-09-08T14:00:00.000Z" } },
@@ -1145,7 +1146,7 @@ async function runsHarness() {
     readAt: new Date().toISOString(),
     runs,
     run: runId,
-    openRun: server.openRun,
+    openRuns: { beta: server.openRun },
   });
   const openNext = (label) => {
     const current = runs[runs.length - 1];
@@ -1172,7 +1173,7 @@ async function runsHarness() {
     url: "http://localhost:4610/",
     virtualConsole,
     beforeParse(window) {
-      window.sessionStorage.setItem("qa-view", JSON.stringify({ tab: "PWA", filter: "all", sort: "walk", scope: "Tester A" }));
+      window.sessionStorage.setItem("qa-view", JSON.stringify({ tab: "Green Goods App", filter: "all", sort: "walk", scope: "Tester A" }));
       // A queue written by the page before it keyed queues by run.
       window.localStorage.setItem("qa-outbox:" + OWNER, JSON.stringify({ owner: OWNER, person: "Tester A", delta: { "ADM-001": { s: "blocked" } } }));
       window.setTimeout = (callback, delay = 0) => {
@@ -1186,13 +1187,13 @@ async function runsHarness() {
       window.fetch = async (input, init = {}) => {
         const target = String(input);
         if (target === "catalog.json") {
-          return response({ revision: "abc123def456", tabs: ["PWA", "Admin Dashboard"], journeys: [], locales: {}, cases });
+          return response({ revision: "abc123def456", tabs: ["Green Goods App", "Green Goods Hub"], journeys: [], locales: {}, cases });
         }
         if (target === "/api/runs") {
           const body = JSON.parse(String(init.body));
           rollovers.push(body);
           const { closed, opened } = openNext(body.label);
-          return response({ ok: true, closed, opened, runs, openRun: opened.id });
+          return response({ ok: true, closed, opened, runs, openRuns: { beta: opened.id } });
         }
         const [route, query] = target.split("?");
         if (route !== "/api/state") throw new Error("unexpected fetch " + target);
@@ -1201,7 +1202,7 @@ async function runsHarness() {
           posts.push(body);
           const run = runs.find((candidate) => candidate.id === body.run);
           if (body.run && (!run || run.closedAt)) {
-            return response({ error: body.run + " is closed", reason: run ? "closed" : "unknown", openRun: server.openRun }, 409);
+            return response({ error: body.run + " is closed", reason: run ? "closed" : "unknown", openRuns: { beta: server.openRun } }, 409);
           }
           const target = body.run || server.openRun;
           for (const [caseId, patch] of Object.entries(body.entries || {})) {
@@ -1308,12 +1309,12 @@ async function runsHarness() {
     await runTimer(900);
     assert.equal(posts[1].run, "run-2");
     assert.deepEqual(posts[2], { entries: { "PWA-052": { s: "blocked" } }, run: "run-3" });
-    assert.ok(document.querySelector("#savebar")?.textContent.includes("Run 2 · Re-QA 2026-09-08 was closed — your pending saves went to run-3"), document.querySelector("#savebar")?.textContent);
+    assert.ok(document.querySelector("#savebar")?.textContent.includes("Run 2 · Re-QA 2026-09-08 was closed. Your saves went to run-3."), document.querySelector("#savebar")?.textContent);
     assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-2"), null);
     assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-3"), null);
     await flush();
     await flush();
-    assert.equal(gets[gets.length - 1], "open");
+    assert.equal(gets[gets.length - 1], "run-3");
     assert.equal(document.querySelector("#qa-run-select")?.value, "run-3");
     assert.ok(document.querySelector(".run-summary")?.textContent.includes("Run 3 · Re-QA later"));
     assert.equal(JSON.parse(dom.window.sessionStorage.getItem("qa-view")).run, "run-3");
@@ -1331,7 +1332,7 @@ async function runsHarness() {
     document.querySelector("#qa-run-rollover")?.click();
     const form = document.querySelector("#qa-rollover");
     assert.ok(form, "rollover form");
-    assert.ok(form.querySelector(".rollover-confirm")?.textContent.includes("Close Run 3 · Re-QA later and open Run 4"));
+    assert.ok(form.querySelector(".rollover-confirm")?.textContent.includes("Close Run 3 · Re-QA later and open a new run in Beta"));
     form.querySelector("#qa-rollover-label").value = " Re-QA   2026-09-09 ";
     form.querySelector('[name="client"]').value = "D4D860573";
     form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -1341,7 +1342,7 @@ async function runsHarness() {
     assert.deepEqual(rollovers[0], { action: "rollover", expectedOpenRun: "run-3", label: "Re-QA   2026-09-09", environment: "beta", builds: { client: "d4d860573" }, catalog: { revision: "abc123def456", activeCases: 4 } });
     assert.equal(document.querySelector("#qa-rollover"), null);
     assert.equal(document.querySelector("#qa-run-select")?.value, "run-4");
-    assert.ok(document.querySelector("#savebar")?.textContent.includes("opened — recording continues there"));
+    assert.ok(document.querySelector("#savebar")?.textContent.includes("opened. Recording continues there."));
     assert.equal(jsdomError, null, jsdomError);
   } finally {
     dom.window.close();
@@ -1364,7 +1365,7 @@ async function runsHarness() {
       window.setInterval = () => 1;
       window.fetch = async (input, init = {}) => {
         const target = String(input);
-        if (target === "catalog.json") return response({ tabs: ["PWA", "Admin Dashboard"], journeys: [], locales: {}, cases });
+        if (target === "catalog.json") return response({ tabs: ["Green Goods App", "Green Goods Hub"], journeys: [], locales: {}, cases });
         if (target !== "/api/state") throw new Error("unexpected fetch " + target);
         if (init.method === "POST") {
           legacyPosts.push(JSON.parse(String(init.body)));
@@ -1408,9 +1409,9 @@ async function carryPromptHarness() {
   const page = readFileSync(path.join(process.cwd(), "packages", "qa", "index.html"), "utf8");
   const OWNER = "0x0000000000000000000000000000000000000001";
   const cases = [
-    { id: "PWA-051", tab: "PWA", area: "Garden Join", pri: "P0", scenario: "Join an open garden", preconditions: [], steps: ["Join"], expected: "Joined", role: "gardener", rp: false, rd: false, tx: true },
-    { id: "PWA-052", tab: "PWA", area: "Garden Join", pri: "P0", scenario: "Request to join", preconditions: [], steps: ["Request"], expected: "Pending", role: "gardener", rp: false, rd: false, tx: true },
-    { id: "PWA-053", tab: "PWA", area: "Offline", pri: "P1", scenario: "Works offline", preconditions: [], steps: ["Go offline"], expected: "Usable", role: "gardener", rp: false, rd: false, tx: false },
+    { id: "PWA-051", tab: "Green Goods App", area: "Garden Join", pri: "P0", scenario: "Join an open garden", preconditions: [], steps: ["Join"], expected: "Joined", role: "gardener", rp: false, rd: false, tx: true },
+    { id: "PWA-052", tab: "Green Goods App", area: "Garden Join", pri: "P0", scenario: "Request to join", preconditions: [], steps: ["Request"], expected: "Pending", role: "gardener", rp: false, rd: false, tx: true },
+    { id: "PWA-053", tab: "Green Goods App", area: "Offline", pri: "P1", scenario: "Works offline", preconditions: [], steps: ["Go offline"], expected: "Usable", role: "gardener", rp: false, rd: false, tx: false },
   ];
   const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => structuredClone(body) });
   const flush = async () => {
@@ -1422,7 +1423,7 @@ async function carryPromptHarness() {
   const openRunRecord = (n, label) => ({ id: "run-" + n, n, label, openedAt: "2026-09-20T14:00:00.000Z", openedBy: OWNER, openedByLabel: "Tester A", closedByLabel: null, environment: "beta", catalog: null, builds: {}, window: null });
 
   /** One page life. `seed` writes localStorage before the page script runs. */
-  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo }, body) {
+  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo, holdSave, prepareStorage }, body) {
     const posts = [];
     const rollovers = [];
     const timers = new Map();
@@ -1440,6 +1441,7 @@ async function carryPromptHarness() {
       virtualConsole,
       beforeParse(window) {
         if (seed) for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, value);
+        prepareStorage?.(window);
         window.setTimeout = (callback, delay = 0) => {
           const id = ++timerId;
           timers.set(id, { callback, delay });
@@ -1451,7 +1453,7 @@ async function carryPromptHarness() {
         window.fetch = async (input, init = {}) => {
           const target = String(input);
           if (target === "catalog.json") {
-            return response({ revision: "abc123def456", tabs: ["PWA"], journeys: [], locales: {}, cases });
+            return response({ revision: "abc123def456", tabs: ["Green Goods App"], journeys: [], locales: {}, cases });
           }
           if (target === "/api/runs") {
             const requested = JSON.parse(String(init.body));
@@ -1464,13 +1466,14 @@ async function carryPromptHarness() {
             const opened = openRunRecord(current.n + 1, requested.label);
             server.runs.push(opened);
             server.openRun = opened.id;
-            return response({ ok: true, closed: current, opened, runs: server.runs, openRun: opened.id });
+            return response({ ok: true, closed: current, opened, runs: server.runs, openRuns: { beta: opened.id } });
           }
           const [route, query] = target.split("?");
           if (route !== "/api/state") throw new Error("unexpected fetch " + target);
           if (init.method === "POST") {
             const sent = JSON.parse(String(init.body));
             posts.push(sent);
+            if (holdSave) await holdSave;
             if (failPostsFor && sent.run === failPostsFor) {
               return response({ error: "entries could not be saved" }, 503);
             }
@@ -1501,7 +1504,7 @@ async function carryPromptHarness() {
             readAt: new Date().toISOString(),
             runs: server.runs,
             run: requested || server.openRun,
-            openRun: server.openRun,
+            openRuns: Object.fromEntries(server.runs.filter((run) => !run.closedAt).map((run) => [run.environment, run.id])),
           });
         };
       },
@@ -1677,6 +1680,165 @@ async function carryPromptHarness() {
       assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-2"), null);
     },
   );
+  // A closed production queue is never offered or sent into the open beta
+  // run, even when both runs are loaded by the same tester in the same tab.
+  await pageLife(
+    {
+      runs: [
+        { ...closedRun(2, "Previous production", "2026-09-20T14:00:00.000Z"), environment: "production" },
+        openRunRecord(3, "Current beta"),
+        { ...openRunRecord(4, "Current production"), environment: "production" },
+      ],
+      openRun: "run-3",
+      seed: { ["qa-outbox:" + OWNER + ":run-2"]: strandedQueue },
+    },
+    async ({ dom, posts, runTimer }) => {
+      const document = dom.window.document;
+      assert.equal(document.querySelector("#qa-environment-select")?.value, "beta");
+      assert.equal(document.querySelector(".carry-row"), null, "beta cannot adopt production work");
+      const environment = document.querySelector("#qa-environment-select");
+      environment.value = "production";
+      environment.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      assert.equal(dom.window.localStorage.getItem("qa-environment:" + OWNER), "production");
+      assert.equal(document.querySelector("#qa-run-select")?.value, "run-4");
+      assert.match(document.querySelector(".carry-confirm")?.textContent || "", /Send them to Run 4 · Current production/);
+      assert.deepEqual(posts, []);
+      document.querySelector("#qa-carry-send").click();
+      await runTimer(400);
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].run, "run-4");
+      assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-3"), null);
+    },
+  );
+
+  const previousBeta = closedRun(1, "Previous beta", "2026-09-20T14:00:00.000Z");
+  const production = { ...openRunRecord(2, "Current production"), environment: "production" };
+  const chooseProduction = (dom) => {
+    const control = dom.window.document.querySelector("#qa-environment-select");
+    control.value = "production";
+    control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  };
+
+  // A run-less queue predates environment-scoped runs. Production must
+  // neither adopt it nor retire its only stored copy.
+  const legacyKey = "qa-outbox:" + OWNER;
+  const legacyDelta = { "PWA-051": { s: "blocked" } };
+  const legacyQueue = JSON.stringify({ owner: OWNER, person: "Tester A", delta: legacyDelta });
+  await pageLife(
+    { runs: [previousBeta, production], openRun: "run-2", seed: { [legacyKey]: legacyQueue } },
+    async ({ dom, posts, server, poll, runTimer }) => {
+      chooseProduction(dom);
+      await flush();
+      const document = dom.window.document;
+      assert.equal(document.querySelector("#qa-run-select").value, "run-2");
+      assert.equal(document.querySelector('[data-id="PWA-051"][aria-pressed="true"]'), null);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), legacyQueue);
+      assert.deepEqual(posts, []);
+
+      server.runs.push(openRunRecord(3, "Current beta"));
+      const control = document.querySelector("#qa-environment-select");
+      control.value = "beta";
+      control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      await poll();
+      await runTimer(400);
+      assert.deepEqual(posts, [{ entries: legacyDelta, run: "run-3" }]);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), null);
+    },
+  );
+
+  // An exact beta queue can coexist with keys from before runs existed.
+  // Its status wins. Older notes and drafts added by another tab survive.
+  await pageLife(
+    {
+      runs: [openRunRecord(1, "Current beta"), production],
+      openRun: "run-1",
+      seed: {
+        ["qa-environment:" + OWNER]: "production",
+        [legacyKey]: JSON.stringify({
+          owner: OWNER, person: "Tester A",
+          delta: {
+            "PWA-051": { s: "blocked", n: "Synthetic legacy note", at: twoDaysAgo },
+            "PWA-052": { s: "fail" },
+          },
+        }),
+        [legacyKey + ":run-1"]: JSON.stringify({
+          owner: OWNER, person: "Tester A", run: "run-1", delta: { "PWA-051": { s: "pass" } },
+        }),
+      },
+      prepareStorage(window) {
+        const read = window.Storage.prototype.getItem;
+        let reads = 0;
+        window.Storage.prototype.getItem = function (key) {
+          if (key === legacyKey + ":run-1" && ++reads === 2) {
+            const current = JSON.parse(read.call(this, key));
+            current.delta["PWA-053"] = { n: "Synthetic newer draft" };
+            this.setItem(key, JSON.stringify(current));
+          }
+          return read.call(this, key);
+        };
+      },
+    },
+    async ({ dom, posts, runTimer }) => {
+      const document = dom.window.document;
+      const control = document.querySelector("#qa-environment-select");
+      assert.equal(control.value, "production");
+      assert.ok(dom.window.localStorage.getItem(legacyKey));
+      control.value = "beta";
+      control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      await runTimer(400);
+      assert.deepEqual(posts, [{
+        run: "run-1",
+        entries: {
+          "PWA-051": { s: "pass", n: "Synthetic legacy note" },
+          "PWA-052": { s: "fail" },
+          "PWA-053": { n: "Synthetic newer draft" },
+        },
+      }]);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), null);
+    },
+  );
+
+  // Polling an environment from closed history into a newly open run should
+  // resume its existing per-run queue without asking for a page reload.
+  await pageLife(
+    { runs: [previousBeta, production], openRun: "run-2" },
+    async ({ dom, posts, server, poll, runTimer }) => {
+      server.runs.push(openRunRecord(3, "Current beta"));
+      const key = "qa-outbox:" + OWNER + ":run-3";
+      dom.window.localStorage.setItem(key, JSON.stringify({ owner: OWNER, person: "Tester A", run: "run-3", delta: legacyDelta }));
+      await poll();
+      assert.equal(dom.window.document.querySelector("#qa-run-select").value, "run-3");
+      await runTimer(400);
+      assert.deepEqual(posts, [{ entries: legacyDelta, run: "run-3" }]);
+      assert.equal(dom.window.localStorage.getItem(key), null);
+    },
+  );
+
+  // Changing environments waits for the old queue to settle. A confirmation
+  // from the old environment cannot be submitted during that wait.
+  const holdSave = Promise.withResolvers();
+  await pageLife(
+    { runs: [openRunRecord(1, "Current beta"), production], openRun: "run-1", holdSave: holdSave.promise },
+    async ({ dom, posts, rollovers }) => {
+      const document = dom.window.document;
+      document.querySelector('[data-id="PWA-051"][data-s="pass"]').click();
+      document.querySelector("#qa-run-rollover").click();
+      assert.ok(document.querySelector("#qa-rollover"), "beta confirmation is visible");
+      chooseProduction(dom);
+      const staleForm = document.querySelector("#qa-rollover");
+      staleForm?.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+      holdSave.resolve();
+      await flush();
+      assert.deepEqual(posts, [{ entries: { "PWA-051": { s: "pass" } }, run: "run-1" }]);
+      assert.deepEqual(rollovers, []);
+      assert.equal(document.querySelector("#qa-environment-select").value, "production");
+      assert.equal(document.querySelector("#qa-run-select").value, "run-2");
+    },
+  );
+
 }
 
 describe("QA app client races", () => {
@@ -1684,115 +1846,24 @@ describe("QA app client races", () => {
   // runs past Vitest's 5s default — the cause of the intermittent timeout here.
   const JSDOM_SUBPROCESS_TIMEOUT_MS = 120_000;
 
-  it("does not let a stale poll roll back a note that already showed saved", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${clientRaceHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("keeps an unsent note across a page session and sends it on the next open", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${outboxDurabilityHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("does not resend a verdict the server already stored alongside a later note", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${inFlightFieldHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("surfaces expiry and will not move unsaved work to a switched wallet", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${authRecoveryHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("keeps mutable and prototype-shaped display labels presentation-only", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${displayLabelHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("keeps runs apart: keyed queues, read-only closed runs, compare, Re-QA, re-targeting, and rollover", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${runsHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("offers work stranded by a closed run instead of sending it into the next one", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${carryPromptHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "inherit", timeout: JSDOM_SUBPROCESS_TIMEOUT_MS },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
-
-  it("orders a cross-surface journey, restores its view, and separates Act from Verify", () => {
-    execFileSync(
-      "node",
-      [
-        "scripts/dev/node-cli.js",
-        "node",
-        "--input-type=module",
-        "--eval",
-        `await (${journeyModeHarness.toString()})()`,
-      ],
-      { cwd: repoRoot, stdio: "pipe" },
-    );
-  }, JSDOM_SUBPROCESS_TIMEOUT_MS);
+  for (const [title, harness, stdio] of [
+    ["does not let a stale poll roll back a note that already showed saved", clientRaceHarness, "pipe"],
+    ["keeps an unsent note across a page session and sends it on the next open", outboxDurabilityHarness, "pipe"],
+    ["does not resend a verdict the server already stored alongside a later note", inFlightFieldHarness, "pipe"],
+    ["surfaces expiry and will not move unsaved work to a switched wallet", authRecoveryHarness, "pipe"],
+    ["keeps mutable and prototype-shaped display labels presentation-only", displayLabelHarness, "pipe"],
+    ["keeps runs apart: keyed queues, read-only closed runs, compare, Re-QA, re-targeting, and rollover", runsHarness, "pipe"],
+    ["offers work stranded by a closed run instead of sending it into the next one", carryPromptHarness, "inherit"],
+    ["orders a cross-surface journey, restores its view, and separates Act from Verify", journeyModeHarness, "pipe"],
+  ] as const) {
+    it(title, () => {
+      execFileSync("node", [
+        "scripts/dev/node-cli.js", "node", "--input-type=module", "--eval",
+        `await (${harness.toString()})()`,
+      ], {
+        cwd: repoRoot, stdio,
+        ...(stdio === "inherit" ? { timeout: JSDOM_SUBPROCESS_TIMEOUT_MS } : {}),
+      });
+    }, JSDOM_SUBPROCESS_TIMEOUT_MS);
+  }
 });

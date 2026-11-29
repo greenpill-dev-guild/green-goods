@@ -1,3 +1,5 @@
+import { Button } from "@green-goods/shared/components/Button";
+import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import {
@@ -10,55 +12,77 @@ import {
 } from "@green-goods/shared/hooks/commitment-pooling/useProtocolPool";
 import type { Address } from "@green-goods/shared/types/domain";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
-import { RiArrowRightLine, RiRefreshLine } from "@remixicon/react";
-import { useMemo, useState } from "react";
+import {
+  RiArrowRightLine,
+  RiErrorWarningLine,
+  RiRefreshLine,
+  RiSeedlingLine,
+} from "@remixicon/react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
-import { AdminButton } from "@/components/AdminButton";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { poolStatusChip } from "@/views/Garden/Pool/poolPresentation";
-import { HubConfirmQueue } from "@/views/Hub/components/HubConfirmQueue";
+import { ReviewConfirmQueue } from "@/views/Review/components/ReviewConfirmQueue";
+import { GardenCreatorsPanel } from "./GardenCreatorsCard";
 import { ProtocolFundingOperationsPanel } from "./ProtocolFundingOperationsPanel";
 import { SettlementOperationsPanel } from "./SettlementOperationsCard";
+import { VoucherIssuerOnboarding } from "./VoucherIssuerOnboarding";
 
 export interface CommunityPoolsProps {
   chainId: number;
   garden: { id: Address; name: string };
   canManage: boolean;
+  railContent?: ReactNode;
 }
 
 /**
  * Community → Coordination's pooling section. It only ever speaks for the
  * garden selected in the header: that garden's pool, one tap from its console
  * in the Garden workspace. The protocol's own work (settlement, protocol
- * funding, the confirmations the team was asked to step into) appears here
- * only when the selected garden is the Green Goods Community Garden, whose
- * pool the protocol pool is. No other garden's Community tab can reach it, so
- * no setup, edit, or pause of the protocol pool starts from a garden that
- * isn't it.
+ * funding, the confirmations the team was asked to step into, who may create
+ * a garden) appears here only when the selected garden is the Green Goods
+ * Community Garden, whose pool the protocol pool is. No other garden's
+ * Community tab can reach it, so no setup, edit, or pause of the protocol pool
+ * starts from a garden that isn't it.
  */
-export function CommunityPools({ chainId, garden, canManage }: CommunityPoolsProps) {
+export function CommunityPools({ chainId, garden, canManage, railContent }: CommunityPoolsProps) {
   const { isProtocolGarden, protocolPool, ownPool, ownPoolsLoading } = useIsProtocolGarden({
     chainId,
     gardenId: garden.id,
   });
 
+  const gardenPool = (
+    <GardenPoolCard
+      garden={garden}
+      canManage={canManage}
+      isLoading={ownPoolsLoading}
+      pool={ownPool}
+    />
+  );
   return (
     <div
-      className="space-y-4"
+      className="garden-tab-shell"
       data-component="CommunityPools"
       data-region="community-pools"
       data-tone="community"
     >
-      <GardenPoolCard
-        garden={garden}
-        canManage={canManage}
-        isLoading={ownPoolsLoading}
-        pool={ownPool}
-      />
       {isProtocolGarden ? (
-        <ProtocolOperations chainId={chainId} protocolPool={protocolPool} />
-      ) : null}
+        <>
+          <ProtocolOperations
+            chainId={chainId}
+            protocolPool={protocolPool}
+            gardenPool={gardenPool}
+            railContent={railContent}
+          />
+          <GardenCreatorsPanel />
+        </>
+      ) : (
+        <>
+          {gardenPool}
+          {railContent}
+        </>
+      )}
     </div>
   );
 }
@@ -88,9 +112,9 @@ function GardenPoolCard({
           <AdminCardTitle className="truncate" title={garden.name}>
             {garden.name}
           </AdminCardTitle>
-          <p className="mt-1 body-xs text-text-soft">
+          <p className="mt-1 type-body text-text-soft">
             {formatMessage({
-              id: "cockpit.community.pools.currentGardenHint",
+              id: "hub.community.pools.currentGardenHint",
               defaultMessage:
                 "This garden's pool runs from the Garden workspace. One tap takes you there; nothing is duplicated here.",
             })}
@@ -101,28 +125,29 @@ function GardenPoolCard({
             {pool
               ? chip.label
               : formatMessage({
-                  id: "cockpit.garden.pool.unregistered.title",
+                  id: "hub.garden.pool.unregistered.title",
                   defaultMessage: "This garden has no commitment pool",
                 })}
           </StatusBadge>
         )}
       </div>
-      <AdminButton
+      <Button
         type="button"
-        variant="filled"
-        leadingIcon={<RiArrowRightLine className="h-4 w-4" />}
+        emphasis="secondary"
+        size="sm"
+        leadingIcon={<RiArrowRightLine className="h-[18px] w-[18px]" aria-hidden="true" />}
         onClick={() => navigate(adminRoutes.gardenPool({ gardenId: garden.id }))}
         disabled={!canManage}
       >
         {formatMessage({
-          id: "cockpit.community.pools.openConsole",
+          id: "hub.community.pools.openConsole",
           defaultMessage: "Open the Pool Console",
         })}
-      </AdminButton>
+      </Button>
       {!canManage ? (
-        <p className="body-xs text-text-soft">
+        <p className="type-meta text-text-soft">
           {formatMessage({
-            id: "cockpit.community.pools.stewardOnly",
+            id: "hub.community.pools.stewardOnly",
             defaultMessage: "The pool console is for this garden's stewards.",
           })}
         </p>
@@ -140,9 +165,13 @@ function GardenPoolCard({
 function ProtocolOperations({
   chainId,
   protocolPool,
+  gardenPool,
+  railContent,
 }: {
   chainId: number;
   protocolPool: ReturnType<typeof useProtocolPool>;
+  gardenPool: ReactNode;
+  railContent?: ReactNode;
 }) {
   const { formatMessage } = useIntl();
   const { primaryAddress } = useUser();
@@ -164,107 +193,143 @@ function ProtocolOperations({
 
   if (protocolPool.isLoading) {
     return (
-      <div
-        className="space-y-3"
-        role="status"
-        aria-label={formatMessage({
-          id: "cockpit.community.pools.loading",
-          defaultMessage: "Loading the protocol pool",
-        })}
-      >
-        <div className="h-16 rounded-[var(--m3-shape-md)] skeleton-shimmer" aria-hidden />
-        <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" aria-hidden />
-      </div>
+      <>
+        {gardenPool}
+        <div
+          className="space-y-3"
+          role="status"
+          aria-label={formatMessage({
+            id: "hub.community.pools.loading",
+            defaultMessage: "Loading the protocol pool",
+          })}
+        >
+          <div className="h-16 rounded-[var(--m3-shape-md)] skeleton-shimmer" aria-hidden />
+          <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" aria-hidden />
+        </div>
+        {railContent}
+      </>
     );
   }
   if (protocolPool.isError) {
     return (
-      <AdminCard
-        variant="elevated"
-        className="flex min-h-40 flex-col items-center justify-center gap-3 text-center"
-      >
-        <AdminCardTitle>
-          {formatMessage({
-            id: "cockpit.community.pools.readError.title",
-            defaultMessage: "Couldn’t read the protocol pool",
-          })}
-        </AdminCardTitle>
-        <p className="max-w-md body-sm text-text-soft">
-          {formatMessage({
-            id: "cockpit.community.pools.readError.body",
-            defaultMessage:
-              "The module could not be reached. Nothing about the protocol pool has changed.",
-          })}
-        </p>
-        <AdminButton
-          type="button"
-          variant="filled"
-          leadingIcon={<RiRefreshLine className="h-4 w-4" />}
-          onClick={() => void protocolPool.refetch()}
-        >
-          {formatMessage({
-            id: "cockpit.garden.pool.readError.retry",
-            defaultMessage: "Try Again",
-          })}
-        </AdminButton>
-      </AdminCard>
+      <>
+        {gardenPool}
+        <AdminCard variant="elevated">
+          <EmptyState
+            tone="error"
+            icon={<RiErrorWarningLine />}
+            title={formatMessage({
+              id: "hub.community.pools.readError.title",
+              defaultMessage: "Couldn’t read the protocol pool",
+            })}
+            description={formatMessage({
+              id: "hub.community.pools.readError.body",
+              defaultMessage:
+                "The module could not be reached. Nothing about the protocol pool has changed.",
+            })}
+            action={
+              <Button
+                type="button"
+                emphasis="primary"
+                size="sm"
+                leadingIcon={<RiRefreshLine className="h-[18px] w-[18px]" aria-hidden="true" />}
+                onClick={() => void protocolPool.refetch()}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.readError.retry",
+                  defaultMessage: "Try Again",
+                })}
+              </Button>
+            }
+          />
+        </AdminCard>
+        {railContent}
+      </>
     );
   }
   if (!protocolPool.isRegistered || !protocolPool.rootGarden) {
     return (
-      <AdminCard variant="elevated" className="space-y-2" data-testid="protocol-pool-unregistered">
-        <AdminCardTitle>
-          {formatMessage({
-            id: "cockpit.community.pools.unregistered.title",
-            defaultMessage: "No protocol pool is registered yet",
-          })}
-        </AdminCardTitle>
-        <p className="body-sm text-text-soft">
-          {formatMessage({
-            id: "cockpit.community.pools.unregistered.body",
-            defaultMessage:
-              "Registering it is a deployment operation by the Green Goods team. Until then, the team cannot step in as a fallback confirmer anywhere.",
-          })}
-        </p>
-      </AdminCard>
+      <>
+        {gardenPool}
+        <AdminCard variant="elevated" data-testid="protocol-pool-unregistered">
+          <EmptyState
+            icon={<RiSeedlingLine />}
+            title={formatMessage({
+              id: "hub.community.pools.unregistered.title",
+              defaultMessage: "No protocol pool is registered yet",
+            })}
+            description={formatMessage({
+              id: "hub.community.pools.unregistered.body",
+              defaultMessage:
+                "Registering it is a deployment operation by the Green Goods team. Until then, the team cannot step in as a fallback confirmer anywhere.",
+            })}
+          />
+        </AdminCard>
+        {railContent}
+      </>
     );
   }
+  const confirmations = toConfirm.isProtocolSteward ? (
+    <AdminCard
+      className="space-y-2"
+      aria-label={formatMessage({
+        id: "hub.community.pools.confirmations",
+        defaultMessage: "Protocol Confirmations",
+      })}
+    >
+      <AdminCardTitle>
+        {formatMessage({
+          id: "hub.community.pools.confirmations",
+          defaultMessage: "Protocol Confirmations",
+        })}
+      </AdminCardTitle>
+      <p className="type-body text-text-soft">
+        {formatMessage({
+          id: "hub.community.pools.confirmationsHint",
+          defaultMessage:
+            "Promises from any garden that opted in and that nobody local can still confirm. Only these rows reach the team; no other garden's pool is browsed here.",
+        })}
+      </p>
+      <ReviewConfirmQueue
+        toConfirm={protocolToConfirm}
+        chainId={chainId}
+        normalizedSearch=""
+        selectedCommitmentId={selectedCommitment}
+        onOpenCommitment={setSelectedCommitment}
+        onCloseCommitment={() => setSelectedCommitment(undefined)}
+      />
+    </AdminCard>
+  ) : null;
   return (
-    <div className="space-y-4" data-testid="protocol-pool">
-      <SettlementOperationsPanel chainId={chainId} />
-      <ProtocolFundingOperationsPanel chainId={chainId} protocolGarden={protocolPool.rootGarden} />
-      {toConfirm.isProtocolSteward ? (
-        <section
-          className="space-y-2"
-          aria-label={formatMessage({
-            id: "cockpit.community.pools.confirmations",
-            defaultMessage: "Protocol Confirmations",
-          })}
-        >
-          <AdminCardTitle>
-            {formatMessage({
-              id: "cockpit.community.pools.confirmations",
-              defaultMessage: "Protocol Confirmations",
-            })}
-          </AdminCardTitle>
-          <p className="body-xs text-text-soft">
-            {formatMessage({
-              id: "cockpit.community.pools.confirmationsHint",
-              defaultMessage:
-                "Commitments from any garden that opted in and that nobody local can still confirm. Only these rows reach the team; no other garden's pool is browsed here.",
-            })}
-          </p>
-          <HubConfirmQueue
-            toConfirm={protocolToConfirm}
-            chainId={chainId}
-            normalizedSearch=""
-            selectedCommitmentId={selectedCommitment}
-            onOpenCommitment={setSelectedCommitment}
-            onCloseCommitment={() => setSelectedCommitment(undefined)}
-          />
-        </section>
-      ) : null}
-    </div>
+    <ProtocolFundingOperationsPanel
+      chainId={chainId}
+      protocolGarden={protocolPool.rootGarden}
+      renderLayout={(funding, transfers) => {
+        const hasMain = Boolean(transfers) || toConfirm.isProtocolSteward;
+        return (
+          <div
+            className={hasMain ? "garden-tab-layout" : "garden-tab-shell"}
+            data-testid="protocol-pool"
+          >
+            {hasMain ? (
+              <div className="garden-tab-main">
+                {transfers}
+                {confirmations}
+              </div>
+            ) : null}
+            <aside className="garden-tab-rail">
+              <div className="garden-tab-rail-sticky">
+                {funding}
+                {gardenPool}
+                <SettlementOperationsPanel chainId={chainId} />
+                <VoucherIssuerOnboarding canPrepare={toConfirm.isProtocolSteward} />
+                {railContent}
+              </div>
+            </aside>
+          </div>
+        );
+      }}
+    />
   );
 }
 

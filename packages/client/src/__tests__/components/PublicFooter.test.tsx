@@ -1,29 +1,37 @@
 /**
  * PublicFooter - compact footer tests.
  *
- * Locks the restored provenance line, external utility links (Twitter, Admin,
- * Docs, GitHub), and neutral-by-default footer link styling.
+ * Locks the provenance line as the footer's last line, the four outside links (Twitter,
+ * LinkedIn, GitHub, Docs) on one row and Privacy, Contact and Terms of Use on the next,
+ * and neutral-by-default footer link styling.
  *
  * @vitest-environment happy-dom
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const switchLanguage = vi.fn();
+vi.mock("@green-goods/shared/providers/App", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/providers/App")>()),
+  useApp: () => ({ switchLanguage }),
+}));
+
 import { PublicFooter } from "../../components/Public/PublicFooter";
 
 const messages: Record<string, string> = {
-  "public.footer.actions": "Actions",
-  "public.footer.admin": "Admin",
   "public.footer.docs": "Docs",
-  "public.footer.fund": "Fund",
-  "public.footer.gardens": "Gardens",
+  "public.footer.privacy": "Privacy",
+  "public.footer.terms": "Terms of Use",
+  "public.footer.contact": "Contact",
   "public.footer.github": "GitHub",
-  "public.footer.impact": "Impact",
+  "public.footer.language": "Language",
   "public.footer.legal":
     "© {year} Green Goods. A living public record, rooted in regenerative work.",
+  "public.footer.linkedin": "LinkedIn",
   "public.footer.navLabel": "Footer links",
   "public.footer.twitter": "Twitter",
   "public.footer.wordmark": "Green Goods",
@@ -40,58 +48,54 @@ function renderFooter() {
 }
 
 describe("PublicFooter", () => {
-  it("restores the living public record footer message", () => {
+  it("ends the footer with the living public record message", () => {
     renderFooter();
 
-    expect(
-      screen.getByText(/A living public record, rooted in regenerative work/)
-    ).toBeInTheDocument();
+    const message = screen.getByText(/A living public record, rooted in regenerative work/);
+    const nav = screen.getByRole("navigation", { name: "Footer links" });
+    // Page order is the phone's stacking order: the message comes after both link rows.
+    expect(nav.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("retains core route wayfinding alongside glossary and external utilities", () => {
+  it("puts outside homes in new tabs on one row and the site's own pages on the next", () => {
     renderFooter();
 
     const nav = screen.getByRole("navigation", { name: "Footer links" });
-    const labels = Array.from(nav.querySelectorAll("a")).map((a) => a.textContent?.trim());
-    expect(labels).toEqual([
-      "Gardens",
-      "Impact",
-      "Fund",
-      "Actions",
-      "Glossary",
-      "Twitter",
-      "Admin",
-      "Docs",
-      "GitHub",
-    ]);
-    for (const route of ["Gardens", "Impact", "Fund", "Actions"]) {
-      expect(screen.getByRole("link", { name: route })).toHaveAttribute(
-        "href",
-        `/${route.toLowerCase()}`
+    const rows = within(nav)
+      .getAllByRole("list")
+      .map((row) =>
+        within(row)
+          .getAllByRole("link")
+          .map((a) => [a.textContent?.trim(), a.getAttribute("href"), a.getAttribute("target")])
       );
-    }
-    expect(screen.getByRole("link", { name: "Glossary" })).toHaveAttribute("href", "/glossary");
+    expect(rows).toEqual([
+      [
+        ["Twitter", "https://x.com/greengoodsapp", "_blank"],
+        ["LinkedIn", "https://www.linkedin.com/company/greengoodsapp/", "_blank"],
+        ["GitHub", "https://github.com/greenpill-dev-guild/green-goods", "_blank"],
+        ["Docs", "https://docs.greengoods.app", "_blank"],
+      ],
+      [
+        ["Privacy", "/privacy", null],
+        ["Contact", "/contact", null],
+        ["Terms of Use", "/terms", null],
+      ],
+    ]);
   });
 
-  it("renders external utility links", () => {
+  it("lets a visitor change the site's language, each one named in its own words", () => {
     renderFooter();
 
-    expect(screen.getByRole("link", { name: "Twitter" })).toHaveAttribute(
-      "href",
-      "https://x.com/greengoodsapp"
-    );
-    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute(
-      "href",
-      "https://admin.greengoods.app"
-    );
-    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute(
-      "href",
-      "https://docs.greengoods.app"
-    );
-    expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
-      "href",
-      "https://github.com/greenpill-dev-guild/green-goods"
-    );
+    const language = screen.getByRole("combobox", { name: "Language" });
+    expect(language).toHaveValue("en");
+    expect(
+      within(language)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["English", "Português", "Español"]);
+    // The App provider keeps the choice, so it stays on every public page and the next visit.
+    fireEvent.change(language, { target: { value: "es" } });
+    expect(switchLanguage).toHaveBeenCalledWith("es");
   });
 
   it("keeps footer links neutral until hover or focus", () => {

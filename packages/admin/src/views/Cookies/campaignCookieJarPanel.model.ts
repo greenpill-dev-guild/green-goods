@@ -90,12 +90,15 @@ export function canSyncCampaignCookieJarAllowlist(params: {
   metadataUrlsValid?: boolean;
   /** The description is within the limit the metadata builder refuses past. */
   metadataDescriptionFits?: boolean;
+  /** An earlier sync of this jar has an unknown outcome, or its read has not finished. */
+  earlierSyncInDoubt?: boolean;
 }): boolean {
   const hasAllowlistDiff = params.grantCount > 0 || params.revokeCount > 0;
   const hasMetadataRefresh = Boolean(params.metadataChanged && params.canUpdateMetadata);
 
   return (
     Boolean(params.jarAddress && params.isJarOwner) &&
+    !params.earlierSyncInDoubt &&
     params.invalidAddressCount === 0 &&
     (params.metadataUrlsValid ?? true) &&
     (params.metadataDescriptionFits ?? true) &&
@@ -126,6 +129,8 @@ export function getCampaignCookieJarPublicUrl(value: string): string {
   return `${PUBLIC_COOKIE_BASE_URL}?campaign=${deriveCampaignCookieJarSlug(value)}`;
 }
 
+export type CampaignCookieJarClaimSchedule = "one-time" | "recurring";
+
 export function buildCampaignCookieJarCreatePayload(params: {
   factoryAddress: Address;
   campaignTitle: string;
@@ -137,9 +142,10 @@ export function buildCampaignCookieJarCreatePayload(params: {
   allowlist: Address[];
   sourceGardens: Address[];
   extraAllowlist: Address[];
-  fixedAmount: bigint;
-  withdrawalInterval: bigint;
+  claimAmount: bigint;
+  claimSchedule: CampaignCookieJarClaimSchedule;
 }): CreateCampaignCookieJarParams {
+  const recurring = params.claimSchedule === "recurring";
   return {
     factoryAddress: params.factoryAddress,
     title: params.campaignTitle,
@@ -152,13 +158,13 @@ export function buildCampaignCookieJarCreatePayload(params: {
     allowlist: params.allowlist,
     sourceGardens: params.sourceGardens,
     extraAllowlist: params.extraAllowlist,
-    fixedAmount: params.fixedAmount,
-    maxWithdrawal: params.fixedAmount,
-    withdrawalInterval: params.withdrawalInterval,
+    fixedAmount: recurring ? 0n : params.claimAmount,
+    maxWithdrawal: params.claimAmount,
+    withdrawalInterval: recurring ? 30n * 86_400n : 0n,
     minDeposit: 0n,
-    oneTimeWithdrawal: true,
+    oneTimeWithdrawal: !recurring,
     strictPurpose: true,
-    withdrawalType: "fixed",
+    withdrawalType: recurring ? "variable" : "fixed",
   };
 }
 
@@ -201,7 +207,7 @@ export function canCreateCampaignCookieJar(params: {
   allowlistCount: number;
   invalidAddressCount: number;
   metadataUrlsValid?: boolean;
-  isDeployer: boolean;
+  isProtocolTeam: boolean;
 }): boolean {
   return (
     Boolean(
@@ -213,7 +219,7 @@ export function canCreateCampaignCookieJar(params: {
         params.hasValidClaimConfig &&
         params.allowlistCount > 0 &&
         (params.metadataUrlsValid ?? true) &&
-        params.isDeployer
+        params.isProtocolTeam
     ) && params.invalidAddressCount === 0
   );
 }

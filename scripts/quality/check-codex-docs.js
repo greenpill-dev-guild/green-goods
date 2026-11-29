@@ -206,7 +206,7 @@ function validateRootGuide() {
     "BLOCKING_RULES",
     "rule-11-undeclared-shared-import",
     "includeAdvisory: false",
-    "Default lint ignores this file",
+    "RATCHETED_RULES",
   ]) {
     if (!patternGate.includes(marker)) {
       fail(`scripts/quality/check-react-patterns.js: missing high-signal gate marker: ${marker}`);
@@ -351,9 +351,6 @@ function validateGuideReferences() {
       requiredTerms: [
         "packages/admin/DESIGN.md",
         "CanvasLayout",
-        "DashboardLayout",
-        "Sidebar",
-        "Header",
         "AppBar",
         "NavigationBar",
         "GardenChip",
@@ -365,8 +362,8 @@ function validateGuideReferences() {
         "RightSheet",
         "BottomSheet",
         "PageHeader",
-        "ListToolbar",
-        "SortSelect",
+        "AdminSearchToolbar",
+        "AdminSortSelect",
         "Card",
         "Alert",
         "StatusBadge",
@@ -390,8 +387,8 @@ function validateGuideReferences() {
         "Card",
         "DialogShell",
         "FormField",
-        "ListToolbar",
-        "SortSelect",
+        "ItemRow",
+        "MediaCard",
         "StatusBadge",
       ],
     },
@@ -428,8 +425,8 @@ function validateRepoDerivedGuidanceFacts() {
     .map((name) => `docs/docs/builders/agentic/${name}`);
   for (const relPath of agenticDocs) {
     const doc = read(relPath);
-    if (doc.includes(".claude/context/intent.md") || /(?:^|[^/])intent\.md\b/m.test(doc)) {
-      fail(`${relPath}: references nonexistent intent.md; use product.md and values.md`);
+    if (doc.includes(".claude/context/intent.md" /* retired */) || /(?:^|[^/])intent\.md\b/m.test(doc)) {
+      fail(`${relPath}: references retired intent.md; use product.md and values.md`);
     }
   }
 
@@ -482,7 +479,7 @@ function validateRepoDerivedGuidanceFacts() {
     "tests/fixtures/contract-helpers.ts",
     "tests/helpers/test-utils.ts",
     "tests/helpers/test-config.ts",
-    "tests/mocks/pimlico-handlers.ts",
+    "tests/specs/client.passkey.spec.ts",
     "scripts/dev/test-e2e.js",
   ]) {
     if (!exists(relPath) || !testsReadme.includes(relPath)) {
@@ -500,14 +497,12 @@ function validateRepoDerivedGuidanceFacts() {
     }
   }
 
-  const playwrightDoc = read("docs/docs/builders/testing/playwright.mdx");
-  if (playwrightDoc.includes("npx playwright")) {
-    fail("docs/docs/builders/testing/playwright.mdx: use the repo's Bun Playwright entrypoint");
+  const testingGuide = read("docs/docs/builders/testing/index.mdx");
+  if (testingGuide.includes("npx playwright")) {
+    fail("docs/docs/builders/testing/index.mdx: use the repo's Bun Playwright entrypoint");
   }
-
-  const forgeDoc = read("docs/docs/builders/testing/forge.mdx");
-  if (/\bbun build:(?:fast|full|target)\b/.test(forgeDoc)) {
-    fail("docs/docs/builders/testing/forge.mdx: package scripts require `bun run`");
+  if (/\bbun build:(?:fast|full|target)\b/.test(testingGuide)) {
+    fail("docs/docs/builders/testing/index.mdx: package scripts require `bun run`");
   }
 }
 

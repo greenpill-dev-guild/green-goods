@@ -5,7 +5,7 @@
 
 ## Lane R — Regression hunt (diff-scoped, `--branch chore/cleanup-regression-review`)
 
-```
+```text
 You are reviewing the merged diff between $BASE_BRANCH and the approved implementation
 head. Cleanup implementation just modified this codebase. Your job is to find any change
 that alters runtime behavior, NOT to find new cleanup opportunities.
@@ -27,14 +27,14 @@ Honor these invariants from AGENTS.md — flag if any agent broke them:
 - Hook boundary (all hooks live in @green-goods/shared)
 - Shared imports use only declared package export paths; no `shared/src` internals
 - Address type for Ethereum addresses
-- parseContractError() + USER_FRIENDLY_ERRORS for contract errors
+- parseContractError() for contract errors
 - Offline-first fallbacks are intentional, not legacy
 - Single root .env (no per-package .env)
 ```
 
 ## Lane G — Miss hunt (codebase-wide, `--branch chore/cleanup-gap-review`)
 
-```
+```text
 The 8 cleanup lanes have just finished. Their integrated summaries are included in
 this review context. Your job is to find cleanup opportunities they MISSED,
 especially issues that don't fit neatly into a single lane.

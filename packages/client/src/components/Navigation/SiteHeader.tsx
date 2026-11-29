@@ -8,7 +8,7 @@ import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import * as Dialog from "@radix-ui/react-dialog";
 import { RiCloseLine, RiMenuLine } from "@remixicon/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FocusEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { Link, useLocation } from "react-router-dom";
 import { PublicInstallAction } from "@/components/Public/PublicInstallAction";
@@ -26,8 +26,8 @@ const NAV_ITEMS = [
  * Visual contract: transparent over the page top on every public route
  * (no background, no border, no blur). It fades out as the visitor scrolls
  * past the hero rather than turning into a solid sticky bar — the editorial
- * surfaces below own their own chrome, and footer nav covers wayfinding once
- * the hero leaves the viewport. The mobile drawer pins the header to its
+ * surfaces below own their own chrome. Keyboard focus returns the reader to
+ * the top. The mobile drawer pins the header to its
  * fully-visible state regardless of scroll.
  *
  * Wallet connect is intentionally NOT a header CTA — it appears only at the
@@ -62,6 +62,7 @@ export const SiteHeader = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [headerOpacity, setHeaderOpacity] = useState(1);
   const homeLinkRef = useRef<HTMLAnchorElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
@@ -82,13 +83,26 @@ export const SiteHeader = () => {
     setIsDrawerOpen(false);
   }, [pathname, isDesktop]);
 
+  // The header fades with the scroll but its controls stay in the tab order, so the keyboard
+  // can reach one that is faint or gone. Bring the page to the top, where the header is fully
+  // shown over the hero: what the browser does by itself for a header that scrolls with the
+  // page. A pointer press does not count, so a click on a part-faded header moves nothing.
+  const handleHeaderFocus = useCallback((event: FocusEvent<HTMLElement>) => {
+    if (!event.target.matches(":focus-visible") || window.scrollY <= 0) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    setHeaderOpacity(1);
+  }, []);
+
   // Drawer pins the header fully visible regardless of scroll position; the
   // user opened it deliberately and needs to read its CTAs.
   const effectiveOpacity = isDrawerOpen ? 1 : headerOpacity;
   const isFullyHidden = effectiveOpacity <= 0.02;
 
   return (
-    <PublicInstallAction>
+    // The drawer's Install App closes the drawer before the sheet opens, so when the sheet
+    // closes that control is gone. Focus then goes where closing the drawer would have put it:
+    // the menu button, or the home link at widths that hide the menu button.
+    <PublicInstallAction focusFallbackRef={isDesktop ? homeLinkRef : menuButtonRef}>
       {({
         label,
         href,
@@ -106,7 +120,7 @@ export const SiteHeader = () => {
               isFullyHidden && "pointer-events-none"
             )}
             style={{ opacity: effectiveOpacity }}
-            aria-hidden={isFullyHidden ? "true" : undefined}
+            onFocus={handleHeaderFocus}
             data-variant="transparent"
           >
             {/* GEOMETRY SYNC: the boot header skeleton in index.html mirrors this
@@ -122,7 +136,13 @@ export const SiteHeader = () => {
                   className="flex items-center"
                   aria-label={APP_NAME}
                 >
-                  <img src="/icon.png" alt={APP_NAME} className="h-8 w-auto" />
+                  <img
+                    src="/images/brand-mark-small.webp"
+                    alt={APP_NAME}
+                    width={56}
+                    height={32}
+                    className="h-8 w-auto"
+                  />
                 </Link>
 
                 {/* Desktop nav — hidden on mobile. Slightly larger than the body to
@@ -137,7 +157,7 @@ export const SiteHeader = () => {
                         to={path}
                         viewTransition
                         className={cn(
-                          "rounded-lg px-3 py-2 text-xl font-medium transition-colors",
+                          "rounded-lg px-2 py-2 text-base font-medium transition-colors lg:px-3 lg:text-xl",
                           isActive
                             ? "text-static-white"
                             : "text-static-white/90 hover:text-static-white"
@@ -166,6 +186,7 @@ export const SiteHeader = () => {
                   {/* Mobile hamburger: light ink over the hero image */}
                   <Dialog.Trigger asChild>
                     <IconButton
+                      ref={menuButtonRef}
                       className="text-static-white/90 hover:bg-static-white/10 hover:text-static-white md:hidden"
                       aria-label={intl.formatMessage({
                         id: "public.nav.openMenu",
@@ -210,7 +231,13 @@ export const SiteHeader = () => {
                     aria-label={APP_NAME}
                     onClick={() => setIsDrawerOpen(false)}
                   >
-                    <img src="/icon.png" alt={APP_NAME} className="h-8 w-auto" />
+                    <img
+                      src="/images/brand-mark-small.webp"
+                      alt={APP_NAME}
+                      width={56}
+                      height={32}
+                      className="h-8 w-auto"
+                    />
                   </Link>
                   <Dialog.Close asChild>
                     <IconButton

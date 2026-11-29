@@ -24,6 +24,7 @@ const TOKEN = "0x3333333333333333333333333333333333333333";
 const SETTLEMENT = "0x15c8f6cf25aba2161cc04719b4c4a93c4146935d";
 
 const mocks = await vi.hoisted(async () => ({
+  settlementEnabled: true,
   capability: {
     deployment: "deployed",
     activation: "active",
@@ -44,6 +45,14 @@ const mocks = await vi.hoisted(async () => ({
   getSettlementAccount: vi.fn(),
   getSettlementSubject: vi.fn(),
   getCommitmentPayoutPlan: vi.fn(),
+}));
+
+// Exercise the future enabled lane explicitly; the production default is tested below.
+vi.mock("../config/app", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/app")>()),
+  get SETTLEMENT_ENABLED() {
+    return mocks.settlementEnabled;
+  },
 }));
 
 vi.mock("../ontology/query", () => ({
@@ -74,8 +83,10 @@ vi.mock("wagmi", () => ({
 }));
 
 vi.mock("../utils/blockchain/contracts", () => ({
-  SettlementModuleABI: [],
   getNetworkContracts: () => ({ settlementModule: mocks.settlementAddress }),
+}));
+vi.mock("../utils/blockchain/contract-abis/settlement-module", () => ({
+  SettlementModuleABI: [],
 }));
 
 vi.mock("../utils/errors/contract-errors", () => ({
@@ -87,6 +98,7 @@ vi.mock("../utils/errors/mutation-error-handler", () => ({
 }));
 
 function setAvailable() {
+  mocks.settlementEnabled = true;
   mocks.capability = {
     deployment: "deployed",
     activation: "active",
@@ -307,6 +319,19 @@ describe("useSettlementMutation", () => {
     },
   ];
 
+  it("blocks every settlement action before signing even when live contracts are active", async () => {
+    mocks.settlementEnabled = false;
+    const { result } = renderHookWithProviders(() => useSettlementMutation({ chainId: 42161 }));
+    for (const { input } of actions) {
+      await act(async () => {
+        await expect(result.current.mutateAsync(input)).rejects.toThrow(
+          "unavailable in this release"
+        );
+      });
+    }
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
   it("maps every settlement action to its exact contract arguments and invalidates pooling reads", async () => {
     const queryClient = createTestQueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
@@ -338,6 +363,21 @@ describe("useSettlementMutation", () => {
     expect(mocks.sender.sendContractCall).toHaveBeenCalledWith(
       expect.objectContaining({ chainId: 42161 })
     );
+  });
+
+  it("hands back a Safe proposal as pending, not as a confirmed step", async () => {
+    mocks.sender.sendContractCall.mockResolvedValue({
+      hash: "0xsafe",
+      sponsored: false,
+      confirmation: "pending",
+    });
+    const { result } = renderHookWithProviders(() => useSettlementMutation({ chainId: 42161 }));
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ action: "setGardenerDeliveryEnabled", enabled: true })
+      ).resolves.toMatchObject({ hash: "0xsafe", confirmation: "pending" });
+    });
   });
 
   it("reconciles pool funding after the 2, 5, and 15 second indexer windows", async () => {
@@ -425,7 +465,7 @@ describe("useSettlementOperationsCapabilities", () => {
         account: ACCOUNT,
         protocolGarden: ACCOUNT,
         executorGarden: OTHER,
-        isDeployer: false,
+        isProtocolTeam: false,
       })
     );
     expect(owner.result.current).toMatchObject({
@@ -450,7 +490,7 @@ describe("useSettlementOperationsCapabilities", () => {
         account: ACCOUNT,
         protocolGarden: ACCOUNT,
         executorGarden: OTHER,
-        isDeployer: false,
+        isProtocolTeam: false,
       })
     );
     expect(stewardDispatcher.result.current).toMatchObject({
@@ -469,7 +509,7 @@ describe("useSettlementOperationsCapabilities", () => {
         account: ACCOUNT,
         protocolGarden: null,
         executorGarden: null,
-        isDeployer: true,
+        isProtocolTeam: true,
       })
     );
     expect(unresolved.result.current).toMatchObject({
@@ -488,7 +528,7 @@ describe("useSettlementOperationsCapabilities", () => {
         account: ACCOUNT,
         protocolGarden: null,
         executorGarden: null,
-        isDeployer: false,
+        isProtocolTeam: false,
       })
     );
     expect(errored.result.current).toMatchObject({
@@ -506,7 +546,7 @@ describe("useSettlementOperationsCapabilities", () => {
         account: ACCOUNT,
         protocolGarden: null,
         executorGarden: null,
-        isDeployer: false,
+        isProtocolTeam: false,
       })
     );
     expect(unavailable.result.current).toMatchObject({

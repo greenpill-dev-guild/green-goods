@@ -31,7 +31,7 @@
 - [ ] User reviews/selects layout and health inclusion semantics.
 - [ ] Resolve production decisions and obtain explicit spec acceptance.
 
-The artifact exists at `artifacts/plant-identification-flow.html`; the results handoff carries the recommendation (A+) and the eight selection questions.
+The results handoff links to the original HTML and records the A+ recommendation and the eight selection questions.
 
 ## Requirements coverage
 

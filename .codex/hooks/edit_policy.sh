@@ -39,11 +39,15 @@ while IFS= read -r file; do
   [ -n "$file" ] || continue
 
   if is_secret_env_path "$file"; then
-    block 'Do not edit secret .env files from Codex. Use env.schema and env.template, or ask the user for the specific non-secret change.'
+    block 'Do not edit secret .env files from Codex. Use env.schema, or ask the user for the specific non-secret change.'
   fi
 
   if printf '%s' "$file" | grep -qE '(^|/)packages/[^/]+/\.env($|\.)'; then
     block 'Package-level .env files are not allowed in Green Goods; use the root env schema/example pattern.'
+  fi
+
+  if printf '%s' "$file" | grep -qE '(^|/)packages/(client|admin)/src/hooks/'; then
+    block 'All hooks must be in packages/shared/src/hooks/.'
   fi
 
   if printf '%s' "$file" | grep -qE '^packages/contracts/src/'; then
@@ -54,7 +58,7 @@ while IFS= read -r file; do
     CONTEXT="${CONTEXT}- Shared auth/queue/mutation surface touched (${file}); verify failure states, retries/replays, and user-visible recovery paths.\n"
   fi
 
-  if printf '%s' "$file" | grep -qE '(^|/)(package\.json|bun\.lockb|bun\.lock|pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$|^\.github/workflows/|^\.codex/|^\.claude/|^\.agents/skills'; then
+  if printf '%s' "$file" | grep -qE '(^|/)(package\.json|bun\.lockb|bun\.lock|pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$|^\.github/workflows/|^\.codex/|^\.claude/|^\.agents/'; then
     CONTEXT="${CONTEXT}- Workflow/dependency/agent config surface touched (${file}); keep scope tight and call out validation explicitly.\n"
   fi
 done <<<"$FILES"

@@ -56,13 +56,13 @@ const mockGardens = [
 const {
   mockUseInViewReveal,
   mockUsePublicGardens,
-  mockUsePublicVaultSummary,
+  mockUsePublicVaultCatalogSummary,
   mockPrimaryAddress,
   mockLastEndowmentExitComplete,
 } = vi.hoisted(() => ({
   mockUseInViewReveal: vi.fn(),
   mockUsePublicGardens: vi.fn(),
-  mockUsePublicVaultSummary: vi.fn(),
+  mockUsePublicVaultCatalogSummary: vi.fn(),
   mockPrimaryAddress: { current: null as Address | null },
   mockLastEndowmentExitComplete: { current: null as (() => void) | null },
 }));
@@ -127,12 +127,8 @@ vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", () => ({
   useInViewReveal: (...args: unknown[]) => mockUseInViewReveal(...args),
 }));
 
-vi.mock("@green-goods/shared/hooks/public/usePublicVaultSummary", () => ({
-  usePublicVaultSummary: (...args: unknown[]) => mockUsePublicVaultSummary(...args),
-}));
-
 vi.mock("@green-goods/shared/hooks/public/usePublicVaultCatalogSummary", () => ({
-  usePublicVaultCatalogSummary: (...args: unknown[]) => mockUsePublicVaultSummary(...args),
+  usePublicVaultCatalogSummary: (...args: unknown[]) => mockUsePublicVaultCatalogSummary(...args),
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useUser", () => ({
@@ -184,7 +180,7 @@ vi.mock("@/components/Public/PublicEndowmentPanel", () => ({
   },
 }));
 
-vi.mock("@/routes/WalletRuntimeProviders", () => ({
+vi.mock("@/components/Public/PublicWalletRuntimeProviders", () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
@@ -235,38 +231,51 @@ function renderView(
 }
 
 /**
- * What the mock Garden rows say in each language: the first one five months after its last
- * activity, then the second one's counts.
+ * What the mock Garden rows say in each language: place and members on the first
+ * line, then approved submissions and the latest one's date (formatted per locale).
  */
-const rowCopy: Array<[string, Record<string, string>, string[], string[]]> = [
+const rowCopy: Array<[string, Record<string, string>, string[], string[], string]> = [
   [
     "en",
     en,
-    ["2 members", "1 approved submission", "Latest work 5 months ago"],
-    ["1 member", "0 approved submissions"],
+    ["Austin, TX", "2 members", "1 approved submission"],
+    ["Portland, OR", "1 member", "0 approved submissions"],
+    "Latest",
   ],
   [
     "es",
     es,
-    ["2 miembros", "1 trabajo aprobado", "Último trabajo hace 5 meses"],
-    ["1 miembro", "0 trabajos aprobados"],
+    ["Austin, TX", "2 miembros", "1 trabajo aprobado"],
+    ["Portland, OR", "1 miembro", "0 trabajos aprobados"],
+    "Último trabajo:",
   ],
   [
     "pt",
     pt,
-    ["2 membros", "1 trabalho aprovado", "Último trabalho há 5 meses"],
-    ["1 membro", "0 trabalhos aprovados"],
+    ["Austin, TX", "2 membros", "1 trabalho aprovado"],
+    ["Portland, OR", "1 membro", "0 trabalhos aprovados"],
+    "Último trabalho:",
   ],
 ];
 
+const depositPolicy = vi.hoisted(() => ({ enabled: true }));
+
+vi.mock("@green-goods/shared/config/app", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/config/app")>()),
+  get ENDOWMENT_DEPOSITS_ENABLED() {
+    return depositPolicy.enabled;
+  },
+}));
+
 describe("FundPage", () => {
   beforeEach(() => {
+    depositPolicy.enabled = true;
     vi.clearAllMocks();
     mockLastEndowmentExitComplete.current = null;
     mockPrimaryAddress.current = null;
     mockUseInViewReveal.mockReturnValue({ ref: { current: null }, revealed: true });
     mockUsePublicGardens.mockReturnValue({ data: mockGardens, isLoading: false });
-    mockUsePublicVaultSummary.mockReturnValue({
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
       hasVaults: true,
       isLoading: false,
       isError: false,
@@ -371,20 +380,22 @@ describe("FundPage", () => {
     expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
   });
 
-  it.each(rowCopy)("counts and dates Garden rows in %s", (locale, catalog, solar, composting) => {
-    // 150 days after the first Garden's last activity.
-    const now = mockGardens[0].lastActivityAt * 1000 + 150 * 86_400_000;
-    vi.useFakeTimers({ toFake: ["Date"], now });
-    try {
-      renderView(["/fund"], { locale, catalog });
+  it.each(
+    rowCopy
+  )("counts and dates Garden rows in %s", (locale, catalog, solar, composting, latest) => {
+    renderView(["/fund"], { locale, catalog });
 
-      const solarRow = screen.getByRole("group", { name: /Solar Community Garden/ });
-      for (const label of solar) expect(within(solarRow).getByText(label)).toBeVisible();
-      const compostingRow = screen.getByRole("group", { name: /Urban Composting Hub/ });
-      for (const label of composting) expect(within(compostingRow).getByText(label)).toBeVisible();
-    } finally {
-      vi.useRealTimers();
+    const date = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }).format(mockGardens[0].lastActivityAt * 1000);
+    const solarRow = screen.getByRole("group", { name: /Solar Community Garden/ });
+    for (const label of [...solar, `${latest} ${date}`]) {
+      expect(within(solarRow).getByText(label)).toBeVisible();
     }
+    const compostingRow = screen.getByRole("group", { name: /Urban Composting Hub/ });
+    for (const label of composting) expect(within(compostingRow).getByText(label)).toBeVisible();
   });
 
   it("explains Donate and Endow once in Ways to support, with Donate leading", () => {
@@ -399,7 +410,7 @@ describe("FundPage", () => {
     expect(screen.getAllByText(/Garden's shared fund/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Garden's Vault endowment/i).length).toBeGreaterThan(0);
 
-    // The rows keep bare CTAs — the two paths are explained once in § 02,
+    // The rows keep bare CTAs — the two paths are explained once in § 01,
     // not restated as helper captions under every card.
     expect(screen.queryByText("Shared fund support")).toBeNull();
     expect(screen.queryByText("Garden Vault endowment")).toBeNull();
@@ -439,7 +450,7 @@ describe("FundPage", () => {
 
   it("renders a stale-query message for /fund?garden=missing", () => {
     renderView(["/fund?garden=missing"]);
-    expect(screen.getByText(/Garden matching "missing"/)).toBeInTheDocument();
+    expect(screen.getByText(/garden matching "missing"/)).toBeInTheDocument();
   });
 
   it("places Manage Endowments as a text button in the Garden selection section", () => {
@@ -484,13 +495,6 @@ describe("FundPage", () => {
     expect(gardenCard).toHaveClass("min-w-0");
     expect(gardenCard.parentElement).toHaveClass("h-full");
     expect(gardenCard.parentElement).toHaveClass("min-w-0");
-
-    const vaultMetrics = within(gardenCard)
-      .getByText(/2,005 DAI/)
-      .closest("p");
-    expect(vaultMetrics).toHaveClass("min-w-0");
-    expect(vaultMetrics).toHaveClass("max-w-full");
-    expect(vaultMetrics?.className).toContain("[overflow-wrap:anywhere]");
   });
 
   it("keeps compact Garden media rectangular with fitted fallback initials", () => {
@@ -518,7 +522,25 @@ describe("FundPage", () => {
     expect(fallbackInitial).toHaveClass("lg:text-4xl");
   });
 
+  it("explains the pause before the locale catalogue loads and keeps Donate available", async () => {
+    depositPolicy.enabled = false;
+    const user = userEvent.setup();
+    renderView(["/fund"], { catalog: {} });
+
+    expect(screen.getAllByText("New endowment deposits are paused")).toHaveLength(1);
+    expect(
+      screen.getByText(/You can still review your existing endowments and withdraw/)
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Endow" })).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Donate" })[0]);
+    expect(await screen.findByTestId("public-funding-card")).toHaveAttribute(
+      "data-intent",
+      "donate"
+    );
+  });
+
   it("opens the endowment panel from /fund?manage=endowments", () => {
+    depositPolicy.enabled = false;
     renderView(["/fund?manage=endowments"]);
 
     expect(screen.getByTestId("public-endowment-panel")).toBeInTheDocument();
@@ -560,23 +582,25 @@ describe("FundPage", () => {
     });
   });
 
-  it("leads with Gardens and keeps endowment metrics in a closed details section", () => {
-    renderView();
+  // Oct 7 put the list first and folded the endowment totals into a toggle at the foot;
+  // the QA review (2026-10-12/13) restored the earlier order with every figure open.
+  it("opens with the endowment totals, then the ways to support, then the Gardens, with nothing behind a toggle", () => {
+    const { container } = renderView();
 
     const hero = screen.getByRole("heading", { level: 1 });
+    const paths = screen.getByRole("heading", { name: /Choose how your support helps/i });
+    const gardens = screen.getByRole("heading", { name: /Find a Garden to support/i });
     const vaults = screen.getByRole("heading", {
       name: /Endowment capital already supporting Gardens/i,
     });
-    const paths = screen.getByRole("heading", { name: /Choose how your support helps/i });
-    const gardens = screen.getByRole("heading", { name: /Find a Garden to support/i });
 
     expect(hero.compareDocumentPosition(vaults) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(paths.compareDocumentPosition(vaults) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(vaults.closest("details")).not.toHaveAttribute("open");
-    expect(gardens.compareDocumentPosition(paths) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(vaults.compareDocumentPosition(paths) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(paths.compareDocumentPosition(gardens) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector("details")).toBeNull();
     expect(screen.getByText("§ 01: Endowment engine")).toBeInTheDocument();
     expect(screen.getByText("§ 02: Ways to support")).toBeInTheDocument();
-    expect(screen.getByText("§ 01: Choose a Garden")).toBeInTheDocument();
+    expect(screen.getByText("§ 03: Choose a garden")).toBeInTheDocument();
   });
 
   it("wires the vault stats section into the reveal lifecycle", () => {
@@ -597,9 +621,9 @@ describe("FundPage", () => {
     expect(daiCard).toHaveTextContent("2,005 DAI");
     expect(daiCard).toHaveTextContent("APR");
     expect(daiCard).toHaveTextContent("5.10%");
-    expect(daiCard).toHaveTextContent("Yield ready for Gardens");
+    expect(daiCard).toHaveTextContent("Yield ready for gardens");
     expect(daiCard).toHaveTextContent("5 DAI");
-    expect(daiCard).toHaveTextContent("Routed to Gardens");
+    expect(daiCard).toHaveTextContent("Routed to gardens");
     expect(daiCard).toHaveTextContent("20 DAI");
     expect(daiCard).toHaveTextContent("Vaults");
     expect(daiCard).toHaveTextContent("1 vault");
@@ -611,9 +635,9 @@ describe("FundPage", () => {
     expect(ethCard).toHaveTextContent("1.25 ETH");
     expect(ethCard).toHaveTextContent("APR");
     expect(ethCard).toHaveTextContent("2.50%");
-    expect(ethCard).toHaveTextContent("Yield ready for Gardens");
+    expect(ethCard).toHaveTextContent("Yield ready for gardens");
     expect(ethCard).toHaveTextContent("0.05 ETH");
-    expect(ethCard).toHaveTextContent("Routed to Gardens");
+    expect(ethCard).toHaveTextContent("Routed to gardens");
     expect(ethCard).toHaveTextContent("0.1 ETH");
     expect(ethCard).toHaveTextContent("Vaults");
     expect(ethCard).toHaveTextContent("1 vault");
@@ -622,11 +646,13 @@ describe("FundPage", () => {
   });
 
   it("shows live yield unavailable instead of a false zero", () => {
-    const defaultSummary = mockUsePublicVaultSummary();
-    mockUsePublicVaultSummary.mockReturnValue({
+    const defaultSummary = mockUsePublicVaultCatalogSummary();
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
       ...defaultSummary,
       assets: defaultSummary.assets.map((asset: (typeof defaultSummary.assets)[number]) =>
-        asset.symbol === "DAI" ? { ...asset, accruingYield: undefined } : asset
+        asset.symbol === "DAI"
+          ? { ...asset, accruingYield: undefined, apr: undefined, isAprError: true }
+          : asset
       ),
     });
 
@@ -634,8 +660,28 @@ describe("FundPage", () => {
 
     const daiCard = screen.getByText("DAI endowment balance").closest("article");
     expect(daiCard).toHaveTextContent("Live yield unavailable");
+    expect(daiCard).toHaveTextContent("APR unavailable");
     expect(daiCard).not.toHaveTextContent("Yield ready 0 DAI");
     expect(screen.queryByText("Accruing now 0 DAI")).toBeNull();
+  });
+
+  it("shows loading for both live metrics while keeping indexed balances visible", () => {
+    const summary = mockUsePublicVaultCatalogSummary();
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
+      ...summary,
+      isYieldLoading: true,
+      assets: summary.assets.map((asset: Record<string, unknown>) => ({
+        ...asset,
+        accruingYield: undefined,
+        apr: undefined,
+        isAprLoading: true,
+      })),
+    });
+    renderView();
+    const card = screen.getByText("DAI endowment balance").closest("article")!;
+    expect(within(card).getAllByText("Loading...")).toHaveLength(2);
+    expect(card).toHaveTextContent("2,005 DAI");
+    expect(card).not.toHaveTextContent("unavailable");
   });
 
   it("shows DAI, ETH, and yield accrued inside Garden cards", () => {
@@ -644,12 +690,43 @@ describe("FundPage", () => {
     const gardenCard = screen.getByRole("group", {
       name: "Solar Community Garden funding options",
     });
-    expect(gardenCard).toHaveTextContent("2,005 DAI · 1.25 ETH");
-    expect(gardenCard).toHaveTextContent("Yield accrued 25 DAI / 0.15 ETH");
+    const endowment = within(gardenCard).getByText("Endowment").parentElement as HTMLElement;
+    for (const figure of ["2,005 DAI", "1.25 ETH", "Yield accrued 25 DAI / 0.15 ETH"]) {
+      expect(within(endowment).getByText(figure)).toBeVisible();
+    }
+  });
+
+  // Most Gardens' Vaults hold nothing yet; a row of zeros read as noise once the line was visible.
+  it("says None yet for a Garden whose Vaults hold nothing, instead of listing zeros", () => {
+    // The summary beforeEach set up, with the first Garden's Vaults emptied.
+    const summary = mockUsePublicVaultCatalogSummary();
+    const emptyAssets = summary.assets.map((asset: Record<string, unknown>) => ({
+      ...asset,
+      currentValue: 0n,
+      accruedYield: 0n,
+    }));
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
+      ...summary,
+      gardensByAddress: {
+        "0x1111111111111111111111111111111111111111": {
+          garden: "0x1111111111111111111111111111111111111111",
+          hasVaults: true,
+          assets: emptyAssets,
+        },
+      },
+    });
+    renderView();
+
+    const gardenCard = screen.getByRole("group", {
+      name: "Solar Community Garden funding options",
+    });
+    const endowment = within(gardenCard).getByText("Endowment").parentElement as HTMLElement;
+    expect(within(endowment).getByText("None yet")).toBeVisible();
+    expect(endowment).not.toHaveTextContent(/\b0 (DAI|ETH)\b|Yield accrued/);
   });
 
   it("keeps DAI and ETH endowment cards visible (empty state) when no indexed vaults exist", () => {
-    mockUsePublicVaultSummary.mockReturnValue({
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
       hasVaults: false,
       isLoading: false,
       isError: false,
@@ -671,10 +748,15 @@ describe("FundPage", () => {
     expect(screen.getByText("ETH endowment balance")).toBeInTheDocument();
     // The cards explain the absence of live figures rather than rendering blank.
     expect(screen.getAllByText(/No endowment activity on this network yet/i)).toHaveLength(2);
+    // A Garden without Vaults has no endowment to report, so its row leaves the line out.
+    const gardenCard = screen.getByRole("group", {
+      name: "Solar Community Garden funding options",
+    });
+    expect(within(gardenCard).queryByText("Endowment")).toBeNull();
   });
 
   it("uses editorial skeletons while endowment metrics load", () => {
-    mockUsePublicVaultSummary.mockReturnValue({
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
       hasVaults: false,
       isLoading: true,
       isError: false,
@@ -711,8 +793,8 @@ describe("FundPage", () => {
     expect(screen.queryByRole("button", { name: "Donate" })).toBeNull();
   });
 
-  it("keeps the asset cards visible with an error message when the metrics fetch fails", () => {
-    mockUsePublicVaultSummary.mockReturnValue({
+  it("says the endowment is unavailable, in the cards and on each row, when the metrics fetch fails", () => {
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
       hasVaults: false,
       isLoading: false,
       isError: true,
@@ -729,5 +811,11 @@ describe("FundPage", () => {
     expect(screen.getByText("DAI endowment balance")).toBeInTheDocument();
     expect(screen.getByText("ETH endowment balance")).toBeInTheDocument();
     expect(screen.getAllByText(/couldn't load these endowment metrics/i)).toHaveLength(2);
+    // A failed read must not look like a Garden without Vaults: the row says so.
+    const gardenCard = screen.getByRole("group", {
+      name: "Solar Community Garden funding options",
+    });
+    const endowment = within(gardenCard).getByText("Endowment").parentElement as HTMLElement;
+    expect(within(endowment).getByText("Not available right now")).toBeVisible();
   });
 });

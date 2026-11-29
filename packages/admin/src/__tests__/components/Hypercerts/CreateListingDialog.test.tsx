@@ -8,6 +8,14 @@ const mockCreateListing = vi.fn();
 const mockReset = vi.fn();
 const mockUseCreateListing = vi.fn();
 const mockLoggerError = vi.fn();
+const mockWasAskedToReconnect = vi.fn();
+
+vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@green-goods/shared/utils/errors/tx-error-classifier")
+  >()),
+  wasAskedToReconnect: (error: unknown) => mockWasAskedToReconnect(error),
+}));
 
 vi.mock("@green-goods/shared/components/Alert", () => ({
   Alert: ({ children }: { children: ReactNode }) =>
@@ -90,12 +98,42 @@ const DEFAULT_HOOK_STATE = {
   isCreating: false,
   error: null,
   reset: mockReset,
+  checkConfirmation: vi.fn(),
+  isCheckingConfirmation: false,
+  confirmWalletCancellation: vi.fn(),
 };
 
 describe("components/Hypercerts/CreateListingDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseCreateListing.mockReturnValue(DEFAULT_HOOK_STATE);
+    mockWasAskedToReconnect.mockReturnValue(false);
+  });
+
+  it("keeps edited pricing when reconnect was already requested without a second error", async () => {
+    const refusal = new Error("wallet-reconnect-required: nothing was sent");
+    mockCreateListing.mockRejectedValueOnce(refusal);
+    mockWasAskedToReconnect.mockImplementation((error) => error === refusal);
+    render(
+      createElement(CreateListingDialog, {
+        open: true,
+        onOpenChange: vi.fn(),
+        gardenAddress: "0x1111111111111111111111111111111111111111",
+        hypercertId: 1n,
+        fractionId: 2n,
+      })
+    );
+    const user = userEvent.setup();
+    const price = screen.getByLabelText(/price per unit/i);
+    await user.clear(price);
+    await user.type(price, "0.25");
+    await user.click(screen.getByRole("button", { name: /sign & list/i }));
+
+    await waitFor(() => expect(mockCreateListing).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText(/price per unit/i)).toHaveValue("0.25");
+    expect(screen.getByRole("button", { name: /sign & list/i })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mockLoggerError).not.toHaveBeenCalled();
   });
 
   it("shows an actionable error state when listing creation rejects before hook error state updates", async () => {
@@ -180,4 +218,75 @@ describe("components/Hypercerts/CreateListingDialog", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
   });
+});
+
+it("shows a pending listing with confirmation checking and no retry or second signature", async () => {
+  const check = vi.fn();
+  mockUseCreateListing.mockReturnValue({
+    ...DEFAULT_HOOK_STATE,
+    step: "pending",
+    isCreating: true,
+    checkConfirmation: check,
+  });
+  render(
+    createElement(CreateListingDialog, {
+      open: true,
+      onOpenChange: vi.fn(),
+      gardenAddress: "0x1111111111111111111111111111111111111111",
+      hypercertId: 1n,
+      fractionId: 2n,
+    })
+  );
+  expect(screen.queryByRole("button", { name: /try again|sign & list/i })).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Transaction submitted");
+  await userEvent.click(screen.getByRole("button", { name: /check confirmation/i }));
+  expect(check).toHaveBeenCalledOnce();
+  expect(mockCreateListing).not.toHaveBeenCalled();
+});
+
+it.each([
+  "done",
+  "error",
+] as const)("keeps a restored pending listing in its %s result phase", (step) => {
+  mockUseCreateListing.mockReturnValue({
+    ...DEFAULT_HOOK_STATE,
+    step: "pending",
+    isCreating: true,
+  });
+  const props = {
+    open: true,
+    onOpenChange: vi.fn(),
+    gardenAddress: "0x1111111111111111111111111111111111111111" as const,
+    hypercertId: 1n,
+    fractionId: 2n,
+  };
+  const view = render(createElement(CreateListingDialog, props));
+  mockUseCreateListing.mockReturnValue({ ...DEFAULT_HOOK_STATE, step, isCreating: false });
+  view.rerender(createElement(CreateListingDialog, props));
+  expect(screen.queryByRole("button", { name: /sign & list/i })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: step === "done" ? /done/i : /try again/i })
+  ).toBeInTheDocument();
+});
+
+it("closes a pending listing without resetting its persisted submission", async () => {
+  const close = vi.fn();
+  mockReset.mockClear();
+  mockUseCreateListing.mockReturnValue({
+    ...DEFAULT_HOOK_STATE,
+    step: "pending",
+    isCreating: true,
+  });
+  render(
+    createElement(CreateListingDialog, {
+      open: true,
+      onOpenChange: close,
+      gardenAddress: "0x1111111111111111111111111111111111111111",
+      hypercertId: 1n,
+      fractionId: 2n,
+    })
+  );
+  await userEvent.click(screen.getByLabelText("Close"));
+  expect(close).toHaveBeenCalledWith(false);
+  expect(mockReset).not.toHaveBeenCalled();
 });

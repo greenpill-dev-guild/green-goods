@@ -1,10 +1,11 @@
 # Claude design results: plant identification flow
 
 **Date**: 2026-09-29  
-**Artifact**: [artifacts/plant-identification-flow.html](../artifacts/plant-identification-flow.html) (one self-contained file; open it in any browser, no build, no network)  
+**Artifact**: [Download the original HTML from GitHub](https://github.com/greenpill-dev-guild/green-goods/blob/8390a05235145f3ccddcdcf5c3abca78fa69ff53/.plans/ideas/plant-identification/artifacts/plant-identification-flow.html) and open it in a browser. The file runs offline.
+
 **Screenshots**: [artifacts/screenshots/](../artifacts/screenshots/) (24 PNGs, 2.1 MB, captured at the device frame's real pixel size)  
 **Check results**: [artifacts/eval-walk-results.json](../artifacts/eval-walk-results.json) (85 scripted checks) and [artifacts/axe-results.json](../artifacts/axe-results.json) (12 screens)  
-**Published copy**: https://claude.ai/artifact/Wv1aaaL1X271h1YRkVAqiZ (private Claude artifact; the published file is the hub file without the document skeleton, which the artifact viewer adds itself)
+**Published copy**: https://claude.ai/artifact/Wv1aaaL1X271h1YRkVAqiZ (private Claude artifact; the artifact viewer supplies the document skeleton)
 
 ## Rendered proof label
 

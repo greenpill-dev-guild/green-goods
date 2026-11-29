@@ -62,6 +62,14 @@ const hitAreaPx = (inset: string, sizePx: number, border: number) => {
 };
 
 describe("button shape guard (DL-023, DL-026)", () => {
+  it("lets a dark scope below the root draw its own control outline (DL-098)", () => {
+    // The :root outline has already resolved to the light stroke by the time a
+    // nested dark wrapper inherits it, so the dark block declares it again.
+    expect(declaration(block('[data-theme="dark"]'), "--gg-control-outline")).toBe(
+      "var(--stroke-sub-300)"
+    );
+  });
+
   it("projects the 12px squircle step from DesignMD", () => {
     expect(generated).toMatch(/--gg-radius-squircle:\s*12px;/);
     expect(theme).toMatch(/--radius-squircle:\s*var\(--gg-radius-squircle\);/);
@@ -78,21 +86,39 @@ describe("button shape guard (DL-023, DL-026)", () => {
     }
   });
 
-  it("uses the 16px field corner in the app and no corner on the public website (DL-029)", () => {
+  it("uses the 16px field corner in the app (DL-029) and the capsule on the public website (DL-089)", () => {
     const app = rootBlockWith("--gg-button-radius");
     expect(declaration(app, "--gg-button-radius")).toBe("var(--radius-lg)");
     expect(declaration(app, "--gg-button-radius-pressed")).toBe("var(--radius-squircle)");
     expect(declaration(app, "--gg-button-weight")).toBe("var(--text-label-sm--font-weight)");
+    // The installed app's buttons take the Hub's 500 label weight (F3), scoped as
+    // its face is, so a public page inside the installed app keeps the website's 600.
+    const installedApp = Array.from(
+      theme.matchAll(
+        /\n\s*:root\[data-boot-presentation="pwa"\]:not\(:has\(\[data-site="website"\]\)\),\s*\[data-surface="app"\]\s*\{([^}]*)\}/g
+      ),
+      (match) => match[1]
+    ).find((body) => body.includes("--gg-button-weight:"));
+    expect(declaration(installedApp ?? "", "--gg-button-weight")).toBe("500");
 
+    // Every size takes the capsule and keeps it while pressed: all four corner
+    // tokens read the same step, so no website button can morph or fall back
+    // to the app's corner.
     const website = block(':root:has([data-site="website"])');
-    expect(declaration(website, "--gg-button-radius")).toBe("var(--radius-none)");
-    expect(declaration(website, "--gg-button-radius-pressed")).toBe("var(--radius-none)");
+    for (const token of [
+      "--gg-button-radius",
+      "--gg-button-radius-pressed",
+      "--gg-button-radius-compact",
+      "--gg-button-radius-compact-pressed",
+    ]) {
+      expect(declaration(website, token)).toBe("var(--radius-full)");
+    }
     expect(declaration(website, "--gg-button-weight")).toBe("var(--font-weight-semibold, 600)");
   });
 
-  it("projects the none step for the square website buttons", () => {
-    expect(generated).toMatch(/--gg-radius-none:\s*0px;/);
-    expect(theme).toMatch(/--radius-none:\s*var\(--gg-radius-none\);/);
+  it("projects the full step for the capsule website buttons", () => {
+    expect(generated).toMatch(/--gg-radius-full:\s*9999px;/);
+    expect(theme).toMatch(/--radius-full:\s*var\(--gg-radius-full\);/);
   });
 
   it("has retired the legacy gg-button-<variant> classes", () => {
@@ -147,7 +173,7 @@ describe("button shape guard (DL-023, DL-026)", () => {
     expect(hitAreaPx(iconInset ?? "", height, borderPx(".gg-icon-button"))).toBe(48);
   });
 
-  it("lets a surface move the family's hit box with --gg-hit-block (the cockpit sets 44px)", () => {
+  it("lets a surface move the family's hit box with --gg-hit-block (the Hub sets 44px)", () => {
     const inset = declaration(block(".gg-button[data-size]::after"), "inset") ?? "";
     expect(inset).toContain("var(--gg-hit-block, 3rem)");
     // No sideways overhang: it would count as scrollable overflow, and a
@@ -239,7 +265,7 @@ describe("field shape guard (DL-022, DL-023)", () => {
     expect(declaration(select, "background-position")).toBe("right 0.125rem center");
   });
 
-  it("holds a single-line admin control at the cockpit tier: 44px on touch widths, 40px from 640px (DL-030)", () => {
+  it("holds a single-line admin control at the Hub tier: 44px on touch widths, 40px from 640px (DL-030)", () => {
     const singleLine =
       'input.gg-control[data-surface="admin"],\n  select.gg-control[data-surface="admin"],\n  .gg-control-trigger[data-surface="admin"],\n  .gg-control-dropzone[data-surface="admin"]';
     const touch = block(singleLine);
@@ -252,12 +278,26 @@ describe("field shape guard (DL-022, DL-023)", () => {
     );
   });
 
-  it("gives the upload well and the field label their own shared classes (DL-031)", () => {
+  it("gives the upload well, the field label and the message line their own shared classes (DL-031)", () => {
     expect(declaration(block(".gg-control-dropzone"), "border-style")).toBe("dashed");
     expect(declaration(block(".gg-field-label"), "font-size")).toBe("var(--gg-label-sm)");
     expect(declaration(block(".gg-field-label"), "font-weight")).toBe(
       "var(--text-label-md--font-weight, 500)"
     );
+    // The message line reserves the surface's lines, two unless a surface sets its own (F3).
+    expect(declaration(block(".gg-field-message"), "min-block-size")).toBe(
+      "calc(var(--gg-field-message-lines, 2) * 1lh)"
+    );
+    expect(declaration(block(".gg-field-help"), "font-size")).toBe("var(--gg-type-meta-size)");
+  });
+
+  it("rings a message line a reader reaches by Tab in the one focus role (DL-098)", () => {
+    // FormField's and FormattedAmountInput's message line is a Tab stop; without a ring
+    // of its own it showed the browser's.
+    const focused = block(".gg-field-message:focus-visible");
+    expect(declaration(focused, "outline")).toBe("2px solid rgb(var(--gg-focus-ring))");
+    expect(declaration(focused, "outline-offset")).toBe("2px");
+    expect(theme).toMatch(/:where\([^)]*\.gg-field-message\)\s*\{\s*--gg-focus-ring:/);
   });
 });
 
