@@ -17,23 +17,28 @@ export type EstimateTransactionGas = (request: {
   value: bigint;
 }) => Promise<bigint>;
 
+type GasHeadroom = Pick<ContractCall, "gasHeadroomPercent" | "gasBuffer">;
+
+export function needsGasHeadroom({ gasHeadroomPercent, gasBuffer }: GasHeadroom): boolean {
+  return Boolean(gasHeadroomPercent) || Boolean(gasBuffer);
+}
+
 /**
- * The estimate plus the most headroom any of the calls asks for.
- *
- * @throws Error when a call asks for anything but a whole, non-negative percent
+ * Apply the highest requested percentage to the estimate, with a floor that reserves the
+ * full fixed callback budget of every call.
  */
-export function withGasHeadroom(
-  estimate: bigint,
-  calls: readonly Pick<ContractCall, "gasHeadroomPercent">[]
-): bigint {
+export function withGasHeadroom(estimate: bigint, calls: readonly GasHeadroom[]): bigint {
   let percent = 0;
-  for (const { gasHeadroomPercent } of calls) {
-    if (gasHeadroomPercent === undefined) continue;
+  let minimum = 0n;
+  for (const { gasHeadroomPercent = 0, gasBuffer = 0n } of calls) {
     if (!Number.isSafeInteger(gasHeadroomPercent) || gasHeadroomPercent < 0)
       throw new Error("invalid-gas-headroom");
+    if (gasBuffer < 0n) throw new Error("Invalid gas buffer");
     percent = Math.max(percent, gasHeadroomPercent);
+    minimum += gasBuffer;
   }
-  return estimate + (estimate * BigInt(percent)) / 100n;
+  const proportional = (estimate * BigInt(percent)) / 100n;
+  return estimate + (proportional > minimum ? proportional : minimum);
 }
 
 /**
@@ -46,7 +51,7 @@ export async function walletGasLimit(
   chainId: number,
   estimate: EstimateTransactionGas
 ): Promise<bigint | undefined> {
-  if (!call.gasHeadroomPercent) return undefined;
+  if (!needsGasHeadroom(call)) return undefined;
   const gas = await estimate({
     account,
     chainId,

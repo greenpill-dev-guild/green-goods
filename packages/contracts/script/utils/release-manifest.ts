@@ -13,6 +13,7 @@ import {
   ZeroAddress,
   zeroPadValue,
 } from "ethers";
+import { type KarmaCompilerArtifact, loadKarmaReleaseArtifact } from "./karma-release-artifact";
 
 export const CONTRACTS_ROOT = path.join(__dirname, "../..");
 export const RELEASE_MANIFEST_PATH = path.join(CONTRACTS_ROOT, "config/commitment-pooling-release.json");
@@ -210,7 +211,7 @@ export interface ReleaseManifest {
   };
 }
 
-interface FoundryArtifact {
+interface FoundryArtifact extends KarmaCompilerArtifact {
   abi: InterfaceAbi;
   bytecode: { object: string; linkReferences?: LinkReferences };
   deployedBytecode: {
@@ -917,7 +918,9 @@ function directLibraryReferences(artifact: FoundryArtifact): Array<{ source: str
 function assertExistingUpgradeArtifacts(manifest: ReleaseManifest): void {
   const pin = loadKarmaUpgradePin();
   for (const upgrade of manifest.existingProxyUpgrades) {
-    const artifact = loadArtifact(upgrade.finalArtifact);
+    const expected = expectedUpgradeCreationCodeHash(upgrade, pin);
+    const current = loadArtifact(upgrade.finalArtifact);
+    const artifact = upgrade.name === pin.upgrade ? loadKarmaReleaseArtifact(current, expected) : current;
     const linkedCreation = linkBytecode(
       artifact.bytecode.object,
       artifact.bytecode.linkReferences,
@@ -929,7 +932,6 @@ function assertExistingUpgradeArtifacts(manifest: ReleaseManifest): void {
       AbiCoder.defaultAbiCoder().encode(constructorTypes, upgrade.constructorArguments),
     ]);
     const actual = keccak256(creation);
-    const expected = expectedUpgradeCreationCodeHash(upgrade, pin);
     if (actual.toLowerCase() !== expected.toLowerCase()) {
       const source = upgrade.name === pin.upgrade ? "pin" : "manifest";
       throw artifactDriftError(`${upgrade.name} creation-code`, expected, actual, source);

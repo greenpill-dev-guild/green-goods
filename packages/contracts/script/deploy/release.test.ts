@@ -5,7 +5,13 @@ import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatCastFailure, parseCastTransactionHash } from "../utils/cast-env";
 import {
+  FROZEN_KARMA_ARTIFACT_PATH,
+  type KarmaCompilerArtifact,
+  loadKarmaReleaseArtifact,
+} from "../utils/karma-release-artifact";
+import {
   buildReleaseLock,
+  loadKarmaUpgradePin,
   loadReleaseManifest,
   PRODUCTION_ARTIFACT_ROOT,
   type ReleaseLock,
@@ -72,12 +78,32 @@ beforeAll(() => {
     ...manifest.existingProxyUpgrades.map((upgrade) => upgrade.finalArtifact),
   ]);
   CANONICAL_FILES.push(...[...artifactPaths].map((relative) => path.join(PRODUCTION_ARTIFACT_ROOT, relative)));
-  canonicalBefore = CANONICAL_FILES.map((file) => fs.readFileSync(file));
   for (const relative of artifactPaths) {
     const destination = path.join(cliRoot, ".generated/foundry/out/production", relative);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, relative), destination);
   }
+  const pin = loadKarmaUpgradePin();
+  const karma = manifest.existingProxyUpgrades.find((upgrade) => upgrade.name === pin.upgrade);
+  if (!karma) throw new Error("Missing frozen Karma upgrade in release fixture");
+  const current = JSON.parse(
+    fs.readFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, karma.finalArtifact), "utf8"),
+  ) as KarmaCompilerArtifact;
+  const selected = loadKarmaReleaseArtifact(current, pin.expectedImplementationCreationCodeHash);
+  if (selected !== current) {
+    if (!selected.metadata) throw new Error("Missing compiler inputs for the frozen Karma fixture");
+    CANONICAL_FILES.push(FROZEN_KARMA_ARTIFACT_PATH);
+    const inputs = [
+      path.relative(CONTRACTS_ROOT, FROZEN_KARMA_ARTIFACT_PATH),
+      ...Object.keys(selected.metadata.sources),
+    ];
+    for (const input of inputs) {
+      const destination = path.join(cliRoot, input);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(path.join(CONTRACTS_ROOT, input), destination);
+    }
+  }
+  canonicalBefore = CANONICAL_FILES.map((file) => fs.readFileSync(file));
   fs.symlinkSync(path.join(CONTRACTS_ROOT, "../../node_modules"), path.join(temporaryWorkspace, "node_modules"));
   // Existing production lock generation runs only in this disposable test checkout. The real
   // historical lock stays frozen and still rejects changed production artifacts.
