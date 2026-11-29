@@ -2,22 +2,7 @@
 // routes, steps and expected results are the catalog's. The steward's garden is the one the Hub selects for it
 // (Aiyeloja Family Garden for the QA steward).
 import type { Page } from "@playwright/test";
-import { expect, signInHub, test } from "./qa-test";
-
-/**
- * Beta asks for the Terms of Use before a first upload ("Before You Share"). A read-only case skips it,
- * never accepts it.
- */
-async function skipTermsNotice(hub: Page): Promise<void> {
-  const notice = hub.getByRole("dialog").filter({ hasText: "Before You Share" });
-  if (await notice.isVisible().catch(() => false)) {
-    await notice
-      .getByRole("button", { name: /skip|not now|later|close/i })
-      .first()
-      .click();
-    await expect(notice).toBeHidden();
-  }
-}
+import { expect, signInHub, skipTermsNotice, test } from "./qa-test";
 
 /** Opens a Hub path, signed in, and waits for it to settle. */
 async function hubAt(hub: Page, path: string): Promise<void> {
@@ -201,4 +186,67 @@ test("ADM-007 Endowment and vault routes are role-gated and readable", async ({ 
       await skipTermsNotice(hub);
     }
   }
+});
+
+test("ADM-005 Assessment create flow gates invalid input", async ({ qa }) => {
+  const hub = await qa.openHub("/");
+  await signInHub(hub);
+  await hubAt(hub, "/review/assess/create");
+  await expect(
+    hub.getByText("Page not found"),
+    "/review/assess/create exists on this build"
+  ).toHaveCount(0);
+  const dialog = hub.getByRole("dialog").filter({ hasText: "Create Assessment" });
+  await expect(dialog, "the create-assessment form opens").toBeVisible({ timeout: 30_000 });
+  // An incomplete submit: Next on the empty first step only validates; it sends nothing.
+  await dialog.getByRole("button", { name: /^next$/i }).click();
+  for (const message of [
+    "Choose a domain",
+    "Title is required",
+    "Location is required",
+    "Description is required",
+  ]) {
+    await expect(dialog.getByText(message), `the form says "${message}"`).toBeVisible();
+  }
+  await expect(
+    dialog.getByRole("radio", { name: /solar/i }),
+    "the form stays on its first step, with its domain choices"
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: /^cancel$/i }).click();
+  await expect(dialog, "Cancel closes the form").toBeHidden();
+});
+
+test("ADM-006 Certification flow does not overpromise transaction state", async ({ qa }) => {
+  const hub = await qa.openHub("/");
+  await signInHub(hub);
+  await hubAt(hub, "/review/certify/create");
+  await expect(
+    hub.getByText("Page not found"),
+    "/review/certify/create exists on this build"
+  ).toHaveCount(0);
+  const dialog = hub.getByRole("dialog").filter({ hasText: "Create Hypercert" });
+  await expect(dialog, "the create-hypercert form opens").toBeVisible({ timeout: 30_000 });
+  // While the approved work loads, Next is disabled. Once it has loaded, Next with nothing selected
+  // only explains what is missing and stays on the first step; nothing can be minted by accident.
+  await expect(
+    dialog.getByText(/\d+ available/).first(),
+    "the approved work has loaded"
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+  await dialog.getByRole("button", { name: /^next$/i }).click();
+  await expect(
+    dialog.getByText(/select at least one attestation/i),
+    "Next without a selection says what is missing"
+  ).toBeVisible();
+  await expect(
+    dialog.locator('[aria-current="step"]').filter({ hasText: /attestations/i }),
+    "the form stays on its first step"
+  ).toHaveCount(1);
+  await expect(
+    dialog.getByRole("button", { name: /^(mint|create hypercert|confirm|submit)/i }),
+    "no mint action is offered before the review step"
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: /^cancel$/i }).click();
+  await expect(dialog, "Cancel closes the form").toBeHidden();
 });

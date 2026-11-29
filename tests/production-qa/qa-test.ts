@@ -211,12 +211,29 @@ async function signInWithWallet(page: Page, button: Locator): Promise<void> {
   if (listed) await choice.click();
 }
 
+/**
+ * Beta asks for the Terms of Use before a first upload ("Before You Share"), in the App and the Hub.
+ * A read-only case skips it, never accepts it.
+ */
+export async function skipTermsNotice(page: Page): Promise<void> {
+  const notice = page.getByRole("dialog").filter({ hasText: "Before You Share" });
+  if (await notice.isVisible().catch(() => false)) {
+    await notice
+      .getByRole("button", { name: /skip|not now|later|close/i })
+      .first()
+      .click();
+    await expect(notice).toBeHidden();
+  }
+}
+
 /** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
 export async function signInApp(app: Page): Promise<void> {
   await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
   await expect(app.getByTestId("authenticated-nav"), "the App signed in").toBeVisible({
     timeout: 30_000,
   });
+  await app.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+  await skipTermsNotice(app);
 }
 
 /** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
