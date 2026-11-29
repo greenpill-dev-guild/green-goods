@@ -12,6 +12,7 @@ const config = createConfig({
     { id: "io.rabby", name: "Rabby" },
     { id: "me.rainbow", name: "Rainbow" },
     { id: "io.metamask", name: "MetaMask" },
+    { id: "com.coinbase.wallet", name: "Coinbase Wallet" },
   ].map(({ id, name }) => (config) => ({ ...wallet(config), id, name })),
   transports: { [sepolia.id]: http() },
   multiInjectedProviderDiscovery: false,
@@ -66,11 +67,11 @@ export const MobileWallets: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole("button", { name: "Connect your wallet" }));
     const wallets = await page.findAllByRole("button", {
-      name: /^(Rabby|Rainbow|MetaMask)( Wallet)?$/,
+      name: /^(Rabby|Rainbow|MetaMask|Coinbase)( Wallet)?$/,
     });
     await expect(
       wallets.map((wallet) => wallet.textContent?.trim().replace(/ Wallet$/, ""))
-    ).toEqual(["Rabby", "Rainbow", "MetaMask"]);
+    ).toEqual(["Rabby", "Rainbow", "MetaMask", "Coinbase"]);
     await expect(page.queryByRole("button", { name: /Other Wallets/i })).toBeNull();
   },
 };
