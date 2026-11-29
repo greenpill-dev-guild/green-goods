@@ -192,10 +192,12 @@ A case that uploads, enqueues, signs or broadcasts runs only under a private app
 the case, its chain, the garden, the signer and role, the side effects, the maximum fee and the
 number of broadcasts. Before its first write, the run passes the preflight in
 `tests/fixtures/production-qa-guard.ts`: approved case, approval not expired, machine and origin,
-chain, garden, signer and fee. It then claims the broadcast with a create-only record, so a
-duplicate job is refused until the earlier attempt is reconciled. Prove these refusals with local
-fixtures before the first production write, and reconcile an uncertain submission before any
-retry.
+chain, garden, signer and fee. The wallet must give a fee estimate (`0` when sponsored), or the
+preflight refuses. The run then claims the attempt with a create-only record, kept per write
+target (case, chain, garden and signer) so a renewed or replaced approval still sees it. Any
+attempt not yet reconciled refuses the next job. Reconcile each attempt with its broadcast hash, or
+as nothing sent: only broadcasts use up the approval's allowance, so an attempt that sent nothing
+can be retried. Prove these refusals with local fixtures before the first production write.
 
 ### Recover
 

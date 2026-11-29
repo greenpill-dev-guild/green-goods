@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   assertLoopbackEndpoint,
@@ -128,6 +131,48 @@ describe("telling reads from writes", () => {
     ).toMatch(/not JSON/);
     expect(writeReason({ method: "PUT", url: "https://upload.example/file" })).toMatch(/PUT/);
   });
+
+  it("fails closed for any JSON-RPC method it does not know as a read", () => {
+    for (const method of [
+      "eth_signTypedData_v3",
+      "eth_signTypedData",
+      "eth_signTransaction",
+      "wallet_grantPermissions",
+    ]) {
+      expect(
+        writeReason({ method: "POST", url: "https://arb1.example/rpc", postData: rpc(method) })
+      ).toMatch(new RegExp(method));
+    }
+    expect(
+      writeReason({
+        method: "POST",
+        url: "https://directory.example/rpc",
+        postData: rpc("pks_getCredentials"),
+      })
+    ).toBeNull();
+  });
+
+  it("judges GraphQL by the operation the request selects", () => {
+    const graphql = (body: Record<string, unknown>) =>
+      writeReason({
+        method: "POST",
+        url: "https://indexer.example/v1/graphql",
+        postData: JSON.stringify(body),
+      });
+    expect(graphql({ query: "# a comment first\nmutation { x }" }), "a commented mutation").toMatch(
+      /mutation/
+    );
+    const both = "query Read { a } mutation Write { b }";
+    expect(graphql({ query: both, operationName: "Write" })).toMatch(/mutation/);
+    expect(graphql({ query: both, operationName: "Read" })).toBeNull();
+    expect(graphql({ query: both }), "two operations and none selected").toMatch(
+      /selected operation/
+    );
+    expect(graphql({ query: "query {" }), "a document that does not parse").toMatch(
+      /does not parse/
+    );
+    expect(graphql({ query: "{ gardens { id } }" }), "the query shorthand").toBeNull();
+  });
 });
 
 describe("analytics kept local", () => {
@@ -141,3 +186,23 @@ describe("analytics kept local", () => {
     expect(KEPT_LOCAL.test("https://hub.greengoods.app/")).toBe(false);
   });
 });
+
+describe("settings origins", () => {
+  it("compares origins only, whatever the settings file spells", () => {
+    const profile = loadQaProfile({
+      GREEN_GOODS_PWA_CDP_ENDPOINT: "http://127.0.0.1:9333",
+      GREEN_GOODS_QA_CONFIG: writeSettings({
+        appOrigin: "https://greengoods.app/",
+        hubOrigin: "https://hub.greengoods.app/hub",
+      }),
+    });
+    expect(profile.appOrigin).toBe("https://greengoods.app");
+    expect(profile.hubOrigin).toBe("https://hub.greengoods.app");
+  });
+});
+
+function writeSettings(settings: Record<string, unknown>): string {
+  const file = join(mkdtempSync(join(tmpdir(), "qa-settings-")), "profile.json");
+  writeFileSync(file, JSON.stringify(settings));
+  return file;
+}
