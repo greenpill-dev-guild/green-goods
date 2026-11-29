@@ -1747,6 +1747,46 @@ async function carryPromptHarness() {
     },
   );
 
+  // An exact beta queue can coexist with keys from before runs existed.
+  // Its status wins, while the older note and separate case both survive.
+  await pageLife(
+    {
+      runs: [openRunRecord(1, "Current beta"), production],
+      openRun: "run-1",
+      seed: {
+        ["qa-environment:" + OWNER]: "production",
+        [legacyKey]: JSON.stringify({
+          owner: OWNER, person: "Tester A",
+          delta: {
+            "PWA-051": { s: "blocked", n: "Synthetic legacy note", at: twoDaysAgo },
+            "PWA-052": { s: "fail" },
+          },
+        }),
+        [legacyKey + ":run-1"]: JSON.stringify({
+          owner: OWNER, person: "Tester A", run: "run-1", delta: { "PWA-051": { s: "pass" } },
+        }),
+      },
+    },
+    async ({ dom, posts, runTimer }) => {
+      const document = dom.window.document;
+      const control = document.querySelector("#qa-environment-select");
+      assert.equal(control.value, "production");
+      assert.ok(dom.window.localStorage.getItem(legacyKey));
+      control.value = "beta";
+      control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      await runTimer(400);
+      assert.deepEqual(posts, [{
+        run: "run-1",
+        entries: {
+          "PWA-051": { s: "pass", n: "Synthetic legacy note" },
+          "PWA-052": { s: "fail" },
+        },
+      }]);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), null);
+    },
+  );
+
   // Polling an environment from closed history into a newly open run should
   // resume its existing per-run queue without asking for a page reload.
   await pageLife(

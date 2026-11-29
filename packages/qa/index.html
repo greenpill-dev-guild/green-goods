@@ -489,41 +489,36 @@
     return OUTBOX_PREFIX + owner + (runId ? ":" + runId : "");
   }
 
-  function canAdoptLegacyOutbox() {
-    // The pre-runs recorder migrated into beta. A run-less key carries no
-    // evidence that its notes belong to production or local.
-    return !runsSupported || selectedEnvironment === "beta";
+  function readOutbox(storageName, key, owner, legacyPerson) {
+    if (!owner) return null;
+    try {
+      const storage = window[storageName];
+      const serialized = storage.getItem(key);
+      const stored = JSON.parse(serialized || "null");
+      if (stored?.delta && (stored.owner === owner || (!stored.owner && stored.person === legacyPerson))) {
+        return { storage, key, serialized, delta: stored.delta, updatedAt: stored.updatedAt };
+      }
+    } catch (e) {}
+    return null;
   }
 
-  /**
-   * The delta stored for one tester, or null.
-   *
-   * Keyed PER TESTER, because localStorage is shared by every tab on this
-   * origin. Under one shared key, a tab switching to Gui would delete Afo's
-   * unsent work, and a stored-vs-selected mismatch would look like something to
-   * discard — which is how a tester's only unsaved copy disappears. Under their
-   * own key, each tester's queue simply waits for them.
-   */
   function storedOutboxFor(owner, legacyPerson) {
-    if (!owner) return null;
-    const reads = [() => localStorage.getItem(outboxKey(owner, openRunId))];
-    if (canAdoptLegacyOutbox()) {
-      reads.push(
-        () => openRunId ? localStorage.getItem(outboxKey(owner)) : null,
-        () => owner !== legacyPerson && legacyPerson ? localStorage.getItem(outboxKey(legacyPerson)) : null,
-        () => localStorage.getItem(LEGACY_OUTBOX_KEY),
-        () => sessionStorage.getItem(LEGACY_OUTBOX_KEY),
-      );
-    }
-    for (const read of reads) {
-      try {
-        const stored = JSON.parse(read() || "null");
-        if (stored && stored.delta && (stored.owner === owner || (!stored.owner && stored.person === legacyPerson))) {
-          return stored.delta;
-        }
-      } catch (e) {}
-    }
-    return null;
+    return readOutbox("localStorage", outboxKey(owner, openRunId), owner, legacyPerson)?.delta ?? null;
+  }
+
+  function legacyOutboxesFor(owner, person) {
+    // The pre-runs recorder migrated into beta. Its run-less keys carry no
+    // evidence that their work belongs to production or local.
+    if (!owner || (runsSupported && selectedEnvironment !== "beta")) return [];
+    const keys = [
+      ...(openRunId ? [outboxKey(owner)] : []),
+      ...(person && owner !== person ? [outboxKey(person)] : []),
+      LEGACY_OUTBOX_KEY,
+    ];
+    return [
+      ...keys.map((key) => readOutbox("localStorage", key, owner, person)),
+      readOutbox("sessionStorage", LEGACY_OUTBOX_KEY, owner, person),
+    ].filter(Boolean);
   }
 
   // Loaded once `who` is known. Identity now arrives from the server, so there
@@ -581,7 +576,8 @@
       } else {
         localStorage.removeItem(key);
       }
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
 
   /**
@@ -721,41 +717,6 @@
   }
 
   /**
-   * Drop a legacy queue once its contents are in memory.
-   *
-   * `storedOutboxFor` falls back to the pre-per-tester keys so nothing is
-   * stranded there. But the fallback is a READ, and a drained queue that still
-   * exists in the legacy slot is found again on the next lookup — so a migrated
-   * queue would resurrect forever, re-sending work the server already has.
-   * Retiring it here is the second half of the migration.
-   */
-  function retireLegacyOutbox(owner, person) {
-    if (!owner || !canAdoptLegacyOutbox()) return;
-    for (const store of [localStorage, sessionStorage]) {
-      try {
-        const stored = JSON.parse(store.getItem(LEGACY_OUTBOX_KEY) || "null");
-        // Only ever retire this tester's own queue — another tester's unsent
-        // work may be sitting in the same slot on a shared browser.
-        if (stored && stored.person === person) store.removeItem(LEGACY_OUTBOX_KEY);
-      } catch (e) {}
-    }
-    if (person && owner !== person) {
-      try {
-        const stored = JSON.parse(localStorage.getItem(outboxKey(person)) || "null");
-        if (stored && !stored.owner && stored.person === person) localStorage.removeItem(outboxKey(person));
-      } catch (e) {}
-    }
-    // The run-less per-tester key from before runs: its contents are in the
-    // open run's queue now, and `storedOutboxFor` would otherwise find it again.
-    if (openRunId) {
-      try {
-        const stored = JSON.parse(localStorage.getItem(outboxKey(owner)) || "null");
-        if (stored && stored.owner === owner) localStorage.removeItem(outboxKey(owner));
-      } catch (e) {}
-    }
-  }
-
-  /**
    * Persist this tab's queue WITHOUT discarding another tab's.
    *
    * Per-tester keys stop one tester clearing another's work, but two tabs of
@@ -812,9 +773,9 @@
     localVersions[key] = version;
     return version;
   }
-  function normalizeLoadedOutbox() {
+  function normalizeOutbox(delta) {
     const normalized = Object.create(null);
-    for (const [caseId, raw] of Object.entries(outbox)) {
+    for (const [caseId, raw] of Object.entries(delta)) {
       if (!raw || typeof raw !== "object") continue;
       if (raw.delete === true) {
         normalized[caseId] = tombstone();
@@ -850,7 +811,7 @@
       if (hasNote) patch.n = raw.n;
       if (Object.keys(patch).length) normalized[caseId] = patch;
     }
-    outbox = normalized;
+    return normalized;
   }
 
   /**
@@ -859,7 +820,7 @@
    */
   function adoptRecoveredOutbox() {
     if (!who || !Object.keys(outbox).length) return;
-    normalizeLoadedOutbox();
+    outbox = normalizeOutbox(outbox);
     for (const [caseId, patch] of Object.entries(outbox)) {
       const entry = patchEntry(entryFor(caseId, who), patch);
       const row = ensureEntryRow(caseId);
@@ -873,6 +834,25 @@
     }
     saveOutbox();
     if (Object.keys(outbox).length) queueSave(400);
+  }
+
+  function mergeOlderOutboxPatch(caseId, patch) {
+    const live = outbox[caseId];
+    if (!live) {
+      outbox[caseId] = patch;
+      return true;
+    }
+    // The current queue wins on overlapping fields. A delete is an intent
+    // for the whole case, so an older patch cannot fill in a deleted entry.
+    if (live.delete || patch.delete) return false;
+    let merged = false;
+    for (const field of ["s", "n"]) {
+      if (hasOwn(patch, field) && !hasOwn(live, field)) {
+        live[field] = patch[field];
+        merged = true;
+      }
+    }
+    return merged;
   }
 
   /**
@@ -891,26 +871,7 @@
       } catch (e) {}
       if (!stored || !stored.delta) continue;
       for (const [caseId, patch] of Object.entries(stored.delta)) {
-        const live = outbox[caseId];
-        if (!live) {
-          outbox[caseId] = patch;
-          moved.push(caseId);
-          continue;
-        }
-        // Field by field, like every other delta here. Dropping the whole
-        // parked patch because the tester happened to set a status in this run
-        // would delete the only copy of the note they typed in the last one.
-        // A delete on either side is a whole-case intent, and the live one is
-        // the later of the two, so it stands.
-        if (live.delete || patch.delete) continue;
-        let merged = false;
-        for (const field of ["s", "n"]) {
-          if (hasOwn(patch, field) && !hasOwn(live, field)) {
-            live[field] = patch[field];
-            merged = true;
-          }
-        }
-        if (merged) moved.push(caseId);
+        if (mergeOlderOutboxPatch(caseId, patch)) moved.push(caseId);
       }
       try {
         localStorage.removeItem(queue.key);
@@ -922,7 +883,7 @@
       render();
       return;
     }
-    normalizeLoadedOutbox();
+    outbox = normalizeOutbox(outbox);
     for (const caseId of moved) {
       if (!hasOwn(outbox, caseId)) continue;
       const entry = patchEntry(entryFor(caseId, who), outbox[caseId]);
@@ -1716,9 +1677,28 @@
   function loadQueue() {
     if (runsSupported && !openRunId) return;
     outboxNeedsLoad = false;
-    outbox = dictionary(storedOutboxFor(identity, who));
-    saveOutbox();
-    retireLegacyOutbox(identity, who);
+    const exact = readOutbox("localStorage", outboxKey(identity, openRunId), identity, who);
+    outbox = dictionary(exact?.delta);
+    const legacy = legacyOutboxesFor(identity, who);
+    if (legacy.length) {
+      outbox = normalizeOutbox(outbox);
+      for (const queue of legacy) {
+        for (const [caseId, patch] of Object.entries(normalizeOutbox(queue.delta))) {
+          mergeOlderOutboxPatch(caseId, patch);
+        }
+      }
+      const stamp = [exact, ...legacy].map((queue) => queue?.updatedAt)
+        .filter((value) => typeof value === "string" && value).sort().pop();
+      // Keep the original keys until the destination is durable. A key
+      // updated by another tab since the read still belongs to that tab.
+      if (writeOutbox(identity, who, outbox, stamp)) {
+        for (const { storage, key, serialized } of legacy) {
+          try {
+            if (storage.getItem(key) === serialized) storage.removeItem(key);
+          } catch (e) {}
+        }
+      }
+    }
     adoptRecoveredOutbox();
   }
 

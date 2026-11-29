@@ -99,7 +99,8 @@ from one recorded on another day:
   page shows how many cases the queue holds and when the tester last edited them. The tester can
   send it to the open run in the same environment or keep it for later.
 - **Saved before runs existed** waits for an open beta run. That queue has no run ID, and beta
-  is where the recorder migrated the legacy baseline.
+  is where the recorder migrated the legacy baseline. When both queues exist, the beta queue
+  keeps its edits and fills missing fields from the legacy queue.
 
 This is not hypothetical tidiness. On 2026-09-22 a PWA walk from two days earlier — held locally
 because every save had been refused since the shard passed a kilobyte — was adopted by a rollover
