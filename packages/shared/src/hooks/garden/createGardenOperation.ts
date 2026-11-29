@@ -17,7 +17,10 @@ import {
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
 import { logger } from "../../modules/app/logger";
-import { GARDEN_ROLE_GAS_HEADROOM_PERCENT } from "../../modules/garden/role-gas-headroom";
+import {
+  gardenRoleGasHeadroom,
+  roleNotifiesStewardObserver,
+} from "../../modules/garden/role-gas-headroom";
 import {
   TransactionReplacementError,
   TransactionRevertedError,
@@ -403,7 +406,7 @@ export function createGardenOperation(
               account: address,
               abi: targetAbi,
               functionName: targetFunctionName,
-              gasHeadroomPercent: GARDEN_ROLE_GAS_HEADROOM_PERCENT,
+              ...gardenRoleGasHeadroom(roleNotifiesStewardObserver(config.memberType) ? 1 : 0),
               args: targetArgs,
               chainId,
             },

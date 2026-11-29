@@ -1,0 +1,372 @@
+// The test object for the production QA suite. Every case gets its own fresh QA browser
+// (tests/fixtures/qa-browser.ts) with the read-only request guard, passkey creation refused and,
+// for a wallet identity, the QA wallet answering as that identity (tests/fixtures/qa-wallet.ts).
+// When the case ends it fails if any request would have written, and it leaves a receipt in the
+// private evidence folder. A case picks its identity with test.use({ identity }); titles start with
+// the catalog Test ID, so a job selects cases with --grep and results map back to the catalog.
+//
+// A lane B write case also sets test.use({ writes: true }): its wallet then signs through the QA
+// signer with the identity's key (tests/fixtures/qa-signer.ts), and before its first upload or
+// queue admission it calls qa.authorizeWrite with the requests it will make. Only after Afo's
+// approval file accepts the case do those requests go through; every other write stays refused.
+import { existsSync } from "node:fs";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { GuardRefusal } from "../fixtures/production-qa-guard";
+import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
+import {
+  KEPT_LOCAL,
+  loadQaProfile,
+  observeSessionType,
+  readDeployedRelease,
+  writeReason,
+  writeReceipt,
+} from "../fixtures/qa-cdp";
+import { type QaPasskey, refusePasskeyCreation, takeQaPasskey } from "../fixtures/qa-passkey";
+import {
+  loadApproval,
+  QA_APPROVAL_ENV,
+  QaSigner,
+  type SignerRole,
+  takeQaKeys,
+} from "../fixtures/qa-signer";
+import { installQaWallet, publicRpcUrl, QA_WALLET_NAME } from "../fixtures/qa-wallet";
+
+export { expect };
+
+const DESKTOP = { width: 1280, height: 800 };
+
+export const profile = loadQaProfile(process.env, { needsCdp: false });
+
+/** Who a case runs as: a QA wallet the settings name, or signed out. */
+export type Identity = "steward" | "gardener" | "evaluator" | "visitor";
+
+export interface QaCase {
+  browser: QaBrowser;
+  identity: Identity;
+  /** Requests the guard refused, and signatures or sends the wallet refused, in this case. */
+  writes: string[];
+  /** The installed App, opened at its start page. */
+  openApp(): Promise<Page>;
+  /** An ordinary tab at a path of the App's origin (the website) or of the Hub's. */
+  openSite(path?: string): Promise<Page>;
+  openHub(path?: string): Promise<Page>;
+  /**
+   * A write case's gate, called before its first upload or queue admission: the case, the page's
+   * origin, the garden it writes to and the signer must be the ones Afo's approval names, and a
+   * broadcast must fit its fee cap. Then the listed requests go through, and the wallet signs.
+   * Without an approval in force the case is Blocked; a refused target fails it.
+   */
+  authorizeWrite(page: Page, gardenAddress: string, writes: WriteScope): Promise<void>;
+  /** Transaction hashes the case broadcast, in order. */
+  broadcasts: string[];
+  /** Waits until every broadcast landed on chain and fails on a revert. */
+  confirmBroadcasts(): Promise<void>;
+  /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
+  acceptsUploadTerms(): boolean;
+}
+
+/** The address a wallet identity answers with, from the private settings. */
+export function identityAddress(identity: Identity): string | undefined {
+  if (identity === "visitor") return undefined;
+  if (identity === "steward") return profile.signers?.steward ?? profile.signer;
+  return profile.signers?.[identity];
+}
+
+/** beta or production, from the App origin the run targets. */
+const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
+
+/**
+ * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
+ * The recorder writes Blocked with this reason, never Pass or N/A.
+ */
+export function blocked(reason: string): never {
+  test.info().annotations.push({ type: "blocked", description: reason });
+  test.skip(true, `blocked: ${reason}`);
+  throw new Error("unreachable");
+}
+
+/** The QA passkey the run was given, or why there is none: absent, or present but unreadable. */
+export type QaPasskeyGiven =
+  | { passkey: QaPasskey; problem?: never }
+  | { passkey: null; problem: string };
+
+/** What a write case may do once authorized: the requests that write, and the contracts it calls. */
+interface WriteScope {
+  requests: RegExp[];
+  contracts: string[];
+  /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
+  calldata?: string[];
+}
+
+/** The QA wallets' keys, taken out of the environment once, before any browser starts. */
+type QaKeys = ReturnType<typeof takeQaKeys>;
+
+export const test = base.extend<
+  { identity: Identity; writes: boolean; qa: QaCase },
+  { qaPasskey: QaPasskeyGiven; qaKeys: QaKeys }
+>({
+  identity: ["steward", { option: true }],
+  writes: [false, { option: true }],
+
+  qaKeys: [async ({}, use) => use(takeQaKeys()), { scope: "worker", auto: true }],
+
+  // Taken once per worker before any browser starts, so no browser inherits the secret.
+  qaPasskey: [
+    async ({}, use) => {
+      let given: QaPasskeyGiven;
+      try {
+        given = { passkey: takeQaPasskey() };
+      } catch (error) {
+        // takeQaPasskey's messages name the missing or invalid field, never a value.
+        given = { passkey: null, problem: error instanceof Error ? error.message : String(error) };
+      }
+      await use(given);
+    },
+    { scope: "worker", auto: true },
+  ],
+
+  qa: async ({ identity, writes: writeCase, qaKeys }, use, testInfo) => {
+    const startedAt = new Date();
+    const writes: string[] = [];
+    const allowedWrites: string[] = [];
+    let allowed: RegExp[] = [];
+    let keptLocal = 0;
+    const address = identityAddress(identity);
+    if (identity !== "visitor" && !address) {
+      throw new Error(`The private QA settings name no ${identity} address (signers.${identity})`);
+    }
+    if (identity !== "visitor" && !profile.chainId) {
+      throw new Error("The private QA settings must name the run's chainId");
+    }
+    const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+    // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
+    let writePage: { page: Page; gardenAddress: string } | undefined;
+    let signer: QaSigner | undefined;
+    if (writeCase) {
+      const role = identity as SignerRole;
+      const account = identity === "visitor" ? undefined : qaKeys[role];
+      const approvalPath = process.env[QA_APPROVAL_ENV];
+      const ledgerDir = process.env.GREEN_GOODS_QA_LEDGER;
+      const jobId = process.env.GREEN_GOODS_QA_JOB;
+      if (!account) blocked(`no QA ${identity} key was given to this run`);
+      if (!approvalPath || !existsSync(approvalPath) || !ledgerDir || !jobId) {
+        blocked("no write approval is in force for this environment");
+      }
+      if (!profile.chainId) throw new Error("The private QA settings must name the run's chainId");
+      signer = new QaSigner(
+        account,
+        {
+          caseId,
+          machine: profile.machine,
+          chainId: profile.chainId,
+          ledgerDir,
+          jobId,
+          approval: loadApproval(approvalPath),
+        },
+        async () => {
+          if (!writePage) throw new Error("The case wrote before qa.authorizeWrite named its page");
+          return { origin: writePage.page.url(), gardenAddress: writePage.gardenAddress };
+        },
+        publicRpcUrl(profile.chainId)
+      );
+    }
+    const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
+    let browser: QaBrowser;
+    try {
+      browser = await launchQaBrowser();
+    } catch (error) {
+      // A case whose browser cannot start still leaves a receipt, so a setup failure is evidence too.
+      writeReceipt(profile.evidenceDir, receiptName, {
+        kind: caseId,
+        at: startedAt.toISOString(),
+        machine: profile.machine,
+        environment,
+        identity,
+        sessionType: observeSessionType(),
+        verdict: "blocked",
+        blockedReason: "the QA browser could not start",
+        failure: error instanceof Error ? error.message.split("\n")[0] : String(error),
+      });
+      throw error;
+    }
+    try {
+      await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
+      if (address && profile.chainId) {
+        await installQaWallet(
+          browser.context,
+          address,
+          profile.chainId,
+          (method) => writes.push(`wallet refused ${method}`),
+          signer
+        );
+      }
+      await browser.context.route("**/*", async (route) => {
+        const request = route.request();
+        if (KEPT_LOCAL.test(request.url())) {
+          keptLocal++;
+          return route.fulfill({ status: 204, body: "" });
+        }
+        const reason = writeReason({
+          method: request.method(),
+          url: request.url(),
+          postData: request.postData(),
+        });
+        if (
+          reason &&
+          signer?.isAuthorized &&
+          allowed.some((pattern) => pattern.test(request.url()))
+        ) {
+          allowedWrites.push(reason);
+          return route.continue();
+        }
+        if (reason) {
+          writes.push(reason);
+          return route.abort("blockedbyclient");
+        }
+        return route.continue();
+      });
+      // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
+      // the QA browser opens.
+      const tab = async (origin: string, path = "/") => {
+        const page = await browser.context.newPage();
+        await page.setViewportSize(DESKTOP);
+        await page.goto(new URL(path, origin).toString());
+        return page;
+      };
+      const qa: QaCase = {
+        browser,
+        identity,
+        writes,
+        openApp: () => browser.openInstalledApp(profile.appOrigin),
+        openSite: (path) => tab(profile.appOrigin, path),
+        openHub: (path) => tab(profile.hubOrigin, path),
+        broadcasts: signer?.sent ?? [],
+        confirmBroadcasts: async () => {
+          if (!signer) throw new Error("Only a write case broadcasts");
+          await signer.confirm();
+        },
+        acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? false,
+        authorizeWrite: async (page, gardenAddress, scope) => {
+          if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
+          writePage = { page, gardenAddress };
+          try {
+            await signer.authorize(scope.contracts, scope.calldata);
+          } catch (error) {
+            // An approval that is missing this case or has run out is a precondition, not a product failure.
+            if (error instanceof GuardRefusal && ["not-approved", "expired"].includes(error.code)) {
+              blocked(`the write approval does not cover this run (${error.code})`);
+            }
+            throw error;
+          }
+          allowed = scope.requests;
+        },
+      };
+      await use(qa);
+    } finally {
+      // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
+      await browser.close().catch(() => undefined);
+      const refused = [...writes];
+      const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
+      const verdict = refused.length
+        ? "fail"
+        : blockedNote
+          ? "blocked"
+          : testInfo.status === "passed"
+            ? "pass"
+            : "fail";
+      try {
+        writeReceipt(profile.evidenceDir, receiptName, {
+          kind: caseId,
+          at: startedAt.toISOString(),
+          machine: profile.machine,
+          environment,
+          identity,
+          sessionType: observeSessionType(),
+          browserChannel: "playwright-chromium",
+          browserApp: browser.label,
+          wallet: address ? QA_WALLET_NAME : "none",
+          url: profile.appOrigin,
+          deployedBuild: await readDeployedRelease(profile.appOrigin),
+          analyticsKeptLocal: keptLocal,
+          refusedWrites: refused,
+          ...(writeCase
+            ? {
+                allowedWrites,
+                broadcasts: signer?.sent ?? [],
+                approvalId: signer ? signer.approvalId : undefined,
+              }
+            : {}),
+          verdict,
+          blockedReason: refused.length ? undefined : blockedNote,
+          failure: refused.length
+            ? `requests refused as writes: ${refused.join("; ")}`
+            : testInfo.error?.message?.split("\n")[0],
+        });
+      } finally {
+        expect(refused, "no request would have written").toEqual([]);
+      }
+    }
+  },
+});
+
+/**
+ * Starts the wallet sign-in, and picks the QA wallet if a wallet list opens. Newer builds keep the
+ * wallet button behind Other Ways to Sign In, so that opens first when the button is not shown.
+ */
+async function signInWithWallet(page: Page, button: Locator): Promise<void> {
+  const otherWays = page.getByRole("button", { name: /^other ways to sign in$/i });
+  await expect(button.or(otherWays).first(), "the sign-in button").toBeVisible({ timeout: 45_000 });
+  if (!(await button.first().isVisible())) await otherWays.click();
+  await button.first().click();
+  // With one wallet announced the App and the Hub connect at once; a list may still open.
+  const choice = page.getByText(QA_WALLET_NAME, { exact: true }).first();
+  const listed = await choice
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (listed) await choice.click();
+}
+
+/**
+ * Beta asks for the Terms of Use before a first upload ("Before You Share"), in the App and the Hub.
+ * A read-only case skips it, never accepts it.
+ */
+export async function skipTermsNotice(page: Page): Promise<void> {
+  const notice = page.getByRole("dialog").filter({ hasText: "Before You Share" });
+  if (await notice.isVisible().catch(() => false)) {
+    await notice
+      .getByRole("button", { name: /skip|not now|later|close/i })
+      .first()
+      .click();
+    await expect(notice).toBeHidden();
+  }
+}
+
+/** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
+export async function signInApp(app: Page): Promise<void> {
+  await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
+  await expect(app.getByTestId("authenticated-nav"), "the App signed in").toBeVisible({
+    timeout: 30_000,
+  });
+  await app.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+  await skipTermsNotice(app);
+}
+
+/** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
+export async function signInHub(hub: Page): Promise<void> {
+  // The sign-in shell by its test id (any locale), or its English heading on older builds.
+  const connect = hub
+    .getByTestId(/^(connect-shell|admin-sign-in-shell)$/)
+    .or(hub.getByText("Connect to continue"))
+    .first();
+  await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({ timeout: 45_000 });
+  await signInWithWallet(
+    hub,
+    hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i })
+  );
+  await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
+  // A positive signed-in state: the canvas sheet renders only for a signed-in account.
+  await expect(hub.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible({
+    timeout: 45_000,
+  });
+}

@@ -274,17 +274,21 @@ export async function putConditional(pathname: string, body: string, etag: strin
 }
 
 /**
- * Put a shard back the way it was before a write that turned out to target a
- * run that had just closed. With no earlier shard the write created one, and
- * an empty shard carrying the name is what a rollover would have left there.
+ * Only the write being compensated may be replaced. A later version can
+ * contain an acknowledged save made before closure, even by the same tester.
  */
-export async function restoreShard(address: Address, runId: string, previous: { text: string } | null): Promise<void> {
-  const current = await readShard(address, runId);
-  if (!current) return;
-  const body = previous
-    ? previous.text
-    : JSON.stringify({ address: address.toLowerCase(), person: current.shard.person, updatedAt: new Date().toISOString(), entries: {} });
-  await putConditional(runShardPath(runId, address), body, current.etag);
+export async function restoreShard(
+  runId: string,
+  written: { shard: Shard; etag: string; previousText: string | null },
+): Promise<void> {
+  const { address, person } = written.shard;
+  const body = written.previousText ??
+    JSON.stringify({ address, person, updatedAt: new Date().toISOString(), entries: {} });
+  try {
+    await putConditional(runShardPath(runId, address), body, strongETag(written.etag));
+  } catch (error) {
+    if (!(error instanceof BlobPreconditionFailedError)) throw error;
+  }
 }
 
 export async function readRunIndex(): Promise<{ index: RunIndex; etag: string } | null> {

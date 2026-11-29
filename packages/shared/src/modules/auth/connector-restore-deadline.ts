@@ -36,11 +36,11 @@ class ConnectorRestoreTimeoutError extends Error {
   }
 }
 
-function withinDeadline<T>(
+export function withinConnectorRestoreDeadline<T>(
   pending: Promise<T>,
-  deadlineMs: number,
   connectorId: string,
-  step: string
+  step: "isAuthorized" | "reconnect",
+  deadlineMs: number = CONNECTOR_RESTORE_DEADLINE_MS
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -68,13 +68,18 @@ function boundConnector(connector: Connector, deadlineMs: number): void {
 
   const isAuthorized = connector.isAuthorized;
   connector.isAuthorized = () =>
-    withinDeadline(isAuthorized.call(connector), deadlineMs, connector.id, "isAuthorized");
+    withinConnectorRestoreDeadline(
+      isAuthorized.call(connector),
+      connector.id,
+      "isAuthorized",
+      deadlineMs
+    );
 
   const connect = connector.connect;
   const boundedConnect = (parameters?: Parameters<Connector["connect"]>[0]) => {
     const pending = connect.call(connector, parameters);
     return parameters?.isReconnecting
-      ? withinDeadline(pending, deadlineMs, connector.id, "reconnect")
+      ? withinConnectorRestoreDeadline(pending, connector.id, "reconnect", deadlineMs)
       : pending;
   };
   connector.connect = boundedConnect as Connector["connect"];

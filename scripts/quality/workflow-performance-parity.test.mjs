@@ -957,6 +957,8 @@ test("contract PRs reuse only an exact-input production tree; pushes, releases a
   assert.ok(releaseCache.length > 0, "the unit job caches the production tree in its own step");
   assert.match(releaseCache, /packages\/contracts\/\.generated\/foundry\/out\/production/);
   assert.match(releaseCache, /packages\/contracts\/\.generated\/foundry\/cache\/production/);
+  assert.match(releaseCache, /packages\/contracts\/\.generated\/foundry\/out\/karma-release/);
+  assert.match(unit, /fetch-depth:\s*0/, "the production rebuild can read the reviewed compiler source set");
   // An exact key over every build input, and no partial restore: a miss rebuilds from scratch.
   assert.doesNotMatch(releaseCache, /restore-keys/);
   for (const input of [
@@ -968,6 +970,9 @@ test("contract PRs reuse only an exact-input production tree; pushes, releases a
     "packages/contracts/script/**/*.sol",
     "packages/contracts/lib/**",
     "packages/contracts/config/commitment-pooling-release.json",
+    "packages/contracts/config/karma-gap-module-pin.json",
+    "packages/contracts/script/utils/karma-release-artifact.ts",
+    "packages/contracts/script/utils/run-release-gas-gate.ts",
     "bun.lock",
   ]) {
     assert.ok(releaseCache.includes(`'${input}'`), `the production cache key must hash ${input}`);
@@ -985,6 +990,7 @@ test("contract PRs reuse only an exact-input production tree; pushes, releases a
 
   const nightly = read(".github/workflows/contracts-nightly.yml");
   assert.match(nightly, /run: bun run test --suite release-gas\n/);
+  assert.match(nightly, /fetch-depth:\s*0/, "the nightly rebuild can read the reviewed compiler source set");
   assert.doesNotMatch(nightly, /GG_RELEASE_GAS_GATE_BUILD/);
 });
 

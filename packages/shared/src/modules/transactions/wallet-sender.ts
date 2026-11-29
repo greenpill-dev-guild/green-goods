@@ -47,7 +47,7 @@ import {
 import type { Address } from "../../types/domain";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { isCanonicalTransactionHash } from "./confirmation";
-import { type EstimateTransactionGas, walletGasLimit } from "./gas-headroom";
+import { type EstimateTransactionGas, needsGasHeadroom, walletGasLimit } from "./gas-headroom";
 import { waitForReceipt } from "./receipt-wait";
 import { readWalletAnswer, untilAbandoned, type WalletAnswer } from "./wallet-answer";
 import { reconcileWalletBroadcast } from "./wallet-reconciliation";
@@ -306,13 +306,18 @@ export class WalletSender implements TransactionSender {
     );
     let quote: BatchQuote | undefined;
     if (options.batchBudget) {
-      quote = await this.preflightBatch([{ ...call, chainId }], options.batchBudget);
+      try {
+        quote = await this.preflightBatch([{ ...call, chainId }], options.batchBudget);
+      } catch (error) {
+        // A refused quote happens before asking the wallet or recording a send.
+        throw new BatchNotSubmittedError(error);
+      }
       await this.assertSigner(call, options);
     }
     // A call that asks for headroom gets its limit here, and in a batch that is the gas its budget
     // was checked at. The wallet sizes any other.
     const gas =
-      quote && call.gasHeadroomPercent
+      quote && needsGasHeadroom(call)
         ? BigInt(quote.gas)
         : await walletGasLimit(call, call.account!, chainId, this.deps.estimateGas!);
     if (gas !== undefined) await this.assertSigner(call, options);

@@ -1602,7 +1602,7 @@
     {
       "id": "regrowth",
       "command": "node scripts/quality/check-regrowth.mjs",
-      "risk": "Text the purge removed grows back: banners, commented-out code, labels or restating notes on added lines of package source, or new report-style markdown outside .plans/ and docs/.",
+      "risk": "Text the purge removed grows back: banners, commented-out code, labels or restating notes on added lines of package source; new report-style markdown anywhere, plan hubs included; new markdown outside docs/ pages, routines and release folders; or new code in a plan hub outside its operations/ folder.",
       "expectedSignal": "regrowth: nothing regrown since <base>",
       "freshness": "exact-inputs-and-toolchain",
       "budgetSeconds": 30,
@@ -1955,6 +1955,8 @@
         "packages/shared/src/modules/transactions/wallet-atomic-batch.ts",
         "packages/shared/src/modules/transactions/wallet-sender.ts",
         "packages/shared/src/providers/AuthGate.tsx",
+        "packages/shared/src/providers/OpenfortSignIn.tsx",
+        "packages/shared/src/providers/OpenfortWalletProvider.tsx",
         "packages/shared/src/hooks/commitment-pooling/useServiceIssuerDesk.ts",
         "packages/shared/src/hooks/commitment-pooling/useVoucherAwards.ts",
         "packages/shared/src/modules/commitment-pooling/voucher-award-send.ts"
