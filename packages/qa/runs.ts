@@ -31,12 +31,12 @@ const MAX_RUNS = 10_000;
 export type Environment = "production" | "beta" | "local";
 
 /** Which catalog build the run opened with; `null` for the migrated baseline. */
-export interface RunCatalog {
+interface RunCatalog {
   revision: string;
   activeCases: number;
 }
 
-export interface RunBuilds {
+interface RunBuilds {
   client?: string;
   admin?: string;
   website?: string;
@@ -112,7 +112,7 @@ export function validateEnvironment(value: unknown): Environment | null {
 }
 
 /** A label is a human phrase, so the only rules are "present" and "fits a line". */
-export function cleanLabel(value: unknown): string {
+function cleanLabel(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_LABEL_LENGTH) : "";
 }
 
@@ -120,7 +120,7 @@ export function cleanLabel(value: unknown): string {
  * Build SHAs are optional per surface; a present value must be a hex SHA so a
  * run never records "latest" or a branch name as its build under test.
  */
-export function cleanBuilds(value: unknown): RunBuilds | null {
+function cleanBuilds(value: unknown): RunBuilds | null {
   if (value === undefined || value === null) return {};
   if (typeof value !== "object" || Array.isArray(value)) return null;
   const builds: RunBuilds = {};
@@ -133,7 +133,7 @@ export function cleanBuilds(value: unknown): RunBuilds | null {
   return builds;
 }
 
-export function cleanCatalog(value: unknown): RunCatalog | null {
+function cleanCatalog(value: unknown): RunCatalog | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Partial<RunCatalog>;
   if (typeof candidate.revision !== "string" || !candidate.revision.trim()) return null;
@@ -237,7 +237,7 @@ export function runIndexView(index: RunIndex) {
   return { runs: index.runs, openRuns: openRunIds(index) };
 }
 
-export function defaultOpenRun(index: RunIndex): RunRecord | undefined {
+function defaultOpenRun(index: RunIndex): RunRecord | undefined {
   const open = openRuns(index);
   const candidates = Object.values(open);
   return open.beta ?? (candidates.length === 1 ? candidates[0] : undefined);
