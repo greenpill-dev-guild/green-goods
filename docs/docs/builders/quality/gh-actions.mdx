@@ -31,7 +31,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:695391c2876902e2ce0209e08bb9de1e29fe8b76c9000540a784e97e5dfb9757"
+source_digest: "sha256:c8b0cfafd1ba62976a8aaf11c67fc809960e7cb60a5c3f7440416020f84b7a9d"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -188,7 +188,7 @@ Enforces the measured coverage floors across the packages. Client and Admin pull
 
 - **Use it when:** Nightly at 08:43 UTC and after every push to main.
 - **Runs on:** pushes to `main`; a schedule (`43 8 * * *` UTC); manual dispatch.
-- **Jobs:** `contracts`, `coverage`.
+- **Jobs:** `contracts`, `contracts-floors`, `coverage`.
 - **Required status:** no, and the CI Gate never waits for it: it has no pull request path rule.
 - **File:** [.github/workflows/coverage-nightly.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/coverage-nightly.yml)
 
