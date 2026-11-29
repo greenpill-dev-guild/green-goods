@@ -42,7 +42,7 @@ Member claims are deliberately absent. They arrive with the directory-vouched cl
 ## Validation
 
 - Unit: carry-over, authority, garden protection, stale-owner and missing-reference refusals, fees and refunds, slug boundaries, cooldown, initialization, upgrade.
-- Fork: [live-state cutover rehearsal](../reports/2026-11-21-live-state-fork.md).
+- Fork: [live-state cutover rehearsal](../plan.todo.md#fork-evidence).
 
 ## Validation Receipt
 
