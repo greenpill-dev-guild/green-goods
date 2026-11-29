@@ -1423,7 +1423,7 @@ async function carryPromptHarness() {
   const openRunRecord = (n, label) => ({ id: "run-" + n, n, label, openedAt: "2026-09-20T14:00:00.000Z", openedBy: OWNER, openedByLabel: "Tester A", closedByLabel: null, environment: "beta", catalog: null, builds: {}, window: null });
 
   /** One page life. `seed` writes localStorage before the page script runs. */
-  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo }, body) {
+  async function pageLife({ runs, openRun, seed, failPostsFor, retargetTo, holdSave }, body) {
     const posts = [];
     const rollovers = [];
     const timers = new Map();
@@ -1472,6 +1472,7 @@ async function carryPromptHarness() {
           if (init.method === "POST") {
             const sent = JSON.parse(String(init.body));
             posts.push(sent);
+            if (holdSave) await holdSave;
             if (failPostsFor && sent.run === failPostsFor) {
               return response({ error: "entries could not be saved" }, 503);
             }
@@ -1707,6 +1708,80 @@ async function carryPromptHarness() {
       assert.equal(posts.length, 1);
       assert.equal(posts[0].run, "run-4");
       assert.equal(dom.window.localStorage.getItem("qa-outbox:" + OWNER + ":run-3"), null);
+    },
+  );
+
+  const previousBeta = closedRun(1, "Previous beta", "2026-09-20T14:00:00.000Z");
+  const production = { ...openRunRecord(2, "Current production"), environment: "production" };
+  const chooseProduction = (dom) => {
+    const control = dom.window.document.querySelector("#qa-environment-select");
+    control.value = "production";
+    control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  };
+
+  // A run-less queue predates environment-scoped runs. Production must
+  // neither adopt it nor retire its only stored copy.
+  const legacyKey = "qa-outbox:" + OWNER;
+  const legacyDelta = { "PWA-051": { s: "blocked" } };
+  const legacyQueue = JSON.stringify({ owner: OWNER, person: "Tester A", delta: legacyDelta });
+  await pageLife(
+    { runs: [previousBeta, production], openRun: "run-2", seed: { [legacyKey]: legacyQueue } },
+    async ({ dom, posts, server, poll, runTimer }) => {
+      chooseProduction(dom);
+      await flush();
+      const document = dom.window.document;
+      assert.equal(document.querySelector("#qa-run-select").value, "run-2");
+      assert.equal(document.querySelector('[data-id="PWA-051"][aria-pressed="true"]'), null);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), legacyQueue);
+      assert.deepEqual(posts, []);
+
+      server.runs.push(openRunRecord(3, "Current beta"));
+      const control = document.querySelector("#qa-environment-select");
+      control.value = "beta";
+      control.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+      await flush();
+      await poll();
+      await runTimer(400);
+      assert.deepEqual(posts, [{ entries: legacyDelta, run: "run-3" }]);
+      assert.equal(dom.window.localStorage.getItem(legacyKey), null);
+    },
+  );
+
+  // Polling an environment from closed history into a newly open run should
+  // resume its existing per-run queue without asking for a page reload.
+  await pageLife(
+    { runs: [previousBeta, production], openRun: "run-2" },
+    async ({ dom, posts, server, poll, runTimer }) => {
+      server.runs.push(openRunRecord(3, "Current beta"));
+      const key = "qa-outbox:" + OWNER + ":run-3";
+      dom.window.localStorage.setItem(key, JSON.stringify({ owner: OWNER, person: "Tester A", run: "run-3", delta: legacyDelta }));
+      await poll();
+      assert.equal(dom.window.document.querySelector("#qa-run-select").value, "run-3");
+      await runTimer(400);
+      assert.deepEqual(posts, [{ entries: legacyDelta, run: "run-3" }]);
+      assert.equal(dom.window.localStorage.getItem(key), null);
+    },
+  );
+
+  // Changing environments waits for the old queue to settle. A confirmation
+  // from the old environment cannot be submitted during that wait.
+  const holdSave = Promise.withResolvers();
+  await pageLife(
+    { runs: [openRunRecord(1, "Current beta"), production], openRun: "run-1", holdSave: holdSave.promise },
+    async ({ dom, posts, rollovers }) => {
+      const document = dom.window.document;
+      document.querySelector('[data-id="PWA-051"][data-s="pass"]').click();
+      document.querySelector("#qa-run-rollover").click();
+      assert.ok(document.querySelector("#qa-rollover"), "beta confirmation is visible");
+      chooseProduction(dom);
+      const staleForm = document.querySelector("#qa-rollover");
+      staleForm?.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+      holdSave.resolve();
+      await flush();
+      assert.deepEqual(posts, [{ entries: { "PWA-051": { s: "pass" } }, run: "run-1" }]);
+      assert.deepEqual(rollovers, []);
+      assert.equal(document.querySelector("#qa-environment-select").value, "production");
+      assert.equal(document.querySelector("#qa-run-select").value, "run-2");
     },
   );
 

@@ -76,9 +76,10 @@ browser and starts at beta on a first visit.
   With no clear default, it returns `400` and lists the open runs.
 - `POST /api/state` writes to any open run by ID. Closed and unknown runs are refused before
   writing, with a reason and the `openRuns` map. Pre-runs clients that omit the ID use the same
-  default as a read. If a run closes mid-write, the server restores its shard. The server
-  returns `409` if that environment has no successor, or reapplies the delta to its open run and
-  returns the receiving run with `retargeted: true`.
+  default as a read. If a run closes mid-write, the server restores the shard only if the
+  racing write still owns that exact version. This preserves any later acknowledged write.
+  The server returns `409` if that environment has no successor, or reapplies the delta to
+  its open run and returns the receiving run with `retargeted: true`.
 - The page renders closed runs read-only and can compare the selected run with an earlier closed
   run. The tally shows fixed, still failing, regressed, and newly walked cases. **Re-QA** shows
   what the compared run left failing or blocked. Verdicts from retired cases appear on active
@@ -97,6 +98,8 @@ from one recorded on another day:
 - **Recovered from storage** stays under the run it was recorded in if that run closes. The
   page shows how many cases the queue holds and when the tester last edited them. The tester can
   send it to the open run in the same environment or keep it for later.
+- **Saved before runs existed** waits for an open beta run. That queue has no run ID, and beta
+  is where the recorder migrated the legacy baseline.
 
 This is not hypothetical tidiness. On 2026-09-22 a PWA walk from two days earlier — held locally
 because every save had been refused since the shard passed a kilobyte — was adopted by a rollover

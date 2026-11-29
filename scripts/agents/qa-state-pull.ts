@@ -13,7 +13,7 @@
  * BLOB_READ_WRITE_TOKEN, NOT through the deployed app — so ingestion works
  * without an app session, and still works if the deploy is down. The default
  * is the open run; a call report that ran after a rollover pulls the run the
- * call recorded into by id, or `latest-closed`.
+ * call recorded into by ID, even if it has since closed.
  *
  * Results never enter git: everything lands under gitignored tmp/.
  */
@@ -39,16 +39,16 @@ import { fileURLToPath } from "node:url";
 import {
   LEGACY_SHARD_PREFIX,
   RUN_INDEX_PATH,
+  RUN_SELECTOR_ERROR,
   type RunIndex,
   type RunRecord,
   describeOpenRuns,
   describeRun,
   legacyRunRecord,
   openRuns,
+  parseRunSelector,
   runIndexShapeError,
   runShardPrefix,
-  validateEnvironment,
-  validateRunId,
 } from "../../packages/qa/runs";
 import { loadCatalog } from "./qa-workbook-build";
 import { mergeShards, summarize, toResultsCsv, type Shard } from "./qa-state";
@@ -66,17 +66,6 @@ export interface Options {
   /** An open or latest-closed selector, optionally scoped by environment, or a run id. */
   run: string;
 }
-
-function runSelector(value: string) {
-  if (validateRunId(value)) return { id: value };
-  const [kind, suffix, extra] = value.split(":");
-  if ((kind !== "open" && kind !== "latest-closed") || extra !== undefined) return null;
-  const environment = validateEnvironment(suffix);
-  if (suffix !== undefined && !environment) return null;
-  return { kind, environment };
-}
-
-const SELECTOR_ERROR = "--run must be open, latest-closed, or a run id such as run-2. Add :production, :beta, or :local to scope open or latest-closed.";
 
 /** The run a pull read, with every shard it holds. */
 export interface PulledRun {
@@ -477,7 +466,7 @@ export function parseArgs(argv: string[]): Options {
     if (!value || value.startsWith("--")) throw new Error(`missing value for '${flag}'`);
     if (flag === "--slug") slug = value;
     else if (flag === "--run") {
-      if (!runSelector(value)) throw new Error(SELECTOR_ERROR);
+      if (!parseRunSelector(value)) throw new Error(RUN_SELECTOR_ERROR);
       run = value;
     } else outDir = value;
     index++;
@@ -680,8 +669,8 @@ export async function readRunIndex(token: string, access?: Pick<BlobAccess, "get
 }
 
 export function selectRun(index: RunIndex, selector: string): RunRecord {
-  const parsed = runSelector(selector);
-  if (!parsed) throw new Error(SELECTOR_ERROR);
+  const parsed = parseRunSelector(selector);
+  if (!parsed) throw new Error(RUN_SELECTOR_ERROR);
   if (parsed.id) {
     const run = index.runs.find((candidate) => candidate.id === parsed.id);
     if (run) return run;

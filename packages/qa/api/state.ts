@@ -190,13 +190,13 @@ export async function applyDelta(
   return (await writeDelta(address, delta, declaredName, runId)).shard;
 }
 
-/** `applyDelta`, also handing back the shard text the write replaced so a misdirected write can be undone. */
+/** Also return the exact shard version and the bytes it replaced for close-race recovery. */
 async function writeDelta(
   address: Address,
   delta: Record<string, EntryPatch>,
   declaredName: string | undefined,
   runId: string,
-): Promise<{ shard: Shard; previous: { text: string } | null }> {
+) {
   for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt++) {
     // Never merge onto an assumed-empty base: that would overwrite this
     // tester's whole record with just the delta in hand. readShard throws
@@ -211,7 +211,7 @@ async function writeDelta(
       entries: mergeDelta(previous?.shard.entries ?? {}, delta),
     };
     try {
-      await put(runShardPath(runId, address), JSON.stringify(shard), {
+      const { etag } = await put(runShardPath(runId, address), JSON.stringify(shard), {
         access: "private",
         contentType: "application/json",
         // A stable pathname per tester and run is the whole point of the
@@ -229,6 +229,7 @@ async function writeDelta(
         // documented floor is 60s — and a rejected write is a lost verdict.
         ...(previous ? { ifMatch: previous.etag } : {}),
       });
+      return { shard, etag, previousText: previous?.text ?? null };
     } catch (error) {
       // Blob reports ETag contention precisely. A create conflict is currently
       // surfaced as a generic Blob error, so any failed create gets the same
@@ -237,7 +238,6 @@ async function writeDelta(
       if ((error instanceof BlobPreconditionFailedError || !previous) && attempt < MAX_WRITE_ATTEMPTS) continue;
       throw new StoreError(`${fallbackName(address)}'s entries could not be saved`, error);
     }
-    return { shard, previous: previous ? { text: previous.text } : null };
   }
   throw new StoreError(`${fallbackName(address)}'s entries are being saved from elsewhere — try again`, "write contention");
 }
@@ -394,7 +394,7 @@ export async function handler(request: Request): Promise<Response> {
           const after = await readRunIndex();
           const closed = after && findRun(after.index, target.id);
           if (after && closed?.closedAt) {
-            await restoreShard(caller.address, target.id, written.previous);
+            await restoreShard(target.id, written);
             const successor = openRunFor(after.index, target.environment);
             if (!successor) {
               const { status, ...refusal } = closedRunRefusal(after.index, closed);

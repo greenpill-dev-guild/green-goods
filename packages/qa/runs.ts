@@ -103,13 +103,24 @@ function validDate(value: unknown): value is string {
 }
 
 /** The id when it is well-formed, else null. Never trusts the request's shape. */
-export function validateRunId(value: unknown): string | null {
+function validateRunId(value: unknown): string | null {
   return typeof value === "string" && RUN_ID.test(value) ? value : null;
 }
 
-export function validateEnvironment(value: unknown): Environment | null {
+function validateEnvironment(value: unknown): Environment | null {
   return typeof value === "string" && ENVIRONMENTS.includes(value) ? (value as Environment) : null;
 }
+
+export function parseRunSelector(value: string) {
+  if (validateRunId(value)) return { id: value };
+  const [kind, suffix, extra] = value.split(":");
+  if ((kind !== "open" && kind !== "latest-closed") || extra !== undefined) return null;
+  const environment = validateEnvironment(suffix);
+  if (suffix !== undefined && !environment) return null;
+  return { kind, environment };
+}
+
+export const RUN_SELECTOR_ERROR = "--run must be open, latest-closed, or a run id such as run-2. Add :production, :beta, or :local to scope open or latest-closed.";
 
 /** A label is a human phrase, so the only rules are "present" and "fits a line". */
 function cleanLabel(value: unknown): string {

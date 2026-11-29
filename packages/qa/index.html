@@ -333,6 +333,7 @@
   let runsSupported = false;
   let selectedEnvironment = "beta";
   let openRunId = "";
+  let outboxNeedsLoad = false;
   let selectedRun = "";
   let compareRun = "";
   /** The compared run's entries. Closed runs are immutable, so one fetch per page life. */
@@ -488,6 +489,12 @@
     return OUTBOX_PREFIX + owner + (runId ? ":" + runId : "");
   }
 
+  function canAdoptLegacyOutbox() {
+    // The pre-runs recorder migrated into beta. A run-less key carries no
+    // evidence that its notes belong to production or local.
+    return !runsSupported || selectedEnvironment === "beta";
+  }
+
   /**
    * The delta stored for one tester, or null.
    *
@@ -499,19 +506,16 @@
    */
   function storedOutboxFor(owner, legacyPerson) {
     if (!owner) return null;
-    for (const read of [
-      () => localStorage.getItem(outboxKey(owner, openRunId)),
-      // Written before this page keyed the queue by run. Adopt it into the
-      // open run once; `retireLegacyOutbox` then removes it.
-      () => openRunId ? localStorage.getItem(outboxKey(owner)) : null,
-      // The first wallet-auth page keyed by display name. Migrate that queue
-      // after the authenticated response supplies the stable owner address.
-      () => owner !== legacyPerson && legacyPerson ? localStorage.getItem(outboxKey(legacyPerson)) : null,
-      // Written before this page keyed per tester, or before it moved off
-      // sessionStorage. Adopt it once rather than stranding it there.
-      () => localStorage.getItem(LEGACY_OUTBOX_KEY),
-      () => sessionStorage.getItem(LEGACY_OUTBOX_KEY),
-    ]) {
+    const reads = [() => localStorage.getItem(outboxKey(owner, openRunId))];
+    if (canAdoptLegacyOutbox()) {
+      reads.push(
+        () => openRunId ? localStorage.getItem(outboxKey(owner)) : null,
+        () => owner !== legacyPerson && legacyPerson ? localStorage.getItem(outboxKey(legacyPerson)) : null,
+        () => localStorage.getItem(LEGACY_OUTBOX_KEY),
+        () => sessionStorage.getItem(LEGACY_OUTBOX_KEY),
+      );
+    }
+    for (const read of reads) {
       try {
         const stored = JSON.parse(read() || "null");
         if (stored && stored.delta && (stored.owner === owner || (!stored.owner && stored.person === legacyPerson))) {
@@ -726,7 +730,7 @@
    * Retiring it here is the second half of the migration.
    */
   function retireLegacyOutbox(owner, person) {
-    if (!owner) return;
+    if (!owner || !canAdoptLegacyOutbox()) return;
     for (const store of [localStorage, sessionStorage]) {
       try {
         const stored = JSON.parse(store.getItem(LEGACY_OUTBOX_KEY) || "null");
@@ -1076,7 +1080,7 @@
     return uiText(...RUN_ACTIONS[action]);
   }
   function runOpen() {
-    return !runsSupported || Boolean(openRunId && selectedRun === openRunId && !switchingEnvironment);
+    return !runsSupported || Boolean(openRunId && selectedRun === openRunId && !switchingEnvironment && !outboxNeedsLoad);
   }
   function shortDate(iso) {
     return typeof iso === "string" && iso.length >= 10 ? iso.slice(0, 10) : "";
@@ -1466,7 +1470,7 @@
       : scope === who
         ? runOpen()
           ? `Recording as ${esc(who)} — your wallet owns these entries`
-          : runById(selectedRun) ? `${esc(who)}'s entries in a closed run · read only` : ""
+          : runById(selectedRun)?.closedAt ? `${esc(who)}'s entries in a closed run · read only` : ""
         : `Reviewing ${esc(scope)} — read only`;
     const runLine = runSummaryLine();
     const helpLine = runsSupported
@@ -1702,6 +1706,7 @@
   function resetQueue(runId) {
     clearTimeout(saveTimer);
     openRunId = runId;
+    outboxNeedsLoad = Boolean(runId);
     outbox = Object.create(null);
     outboxVersions = Object.create(null);
     recovered = Object.create(null);
@@ -1710,6 +1715,7 @@
 
   function loadQueue() {
     if (runsSupported && !openRunId) return;
+    outboxNeedsLoad = false;
     outbox = dictionary(storedOutboxFor(identity, who));
     saveOutbox();
     retireLegacyOutbox(identity, who);
@@ -1720,6 +1726,7 @@
     if (environment === selectedEnvironment || switchingEnvironment || rolloverBusy) return;
     if (!ENVIRONMENTS.some(([value]) => value === environment)) return;
     switchingEnvironment = true;
+    runAction = null;
     // Let any acknowledgement settle against the queue that sent it. An
     // unsuccessful save stays under its original run's key for the next visit.
     render();
@@ -1727,7 +1734,6 @@
     lastAppliedPoll = ++pollSequence;
     selectedEnvironment = environment;
     try { localStorage.setItem(ENVIRONMENT_PREFIX + identity, environment); } catch (e) {}
-    runAction = null;
     resetQueue(OPEN_RUNS[environment] || "");
     selectedRun = preferredRun(environment);
     compareRun = "";
@@ -1738,7 +1744,7 @@
     entries = Object.create(null);
     saveView();
     await poll();
-    loadQueue();
+    if (outboxNeedsLoad) loadQueue();
     switchingEnvironment = false;
     renderAndRestoreFocus("#qa-environment-select");
   }
@@ -1748,11 +1754,11 @@
    * queue lives, and its pending edits re-appear as soon as its entries load.
    */
   function selectRun(runId) {
-    if (!runsSupported || !runById(runId) || runId === selectedRun) return;
-    selectedRun = runId;
     const chosen = runById(runId);
+    if (!runsSupported || chosen?.environment !== selectedEnvironment || runId === selectedRun) return;
+    selectedRun = runId;
     const baseline = runById(compareRun);
-    if (compareRun === runId || (chosen && baseline && baseline.n >= chosen.n)) { compareRun = ""; compared = null; }
+    if (compareRun === runId || (baseline && baseline.n >= chosen.n)) { compareRun = ""; compared = null; }
     if (filter === "reqa" && !compareRun) filter = "all";
     entries = Object.create(null);
     saveView();
@@ -1837,7 +1843,7 @@
   }
 
   async function rollover(form) {
-    if (rolloverBusy || !runAction) return;
+    if (rolloverBusy || switchingEnvironment || !runAction) return;
     const action = runAction;
     const fields = new FormData(form);
     const builds = {};
@@ -2240,7 +2246,7 @@
         if (selectedRun && requestedRun !== selectedRun) void poll();
         return;
       }
-      if (data.named === false && data.address && runOpen()) {
+      if (data.named === false && data.address && (!runsSupported || data.run === openRunId) && !switchingEnvironment) {
         clearInterval(pollTimer);
         askForName(data.address);
         return;
@@ -2289,8 +2295,10 @@
       if (scope === previousWho && previousWho !== nextWho) scope = nextWho;
       else if (scope !== null && !TEAM.includes(scope)) scope = who || null;
       entries = remote;
+      const loadedQueue = outboxNeedsLoad && data.run === openRunId;
+      if (loadedQueue) loadQueue();
       const changed = before !== JSON.stringify({ team: TEAM, who, entries });
-      if (changed || runsChanged) {
+      if (changed || runsChanged || loadedQueue) {
         const active = document.activeElement;
         const focusedNote = active && active.dataset ? active.dataset.note : null;
         const caret = focusedNote ? active.selectionStart : null;

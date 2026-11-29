@@ -92,6 +92,7 @@ function memoryBlob(initial: Record<string, string> = {}) {
   // A put hook runs before one write lands, so a test can slip a rollover in
   // between a request's index check and its shard write.
   let beforePut: ((pathname: string) => Promise<void>) | null = null;
+  let afterPut: { pathname: string; run: () => Promise<void> } | null = null;
   blob.get.mockImplementation(async (pathname: string) => {
     if (gate && pathname === gate.pathname && gate.started < gate.readers) {
       gate.started += 1;
@@ -114,8 +115,14 @@ function memoryBlob(initial: Record<string, string> = {}) {
     if (options.ifMatch && !preconditionHolds(options.ifMatch, stored)) {
       throw new BlobPreconditionFailedError("etag mismatch");
     }
-    objects.set(pathname, { body: String(body), etag: `etag-${++etag}` });
-    return {};
+    const written = { body: String(body), etag: `etag-${++etag}` };
+    objects.set(pathname, written);
+    if (afterPut?.pathname === pathname) {
+      const { run } = afterPut;
+      afterPut = null;
+      await run();
+    }
+    return { etag: written.etag };
   });
   blob.del.mockImplementation(async (target: string | string[]) => {
     for (const pathname of Array.isArray(target) ? target : [target]) objects.delete(pathname);
@@ -137,6 +144,9 @@ function memoryBlob(initial: Record<string, string> = {}) {
     },
     onNextPut(hook: (pathname: string) => Promise<void>) {
       beforePut = hook;
+    },
+    onAfterPut(pathname: string, run: () => Promise<void>) {
+      afterPut = { pathname, run };
     },
     json: (pathname: string) => JSON.parse(objects.get(pathname)?.body ?? "null"),
     index: () => JSON.parse(objects.get(RUN_INDEX_PATH)?.body ?? "null") as RunIndex | null,
@@ -742,6 +752,53 @@ describe("state endpoint runs", () => {
     });
   });
 
+  it.each(["close", "rollover"])("preserves a newer acknowledged verdict when %s races a retargeted save", async (action) => {
+    const store = legacyStore();
+    await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
+      await ensureRunIndex([ADDRESS, OTHER_ADDRESS], () => NOW);
+      const change = async (body: object) => rollover(await signedAs(OTHER_ADDRESS, {
+        path: "/api/runs", method: "POST", body: JSON.stringify(body),
+      }));
+      const save = async (run: string, entries: object) => handler(await signedAs(ADDRESS, {
+        method: "POST", body: JSON.stringify({ run, entries }),
+      }));
+      expect((await change({ action: "open", environment: "production", label: "Routine" })).status).toBe(200);
+      const originalBeta = store.objects.get(runShardPath("run-1", ADDRESS))?.body;
+      const production = store.objects.get(runShardPath("run-2", ADDRESS))?.body;
+      const successorShard = runShardPath("run-3", ADDRESS);
+      let closedSnapshot: string | undefined;
+      process.env.QA_STORE_LOCK_TTL_MS = "0";
+      try {
+        store.onNextPut(async (pathname) => {
+          expect(pathname).toBe(runShardPath("run-1", ADDRESS));
+          const rolled = await change({ action: "rollover", environment: "beta", label: "Beta pass", expectedOpenRun: "run-1" });
+          expect(rolled.status).toBe(200);
+          store.onAfterPut(successorShard, async () => {
+            expect((await save("run-3", { "PUB-002": { s: "pass" } })).status).toBe(200);
+            const response = await change({ action, environment: "beta", label: "Next beta", expectedOpenRun: "run-3" });
+            expect(response.status).toBe(200);
+            closedSnapshot = store.objects.get(successorShard)?.body;
+          });
+        });
+        const result = await save("run-1", { "PUB-001": { s: "fail" } });
+        if (action === "close") {
+          expect(result.status).toBe(409);
+          expect(await result.json()).toMatchObject({ reason: "closed", openRuns: { production: "run-2" } });
+        } else {
+          expect(result.status).toBe(200);
+          expect(await result.json()).toMatchObject({ run: "run-4", retargeted: true });
+          expect(store.json(runShardPath("run-4", ADDRESS)).entries["PUB-001"].s).toBe("fail");
+        }
+      } finally {
+        delete process.env.QA_STORE_LOCK_TTL_MS;
+      }
+      expect(store.objects.get(successorShard)?.body).toBe(closedSnapshot);
+      expect(store.json(successorShard).entries["PUB-002"].s).toBe("pass");
+      expect(store.objects.get(runShardPath("run-1", ADDRESS))?.body).toBe(originalBeta);
+      expect(store.objects.get(runShardPath("run-2", ADDRESS))?.body).toBe(production);
+    });
+  });
+
   it("migrates on the first request and answers from Run 1", async () => {
     const store = legacyStore();
     await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
@@ -951,7 +1008,7 @@ describe("QA app Blob writes", () => {
         throw new BlobPreconditionFailedError("etag mismatch");
       }
       stored = { body: String(body), etag: `etag-${++etag}` };
-      return {};
+      return { etag: stored.etag };
     });
 
     const [phone, laptop] = await Promise.all([
