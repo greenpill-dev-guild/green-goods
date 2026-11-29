@@ -247,20 +247,21 @@ Private-default. These questions support QA triage, error investigation and rele
 
 - **Lens**: product-quality
 - **Default privacy**: private-only. Keep the counts in the QA working context and share only the per-surface health flag.
-- **What it answers**: whether the selected project produced any usable error type or message in the last 14 days. Whitespace-only values count as missing, so a populated fallback field still counts.
+- **What it answers**: whether the selected project produced any usable error type or message in the last 14 days. Use the same field precedence and cancellation filter as the matching questions. A fallback field is selected when its primary field is null. A blank selected field provides no usable payload.
 - **HogQL**:
   ```sql
   SELECT
     count() AS sampled_events,
     countIf(
-      coalesce(nullIf(trim(properties.$exception_type), ''), nullIf(trim(properties.error_type), ''), '') != ''
-      OR coalesce(nullIf(trim(properties.$exception_message), ''), nullIf(trim(properties.error_message), ''), '') != ''
+      trim(coalesce(properties.$exception_type, properties.error_type, '')) != ''
+      OR trim(coalesce(properties.$exception_message, properties.error_message, '')) != ''
     ) AS events_with_payload
   FROM events
   WHERE event IN ('$exception', 'error_tracked') AND timestamp > now() - INTERVAL 14 DAY
+    AND NOT (coalesce(properties.contract_error_name, '') = 'UserRejected' OR match(lower(coalesce(properties.$exception_message, properties.error_message, '')), 'user rejected|user denied|rejected by user|user cancelled|user canceled|rejected the request|user declined|action_rejected|transaction cancelled|transaction canceled'))
   ```
 - **Bind variables**: none. Switch to the project being checked before running it.
-- **Output schema**: `sampled_events` and `events_with_payload` are private counts. A positive sample with zero usable rows signals degraded telemetry. A zero sample means no recent error events were observed.
+- **Output schema**: `sampled_events` and `events_with_payload` are private counts. A positive sample with zero usable rows signals degraded telemetry. A zero sample means no recent error events remained after filtering out cancellations.
 - **Required emit-side events**: `$exception` (PostHog exception autocapture) or `error_tracked` (`trackError`).
 - **Used by**: `/qa-triage` call mode.
 

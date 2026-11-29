@@ -128,9 +128,10 @@ degraded source becomes one flag line in the run's summary.
    separately in each project. If a project has sampled events and zero events with a usable
    type or message, flag `posthog: degraded` for that surface and skip matching only there. If the
    probe fails, record that surface as unavailable and continue with the other project. A zero
-   sample means no recent error events were observed. For projects with usable payloads or zero
-   sampled events, match each fail or blocked slice to in-window errors on its surface and route, and
-   keep only safe-summary fields: error hash, sessions, users, first and last seen, confidence.
+   sample means no recent error events remained after filtering out cancellations. For projects
+   with usable payloads or zero sampled events, match each fail or blocked slice to in-window
+   errors on its surface and route. Keep only safe-summary fields: error hash, sessions, users,
+   first and last seen, confidence.
    The parent gets at most one line of per-surface counts. An in-window error hash that matches no
    recorded case becomes a `[derived:telemetry]` line under `Not sliced`: the query has no tester
    predicate, so it may be ordinary production traffic.
