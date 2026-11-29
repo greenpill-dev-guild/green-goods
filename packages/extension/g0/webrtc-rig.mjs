@@ -285,9 +285,11 @@ async function webOrigin(launch, extensionDir) {
   const override = [`--ip-address-space-overrides=127.0.0.1:${sitePort}=public`];
   const requests = [];
   const devices = [];
+  const launched = [];
   try {
     for (const name of ["web-a", "web-b"]) {
       const browser = await launch(`webrtc-${name}`, { flag: false, extension: false, freshProfile: true, args: override });
+      launched.push(browser);
       const page = await openSyncPage(browser, requests, `http://127.0.0.1:${sitePort}/sync.html`);
       const device = { name, browser, page };
       const identity = await call(device, () => globalThis.__sync.init());
@@ -334,7 +336,7 @@ async function webOrigin(launch, extensionDir) {
       pass: controlBlocked && permission !== "granted" && link.open && delivered === true && requests.every((url) => url === controlUrl),
     };
   } finally {
-    for (const device of devices) await device.browser.kill().catch(() => undefined);
+    for (const browser of launched) await browser.kill().catch(() => undefined);
     site.close();
     target.close();
   }
@@ -345,6 +347,7 @@ export async function runWebrtc({ launch, log, extensionDir }) {
   const result = { network: networkSummary(), cases: {}, failures };
   const requests = [];
   const devices = [];
+  const launched = [];
   const caseOf = async (name, fn) => {
     const started = Date.now();
     try {
@@ -361,6 +364,8 @@ export async function runWebrtc({ launch, log, extensionDir }) {
   try {
     for (const name of ["a", "b", "c", "d"]) {
       const browser = await launch(`webrtc-${name}`, { flag: false, freshProfile: true });
+      // Registered before the page opens, so a failed setup still closes this browser.
+      launched.push(browser);
       const page = await openSyncPage(browser, requests);
       const device = { name, browser, page };
       const identity = await call(device, () => globalThis.__sync.init());
@@ -385,7 +390,7 @@ export async function runWebrtc({ launch, log, extensionDir }) {
     if (requests.length > 0) failures.push({ phase: "network", error: `${requests.length} request(s) left the extension` });
     result.pageEvents = Object.fromEntries(await Promise.all(devices.map(async (device) => [device.name, await call(device, () => globalThis.__sync.events()).catch(() => [])])));
   } finally {
-    for (const device of devices) await device.browser.kill().catch(() => undefined);
+    for (const browser of launched) await browser.kill().catch(() => undefined);
   }
   await caseOf("webOrigin", () => webOrigin(launch, extensionDir));
   return result;

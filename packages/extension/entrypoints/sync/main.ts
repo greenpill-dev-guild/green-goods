@@ -391,8 +391,10 @@ async function handle(data: string | ArrayBuffer) {
   }
   if (data instanceof ArrayBuffer) {
     if (!incoming || !round) throw new Error("file data outside a file");
-    incoming.chunks.push(new Uint8Array(data));
     incoming.received += data.byteLength;
+    // Bytes of a file nobody asked for, or beyond the size its header gave, are counted and never kept.
+    if (incoming.received > incoming.size) incoming.unrequested = true;
+    if (!incoming.unrequested) incoming.chunks.push(new Uint8Array(data));
     round.bytesIn += data.byteLength;
     if (abortAfterBytes !== null && incoming.received >= abortAfterBytes) {
       // Simulates the receiving device leaving mid-file: the partial file is dropped, never stored.
@@ -423,8 +425,11 @@ async function handle(data: string | ArrayBuffer) {
     return;
   }
   if (message.t === "file") {
-    const unrequested = !round || !round.wanted.includes(message.id!);
-    incoming = { id: message.id!, size: message.size!, chunks: [], received: 0, unrequested };
+    if (incoming) throw new Error("a file began before the last one ended");
+    const id = message.id!;
+    // Only a file this round asked for, and has not already taken in, is buffered.
+    const unrequested = !round || !round.wanted.includes(id) || round.received.includes(id) || round.rejected.includes(id);
+    incoming = { id, size: message.size!, chunks: [], received: 0, unrequested };
     return;
   }
   if (message.t === "end") {
