@@ -204,12 +204,12 @@ erDiagram
   GG_ACCOUNT ||--o{ REVIEWER_BINDING : attributes
   ACCOUNT_LINK ||--o{ REVIEWER_BINDING : proves
   GARDEN ||--o{ APPROVAL_SOURCE : receives
-  APPROVAL_SOURCE ||--o{ PUBLICATION : produces
-  DESTINATION ||--o{ PUBLICATION : receives
-  PUBLICATION_POLICY ||--o{ PUBLICATION : governs
-  PUBLICATION ||--o{ PUBLICATION_RECORD : checkpoints
+  APPROVAL_SOURCE ||--o{ PUBLICATION_INTENT : produces
+  DESTINATION ||--o{ PUBLICATION_INTENT : receives
+  PUBLICATION_POLICY ||--o{ PUBLICATION_INTENT : governs
+  PUBLICATION_INTENT ||--o{ PUBLICATION_RECORD : checkpoints
   REMOTE_RECORD ||--o{ PUBLICATION_RECORD : reused_by
-  PUBLICATION ||--o{ DELIVERY_ATTEMPT : records
+  PUBLICATION_INTENT ||--o{ DELIVERY_ATTEMPT : records
   SCAN_CURSOR ||--o{ APPROVAL_SOURCE : discovers
 
   GG_ACCOUNT {
@@ -281,7 +281,7 @@ erDiagram
     string chain_order
     string source_state
   }
-  PUBLICATION {
+  PUBLICATION_INTENT {
     string id PK
     string source_id FK
     string destination_id FK
@@ -294,7 +294,6 @@ erDiagram
   }
   REMOTE_RECORD {
     string id PK
-    string destination_id FK
     string logical_key
     string repository_did
     string collection
@@ -304,7 +303,7 @@ erDiagram
   }
   PUBLICATION_RECORD {
     string id PK
-    string publication_id FK
+    string publication_intent_id FK
     string remote_record_id FK
     string payload_hash
     string stage
@@ -312,7 +311,7 @@ erDiagram
   }
   DELIVERY_ATTEMPT {
     string id PK
-    string publication_id FK
+    string publication_intent_id FK
     int attempt_number
     string outcome
     datetime next_attempt_at
@@ -326,11 +325,16 @@ Required constraints and transactions:
 2. Source uniqueness is `(chainId, EAS address, approvalUID)`. Store schema UID, resolver, decoded
    decision, reviewer, Work reference, and chain coordinates with the source snapshot. Never use
    transaction hash alone: a batch can contain multiple attestations.
-3. Publication uniqueness is `(destinationId, sourceId, projectionRevision)`. A new mapping revision
+3. A destination-specific publication intent is unique on `(destinationId, sourceId, projectionRevision)`. A new mapping revision
    requires explicit migration/consent; it must not silently republish history.
-4. `REMOTE_RECORD` is unique on `(destinationId, logicalKey)` and on `(repositoryDID, collection, rkey)`.
-   Activity records are shared across decisions about the same Work snapshot; evaluations are
-   keyed by source decision. Join rows prevent duplicate activity creation during concurrent reviews.
+4. Reserve each `REMOTE_RECORD` once under `(repositoryDID, collection, logicalKey)` and enforce
+   uniqueness on `(repositoryDID, collection, rkey)`. The logical key identifies the source and
+   its semantic role: the work UID for an activity, the approval UID for a review, and the
+   source evidence identity and role for an attachment. Qualify source UIDs by chain and EAS
+   address. Two projects in the same repository can reference the same record. A newly authorized
+   binding reuses its reserved key and verified version after checking consent for the new project.
+   If the approved projections differ, pause for review before changing a record both projects use.
+   Project membership, grant checks and delivery receipts belong to each destination's intent.
 5. Atomically commit source rows, eligible publication intents, and the scan cursor. Persist record
    keys, exact payload hash, consent/grant epochs, and retry state before network I/O. The ERD omits
    routine timestamps, nonce/session tables, and detailed snapshot fields for readability.
@@ -669,7 +673,7 @@ classDiagram
   class PublicationRepository {
     commitSourcesIntentsAndCursor(batch)
     acquireLease(publicationId)
-    reserveRecordKey(logicalKey)
+    reserveRecordKey(repositoryDID, collection, logicalKey)
     checkpointRecord(receipt, leaseToken)
     revokeGrantAndCancelPending(grantId)
   }

@@ -242,20 +242,22 @@ and remote check time separately; backfill must not present old work as newly pe
 ### Extended ERD
 
 This extends the Certified ERD; it does not replace account links/grants or duplicate their secrets.
-`PROJECTION_VERSION` and `REMOTE_VERSION` keep immutable history, while `PUBLICATION` identifies
-one logical record. One source can produce an activity, measurements and multiple evaluations.
+`PROJECTION_VERSION` and `REMOTE_VERSION` keep immutable history, while `REMOTE_RECORD` identifies
+the logical record shared across destinations. Each project binding has its own publication intent,
+consent and membership operation, as shown in the Certified ERD. One source can produce
+an activity, measurements and multiple evaluations.
 
 ```mermaid
 erDiagram
   SYNC_RUN ||--o{ SYNC_ITEM : includes
   SYNC_RUN ||--o{ SOURCE_CHECKPOINT : records
-  SOURCE_FACT ||--o{ PUBLICATION : projects
-  PUBLICATION ||--o{ PROJECTION_VERSION : versions
-  PUBLICATION ||--o{ SYNC_ITEM : compared_in
+  SOURCE_FACT ||--o{ REMOTE_RECORD : projects
+  REMOTE_RECORD ||--o{ PROJECTION_VERSION : versions
+  REMOTE_RECORD ||--o{ SYNC_ITEM : compared_in
   PROJECTION_VERSION ||--o{ DELIVERY_OPERATION : prepares
   DELIVERY_OPERATION ||--o{ DELIVERY_RECEIPT : records
-  PUBLICATION ||--o{ REMOTE_VERSION : observes
-  PUBLICATION ||--o{ DESTINATION_MEMBERSHIP : appears_in
+  REMOTE_RECORD ||--o{ REMOTE_VERSION : observes
+  REMOTE_RECORD ||--o{ DESTINATION_MEMBERSHIP : appears_in
   REMOTE_VERSION ||--o{ APP_VISIBILITY : displayed_by
   SYNC_RUN {
     uuid id PK
@@ -270,9 +272,11 @@ erDiagram
     string finalized_upper_bound
     string coverage_gaps
   }
-  PUBLICATION {
+  REMOTE_RECORD {
     uuid id PK
-    string logical_key UK
+    string publisher_repository
+    string native_collection
+    string logical_key
     string remote_identity
     string semantic_role
   }
@@ -298,8 +302,8 @@ erDiagram
   }
 ```
 
-Use database unique constraints for logical/operation keys; process locks alone do not establish
-idempotency. Serialize mutations to a logical record and shared project membership with a lease
+Enforce the composite record identity above and each operation key with database uniqueness
+constraints. Serialize mutations to a logical record and shared project membership with a lease
 and fencing epoch. External conditional writes remain required where available; a lease cannot
 stop another app editing the same remote record. Distinct source, publication and destination IDs
 remain separate even when a first provider makes a one-to-one mapping convenient.

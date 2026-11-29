@@ -40,12 +40,11 @@ lifecycle transition. The ontology entity `action` is a reusable template for re
 work; it is not the name for every UI action. A `commitment` is a promise, `work` is a performed
 instance of an Action, and `work-approval` is a separate review of that Work.
 
-The checked-in capability ledger reports Garden, Work, Work Approval and Assessment available.
-It reports the commitment cycle/commitment product surfaces as deployed but unavailable and
-the Hypercert product as in build. Commitment Pool availability is chain-specific: its ledger
-records Arbitrum support and no Sepolia deployment. These are dated repository claims, not a
-new live deployment check. Verify the selected chain and actual product route before enabling
-any later trigger; contract code alone does not prove a usable product journey.
+The capability ledger lists gardens, work, work approvals and assessments as available. On
+October 18, 2026, it also verified commitment cycles and commitments as active, integrated and
+available. It records commitment pool support on Arbitrum, no pool deployment on Sepolia and
+the Hypercert product as in build. Before enabling an external trigger, verify the selected
+chain, the product route and the provider gates below.
 
 There is an unresolved ontology boundary: the `assessment` entity definition describes an
 up-front baseline, while the Assessment v3 schema/resolver supports kinds 0, 1 and 2, including
@@ -295,6 +294,7 @@ erDiagram
   SOURCE_FACT ||--o{ PROJECTION_INTENT : permits
   REPOSITORY_TARGET ||--o{ PROJECTION_INTENT : receives
   PROJECTION_INTENT ||--o{ RECORD_RECEIPT : checkpoints
+  REMOTE_RECORD ||--o{ RECORD_RECEIPT : identifies
   RECORD_RECEIPT ||--o{ VISIBILITY_CHECK : observed_in
   APP_VIEW ||--o{ VISIBILITY_CHECK : displays
   SOURCE_FACT ||--o{ EVIDENCE_REFERENCE : cites
@@ -321,7 +321,8 @@ erDiagram
     string grant_ref
   }
   RECORD_RECEIPT {
-    string logical_record_key PK
+    string id PK
+    string remote_record_id FK
     string projection_id FK
     string uri
     string cid
@@ -329,7 +330,7 @@ erDiagram
   }
   VISIBILITY_CHECK {
     string id PK
-    string receipt_key FK
+    string receipt_id FK
     string app_view_id FK
     string observed_cid
     string state
