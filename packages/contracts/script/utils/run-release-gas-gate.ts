@@ -19,17 +19,18 @@
  *     keeps artifacts that an earlier command, such as an upgrade simulation, compiled
  *     alongside a different set of files. Via-IR output for an unchanged contract can depend
  *     on that set (KarmaGAPModule did, 2026-09-19), so a reused artifact can fail the frozen
- *     creation-code hashes with no source change.
+ *     creation-code hashes with no source change. When the full job drifts, the separate
+ *     karma-release output preserves the reviewed job for the same current inputs.
  *   - The one exception is `GG_RELEASE_GAS_GATE_BUILD=cached` (release-gas-build-mode.ts). CI sets
- *     it only for a pull request into develop whose production tree it restored under an exact key
- *     over every build input. That tree was itself built from scratch by this gate, so it is the
- *     same artifact set. The fixture proofs still run.
+ *     it only for a pull request into develop whose production and frozen Karma artifacts it
+ *     restored under one exact key over the build inputs. The fixture proofs still run.
  */
 
 import * as fs from "node:fs";
-import { resolve } from "path";
-
+import { resolve } from "node:path";
+import { buildFrozenKarmaArtifact } from "./karma-release-artifact";
 import { releaseGasBuildMode } from "./release-gas-build-mode";
+import { loadKarmaUpgradePin } from "./release-manifest";
 
 const contractsDir = resolve(import.meta.dir, "../..");
 const RELEASE_CONFIG_PATH = resolve(contractsDir, "config/commitment-pooling-release.json");
@@ -157,6 +158,9 @@ async function main() {
   );
   if (run.code !== 0) fail(`release gas boundary proof failed with exit code ${run.code}`);
   log("release gas boundary proven against the production artifact");
+  if (buildMode === "fresh") {
+    buildFrozenKarmaArtifact(loadKarmaUpgradePin().expectedImplementationCreationCodeHash);
+  }
 }
 
 await main();
