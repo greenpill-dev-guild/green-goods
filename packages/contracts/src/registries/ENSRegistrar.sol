@@ -187,13 +187,14 @@ contract GreenGoodsENSRegistrar is IGreenGoodsENSRegistrar, OwnableUpgradeable, 
         emit RefundClaimed(msg.sender, amount);
     }
 
-    /// @notice Deliver a waiting refund to an address the creditor cannot reach itself. The garden
-    /// token forwards a minter's payment but cannot receive ETH, so its refunds wait here.
-    function adminRedirectRefund(address creditor, address to) external onlyOwner {
+    /// @notice Deliver a refund owed by a creditor that cannot collect it, such as a garden token
+    /// that forwards payments for multiple minters. Redirect only the amount verified for this recipient.
+    function adminRedirectRefund(address creditor, address to, uint256 amount) external onlyOwner {
         if (to == address(0)) revert ZeroAddress();
-        uint256 amount = failedRefunds[creditor];
-        if (amount == 0) revert NoRefundAvailable();
-        failedRefunds[creditor] = 0;
+        uint256 pending = failedRefunds[creditor];
+        if (pending == 0) revert NoRefundAvailable();
+        if (amount == 0 || amount > pending) revert InvalidRefundAmount();
+        failedRefunds[creditor] = pending - amount;
         totalPendingRefunds -= amount;
         emit RefundRedirected(creditor, to, amount);
         (bool ok,) = to.call{ value: amount }("");

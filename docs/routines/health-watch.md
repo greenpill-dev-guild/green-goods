@@ -62,7 +62,7 @@ Each category maps to a Linear label combination — old `health:*` GitHub label
 | Contracts state drift | `package:contracts` |
 | Agent service down/unreachable | `package:agent` |
 | Client-side error spike | `package:client` or `package:admin` (whichever PostHog project surged) |
-| Scheduled CI lane red | one package, from the failed jobs: `package:contracts` when Contracts Nightly or Coverage Nightly's contracts job failed; else the first failed job's package in the workflow's job order (`package:shared`, `package:client` or `package:admin` for Coverage Nightly's other jobs, `package:shared` for Shared's weekly run); none for any other lane. The Issue body names every failed job. A lane in another repository carries its row's labels in place of this whole scheme (see check 6) |
+| Scheduled CI lane red | one package, from the failed jobs: `package:contracts` when Contracts Nightly or any of Coverage Nightly's Contracts Coverage jobs failed; else the first failed job's package in the workflow's job order (`package:shared`, `package:client` or `package:admin` for Coverage Nightly's other jobs, `package:shared` for Shared's weekly run); none for any other lane. The Issue body names every failed job. A lane in another repository carries its row's labels in place of this whole scheme (see check 6) |
 
 **Codex hand-off:** most health anomalies are operational (indexer/agent/contract state) and stay `ai:routine` for a human. Only when an accepted health Issue is a **code fix that clears the Codex-ready bar** (clear surface + concrete suggested fix + validation; never `package:contracts` or shared auth — see [`README.md` § Codex hand-off](README.md)) swap `ai:routine`→`ai:codex`, and delegate to Codex when it also clears the autonomous-confident bar.
 
@@ -106,7 +106,36 @@ For each project:
 
 If indexer is 🟢 OR 🟡, proceed:
 
-**Vault and yield-split state** — query vault contract balances and yield-split state via Arbitrum RPC using addresses from `deployments/<chainId>-latest.json` (chainId = 42161 for Arbitrum One). If any vault balance changed by >30% in 24h OR any yield-split parameter drifted from its expected value → 🔴 accepted anomaly. This feeds a single Linear contracts Issue — one open at a time.
+1. **Discover the Arbitrum One vaults.** Read `octantModule` and `yieldSplitter` from [`packages/contracts/deployments/42161-latest.json`](../../packages/contracts/deployments/42161-latest.json) at the same Git ref as this spec. POST this GraphQL query to `ENVIO_INDEXER_URL` to get the vault addresses. The indexer populates `GardenVault` from Octant's `VaultCreated` events.
+
+   ```graphql
+   {
+     GardenVault(where: { chainId: { _eq: 42161 } }, order_by: { id: asc }) {
+       garden
+       asset
+       vaultAddress
+     }
+   }
+   ```
+
+2. **Read vault balances.** Confirm `eth_chainId` is 42161 on `ARBITRUM_RPC_URL`. The endpoint must serve historical state for the 24-hour comparison. Use `eth_getBlockByNumber` to pin the latest block and its timestamp, then binary-search block timestamps for the last block at or before that timestamp minus 86,400 seconds. At the pinned latest block, confirm each indexed vault matches `getVaultForAsset(address,address)` on `octantModule`, passing the row's `garden` and `asset`. For each confirmed vault, use `eth_call` to read `totalAssets()` (returns `uint256` in underlying asset units) at both blocks. A change is 🔴 when `abs(current - prior) * 100 > prior * 30` for a positive prior balance. Two valid zero balances are unchanged. A change from zero has no percentage baseline and is 🟡 unknown.
+
+3. **Read yield splits.** At the same latest block, call `getSplitConfig(address)` and `gardenSplitConfig(address)` on the `yieldSplitter` proxy once per distinct garden with a confirmed vault. Decode both as three `uint256` values in Cookie Jar, Hypercert fractions, Juicebox order. Determine the expected tuple in this order.
+
+   - If the approved override table lists the garden's Arbitrum One address, use its approved tuple even if the stored tuple is all zero. Conflicting or invalid entries are 🟡 unknown.
+   - If the garden has no entry and the stored tuple is all zero, use the defaults in [`Yield.sol`](../../packages/contracts/src/resolvers/Yield.sol), **4,865 / 4,865 / 270 basis points**.
+   - If the garden has no entry and the stored tuple is nonzero, report 🟡 unknown and name the missing approved baseline in the summary.
+
+   When the expected tuple is available, any difference from the effective tuple is 🔴 drift.
+
+   **Approved Arbitrum One yield overrides.** Add or change a row through a reviewed PR that cites the garden operator's or protocol owner's approval for that garden and tuple. Match garden addresses case-insensitively and require one row per garden, an approval reference, and three nonnegative integers totaling 10,000 basis points. The routine reads the table from the same Git ref as this spec and treats Linear comments as observations only.
+
+   | Garden address | Cookie Jar / Hypercert fractions / Juicebox (bps) | Approval reference |
+   | --- | --- | --- |
+
+**Result** — confirmed balance or split drift is 🔴 and feeds a single Linear contracts Issue, one open at a time. Missing or invalid inputs are 🟡 unknown, including an empty or failed vault query, missing or zero addresses, an indexer/RPC vault mismatch, failed or undecodable reads, and unavailable historical state or split baselines. Name the missing input in the summary. If another comparison confirms drift, report it and note any unknowns in the evidence. Mark 🟢 only when every comparison succeeds and none confirms drift.
+
+**Evidence to capture** (body gets the one-line summary; the detail goes in the first comment) — record both block numbers and timestamps, the vault balances and deltas, and the observed and expected split tuples by garden. Include the baseline source with any confirmed split drift. Apply the comment privacy rules in § Dedupe logic. Unknown results alone belong in the Discord summary.
 
 > **No garden-dormancy check.** Gardening activity (EAS work attestations) is out of indexer scope by design — see `packages/indexer/AGENTS.md`; the indexed `Action` entity is global templates with no per-garden link. Vault/yield-split drift is the only contracts signal. Do not re-add a per-garden dormancy check sourced from the indexer.
 
@@ -237,7 +266,7 @@ For **client errors**:
 - If today's count is below the 🟡 floor (App <10, Admin <5) AND the prior 2 daily checks were also below it → transition to `Done` with `Client errors recovered: 3 consecutive checks under threshold. Closing.` Otherwise append a dated comment.
 
 For **scheduled lanes**:
-- A pull request fixes a red lane, and under the routing rules green CI never makes an issue `Done`, so the routine never changes this Issue's status. The first time the lane's latest scheduled run succeeds, add one comment, `Scheduled lane recovered: <run date> passed (<run link>).`, and leave the status to a person; after that, a green lane adds nothing. While the lane is red, append a dated comment with the latest run's date, link and failed jobs, and, when it differs, set the package label from that run's failed jobs by the same rule as a new Issue (see "Scheduled CI lane red" in the label table): `package:contracts` when the contracts job failed, else the first failed job's package in the workflow's job order.
+- A pull request fixes a red lane, and under the routing rules green CI never makes an issue `Done`, so the routine never changes this Issue's status. The first time the lane's latest scheduled run succeeds, add one comment, `Scheduled lane recovered: <run date> passed (<run link>).`, and leave the status to a person; after that, a green lane adds nothing. While the lane is red, append a dated comment with the latest run's date, link and failed jobs, and, when it differs, set the package label from that run's failed jobs by the same rule as a new Issue (see "Scheduled CI lane red" in the label table): `package:contracts` when a contracts job failed, else the first failed job's package in the workflow's job order.
 - For this category the lookup also matches `In Review`, so a lane that is red again while its fix waits for review gets a comment, not a second Issue.
 
 ## Dedupe logic (Linear)

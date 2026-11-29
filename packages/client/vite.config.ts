@@ -482,6 +482,13 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               test: /[\\/]@reown[\\/]appkit[\\/]dist[\\/]esm[\\/]src[\\/]library[\\/]react[\\/]components\.js$/,
               sideEffects: false,
             },
+            // Attestation encoding uses only SchemaEncoder. The SDK and generated contracts
+            // declare classes, ABIs and constants; importing their barrels must not retain
+            // unused clients, decorated methods and contract factories in the offline shell.
+            {
+              test: /[\\/]node_modules[\\/]@ethereum-attestation-service[\\/](?:eas-sdk|eas-contracts)[\\/]/,
+              sideEffects: false,
+            },
             // The commitment-pooling barrels and the client's promise-row and card barrels
             // only re-export. Startup reads a few pooling helpers and rows through them;
             // without this, every module behind them joined the installed startup budget,
@@ -652,6 +659,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @hypercerts-org/contracts",
         "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
+        "@green-goods/shared > @openfort/openfort-js",
+        "@green-goods/shared > @openfort/react",
+        "@green-goods/shared > @openfort/react/wagmi",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
@@ -676,6 +686,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "idb-keyval",
         "multiformats/cid",
         "@green-goods/shared > permissionless",
+        "@green-goods/shared > qrcode.react",
         "@green-goods/shared > permissionless/accounts",
         "@green-goods/shared > permissionless/clients/passkeyServer",
         "@green-goods/shared > permissionless/clients/pimlico",
@@ -703,6 +714,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "viem",
         "viem/actions",
         "wagmi",
+        "wagmi/actions",
+        "wagmi/connectors",
         // ── the service worker (src/sw/sw.ts) ──
         // It is not reached from index.html, so the scan misses its imports too. A page that
         // registers the dev worker, as the browser suite's do, asks for them at request time.

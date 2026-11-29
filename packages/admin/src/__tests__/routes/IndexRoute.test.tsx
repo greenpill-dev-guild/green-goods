@@ -99,11 +99,19 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
     storedUsername: null,
     continueByName: vi.fn(),
     signInWithStoredPasskey: vi.fn(),
+    // Email sign-in off: the entry keeps a wallet second.
+    codeSignIn: { enabled: false },
+    walletReleaseStalled: false,
   }),
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => mockAuthState.current,
+}));
+
+vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/providers/Auth")>()),
+  useAuthState: () => mockAuthState.current,
 }));
 
 vi.mock("@green-goods/shared/hooks/garden/useEligibleAdminGardens", () => ({

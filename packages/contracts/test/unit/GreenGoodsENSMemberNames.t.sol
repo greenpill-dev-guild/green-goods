@@ -181,6 +181,26 @@ contract GreenGoodsENSMemberNamesTest is Test {
         registrar.claimName("noor", deadline, grant);
     }
 
+    function testClaimName_revertsWhenTheGrantExpiresAsTheNameCooldownEnds() public {
+        _finishImport();
+        vm.deal(address(registrar), FEE * 2);
+        _importIsClosedSoAssign("maya", lostAccount);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory grant = _grant(member, "maya", deadline, DIRECTORY_KEY);
+
+        vm.startPrank(owner);
+        registrar.setNameChangeCooldown(1 hours);
+        registrar.adminReleaseName{ value: FEE }("maya", lostAccount, SUPPORT_REF);
+        vm.stopPrank();
+        vm.warp(deadline);
+        assertTrue(registrar.available("maya"));
+
+        vm.prank(member);
+        vm.expectRevert(IGreenGoodsENSMemberNames.NameGrantExpired.selector);
+        registrar.claimName("maya", deadline, grant);
+        assertEq(registrar.slugOwner(keccak256("maya")), address(0));
+    }
+
     function testRegisterGarden_usesTheReserveWhenTheMinterSendsNothingWithinTheDailyLimit() public {
         _finishImport();
         // A stranger is refused before any limit is counted.

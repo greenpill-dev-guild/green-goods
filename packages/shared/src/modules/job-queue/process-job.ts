@@ -26,6 +26,7 @@ import type {
   ProcessJobResult,
 } from "./ports";
 import {
+  ActRefusedByChain,
   createOfflineTxHash,
   hasRecordedSend,
   isWaitingReprobeThrottled,
@@ -93,6 +94,20 @@ async function completeJob(
   deps.events.emit("job:completed", { jobId, job: completedJob, txHash: completedTxHash });
   deps.analytics.jobProcessed(job.kind, deps.clock.now() - startedAt, job.attempts + 1);
   return { success: true, txHash: completedTxHash };
+}
+
+/**
+ * Takes away a job with nothing left to do. It is marked synced first, so a delete that fails
+ * leaves it settled, never waiting to be sent, until maintenance deletes it.
+ */
+async function clearSettledJob(jobId: string, deps: ProcessJobDependencies): Promise<void> {
+  await deps.store.markJobSynced(jobId);
+  try {
+    await deps.store.deleteJob(jobId);
+  } catch (error) {
+    deps.logger.warn("[JobQueue] Failed to delete settled job", { jobId, error });
+    await deps.maintenance.trackFailedDelete(jobId);
+  }
 }
 
 /**
@@ -192,6 +207,10 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       return skipped(TAKE_UP_PENDING);
     }
 
+    if (!alreadySent && job.meta?.terminalFailure === true) {
+      return skipped(job.lastError ?? "terminal-failure");
+    }
+
     const now = deps.clock.now();
     if (!context.explicit && isWithinBackoffWindow(job, now)) {
       const remainingBackoff =
@@ -212,6 +231,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       !(hasRecordedSend(job) && !job.meta?.workTransactionReverted)
     ) {
       const errorMessage = `Max retries (${deps.config.maxRetries}) exceeded`;
+      if (job.lastError === errorMessage) return skipped(errorMessage);
       await deps.store.markJobFailed(jobId, errorMessage);
       deps.events.emit("job:failed", { jobId, job, error: errorMessage });
       deps.analytics.jobPermanentlyFailed(job);
@@ -295,6 +315,19 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           return processJob(jobId, context, true);
         return waiting;
       }
+      if (execution.status === "already-done") {
+        // Nothing is left to send or retry, so the job goes rather than waiting as failed: Your
+        // Work neither lists nor counts it. The screens still hear why, as for a job that cannot go.
+        const errorMessage = `unavailable:${execution.reason}`;
+        await clearSettledJob(jobId, deps);
+        deps.events.emit("job:failed", { jobId, job, error: errorMessage });
+        // The try that started ends here, sending nothing; nothing failed.
+        deps.analytics.jobSkipped(job.kind, execution.reason, {
+          explicit: Boolean(context.explicit),
+          started: true,
+        });
+        return { success: false, error: errorMessage, alreadyDone: true };
+      }
       if (execution.status === "identity-conflict" || execution.status === "unavailable") {
         const prefix = execution.status === "unavailable" ? "unavailable" : "identity_conflict";
         const errorMessage = `${prefix}:${execution.reason}`;
@@ -340,6 +373,17 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
         await deps.store.markJobTerminalFailed(jobId, errorMessage);
         deps.events.emit("job:failed", { jobId, job, error: errorMessage });
         // The stored job's count moved, not this copy's: count the try that reverted.
+        deps.analytics.jobPermanentlyFailed({
+          ...job,
+          lastError: errorMessage,
+          attempts: job.attempts + 1,
+        });
+        return { success: false, error: errorMessage };
+      }
+      if (error instanceof ActRefusedByChain) {
+        await deps.store.markJobTerminalFailed(jobId, errorMessage);
+        const updated = (await deps.store.getJob(jobId)) ?? job;
+        deps.events.emit("job:failed", { jobId, job: updated, error: errorMessage });
         deps.analytics.jobPermanentlyFailed({
           ...job,
           lastError: errorMessage,

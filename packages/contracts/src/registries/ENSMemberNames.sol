@@ -53,7 +53,7 @@ contract GreenGoodsENSMemberNames is IGreenGoodsENSMemberNames, GreenGoodsENSReg
         if (attestor == address(0) || address(hats) == address(0)) revert ClaimsNotConfigured();
         _requireImportFinished();
         if (!hats.isWearerOfHat(msg.sender, protocolHatId)) revert NotProtocolMember();
-        if (block.timestamp > deadline) revert NameGrantExpired();
+        if (block.timestamp >= deadline) revert NameGrantExpired();
         if (deadline > block.timestamp + MAX_GRANT_LIFETIME) revert NameGrantTooLong();
         (address signer, ECDSA.RecoverError recoverError) =
             ECDSA.tryRecover(nameGrantDigest(msg.sender, slug, deadline), grant);

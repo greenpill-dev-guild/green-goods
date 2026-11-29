@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { getCreate2Address, keccak256, toUtf8Bytes, zeroPadValue } from "ethers";
 import { describe, expect, it } from "vitest";
 import { buildTransferConditions, encodeConditions, permissionsConfigHash } from "../deploy/garden-roles";
+import { type KarmaCompilerArtifact, loadKarmaReleaseArtifact } from "./karma-release-artifact";
 import {
   assertManifestMatchesNetworkDirectory,
   buildReleaseLock,
@@ -423,7 +424,10 @@ describe("combined commitment release manifest", () => {
     if (!karma) throw new Error("The frozen release must keep its KarmaGAPModule upgrade");
     const pin = loadKarmaUpgradePin();
     expect(karma.expectedImplementationCreationCodeHash).toBe(pin.supersedesCreationCodeHash);
-    const artifact = JSON.parse(fs.readFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, karma.finalArtifact), "utf8"));
+    const current = JSON.parse(
+      fs.readFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, karma.finalArtifact), "utf8"),
+    ) as KarmaCompilerArtifact & { bytecode: ArtifactBytes };
+    const artifact = loadKarmaReleaseArtifact(current, pin.expectedImplementationCreationCodeHash);
     expect(artifact.bytecode.linkReferences ?? {}).toEqual({});
     expect(expectedUpgradeCreationCodeHash(karma, pin)).toBe(keccak256(artifact.bytecode.object));
     for (const upgrade of manifest.existingProxyUpgrades.filter((candidate) => candidate !== karma)) {

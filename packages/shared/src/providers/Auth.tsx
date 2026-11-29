@@ -6,10 +6,9 @@
 
 import { useSelector } from "@xstate/react";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import type { Hex } from "viem";
+import { isAddressEqual, type Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
 
-import { getAppKit } from "../config/appkit";
 import { queryClient } from "../config/react-query";
 import { useCrossTabSignOut } from "../hooks/auth/useCrossTabSignOut";
 import { getActorSignOutRevision } from "../modules/auth/sessionSignOut";
@@ -18,11 +17,15 @@ import { useHasStoredCredential } from "../hooks/auth/useHasStoredCredential";
 import { useWalletConnectLifecycle } from "../hooks/auth/useWalletConnectLifecycle";
 import { useWalletDisconnect } from "../hooks/auth/useWalletDisconnect";
 import { useWalletRestoreLifecycle } from "../hooks/auth/useWalletRestoreLifecycle";
-import { useWalletModalOpen } from "../hooks/auth/useWalletModalOpen";
+import { useWalletModal, useWalletModalOpen } from "../hooks/auth/useWalletModalOpen";
+import {
+  isAppKitEmbeddedConnector,
+  useWalletSignInActions,
+} from "../hooks/auth/useWalletSignInActions";
 import { logger } from "../modules/app/logger";
+import type { OpenfortEmailSession } from "../modules/auth/openfort-wallet";
 import { useJoinRequestCountGrantStore } from "../stores/useJoinRequestCountGrantStore";
 import {
-  type AuthMode,
   clearSessionForSignOut,
   clearStoredWalletAddress,
   clearStoredCredential,
@@ -30,14 +33,21 @@ import {
   clearStoredUsername,
   getAuthMode,
   getStoredUsername,
+  getStoredWalletAddress,
   setAuthMode as saveAuthModeToStorage,
   setEmbeddedAddress,
   setStoredWalletAddress,
 } from "../modules/auth/session";
+import {
+  openfortSessionServices,
+  type OpenfortSignIn,
+  type OpenfortSessionServices,
+} from "../workflows/auth-openfort-session";
 import { defaultPasskeyAdapters, type PasskeyAdapters } from "../workflows/auth-passkey-adapters";
 import type { AuthActor } from "../workflows/authActor";
 import type { WalletConnectionType } from "../workflows/authMachine";
 import { createPilotAccountEnrollment } from "../modules/auth/pilot-account-enrollment";
+import { deriveAuthSnapshotState } from "./authSnapshotState";
 import {
   AuthStateContext,
   AuthActionsContext,
@@ -62,25 +72,17 @@ export {
   useOptionalAuthContext,
 } from "../hooks/auth/useAuthContext";
 
-// Pinned to @reown/appkit ^1.8.14 (see packages/{client,admin,shared}/
-// package.json). The auth connector exposes its ID as "ID_AUTH" via
-// ConstantsUtil.CONNECTOR_ID.AUTH; older AppKit builds used "w3mAuth"
-// and "AUTH". Use exact equality on a known set instead of substring
-// matching to avoid false positives if a wallet's name happens to contain
-// "embedded".
-const APPKIT_EMBEDDED_CONNECTOR_IDS = ["ID_AUTH", "w3mAuth", "AUTH"] as const;
-function isAppKitEmbeddedConnector(connector?: { id?: string } | null): boolean {
-  return Boolean(
-    connector?.id && (APPKIT_EMBEDDED_CONNECTOR_IDS as readonly string[]).includes(connector.id)
-  );
-}
-
 export interface AuthProviderProps {
   children: React.ReactNode;
   adapters?: PasskeyAdapters;
+  /** Email sessions; tests and stories pass their own. */
+  openfort?: OpenfortSessionServices;
 }
 
-export function AuthProvider({ children, adapters }: AuthProviderProps) {
+const disconnectedWallet = { isConnected: false, address: undefined, connectionType: null };
+
+export function AuthProvider({ children, adapters, openfort }: AuthProviderProps) {
+  const openfortServices = openfort ?? openfortSessionServices;
   const wagmiConfig = useConfig();
   const {
     address: wagmiWalletAddress,
@@ -93,7 +95,7 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
   const walletAnswered =
     isConnected && wagmiConfig.connectors.some((c) => c.uid === connector?.uid);
 
-  const actor = useAuthActor(adapters);
+  const actor = useAuthActor(adapters, openfort);
   const pilotEnrollment = useMemo(
     () =>
       createPilotAccountEnrollment({
@@ -129,17 +131,13 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     isConnected: boolean;
     address: Hex | undefined;
     connectionType: WalletConnectionType | null;
-  }>({
-    isConnected: false,
-    address: undefined,
-    connectionType: null,
-  });
+  }>(disconnectedWallet);
 
   // Guard to prevent duplicate LOGIN_WALLET events during session restore
   const walletRestoreAttemptedRef = useRef(false);
   const manualWalletLoginPendingRef = useRef(false);
   const loginGenerationRef = useRef(0);
-  // Reflects the Reown AppKit wallet modal open state.
+  const walletModal = useWalletModal();
   const walletModalOpen = useWalletModalOpen();
   const walletRestore = useWalletRestoreLifecycle(actor as AuthActor, snapshot, wagmiConfig);
   const {
@@ -161,13 +159,38 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     if (!actor) return;
 
     if (isConnectionQuarantined()) {
-      prevWalletState.current = { isConnected: false, address: undefined, connectionType: null };
+      prevWalletState.current = disconnectedWallet;
       return;
     }
 
     const prev = prevWalletState.current;
     const currentAddress = wagmiWalletAddress as Hex | undefined;
     const connectionType = isAppKitEmbeddedConnector(connector) ? "embedded" : "wallet";
+    const rememberedWallet = walletModal.openProviders
+      ? (actor.getSnapshot().context.walletAddress ?? getStoredWalletAddress())
+      : null;
+    // An Openfort connection may only answer for the wallet this session already trusts.
+    // Newly connected wallets are adopted by the verified signature handler.
+    if (walletModal.openProviders && walletAnswered) {
+      const isRememberedWallet =
+        getAuthMode() === "wallet" &&
+        connectionType === "wallet" &&
+        currentAddress &&
+        rememberedWallet &&
+        isAddressEqual(rememberedWallet, currentAddress);
+      if (!isRememberedWallet) {
+        if (prev.isConnected) {
+          prevWalletState.current = disconnectedWallet;
+          actor.send({
+            type: "EXTERNAL_WALLET_DISCONNECTED",
+            connectionType: prev.connectionType ?? undefined,
+          });
+        }
+        if (!walletModal.isOpen()) void disconnectWallet();
+        return;
+      }
+      if (walletModal.isOpen()) return;
+    }
     // Record this state before any early return below, so the next change compares with it.
     prevWalletState.current = {
       isConnected: walletAnswered,
@@ -187,7 +210,11 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
           address: currentAddress,
         });
         actor.send({ type: "EXTERNAL_WALLET_CONNECTED", address: currentAddress, connectionType });
-        if (connectionType === "wallet") setStoredWalletAddress(currentAddress);
+        if (
+          connectionType === "wallet" &&
+          (!walletModal.openProviders || actor.getSnapshot().matches({ authenticated: "wallet" }))
+        )
+          setStoredWalletAddress(currentAddress);
 
         const currentState = actor.getSnapshot();
 
@@ -224,7 +251,12 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
             });
             actor.send({ type: "LOGIN_EMBEDDED", address: currentAddress });
             setEmbeddedAddress(currentAddress);
-          } else if (storedAuthMode === "wallet" && connectionType === "wallet") {
+          } else if (
+            storedAuthMode === "wallet" &&
+            connectionType === "wallet" &&
+            (!walletModal.openProviders ||
+              (rememberedWallet && isAddressEqual(rememberedWallet, currentAddress)))
+          ) {
             walletRestoreAttemptedRef.current = true;
             logger.debug(
               "[AuthProvider] Wallet connected in unauthenticated state with wallet intent, triggering LOGIN_WALLET"
@@ -243,7 +275,17 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
         connectionType: prev.connectionType ?? undefined,
       });
     }
-  }, [actor, walletAnswered, isConnecting, wagmiWalletAddress, connector, isConnectionQuarantined]);
+  }, [
+    actor,
+    walletAnswered,
+    isConnecting,
+    wagmiWalletAddress,
+    connector,
+    disconnectWallet,
+    isConnectionQuarantined,
+    walletModal,
+    walletModalOpen,
+  ]);
 
   // WALLET SESSION RESTORE
   // Handle race condition: wallet may connect during 'initializing' state,
@@ -253,6 +295,16 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     if (!actor || !snapshot || isConnectionQuarantined()) return;
 
     const storedAuthMode = getAuthMode();
+    if (walletModal.openProviders) {
+      const address = getStoredWalletAddress();
+      if (
+        walletModal.isOpen() ||
+        !address ||
+        !wagmiWalletAddress ||
+        !isAddressEqual(address, wagmiWalletAddress)
+      )
+        return;
+    }
 
     // Only act when machine just entered unauthenticated state
     // Use snapshot from dependency array instead of actor.getSnapshot()
@@ -297,7 +349,15 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
         }
       }
     }
-  }, [actor, snapshot, walletAnswered, wagmiWalletAddress, connector, isConnectionQuarantined]);
+  }, [
+    actor,
+    snapshot,
+    walletAnswered,
+    wagmiWalletAddress,
+    connector,
+    isConnectionQuarantined,
+    walletModal,
+  ]);
 
   // WALLET_CONNECTING SAFETY NET
   // If the machine enters wallet_connecting but the wallet is not connected
@@ -335,7 +395,17 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     // Sign out locally at once; a wallet session also lets go of its wallet,
     // without waiting, so the next wallet login asks for a wallet again.
     releaseWallet(session);
-    if (manualWalletLoginPendingRef.current || isConnecting) void getAppKit()?.close();
+    // An email session also ends at Openfort and flushes this device's signer, so the
+    // next person on a shared phone starts from nothing. It completes locally even offline.
+    if (session.openfortMethod) {
+      void openfortServices
+        .signOutOpenfort()
+        .catch((error: unknown) =>
+          logger.warn("[AuthProvider] Openfort sign-out did not complete", { error })
+        );
+    }
+    if (walletModal.isOpen() || manualWalletLoginPendingRef.current || isConnecting)
+      walletModal.close();
     walletRestore.clear();
     // The one join-request credential a browser keeps ends with the session.
     useJoinRequestCountGrantStore.getState().clearAll();
@@ -354,7 +424,16 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
         (group === "workApprovals" && source === "offline"),
     });
     queryClient.getMutationCache().clear();
-  }, [actor, walletRestore, releaseWallet, cancelDeferredLogin, isConnecting, pilotEnrollment]);
+  }, [
+    actor,
+    walletRestore,
+    releaseWallet,
+    cancelDeferredLogin,
+    isConnecting,
+    walletModal,
+    pilotEnrollment,
+    openfortServices,
+  ]);
 
   const { syncSignOut, notifySignOut } = useCrossTabSignOut(
     endSession,
@@ -425,81 +504,53 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     [loginWithPasskey]
   );
 
-  const loginWithWallet = useCallback(() => {
-    if (!actor) return;
-    syncSignOut();
-    walletRestoreAttemptedRef.current = false;
-    const askForWallet = () => {
-      if (syncSignOut()) return;
-      saveAuthModeToStorage("wallet");
-      manualWalletLoginPendingRef.current = true;
-      getAppKit()?.open();
-    };
-    if (afterWalletRelease(askForWallet)) return;
+  const { loginWithWallet, loginWithConnectedWallet, loginWithEmbedded } = useWalletSignInActions({
+    actor,
+    wagmiConfig,
+    walletAnswered,
+    wagmiWalletAddress,
+    connector,
+    walletRestoreAttemptedRef,
+    manualWalletLoginPendingRef,
+    syncSignOut,
+    afterWalletRelease,
+    isConnectionQuarantined,
+  });
 
-    // Save wallet intent FIRST — this signals to the WALLET EVENT SYNC effect
-    // that any subsequent wallet connection should trigger auto-login.
-    // Without this, wallet auto-reconnect after passkey sign-out would
-    // incorrectly log the user in with wallet (the guard checks this value).
-    saveAuthModeToStorage("wallet");
-    manualWalletLoginPendingRef.current = true;
+  const requestSignInCode = useCallback(
+    async (email: string) => {
+      syncSignOut();
+      await openfortServices.requestCode(email);
+    },
+    [openfortServices, syncSignOut]
+  );
 
-    if (walletAnswered && wagmiWalletAddress) {
-      if (isAppKitEmbeddedConnector(connector)) {
-        manualWalletLoginPendingRef.current = false;
-        logger.warn(
-          "[AuthProvider] Connected AppKit account is embedded, opening wallet selector",
-          {
-            connectorId: connector?.id,
-          }
-        );
-        getAppKit()?.open();
-        return;
-      }
+  const startOpenfortSignIn = useCallback(
+    async (signIn: OpenfortSignIn) => {
+      if (!actor) return;
+      syncSignOut();
+      const generation = loginGenerationRef.current;
+      cancelDeferredLogin(); // A code sign-in drops any wallet login still waiting.
+      if (isConnected) await disconnectWallet();
+      syncSignOut();
+      if (generation !== loginGenerationRef.current) return;
+      const event = { type: "LOGIN_OPENFORT" as const, ...signIn };
+      if (!actor.getSnapshot().can(event)) return;
+      actor.send(event);
+      saveAuthModeToStorage("openfort");
+    },
+    [actor, isConnected, disconnectWallet, cancelDeferredLogin, syncSignOut]
+  );
 
-      const walletAddress = wagmiWalletAddress as Hex;
-      const currentState = actor.getSnapshot();
-      if (
-        !currentState.context.externalWalletConnected ||
-        currentState.context.externalWalletAddress !== walletAddress
-      ) {
-        actor.send({ type: "EXTERNAL_WALLET_CONNECTED", address: walletAddress });
-      }
+  const loginWithCode = useCallback(
+    (email: string, code: string) => startOpenfortSignIn({ email, code }),
+    [startOpenfortSignIn]
+  );
 
-      // Wallet already connected, proceed with login immediately
-      manualWalletLoginPendingRef.current = false;
-      actor.send({ type: "LOGIN_WALLET" });
-    } else {
-      // Open modal - when wallet connects, WALLET EVENT SYNC will
-      // detect the connection + stored "wallet" intent and send LOGIN_WALLET
-      getAppKit()?.open();
-    }
-  }, [actor, walletAnswered, wagmiWalletAddress, connector, afterWalletRelease, syncSignOut]);
-
-  const loginWithEmbedded = useCallback(() => {
-    if (!actor) return;
-    syncSignOut();
-    walletRestoreAttemptedRef.current = false;
-
-    if (
-      afterWalletRelease(() => {
-        if (!syncSignOut()) {
-          saveAuthModeToStorage("embedded");
-          getAppKit()?.open();
-        }
-      })
-    )
-      return;
-    saveAuthModeToStorage("embedded");
-    if (walletAnswered && wagmiWalletAddress && isAppKitEmbeddedConnector(connector)) {
-      const address = wagmiWalletAddress as Hex;
-      actor.send({ type: "EXTERNAL_WALLET_CONNECTED", address, connectionType: "embedded" });
-      actor.send({ type: "LOGIN_EMBEDDED", address });
-      setEmbeddedAddress(address);
-      return;
-    }
-    getAppKit()?.open();
-  }, [actor, walletAnswered, wagmiWalletAddress, connector, afterWalletRelease, syncSignOut]);
+  const loginWithOpenfortSession = useCallback(
+    (session: OpenfortEmailSession) => startOpenfortSignIn({ session }),
+    [startOpenfortSignIn]
+  );
 
   const switchToWallet = useCallback(() => {
     if (!actor) return;
@@ -561,83 +612,23 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
     manualWalletLoginPendingRef.current = false;
   }, [actor]);
 
-  const computedValues = useMemo(() => {
-    if (!snapshot) {
-      return {
-        authMode: null as AuthMode,
-        isReady: false,
-        isAuthenticated: false,
-        isAuthenticating: false,
-        error: null,
-        credential: null,
-        smartAccountAddress: null,
-        passkeyAccountProfile: null,
-        smartAccountClient: null,
-        resolveSmartAccountClient: null,
-        userName: null,
-        hasStoredCredential: false,
-        walletAddress: null,
-        embeddedAddress: null,
-        externalWalletConnected: false,
-        externalWalletAddress: null,
-      };
-    }
+  const computedValues = useMemo(
+    () =>
+      deriveAuthSnapshotState(snapshot, {
+        walletRestore: walletRestore.state,
+        isConnecting,
+        walletModalOpen,
+        hasStoredCredential: storedCredential,
+      }),
+    [snapshot, walletRestore.state, isConnecting, walletModalOpen, storedCredential]
+  );
 
-    // Determine auth mode from state
-    let authMode: AuthMode = null;
-    if (snapshot.matches({ authenticated: "passkey" })) {
-      authMode = "passkey";
-    } else if (snapshot.matches({ authenticated: "embedded" })) {
-      authMode = "embedded";
-    } else if (snapshot.matches({ authenticated: "wallet" }) || walletRestore.state !== null) {
-      authMode = "wallet";
-    } else if (snapshot.matches({ restoring: "embedded" }) && snapshot.context.embeddedAddress) {
-      authMode = "embedded";
-    }
-
-    // Check if authenticating
-    const isAuthenticating =
-      snapshot.matches("registering") ||
-      snapshot.matches("authenticating") ||
-      snapshot.matches("wallet_connecting") ||
-      snapshot.matches("restoring") ||
-      // Wagmi's `isConnecting` only blocks the UI while the wallet modal is
-      // actually open. Once the user dismisses it (or a WalletConnect QR
-      // expires), the login UI must come back even if wagmi hasn't cleared
-      // isConnecting yet — otherwise the input stays disabled and the wallet
-      // button stays hidden with no way to recover.
-      (isConnecting && walletModalOpen);
-
-    // A remembered wallet account is usable while its wallet is still asked (PRD-1499).
-    const waitsOnWallet = snapshot.matches("restoring") && walletRestore.state !== "restoring";
-    const authenticatedSession =
-      snapshot.matches("authenticated") ||
-      walletRestore.state !== null ||
-      (snapshot.matches({ restoring: "embedded" }) && Boolean(snapshot.context.embeddedAddress));
-
-    return {
-      authMode,
-      isReady: !snapshot.matches("initializing") && !waitsOnWallet,
-      isAuthenticated: authenticatedSession,
-      isAuthenticating,
-      error: snapshot.context.error,
-      credential: snapshot.context.credential,
-      smartAccountAddress: snapshot.context.smartAccountAddress,
-      passkeyAccountProfile: snapshot.context.passkeyAccountProfile ?? null,
-      smartAccountClient: snapshot.context.smartAccountClient,
-      resolveSmartAccountClient: snapshot.context.resolveSmartAccountClient,
-      userName: snapshot.context.userName,
-      // A stored credential indicates an existing account in localStorage.
-      hasStoredCredential: storedCredential,
-      // Wallet address is only set when wallet is the PRIMARY auth
-      walletAddress: snapshot.context.walletAddress,
-      // Embedded wallet address (AppKit email/social auth)
-      embeddedAddress: snapshot.context.embeddedAddress,
-      // External wallet state (always available)
-      externalWalletConnected: snapshot.context.externalWalletConnected,
-      externalWalletAddress: snapshot.context.externalWalletAddress,
-    };
-  }, [snapshot, walletRestore.state, isConnecting, walletModalOpen, storedCredential]);
+  // A passkey or wallet session on this phone ends an email sign-in a closed page left.
+  const signedInOtherwise =
+    computedValues.isAuthenticated && computedValues.authMode !== "openfort";
+  useEffect(() => {
+    if (signedInOtherwise) openfortServices.endUnfinishedSignIn();
+  }, [signedInOtherwise, openfortServices]);
 
   // State value — changes on auth events
   const stateValue: AuthStateValue = useMemo(
@@ -660,6 +651,7 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
       walletAddress: computedValues.walletAddress,
       eoaAddress: computedValues.walletAddress ?? undefined,
       embeddedAddress: computedValues.embeddedAddress,
+      openfortMethod: computedValues.openfortMethod,
       externalWalletConnected: computedValues.externalWalletConnected,
       externalWalletAddress: computedValues.externalWalletAddress,
     }),
@@ -679,7 +671,11 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
       loginWithPasskey,
       loginWithOriginalPasskey,
       loginWithWallet,
+      loginWithConnectedWallet,
       loginWithEmbedded,
+      requestSignInCode,
+      loginWithCode,
+      loginWithOpenfortSession,
       signOut,
       switchToWallet,
       switchToPasskey,
@@ -696,7 +692,11 @@ export function AuthProvider({ children, adapters }: AuthProviderProps) {
       loginWithPasskey,
       loginWithOriginalPasskey,
       loginWithWallet,
+      loginWithConnectedWallet,
       loginWithEmbedded,
+      requestSignInCode,
+      loginWithCode,
+      loginWithOpenfortSession,
       signOut,
       switchToWallet,
       switchToPasskey,

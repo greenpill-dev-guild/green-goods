@@ -51,6 +51,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: recursive
+          fetch-depth: 0 # The frozen Karma compiler job reads its reviewed source set from Git.
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
@@ -75,10 +76,9 @@ jobs:
           restore-keys: |
             foundry-unit-test-${{ runner.os }}-${{ hashFiles('packages/contracts/foundry.toml') }}-
 
-      # The release gas gate rebuilds out/production from scratch. This cache keeps that
-      # from-scratch tree under an exact key over every input the build and the three
-      # boundary fixtures read, with no restore-keys, so a hit is the same artifact set and a
-      # miss rebuilds. Only a pull request into develop reuses it (see the test step).
+      # The release gas gate owns the fresh production tree and the separate frozen Karma
+      # artifact. The exact key binds both to the build, pin, and gas fixture inputs.
+      # Only a pull request into develop reuses the artifacts on an exact cache hit.
       - name: Cache the release production tree
         id: release-build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -86,7 +86,8 @@ jobs:
           path: |
             packages/contracts/.generated/foundry/cache/production
             packages/contracts/.generated/foundry/out/production
-          key: foundry-release-production-${{ runner.os }}-forge-v1.7.1-${{ hashFiles('packages/contracts/foundry.toml', 'packages/contracts/foundry.lock', 'packages/contracts/remappings.txt', 'packages/contracts/src/**', 'packages/contracts/test/**', 'packages/contracts/script/**/*.sol', 'packages/contracts/lib/**', 'packages/contracts/config/commitment-pooling-release.json', 'bun.lock') }}
+            packages/contracts/.generated/foundry/out/karma-release
+          key: foundry-release-production-${{ runner.os }}-forge-v1.7.1-${{ hashFiles('packages/contracts/foundry.toml', 'packages/contracts/foundry.lock', 'packages/contracts/remappings.txt', 'packages/contracts/src/**', 'packages/contracts/test/**', 'packages/contracts/script/**/*.sol', 'packages/contracts/lib/**', 'packages/contracts/config/commitment-pooling-release.json', 'packages/contracts/config/karma-gap-module-pin.json', 'packages/contracts/script/utils/karma-release-artifact.ts', 'packages/contracts/script/utils/run-release-gas-gate.ts', 'bun.lock') }}
 
       # `bun run test` is the required PR gate and chains, in order:
       #   1. TypeScript typecheck

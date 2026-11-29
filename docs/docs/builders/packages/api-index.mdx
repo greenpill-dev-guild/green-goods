@@ -11,6 +11,7 @@ generated_from:
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
+  - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
   - packages/agent/src/api/routes/profile-avatars.ts
   - packages/agent/src/api/routes/public-commitment-impact.ts
@@ -31,12 +32,13 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:574a06c9a5f5d057629cf86df4012eca0456b9841d6fdb5d4e6f6b8e0c38149a"
+source_digest: "sha256:182a60adafa8bc8d111da1e1fc0577a5596288b96b8e18ab4c2f2bccdd26335b"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
+  - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
   - packages/agent/src/api/routes/profile-avatars.ts
   - packages/agent/src/api/routes/public-commitment-impact.ts
@@ -73,6 +75,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 | Path | Registered methods | Shared constant | Registered in |
 |---|---|---|---|
 | `/api/uploads/sign` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.uploadSign` | `routes/upload-sign.ts` |
+| `/public/auth/openfort/recovery-session` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.openfortRecoverySession` | `routes/openfort-recovery.ts` |
 | `/public/commitments/:chainId/impact` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.commitmentImpact` | `routes/public-commitment-impact.ts` |
 | `/public/features/garden-join-requests` | `GET`, `OPTIONS` | none | `server.ts` |
 | `/public/funding-intents` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.fundingIntents` | `funding/routes.ts` |
@@ -109,7 +112,7 @@ The route constants are exported by these Shared files:
 
 ## Package exports
 
-543 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
+547 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
 
 ### @green-goods/contracts
 
@@ -120,17 +123,17 @@ The route constants are exported by these Shared files:
 
 ### @green-goods/shared
 
-541 specifiers. Open a group to see its specifiers.
+545 specifiers. Open a group to see its specifiers.
 
 | Group | Specifiers |
 |---|---|
 | `./__tests__` | 5 |
 | `./components` | 77 |
-| `./config` | 16 |
+| `./config` | 17 |
 | `./hooks` | 266 |
 | `./i18n` | 8 |
-| `./modules` | 59 |
-| `./providers` | 8 |
+| `./modules` | 60 |
+| `./providers` | 10 |
 | `./public-contracts` | 8 |
 | `./stores` | 10 |
 | `./styles` | 4 |
@@ -314,7 +317,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./config` (16)</summary>
+<summary>`./config` (17)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -325,6 +328,7 @@ The route constants are exported by these Shared files:
 | `./config/default-chain` | `./src/config/default-chain.ts` |
 | `./config/domain` | `./src/config/domain.ts` |
 | `./config/local-fork` | `./src/config/local-fork.ts` |
+| `./config/openfort` | `./src/config/openfort.ts` |
 | `./config/passkeyServer` | `./src/config/passkeyServer.ts` |
 | `./config/pimlico` | `./src/config/pimlico.ts` |
 | `./config/query-keys/constants` | `./src/config/query-keys/constants.ts` |
@@ -765,7 +769,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./modules` (59)</summary>
+<summary>`./modules` (60)</summary>
 
 **`./modules`** (4)
 
@@ -794,12 +798,13 @@ The route constants are exported by these Shared files:
 | `./modules/app/posthog` | `./src/modules/app/posthog.ts` |
 | `./modules/app/service-worker-protocol` | `./src/modules/app/service-worker-protocol.ts` |
 
-**`./modules/auth`** (2)
+**`./modules/auth`** (3)
 
 | Specifier | Target |
 |---|---|
 | `./modules/auth/passkey-kernel-account` | `./src/modules/auth/passkey-kernel-account.ts` |
 | `./modules/auth/session` | `./src/modules/auth/session.ts` |
+| `./modules/auth/sessionSignOut` | `./src/modules/auth/sessionSignOut.ts` |
 
 **`./modules/commitment-pooling`** (17)
 
@@ -899,7 +904,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./providers` (8)</summary>
+<summary>`./providers` (10)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -909,6 +914,8 @@ The route constants are exported by these Shared files:
 | `./providers/Auth` | `./src/providers/Auth.tsx` |
 | `./providers/AuthGate` | `./src/providers/AuthGate.tsx` |
 | `./providers/JobQueue` | `./src/providers/JobQueue.tsx` |
+| `./providers/OpenfortSignIn` | `./src/providers/OpenfortSignIn.tsx` |
+| `./providers/OpenfortWalletProvider` | `./src/providers/OpenfortWalletProvider.tsx` |
 | `./providers/QueryPersistence` | `./src/providers/QueryPersistence.tsx` |
 | `./providers/Work` | `./src/providers/Work.tsx` |
 
