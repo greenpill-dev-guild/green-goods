@@ -32,7 +32,7 @@ Keep the implementation shortlist to Stripe, Ramp and Fonbnk. MoonPay remains a 
 ## Decision gates
 
 1. The provider enables the exact country/payment/Arbitrum route and permits the redeemable endowment use case. A quote proves neither payment completion nor the customer's KYC tier.
-2. An existing Arbitrum endowment preserves donor redemption rights and routes yield to the garden. The current public campaign manifests target Ethereum; they do not establish this prerequisite.
+2. Green Goods must reopen new endowment deposits after vault rollout verification before the pilot can accept a payment. An existing Arbitrum endowment preserves donor redemption rights and routes yield to the garden. The current public campaign manifests target Ethereum; they do not establish this prerequisite.
 3. A donor-signed, bounded instruction can complete after funding without another confirmation, including when the checkout closes. No broad server access to donor funds.
 4. Each cohort passes its own verification, payment, delay, cost and support gates. US L0 success does not approve EU L2 or local bank routes. See [go/no-go criteria](eval.md#regional-go-or-no-go).
 

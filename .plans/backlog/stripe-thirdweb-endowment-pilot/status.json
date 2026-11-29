@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-10-14",
-    "updated_at": "2026-10-15T22:30:56.782Z"
+    "updated_at": "2026-11-29T23:38:36Z"
   },
   "links": {
     "brief": "brief.md",
@@ -167,6 +167,13 @@
       "status": "linear_sync_confirmed",
       "branch": null,
       "note": "Confirmed that the current Plan Hub state is reflected in Linear"
+    },
+    {
+      "timestamp": "2026-11-29T23:38:36Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "planned",
+      "note": "Added the deposit pause and minimum vault share output to live prerequisites, execution checks and recovery criteria. Implementation and live proofs remain pending."
     }
   ]
 }

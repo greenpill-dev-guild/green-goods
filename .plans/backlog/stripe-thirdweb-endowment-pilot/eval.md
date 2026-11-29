@@ -13,9 +13,11 @@ Label UI evidence with the actual engine/session. Wallet/signing/recovery needs 
 ## Before live payments
 
 - [ ] Selected provider accepts the exact country/payment/native-Arbitrum-USDC route and donor-owned endowment use case. Confirm entity/payment partners, minimums, verification profile and support/refund responsibilities. For Stripe, verify preview entitlement and exact API parameters.
+- [ ] With new deposits paused, the pilot starts zero live purchases. If deposits close after a purchase starts, reconcile its outcome before any retry. Delivered funds remain recoverable by the donor, and the relayer submits no new deposit while paused.
 - [ ] Existing vault on Arbitrum preserves donor redemption, accepts the final asset and names the garden yield beneficiary. No placeholder treasury or Ethereum manifest presented as the target.
 - [ ] Donor email signing produces a bounded, durable execution instruction before payment; browser closure cannot require another confirmation. Backend cannot redirect funds or acquire admin access.
 - [ ] Page review binds local payment total, FX/fees, input cap, conversion minimum, donor share receiver and expected wait. US risk-driven L1/L2 ends the L0 attempt before charging; EU required verification is expected and must complete before payment. Later countries use their agreed profile.
+- [ ] At the signed minimum share output, the batch can complete. One share unit below that floor, the entire batch reverts, including any conversion or approval, and the donor retains the delivered asset.
 - [ ] Negative tests below pass; receipt/pending messaging and support ownership are reviewed. Signed instruction expiry, cancellation and delayed delivery policy are explicit.
 
 ## Sandbox and authorization failures
