@@ -52,6 +52,7 @@ interface IncomingFile {
 }
 
 interface Round {
+  sequence: number;
   line: RTCDataChannel;
   peer: Peer;
   inventory: Promise<string[]>;
@@ -354,14 +355,15 @@ function requireActive(active: Round) {
   if (!isActive(active)) throw new Error("the sync round's connection was replaced or closed");
 }
 
-function sendRound(active: Round, message: unknown) {
+function sendRound(active: Round, message: SyncMessage | ArrayBuffer) {
   requireActive(active);
-  sendOn(active.line, message);
+  sendOn(active.line, message instanceof ArrayBuffer ? message : { ...message, round: active.sequence });
 }
 
-function newRound(line: RTCDataChannel, other: Peer): Round {
+function newRound(line: RTCDataChannel, other: Peer, sequence: number): Round {
   let settle!: (error?: Error) => void;
   const created: Round = {
+    sequence,
     line,
     peer: other,
     inventory: fileIds()
@@ -407,13 +409,17 @@ function maybeFinish(active: Round) {
   if (active.peerFinished && active.weFinished) active.settle();
 }
 
-function startRound(line: RTCDataChannel) {
+function startRound(line: RTCDataChannel, peerSequence?: number) {
   if (line !== channel || line.readyState !== "open" || !peer || !roster.has(peer.fingerprint)) {
     throw new Error("no open connection with a member");
   }
-  if (round && isActive(round)) return round;
+  const previous = round?.line === line ? round : null;
+  if (peerSequence === undefined && previous && isActive(previous)) return previous;
+  // Both peers pick the same next number when they start at the same time.
+  const sequence = peerSequence ?? (previous?.sequence ?? 0) + 1;
+  if (!Number.isSafeInteger(sequence)) throw new Error("the sync round sequence is exhausted");
   round?.settle(new Error("replaced by a new sync round"));
-  round = newRound(line, peer);
+  round = newRound(line, peer, sequence);
   return round;
 }
 
@@ -439,6 +445,7 @@ async function sendFiles(ids: string[], active: Round) {
 
 interface SyncMessage {
   t: string;
+  round?: number;
   ids?: string[];
   id?: string;
   size?: number;
@@ -460,8 +467,13 @@ async function handle(line: RTCDataChannel, data: string | ArrayBuffer) {
         if (peer) peer.publicKey = message.publicKey ?? null;
         return;
       }
+      const sequence = message.round;
+      if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1) return;
+      if (message.t === "have" && (!active || sequence > active.sequence)) {
+        active = startRound(line, sequence);
+      }
+      if (!active || !isActive(active) || active.sequence !== sequence) return;
       if (message.t === "have") {
-        active = startRound(line);
         const ids = await active.inventory;
         requireActive(active);
         active.wanted = missingFrom(ids, message.ids ?? []);
@@ -479,7 +491,9 @@ async function handle(line: RTCDataChannel, data: string | ArrayBuffer) {
 async function handleRoundMessage(active: Round, message: SyncMessage | ArrayBuffer) {
   if (message instanceof ArrayBuffer) {
     const file = active.incoming;
-    if (!file) throw new Error("file data outside a file");
+    // Chunks on this ordered channel belong to their preceding file header. A header from an older
+    // round is ignored, so its trailing chunks can arrive with no file open.
+    if (!file) return;
     file.received += message.byteLength;
     // Bytes of a file nobody asked for, or beyond the size its header gave, are counted and never kept.
     if (file.received > file.size) {
@@ -586,7 +600,7 @@ async function sync({ timeoutMs = 120000 } = {}) {
 
 function lastRound(active = round) {
   if (!active) return null;
-  const { line: _line, peer: _peer, inventory: _inventory, incoming: _incoming, done: _done, settle: _settle, ...rest } = active;
+  const { sequence: _sequence, line: _line, peer: _peer, inventory: _inventory, incoming: _incoming, done: _done, settle: _settle, ...rest } = active;
   const seconds = rest.durationMs ? rest.durationMs / 1000 : null;
   return { ...rest, megabytesPerSecond: seconds ? Math.round(((rest.bytesIn + rest.bytesOut) / 1048576 / seconds) * 10) / 10 : null };
 }
