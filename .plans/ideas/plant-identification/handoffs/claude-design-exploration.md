@@ -4,14 +4,15 @@ Create an interactive design artifact for Green Goods plant identification. Comp
 
 ## Inputs and scope
 
-Repository: `/Users/afo/Code/greenpill/green-goods`  
+Run from the Green Goods repository root.
+
 Hub: `.plans/ideas/plant-identification/`
 
 Read the hub's `brief.md`, `spec.md` and `eval.md` first. New user answers supersede the recorded design. Read root `AGENTS.md` and relevant package guidance before inspecting app sources. Apply design/modern-web-guidance for UI, and humanize-writing for human-facing prose.
 
 Inspect:
 
-- `packages/client/src/views/Garden/WorkMediaPhotoCard.tsx`, `Media.tsx`, `Details.tsx`, `Review.tsx`: existing Media → Details → Review capture.
+- [WorkMediaPhotoCard](../../../../packages/client/src/components/Features/Work/WorkMediaPhotoCard.tsx) and the [Media](../../../../packages/client/src/views/Garden/Media.tsx), [Details](../../../../packages/client/src/views/Garden/Details.tsx) and [Review](../../../../packages/client/src/views/Garden/Review.tsx) views: existing Media → Details → Review capture.
 - `packages/shared/src/utils/action/templates/agro.ts`: actual action fields.
 - Root `DESIGN.md`, `packages/client/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `.claude/skills/design/client-prompt-contract.md`, `.claude/skills/design/implementation.md`: client language and tokens.
 - For the steward preview: `packages/admin/DESIGN.md`, `.claude/skills/design/prompt-contract.md`, and `packages/admin/src/views/Garden/WorkDetail/SubmissionDetails.tsx` with its metadata helper.

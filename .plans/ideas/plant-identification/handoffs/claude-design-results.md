@@ -1,15 +1,14 @@
 # Claude design results: plant identification flow
 
 **Date**: 2026-09-29  
-**Artifact**: [Download the original HTML from GitHub](https://github.com/greenpill-dev-guild/green-goods/blob/8390a05235145f3ccddcdcf5c3abca78fa69ff53/.plans/ideas/plant-identification/artifacts/plant-identification-flow.html) and open it in a browser. The file runs offline.
+**Artifact**: [Download the original HTML from GitHub](https://github.com/greenpill-dev-guild/green-goods/blob/8390a05235145f3ccddcdcf5c3abca78fa69ff53/.plans/ideas/plant-identification/artifacts/plant-identification-flow.html) using **Download raw file**, then open the saved file in a browser. The file runs offline.
 
 **Screenshots**: [artifacts/screenshots/](../artifacts/screenshots/) (24 PNGs, 2.1 MB, captured at the device frame's real pixel size)  
-**Check results**: [artifacts/eval-walk-results.json](../artifacts/eval-walk-results.json) (85 scripted checks) and [artifacts/axe-results.json](../artifacts/axe-results.json) (12 screens)  
-**Published copy**: https://claude.ai/artifact/Wv1aaaL1X271h1YRkVAqiZ (private Claude artifact; the artifact viewer supplies the document skeleton)
+**Check results**: [artifacts/eval-walk-results.json](../artifacts/eval-walk-results.json) (85 scripted checks) and [artifacts/axe-results.json](../artifacts/axe-results.json) (12 screens)
 
 ## Rendered proof label
 
-Isolated artifact. Engine: headless Chromium 148 driven by Playwright 1.60 from the repository's `node_modules` for the scripted walk, the axe pass and every screenshot; the Claude desktop built-in browser pane (Chromium) for interactive spot checks. Viewports: the 390 × 844 mobile frame and the 1100 × 780 desktop frame, both inside a 1400 × 1040 page. This is not authenticated gardener or installed-PWA proof, and no Storybook or CI Playwright story exists for it. The `browser-proof` check stays pending for the authenticated class; nothing here needs it because no production code changed.
+Isolated artifact. Engine: headless Chromium 148 driven by Playwright 1.60 from the repository's `node_modules` for the scripted walk, the axe pass and every screenshot; the Claude desktop built-in browser pane (Chromium) for interactive spot checks. Viewports: the 390 × 844 mobile frame and the 1100 × 780 desktop frame, both inside a 1400 × 1040 page. These captures cover the standalone mock. The authenticated-session check applies when production work touches an authenticated surface.
 
 The mock spent no credits and made no network request. Every score, taxon id, content hash and health condition is a synthetic UI example.
 
@@ -102,4 +101,4 @@ Copy follows the gardener voice in the client contract (second person, concrete,
 - The camera and gallery are replaced by a picker of labelled stand-in illustrations; the reviewer bar, the picker's outcome hints and the report banner are reviewer tooling, not product UI.
 - Prior works in the report are synthetic; session-saved works join them.
 - Scores, taxon ids, content hashes and reference text are synthetic, and the reference and care text is illustrative rather than provider content.
-- The eval walk and axe scripts ran from the session scratchpad; only their results are kept in the hub. Re-running them needs the artifact served over HTTP (for example the `proto` launch entry) and Playwright from the repository's `node_modules`.
+- The original Playwright and axe scripts ran from a session scratchpad. The hub retains their results. To repeat the scenarios manually, download the archived HTML and follow the [evaluation criteria](../eval.md) using the reviewer controls.

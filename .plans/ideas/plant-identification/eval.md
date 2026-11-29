@@ -1,6 +1,7 @@
 # Plant Identification — Design Evaluation
 
-**Status**: Criteria for the future mock; not executed  
+**Status**: Mock evaluated on 2026-09-29. See the [scenario results and screenshots](handoffs/claude-design-results.md).
+
 **Last Updated**: 2026-09-29
 
 ## Mock completion criteria

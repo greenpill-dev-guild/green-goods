@@ -51,7 +51,7 @@ Separate final gardener entries from provider predictions. Taxon identity/rank s
 
 These names/shapes are proposals, not a schema contract. Set versioning and validation during implementation planning. Draft/photo identifiers must survive reload and reordering; upload resolves local references to CIDs before metadata freezes. A File object's in-memory identity alone is insufficient.
 
-The envelope is currently `work_metadata_v2`. [Work types](../../../packages/shared/src/types/domain.ts), [form schema construction](../../../packages/shared/src/hooks/work/useWorkForm.ts) and [the encoder](../../../packages/shared/src/utils/eas/encoders.ts) need explicit integration: unknown form fields may be stripped, and identification evidence is not currently encoded at the top level. Types alone do not publish new metadata. Old submissions stay readable; missing plant data means unknown.
+The [metadata builder](../../../packages/shared/src/utils/eas/work-metadata.ts) emits `work_metadata_v2` when the domain and action slug are present and uses the legacy envelope otherwise. Integrate plant fields with the [work metadata types](../../../packages/shared/src/types/work-media.ts), [form schema](../../../packages/shared/src/hooks/work/useWorkForm.ts) and builder so the fields survive validation and publication. Keep both existing shapes readable. Missing plant data means unknown.
 
 ## Offline and late results
 
