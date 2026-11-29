@@ -61,8 +61,6 @@ const note = (line: string) => {
   if (logElement) logElement.textContent = `${stamped}\n${logElement.textContent ?? ""}`;
 };
 
-// --- Storage ---------------------------------------------------------------------------------
-
 let database: Promise<IDBDatabase> | null = null;
 function store(name: "keys" | "files", mode: IDBTransactionMode): Promise<IDBObjectStore> {
   database ??= new Promise((resolve, reject) => {
@@ -86,8 +84,6 @@ const write = async (name: "keys" | "files", key: string, value: unknown) => {
   await done((await store(name, "readwrite")).put(value, key));
 };
 const fileIds = async () => (await done((await store("files", "readonly")).getAllKeys())).map(String);
-
-// --- Identity --------------------------------------------------------------------------------
 
 let identity: Identity | null = null;
 const roster = new Set<string>();
@@ -124,8 +120,6 @@ const me = () => {
   if (!identity) throw new Error("call init() first");
   return identity;
 };
-
-// --- Connection ------------------------------------------------------------------------------
 
 let connection: RTCPeerConnection | null = null;
 let channel: RTCDataChannel | null = null;
@@ -292,8 +286,6 @@ async function status() {
     pair,
   };
 }
-
-// --- Sync ------------------------------------------------------------------------------------
 
 function send(message: unknown) {
   if (channel?.readyState !== "open") throw new Error("channel is not open");
@@ -467,8 +459,6 @@ function lastRound() {
   return { ...rest, megabytesPerSecond: seconds ? Math.round(((rest.bytesIn + rest.bytesOut) / 1048576 / seconds) * 10) / 10 : null };
 }
 
-// --- Test files ------------------------------------------------------------------------------
-
 async function createFile({ sizeBytes, forPublicKey }: { sizeBytes: number; forPublicKey: string }) {
   const plaintext = new Uint8Array(sizeBytes);
   for (let offset = 0; offset < sizeBytes; offset += 65536) {
@@ -526,8 +516,6 @@ window.__sync = {
   openAll,
   events: () => events.slice(-60),
 };
-
-// --- Buttons, for a manual run on two laptops ------------------------------------------------
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const mine = element<HTMLTextAreaElement>("mine");

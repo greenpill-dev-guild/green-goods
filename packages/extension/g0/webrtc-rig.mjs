@@ -20,7 +20,7 @@ function networkSummary() {
   }));
   let defaultInterface = null;
   try {
-    defaultInterface = /interface: (\S+)/.exec(execFileSync("route", ["-n", "get", "default"], { encoding: "utf8" }))?.[1] ?? null;
+    defaultInterface = /interface: (\S+)/.exec(execFileSync("/sbin/route", ["-n", "get", "default"], { encoding: "utf8" }))?.[1] ?? null;
   } catch {
     defaultInterface = "none (no default route)";
   }
@@ -80,8 +80,6 @@ const createFile = (device, sizeBytes, recipient) =>
   call(device, (options) => globalThis.__sync.createFile(options), [{ sizeBytes, forPublicKey: recipient.publicKey }], 60000);
 const sync = (device, timeoutMs = 120000) => call(device, (ms) => globalThis.__sync.sync({ timeoutMs: ms }), [timeoutMs], timeoutMs + 10000);
 const lastRound = (device) => call(device, () => globalThis.__sync.lastRound());
-
-// --- Cases -----------------------------------------------------------------------------------
 
 async function direct(a, b) {
   const link = await connect(a, b);

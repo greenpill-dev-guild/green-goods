@@ -6,7 +6,7 @@
 // device and is rebuilt locally. When a peer's fingerprint is already known from pairing, the code
 // leaves it out and the receiver supplies the pinned value instead.
 
-export interface SetupCandidate {
+interface SetupCandidate {
   protocol: "udp" | "tcp";
   /** An IPv4 or IPv6 literal, or a browser's mDNS name (`<uuid>.local`). */
   address: string;
@@ -86,8 +86,6 @@ export function sdpFromDetails(details: SetupDetails, pinnedFingerprint: string 
     "",
   ].join("\r\n");
 }
-
-// --- Binary form -----------------------------------------------------------------------------
 
 function ipv4Bytes(address: string): number[] | null {
   const parts = address.split(".");
@@ -176,8 +174,6 @@ export function decodeDetails(bytes: Uint8Array): SetupDetails {
   if (at !== bytes.length) throw new Error("setup code has trailing bytes");
   return { kind: flags & 1 ? "answer" : "offer", ufrag, pwd, fingerprint, candidates };
 }
-
-// --- Text form, for a QR code in alphanumeric mode -------------------------------------------
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
