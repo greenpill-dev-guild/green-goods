@@ -25,7 +25,7 @@ import {
 
 const job = process.env.GREEN_GOODS_QA_JOB ?? "unknown-job";
 const MARKER = `SYNTHETIC QA ONLY: Jarvis automated QA, job ${job}`;
-const FIXTURE_TITLE = /^SYNTHETIC QA ONLY - decline claim/;
+const FIXTURE_TITLE = /SYNTHETIC QA ONLY - decline claim/;
 
 /** The chain's deployment record: the contracts these cases may call. */
 const deployment = JSON.parse(
@@ -187,6 +187,8 @@ test.describe("as the steward", () => {
     let ours = false;
     for (let attempt = 0; attempt < 6 && !ours; attempt++) {
       await hub.goto(queue);
+      // The terms notice can open after the page has drawn; it covers the queue until skipped.
+      await hub.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
       await skipTermsNotice(hub);
       const rows = hub
         .locator("section.review-results-shell")
@@ -197,6 +199,7 @@ test.describe("as the steward", () => {
         .waitFor({ timeout: 30_000 })
         .catch(() => undefined);
       for (let i = 0; i < Math.min(await rows.count(), 6) && !ours; i++) {
+        await skipTermsNotice(hub);
         await rows.nth(i).click();
         await expect(detail).toBeVisible({ timeout: 30_000 });
         ours = await detail.getByText(MARKER).isVisible();
