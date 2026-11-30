@@ -47,7 +47,7 @@ import {
   renderSkills,
   stateLabel,
 } from "./renderers.mjs";
-import { parseGlossaryAnchors } from "../quality/check-ontology.mjs";
+import { checkBuiltStatusGuides, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
 import { EXPECTED_MUTATION_BOUNDARIES } from "../quality/task-routing-contract.mjs";
 import { selectExpectedWorkflows } from "../quality/select-validation.mjs";
 
@@ -586,6 +586,23 @@ test("every projection source is routed to the Docs workflow", () => {
       `${source} must require the Docs workflow`,
     );
   }
+});
+
+test("status guide links resolve against rendered IDs, including headings from FAQ components", async (t) => {
+  const buildDir = mkdtempSync(path.join(tmpdir(), "ontology-built-guides-"));
+  t.after(() => rmSync(buildDir, { recursive: true, force: true }));
+  writeFileSync(path.join(buildDir, "faq.html"), [
+    '<h2 id=choose-access-for-the-persons-task>Choose access for the person\'s task</h2>',
+    '<details><h3 id="approved-work-promise-still-waiting">My work was approved. Why am I waiting?</h3></details>',
+    '<div id="café"></div><code>&lt;h3 id="example-only"&gt;</code>',
+  ].join("\n"));
+  const terms = (links) => links.map((guide) => ({ id: "work", status: { label: "Approved", record: "work" }, guide }));
+  assert.deepEqual(await checkBuiltStatusGuides(terms([
+    "/faq", "/faq#choose-access-for-the-persons-task", "/faq#approved-work-promise-still-waiting", "/faq#caf%C3%A9",
+  ]), buildDir), []);
+  const broken = ["/missing", "/faq#choose-access-for-the-person-s-task", "/faq#example-only"];
+  const errors = await checkBuiltStatusGuides(terms(broken), buildDir);
+  for (const guide of broken) assert.ok(errors.some((error) => error.includes(guide)), guide);
 });
 
 test("offline storage edits make the generated glossary stale", (t) => {

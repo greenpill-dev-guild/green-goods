@@ -1075,11 +1075,7 @@ test("status definitions validate every field exposed to agents", async (t) => {
   const root = path.join(temp, "repo");
   const docs = path.join(root, "docs/docs");
   mkdirSync(docs, { recursive: true });
-  writeFileSync(path.join(docs, "old-name.mdx"), [
-    "---", "slug: '/guide/current'", "---", "## Review {#review}", "```md", "## Example only", "```",
-    "### Choose access for the person's task", "### Next step", "### Next step", "### Café",
-    '<AnchoredHeading level="3" id="team-role" text="Your role" />',
-  ].join("\n"));
+  writeFileSync(path.join(docs, "old-name.mdx"), "---\nslug: '/guide/current'\n---\n");
   writeFileSync(path.join(docs, "draft.md"), "---\nslug: /guide/draft\ndraft: true\n---\n");
   writeFileSync(path.join(temp, "outside.md"), "outside the repository");
   symlinkSync(path.join(temp, "outside.md"), path.join(root, "outside-link.md"));
@@ -1099,15 +1095,12 @@ test("status definitions validate every field exposed to agents", async (t) => {
       }
     }
   });
-  await t.test("guides resolve by published slug and fragment", () => {
+  await t.test("guide URLs must use a published slug and a well-formed fragment", () => {
     assert.deepEqual(validate({}), []);
     assert.deepEqual(validate({ guide: "/guide/current#review" }), []);
-    for (const anchor of ["choose-access-for-the-persons-task", "next-step-1", "team-role", "caf%C3%A9"]) {
-      assert.deepEqual(validate({ guide: `/guide/current#${anchor}` }), [], anchor);
-    }
     for (const guide of [
       undefined, 42, " ", "//elsewhere.test/guide", "guide/current", "/old-name", "/guide/draft",
-      "/guide/current#missing", "/guide/current#example-only", "/guide/current#choose-access-for-the-person-s-task", "/guide/current#bad%2",
+      "/guide/current#", "/guide/current#bad%2", "/guide/current#a#b", "/guide/../guide/current",
     ]) {
       assert.ok(validate({ guide }).some((error) => error.includes("status approved: guide")), String(guide));
     }

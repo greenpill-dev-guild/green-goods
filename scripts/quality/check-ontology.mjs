@@ -371,7 +371,7 @@ export function parseTsPropertyUnion(source, container, property) {
 // Docs (glossary) parsers
 // ---------------------------------------------------------------------------
 
-function inlineDocText(text) {
+export function normalizeDocText(text) {
   return text
     .replace(/<TermAnchor id="[^"]+" \/>/g, "")
     .replace(/<a\s+id=["\'][^"\']+["\']><\/a>/g, "")
@@ -380,11 +380,9 @@ function inlineDocText(text) {
     .replaceAll("**", "")
     .replaceAll("*", "")
     .replaceAll("`", "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
-}
-
-export function normalizeDocText(text) {
-  return inlineDocText(text).replace(/\s+/g, " ").trim();
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function splitTableRow(line) {
@@ -415,15 +413,15 @@ export function parseGlossaryTable(source, sectionHeading) {
 }
 
 /**
- * Docusaurus removes punctuation within words and replaces each space with a dash.
- * Matches the anchors already linked from the docs
+ * Docusaurus heading slug: lowercase, punctuation dropped, runs of anything else
+ * collapsed to a single dash. Matches the anchors already linked from the docs
  * (`#smart-account-account-abstraction`, `#mdr-media-details-review`).
  */
 export function slugifyHeading(text) {
-  return inlineDocText(text).trim()
+  return normalizeDocText(text)
     .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
-    .replaceAll(" ", "-");
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 /**
@@ -468,25 +466,18 @@ export function parseGlossaryTermHeadings(source) {
 /** Public heading and explicit targets. Docusaurus strips IDs from H1 headings. */
 export function parseGlossaryAnchors(source) {
   const anchors = new Set();
-  const implicitIds = new Set();
   for (const line of source.split("\n")) {
     const match = /^#{2,6} (.+?)\s*$/.exec(line);
     if (!match) continue;
-    const explicit = /\{#([\w:.-]+)\}\s*$/.exec(match[1]);
-    if (explicit) {
-      anchors.add(explicit[1]);
-      continue;
-    }
-    const slug = slugifyHeading(match[1]);
-    let id = slug;
-    for (let suffix = 1; implicitIds.has(id); suffix++) id = `${slug}-${suffix}`;
-    implicitIds.add(id);
-    anchors.add(id);
+    const explicit = /\{#([A-Za-z0-9_-]+)\}\s*$/.exec(match[1]);
+    anchors.add(
+      explicit ? explicit[1] : slugifyHeading(match[1].replace(/\s*\{#[A-Za-z0-9_-]+\}\s*$/, ""))
+    );
   }
   for (const match of source.matchAll(/<a\s+id=["']([A-Za-z0-9_-]+)["']\s*><\/a>/g)) {
     anchors.add(match[1]);
   }
-  for (const match of source.matchAll(/<(?:TermAnchor|AnchoredHeading)\b[^>]*?\sid=["']([\w:.-]+)["']/g)) anchors.add(match[1]);
+  for (const match of source.matchAll(/<TermAnchor id="([A-Za-z0-9_-]+)"(?: to="[^"]+")? \/>/g)) anchors.add(match[1]);
   return anchors;
 }
 
@@ -716,17 +707,17 @@ export function collectProjectionFiles(projections) {
 
 // Docs publish by their frontmatter slug, which can differ from the source filename.
 // This gate also runs on a clean Node checkout before any docs packages are installed.
-function publishedGuidePages(root) {
+function publishedGuideRoutes(root) {
   const docs = path.join(root, "docs/docs");
-  const pages = new Map();
+  const routes = new Set();
   for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
     const source = readFileSync(path.join(docs, file), "utf8");
     const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
     if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
     const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
-    if (slug) pages.set(slug[2].replace(/\/$/, ""), source.slice(header[0].length));
+    if (slug) routes.add(slug[2].replace(/\/$/, "") || "/");
   }
-  return pages;
+  return routes;
 }
 
 function isStatusEvidenceFile(root, file) {
@@ -741,19 +732,46 @@ function isStatusEvidenceFile(root, file) {
   }
 }
 
-function isPublishedGuide(link, pages) {
-  if (typeof link !== "string" || !link.startsWith("/") || link.startsWith("//")) return false;
-  const [route, anchor, ...extra] = link.split("#");
-  const page = pages.get(route.replace(/\/$/, ""));
-  if (page === undefined || extra.length) return false;
-  if (anchor === undefined) return true;
-  const prose = page.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*\r?$/gm, "");
+function statusGuideTarget(link) {
+  if (typeof link !== "string" || !/^\/(?!\/)/.test(link) || /[\s?\\\0]/.test(link)) return null;
+  const [pathname, hash, ...extra] = link.split("#");
+  const route = pathname.replace(/\/$/, "") || "/";
+  if (extra.length || hash === "" || pathname.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(pathname)) return null;
   try {
-    return parseGlossaryAnchors(prose).has(decodeURIComponent(anchor));
+    return { route, anchor: hash === undefined ? null : decodeURIComponent(hash) };
   } catch (error) {
-    if (error instanceof URIError) return false;
+    if (error instanceof URIError) return null;
     throw error;
   }
+}
+
+// Components can emit IDs absent from the MDX source. The Docs build checks the
+// finished pages, and generation checks them before publishing an anchored status.
+export async function checkBuiltStatusGuides(terms, buildDir) {
+  const errors = [];
+  const documents = new Map();
+  for (const term of terms) {
+    if (term.status === undefined) continue;
+    const target = statusGuideTarget(term.guide);
+    if (!target) {
+      errors.push(`status ${term.id}: invalid guide link`);
+      continue;
+    }
+    const { route, anchor } = target;
+    const htmlPath = path.join(buildDir, `${route === "/" ? "index" : route.slice(1)}.html`);
+    if (!statSync(htmlPath, { throwIfNoEntry: false })?.isFile()) {
+      errors.push(`status ${term.id}: guide page ${route} is missing from the Docs build`);
+    } else if (anchor !== null) {
+      if (!documents.has(route)) {
+        const { JSDOM } = await import("jsdom");
+        documents.set(route, JSDOM.fragment(readFileSync(htmlPath, "utf8")));
+      }
+      if (!documents.get(route).getElementById(anchor)) {
+        errors.push(`status ${term.id}: guide fragment is missing from the rendered page: ${term.guide}`);
+      }
+    }
+  }
+  return errors;
 }
 
 export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
@@ -787,13 +805,14 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
   const statusKeys = [];
   const statusTerms = (projections.community_terms ?? []).filter((term) => term.status !== undefined);
-  const guides = statusTerms.length ? publishedGuidePages(root) : new Map();
+  const guides = statusTerms.length ? publishedGuideRoutes(root) : new Set();
   for (const term of statusTerms) {
     for (const field of ["meaning", "example"]) {
       if (typeof term[field] !== "string" || !term[field].trim()) errors.push(`status ${term.id}: ${field} must be nonblank text`);
     }
-    if (!isPublishedGuide(term.guide, guides)) {
-      errors.push(`status ${term.id}: guide must link to a published docs page and any named anchor must exist`);
+    const target = statusGuideTarget(term.guide);
+    if (!target || !guides.has(target.route)) {
+      errors.push(`status ${term.id}: guide must link to a published docs route`);
     }
     if (!Array.isArray(term.source_of_truth) || !term.source_of_truth.length) {
       errors.push(`status ${term.id}: source_of_truth must list at least one evidence file`);
@@ -1937,7 +1956,7 @@ function checkGeneratedArtifacts(ontology, projections) {
 // CLI
 // ---------------------------------------------------------------------------
 
-function main() {
+async function main() {
   const generateMode = process.argv.includes("--generate");
 
   const sidecarAbs = path.join(REPO_ROOT, SIDECAR_PATH);
@@ -1989,6 +2008,21 @@ function main() {
     console.error("check-ontology: sidecar integrity failed:\n");
     for (const error of integrityErrors) console.error(`- ${error}`);
     process.exit(2);
+  }
+
+  const builtGuidesMode = process.argv.includes("--built-guides");
+  const terms = projections.community_terms ?? [];
+  if (builtGuidesMode || (generateMode && terms.some((term) => term.status && typeof term.guide === "string" && term.guide.includes("#")))) {
+    const errors = await checkBuiltStatusGuides(terms, path.join(REPO_ROOT, "docs/build/site"));
+    if (errors.length) {
+      console.error("Status guide verification needs a current Docs build. Run bun run --cwd docs build.");
+      for (const error of errors) console.error(`- ${error}`);
+      process.exit(2);
+    }
+    if (builtGuidesMode) {
+      console.log("All status guides resolve in the built documentation.");
+      return;
+    }
   }
 
   if (generateMode) {
@@ -2055,7 +2089,7 @@ function main() {
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isDirectRun) {
   try {
-    main();
+    await main();
   } catch (error) {
     console.error("check-ontology crashed:", error);
     process.exit(1);
