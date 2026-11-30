@@ -110,7 +110,10 @@ test("PUB-043 Schedule a Call opens the booking page in a new tab", async ({ qa 
   await page
     .context()
     .route(/^https:\/\/[^/]*\.(?:google|gstatic)\.com\//, (route) =>
-      route.request().method() === "GET" && route.request().resourceType() === "script"
+      route.request().method() === "GET" &&
+      route.request().resourceType() === "script" &&
+      !route.request().serviceWorker() &&
+      new URL(route.request().frame().url()).hostname === "calendar.google.com"
         ? route.abort("blockedbyclient")
         : route.fallback()
     );

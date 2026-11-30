@@ -133,14 +133,9 @@ test("PUB-047 Ledger filters, counts, pagination and reset agree with the public
   const garden = filters.getByRole("combobox", { name: "Garden" });
   await garden.click();
   const option = page.getByRole("option", { name: selected.garden, exact: true });
-  await expect(option).toBeAttached();
-  await page.keyboard.press("Home");
-  for (const label of await page.getByRole("option").allTextContents()) {
-    if (label.trim() === selected.garden) break;
-    await page.keyboard.press("ArrowDown");
-  }
-  await expect(option).toBeFocused();
-  await page.keyboard.press("Enter");
+  await expect(option).toBeVisible();
+  await option.press("Enter");
+  await expect(garden).toContainText(selected.garden);
   const gardenRecords = domainRecords.filter((row) => row.garden === selected.garden);
   await checkScope(gardenRecords, selected.kind);
   const absentKind = kinds.find((kind) => !gardenRecords.some((row) => row.kind === kind));
