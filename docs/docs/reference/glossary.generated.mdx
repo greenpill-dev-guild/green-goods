@@ -12,11 +12,14 @@ generated_from:
   - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
   - packages/client/src/routes/presentationMode.ts
+  - packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
+  - packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
   - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
   - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
   - packages/client/src/views/Login/index.tsx
   - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/CreditLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ProofLib.sol
   - packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol
@@ -41,18 +44,21 @@ generated_from:
   - packages/shared/src/workflows/auth-passkey-adapters.ts
   - scripts/data/banned-vocabulary.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:505ef5c650bb83cbeeb529eab34cb9f45d852dc55306eeafce8c0c4ef344557c"
+source_digest: "sha256:1d97e15c18c1bfbe75b491a6df467e28e966e49403f59e4c70db211d75d10319"
 source_of_truth:
   - docs/docs/community/gardener-guide/keep-a-promise.mdx
   - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
   - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
   - packages/client/src/routes/presentationMode.ts
+  - packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
+  - packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
   - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
   - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
   - packages/client/src/views/Login/index.tsx
   - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/CreditLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ProofLib.sol
   - packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol
@@ -326,9 +332,9 @@ The recipient checks the evidence after the team finishes. [Guide](/community/ga
 
 ### Confirmation {#confirmation}
 
-A recorded decision that a promise was kept. The required confirmation count is the number of valid decisions needed. A confirmation cannot be taken back.
+A recorded decision that a promise was kept. The required count applies to ordinary confirmations. A confirmation cannot be taken back.
 
-One of three required confirmations has arrived; two are still needed. [Guide](/community/gardener-guide/confirm-a-promise).
+On the ordinary path, one of three required confirmations leaves two more to collect. [Guide](/community/gardener-guide/confirm-a-promise).
 
 ### Proof {#proof}
 
@@ -374,9 +380,9 @@ Kept does not mean paid. A Settled list groups finished records; it is not a lis
 
 ### Kept {#kept}
 
-A promise reads Kept when it reaches its required number of valid confirmations from outside the contributing team or an authorized steward resolves a dispute as kept. The confirmation history names who confirmed and gives the reason for any fallback. A dispute resolution records the reason and names no confirmer for that decision.
+Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.
 
-On the confirmation path, one of three required confirmations leaves the promise waiting for two more. To check payment after a promise reads Kept, look at its reward terms and the recipient's receipt. [Guide](/community/gardener-guide/confirm-a-promise).
+A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment. [Guide](/community/gardener-guide/confirm-a-promise).
 
 ### Arrived in Recent support {#arrived-wallet-receipt}
 

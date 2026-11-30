@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:31b4a5abff1053e0abb6479ae6ed8d9d2b9b3ae8970d03d1cc46b9e0623621dc"
+source_digest: "sha256:556b358812469bb716bee21f17451ea2a619faa0465327ddcc9b4a0ff683649f"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -958,7 +958,7 @@ Direction-aware fulfillment: the party receiving the team's work confirms by def
 | Active | EvidenceSubmitted | derived | any EvidenceAttached or WorkLinked event |
 | EvidenceSubmitted | PartiallyApproved | derived | ApprovedWorkCounted with some requirement counters below their required counts |
 | Accepted · Active · EvidenceSubmitted · PartiallyApproved | ReadyForConfirmation | on-chain | automatic once every repeatable action requirement is met and any declared assessment attached; submitForConfirmation for evidence-only types requires evidenceCount ≥ 1; steward markReadyForConfirmation with reason; every path requires an Open cycle when scoped or the immutable cycle-less 20/80 policy, pre-freeze totalVerifiedCredits &gt; 0, and either a reachable ordinary named/default confirmer threshold or an explicitly selected registered protocol-garden fallback; local-garden authority is confirmation-time PoolFallback provenance only and does not independently satisfy Ready reachability; contributor roster and credit ledger freeze atomically before the ready event |
-| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment by named confirmer or direction-aware default, or confirmFulfillmentAsFallback with reason by current local-garden authority (PoolFallback) or explicitly selected registered protocol-garden authority (ProtocolFallback); local authority wins for dual-role callers; threshold N → CommitmentFulfilled with actor/path/reason; register converts units; every lead/contributor on the already-frozen roster is excluded from every confirmation path |
+| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment counts a named or direction-aware default confirmer and fulfills at the ordinary threshold. When that threshold is unreachable, one confirmFulfillmentAsFallback call with a reason fulfills immediately and leaves the ordinary count unchanged. The fallback caller must have current local-garden authority (PoolFallback) or explicitly enabled registered protocol-garden authority (ProtocolFallback). Local authority takes precedence for dual-role callers. Every lead or contributor on the frozen roster is excluded from both paths. Fulfillment converts units in the registry and emits CommitmentFulfilled with the confirmer, path and reason. |
 | Fulfilled | Reconciled | derived | CycleClosed for the commitment's cycle (or PoolClosed when cycle-less) |
 | Offered · Requested · Accepted | Cancelled | on-chain | cancelCommitment(reasonCID) — creator or steward pre-acceptance, steward-only after; Accepted releases committed units |
 | Offered · Requested · Accepted · ReadyForConfirmation | Expired | on-chain | expireCommitment — permissionless once past dueDate (or cycle endTime); releases still-committed units |
@@ -1040,7 +1040,7 @@ For a label on screen, pass the label and the kind of record that displays it. A
 
 - **Approved** on a participation request. See the [glossary](/glossary#approved-participation) and [guide](/community/steward-guide/review-promises). Supporting files include `packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol`, `packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx`.
 - **Approved** on a work submission. See the [glossary](/glossary#linked-work) and [guide](/community/gardener-guide/keep-a-promise). Supporting files include `packages/contracts/src/resolvers/WorkApproval.sol`, `packages/contracts/src/lib/CommitmentPooling/ProofLib.sol`, `packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol`.
-- **Kept** on a promise. See the [glossary](/glossary#kept) and [guide](/community/gardener-guide/confirm-a-promise). Supporting files include `packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol`, `packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol`, `packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol`.
+- **Kept** on a promise. See the [glossary](/glossary#kept) and [guide](/community/gardener-guide/confirm-a-promise). Supporting files include `packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol`, `packages/contracts/src/lib/CommitmentPooling/CreditLib.sol`, `packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol`, `packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol`, `packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx`, `packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx`.
 - **Arrived** on a wallet receipt. See the [glossary](/glossary#arrived-wallet-receipt) and [guide](/community/gardener-guide/keep-a-promise). Supporting files include `packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx`, `docs/docs/community/gardener-guide/keep-a-promise.mdx`.
 
 ## Known Issues

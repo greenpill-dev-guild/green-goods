@@ -99,19 +99,28 @@ describe("ontology query seam", () => {
     );
   });
 
-  it("explains both ways a promise reaches Kept and the evidence each leaves", () => {
+  it("distinguishes ordinary confirmation from a dispute resolved as Kept", () => {
     const result = getOntologyStatus("Kept", "promise");
     expect(result.kind).toBe("matched");
     if (result.kind !== "matched") return;
-    expect(result.status.meaning).toMatch(/required.*valid confirmations/);
     expect(result.status.meaning).toMatch(/steward.*resolves.*dispute/);
     expect(result.status.meaning).toMatch(/reason.*no confirmer/);
-    expect(result.status.meaning).toMatch(/who confirmed.*reason.*fallback/);
-    expect(result.status.example).toMatch(/one of three.*waiting/i);
+    expect(result.status.meaning).toMatch(/ordinary.*required.*valid confirmations/i);
+    expect(result.status.example).toMatch(/one ordinary confirmation.*waiting for the second/i);
     expect(result.status.guide).toBe("/community/gardener-guide/confirm-a-promise");
     expect(result.status.source_of_truth).toContain(
       "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol"
     );
+  });
+
+  it("explains how a promise can already be Kept below its ordinary threshold", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.example).toMatch(/two confirmations.*only one.*eligible/i);
+    expect(result.status.example).toMatch(/fallback.*Kept.*below two/i);
+    expect(result.status.meaning).toMatch(/authorized steward outside the contributing team/i);
+    expect(result.status.meaning).toMatch(/Kept status band.*who confirmed.*reason/i);
   });
 
   it("identifies receipt of G$ only in the recipient's wallet history", () => {

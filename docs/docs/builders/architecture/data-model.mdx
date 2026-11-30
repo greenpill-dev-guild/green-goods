@@ -11,7 +11,7 @@ generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:c5507badaf9152601058aedccccab58019579e31d5e176346a038997dd5b30a5"
+source_digest: "sha256:1fae781b18304eaee72c65ff9d5dbad60c354cc062164610606eb58e4717b86d"
 source_of_truth:
   - packages/indexer/schema.graphql
   - packages/shared/src/ontology/green-goods-ontology.json
@@ -314,7 +314,7 @@ stateDiagram-v2
   Active --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
   EvidenceSubmitted --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
   PartiallyApproved --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
-  ReadyForConfirmation --> Fulfilled: confirmFulfillment by named confirmer or direction-aware de…
+  ReadyForConfirmation --> Fulfilled: confirmFulfillment counts a named or direction-aware defaul…
   Fulfilled --> Reconciled: CycleClosed for the commitment's cycle
   Offered --> Cancelled: cancelCommitment(reasonCID)
   Requested --> Cancelled: cancelCommitment(reasonCID)
@@ -341,7 +341,7 @@ stateDiagram-v2
 | Active | EvidenceSubmitted | derived | any EvidenceAttached or WorkLinked event |
 | EvidenceSubmitted | PartiallyApproved | derived | ApprovedWorkCounted with some requirement counters below their required counts |
 | Accepted, Active, EvidenceSubmitted, PartiallyApproved | ReadyForConfirmation | on-chain | automatic once every repeatable action requirement is met and any declared assessment attached; submitForConfirmation for evidence-only types requires evidenceCount ≥ 1; steward markReadyForConfirmation with reason; every path requires an Open cycle when scoped or the immutable cycle-less 20/80 policy, pre-freeze totalVerifiedCredits > 0, and either a reachable ordinary named/default confirmer threshold or an explicitly selected registered protocol-garden fallback; local-garden authority is confirmation-time PoolFallback provenance only and does not independently satisfy Ready reachability; contributor roster and credit ledger freeze atomically before the ready event |
-| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment by named confirmer or direction-aware default, or confirmFulfillmentAsFallback with reason by current local-garden authority (PoolFallback) or explicitly selected registered protocol-garden authority (ProtocolFallback); local authority wins for dual-role callers; threshold N → CommitmentFulfilled with actor/path/reason; register converts units; every lead/contributor on the already-frozen roster is excluded from every confirmation path |
+| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment counts a named or direction-aware default confirmer and fulfills at the ordinary threshold. When that threshold is unreachable, one confirmFulfillmentAsFallback call with a reason fulfills immediately and leaves the ordinary count unchanged. The fallback caller must have current local-garden authority (PoolFallback) or explicitly enabled registered protocol-garden authority (ProtocolFallback). Local authority takes precedence for dual-role callers. Every lead or contributor on the frozen roster is excluded from both paths. Fulfillment converts units in the registry and emits CommitmentFulfilled with the confirmer, path and reason. |
 | Fulfilled | Reconciled | derived | CycleClosed for the commitment's cycle (or PoolClosed when cycle-less) |
 | Offered, Requested, Accepted | Cancelled | on-chain | cancelCommitment(reasonCID) — creator or steward pre-acceptance, steward-only after; Accepted releases committed units |
 | Offered, Requested, Accepted, ReadyForConfirmation | Expired | on-chain | expireCommitment — permissionless once past dueDate (or cycle endTime); releases still-committed units |

@@ -1370,14 +1370,17 @@
     {
       "label": "Kept",
       "record": "promise",
-      "meaning": "A promise reads Kept when it reaches its required number of valid confirmations from outside the contributing team or an authorized steward resolves a dispute as kept. The confirmation history names who confirmed and gives the reason for any fallback. A dispute resolution records the reason and names no confirmer for that decision.",
-      "example": "On the confirmation path, one of three required confirmations leaves the promise waiting for two more. To check payment after a promise reads Kept, look at its reward terms and the recipient's receipt.",
+      "meaning": "Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.",
+      "example": "A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment.",
       "glossary": "/glossary#kept",
       "guide": "/community/gardener-guide/confirm-a-promise",
       "source_of_truth": [
         "packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
         "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
-        "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol"
+        "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol",
+        "packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx",
+        "packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx"
       ]
     },
     {

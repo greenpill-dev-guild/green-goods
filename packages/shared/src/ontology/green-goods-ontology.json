@@ -4229,7 +4229,7 @@
           "from": ["ReadyForConfirmation"],
           "to": ["Fulfilled"],
           "layer": "on-chain",
-          "mechanism": "confirmFulfillment by named confirmer or direction-aware default, or confirmFulfillmentAsFallback with reason by current local-garden authority (PoolFallback) or explicitly selected registered protocol-garden authority (ProtocolFallback); local authority wins for dual-role callers; threshold N → CommitmentFulfilled with actor/path/reason; register converts units; every lead/contributor on the already-frozen roster is excluded from every confirmation path"
+          "mechanism": "confirmFulfillment counts a named or direction-aware default confirmer and fulfills at the ordinary threshold. When that threshold is unreachable, one confirmFulfillmentAsFallback call with a reason fulfills immediately and leaves the ordinary count unchanged. The fallback caller must have current local-garden authority (PoolFallback) or explicitly enabled registered protocol-garden authority (ProtocolFallback). Local authority takes precedence for dual-role callers. Every lead or contributor on the frozen roster is excluded from both paths. Fulfillment converts units in the registry and emits CommitmentFulfilled with the confirmer, path and reason."
         },
         {
           "from": ["Fulfilled"],
