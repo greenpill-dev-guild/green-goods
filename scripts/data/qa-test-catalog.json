@@ -826,9 +826,9 @@
         "Open a field-note tile on a garden page",
         "Open the lightbox from the mosaic; check index and Escape order",
         "Find a note without feedback; check the placeholder",
-        "Follow View attestation; close and confirm focus returns"
+        "Follow View Source Record, then close and confirm focus returns"
       ],
-      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View attestation' opens the EAS explorer; closing returns focus to the opening tile",
+      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View Source Record' opens the EAS explorer; closing returns focus to the opening tile",
       "evidence": "Screenshot of record + explorer tab",
       "role": "none",
       "tags": ["garden-records"],
@@ -847,7 +847,7 @@
       "preconditions": [
         "A garden with more than twelve field notes and more than one finished season"
       ],
-      "steps": ["Press Show more entries until the list ends", "Press Show More Seasons"],
+      "steps": ["Press Show more submissions until the list ends", "Press Show More Seasons"],
       "expected": "Entries page by twelve with no duplicates and the control disappears at the end; finished seasons page the same way",
       "evidence": "Screenshots of the paged lists",
       "role": "none",
@@ -895,9 +895,9 @@
       ],
       "steps": [
         "Open the public page of a garden in each state you can reach",
-        "Read the Promises section's heading and sentence"
+        "Check whether the Promises section appears. When it does, read its heading and sentence"
       ],
-      "expected": "The sentence matches the state: not ready says offers and requests open once the pool is ready, under the heading This garden is preparing its pool; ready says the charter and baseline are in place; open says neighbors can offer and take up commitments right now; between seasons says the next season has not opened yet; paused, closed, and composted each say so and keep the record readable",
+      "expected": "Before the pool launches, the garden page omits the Promises section, including when the pool is ready for its first season. An open pool says neighbors can offer and take up commitments now. Between seasons, it says the next season has not opened yet. Paused, closed, and composted pools each name their state and keep the record readable.",
       "evidence": "Screenshot of the section in each state reached",
       "role": "none",
       "tags": ["garden-records"],
