@@ -10,7 +10,7 @@
 // arrival, stale generated artifact); 2 = infrastructure (missing/unparseable
 // sidecar, baseline, or anchor).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -705,7 +705,44 @@ export function collectProjectionFiles(projections) {
   return files;
 }
 
-export function checkProjectionIntegrity(ontology, projections, fileExists) {
+// Docs publish by their frontmatter slug, which can differ from the source filename.
+// This gate also runs on a clean Node checkout before any docs packages are installed.
+function publishedGuidePages(root) {
+  const docs = path.join(root, "docs/docs");
+  const pages = new Map();
+  for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
+    const source = readFileSync(path.join(docs, file), "utf8");
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
+    if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
+    const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
+    if (slug) pages.set(slug[2].replace(/\/$/, ""), source.slice(header[0].length));
+  }
+  return pages;
+}
+
+function isStatusEvidenceFile(root, file) {
+  if (typeof file !== "string" || !file.trim() || file !== file.trim() || /[\\\0]/.test(file)) return false;
+  if (path.isAbsolute(file) || file.split("/").some((part) => !part || part === "." || part === "..")) return false;
+  try {
+    const target = realpathSync(path.join(root, file));
+    return target.startsWith(realpathSync(root) + path.sep) && statSync(target).isFile();
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG"].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+function isPublishedGuide(link, pages) {
+  if (typeof link !== "string" || !link.startsWith("/") || link.startsWith("//")) return false;
+  const [route, anchor, ...extra] = link.split("#");
+  const page = pages.get(route.replace(/\/$/, ""));
+  if (page === undefined || extra.length) return false;
+  if (anchor === undefined) return true;
+  const prose = page.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*\r?$/gm, "");
+  return parseGlossaryAnchors(prose).has(anchor);
+}
+
+export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
   const errors = [];
   const entityRefs = new Set(ontology.entities.map((entity) => `entity:${entity.id}`));
   const personaRefs = new Set(ontology.personas.map((persona) => `persona:${persona.id}`));
@@ -735,8 +772,22 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
   unique("human concepts", projections.human_concepts.map((item) => item.ref));
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
   const statusKeys = [];
-  for (const term of projections.community_terms ?? []) {
-    if (term.status === undefined) continue;
+  const statusTerms = (projections.community_terms ?? []).filter((term) => term.status !== undefined);
+  const guides = statusTerms.length ? publishedGuidePages(root) : new Map();
+  for (const term of statusTerms) {
+    for (const field of ["meaning", "example"]) {
+      if (typeof term[field] !== "string" || !term[field].trim()) errors.push(`status ${term.id}: ${field} must be nonblank text`);
+    }
+    if (!isPublishedGuide(term.guide, guides)) {
+      errors.push(`status ${term.id}: guide must link to a published docs page and any named anchor must exist`);
+    }
+    if (!Array.isArray(term.source_of_truth) || !term.source_of_truth.length) {
+      errors.push(`status ${term.id}: source_of_truth must list at least one evidence file`);
+    } else {
+      for (const file of term.source_of_truth) {
+        if (!isStatusEvidenceFile(root, file)) errors.push(`status ${term.id}: source_of_truth must name an existing repository file: ${JSON.stringify(file)}`);
+      }
+    }
     const { label, record } = term.status ?? {};
     if (![label, record].every((value) => typeof value === "string" && value.trim() && value === value.trim())) {
       errors.push(`status ${term.id}: supply a label and record without surrounding whitespace`);
