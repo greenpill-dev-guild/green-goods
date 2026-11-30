@@ -32,7 +32,7 @@
     "initiative": "public-experience",
     "tracks": ["client", "shared", "agent"],
     "work_types": ["implementation"],
-    "surfaces": ["packages/shared", "packages/client", "packages/admin", "docs"],
+    "surfaces": ["packages/shared", "packages/client", "packages/admin", "packages/agent", "docs"],
     "depends_on_features": []
   },
   "notes": [

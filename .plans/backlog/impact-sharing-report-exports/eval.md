@@ -6,6 +6,7 @@
 | Work eligibility | An approved rehearsal and work pending review are absent from previews, crawler metadata and report totals. An unavailable classification blocks the affected output. |
 | Evidence meaning | Missing, target, observed and interpreted values remain distinct; Work is counted once |
 | Preview parity | Public HTML and crawler metadata use the same approved version and permitted assets |
+| Source chain | Two sources with the same record ID on different chains retain their own data and visibility decisions. A missing or unsupported chain prevents publication. |
 | Corrections | Later source corrections label stale snapshots and invalidate/update caches under the accepted policy |
 | Share outcomes | Native/composer/copy/download/cancel paths report their real outcome, never an inferred post |
 | Platform limits | Unsupported file/target combinations have a usable fallback; no invented Facebook endpoint |

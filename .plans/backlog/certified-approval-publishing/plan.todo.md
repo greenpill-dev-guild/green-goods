@@ -235,8 +235,8 @@ no runtime extension is authorized by completing this planning checkpoint.
   teams. Preserve source lifecycle and actual product readiness; do not treat all actions as activities.
 - [ ] Select independent Silvi (SI), Bloom (B) and Regen (R) tracks when partner contracts are known.
   Silvi AT reuse is conditional; native API/export alternatives remain explicit.
-- [ ] Scope social track H separately: public pages, user-driven sharing and versioned report exports
-  can proceed after H1/H2. Preserve semantic labels, coverage, unique counts and correction policy.
+- [ ] Scope social track H independently. H1 governs public pages and versioned report exports.
+  Each dedicated share control also needs H2. Preserve semantic labels, coverage, unique counts and correction policy.
 
 **Verify:** each proposal has confirmed account authority, native object mapping, trigger, evidence,
 delivery semantics and acceptance criteria. GainForest can progress independently of the other
@@ -260,7 +260,7 @@ blockers. This is a thin checkpoint mirror: `.plans` owns scope, execution state
 owns scheduling, assignees and cross-team visibility. `preserve_existing` prevents a later manifest
 from resetting independently owned live records. No canonical lane issue is duplicated.
 
-Social checkpoints H1–H4 now have their own [plan hub](../impact-sharing-report-exports/plan.todo.md)
+The four social checkpoints now have their own [plan hub](../impact-sharing-report-exports/plan.todo.md)
 and project, with no dependency on Certified linking. Provider conformance remains research;
 GainForest, Silvi, Bloom and Regen do not block the first Certified slice. Runtime implementation,
 partner writes and deployment are not authorized by tracker synchronization.

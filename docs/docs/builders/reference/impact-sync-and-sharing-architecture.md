@@ -460,13 +460,18 @@ flowchart TD
 Public pages require crawlable server/static HTML, canonical HTTPS URLs, per-snapshot Open Graph
 and X metadata, accessible text and stable public images. The existing public work detail page
 (`packages/client/src/views/Public/WorkDetail.tsx`) already serves a curated reader view.
-Reuse its visibility rules for the approved snapshot, metadata and exports. Per-record crawler
-previews also need metadata in the initial HTML response. Add a bounded rendering route at an existing
-server/build owner after deployment review; do not assume a Vite SPA renders metadata for bots.
+Apply Shared’s visibility policy on each source's recorded chain before approval. If the chain
+is missing or unsupported, block publication. The existing work detail route reads live data on
+the default chain. Give each approved snapshot version its own canonical URL. The rendering route
+looks up that saved version by snapshot ID and version, including for crawler metadata in the
+initial HTML response. Select the existing server/build owner after deployment review.
 Render from the same public snapshot as the preview, with escaping, safe remote asset retrieval,
 size/time limits and no arbitrary HTML from evidence. Credentials/private routes never enter URLs.
 
-`SHARE_SNAPSHOT` records selected source revisions, public-field policy, content hash and consent;
+On approval, Agent stores the exact public payload and permitted asset versions in
+`SHARE_SNAPSHOT` with each source's chain, identity and revision, the public-field policy
+version, content hash and consent digest. Its read API checks correction and revocation state
+before serving a version. Pages, crawler metadata and exports all read that version.
 `EXPORT_ASSET` records format/template/version/checksum; `SHARE_ATTEMPT` records target plus
 copied/downloaded/canceled/handed-off/failed. The current `shareLink` returns `void`, including
 on cancellation, so implementation must expose honest outcomes before displaying success text.
@@ -490,9 +495,10 @@ must not become a loophole around the same consent and evidence rules used by pa
 | H2 | Actual X/LinkedIn/Facebook/native composer behavior, file fallback and honest status | Each dedicated social affordance |
 
 Keep Certified linking first. Deliver history preview and safe recovery as part of its first
-publishing slice, before standing automation. A small social-sharing release may proceed once
-H1/H2 and its selected source types pass, independently of provider grant negotiations. Provider
+publishing slice, before standing automation. Public pages and exports need H1 evidence for the
+source types and outputs being released. Each dedicated share control also needs H2 evidence for
+its target. These releases can proceed independently of provider grant negotiations. Provider
 pilots then exercise the common seams with their own contracts; this is designed extensibility,
 not a promise that every provider is already interoperable. The owning plan's
-[extension checkpoints](https://github.com/greenpill-dev-guild/green-goods/blob/research/certified-atproto-exploration/.plans/backlog/certified-approval-publishing/extensions.todo.md)
+[extension checkpoints](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.plans/backlog/certified-approval-publishing/extensions.todo.md)
 are a repository execution artifact, not runtime configuration.

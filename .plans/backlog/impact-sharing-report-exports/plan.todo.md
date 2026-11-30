@@ -12,35 +12,42 @@ account linking, provider grants or provider pilots. The [architecture](./spec.m
 [Linear map](./linear-map.md) define its authorities and issue mirrors. This is a thin checkpoint
 mirror; local scope/proof and native scheduling/dependencies are reconciled explicitly.
 
-## H1 — public snapshot and consent
+## `snapshot` (public snapshot and consent)
 
 - [ ] Accept the public field/media, source revision, disclosure and correction rules.
 - [ ] Implement the Shared projection with source-focused tests for missing/target/observed values,
   unique Work counts, consent and private-field exclusion.
+- [ ] Have Agent validate approval and atomically save the exact public payload, permitted asset
+  versions, chain-qualified source revisions, policy version, consent digest and content hash.
+  Return a versioned snapshot ID only after the write commits. The Agent read API checks
+  correction and revocation state before returning that version.
 
-Verify: only accepted public data appears in a versioned snapshot; invalid or stale consent blocks it.
+Verify that stale consent prevents publication and that retrying the same approval returns the
+same version. After a source changes, the saved bytes retain their hash and the read API reports
+the correction. Revocation withdraws access under the accepted retention policy.
 
-## H2 — public page and preview
+## `pages` (public page and preview)
 
-Depends on H1. Select hosting before implementation.
+Depends on `snapshot`. Select hosting before implementation.
 
-- [ ] Implement a bounded public HTML/metadata and permitted-asset path using the existing owner.
+- [ ] Render the public page, metadata and permitted assets from the Agent read API by snapshot
+  ID and version. Apply each source chain's visibility policy.
 - [ ] Prove crawler-visible per-record metadata, sanitization, access and correction behavior.
 
 Verify: the person and crawler receive the same approved snapshot and stale versions remain legible.
 
-## H3 — share controls
+## `share` (share controls)
 
-Depends on H2. Split Shared contracts/hooks and Client/Admin wiring into separate bounded sessions.
+Depends on `pages`. Split Shared contracts/hooks and Client/Admin wiring into separate bounded sessions.
 
 - [ ] Add the Share entry point for eligible Work, commitments, assessments and certificates.
 - [ ] Verify supported X/LinkedIn/Facebook/native, copy and download behavior with honest outcomes.
 
 Verify: cancel/copy/handoff never reports a confirmed social post; unsupported targets have a usable fallback.
 
-## H4 — impact report exports
+## `exports` (impact report exports)
 
-Depends on H2 and accepted report claims from RESR-77. It can proceed independently of H3.
+Depends on `pages` and accepted report claims from RESR-77. It can proceed independently of `share`.
 
 - [ ] Implement deterministic HTML, PNG, accessible PDF and caption/alt-text outputs.
 - [ ] Add period preview, unique counts, units/methods, source manifest and correction labels.

@@ -16,10 +16,13 @@ source eligibility and the accepted observation/interpretation/recommended-work 
 
 ## Open decisions
 
-H1 covers public field/media rights, report claims, retention and correction policy. H2 covers
-hosting, actual platform/file support, deterministic rendering and accessible output. RESR-77
+H1 covers public field/media rights, public routes and metadata, report counts and rendering,
+retention and correction policy. H2 covers actual composer behavior, file fallbacks and the
+outcome shown to the user for each supported platform. RESR-77
 blocks report exports; basic public-link sharing proceeds under its own accepted field/consent
 rules. No blocker on Certified, GainForest, Silvi, Bloom or Regen exists.
 
-Shared owns projections/hooks; existing Client/Admin journeys consume them. Select the existing
-server/build owner for public pages and export endpoints. No dependency installation is authorized.
+Shared owns projections and hooks. Agent stores and serves each approved snapshot version,
+including its correction and revocation state. Existing Client/Admin journeys consume these
+contracts. Select the existing server/build owner for public pages and export endpoints.
+No dependency installation is authorized.

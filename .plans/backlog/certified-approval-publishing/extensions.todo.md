@@ -16,8 +16,8 @@ owns G1–G5 and A1–A4. Partner API discovery is evidence work, not authority 
 1. Core phases 0–2: Certified link/configure, history preview, consented publication and repair.
    Historical selection and destination comparison are required functionality in this slice.
 2. Core phase 3: supervised Ma Earth display/correction/recovery proof; phase 4: opt-in automation.
-3. Social track H: public pages, user-driven sharing and report exports once H1/H2 pass. It does
-   not wait for Silvi/Bloom/Regen grants. Start with supported source types, then add other action
+3. Social track H: release pages and exports against H1 and each dedicated share control against
+   H1 and H2, independently of provider grants. Start with supported source types, then add other action
    projections behind their domain/readiness gates.
 4. GainForest track G: native monitoring evidence and shared AT transport proof. A second proven
    adapter is the checkpoint for extracting shared transport, not a reason to rewrite all domains.
@@ -32,10 +32,10 @@ that boundary. File names below describe ownership, not approved APIs or permiss
 
 | Track / checkpoint | Scope and owner | Exit evidence / gate |
 |---|---|---|
-| H1 — public snapshot | Shared share/report projection plus direct tests | Missing vs target vs observed, unique Work counts, source revision/consent, sensitive-field exclusion; H1 policy accepted |
-| H2 — public page | Existing server/build owner: bounded HTML/metadata and asset endpoint plus tests | Crawler-visible per-record metadata, sanitization, source correction/staleness and public asset access; hosting choice accepted |
-| H3 — share controls | Shared hook/result contract, existing Client/Admin entry and UI tests in separate package checkpoints | X/LinkedIn/Facebook/native or fallback behavior; cancellation/copy never claims Published; H2 conformance |
-| H4 — report export | Deterministic renderer and owning tests, then report preview wiring | HTML, PNG sizes, accessible PDF/text; deduplicated counts, units/baselines and stable version manifest; render-failure recovery |
+| `snapshot` | Shared projects permitted data. Agent saves the approved version and owns its read and correction API. | Distinct targets and observations, unique work counts, chain-qualified revisions, consent and private-field exclusion contribute to H1 |
+| `pages` | Existing server/build owner renders HTML, metadata and assets from the saved snapshot | Crawler and reader receive the same permitted version, including correction or withdrawal status. Supplies public-route evidence for H1. |
+| `share` | Shared owns the share result. Client and Admin expose the controls. | Actual X, LinkedIn, Facebook and native composer or fallback behavior supplies the H2 evidence for each control |
+| `exports` | Deterministic renderer, tests and report preview | HTML, PNG, accessible PDF/text, unique counts and recovery from render failures supply report evidence for H1 |
 | G1 — native mapping | Agent GainForest binding/projection and schema fixtures | Organization/site bridge, URI vs strong refs, stable subjects and method policy; G1–G4 |
 | G2 — transport and recovery | Extract proven AT mechanics from Certified; GainForest adapter and fault tests | Both adapters retain key/readback/CAS/auth semantics; partial observations resume; M1 and S2 |
 | G3 — pilot and visibility | AppView observer, existing status UI and conformance evidence | Same record seen independently in Bumicerts/Ma Earth, correction and loop-prevention proof; G5 |
@@ -57,8 +57,8 @@ public disclosure, grant custody or transaction signing must be accepted before 
 
 ## Tracking and promotion
 
-Social H1–H4 are now owned by the independent [sharing plan](../impact-sharing-report-exports/plan.todo.md);
-the rows above are architecture references rather than a second execution checklist. The
+The independent [sharing plan](../impact-sharing-report-exports/plan.todo.md) owns the four
+social checkpoints. H1 and H2 are release gates spanning the applicable checkpoints. The
 [Linear map](./linear-map.md) records each provider's research frontier and the accepted assessment
 follow-on. The accepted tracking direction keeps Bloom, Silvi, GainForest and Regen in Research
 under [RESR-102](https://linear.app/greenpill-dev-guild/issue/RESR-102). Their common research exit
