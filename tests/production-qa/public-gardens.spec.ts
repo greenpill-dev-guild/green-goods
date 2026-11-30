@@ -101,10 +101,19 @@ test("PUB-046 Support This Garden scrolls to and highlights that garden on Fund"
   qa,
 }) => {
   const page = await qa.openSite("/gardens");
-  const card = page.locator('main a[href^="/gardens/"]').first();
-  await expect(card).toBeVisible(waitForData);
+  const archive = page.locator("#archive");
+  const cards = archive.locator('a[href^="/gardens/"]').filter({ has: page.getByRole("heading") });
+  const empty = archive.getByText("Gardens will appear here as they come online.", { exact: true });
+  await expect(cards.first().or(empty)).toBeVisible(waitForData);
+  const routes = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("href")!)
+  );
+  const route = routes.find((href) => routes.indexOf(href) === routes.lastIndexOf(href));
+  if (!route) blocked("Needs a listed garden with a unique public slug for the Fund handoff.");
+  const gardenLink = page.locator(`a[href=${JSON.stringify(route)}]`);
+  const card = cards.and(gardenLink);
   const name = (await card.getByRole("heading").innerText()).trim();
-  const slug = (await card.getAttribute("href"))?.split("/").pop();
+  const slug = decodeURIComponent(route.slice("/gardens/".length));
   expect(slug).toBeTruthy();
   await card.click();
   await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible(waitForData);
@@ -115,7 +124,7 @@ test("PUB-046 Support This Garden scrolls to and highlights that garden on Fund"
   const grid = page.getByTestId("public-fund-garden-grid");
   const row = grid
     .locator(":scope > div")
-    .filter({ has: page.getByRole("heading", { name, exact: true }) });
+    .filter({ has: gardenLink.filter({ has: page.getByRole("heading", { name, exact: true }) }) });
   await expect(row).toHaveCount(1);
   await expect(row).toBeInViewport(waitForData);
   await expect(row).not.toHaveCSS("box-shadow", "none");
