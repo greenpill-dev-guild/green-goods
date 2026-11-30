@@ -1,4 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
+import { isAddress } from "viem";
+import type { Address } from "../../packages/shared/src/types/domain";
 import {
   blocked,
   expect,
@@ -34,12 +36,15 @@ async function visit(hub: Page, path: string) {
 async function selection(hub: Page) {
   await expect(chip(hub)).toBeVisible();
   await expect(hub).toHaveURL((url) => Boolean(url.searchParams.get("gardenId")));
+  const id = new URL(hub.url()).searchParams.get("gardenId");
+  if (!id || !isAddress(id, { strict: false }))
+    throw new Error("The selected garden has no address in the URL.");
   const name = (await chip(hub).innerText()).trim();
   expect(name).not.toBe("");
-  return { name, id: new URL(hub.url()).searchParams.get("gardenId")! };
+  return { name, id };
 }
 
-async function sameGarden(hub: Page, garden: { id: string; name: string }) {
+async function sameGarden(hub: Page, garden: { id: Address; name: string }) {
   await expect(chip(hub)).toHaveText(garden.name);
   await expect(hub).toHaveURL(
     (url) => url.searchParams.get("gardenId")?.toLowerCase() === garden.id.toLowerCase()
