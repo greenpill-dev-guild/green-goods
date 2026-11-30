@@ -142,6 +142,7 @@ test("PUB-038 Escape waits for the vault checkout's fifteen-second wallet connec
   qa,
 }) => {
   const page = await qa.openSite("/vaults");
+  await page.setViewportSize({ width: 1280, height: 900 });
   const cards = await openVaults(page);
   const entry = cards.getByRole("button", { name: /^endow to /i }).first();
   const pause = page.getByText("New deposits paused", { exact: true });
@@ -161,14 +162,26 @@ test("PUB-038 Escape waits for the vault checkout's fifteen-second wallet connec
   // This isolated visitor has no wallet. Only the sign-in control is exercised.
   const connect = page.getByRole("button", { name: "Connect Wallet", exact: true });
   await expect(connect).toBeEnabled(waitForData);
+  const close = page
+    .getByRole("dialog")
+    .filter({ has: checkout })
+    .getByRole("button", { name: /^close( dialog)?$/i });
+  // The close control returns when the connection guard expires.
+  await expect(close).toBeVisible();
+  const started = performance.now();
   await connect.click();
+  await expect(close).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(checkout).toBeVisible();
-  const opened = Date.now();
+  // Exercise Escape again near expiry so a guard that releases after only a few seconds fails.
   await expect
-    .poll(() => Date.now() - opened, { timeout: 18_000, intervals: [1000] })
-    .toBeGreaterThanOrEqual(15_000);
+    .poll(() => performance.now() - started, { timeout: 15_000, intervals: [200] })
+    .toBeGreaterThanOrEqual(13_500);
+  await expect(close).toBeHidden();
+  await page.keyboard.press("Escape");
   await expect(checkout).toBeVisible();
+  await expect(close).toBeVisible({ timeout: 4_000 });
+  expect(performance.now() - started).toBeGreaterThanOrEqual(15_000);
   await page.keyboard.press("Escape");
   await expect(checkout).toBeHidden();
 });
