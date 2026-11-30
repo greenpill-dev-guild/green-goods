@@ -1,4 +1,6 @@
 import type { Page, Response } from "@playwright/test";
+import { isAddress } from "viem";
+import type { Address } from "../../packages/shared/src/types/domain";
 import { blocked, expect, profile, signInHub, skipTermsWhenAsked, type QaCase } from "./qa-test";
 
 export async function signedInReview(qa: QaCase) {
@@ -56,8 +58,8 @@ export async function closeRecord(hub: Page) {
 
 export interface Attestation {
   id: string;
-  attester: string;
-  recipient: string;
+  attester: Address;
+  recipient: Address;
   timeCreated: string | number;
   decodedDataJson: string;
 }
@@ -69,7 +71,7 @@ export function field(record: Attestation, name: string) {
 // Observe the Hub's own successful GraphQL reads. The cases compare the UI to its
 // underlying records without calling a second endpoint or exposing a wallet address.
 export function observeReads(hub: Page) {
-  const replies: { operation: string; response: Response; garden?: string }[] = [];
+  const replies: { operation: string; response: Response; garden?: Address }[] = [];
   hub.on("response", (response) => {
     const request = response.request();
     if (request.method() !== "POST" || !request.postData()?.includes("query")) return;
@@ -81,11 +83,15 @@ export function observeReads(hub: Page) {
     }
     const operation =
       typeof payload?.query === "string" && /\bquery\s+(\w+)/.exec(payload.query)?.[1];
+    const recipient = payload?.variables?.where?.recipient?.equals;
     if (operation)
       replies.push({
         operation,
         response,
-        garden: payload.variables?.where?.recipient?.equals?.toLowerCase(),
+        garden:
+          typeof recipient === "string" && isAddress(recipient, { strict: false })
+            ? recipient
+            : undefined,
       });
   });
   return async <T extends { id: string }>(
@@ -99,7 +105,8 @@ export function observeReads(hub: Page) {
           r.operation === operation &&
           (!scoped ||
             (r.garden &&
-              (!profile.gardenAddress || r.garden === profile.gardenAddress.toLowerCase())))
+              (!profile.gardenAddress ||
+                r.garden.toLowerCase() === profile.gardenAddress.toLowerCase())))
       );
     await expect
       .poll(() => matches().length, { message: "the Hub received " + operation, timeout: 25_000 })
