@@ -4,7 +4,7 @@ sidebar_label: Impact actions and assessments (proposed)
 slug: /builders/integrations/impact-action-map
 audience: developer
 owner: docs
-last_verified: "2026-10-16"
+last_verified: "2026-10-18"
 feature_status: Planned
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
