@@ -371,7 +371,7 @@ export function parseTsPropertyUnion(source, container, property) {
 // Docs (glossary) parsers
 // ---------------------------------------------------------------------------
 
-export function normalizeDocText(text) {
+function inlineDocText(text) {
   return text
     .replace(/<TermAnchor id="[^"]+" \/>/g, "")
     .replace(/<a\s+id=["\'][^"\']+["\']><\/a>/g, "")
@@ -380,9 +380,11 @@ export function normalizeDocText(text) {
     .replaceAll("**", "")
     .replaceAll("*", "")
     .replaceAll("`", "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+}
+
+export function normalizeDocText(text) {
+  return inlineDocText(text).replace(/\s+/g, " ").trim();
 }
 
 export function splitTableRow(line) {
@@ -413,15 +415,15 @@ export function parseGlossaryTable(source, sectionHeading) {
 }
 
 /**
- * Docusaurus heading slug: lowercase, punctuation dropped, runs of anything else
- * collapsed to a single dash. Matches the anchors already linked from the docs
+ * Docusaurus removes punctuation within words and replaces each space with a dash.
+ * Matches the anchors already linked from the docs
  * (`#smart-account-account-abstraction`, `#mdr-media-details-review`).
  */
 export function slugifyHeading(text) {
-  return normalizeDocText(text)
+  return inlineDocText(text).trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replaceAll(" ", "-");
 }
 
 /**
@@ -466,18 +468,25 @@ export function parseGlossaryTermHeadings(source) {
 /** Public heading and explicit targets. Docusaurus strips IDs from H1 headings. */
 export function parseGlossaryAnchors(source) {
   const anchors = new Set();
+  const implicitIds = new Set();
   for (const line of source.split("\n")) {
     const match = /^#{2,6} (.+?)\s*$/.exec(line);
     if (!match) continue;
-    const explicit = /\{#([A-Za-z0-9_-]+)\}\s*$/.exec(match[1]);
-    anchors.add(
-      explicit ? explicit[1] : slugifyHeading(match[1].replace(/\s*\{#[A-Za-z0-9_-]+\}\s*$/, ""))
-    );
+    const explicit = /\{#([\w:.-]+)\}\s*$/.exec(match[1]);
+    if (explicit) {
+      anchors.add(explicit[1]);
+      continue;
+    }
+    const slug = slugifyHeading(match[1]);
+    let id = slug;
+    for (let suffix = 1; implicitIds.has(id); suffix++) id = `${slug}-${suffix}`;
+    implicitIds.add(id);
+    anchors.add(id);
   }
   for (const match of source.matchAll(/<a\s+id=["']([A-Za-z0-9_-]+)["']\s*><\/a>/g)) {
     anchors.add(match[1]);
   }
-  for (const match of source.matchAll(/<TermAnchor id="([A-Za-z0-9_-]+)"(?: to="[^"]+")? \/>/g)) anchors.add(match[1]);
+  for (const match of source.matchAll(/<(?:TermAnchor|AnchoredHeading)\b[^>]*?\sid=["']([\w:.-]+)["']/g)) anchors.add(match[1]);
   return anchors;
 }
 
@@ -739,7 +748,12 @@ function isPublishedGuide(link, pages) {
   if (page === undefined || extra.length) return false;
   if (anchor === undefined) return true;
   const prose = page.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*\r?$/gm, "");
-  return parseGlossaryAnchors(prose).has(anchor);
+  try {
+    return parseGlossaryAnchors(prose).has(decodeURIComponent(anchor));
+  } catch (error) {
+    if (error instanceof URIError) return false;
+    throw error;
+  }
 }
 
 export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
