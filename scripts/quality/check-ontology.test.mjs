@@ -19,6 +19,7 @@ import {
   compareMembers,
   evalNumericToken,
   extractQuotedConstant,
+  generateOntologyArtifacts,
   normalizeDocText,
   parseCapitalsNote,
   parseCanonicalEntityCounts,
@@ -1113,6 +1114,44 @@ test("status definitions validate every field exposed to agents", async (t) => {
       assert.ok(validate({ source_of_truth: evidence }).some((error) => error.includes("status approved: source_of_truth")), JSON.stringify(evidence));
     }
   });
+});
+
+test("generating an anchored status rebuilds the current guides before replacing the agent manifest", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "ontology-generate-status-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const reference = path.join(root, "docs/docs/reference/ontology.generated.mdx");
+  const claims = path.join(root, "docs/claims.generated.md");
+  const agent = path.join(root, "packages/shared/src/ontology/agent-manifest.generated.json");
+  const guide = path.join(root, "docs/docs/guide.mdx");
+  const page = path.join(root, "docs/build/site/guide.html");
+  for (const file of [reference, agent, page]) mkdirSync(path.dirname(file), { recursive: true });
+  for (const file of [reference, claims, agent]) writeFileSync(file, "previous contents");
+  writeFileSync(page, '<h2 id="old">Old</h2>');
+  writeFileSync(guide, '<h2 id="new">New</h2>');
+  const status = {
+    id: "approved", status: { label: "Approved", record: "work" }, guide: "/guide#old",
+    meaning: "A steward accepted this work.", example: "This submission reads Approved.", source_of_truth: ["a.sol"],
+  };
+  const projections = { ...miniProjections, community_terms: [status] };
+  let builds = 0;
+  function build() {
+    builds++;
+    assert.equal(readFileSync(reference, "utf8"), renderOntologyMdx(miniOntology, projections));
+    assert.equal(readFileSync(agent, "utf8"), "previous contents");
+    copyFileSync(guide, page);
+    const id = status.guide.split("#")[1];
+    if (!readFileSync(page, "utf8").includes(`id="${id}"`)) throw new Error("Missing guide fragment");
+  }
+  assert.throws(() => generateOntologyArtifacts(root, miniOntology, projections, build), /Missing guide fragment/);
+  for (const file of [reference, claims, agent]) assert.equal(readFileSync(file, "utf8"), "previous contents");
+  status.guide = "/guide#new";
+  generateOntologyArtifacts(root, miniOntology, projections, build);
+  assert.equal(builds, 2);
+  assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
+
+  status.guide = "/guide";
+  generateOntologyArtifacts(root, miniOntology, projections, () => assert.fail("page-only guides do not require a build"));
+  assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
 });
 
 test("projection integrity requires a journey per persona and a built interaction to say where and show its code", () => {

@@ -10,7 +10,8 @@
 // arrival, stale generated artifact); 2 = infrastructure (missing/unparseable
 // sidecar, baseline, or anchor).
 
-import { existsSync, globSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, globSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1956,6 +1957,39 @@ function checkGeneratedArtifacts(ontology, projections) {
 // CLI
 // ---------------------------------------------------------------------------
 
+function buildDocs(root) {
+  execFileSync("bun", ["run", "--cwd", "docs", "build"], { cwd: root, stdio: "inherit" });
+}
+
+export function generateOntologyArtifacts(root, ontology, projections, verifyDocs = buildDocs) {
+  const manifest = renderAgentManifest(ontology, projections);
+  const anchored = projections.community_terms?.some((term) => term.status && term.guide.includes("#"));
+  const changedDocs = [];
+  try {
+    for (const [file, content] of [
+      [GENERATED_REFERENCE_PATH, renderOntologyMdx(ontology, projections)],
+      [GENERATED_CLAIMS_PATH, renderMarketingClaimsMdx(projections)],
+    ]) {
+      const target = path.join(root, file);
+      const previous = existsSync(target) ? readFileSync(target, "utf8") : null;
+      if (previous === content) continue;
+      writeFileSync(target, content);
+      changedDocs.push({ target, previous, content });
+    }
+    // A generated guide can itself be the destination. Build with the proposed
+    // docs in place before exposing any of their fragment links to agents.
+    if (anchored) verifyDocs(root);
+    writeFileSync(path.join(root, AGENT_MANIFEST_PATH), manifest);
+  } catch (error) {
+    for (const { target, previous, content } of changedDocs) {
+      if (!existsSync(target) || readFileSync(target, "utf8") !== content) continue;
+      if (previous === null) unlinkSync(target);
+      else writeFileSync(target, previous);
+    }
+    throw error;
+  }
+}
+
 async function main() {
   const generateMode = process.argv.includes("--generate");
 
@@ -2010,28 +2044,19 @@ async function main() {
     process.exit(2);
   }
 
-  const builtGuidesMode = process.argv.includes("--built-guides");
-  const terms = projections.community_terms ?? [];
-  if (builtGuidesMode || (generateMode && terms.some((term) => term.status && typeof term.guide === "string" && term.guide.includes("#")))) {
-    const errors = await checkBuiltStatusGuides(terms, path.join(REPO_ROOT, "docs/build/site"));
+  if (process.argv.includes("--built-guides")) {
+    const errors = await checkBuiltStatusGuides(projections.community_terms ?? [], path.join(REPO_ROOT, "docs/build/site"));
     if (errors.length) {
       console.error("Status guide verification needs a current Docs build. Run bun run --cwd docs build.");
       for (const error of errors) console.error(`- ${error}`);
       process.exit(2);
     }
-    if (builtGuidesMode) {
-      console.log("All status guides resolve in the built documentation.");
-      return;
-    }
+    console.log("All status guides resolve in the built documentation.");
+    return;
   }
 
   if (generateMode) {
-    const reference = renderOntologyMdx(ontology, projections);
-    const claims = renderMarketingClaimsMdx(projections);
-    const agent = renderAgentManifest(ontology, projections);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_REFERENCE_PATH), reference);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_CLAIMS_PATH), claims);
-    writeFileSync(path.join(REPO_ROOT, AGENT_MANIFEST_PATH), agent);
+    generateOntologyArtifacts(REPO_ROOT, ontology, projections);
     console.log("Generated 3 ontology projections (reference, claims, agent manifest).");
     return;
   }
