@@ -75,7 +75,9 @@ test("PUB-055 Action details show the record and close by Escape and scrim", asy
     blocked("Needs a published action with an external instructions source.");
   const { cards } = actionList(page);
   await expect(cards).toHaveCount(rows.length, loadTime);
-  const position = refs.findIndex((ref) => ref && loaded.has(ref));
+  const available = (ref: string | undefined) => Boolean(ref && loaded.has(ref));
+  const withMedia = refs.findIndex((ref, i) => available(ref) && rows[i].media?.length);
+  const position = withMedia >= 0 ? withMedia : refs.findIndex(available);
   expect(
     position,
     "at least one published instructions document loaded for these action cards"
@@ -91,8 +93,21 @@ test("PUB-055 Action details show the record and close by Escape and scrim", asy
   await expect(dialog.getByText(domain!.trim(), { exact: true })).toBeVisible();
   for (const text of description)
     await expect(dialog.getByText(text, { exact: true })).toBeVisible();
-  if (rows[position].media?.length)
-    await expect(dialog.getByRole("img", { name: title, exact: true })).toBeVisible();
+  const publishedMedia = rows[position].media?.[0];
+  if (publishedMedia) {
+    const image = dialog.getByRole("img", { name: title, exact: true });
+    await expect(image).toBeVisible();
+    await expect
+      .poll(
+        () => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+        loadTime
+      )
+      .toBe(true);
+    const src = await image.evaluate((el: HTMLImageElement) => el.currentSrc);
+    const publishedCid = cid(publishedMedia);
+    if (publishedCid) expect(cid(src)).toBe(publishedCid);
+    else expect(src).toBe(new URL(publishedMedia).href);
+  }
   await expect(
     dialog
       .getByRole("link", { name: /install app|open app/i })
