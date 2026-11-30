@@ -427,3 +427,115 @@ test("ADM-183 Phone navigation labels, garden chip and scrolling tabs fit in thr
   if (!overflow)
     blocked("The Review stage tabs need enough content to overflow at one of the catalog widths.");
 });
+
+test("ADM-210 The bell keeps waiting work and clears changes already shown on this browser", async ({
+  qa,
+}) => {
+  const hub = await openHub(qa);
+  await visit(hub, "/garden/health");
+  const garden = await selection(hub);
+  const start = hub.url();
+  const bell = hub.getByRole("button", { name: "Notifications", exact: true });
+  const panel = hub.getByRole("dialog", { name: "Notifications", exact: true });
+  const scope = panel.getByText("Updates for " + garden.name, { exact: true });
+  const empty = panel.getByText("No notifications", { exact: true });
+  const needs = panel.locator("section").filter({ has: heading(hub, "Needs attention") });
+  const changes = panel.locator("section").filter({ has: heading(hub, "Since your last visit") });
+  async function openBell() {
+    await bell.click();
+    await expect(scope.or(empty)).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByText("Some changes could not be read", { exact: true })).toHaveCount(0);
+    await expect(
+      panel.getByRole("button", { name: /mark .*read|mark as read|clear all/i })
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("heading", { name: /^recent activity$/i }),
+      "the bell tracks unseen changes on this browser"
+    ).toHaveCount(0);
+  }
+  await openBell();
+  const waiting = needs
+    .getByRole("button", { name: /works? (?:has|have) waited (?:1 to 2 weeks|over 2 weeks)/i })
+    .first();
+  if (!(await waiting.count()))
+    blocked("The selected garden needs a pending work submission at least one week old.");
+  if (!(await changes.count()))
+    blocked("The garden needs a recent membership or review change this browser has not seen.");
+  const seen = changes.locator('button[data-unread="true"]');
+  await expect(seen.first()).toBeVisible();
+  const titles = await seen.evaluateAll((items) =>
+    items.map((item) => (item as HTMLElement).innerText.split("\n")[0].trim())
+  );
+  expect(titles.every(Boolean)).toBe(true);
+  const label = await waiting.innerText();
+  const band = label.includes("1 to 2 weeks") ? "weeks1to2" : "over2w";
+  await waiting.click();
+  await expect(panel).toBeHidden();
+  await expect(hub).toHaveURL(
+    (url) => url.pathname === "/review/work" && url.searchParams.get("waiting") === band
+  );
+  await sameGarden(hub, garden);
+  await expect(hub.getByRole("tab", { name: /^Work\b/ })).toHaveAttribute("aria-selected", "true");
+  await hub.goBack();
+  await expect(hub).toHaveURL(start);
+  await openBell();
+  await expect(needs.getByRole("button").filter({ hasText: label })).toBeVisible();
+  for (const title of new Set(titles)) {
+    await expect(
+      changes.getByText(title, { exact: true }),
+      "a change already shown stays cleared on this device"
+    ).toHaveCount(0);
+  }
+});
+
+test("ADM-211 Mobile Review actions match desktop and the Profile page separates identity and settings", async ({
+  qa,
+}) => {
+  const hub = await openHub(qa);
+  const garden = await selection(hub);
+  const actions = ["Submit Work", "Create Assessment", "Create Hypercert"];
+  const header = hub.locator('[data-component="AdminViewActions"]');
+  const enabled = new Map<string, boolean>();
+  for (const name of actions) {
+    const button = header.getByRole("button", { name, exact: true });
+    await expect(button).toBeVisible();
+    enabled.set(name, await button.isEnabled());
+  }
+  await hub.setViewportSize({ width: 375, height: 800 });
+  const fab = hub.locator('[data-slot="fab-button"]:visible');
+  await fab.click();
+  const menu = hub.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveCount(actions.length);
+  for (const name of actions) {
+    const item = menu.getByRole("menuitem", { name, exact: true });
+    await expect(item).toBeVisible();
+    expect(await item.isEnabled(), name + " keeps its desktop availability").toBe(
+      enabled.get(name)
+    );
+  }
+  await hub.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  const phone = hub.locator('nav[data-slot="mobile"]');
+  for (const workspace of ["Garden", "Community", "Profile"]) {
+    const button = phone.getByRole("button", { name: workspace, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current", "page");
+    await expect(
+      hub.getByTestId("main-sheet").getByRole("heading", { level: 1, name: workspace, exact: true })
+    ).toBeVisible();
+  }
+  const identity = hub.getByRole("tab", { name: "Profile", exact: true });
+  const settings = hub.getByRole("tab", { name: "Settings", exact: true });
+  const active = hub.getByRole("tabpanel");
+  await expect(identity).toHaveAttribute("aria-selected", "true");
+  await checkIdentity(active, garden.name);
+  await expect(active.getByRole("radiogroup", { name: /^(Theme|Language)$/ })).toHaveCount(0);
+  await settings.click();
+  await expect(settings).toHaveAttribute("aria-selected", "true");
+  await expect(active.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
+  await expect(active.getByRole("radiogroup", { name: "Language" })).toBeVisible();
+  await expect(active.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0);
+  await identity.click();
+  await expect(identity).toHaveAttribute("aria-selected", "true");
+  await checkIdentity(active, garden.name);
+});
