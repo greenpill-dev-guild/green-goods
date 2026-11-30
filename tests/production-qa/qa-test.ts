@@ -399,7 +399,12 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
   await expect(qaWallet.or(named).first(), "the Hub's wallet chooser").toBeVisible({
     timeout: 30_000,
   });
-  if (!(await qaWallet.isVisible())) {
+  // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
+  const listed = await qaWallet
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!listed) {
     const offered = (await chooser.getByRole("button").allInnerTexts())
       .map((text) => text.trim())
       .filter(Boolean);
