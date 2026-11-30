@@ -21,7 +21,7 @@ import * as chains from "viem/chains";
 import { createSiweMessage, parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { GuardRefusal } from "./production-qa-guard";
 import { SEND_METHODS } from "./qa-cdp";
-import { type QaSigner, SendRefused, type SendRequest } from "./qa-signer";
+import { originOf, type QaSigner, SendRefused, type SendRequest } from "./qa-signer";
 
 export const QA_WALLET_NAME = "Green Goods QA";
 export const QA_WALLET_RDNS = "app.greengoods.qa-wallet";
@@ -53,15 +53,6 @@ const OPENFORT_SIGN_IN = new Set([
   "https://api.openfort.io/iam/v2/auth/siwe/verify",
 ]);
 
-/** A URL's origin, or "null" for one without (about:blank, a data: or malformed URL). */
-function originOf(url: string): string {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return "null";
-  }
-}
-
 /** Whether a request is one of the Openfort sign-in requests above (POST, exact URL, no query). */
 export function isOpenfortSignIn(method: string, url: string): boolean {
   if (method.toUpperCase() !== "POST") return false;
@@ -69,8 +60,11 @@ export function isOpenfortSignIn(method: string, url: string): boolean {
   return !parsed.search && OPENFORT_SIGN_IN.has(`${parsed.origin}${parsed.pathname}`);
 }
 
-/** The one method a signing wallet hands to the QA signer; every other send stays refused. */
-const SIGNED_METHODS = ["eth_sendtransaction"];
+/**
+ * What a signing wallet hands to the QA signer: sends, and typed data the case's approval may name.
+ * eth_sign, the older typed-data methods and every other send stay refused.
+ */
+const SIGNED_METHODS = ["eth_sendtransaction", "eth_signtypeddata_v4"];
 
 /** What the send binding answers: the method's result, or an EIP-1193 error. */
 type SendAnswer = { ok: true; result: unknown } | { ok: false; code: number; message: string };
@@ -236,24 +230,27 @@ export function qaWalletConfig(
 }
 
 /**
- * Signs a page's personal_sign only when a frame on `site`'s origin asks (`callerUrl`, the asking
- * frame's URL) and the message is a Sign-In with Ethereum message (EIP-4361), exactly as written,
- * for `site`'s host and origin, for the key's own address, within its validity window. The exact
+ * Signs a page's personal_sign only when a frame on one of `sites`' origins asks (`callerUrl`, the
+ * asking frame's URL) and the message is a Sign-In with Ethereum message (EIP-4361), exactly as
+ * written, for that site's host and origin, for the key's own address, within its validity window. The exact
  * match is deliberate: a message viem would write differently is refused, never signed. The bytes
  * the page sent are the bytes signed. Anything else reaches the page as a user rejection and the
  * run through `onRefused`.
  */
 export async function answerSiwe(
   account: LocalAccount,
-  site: SiweSite,
+  sites: SiweSite[],
   callerUrl: string,
   params: unknown,
   onRefused: (method: string) => void,
-  now: Date = new Date()
+  now: Date = new Date(),
+  onSigned?: (site: SiweSite) => void
 ): Promise<SendAnswer> {
   try {
-    if (originOf(callerUrl) !== site.origin) {
-      throw new SendRefused(4001, `a frame off ${site.origin} asked for a signature`);
+    const site = sites.find((candidate) => candidate.origin === originOf(callerUrl));
+    if (!site) {
+      const allowed = sites.map((candidate) => candidate.origin).join(" or ");
+      throw new SendRefused(4001, `a frame off ${allowed} asked for a signature`);
     }
     const [raw, address] = Array.isArray(params) ? params : [];
     if (typeof raw !== "string") throw new SendRefused(4001, "personal_sign carried no message");
@@ -293,10 +290,9 @@ export async function answerSiwe(
     if (!parsed.uri || new URL(parsed.uri).origin !== site.origin) {
       throw new SendRefused(4001, `the sign-in message's URI is not on ${site.origin}`);
     }
-    return {
-      ok: true,
-      result: await account.signMessage({ message: isHex(raw) ? { raw } : message }),
-    };
+    const signature = await account.signMessage({ message: isHex(raw) ? { raw } : message });
+    onSigned?.(site);
+    return { ok: true, result: signature };
   } catch (error) {
     if (error instanceof SendRefused) {
       onRefused(`personal_sign (${error.message})`);
@@ -313,17 +309,21 @@ export async function answerSiwe(
 }
 
 /**
- * Answers the page's send through the QA signer. A refusal (the guard's, or the signer's own)
+ * Answers the page's send or typed-data signature through the QA signer. A refusal (the guard's, or the signer's own)
  * reaches the page as a user rejection and the run through `onRefused`; any other failure is an
  * internal error, so the page shows its failure state and the case fails on it.
  */
 async function answerSend(
   signer: QaSigner,
+  callerUrl: string,
   method: string,
   params: unknown,
   onRefused: (method: string) => void
 ): Promise<SendAnswer> {
   try {
+    if (method.toLowerCase() === "eth_signtypeddata_v4") {
+      return { ok: true, result: await signer.signTypedData(callerUrl, params) };
+    }
     const request = (Array.isArray(params) ? params[0] : undefined) as SendRequest | undefined;
     if (method.toLowerCase() !== "eth_sendtransaction" || !request) {
       throw new SendRefused(4200, `The QA signer does not handle ${method}`);
@@ -346,8 +346,9 @@ async function answerSend(
 /**
  * Adds the QA wallet to every page of the context, before the pages' own scripts run. Each refused
  * method is passed to `onRefused`, so the run can fail on it. With a QA signer for the same
- * address, the wallet's sends go to it. With the identity's key and the Hub's site, the wallet signs
- * the Hub's sign-in message and nothing else.
+ * address, the wallet's sends and approved typed data go to it. With the identity's key, the wallet
+ * signs sign-in messages for `siwe.sites()` (the Hub's, and any the case's approval names) and no
+ * other message.
  */
 export async function installQaWallet(
   context: BrowserContext,
@@ -355,7 +356,11 @@ export async function installQaWallet(
   chainId: number,
   onRefused: (method: string) => void,
   signer?: QaSigner,
-  siwe?: { account: LocalAccount; site: SiweSite }
+  siwe?: {
+    account: LocalAccount;
+    sites: () => SiweSite[] | Promise<SiweSite[]>;
+    onSigned?: (site: SiweSite) => void;
+  }
 ): Promise<QaWalletConfig> {
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
@@ -366,14 +371,23 @@ export async function installQaWallet(
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
   if (siwe && config.siwe) {
-    await context.exposeBinding(config.siwe.binding, (source, _method: string, params: unknown) =>
-      answerSiwe(siwe.account, siwe.site, source.frame.url(), params, onRefused)
+    await context.exposeBinding(
+      config.siwe.binding,
+      async (source, _method: string, params: unknown) =>
+        answerSiwe(
+          siwe.account,
+          await siwe.sites(),
+          source.frame.url(),
+          params,
+          onRefused,
+          new Date(),
+          siwe.onSigned
+        )
     );
   }
   if (signer && config.signing) {
-    await context.exposeBinding(
-      config.signing.binding,
-      (_source, method: string, params: unknown) => answerSend(signer, method, params, onRefused)
+    await context.exposeBinding(config.signing.binding, (source, method: string, params: unknown) =>
+      answerSend(signer, source.frame.url(), method, params, onRefused)
     );
   }
   await context.addInitScript(qaWalletInit, config);

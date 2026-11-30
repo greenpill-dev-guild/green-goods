@@ -174,6 +174,26 @@ describe("the QA wallet", () => {
     expect(refusals).toEqual(["eth_sign", "eth_signTypedData_v4", "eth_sendTransaction"]);
   });
 
+  it("hands approved typed data to the QA signer and still refuses other signatures", async () => {
+    const { page, announced, config } = announceInStandInWindow(refusals, true);
+    const handed: string[] = [];
+    const binding = config.signing?.binding;
+    if (!binding) throw new Error("no signing binding");
+    page[binding] = async (method: string) => {
+      handed.push(method);
+      return { ok: true, result: "0xsig" };
+    };
+    const wallet = announced[0].provider;
+    await expect(
+      wallet.request({ method: "eth_signTypedData_v4", params: [STEWARD, "{}"] })
+    ).resolves.toBe("0xsig");
+    for (const method of ["eth_sign", "eth_signTypedData", "eth_signTypedData_v3"]) {
+      await expect(wallet.request({ method, params: [] })).rejects.toMatchObject({ code: 4001 });
+    }
+    expect(handed).toEqual(["eth_signTypedData_v4"]);
+    expect(refusals).toEqual(["eth_sign", "eth_signTypedData", "eth_signTypedData_v3"]);
+  });
+
   it("needs an address and a chain it knows", () => {
     expect(() => qaWalletConfig("steward", 42161)).toThrow(/address/);
     expect(() => publicRpcUrl(123_456_789_012)).toThrow(/123456789012/);
@@ -200,7 +220,7 @@ describe("the QA wallet's sign-in signature", () => {
 
   async function sign(params: unknown, caller = `${site.origin}/review/work`) {
     const refused: string[] = [];
-    const answer = await answerSiwe(account, site, caller, params, (m) => refused.push(m), now);
+    const answer = await answerSiwe(account, [site], caller, params, (m) => refused.push(m), now);
     return { answer, refused };
   }
 
@@ -254,6 +274,25 @@ describe("the QA wallet's sign-in signature", () => {
     const { answer, refused } = await sign([toHex(message()), account.address], caller);
     expect(answer).toMatchObject({ ok: false, code: 4001 });
     expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
+  });
+
+  it("signs another host's sign-in only when that host is among the sites", async () => {
+    const other = { domain: "app.example.test", origin: "https://app.example.test" };
+    const text = message({ domain: other.domain, uri: `${other.origin}/` });
+    const signed: string[] = [];
+    const ask = (sites: (typeof site)[]) =>
+      answerSiwe(
+        account,
+        sites,
+        `${other.origin}/garden`,
+        [text, account.address],
+        () => undefined,
+        now,
+        (s) => signed.push(s.domain)
+      );
+    await expect(ask([site])).resolves.toMatchObject({ ok: false, code: 4001 });
+    await expect(ask([site, other])).resolves.toMatchObject({ ok: true });
+    expect(signed).toEqual(["app.example.test"]);
   });
 
   it("lets through only Openfort's two SIWE sign-in requests", () => {

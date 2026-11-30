@@ -179,6 +179,8 @@ export const test = base.extend<
     }
     // With the identity's key the wallet signs the Hub's sign-in message (SIWE) and nothing else.
     const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
+    // The sign-in messages it signed, for a write case's receipt beside its other signatures.
+    const signedIn: string[] = [];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     try {
@@ -210,10 +212,15 @@ export const test = base.extend<
           siweAccount
             ? {
                 account: siweAccount,
-                site: {
-                  domain: new URL(profile.hubOrigin).host,
-                  origin: new URL(profile.hubOrigin).origin,
-                },
+                // The Hub's own sign-in always; any other host only as the case's approval names it.
+                sites: async () => [
+                  {
+                    domain: new URL(profile.hubOrigin).host,
+                    origin: new URL(profile.hubOrigin).origin,
+                  },
+                  ...(signer ? await signer.approvedSignInSites() : []),
+                ],
+                onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
             : undefined
         );
@@ -321,6 +328,7 @@ export const test = base.extend<
             ? {
                 allowedWrites,
                 broadcasts: signer?.sent ?? [],
+                signatures: [...signedIn, ...(signer?.signed ?? [])],
                 approvalId: signer ? signer.approvalId : undefined,
               }
             : {}),

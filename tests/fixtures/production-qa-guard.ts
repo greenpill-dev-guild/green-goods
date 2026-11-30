@@ -2,7 +2,7 @@
 // approved write case carries Afo's approval as a private file (never in Git): the case, its chain,
 // garden, signer role and address, its limits and how many broadcasts it may make. A run claims a
 // broadcast before it signs, so a repeated or duplicated job is refused until the earlier attempt
-// is reconciled. Claims are kept per write target (case, chain, garden, signer), so a renewed or
+// is reconciled. A case signs nothing but its sends unless the approval names the signature. Claims are kept per write target (case, chain, garden, signer), so a renewed or
 // replaced approval still sees an earlier attempt that was never reconciled.
 import {
   closeSync,
@@ -25,7 +25,8 @@ export type GuardCode =
   | "wrong-signer"
   | "over-limit"
   | "no-fee-estimate"
-  | "duplicate";
+  | "duplicate"
+  | "signature-not-approved";
 
 export class GuardRefusal extends Error {
   constructor(
@@ -36,6 +37,19 @@ export class GuardRefusal extends Error {
     this.name = "GuardRefusal";
   }
 }
+
+/**
+ * A signature a case may make besides its sends, named exactly: EIP-712 typed data for one contract
+ * and primary type on the case's chain, or a Sign-In with Ethereum message for one host.
+ */
+export type ApprovedSignature =
+  | { kind: "typedData"; verifyingContract: string; primaryType: string }
+  | { kind: "siwe"; domain: string };
+
+/** What the page asked to sign, as the signer read it from the request. */
+export type SignatureRequest =
+  | { kind: "typedData"; chainId: number; verifyingContract: string; primaryType: string }
+  | { kind: "siwe"; domain: string };
 
 /** One case of Afo's approval, as the private approval file records it. */
 export interface ApprovedCase {
@@ -49,6 +63,8 @@ export interface ApprovedCase {
   maxBroadcasts: number;
   /** The largest network fee the signer may accept for one broadcast, in wei. */
   maxFeeWei: string;
+  /** Signatures this case may make besides its sends; none when absent. */
+  signatures?: ApprovedSignature[];
 }
 
 export interface Approval {
@@ -142,6 +158,33 @@ export function preflight(approval: Approval, observed: Observed, now = new Date
     );
   }
   return approved;
+}
+
+/**
+ * Returns the approved signature a request matches, or refuses. Typed data must be on the case's
+ * chain, for the named contract and primary type; a sign-in message must be for the named host.
+ */
+export function approvedSignature(
+  approved: ApprovedCase,
+  request: SignatureRequest
+): ApprovedSignature {
+  const match = (approved.signatures ?? []).find((allowed) =>
+    allowed.kind === "typedData" && request.kind === "typedData"
+      ? request.chainId === approved.chainId &&
+        same(allowed.verifyingContract, request.verifyingContract) &&
+        allowed.primaryType === request.primaryType
+      : allowed.kind === "siwe" && request.kind === "siwe"
+        ? allowed.domain.toLowerCase() === request.domain.toLowerCase()
+        : false
+  );
+  if (!match) {
+    const what =
+      request.kind === "typedData"
+        ? `${request.primaryType} for ${request.verifyingContract} on chain ${request.chainId}`
+        : `a sign-in for ${request.domain}`;
+    throw new GuardRefusal("signature-not-approved", `${approved.caseId} may not sign ${what}`);
+  }
+  return match;
 }
 
 /**
