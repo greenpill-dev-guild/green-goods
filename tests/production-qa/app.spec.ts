@@ -1,8 +1,11 @@
 // Lane A App cases (QA catalog tab "Green Goods App"), read-only, in the installed App window. Each title starts
 // with its catalog Test ID; the steps and expected results are the catalog's. A case that needs two identities runs
 // once per identity, under the same Test ID.
+import { generateKeyPairSync } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import type { Locator, Page } from "@playwright/test";
-import { expect, signInApp, test } from "./qa-test";
+import { addQaPasskey } from "../fixtures/qa-passkey";
+import { blocked, expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 /** The number in a label such as "To Review 1" or "1 submission to review", or 0. */
 async function countIn(locator: Locator): Promise<number> {
@@ -10,9 +13,14 @@ async function countIn(locator: Locator): Promise<number> {
   return Number((await locator.innerText()).match(/\d+/)?.[0] ?? 0);
 }
 
+/** Opens Your Work from Home, or returns it when the App already brought you back to it. */
 async function openYourWork(app: Page): Promise<Locator> {
-  await app.getByTestId("work-dashboard-button").click();
   const sheet = app.getByRole("dialog").filter({ hasText: "Your Work" });
+  const open = await sheet
+    .waitFor({ state: "visible", timeout: 3_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!open) await app.getByTestId("work-dashboard-button").click();
   await expect(sheet, "Your Work opens").toBeVisible({ timeout: 30_000 });
   return sheet;
 }
@@ -90,5 +98,565 @@ test.describe("gardener", () => {
       sheet.getByTestId("tab-toReview"),
       "a gardener alone sees no To Review tab"
     ).toHaveCount(0);
+  });
+});
+
+// ---------------------------------------------------------------- the active garden (PWA-147)
+
+/** The chip at the top of Home, which names the active garden and opens the switcher. */
+function gardenChip(app: Page): Locator {
+  return app.locator('[data-component="GardenChip"]').first();
+}
+
+/** The garden Home keeps active for this account, as the App stores it, or null. */
+async function storedActiveGarden(app: Page): Promise<string | null> {
+  return app.evaluate(() => {
+    const raw = localStorage.getItem("green-goods:active-garden");
+    const ids = raw ? Object.values(JSON.parse(raw)?.state?.gardenIdsByScope ?? {}) : [];
+    return ids.length ? String(ids[0]).toLowerCase() : null;
+  });
+}
+
+/** Which of its garden states Home settles in: no garden, the chooser, or a garden's journal. */
+async function homeState(app: Page): Promise<"none" | "choose" | "ready"> {
+  const none = app.getByText("Find Your Garden", { exact: true });
+  const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
+  const chip = gardenChip(app);
+  await expect(none.or(choose).or(chip).first(), "Home settles in a garden state").toBeVisible({
+    timeout: 45_000,
+  });
+  if (await chip.isVisible()) return "ready";
+  return (await choose.isVisible()) ? "choose" : "none";
+}
+
+/** From Explore, visits a garden other than the active one, then comes back to Home. Returns its name. */
+async function visitAnotherGarden(app: Page, active: string | null): Promise<string> {
+  await expect(app, "Explore opens").toHaveURL(/\/home\/explore/, { timeout: 30_000 });
+  await expect(app.getByRole("heading", { level: 1, name: "Explore Gardens" })).toBeVisible();
+  // A card's text starts with its tag; skip the gardens this account is already in, and the active one.
+  let cards = app.getByTestId("garden-card").filter({ hasNotText: /^\s*Member/ });
+  if (active) cards = cards.filter({ hasNotText: active });
+  await expect(cards.first(), "Explore lists a garden this account is not in").toBeVisible({
+    timeout: 30_000,
+  });
+  await cards.first().click();
+  await expect(app, "the card opens that garden's page").toHaveURL(/\/home\/0x[0-9a-fA-F]{40}/, {
+    timeout: 30_000,
+  });
+  const visited = (
+    await app.getByTestId("garden-header").getByRole("heading", { level: 1 }).innerText()
+  ).trim();
+  expect(visited, "the visited garden is another garden").not.toBe(active);
+  test.info().annotations.push({ type: "visited", description: visited });
+  await app.getByRole("button", { name: "Go back" }).click();
+  await expect(app, "Back returns to Explore").toHaveURL(/\/home\/explore/, { timeout: 15_000 });
+  await app.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(app, "Explore's Back returns Home").toHaveURL(/\/home\/?(\?|$)/, {
+    timeout: 15_000,
+  });
+  return visited;
+}
+
+/** The switcher the chip opens, with one row per garden of the account and Explore Gardens last. */
+async function openSwitcher(app: Page): Promise<{ sheet: Locator; gardens: Locator }> {
+  await gardenChip(app).click();
+  const sheet = app.getByRole("dialog").filter({ hasText: "Your Gardens" });
+  await expect(sheet, "the chip opens the garden switcher").toBeVisible({ timeout: 15_000 });
+  const rows = sheet.locator('button[data-pressable="row"]');
+  return { sheet, gardens: rows.filter({ hasNotText: "Explore Gardens" }) };
+}
+
+test.describe("no garden", () => {
+  test.use({ identity: "evaluator" });
+
+  test("PWA-147 Choose and switch the active garden while keeping visits separate (no garden)", async ({
+    qa,
+  }) => {
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    expect(await homeState(app), "an account in no garden sees the no-garden state").toBe("none");
+    await expect(
+      app.getByText("Join a garden to submit work and follow what happens there.")
+    ).toBeVisible();
+    await app.getByRole("button", { name: "Explore Gardens" }).click();
+    await visitAnotherGarden(app, null);
+    expect(await homeState(app), "visiting a garden does not choose it").toBe("none");
+    await app.reload();
+    expect(await homeState(app), "after a reload Home still has no garden").toBe("none");
+    expect(await storedActiveGarden(app), "no garden is remembered").toBeNull();
+  });
+});
+
+test.describe("member", () => {
+  test.use({ identity: "gardener" });
+
+  test("PWA-147 Choose and switch the active garden while keeping visits separate (member)", async ({
+    qa,
+  }) => {
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    if ((await homeState(app)) === "choose") {
+      // Several gardens and none remembered: Home offers them under Your Gardens.
+      await app
+        .getByRole("region", { name: "Your Gardens" })
+        .locator('button[data-pressable="row"]')
+        .first()
+        .click();
+      await expect(gardenChip(app), "choosing a garden opens its journal").toBeVisible({
+        timeout: 30_000,
+      });
+    }
+    const active = (await gardenChip(app).innerText()).trim();
+    const stored = await storedActiveGarden(app);
+    expect(stored, "the active garden is remembered").toMatch(/^0x[0-9a-f]{40}$/);
+    await app.reload();
+    expect(await homeState(app), "after a reload Home opens a garden").toBe("ready");
+    await expect(gardenChip(app), "the reload keeps the active garden").toHaveText(active);
+    expect(await storedActiveGarden(app)).toBe(stored);
+
+    const { sheet, gardens } = await openSwitcher(app);
+    const memberships = await gardens.count();
+    await sheet.getByRole("button", { name: /explore gardens/i }).click();
+    await visitAnotherGarden(app, active);
+    await expect(gardenChip(app), "visiting does not switch the active garden").toHaveText(active, {
+      timeout: 30_000,
+    });
+    expect(await storedActiveGarden(app), "the remembered garden is unchanged").toBe(stored);
+
+    if (memberships < 2) {
+      blocked(
+        "this account belongs to one garden, so the chooser and an explicit switch could not be walked"
+      );
+    }
+    const switcher = await openSwitcher(app);
+    const next = switcher.gardens.and(app.locator(':not([aria-current="true"])')).first();
+    const target = (await next.innerText()).split("\n")[0].trim();
+    await next.click();
+    await expect(switcher.sheet, "choosing a garden closes the switcher").toBeHidden();
+    await expect(gardenChip(app), "the explicit switch changes the active garden").not.toHaveText(
+      active
+    );
+    expect(await storedActiveGarden(app), "the new garden is remembered").not.toBe(stored);
+    await app.getByTestId("work-dashboard-button").click();
+    await expect(
+      app.getByRole("dialog").filter({ hasText: "Your Work" }).getByText(`In ${target}`),
+      "the journal now follows the chosen garden"
+    ).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+// ---------------------------------------------------------------- saved work drafts (PWA-136, PWA-138)
+
+/** A small green PNG, so a draft can hold a photo without any file from the repository. */
+function testPhoto(): { name: string; mimeType: string; buffer: Buffer } {
+  const crc32 = (bytes: Buffer) => {
+    let c = ~0;
+    for (const b of bytes) {
+      c ^= b;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc32(body));
+    return Buffer.concat([head, body, tail]);
+  };
+  const size = 48;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // RGB
+  const rows = Buffer.alloc((size * 3 + 1) * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) rows.set([40, 120 + x, 60], y * (size * 3 + 1) + 1 + x * 3);
+  }
+  const buffer = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+  return { name: "qa-draft.png", mimeType: "image/png", buffer };
+}
+
+/** How many work drafts this browser holds (IndexedDB green-goods-drafts), without creating the database. */
+async function savedDrafts(app: Page): Promise<number> {
+  return app.evaluate(async () => {
+    const known = await indexedDB.databases();
+    if (!known.some((db) => db.name === "green-goods-drafts")) return 0;
+    return new Promise<number>((resolve, reject) => {
+      const open = indexedDB.open("green-goods-drafts");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("drafts")) {
+          db.close();
+          resolve(0);
+          return;
+        }
+        const count = db.transaction("drafts").objectStore("drafts").count();
+        count.onsuccess = () => {
+          db.close();
+          resolve(count.result);
+        };
+        count.onerror = () => reject(count.error);
+      };
+    });
+  });
+}
+
+const ACTION = /learning reflection/i;
+/** A draft row holding the one photo; its text runs straight on into the time ("1 attachmentjust now"). */
+const WITH_PHOTO = /\b1 attachment(?!s)/;
+
+/** In the open wizard: choose the action, optionally add the photo, write the note, then leave it. */
+async function fillDraft(app: Page, note: string, withPhoto: boolean): Promise<void> {
+  await app.getByRole("option", { name: ACTION }).first().click({ timeout: 45_000 });
+  if (withPhoto) {
+    await app.locator("#work-media-upload").setInputFiles(testPhoto());
+    await expect(app.getByText(/^1 media item added$/i), "the photo is added").toBeVisible({
+      timeout: 30_000,
+    });
+  }
+  await app.getByRole("button", { name: /^details$/i }).click();
+  await app.locator("textarea").last().fill(note);
+  await leaveWizard(app);
+}
+
+/** Steps back out of Submit Work; leaving saves the draft on this device. */
+async function leaveWizard(app: Page): Promise<void> {
+  for (let step = 0; step < 5 && new URL(app.url()).pathname.startsWith("/home/garden"); step++) {
+    await app.getByRole("button", { name: "Go back" }).first().click();
+    await app.waitForTimeout(500);
+  }
+  await expect(app, "the wizard is left").not.toHaveURL(/\/home\/garden/, { timeout: 15_000 });
+}
+
+/**
+ * A resumed draft that holds a photo and a note opens at Review: its garden, action and note are listed, and its
+ * photo shows from this device (a blob: image, never an upload).
+ */
+async function expectRestored(app: Page, garden: string, note: string): Promise<void> {
+  await expect(app, "the draft resumes").toHaveURL(/\/home\/garden\?draftId=/, { timeout: 30_000 });
+  await expect(app.getByText(note), "its note is restored").toBeVisible({ timeout: 30_000 });
+  await expect(app.getByText(garden).first(), "its garden is restored").toBeVisible();
+  await expect(app.getByText(ACTION).first(), "its action is restored").toBeVisible();
+  await expect(app.locator('img[src^="blob:"]').first(), "its photo is restored").toBeVisible();
+}
+
+/** Opens Your Work's Pending tab, filtered to Editing. */
+async function openEditing(app: Page): Promise<Locator> {
+  const sheet = await openYourWork(app);
+  await sheet.getByTestId("tab-pending").click();
+  await sheet.getByRole("combobox", { name: "Pending work filter" }).selectOption("editing");
+  return sheet;
+}
+
+function draftRows(sheet: Locator): Locator {
+  return sheet.locator('[data-component="PendingCard"][data-kind="draft"]');
+}
+
+/** Records what each draft row says, as evidence for the run. */
+async function noteDraftRows(sheet: Locator): Promise<void> {
+  const texts = (await draftRows(sheet).allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  test.info().annotations.push({ type: "draft rows", description: texts.join(" | ") });
+}
+
+/** The count line above Pending's list ("2 drafts", "3 items"). */
+async function headerCount(sheet: Locator): Promise<number> {
+  const header = sheet.getByTestId("sheet-list-header");
+  await expect(header, "the list states its count").toBeVisible({ timeout: 30_000 });
+  return Number((await header.innerText()).match(/\d+/)?.[0] ?? 0);
+}
+
+/** Submit Work after a reload: the App offers the saved draft before anything else. */
+async function openSubmitWorkCold(app: Page): Promise<Locator> {
+  await app.goto(new URL("/home/garden", app.url()).toString());
+  const sheet = app.getByTestId("draft-sheet");
+  await expect(sheet, "Submit Work offers the saved draft").toBeVisible({ timeout: 45_000 });
+  return sheet;
+}
+
+test.describe("drafts", () => {
+  test.use({ identity: "gardener" });
+
+  test("PWA-138 Start Fresh on a saved work draft keeps the draft in Your Work", async ({ qa }) => {
+    test.setTimeout(300_000);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    // The precondition: one saved draft with a photo, a garden and an action.
+    await app.goto(new URL("/home/garden", app.url()).toString());
+    const garden = (await app.getByTestId("submission-garden").innerText({ timeout: 45_000 }))
+      .replace(/^Logging work in\s+/i, "")
+      .trim();
+    await fillDraft(app, "SYNTHETIC QA ONLY: first draft (PWA-138)", true);
+    await expect.poll(() => savedDrafts(app), { message: "the first draft is saved" }).toBe(1);
+
+    await app.reload();
+    const offer = await openSubmitWorkCold(app);
+    await expect(offer.getByText("Continue Previous Work?")).toBeVisible();
+    await expect(
+      offer.getByText(/This draft stays in Your Work\./),
+      "the sheet says the draft stays in Your Work"
+    ).toBeVisible();
+    await expect(offer.getByRole("button", { name: "Continue Draft" })).toBeVisible();
+    await offer.getByRole("button", { name: "Start Fresh" }).click();
+    await expect(offer, "Start Fresh closes the sheet").toBeHidden();
+    await expect(app.getByRole("alertdialog"), "Start Fresh asks to discard nothing").toHaveCount(
+      0
+    );
+    await expect(
+      app.getByRole("option", { name: ACTION }).first(),
+      "Start Fresh opens an empty wizard at its first step"
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(app.getByText(/media items? added/i)).toHaveCount(0);
+    await fillDraft(app, "SYNTHETIC QA ONLY: second draft (PWA-138)", false);
+    await expect.poll(() => savedDrafts(app), { message: "both drafts are saved" }).toBe(2);
+
+    const sheet = await openEditing(app);
+    expect(await headerCount(sheet), "Editing counts both drafts").toBe(2);
+    const rows = draftRows(sheet);
+    await expect(rows, "Editing lists both drafts").toHaveCount(2);
+    await noteDraftRows(sheet);
+    const first = rows.filter({ hasText: WITH_PHOTO });
+    await expect(first, "the first draft keeps its photo").toHaveCount(1);
+    await expect(
+      rows.filter({ hasNotText: /attachment/ }),
+      "the new draft has no media"
+    ).toHaveCount(1);
+    await first.locator('button[data-pressable="row"]').first().click();
+    await expectRestored(app, garden, "SYNTHETIC QA ONLY: first draft (PWA-138)");
+  });
+
+  test("PWA-136 Resume and discard saved work drafts from Your Work Pending and its Editing filter", async ({
+    qa,
+  }) => {
+    test.setTimeout(300_000);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    const noteA = "SYNTHETIC QA ONLY: draft with a photo (PWA-136)";
+    const noteB = "SYNTHETIC QA ONLY: draft without a photo (PWA-136)";
+    await app.goto(new URL("/home/garden", app.url()).toString());
+    const garden = (await app.getByTestId("submission-garden").innerText({ timeout: 45_000 }))
+      .replace(/^Logging work in\s+/i, "")
+      .trim();
+    await fillDraft(app, noteA, true);
+    await expect.poll(() => savedDrafts(app), { message: "the first draft is saved" }).toBe(1);
+    await app.reload();
+    await (await openSubmitWorkCold(app)).getByRole("button", { name: "Start Fresh" }).click();
+    await fillDraft(app, noteB, false);
+    await expect.poll(() => savedDrafts(app), { message: "both drafts are saved" }).toBe(2);
+
+    const sheet = await openYourWork(app);
+    await sheet.getByTestId("tab-pending").click();
+    const all = await headerCount(sheet);
+    const others = all - (await draftRows(sheet).count());
+    test
+      .info()
+      .annotations.push({ type: "pending", description: `${all} items, ${others} not drafts` });
+    await sheet.getByRole("combobox", { name: "Pending work filter" }).selectOption("editing");
+    expect(await headerCount(sheet), "Editing counts only the two drafts").toBe(2);
+    await expect(draftRows(sheet), "Editing lists the two drafts").toHaveCount(2);
+    await noteDraftRows(sheet);
+    await expect(
+      sheet.locator('[data-component="PendingCard"]:not([data-kind="draft"])'),
+      "Editing lists nothing but drafts"
+    ).toHaveCount(0);
+    for (const row of await draftRows(sheet).all()) {
+      await expect(
+        row.getByText("Draft", { exact: true }),
+        "each draft is marked Draft"
+      ).toBeVisible();
+    }
+
+    // Resume the draft with the photo: it opens at Review, with its garden, action, photo and note.
+    await draftRows(sheet)
+      .filter({ hasText: WITH_PHOTO })
+      .locator('button[data-pressable="row"]')
+      .first()
+      .click();
+    await expectRestored(app, garden, noteA);
+    await leaveWizard(app);
+
+    // Discard the other draft: Cancel keeps it, Delete removes it and nothing else.
+    const editing = await openEditing(app);
+    const other = draftRows(editing).filter({ hasNotText: WITH_PHOTO });
+    await other.getByRole("button", { name: "Delete Draft" }).click();
+    const confirm = app.getByTestId("confirm-dialog");
+    await expect(confirm.getByText("Delete Draft?"), "Discard asks first").toBeVisible();
+    await expect(
+      confirm.getByText(/permanently deletes your draft and its attachments from this device/i)
+    ).toBeVisible();
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm, "Cancel closes the question").toBeHidden();
+    await expect(draftRows(editing), "Cancel keeps the draft").toHaveCount(2);
+    await other.getByRole("button", { name: "Delete Draft" }).click();
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(draftRows(editing), "Delete removes that draft").toHaveCount(1);
+    expect(await headerCount(editing), "the count follows").toBe(1);
+    await expect(
+      draftRows(editing).filter({ hasText: WITH_PHOTO }),
+      "the other draft is untouched"
+    ).toHaveCount(1);
+    expect(await savedDrafts(app), "one draft remains on this device").toBe(1);
+    await editing.getByRole("combobox", { name: "Pending work filter" }).selectOption("all");
+    expect(await headerCount(editing), "the other pending items are untouched").toBe(1 + others);
+    if (others === 0) {
+      blocked(
+        "Pending held no work other than drafts, so Editing could not be told apart from All"
+      );
+    }
+  });
+});
+
+// ---------------------------------------------------------------- account recovery (PWA-146)
+
+/** The passkey directory the App looks accounts up in (JSON-RPC over POST). */
+const DIRECTORY = /\/public\/passkeys\/rpc(\?|$)/;
+
+/** The identity this browser remembers: its username, account address and credential. Compared, never printed. */
+async function rememberedIdentity(app: Page): Promise<string> {
+  return app.evaluate(() =>
+    JSON.stringify(
+      ["greengoods_username", "greengoods_smart_account_address", "greengoods_credential"].map(
+        (key) => localStorage.getItem(key)
+      )
+    )
+  );
+}
+
+/** Another P-256 public key in the directory's form (0x04 || x || y): a key that is not this passkey's. */
+function anotherPublicKey(): string {
+  const jwk = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({
+    format: "jwk",
+  });
+  const hex = (b64url?: string) => Buffer.from(b64url ?? "", "base64url").toString("hex");
+  return `0x04${hex(jwk.x)}${hex(jwk.y)}`;
+}
+
+test.describe("passkey account", () => {
+  test.use({ identity: "visitor" });
+
+  test("PWA-146 Recover from a directory outage or mismatched account without overwriting the saved account", async ({
+    qa,
+    qaPasskey,
+  }) => {
+    test.setTimeout(300_000);
+    if (!qaPasskey.passkey) throw new Error(qaPasskey.problem);
+    const name = qaPasskey.passkey.userName;
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await addQaPasskey(app, qaPasskey.passkey);
+    const signedIn = app.getByTestId("authenticated-nav");
+    const continueAs = app.getByTestId("login-button");
+
+    // The remembered account, with unsent local work: sign in through the directory, save a draft, sign out.
+    await app.getByRole("button", { name: /^continue with passkey$/i }).click({ timeout: 45_000 });
+    await app.getByLabel(/username or ens handle/i).fill(name);
+    await app.getByRole("button", { name: /^continue$/i }).click();
+    await expect(signedIn, "the QA passkey signs in").toBeVisible({ timeout: 60_000 });
+    await app.goto(new URL("/home/garden", app.url()).toString());
+    await fillDraft(app, "SYNTHETIC QA ONLY: unsent work (PWA-146)", false);
+    await expect.poll(() => savedDrafts(app), { message: "the unsent work is saved" }).toBe(1);
+    const remembered = await rememberedIdentity(app);
+    await app.getByRole("link", { name: "Profile", exact: true }).click();
+    await app.getByRole("button", { name: "Logout", exact: true }).click();
+    await expect(continueAs, "signed out, the App offers the remembered account").toHaveText(
+      `Continue as ${name}`,
+      { timeout: 30_000 }
+    );
+
+    /** After a failure: the message, then a reload that still offers the same account and keeps the work. */
+    const expectUntouched = async (fixture: string, message: RegExp) => {
+      await expect(
+        app.getByRole("alert").filter({ hasText: message }),
+        `${fixture}: the App says what went wrong`
+      ).toBeVisible({ timeout: 60_000 });
+      await expect(signedIn, `${fixture}: nobody is signed in`).toHaveCount(0);
+      await expect(continueAs, `${fixture}: the button stays ready to try again`).toBeEnabled();
+      await app.reload();
+      await expect(continueAs, `${fixture}: after a reload the same account is offered`).toHaveText(
+        `Continue as ${name}`,
+        { timeout: 45_000 }
+      );
+      expect(await rememberedIdentity(app), `${fixture}: the remembered account is unchanged`).toBe(
+        remembered
+      );
+      expect(await savedDrafts(app), `${fixture}: the unsent work is still on this device`).toBe(1);
+    };
+
+    // 1. The directory is down, and another name is tried.
+    await app.route(DIRECTORY, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          error: { code: -32603, message: "Passkey service is unavailable right now." },
+        }),
+      })
+    );
+    await app.getByRole("button", { name: "Use Different Username" }).click();
+    await app.getByLabel(/username or ens handle/i).fill(`qa-absent-${Date.now()}`);
+    await app.getByRole("button", { name: /^continue$/i }).click();
+    await expectUntouched("directory outage", /passkey recovery is temporarily unavailable/i);
+    await app.unroute(DIRECTORY);
+
+    // 2. The directory answers the remembered name with another account's key: verification is rejected.
+    await app.evaluate((key) => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await original(input, init);
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const body = typeof init?.body === "string" ? init.body : "";
+        if (!/\/public\/passkeys\/rpc/.test(url) || !body.includes("pks_getCredentials"))
+          return response;
+        const swap = (reply: { result?: unknown }) =>
+          Array.isArray(reply?.result)
+            ? { ...reply, result: reply.result.map((entry) => ({ ...entry, publicKey: key })) }
+            : reply;
+        const json = await response.clone().json();
+        return new Response(JSON.stringify(Array.isArray(json) ? json.map(swap) : swap(json)), {
+          status: response.status,
+          headers: response.headers,
+        });
+      };
+    }, anotherPublicKey());
+    await continueAs.click();
+    await expectUntouched("mismatched account", /couldn.t verify your passkey/i);
+
+    // 3. The device prompt is cancelled once.
+    await app.evaluate(() => {
+      const original = navigator.credentials.get.bind(navigator.credentials);
+      let refuse = true;
+      navigator.credentials.get = (options) => {
+        if (!refuse) return original(options);
+        refuse = false;
+        return Promise.reject(
+          new DOMException("The operation was not allowed.", "NotAllowedError")
+        );
+      };
+    });
+    await continueAs.click();
+    await expectUntouched("cancelled prompt", /sign in was canceled/i);
+
+    // The directory is back: the retry signs in as the remembered account, and its work is still there.
+    await continueAs.click();
+    await expect(signedIn, "the retry signs in").toBeVisible({ timeout: 60_000 });
+    expect(await rememberedIdentity(app), "the retry restores the intended account").toBe(
+      remembered
+    );
+    expect(await savedDrafts(app), "the unsent work survived every attempt").toBe(1);
   });
 });
