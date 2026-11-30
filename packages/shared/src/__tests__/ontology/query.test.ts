@@ -6,10 +6,11 @@ import {
   getOntologyMaturity,
   getOntologyRelationships,
   getOntologySafeClaims,
+  getOntologyStatus,
   getOntologySurfaces,
   getOntologyTerm,
   listOntologyTerms,
-} from "../../ontology/query";
+} from "@green-goods/shared/ontology/query";
 
 describe("ontology query seam", () => {
   it("resolves canonical ids, refs, display names, and aliases", () => {
@@ -65,5 +66,82 @@ describe("ontology query seam", () => {
       version: 1,
       verified_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("asks which record says Approved and never guesses across records", () => {
+    expect(getOntologyStatus("Approved")).toEqual({
+      kind: "needs-record",
+      records: expect.arrayContaining(["work submission", "participation request"]),
+    });
+    expect(getOntologyStatus("Approved", "promise")).toEqual({ kind: "unknown" });
+    expect(getOntologyStatus("unrecognized")).toEqual({ kind: "unknown" });
+    const participation = getOntologyStatus("Approved", "participation request");
+    expect(participation).toMatchObject({
+      kind: "matched",
+      status: {
+        meaning: expect.stringMatching(/take up/i),
+        guide: "/community/steward-guide/review-promises",
+      },
+    });
+  });
+
+  it("distinguishes approval from counting and tells a gardener what to do when counting is pending", () => {
+    const result = getOntologyStatus(" APPROVED ", " Work Submission ");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/steward.*accepted/i);
+    expect(result.status.meaning).toMatch(/automatically/);
+    expect(result.status.meaning).toMatch(/work can stand on its own/i);
+    expect(result.status.example).toContain("Approved · waiting for a steward to count it");
+    expect(result.status.example).toMatch(/same submission|again|duplicate/);
+    expect(result.status.source_of_truth).toContain(
+      "packages/contracts/src/resolvers/WorkApproval.sol"
+    );
+  });
+
+  it("explains both ways a promise reaches Kept and the evidence each leaves", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/required.*valid confirmations/);
+    expect(result.status.meaning).toMatch(/steward.*resolves.*dispute/);
+    expect(result.status.meaning).toMatch(/reason.*no confirmer/);
+    expect(result.status.meaning).toMatch(/who confirmed.*reason.*fallback/);
+    expect(result.status.example).toMatch(/one of three.*waiting/i);
+    expect(result.status.guide).toBe("/community/gardener-guide/confirm-a-promise");
+    expect(result.status.source_of_truth).toContain(
+      "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol"
+    );
+  });
+
+  it("identifies receipt of G$ only in the recipient's wallet history", () => {
+    expect(getOntologyStatus("Arrived", "promise").kind).toBe("unknown");
+    const result = getOntologyStatus("Arrived", "wallet receipt");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/Recent support/);
+    expect(result.status.meaning).toContain("G$");
+    expect(result.status.meaning).toMatch(/accepted terms.*active settlement account/);
+    expect(result.status.example).toContain("Support on its way");
+  });
+
+  it("returns the source and limits of what an agent can say about Work Approval", () => {
+    const term = getOntologyTerm("Work Approval");
+    expect(term?.example).toEqual(expect.any(String));
+    expect(term?.not_confused_with).toEqual(
+      expect.arrayContaining(["Work", "a kept promise", "a payment receipt"])
+    );
+    expect(getOntologySafeClaims("Work Approval")).toContainEqual(
+      expect.objectContaining({
+        id: "steward-review",
+        maturity: "available",
+        evidence: [
+          { file: "packages/contracts/src/resolvers/WorkApproval.sol", note: expect.any(String) },
+        ],
+      })
+    );
+    expect(getOntologySafeClaims("Work")).toContainEqual(
+      expect.objectContaining({ id: "impact-certificates", maturity: "in-build" })
+    );
   });
 });

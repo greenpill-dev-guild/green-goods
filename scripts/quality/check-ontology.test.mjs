@@ -1049,6 +1049,22 @@ test("projection integrity requires capability and human coverage", () => {
   assert.ok(errors.includes("human concepts: missing persona:gardener"));
 });
 
+test("status labels may repeat on different records but each lookup must have one meaning", () => {
+  const source = structuredClone(miniProjections);
+  source.community_terms = [
+    { id: "approved-work", status: { label: "Approved", record: "work submission" } },
+    { id: "approved-participation", status: { label: "Approved", record: "participation request" } },
+  ];
+  assert.deepEqual(checkProjectionIntegrity(miniOntology, source, () => true), []);
+  source.community_terms.push(
+    { id: "second-approval", status: { label: "approved", record: "Work Submission" } },
+    { id: "unscoped", status: { label: "Kept" } },
+  );
+  const errors = checkProjectionIntegrity(miniOntology, source, () => true);
+  assert.ok(errors.some((error) => error.startsWith("record statuses: duplicate")));
+  assert.ok(errors.some((error) => error.startsWith("status unscoped:")));
+});
+
 test("projection integrity requires a journey per persona and a built interaction to say where and show its code", () => {
   const missing = structuredClone(miniProjections);
   missing.persona_journeys = [];

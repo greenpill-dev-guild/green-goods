@@ -7,15 +7,23 @@ feature_status: Live
 generated: true
 generator: scripts/docs/generate.mjs
 generated_from:
+  - docs/docs/community/gardener-guide/keep-a-promise.mdx
   - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
+  - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
   - packages/client/src/routes/presentationMode.ts
+  - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
   - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
   - packages/client/src/views/Login/index.tsx
+  - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/ProofLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol
   - packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol
   - packages/contracts/src/modules/CookieJar.sol
+  - packages/contracts/src/resolvers/WorkApproval.sol
+  - packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol
   - packages/shared/src/hooks/admin-ui/hypercerts/types.ts
   - packages/shared/src/hooks/garden/useGardenPermissions.ts
   - packages/shared/src/hooks/hypercerts/useMintHypercert.ts
@@ -33,17 +41,25 @@ generated_from:
   - packages/shared/src/workflows/auth-passkey-adapters.ts
   - scripts/data/banned-vocabulary.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:21b820fcb6202bae3bc345009c3fc4eeb378901349fc7adc3b0f414682f8ed47"
+source_digest: "sha256:505ef5c650bb83cbeeb529eab34cb9f45d852dc55306eeafce8c0c4ef344557c"
 source_of_truth:
+  - docs/docs/community/gardener-guide/keep-a-promise.mdx
   - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
+  - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
   - packages/client/src/routes/presentationMode.ts
+  - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
   - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
   - packages/client/src/views/Login/index.tsx
+  - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/ProofLib.sol
+  - packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol
   - packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol
   - packages/contracts/src/modules/CookieJar.sol
+  - packages/contracts/src/resolvers/WorkApproval.sol
+  - packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol
   - packages/shared/src/hooks/admin-ui/hypercerts/types.ts
   - packages/shared/src/hooks/garden/useGardenPermissions.ts
   - packages/shared/src/hooks/hypercerts/useMintHypercert.ts
@@ -148,7 +164,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 
 - **For example:** A steward approves a planting submission with feedback and a confidence level.
 - **Also called:** work review, approval attestation.
-- **Not the same as:** Work, Assessment.
+- **Not the same as:** Work, Assessment, a kept promise, a payment receipt.
 - **Read more:** [Review Work](/community/steward-guide/reviewing-work).
 
 ### Assessment {#assessment}
@@ -284,6 +300,12 @@ Agree to the part described by a promise. Some promises allow direct take-up; ot
 
 Taking up a request makes you its provider. Taking up an offer makes you its recipient. [Guide](/community/gardener-guide/keep-a-promise).
 
+### Approved participation request {#approved-participation}
+
+A steward accepted this request to take up a promise. The decision tells you who will take part. Work review happens later, on the submission itself.
+
+Your garden asked to provide a repair. When its request reads Approved, your garden can start the repair. [Guide](/community/steward-guide/review-promises).
+
 ### Campaign {#campaign}
 
 A focused period of promises. It can run beside the garden's main season or on its own. Both seasons and campaigns are commitment cycles.
@@ -322,9 +344,9 @@ Two planting rows may refer to different plots or amounts. [Guide](/community/ga
 
 ### Linked and counted work {#linked-work}
 
-Linked work points a submission at a promise's requirement. Approval reviews that submission. Counting applies eligible approved work toward the requirement. These are separate results.
+Approved means a steward accepted your work submission. Work can stand on its own. If you linked it to a promise requirement, eligible work can count automatically. Check the promise for counted work and whether it was kept. Check your wallet receipt for any G$ payment.
 
-Approved linked work can still be waiting for a steward to count it. [Guide](/community/steward-guide/review-promises).
+If the promise says “Approved · waiting for a steward to count it”, ask your steward to count the existing submission. You do not need to submit it again. [Guide](/community/gardener-guide/keep-a-promise).
 
 ### Recognition and split {#recognition}
 
@@ -346,9 +368,21 @@ Three created promises and one failed row are a partly completed batch. [Guide](
 
 ### Promise states {#promise-states}
 
-Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. Kept means enough valid confirmations arrived. Withdrawn and Lapsed remain readable history.
+Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. [Kept](#kept) can follow confirmation or a steward's dispute decision. Withdrawn and Lapsed remain readable history.
 
 Kept does not mean paid. A Settled list groups finished records; it is not a list of payment receipts. [Guide](/community/gardener-guide/confirm-a-promise).
+
+### Kept {#kept}
+
+A promise reads Kept when it reaches its required number of valid confirmations from outside the contributing team or an authorized steward resolves a dispute as kept. The confirmation history names who confirmed and gives the reason for any fallback. A dispute resolution records the reason and names no confirmer for that decision.
+
+On the confirmation path, one of three required confirmations leaves the promise waiting for two more. To check payment after a promise reads Kept, look at its reward terms and the recipient's receipt. [Guide](/community/gardener-guide/confirm-a-promise).
+
+### Arrived in Recent support {#arrived-wallet-receipt}
+
+Arrived in Recent support means the G$ transfer reached this wallet. A promise can carry a reward when its accepted terms include one. The paying garden needs an active settlement account, and a steward sends the payout from its Safe.
+
+If your receipt says Support on its way, delivery is still pending. If a garden took up the request, check with its steward about the receiving garden's Safe. [Guide](/community/gardener-guide/keep-a-promise).
 
 ### Season and campaign states {#cycle-states}
 

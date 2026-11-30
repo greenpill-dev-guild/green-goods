@@ -513,7 +513,7 @@
       "who_touches_it": ["Steward", "Gardener"],
       "example": "A steward approves a planting submission with feedback and a confidence level.",
       "aliases": ["work review", "approval attestation"],
-      "not_confused_with": ["Work", "Assessment"]
+      "not_confused_with": ["Work", "Assessment", "a kept promise", "a payment receipt"]
     },
     {
       "ref": "entity:assessment",
@@ -783,7 +783,7 @@
       "claim": "Stewards approve or reject submitted work through a separate attestation.",
       "audience": ["steward", "funder", "evaluator"],
       "maturity": "available",
-      "term_refs": ["entity:work", "persona:steward"],
+      "term_refs": ["entity:work", "entity:work-approval", "persona:steward"],
       "evidence": [
         {
           "file": "packages/contracts/src/resolvers/WorkApproval.sol",
@@ -1173,6 +1173,18 @@
       ]
     },
     {
+      "id": "approved-participation",
+      "label": "Approved participation request",
+      "status": { "label": "Approved", "record": "participation request" },
+      "meaning": "A steward accepted this request to take up a promise. The decision tells you who will take part. Work review happens later, on the submission itself.",
+      "example": "Your garden asked to provide a repair. When its request reads Approved, your garden can start the repair.",
+      "guide": "/community/steward-guide/review-promises",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol",
+        "packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx"
+      ]
+    },
+    {
       "id": "campaign",
       "label": "Campaign",
       "meaning": "A focused period of promises. It can run beside the garden's main season or on its own. Both seasons and campaigns are commitment cycles.",
@@ -1232,10 +1244,15 @@
     {
       "id": "linked-work",
       "label": "Linked and counted work",
-      "meaning": "Linked work points a submission at a promise's requirement. Approval reviews that submission. Counting applies eligible approved work toward the requirement. These are separate results.",
-      "example": "Approved linked work can still be waiting for a steward to count it.",
-      "guide": "/community/steward-guide/review-promises",
-      "source_of_truth": ["packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol"]
+      "status": { "label": "Approved", "record": "work submission" },
+      "meaning": "Approved means a steward accepted your work submission. Work can stand on its own. If you linked it to a promise requirement, eligible work can count automatically. Check the promise for counted work and whether it was kept. Check your wallet receipt for any G$ payment.",
+      "example": "If the promise says “Approved · waiting for a steward to count it”, ask your steward to count the existing submission. You do not need to submit it again.",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/resolvers/WorkApproval.sol",
+        "packages/contracts/src/lib/CommitmentPooling/ProofLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol"
+      ]
     },
     {
       "id": "recognition",
@@ -1273,12 +1290,37 @@
     {
       "id": "promise-states",
       "label": "Promise states",
-      "meaning": "Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. Kept means enough valid confirmations arrived. Withdrawn and Lapsed remain readable history.",
+      "meaning": "Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. [Kept](#kept) can follow confirmation or a steward's dispute decision. Withdrawn and Lapsed remain readable history.",
       "example": "Kept does not mean paid. A Settled list groups finished records; it is not a list of payment receipts.",
       "guide": "/community/gardener-guide/confirm-a-promise",
       "source_of_truth": [
         "packages/shared/src/i18n/en.json",
         "packages/shared/src/modules/commitment-pooling/selectors.ts"
+      ]
+    },
+    {
+      "id": "kept",
+      "label": "Kept",
+      "status": { "label": "Kept", "record": "promise" },
+      "meaning": "A promise reads Kept when it reaches its required number of valid confirmations from outside the contributing team or an authorized steward resolves a dispute as kept. The confirmation history names who confirmed and gives the reason for any fallback. A dispute resolution records the reason and names no confirmer for that decision.",
+      "example": "On the confirmation path, one of three required confirmations leaves the promise waiting for two more. To check payment after a promise reads Kept, look at its reward terms and the recipient's receipt.",
+      "guide": "/community/gardener-guide/confirm-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
+        "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol"
+      ]
+    },
+    {
+      "id": "arrived-wallet-receipt",
+      "label": "Arrived in Recent support",
+      "status": { "label": "Arrived", "record": "wallet receipt" },
+      "meaning": "Arrived in Recent support means the G$ transfer reached this wallet. A promise can carry a reward when its accepted terms include one. The paying garden needs an active settlement account, and a steward sends the payout from its Safe.",
+      "example": "If your receipt says Support on its way, delivery is still pending. If a garden took up the request, check with its steward about the receiving garden's Safe.",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx",
+        "docs/docs/community/gardener-guide/keep-a-promise.mdx"
       ]
     },
     {

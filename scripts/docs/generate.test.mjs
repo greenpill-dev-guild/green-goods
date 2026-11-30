@@ -680,6 +680,14 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   // An entry is the term's plain-language record. Its formal definition stays in the tables.
   const sidecar = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-ontology.json");
   const projectionData = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-projections.json");
+  // Agents must be able to cite the public glossary for the exact status they resolved.
+  const manifest = readJson(REPO_ROOT, "packages/shared/src/ontology/agent-manifest.generated.json");
+  for (const status of manifest.statuses) {
+    const entry = rendered.split(`{#${status.glossary.split("#")[1]}}`)[1]?.split("\n### ")[0] ?? "";
+    assert.ok(entry.includes(status.meaning), `missing meaning for ${status.label} on ${status.record}`);
+    assert.ok(entry.includes(status.example));
+    assert.ok(entry.includes(`[Guide](${status.guide})`));
+  }
   const garden = sidecar.entities.find((entity) => entity.id === "garden");
   const gardenConcept = projectionData.human_concepts.find((concept) => concept.ref === "entity:garden");
   assert.ok(everyday.text.includes(`**${gardenConcept.plain_name}.**`));

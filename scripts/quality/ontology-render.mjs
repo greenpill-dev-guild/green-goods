@@ -368,7 +368,7 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("## Agent query seam");
   lines.push("");
   lines.push(
-    "Agents and application code should use the compact read-only query API exported by `@green-goods/shared`. It resolves canonical ids, typed refs, display names, and declared aliases without importing the full semantic sidecar."
+    "Agents can import the read-only query API from `@green-goods/shared/ontology/query`. It reads the generated manifest and works without wallet or indexer configuration. Term lookups accept canonical ids, typed refs, display names and declared aliases."
   );
   lines.push("");
   lines.push("```ts");
@@ -376,18 +376,29 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("  getOntologyMaturity,");
   lines.push("  getOntologyRelationships,");
   lines.push("  getOntologySafeClaims,");
+  lines.push("  getOntologyStatus,");
   lines.push("  getOntologyTerm,");
-  lines.push("} from \"@green-goods/shared\";");
+  lines.push("} from \"@green-goods/shared/ontology/query\";");
   lines.push("");
   lines.push('const term = getOntologyTerm("Commitment");');
   lines.push('const maturity = getOntologyMaturity("entity:commitment");');
   lines.push('const relationships = getOntologyRelationships("Commitment");');
   lines.push('const claims = getOntologySafeClaims("Commitment");');
+  lines.push('const work = getOntologyStatus("Approved", "work submission");');
   lines.push("```");
   lines.push("");
   lines.push(
     "Use `maturity.availability` and the returned evidence before making a release claim. A canonical term can still be planned or deployed without being available to users."
   );
+  lines.push("");
+  lines.push("Term results include examples and `not_confused_with` where documented. Each safe claim includes its supporting files, notes and verification date.");
+  lines.push("");
+  lines.push("For a label on screen, pass the label and the kind of record that displays it. A `matched` result includes the meaning, example, glossary link, guide and source files. With a known label alone, `needs-record` lists the record types the lookup covers. Ask which record the reader saw. An unsupported label or combination returns `unknown`.");
+  lines.push("");
+  for (const status of projectStatuses(projections)) {
+    const sources = status.source_of_truth.map((file) => `\`${esc(file)}\``).join(", ");
+    lines.push(`- **${esc(status.label)}** on a ${esc(status.record)}. See the [glossary](${status.glossary}) and [guide](${status.guide}). Supporting files include ${sources}.`);
+  }
   lines.push("");
 
   lines.push("## Known Issues");
@@ -595,6 +606,14 @@ export function renderMarketingClaimsMdx(projections) {
   return lines.join("\n");
 }
 
+function projectStatuses(projections) {
+  return (projections.community_terms ?? [])
+    .filter((term) => term.status)
+    .map(({ id, status, meaning, example, guide, source_of_truth }) => ({
+      ...status, meaning, example, glossary: `/glossary#${id}`, guide, source_of_truth,
+    }));
+}
+
 export function renderAgentManifest(ontology, projections) {
   const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
   const humanByRef = new Map(projections.human_concepts.map((item) => [item.ref, item]));
@@ -607,8 +626,17 @@ export function renderAgentManifest(ontology, projections) {
         maturity: claim.maturity,
         safe_wording: claim.safe_wording,
         verified_at: claim.verified_at,
+        evidence: claim.evidence,
       });
     }
+  }
+  function humanFields(ref) {
+    const concept = humanByRef.get(ref);
+    return {
+      aliases: concept?.aliases ?? [],
+      example: concept?.example,
+      not_confused_with: concept?.not_confused_with ?? [],
+    };
   }
   const terms = [];
   for (const entity of ontology.entities) {
@@ -621,7 +649,7 @@ export function renderAgentManifest(ontology, projections) {
       definition: entity.definition,
       semantic_status: entity.semantic_status,
       surfaces: entity.surfaces,
-      aliases: humanByRef.get(ref)?.aliases ?? [],
+      ...humanFields(ref),
       relationships: entity.relationships ?? [],
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
@@ -637,13 +665,14 @@ export function renderAgentManifest(ontology, projections) {
       definition: persona.definition,
       semantic_status: "canonical",
       surfaces: persona.surfaces,
-      aliases: humanByRef.get(ref)?.aliases ?? [],
+      ...humanFields(ref),
       relationships: [],
       maturity: null,
       safe_claims: claimsByRef.get(ref) ?? [],
     });
   }
-  const pretty = JSON.stringify({ version: 1, verified_at: ontology.meta.last_verified, terms }, null, 2);
+  const statuses = projectStatuses(projections);
+  const pretty = JSON.stringify({ version: 1, verified_at: ontology.meta.last_verified, terms, statuses }, null, 2);
   const lines = pretty.split("\n");
   const compact = [];
   for (let index = 0; index < lines.length; index += 1) {

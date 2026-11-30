@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:1badd1f853ca8c7da492297e5b625315d55e5268f9c50217d317bc186e8ee83a"
+source_digest: "sha256:31b4a5abff1053e0abb6479ae6ed8d9d2b9b3ae8970d03d1cc46b9e0623621dc"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -1014,23 +1014,34 @@ _Implementation evidence: `packages/agent/src/services/voucher-awards.ts#createV
 
 ## Agent query seam
 
-Agents and application code should use the compact read-only query API exported by `@green-goods/shared`. It resolves canonical ids, typed refs, display names, and declared aliases without importing the full semantic sidecar.
+Agents can import the read-only query API from `@green-goods/shared/ontology/query`. It reads the generated manifest and works without wallet or indexer configuration. Term lookups accept canonical ids, typed refs, display names and declared aliases.
 
 ```ts
 import {
   getOntologyMaturity,
   getOntologyRelationships,
   getOntologySafeClaims,
+  getOntologyStatus,
   getOntologyTerm,
-} from "@green-goods/shared";
+} from "@green-goods/shared/ontology/query";
 
 const term = getOntologyTerm("Commitment");
 const maturity = getOntologyMaturity("entity:commitment");
 const relationships = getOntologyRelationships("Commitment");
 const claims = getOntologySafeClaims("Commitment");
+const work = getOntologyStatus("Approved", "work submission");
 ```
 
 Use `maturity.availability` and the returned evidence before making a release claim. A canonical term can still be planned or deployed without being available to users.
+
+Term results include examples and `not_confused_with` where documented. Each safe claim includes its supporting files, notes and verification date.
+
+For a label on screen, pass the label and the kind of record that displays it. A `matched` result includes the meaning, example, glossary link, guide and source files. With a known label alone, `needs-record` lists the record types the lookup covers. Ask which record the reader saw. An unsupported label or combination returns `unknown`.
+
+- **Approved** on a participation request. See the [glossary](/glossary#approved-participation) and [guide](/community/steward-guide/review-promises). Supporting files include `packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol`, `packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx`.
+- **Approved** on a work submission. See the [glossary](/glossary#linked-work) and [guide](/community/gardener-guide/keep-a-promise). Supporting files include `packages/contracts/src/resolvers/WorkApproval.sol`, `packages/contracts/src/lib/CommitmentPooling/ProofLib.sol`, `packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol`.
+- **Kept** on a promise. See the [glossary](/glossary#kept) and [guide](/community/gardener-guide/confirm-a-promise). Supporting files include `packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol`, `packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol`, `packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol`.
+- **Arrived** on a wallet receipt. See the [glossary](/glossary#arrived-wallet-receipt) and [guide](/community/gardener-guide/keep-a-promise). Supporting files include `packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx`, `docs/docs/community/gardener-guide/keep-a-promise.mdx`.
 
 ## Known Issues
 

@@ -734,6 +734,17 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
   unique("capabilities", projections.capabilities.map((item) => item.ref));
   unique("human concepts", projections.human_concepts.map((item) => item.ref));
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
+  const statusKeys = [];
+  for (const term of projections.community_terms ?? []) {
+    if (term.status === undefined) continue;
+    const { label, record } = term.status ?? {};
+    if (![label, record].every((value) => typeof value === "string" && value.trim() && value === value.trim())) {
+      errors.push(`status ${term.id}: supply a label and record without surrounding whitespace`);
+      continue;
+    }
+    statusKeys.push(JSON.stringify([label.toLowerCase(), record.toLowerCase()]));
+  }
+  unique("record statuses", statusKeys);
 
   const capabilityRefs = new Set(projections.capabilities.map((item) => item.ref));
   const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
