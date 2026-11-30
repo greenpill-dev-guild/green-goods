@@ -393,11 +393,25 @@ test("PUB-060 An unlisted garden opens directly and stays off the public lists",
       path === "/gardens" ? page.locator("#archive") : page.getByTestId("public-fund-garden-grid");
     const links = list.locator('a[href^="/gardens/"]').filter({ has: page.locator("h3") });
     await expect(links.first(), "the list has loaded real gardens").toBeVisible(waitForData);
-    const destinations = await links.evaluateAll((nodes) =>
-      nodes.map((node) => (node as HTMLAnchorElement).href)
+    const entries = await links.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        address: node.getAttribute("data-garden-id"),
+        href: (node as HTMLAnchorElement).href,
+      }))
     );
-    for (const href of new Set(destinations)) {
-      // A slug can be shared by a listed and an unlisted garden. The detail read identifies its owner.
+    if (entries.some((row) => row.address !== null)) {
+      for (const row of entries) {
+        expect(row.address).toMatch(/^0x[0-9a-f]{40}$/i);
+        expect(row.address!.toLowerCase()).not.toBe(garden.address.toLowerCase());
+      }
+      continue;
+    }
+    // Older releases expose only the route. If cards share a slug, their row identities
+    // cannot be distinguished there. Otherwise resolve the address through the detail read.
+    const destinations = entries.map((row) => row.href);
+    if (new Set(destinations).size !== destinations.length)
+      blocked("Needs the deployed garden ID on listing cards to distinguish duplicate routes.");
+    for (const href of destinations) {
       const [pool] = await Promise.all([
         page.waitForResponse(
           (r) => /\bquery\s+PublicGardenPool\b/.test(r.request().postData() ?? ""),

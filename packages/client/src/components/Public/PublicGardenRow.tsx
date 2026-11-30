@@ -79,6 +79,7 @@ export function PublicGardenRow({
       >
         <Link
           to={`/gardens/${garden.slug}`}
+          data-garden-id={garden.id}
           viewTransition
           className="group flex min-w-0 flex-1 basis-0 items-start gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2 sm:gap-5"
           aria-label={garden.name}
