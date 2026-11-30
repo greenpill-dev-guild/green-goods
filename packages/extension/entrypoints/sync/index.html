@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grove G0 direct sync</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 1rem; max-width: 46rem; background: #f8f5ee; color: #2b2a26; font: 14px/1.4 system-ui, sans-serif; }
+      textarea { width: 100%; height: 4.5rem; font: 12px ui-monospace, monospace; }
+      button { margin: 0.25rem 0.25rem 0.25rem 0; }
+      pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Grove G0 direct sync</h1>
+    <p>
+      Two browsers on one Wi-Fi, with no internet, connect over WebRTC by swapping setup codes. The
+      g0 rig drives this page through <code>window.__sync</code>. For a manual run: press Make my code on
+      one laptop, carry the code to the other, paste it and press Use their code, then carry the answer
+      back the same way. Every file is random test data.
+    </p>
+    <label>My code <textarea id="mine" readonly></textarea></label>
+    <button id="make-code" type="button">Make my code</button>
+    <label>Their code <textarea id="theirs"></textarea></label>
+    <button id="use-code" type="button">Use their code</button>
+    <button id="send-file" type="button">Send them a 10 MB test file</button>
+    <button id="sync" type="button">Sync</button>
+    <button id="open-files" type="button">Open my files</button>
+    <pre id="log"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

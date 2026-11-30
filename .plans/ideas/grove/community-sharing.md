@@ -158,12 +158,12 @@ Clients track signed versions to detect a rollback they have seen before. A firs
 | Carrier | Standing | Boundary |
 |---|---|---|
 | Encrypted file | MVP (D21) | Share sheet, a cable or any messenger can carry it. It is the only carrier and the permanent fallback |
-| Direct sync between open devices | Next lane (D42, C10) | Carries the same signed, encrypted files. Needs a signalling service and often a relay, and both devices must be awake |
+| Direct sync between open devices | Next lane (D42, D56, C10) | Carries the same signed, encrypted files over WebRTC in the browser. On one Wi-Fi, two setup codes replace a signalling service and no relay is needed. Both devices must be awake and on the same network. Each side checks the other's certificate against the member list first |
 | Hosted mailbox | A later lane, after direct sync | A generic store of opaque objects: put, get, list and delete by an unguessable name. Solid is the preferred adapter (D12); the interface is proved first so identity and keys never depend on a provider. See the [storage spike](storage-comparison-spike.md) |
 | Sensors | Later | File import first. Web Bluetooth reaches supported peripherals in Chromium only and is absent on iOS |
 | KOI | Next lane | Discovery and provenance between communities. It receives only what was approved for its audience and grants no membership |
 
-Devices keep selected copies and exchange them when a person carries a file across. That is the mesh of devices in its simplest form (D32): nothing is discovered or relayed automatically, and no browser stays reachable in the background. Direct sync between devices that are open at the same time is the next lane (D42). Unattended delivery needs a reachable store, which is why the mailbox follows it.
+Devices keep selected copies and exchange them when a person carries a file across. That is the mesh of devices in its simplest form (D32): nothing is discovered automatically, and no browser stays reachable in the background. Direct sync between devices that are open at the same time is the next lane (D42, D56). With it, a member's device also carries files it cannot open and offers them to every member's device it meets, so a record moves through people who go between places (D57). A carrier sees a carried file's size, its time and how many recipients it has, never its content; it cannot tell who the recipients are, and a device outside the garden is never given one. How long carried files are kept is open (O24). Unattended delivery needs a reachable store, which is why the mailbox follows it.
 
 ## Co-editing, later
 
