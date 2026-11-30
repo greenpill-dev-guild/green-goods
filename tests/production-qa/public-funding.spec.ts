@@ -202,76 +202,78 @@ test("PUB-051 A private receipt shows its record and a tokenless link explains r
 }) => {
   const page = await qa.openSite("/fund");
   const supplied = process.env.GREEN_GOODS_QA_RECEIPT_URL;
-  let receipt: URL | undefined;
+  const absentGarden = "qa-no-such-funding-garden";
+  const banner = (tab: Page) =>
+    tab.getByText(/couldn.t find a garden matching|couldn.t tell which garden/i);
+  let intent = "qa-missing-receipt-token";
   if (supplied) {
+    let receipt: URL;
     try {
       receipt = new URL(supplied);
     } catch {
       throw new Error("The configured receipt URL is invalid.");
     }
+    const id = receipt.searchParams.get("intent");
     if (
       receipt.origin !== new URL(profile.appOrigin).origin ||
+      receipt.username ||
+      receipt.password ||
       receipt.pathname !== "/fund" ||
-      !receipt.searchParams.get("intent") ||
+      !id ||
       !new URLSearchParams(receipt.hash.slice(1)).get("receiptToken")
-    )
+    ) {
       throw new Error("The receipt fixture must be a tokenized Fund link for this environment.");
+    }
+    intent = id;
+    receipt.searchParams.set("garden", absentGarden);
+    // The application scrubs the private fragment. Keep it out of Playwright navigation messages.
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === "GET" &&
+          new URL(r.url()).pathname.endsWith("/public/funding-intents/" + encodeURIComponent(id)),
+        waitForData
+      ),
+      page.evaluate((href) => window.location.assign(href), receipt.href),
+    ]);
+    expect(response.ok(), "the private receipt is readable").toBe(true);
+    const data = (await response.json()).publicReceipt;
+    const record = page.locator('section[aria-labelledby="public-fund-receipt-title"]');
+    await expect(record).toBeVisible(waitForData);
+    await expect(record.getByRole("heading")).toHaveText(data.garden.name);
+    const value = (name: RegExp) => record.locator("dt").filter({ hasText: name }).locator("+ dd");
+    expect(data.fundingIntent).toBe("endow");
+    await expect(value(/^intent$/i)).toHaveText(/endow/i);
+    await expect(value(/^amount$/i)).toContainText(String(data.amount.amountUsd) + " USD");
+    const statusLabels: Record<string, string> = {
+      funded: "Funded",
+      funded_late: "Funded (late confirmation)",
+      refunded: "Refunded",
+    };
+    expect(
+      statusLabels[data.status],
+      "a settled receipt has a funded or refunded status"
+    ).toBeTruthy();
+    await expect(value(/^status$/i)).toHaveText(statusLabels[data.status]);
+    expect(data.fundingTxHash).toMatch(/^0x[0-9a-f]{64}$/i);
+    expect(data.receiverAddress).toMatch(/^0x[0-9a-f]{40}$/i);
+    await record.locator("summary").click();
+    await expect(value(/^transaction$/i)).toHaveText(data.fundingTxHash);
+    await expect(value(/receiver/i)).toHaveText(data.receiverAddress);
+    await expect(banner(page)).toHaveCount(0);
   }
+  // A new tab has no receipt token in session storage.
   const tokenless = new URL("/fund", profile.appOrigin);
-  tokenless.searchParams.set(
-    "intent",
-    receipt?.searchParams.get("intent") ?? "qa-missing-receipt-token"
-  );
-  tokenless.searchParams.set("garden", "qa-no-such-funding-garden");
-  await navigate(page, tokenless.href);
-  await expect(page.getByText(/couldn.t find your receipt token/i)).toBeVisible(waitForData);
-  const banner = page.getByText(/couldn.t find a garden matching|couldn.t tell which garden/i);
-  await expect(banner).toHaveCount(0);
-  const back = page.getByRole("link", { name: "Back to Fund", exact: true });
-  await back.click();
-  await expect(page).toHaveURL(new URL("/fund", profile.appOrigin).href);
-  await expect(gardenLinks(page).first()).toBeVisible(waitForData);
-  if (!receipt)
+  tokenless.searchParams.set("intent", intent);
+  tokenless.searchParams.set("garden", absentGarden);
+  const clean = await qa.openSite(tokenless.pathname + tokenless.search);
+  await expect(clean.getByText(/couldn.t find your receipt token/i)).toBeVisible(waitForData);
+  await expect(banner(clean)).toHaveCount(0);
+  await clean.getByRole("link", { name: "Back to Fund", exact: true }).click();
+  await expect(clean).toHaveURL(new URL("/fund", profile.appOrigin).href);
+  await expect(gardenLinks(clean).first()).toBeVisible(waitForData);
+  if (!supplied)
     blocked(
       "Needs an existing checkout-issued endowment receipt with a token, transaction and receiver for this environment."
     );
-  // Keep the private fragment out of Playwright navigation errors and assertion messages.
-  receipt.searchParams.set("garden", "qa-no-such-funding-garden");
-  await page.evaluate((href) => window.location.assign(href), receipt.href);
-  const record = page.locator('section[aria-labelledby="public-fund-receipt-title"]');
-  await expect(record).toBeVisible(waitForData);
-  await expect(
-    record
-      .locator("dt")
-      .filter({ hasText: /^intent$/i })
-      .locator("+ dd")
-  ).toHaveText(/endow/i);
-  await expect(
-    record
-      .locator("dt")
-      .filter({ hasText: /^amount$/i })
-      .locator("+ dd")
-  ).toHaveText(/\d.*USD/i);
-  await expect(
-    record
-      .locator("dt")
-      .filter({ hasText: /^status$/i })
-      .locator("+ dd")
-  ).toHaveText(/\S/);
-  await record.locator("summary").click();
-  await expect(
-    record
-      .locator("dt")
-      .filter({ hasText: /^transaction$/i })
-      .locator("+ dd")
-  ).toHaveText(/^0x[0-9a-f]{64}$/i);
-  await expect(
-    record
-      .locator("dt")
-      .filter({ hasText: /receiver/i })
-      .locator("+ dd")
-  ).toHaveText(/^0x[0-9a-f]{40}$/i);
-  await expect(banner).toHaveCount(0);
-  await back.click();
-  await expect(gardenLinks(page).first()).toBeVisible(waitForData);
 });
