@@ -342,6 +342,23 @@ export async function skipTermsNotice(page: Page): Promise<void> {
   }
 }
 
+/**
+ * The App can ask for the Terms of Use a few seconds after sign-in, as a sheet that hides the rest of
+ * the page until it is answered. From now on, whenever that browsing notice ("Skip for Now") covers
+ * the page before an action, it is skipped, never accepted. The notice at upload offers Cancel, not
+ * Skip for Now, so a write case's own terms step is untouched.
+ */
+export async function skipTermsWhenAsked(page: Page): Promise<void> {
+  const skip = page.getByRole("button", { name: /^skip for now$/i });
+  const notice = page
+    .getByRole("dialog")
+    .filter({ hasText: "Before You Share" })
+    .filter({ has: skip });
+  await page.addLocatorHandler(notice, async () => {
+    await notice.getByRole("button", { name: /^skip for now$/i }).click();
+  });
+}
+
 /** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
 export async function signInApp(app: Page): Promise<void> {
   await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));

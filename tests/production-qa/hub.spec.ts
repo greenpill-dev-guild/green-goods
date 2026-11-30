@@ -2,7 +2,7 @@
 // routes, steps and expected results are the catalog's. The steward's garden is the one the Hub selects for it
 // (Aiyeloja Family Garden for the QA steward).
 import type { Page } from "@playwright/test";
-import { expect, signInHub, skipTermsNotice, test } from "./qa-test";
+import { blocked, expect, signInHub, skipTermsNotice, test } from "./qa-test";
 
 /** Opens a Hub path, signed in, and waits for it to settle. */
 async function hubAt(hub: Page, path: string): Promise<void> {
@@ -249,4 +249,91 @@ test("ADM-006 Certification flow does not overpromise transaction state", async 
   ).toHaveCount(0);
   await dialog.getByRole("button", { name: /^cancel$/i }).click();
   await expect(dialog, "Cancel closes the form").toBeHidden();
+});
+
+/** What Review → Confirm shows for the garden in the header: its tab's count, its rows, and their kinds. */
+async function readConfirm(hub: Page): Promise<{ count: number; rows: number; protocol: number }> {
+  const queue = hub.locator('[data-component="ReviewConfirmQueue"]');
+  const rows = queue.locator(
+    '[data-testid^="review-confirm-"]:not([data-testid="review-confirm-queue"])'
+  );
+  const empty = queue.getByRole("heading", { name: "Nothing to confirm" });
+  // Loading is a busy skeleton and an unreadable queue is an alert; neither is the empty state.
+  await expect(
+    rows.first().or(empty).or(queue.getByRole("alert")).first(),
+    "the stage settles"
+  ).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(queue.getByRole("alert"), "the confirmation queue could be read").toHaveCount(0);
+  const tab = hub.getByRole("tablist", { name: "Review pipeline stages" }).getByRole("tab", {
+    name: /^Confirm\b/,
+  });
+  await expect(tab, "the Confirm tab is shown to a steward").toBeVisible();
+  const badge = tab.locator(".gg-count-badge");
+  const count = (await badge.count())
+    ? Number((await badge.innerText()).match(/\d+/)?.[0] ?? 0)
+    : 0;
+  const shown = await rows.count();
+  if (shown === 0) {
+    await expect(empty, "an empty stage reads Nothing to confirm").toBeVisible();
+  }
+  return {
+    count,
+    rows: shown,
+    protocol: await queue.getByText("Needs the Green Goods team", { exact: true }).count(),
+  };
+}
+
+test("ADM-144 Review → Confirm lists only what the garden in the header confirms, or what waits on you in its pool", async ({
+  qa,
+}) => {
+  const hub = await qa.openHub("/");
+  await signInHub(hub);
+  await hubAt(hub, "/review/confirm");
+  // With several gardens the header chip is a menu; with one it is a plain label.
+  const trigger = hub.locator('[data-component="GardenChip"][data-slot="trigger"]');
+  const gardens: string[] = [];
+  if (await trigger.isVisible().catch(() => false)) {
+    await trigger.click();
+    const menu = hub.locator('[data-component="GardenChip"][data-slot="menu"]');
+    await expect(menu, "the chip lists the steward's gardens").toBeVisible({ timeout: 15_000 });
+    for (const option of await menu.locator('[data-slot="option"]').all()) {
+      gardens.push((await option.innerText()).trim());
+    }
+    await hub.keyboard.press("Escape");
+  } else {
+    gardens.push((await hub.locator('[data-component="GardenChip"]').first().innerText()).trim());
+  }
+  const seen: { garden: string; count: number; rows: number }[] = [];
+  for (const [index, garden] of gardens.slice(0, 2).entries()) {
+    if (index > 0) {
+      await trigger.click();
+      await hub
+        .locator('[data-component="GardenChip"][data-slot="menu"] [data-slot="option"]')
+        .filter({ hasText: garden })
+        .first()
+        .click();
+      await expect(trigger, `the header now names ${garden}`).toContainText(garden, {
+        timeout: 15_000,
+      });
+      await hub.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+    }
+    const stage = await readConfirm(hub);
+    seen.push({ garden, count: stage.count, rows: stage.rows });
+    expect(stage.count, `the Confirm tab's count matches its rows for ${garden}`).toBe(stage.rows);
+    expect(stage.protocol, `no Needs the Green Goods team row for ${garden}`).toBe(0);
+  }
+  test.info().annotations.push({
+    type: "confirm stages",
+    description: seen.map((s) => `${s.garden}: ${s.rows} waiting`).join("; "),
+  });
+  if (seen.length < 2) {
+    blocked("the steward manages one garden, so a second garden's stage could not be read");
+  }
+  if (!seen.some((s) => s.rows > 0) || !seen.some((s) => s.rows === 0)) {
+    blocked(
+      "the case needs one garden with a commitment waiting for confirmation and one with none; the live gardens did not give both"
+    );
+  }
 });
