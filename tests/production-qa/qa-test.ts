@@ -390,7 +390,11 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
   await hub.getByTestId("other-ways-button").click();
   await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
   const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
-  const qaWallet = chooser.getByRole("button", { name: QA_WALLET_NAME, exact: true });
+  // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
+  // accessible name is the name twice.
+  const qaWallet = chooser
+    .getByRole("button")
+    .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
   const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
   await expect(qaWallet.or(named).first(), "the Hub's wallet chooser").toBeVisible({
     timeout: 30_000,
