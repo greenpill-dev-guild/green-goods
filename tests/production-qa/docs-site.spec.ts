@@ -119,10 +119,10 @@ test("DOCS-005 A keyboard reader sees focus through the header, sidebar and arti
   const page = await openDocs(qa, "/community/how-it-works");
   const sections: string[] = [];
   const visited = new Set<number>();
+  await page.keyboard.press("Tab");
   while (!sections.includes("article")) {
-    await page.keyboard.press("Tab");
-    const stop = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement;
+    const focused = await page.evaluateHandle(() => document.activeElement as HTMLElement);
+    const stop = await focused.evaluate((el) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       return {
@@ -143,31 +143,42 @@ test("DOCS-005 A keyboard reader sees focus through the header, sidebar and arti
           rect.right > 0 &&
           rect.left < innerWidth &&
           el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
-        ring:
-          (style.outlineStyle !== "none" &&
-            parseFloat(style.outlineWidth) > 0 &&
-            style.outlineColor !== "rgba(0, 0, 0, 0)") ||
-          style.boxShadow !== "none",
+        outline: style.outline,
+        hasOutline:
+          style.outlineStyle !== "none" &&
+          parseFloat(style.outlineWidth) > 0 &&
+          style.outlineColor !== "rgba(0, 0, 0, 0)",
+        shadow: style.boxShadow,
       };
     });
     expect(visited.has(stop.index), "Tab reaches the article before revisiting a control").toBe(
       false
     );
     visited.add(stop.index);
-    expect(stop.visible && stop.ring, "visible keyboard focus on " + stop.name).toBe(true);
+    // Tab normally, then read the same control after focus has left it.
+    await page.keyboard.press("Tab");
+    const resting = await focused.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { outline: style.outline, shadow: style.boxShadow };
+    });
+    await focused.dispose();
+    const focusRing =
+      (stop.hasOutline && stop.outline !== resting.outline) ||
+      (stop.shadow !== "none" && stop.shadow !== resting.shadow);
+    expect(stop.visible && focusRing, "visible keyboard focus on " + stop.name).toBe(true);
     if (stop.section && !sections.includes(stop.section)) sections.push(stop.section);
   }
   expect(sections).toEqual(["header", "sidebar", "article"]);
   const fresh = await openDocs(qa, "/community/how-it-works");
   const skip = fresh.getByRole("link", { name: /skip to (main )?content/i });
-  if (await skip.count()) {
-    await fresh.keyboard.press("Tab");
-    await expect(skip).toBeFocused();
-    await fresh.keyboard.press("Enter");
-    if (!(await fresh.locator("main:focus, main :focus").count()))
-      await fresh.keyboard.press("Tab");
-    await expect(fresh.locator("main:focus, main :focus")).toHaveCount(1);
-  }
+  // How It Works uses the classic docs layout, which provides the catalog's optional skip link.
+  await expect(skip).toBeAttached();
+  await fresh.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await fresh.keyboard.press("Enter");
+  const contentFocus = fresh.locator("main:focus, main :focus");
+  if (!(await contentFocus.count())) await fresh.keyboard.press("Tab");
+  await expect(contentFocus).toHaveCount(1);
 });
 
 async function textContrasts(page: Page, kind: "diagram" | "code") {
