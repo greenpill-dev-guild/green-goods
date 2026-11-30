@@ -55,6 +55,7 @@ const TOOLCHAIN = [
   "scripts/lib/",
   "scripts/dev/node-cli.js",
   "scripts/ops/vercel-ignore.mjs",
+  "scripts/ops/vercel-install.mjs",
 ];
 // The only contracts paths the web bundles import (the package's `exports`).
 const CONTRACT_ARTIFACTS = [
