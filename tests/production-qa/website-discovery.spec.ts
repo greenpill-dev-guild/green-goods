@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Response } from "@playwright/test";
 import { blocked, expect, profile, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
@@ -50,15 +50,16 @@ test("PUB-007 Actions shows public content and public detail links", async ({ qa
   }
 });
 
-test("PUB-055 Action details show the record and close by Escape and scrim", async ({ qa }) => {
+test("PUB-063 Action details show the record and close by Escape and scrim", async ({ qa }) => {
   const page = await qa.openSite("/glossary");
   // Pick a published source from the public reads independently of the control under test.
   const cid = (reference: string) =>
     reference.match(/(?:^|[/.])(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,})(?=$|[/.?#])/i)?.[1];
-  const loaded = new Set<string>();
+  const documents = new Map<string, Response[]>();
   page.on("response", (response) => {
+    if (!response.ok() || response.request().method() !== "GET") return;
     const id = cid(response.url());
-    if (id && response.ok() && response.request().method() === "GET") loaded.add(id);
+    if (id) documents.set(id, [...(documents.get(id) ?? []), response]);
   });
   const [index] = await Promise.all([
     page.waitForResponse(
@@ -75,13 +76,32 @@ test("PUB-055 Action details show the record and close by Escape and scrim", asy
     blocked("Needs a published action with an external instructions source.");
   const { cards } = actionList(page);
   await expect(cards).toHaveCount(rows.length, loadTime);
-  const available = (ref: string | undefined) => Boolean(ref && loaded.has(ref));
+  // A successful gateway response can still hold an error page. The action only
+  // publishes the source link when its instructions parse without a fallback.
+  const readable = new Set<string>();
+  const published = [...new Set(refs.filter((ref): ref is string => ref !== undefined))];
+  for (const ref of published) {
+    for (const response of documents.get(ref) ?? []) {
+      const body = await response.text();
+      try {
+        JSON.parse(body);
+        readable.add(ref);
+        break;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+  }
+  const available = (ref: string | undefined) => ref !== undefined && readable.has(ref);
   const withMedia = refs.findIndex((ref, i) => available(ref) && rows[i].media?.length);
   const position = withMedia >= 0 ? withMedia : refs.findIndex(available);
-  expect(
-    position,
-    "at least one published instructions document loaded for these action cards"
-  ).toBeGreaterThanOrEqual(0);
+  if (position < 0) {
+    expect(
+      published.every((ref) => documents.has(ref)),
+      "the published instructions could all be read"
+    ).toBe(true);
+    blocked("Needs a published action whose instructions parse as JSON.");
+  }
   const card = cards.nth(position);
   const title = await card.locator("h3").innerText();
   const domain = await card.locator(":scope > span").textContent();
