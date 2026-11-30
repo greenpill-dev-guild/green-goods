@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { changedBetween, decide, isInput, SITES } from "./vercel-ignore.mjs";
+import { pinnedBun } from "./vercel-install.mjs";
 
 // A hook's GIT_DIR outranks `cwd`, so without this `changedBetween` reads the repository being
 // pushed instead of the fixture the test builds.
@@ -153,6 +154,36 @@ test("every site's vercel.json calls this step with a site it knows", () => {
     assert.ok(existsSync(resolve(ROOT, root, script)), `${root}/vercel.json -> ${script}`);
     assert.equal(resolve(ROOT, root, script), resolve(ROOT, "scripts/ops/vercel-ignore.mjs"));
   }
+});
+
+// Vercel's image Bun can trail the pinned one, and a lockfile the pinned Bun wrote then fails the
+// frozen install on every deploy (28 Nov 2026: image 1.3.14, pin 1.4.4).
+test("every site installs through vercel-install.mjs, with the Bun the repository pins", () => {
+  const roots = {
+    client: "packages/client",
+    admin: "packages/admin",
+    design: "packages/shared",
+    docs: "docs",
+    qa: "packages/qa",
+  };
+  for (const [site, root] of Object.entries(roots)) {
+    const { installCommand } = JSON.parse(read(`${root}/vercel.json`));
+    const call = /node (\S*vercel-install\.mjs)(.*)$/.exec(installCommand ?? "");
+    assert.ok(call, `${root}/vercel.json installs through vercel-install.mjs`);
+    assert.doesNotMatch(installCommand, /\bbun install\b/, `${root}/vercel.json calls bun install itself`);
+    const cd = /^cd (\S+) &&/.exec(installCommand)?.[1] ?? ".";
+    assert.equal(resolve(ROOT, root, cd, call[1]), resolve(ROOT, "scripts/ops/vercel-install.mjs"));
+    assert.ok(isInput(site, "scripts/ops/vercel-install.mjs"), `${site} rebuilds when the install step changes`);
+  }
+  assert.match(JSON.parse(read("packages/qa/vercel.json")).installCommand, /--filter @green-goods\/qa$/);
+  assert.match(pinnedBun(JSON.parse(read("package.json"))) ?? "", /^\d+\.\d+\.\d+$/);
+});
+
+test("the install step needs an exact Bun pin", () => {
+  assert.equal(pinnedBun({ packageManager: "bun@1.4.4" }), "1.4.4");
+  assert.equal(pinnedBun({ packageManager: "bun@^1.4.4" }), null);
+  assert.equal(pinnedBun({ packageManager: "npm@11.0.0" }), null);
+  assert.equal(pinnedBun({}), null);
 });
 
 // Preview builds stay off to hold build cost down; alpha is the one preview branch that builds.
