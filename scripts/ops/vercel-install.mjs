@@ -10,10 +10,13 @@
  * pins 1.4.4.
  *
  * When the image's Bun is not the pinned version, this installs the pinned one from npm into a
- * temporary folder (npm checks the package's integrity) and runs the install with it. It uses the
- * platform binary npm unpacks under `@oven/`, because Bun's own postinstall, which links
- * `.bin/bun`, does not run where npm skips install scripts. The lockfile stays frozen either way.
- * Arguments pass through to `bun install`.
+ * temporary folder (npm checks the package's integrity against the registry) and runs the install
+ * with it. npm runs no install scripts there, so Bun's own postinstall never runs with the build's
+ * environment; the install uses the platform binary npm unpacks under `@oven/` instead. The
+ * lockfile stays frozen either way. Arguments pass through to `bun install`.
+ *
+ * Only the install uses the pinned Bun. The build commands after it still run on the image's Bun,
+ * as they did before.
  *
  * Runs from the repository root. Callers: `installCommand` in docs/vercel.json and
  * packages/{admin,client,qa,shared}/vercel.json.
@@ -42,6 +45,21 @@ function versionOf(bin) {
   }
 }
 
+/**
+ * The platform Bun npm unpacked under `<prefix>/node_modules/@oven/*`: the first binary whose
+ * `--version` is the pinned version, or null when none runs here. `versionOf` is injected so the
+ * choice can be tested without real binaries.
+ */
+export function pickBun(prefix, pinned, versionOf) {
+  const oven = join(prefix, "node_modules", "@oven");
+  if (!existsSync(oven)) return { bun: null, tried: [] };
+  const tried = readdirSync(oven)
+    .sort()
+    .map((pkg) => join(oven, pkg, "bin", "bun"))
+    .filter((bin) => existsSync(bin));
+  return { bun: tried.find((bin) => versionOf(bin) === pinned) ?? null, tried };
+}
+
 function main(args) {
   const pinned = pinnedBun(JSON.parse(readFileSync("package.json", "utf8")));
   if (!pinned) {
@@ -56,20 +74,26 @@ function main(args) {
     // From an empty folder, so the repository's own npm settings and overrides do not apply.
     execFileSync(
       "npm",
-      ["install", "--no-save", "--no-audit", "--no-fund", "--prefix", prefix, `bun@${pinned}`],
+      [
+        "install",
+        "--no-save",
+        "--no-audit",
+        "--no-fund",
+        "--ignore-scripts",
+        "--prefix",
+        prefix,
+        `bun@${pinned}`,
+      ],
       { cwd: prefix, stdio: "inherit" }
     );
-    const oven = join(prefix, "node_modules", "@oven");
-    const candidates = [
-      join(prefix, "node_modules", ".bin", "bun"),
-      ...(existsSync(oven) ? readdirSync(oven).sort().map((pkg) => join(oven, pkg, "bin", "bun")) : []),
-    ];
-    const runs = candidates.find((bin) => existsSync(bin) && versionOf(bin) === pinned);
-    if (!runs) {
-      console.error(`vercel-install: npm unpacked no Bun ${pinned} that runs here`);
+    const picked = pickBun(prefix, pinned, versionOf);
+    if (!picked.bun) {
+      console.error(
+        `vercel-install: npm unpacked no Bun ${pinned} that runs here (tried: ${picked.tried.join(", ") || "none"})`
+      );
       process.exit(1);
     }
-    bun = runs;
+    bun = picked.bun;
   }
   console.log(`vercel-install: bun install --frozen-lockfile ${args.join(" ")} with Bun ${pinned}`.trim());
   execFileSync(bun, ["install", "--frozen-lockfile", ...args], { stdio: "inherit" });

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { changedBetween, decide, isInput, SITES } from "./vercel-ignore.mjs";
-import { pinnedBun } from "./vercel-install.mjs";
+import { pickBun, pinnedBun } from "./vercel-install.mjs";
 
 // A hook's GIT_DIR outranks `cwd`, so without this `changedBetween` reads the repository being
 // pushed instead of the fixture the test builds.
@@ -177,6 +177,28 @@ test("every site installs through vercel-install.mjs, with the Bun the repositor
   }
   assert.match(JSON.parse(read("packages/qa/vercel.json")).installCommand, /--filter @green-goods\/qa$/);
   assert.match(pinnedBun(JSON.parse(read("package.json"))) ?? "", /^\d+\.\d+\.\d+$/);
+});
+
+// The outage's path: the image's Bun differs, npm unpacks the pinned one under @oven/, and only a
+// binary that answers with the pinned version is used.
+test("the install step picks the unpacked Bun that runs as the pinned version", () => {
+  const prefix = mkdtempSync(join(tmpdir(), "bun-pick-"));
+  try {
+    const bin = (pkg) => join(prefix, "node_modules", "@oven", pkg, "bin", "bun");
+    for (const pkg of ["bun-linux-x64", "bun-linux-x64-musl"]) {
+      mkdirSync(dirname(bin(pkg)), { recursive: true });
+      writeFileSync(bin(pkg), "");
+    }
+    const versions = { [bin("bun-linux-x64")]: null, [bin("bun-linux-x64-musl")]: "1.4.4" };
+    assert.deepEqual(pickBun(prefix, "1.4.4", (b) => versions[b]), {
+      bun: bin("bun-linux-x64-musl"),
+      tried: [bin("bun-linux-x64"), bin("bun-linux-x64-musl")],
+    });
+    assert.equal(pickBun(prefix, "1.4.4", () => "1.3.14").bun, null);
+    assert.deepEqual(pickBun(join(prefix, "missing"), "1.4.4", () => "1.4.4"), { bun: null, tried: [] });
+  } finally {
+    rmSync(prefix, { recursive: true, force: true });
+  }
 });
 
 test("the install step needs an exact Bun pin", () => {
