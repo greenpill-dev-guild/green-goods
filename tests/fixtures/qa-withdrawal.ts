@@ -36,9 +36,9 @@ const abi = parseAbi([
   "function maxWithdraw(address owner,uint256 maxLoss,address[] strategies) view returns (uint256)",
   "function withdraw(uint256 assets,address receiver,address owner,uint256 maxLoss,address[] strategies) returns (uint256)",
 ]);
-const maxLossBps = 100n; // The Hub's five-argument Octant withdrawal uses 1% and the default queue.
+// A zero maximum loss makes the deployed Octant vault revert if it cannot pay the exact amount.
 
-export function withdrawalCall(owner: Address): Hex {
+export function withdrawalCall(owner: Address, maxLossBps: 0n | 100n = 0n): Hex {
   return encodeFunctionData({
     abi,
     functionName: "withdraw",
@@ -122,7 +122,7 @@ export async function checkWithdrawalPosition(
       address: vault,
       abi,
       functionName: "maxWithdraw",
-      args: [signer, maxLossBps, []],
+      args: [signer, 0n, []],
       blockNumber,
     }),
   ] as const);

@@ -392,7 +392,10 @@ export class QaSigner {
     if (!request.to || !isAddress(request.to) || !this.contracts.has(getAddress(request.to))) {
       throw new SendRefused(4001, "The QA signer calls only the contracts this case named");
     }
+    let calldata = request.data && isHex(request.data) ? request.data : undefined;
     if (this.isWithdrawal) {
+      const exact = withdrawalCall(this.address);
+      const hubRequest = withdrawalCall(this.address, 100n);
       const approved = preflight(this.target.approval, await this.observed(0n));
       const vault = approvedWithdrawalVault(approved);
       if (
@@ -403,19 +406,21 @@ export class QaSigner {
         getAddress(request.to) !== vault ||
         (request.chainId !== undefined && chainIdOf(request.chainId) !== this.chain.id) ||
         (request.value !== undefined && BigInt(request.value) !== 0n) ||
-        request.data?.toLowerCase() !== withdrawalCall(this.address).toLowerCase()
+        (calldata?.toLowerCase() !== hubRequest && calldata?.toLowerCase() !== exact)
       ) {
         throw new SendRefused(4001, "The request differs from the approved self-withdrawal");
       }
       if (previousWithdrawalHash(this.target.ledgerDir))
         throw new GuardRefusal("duplicate", "The withdrawal already has a signed transaction");
       await checkWithdrawalPosition(this.publicClient, vault, this.address);
+      // The Hub permits 1% slippage. The scoped signer can only sign the zero-loss version.
+      calldata = exact;
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,
       chain: this.chain,
       to: getAddress(request.to),
-      data: request.data && isHex(request.data) ? request.data : undefined,
+      data: calldata,
       value: request.value ? BigInt(request.value) : undefined,
       gas: request.gas ? BigInt(request.gas) : undefined,
       type: "eip1559",

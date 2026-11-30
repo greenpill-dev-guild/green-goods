@@ -383,7 +383,11 @@ describe("the QA signer", () => {
       ]);
       expect(submissions.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       const tx = parseTransaction(raw!);
-      expect(tx).toMatchObject({ type: "eip1559", chainId: 42161, data: request().data });
+      expect(tx).toMatchObject({
+        type: "eip1559",
+        chainId: 42161,
+        data: call(signerAddress as Address, signerAddress as Address, amount, 0n),
+      });
       expect(tx.to?.toLowerCase()).toBe(CONTRACT.toLowerCase());
       expect(tx.gas! * tx.maxFeePerGas!).toBeLessThanOrEqual(20_000_000_000_000n);
       target.jobId = "next-job";
