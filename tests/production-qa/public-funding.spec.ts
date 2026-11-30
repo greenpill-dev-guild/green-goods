@@ -168,20 +168,30 @@ test("PUB-038 Escape waits for the vault checkout's fifteen-second wallet connec
     .getByRole("button", { name: /^close( dialog)?$/i });
   // The close control returns when the connection guard expires.
   await expect(close).toBeVisible();
-  const started = performance.now();
+  // Start at the browser click. Time spent waiting for an actionable button is outside the guard.
+  const clickMark = "qa-vault-connect-click";
+  await connect.evaluate((button, mark) => {
+    button.addEventListener("click", () => performance.mark(mark), { capture: true, once: true });
+  }, clickMark);
   await connect.click();
+  const elapsedSinceClick = () =>
+    page.evaluate((mark) => {
+      const [click] = performance.getEntriesByName(mark, "mark");
+      if (!click) throw new Error("The checkout did not receive the Connect Wallet click.");
+      return performance.now() - click.startTime;
+    }, clickMark);
   await expect(close).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(checkout).toBeVisible();
   // Exercise Escape again near expiry so a guard that releases after only a few seconds fails.
   await expect
-    .poll(() => performance.now() - started, { timeout: 15_000, intervals: [200] })
+    .poll(elapsedSinceClick, { timeout: 15_000, intervals: [200] })
     .toBeGreaterThanOrEqual(13_500);
   await expect(close).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(checkout).toBeVisible();
   await expect(close).toBeVisible({ timeout: 4_000 });
-  expect(performance.now() - started).toBeGreaterThanOrEqual(15_000);
+  expect(await elapsedSinceClick()).toBeGreaterThanOrEqual(15_000);
   await page.keyboard.press("Escape");
   await expect(checkout).toBeHidden();
 });
