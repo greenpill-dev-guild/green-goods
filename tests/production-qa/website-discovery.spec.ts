@@ -51,51 +51,64 @@ test("PUB-007 Actions shows public content and public detail links", async ({ qa
 });
 
 test("PUB-055 Action details show the record and close by Escape and scrim", async ({ qa }) => {
-  const page = await qa.openSite("/actions");
-  const { cards, empty } = actionList(page);
-  await expect(cards.first().or(empty)).toBeVisible(loadTime);
-  if (await empty.isVisible())
+  const page = await qa.openSite("/glossary");
+  // Pick a published source from the public reads independently of the control under test.
+  const cid = (reference: string) =>
+    reference.match(/(?:^|[/.])(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,})(?=$|[/.?#])/i)?.[1];
+  const loaded = new Set<string>();
+  page.on("response", (response) => {
+    const id = cid(response.url());
+    if (id && response.ok() && response.request().method() === "GET") loaded.add(id);
+  });
+  const [index] = await Promise.all([
+    page.waitForResponse(
+      (r) => /\bquery\s+Actions\s*\(/.test(r.request().postData() ?? ""),
+      loadTime
+    ),
+    page.goto(new URL("/actions", page.url()).href),
+  ]);
+  expect(index.ok()).toBe(true);
+  const rows: Array<{ instructions?: string; media?: string[] }> = (await index.json()).data.Action;
+  expect(Array.isArray(rows)).toBe(true);
+  const refs = rows.map((row) => cid(row.instructions ?? ""));
+  if (!refs.some(Boolean))
     blocked("Needs a published action with an external instructions source.");
+  const { cards } = actionList(page);
+  await expect(cards).toHaveCount(rows.length, loadTime);
+  const position = refs.findIndex((ref) => ref && loaded.has(ref));
+  expect(
+    position,
+    "at least one published instructions document loaded for these action cards"
+  ).toBeGreaterThanOrEqual(0);
+  const card = cards.nth(position);
+  const title = await card.locator("h3").innerText();
+  const domain = await card.locator(":scope > span").textContent();
+  const description = await card.locator("p[title]").allTextContents();
+  await card.click();
   const dialog = page.getByRole("dialog");
-  for (const card of await cards.all()) {
-    const title = await card.locator("h3").innerText();
-    const domain = await card.locator(":scope > span").textContent();
-    const description = await card.locator("p[title]").allTextContents();
-    const media = await card
-      .locator("img")
-      .first()
-      .getAttribute("src")
-      .catch(() => null);
-    await card.click();
-    await expect(dialog.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    expect(domain?.trim()).toBeTruthy();
-    await expect(dialog.getByText(domain!.trim(), { exact: true })).toBeVisible();
-    for (const text of description)
-      await expect(dialog.getByText(text, { exact: true })).toBeVisible();
-    if (media && !media.includes("placeholder"))
-      await expect(dialog.getByRole("img", { name: title, exact: true })).toBeVisible();
-    await expect(
-      dialog
-        .getByRole("link", { name: /install app|open app/i })
-        .or(dialog.getByRole("button", { name: /install app|open app/i }))
-    ).toHaveCount(0);
-    const source = dialog.getByRole("link", { name: /view source/i });
-    if (await source.count()) {
-      const { popup, url } = await followExternal(page, source);
-      expect(url.href).toMatch(/\/ipfs\/|\.ipfs\./i);
-      await expect(popup).toHaveURL(url.href, loadTime);
-      await popup.close();
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await card.click();
-      await dialog.locator('[data-pressable="scrim"]').click({ position: { x: 3, y: 3 } });
-      await expect(dialog).toHaveCount(0);
-      return;
-    }
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-  }
-  blocked("Needs a published action with an external instructions source.");
+  await expect(dialog.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  expect(domain?.trim()).toBeTruthy();
+  await expect(dialog.getByText(domain!.trim(), { exact: true })).toBeVisible();
+  for (const text of description)
+    await expect(dialog.getByText(text, { exact: true })).toBeVisible();
+  if (rows[position].media?.length)
+    await expect(dialog.getByRole("img", { name: title, exact: true })).toBeVisible();
+  await expect(
+    dialog
+      .getByRole("link", { name: /install app|open app/i })
+      .or(dialog.getByRole("button", { name: /install app|open app/i }))
+  ).toHaveCount(0);
+  const source = dialog.getByRole("link", { name: /view source/i });
+  await expect(source).toBeVisible();
+  const { popup, url } = await followExternal(page, source);
+  expect(cid(url.href)).toBe(refs[position]);
+  await expect(popup).toHaveURL(url.href, loadTime);
+  await popup.close();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await card.click();
+  await dialog.locator('[data-pressable="scrim"]').click({ position: { x: 3, y: 3 } });
+  await expect(dialog).toHaveCount(0);
 });
 
 test("PUB-043 Schedule a Call opens the booking page in a new tab", async ({ qa }) => {
