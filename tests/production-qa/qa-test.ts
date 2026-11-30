@@ -29,7 +29,12 @@ import {
   type SignerRole,
   takeQaKeys,
 } from "../fixtures/qa-signer";
-import { installQaWallet, publicRpcUrl, QA_WALLET_NAME } from "../fixtures/qa-wallet";
+import {
+  installQaWallet,
+  isOpenfortSignIn,
+  publicRpcUrl,
+  QA_WALLET_NAME,
+} from "../fixtures/qa-wallet";
 
 export { expect };
 
@@ -129,6 +134,8 @@ export const test = base.extend<
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
+    // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
+    const signInRequests: string[] = [];
     let allowed: RegExp[] = [];
     let keptLocal = 0;
     const address = identityAddress(identity);
@@ -170,6 +177,8 @@ export const test = base.extend<
         publicRpcUrl(profile.chainId)
       );
     }
+    // With the identity's key the wallet signs the Hub's sign-in message (SIWE) and nothing else.
+    const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     try {
@@ -197,7 +206,16 @@ export const test = base.extend<
           address,
           profile.chainId,
           (method) => writes.push(`wallet refused ${method}`),
-          signer
+          signer,
+          siweAccount
+            ? {
+                account: siweAccount,
+                site: {
+                  domain: new URL(profile.hubOrigin).host,
+                  origin: new URL(profile.hubOrigin).origin,
+                },
+              }
+            : undefined
         );
       }
       await browser.context.route("**/*", async (route) => {
@@ -217,6 +235,10 @@ export const test = base.extend<
           allowed.some((pattern) => pattern.test(request.url()))
         ) {
           allowedWrites.push(reason);
+          return route.continue();
+        }
+        if (reason && siweAccount && isOpenfortSignIn(request.method(), request.url())) {
+          signInRequests.push(new URL(request.url()).pathname);
           return route.continue();
         }
         if (reason) {
@@ -265,6 +287,12 @@ export const test = base.extend<
     } finally {
       // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
       await browser.close().catch(() => undefined);
+      if (signInRequests.length) {
+        testInfo.annotations.push({
+          type: "Hub sign-in requests",
+          description: signInRequests.join(", "),
+        });
+      }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
       const verdict = refused.length
