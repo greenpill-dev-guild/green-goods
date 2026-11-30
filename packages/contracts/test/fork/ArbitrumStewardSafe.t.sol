@@ -17,13 +17,13 @@ interface IColdAccessVm {
 contract ArbitrumStewardSafeForkTest is Test {
     address private constant GARDEN = 0xF7b892886998DAe960D64a9db488336684F137A0;
     address private constant HATS = 0x3bc1A0Ad72417f2d411118085256fC53CBdDd137;
-    address private constant OWNER = 0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6;
     address private constant ROUTER = 0x141fa059441E0ca23ce184B6A78bafD2A517DdE8;
     uint256 private constant A = 0xA11CE;
     uint256 private constant B = 0xB0B;
     uint256 private constant C = 0xCA11;
     uint256 private constant D = 0xD0D;
     HatsModule private module = HatsModule(0x5b943088ecdDBF8E4ae387348A88A654aC5F7266);
+    address private moduleOwner;
     StewardSafePublisher private publisher;
     IHatsSignerGateV2 private gate;
     IStewardSafe private safe;
@@ -40,6 +40,8 @@ contract ArbitrumStewardSafeForkTest is Test {
             vm.createSelectFork(rpc);
         }
         emit log_named_uint("Arbitrum EVM block.number (L1)", block.number);
+        moduleOwner = module.owner();
+        assertTrue(moduleOwner != address(0), "HatsModule must have an owner at the fork block");
         (, uint256 hat,,,,,, bool configured) = module.getGardenHatIds(GARDEN);
         assertTrue(configured);
         (bool ok, bytes memory counter) = HATS.staticcall(abi.encodeWithSignature("lastTopHatId()"));
@@ -56,7 +58,7 @@ contract ArbitrumStewardSafeForkTest is Test {
         );
         gate = publisher.gate();
         safe = publisher.safe();
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.setStewardObserver(GARDEN, address(publisher));
         vm.deal(address(publisher), 1 ether);
         vm.deal(address(safe), 1 ether);
@@ -107,14 +109,14 @@ contract ArbitrumStewardSafeForkTest is Test {
         _role(B, true);
         // Build a genuine large owner list without subsidizing unrelated mirror messages.
         // Its cold Safe storage reads exceed the native callback's bounded cleanup budget.
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.setStewardObserver(GARDEN, address(0));
         for (uint256 key = 10_000; key < 10_160; ++key) {
             _role(key, true);
             publisher.reconcileSource(vm.addr(key));
         }
         assertEq(safe.getOwners().length, 162);
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.setStewardObserver(GARDEN, address(publisher));
         // Match a fresh transaction even when the runner keeps this fixture's slots warm.
         IColdAccessVm(address(vm)).cool(address(safe));
@@ -145,17 +147,17 @@ contract ArbitrumStewardSafeForkTest is Test {
     function testArbitrumStewardSafe_unavailableOrRemappedAuthorityExplicitlyDeniesSignatures() public {
         _role(A, true);
         // Exercise the genuine owner-controlled dependency and garden-configuration setters.
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.setHatsContract(address(0xDEAD));
         assertFalse(gate.isValidSigner(vm.addr(A)));
         (bool eligible, bool standing) = publisher.getWearerStatus(vm.addr(A), publisher.signerHat());
         assertFalse(eligible);
         assertTrue(standing);
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.setHatsContract(HATS);
         (uint256 ownerHat,, uint256 evaluatorHat, uint256 gardenerHat, uint256 funderHat, uint256 communityHat,,) =
             module.getGardenHatIds(GARDEN);
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         module.configureGarden(GARDEN, ownerHat, 99, evaluatorHat, gardenerHat, funderHat, communityHat);
         assertFalse(gate.isValidSigner(vm.addr(A)));
         publisher.syncSteward(vm.addr(A));
@@ -177,7 +179,7 @@ contract ArbitrumStewardSafeForkTest is Test {
     }
 
     function _role(uint256 key, bool grant) private {
-        vm.prank(OWNER);
+        vm.prank(moduleOwner);
         if (grant) module.grantRole(GARDEN, vm.addr(key), IHatsModule.GardenRole.Steward);
         else module.revokeRole(GARDEN, vm.addr(key), IHatsModule.GardenRole.Steward);
     }
