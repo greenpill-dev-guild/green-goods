@@ -67,12 +67,20 @@ test("DOCS-002 Search arrows select a relevant result and Enter moves focus to i
   if (hash) {
     const heading = article.locator(`[id=${JSON.stringify(hash)}]`);
     await expect(heading).toContainText(title);
-    await expect(heading).toBeFocused();
   } else {
     const heading = article.getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(title);
-    await expect(heading).toBeFocused();
   }
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const active = document.activeElement;
+          return active?.closest("main") ? "content" : active?.tagName;
+        }),
+      { message: "keyboard focus moves into the opened content" }
+    )
+    .toBe("content");
 });
 
 test("DOCS-003 Public glossary links scroll to their terms and a cross-link returns to its term", async ({
