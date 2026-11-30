@@ -4,7 +4,7 @@ sidebar_label: Certified identity decision (proposed)
 slug: /builders/specs/certified-atproto-topology-memo-2026-07
 audience: developer
 owner: docs
-last_verified: 2026-10-15
+last_verified: "2026-10-15"
 feature_status: Planned
 source_of_truth:
   - docs/docs/builders/reference/certified-atproto-integration-spec-2026-07.md

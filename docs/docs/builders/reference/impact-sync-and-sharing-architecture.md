@@ -4,7 +4,7 @@ sidebar_label: Sync and sharing (proposed)
 slug: /builders/integrations/impact-sync-and-sharing
 audience: developer
 owner: docs
-last_verified: 2026-10-16
+last_verified: "2026-10-16"
 feature_status: Planned
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json

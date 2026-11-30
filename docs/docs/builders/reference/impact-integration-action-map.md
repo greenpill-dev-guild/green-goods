@@ -4,7 +4,7 @@ sidebar_label: Impact actions and assessments (proposed)
 slug: /builders/integrations/impact-action-map
 audience: developer
 owner: docs
-last_verified: 2026-10-16
+last_verified: "2026-10-16"
 feature_status: Planned
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
@@ -133,7 +133,7 @@ indexed contracts; canonical receipts/state establish eligibility. EAS remains o
 | Commitment Creation | `commitment`; `CommitmentCreated` and current module state | Export a clearly labeled offer/request and requirements only after explicit consent. Preserve accountable lead, direction, scope, units and optional cycle. Creation is not acceptance, performance or fulfillment. | Later; A2 |
 | Work Submission | `work`, `action`, `attestation`; confirmed Work UID | Build a private candidate for an activity and evidence. The first delivery waits for an eligible approval before public export. Any future unreviewed export must say unreviewed and use its own policy. | Source material in phase 2; independent submission publishing deferred |
 | Work Approval | `work-approval`; confirmed WorkApproval UID plus its Work/action/Garden relationship | Reconcile effective decision, retain reviewer/method/confidence and exact source IDs, preview the public projection, then publish. A later rejection or conflict enters correction handling. | Phase 2 primary trigger |
-| Commitment Fulfillment | `commitment`; module terminal state and confirmation/dispute provenance | Observe `CommitmentFulfilled` **and** `DisputeResolved` with final state Fulfilled. Verify source state and resolution path. Publish a fulfillment report referencing evidence; do not infer fulfillment from a single approved Work. | Later; A2 |
+| Commitment Fulfillment | `commitment`; module terminal state and confirmation/dispute provenance | Accept either `CommitmentFulfilled` on direct confirmation or `DisputeResolved` with `finalState` equal to `Fulfilled`. Verify the module state and resolution path, then cite the supporting evidence in the report. A single approved work cannot establish fulfillment. | Later; A2 |
 | Delta Assessment | `assessment`, v3 `baselineUID` and optional cycle association | Validate the baseline relationship and comparison method, preserve both assessment UIDs and observation versions, then publish evaluator report plus supported measurements. Difference in conditions is not by itself causal impact. | Later; A1/G3 |
 | Certificate Minting | `hypercert`; actual minter state/receipt, Garden registration and metadata | Distinguish a newly created certificate from registration of an existing one. `HypercertMintedAndRegistered` is emitted on both paths. Retain chain/minter/type ID and validate included Work references independently. | Later; A3; observing a certificate does not authorize minting one |
 

@@ -4,7 +4,7 @@ sidebar_label: Certified approval publishing (proposed)
 slug: /builders/specs/certified-atproto-integration-spec-2026-07
 audience: developer
 owner: docs
-last_verified: 2026-10-16
+last_verified: "2026-10-16"
 feature_status: Planned
 source_of_truth:
   - packages/contracts/src/resolvers/WorkApproval.sol

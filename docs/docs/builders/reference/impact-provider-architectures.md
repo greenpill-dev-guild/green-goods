@@ -4,7 +4,7 @@ sidebar_label: Provider architectures (proposed)
 slug: /builders/integrations/impact-provider-architectures
 audience: developer
 owner: docs
-last_verified: 2026-10-16
+last_verified: "2026-10-16"
 feature_status: Planned
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
