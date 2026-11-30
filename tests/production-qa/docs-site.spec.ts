@@ -44,7 +44,7 @@ test("DOCS-002 Search arrows select a relevant result and Enter moves focus to i
   qa,
 }) => {
   const page = await openDocs(qa, "/");
-  const input = page.getByRole("combobox", { name: /search/i });
+  const input = page.locator("nav.navbar").getByLabel("Search", { exact: true });
   await input.focus();
   await input.fill("garden");
   const options = page.getByRole("listbox").getByRole("option");
@@ -64,14 +64,14 @@ test("DOCS-002 Search arrows select a relevant result and Enter moves focus to i
   await expect(page).toHaveURL(/_highlight=garden/i);
   const article = page.locator("main article");
   const hash = decodeURIComponent(new URL(page.url()).hash.slice(1));
-  const target = hash ? article.locator("[id]").filter({ hasText: title }) : article.locator("h1");
   if (hash) {
     const heading = article.locator(`[id=${JSON.stringify(hash)}]`);
     await expect(heading).toContainText(title);
     await expect(heading).toBeFocused();
   } else {
-    await expect(target.first()).toHaveText(title);
-    await expect(target.first()).toBeFocused();
+    const heading = article.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(title);
+    await expect(heading).toBeFocused();
   }
 });
 
