@@ -6,6 +6,7 @@
 // replaced approval still sees an earlier attempt that was never reconciled.
 import {
   closeSync,
+  fsyncSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -14,7 +15,9 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+
+export const WITHDRAWAL_ID = "ADM-067";
 
 export type GuardCode =
   | "not-approved"
@@ -61,6 +64,8 @@ export interface ApprovedCase {
   signerRole: "gardener" | "steward";
   signerAddress: string;
   maxBroadcasts: number;
+  /** ADM-067 only. The approved vault must also match the live Octant registry. */
+  withdrawalVault?: string;
   /** The largest network fee the signer may accept for one broadcast, in wei. */
   maxFeeWei: string;
   /** Signatures this case may make besides its sends; none when absent. */
@@ -104,6 +109,7 @@ interface ClaimRecord {
   approvalId?: string;
   claimedAt?: string;
   reconciled?: unknown;
+  signedHash?: string;
 }
 
 function reconciliationOf(value: unknown): Reconciliation | null {
@@ -205,7 +211,11 @@ export function claimBroadcast(
   const target = [approved.chainId, approved.gardenAddress, approved.signerAddress]
     .map((part) => String(part).toLowerCase())
     .join("-");
-  const dir = join(ledgerDir, approved.caseId, target);
+  // One withdrawal across jobs, approvals and signers in Scout's persistent production ledger.
+  const dir =
+    approved.caseId === WITHDRAWAL_ID
+      ? withdrawalLedger(ledgerDir)
+      : join(ledgerDir, approved.caseId, target);
   mkdirSync(dir, { recursive: true });
   const claimNumber = (name: string) => Number(name.match(/^claim-(\d+)\.json$/)?.[1] ?? 0);
   const claims = readdirSync(dir)
@@ -221,9 +231,13 @@ export function claimBroadcast(
         `${name} of ${approved.caseId} was claimed by job ${prior.jobId} and is not reconciled`
       );
     }
-    if ("hash" in outcome && prior.approvalId === approval.id) used++;
+    if (
+      "hash" in outcome &&
+      (approved.caseId === WITHDRAWAL_ID || prior.approvalId === approval.id)
+    )
+      used++;
   }
-  if (used >= approved.maxBroadcasts) {
+  if (used >= (approved.caseId === WITHDRAWAL_ID ? 1 : approved.maxBroadcasts)) {
     throw new GuardRefusal(
       "over-limit",
       `${approved.caseId} already sent its ${approved.maxBroadcasts} approved broadcast(s) under approval ${approval.id}`
@@ -272,4 +286,58 @@ export function reconcileBroadcast(claim: string, outcome: Reconciliation): void
     `${JSON.stringify({ ...record, reconciled: outcome, reconciledAt: new Date().toISOString() })}\n`
   );
   renameSync(next, claim);
+}
+
+function withdrawalLedger(ledgerDir: string) {
+  return join(ledgerDir, WITHDRAWAL_ID, "arbitrum-weth");
+}
+
+/** Store the signed transaction's hash before any RPC can receive it. A later job observes that
+ * exact transaction even if the node timed out or the worker stopped before reconciliation. */
+export function recordSignedWithdrawal(claim: string, hash: string): void {
+  const record = JSON.parse(readFileSync(claim, "utf8")) as ClaimRecord;
+  if (record.signedHash || record.reconciled) throw new Error("Withdrawal claim already used");
+  const next = claim + ".signed";
+  const fd = openSync(next, "wx", 0o600);
+  try {
+    writeFileSync(fd, JSON.stringify({ ...record, signedHash: hash }));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(next, claim);
+  // Persist the claim directory and newly created ancestor entries before submission.
+  let path = dirname(claim);
+  for (let depth = 0; depth < 3; depth++) {
+    const directory = openSync(path, "r");
+    try {
+      fsyncSync(directory);
+    } finally {
+      closeSync(directory);
+    }
+    path = dirname(path);
+  }
+}
+
+export function previousWithdrawalHash(ledgerDir: string): `0x${string}` | undefined {
+  const dir = withdrawalLedger(ledgerDir);
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  for (const name of names.filter((name) => /^claim-\d+\.json$/.test(name))) {
+    const record = JSON.parse(readFileSync(join(dir, name), "utf8")) as ClaimRecord;
+    const outcome = reconciliationOf(record.reconciled);
+    if (outcome && "nothingSent" in outcome && !record.signedHash) continue;
+    const hash = record.signedHash ?? (outcome && "hash" in outcome ? outcome.hash : undefined);
+    if (!hash || !/^0x[0-9a-fA-F]{64}$/.test(hash))
+      throw new GuardRefusal(
+        "duplicate",
+        "A withdrawal attempt is already reserved without a known hash"
+      );
+    return hash as `0x${string}`;
+  }
 }

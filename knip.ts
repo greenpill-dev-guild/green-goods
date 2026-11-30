@@ -20,6 +20,8 @@ const config: KnipConfig = {
         "tests/production-qa/*.writes.ts",
         "tests/production-qa/playwright.lane-c.config.ts",
         "tests/production-qa/*.lane-c.ts",
+        "tests/production-qa/playwright.withdrawal.config.ts",
+        "tests/production-qa/vault.withdrawal.ts",
       ],
       // PM2 loads ecosystem.config.cjs directly. Disable Knip's PM2 plugin so
       // dead-code analysis never executes that config's root-env bootstrap.

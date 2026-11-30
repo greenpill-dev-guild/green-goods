@@ -1,7 +1,24 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getAddress, verifyTypedData } from "viem";
+import {
+  type Address,
+  type Hex,
+  encodeAbiParameters,
+  encodeFunctionData,
+  erc20Abi,
+  getAddress,
+  parseAbi,
+  parseTransaction,
+  toFunctionSelector,
+  verifyTypedData,
+} from "viem";
+import {
+  withdrawalAsset,
+  withdrawalGarden,
+  WITHDRAWAL_PATH,
+  WITHDRAWAL_HUB,
+} from "./qa-withdrawal";
 import { createSiweMessage } from "viem/siwe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
@@ -290,6 +307,189 @@ describe("the QA signer", () => {
     expect(qa.sent).toEqual([hash]);
     expect(calls).toContain("eth_sendRawTransaction");
     expect(claims()).toEqual([expect.objectContaining({ jobId: "j-1", reconciled: { hash } })]);
+  });
+
+  describe("one-shot ADM-067 signing", () => {
+    const page = WITHDRAWAL_HUB + WITHDRAWAL_PATH + "?gardenId=" + withdrawalGarden;
+    const amount = 1_000_000_000_000n;
+    const withdrawAbi = parseAbi(["function withdraw(uint256,address,address,uint256,address[])"]);
+    const call = (
+      owner: Address,
+      receiver = owner,
+      assets = amount,
+      loss = 100n,
+      queue: Address[] = []
+    ) =>
+      encodeFunctionData({
+        abi: withdrawAbi,
+        functionName: "withdraw",
+        args: [assets, receiver, owner, loss, queue],
+      });
+    const makeSigner = () =>
+      signer(async () => ({ origin: page, gardenAddress: withdrawalGarden }));
+    function node(overrides: Parameters<typeof fakeRpc>[0] = {}, available = amount) {
+      const results: Record<string, Hex> = {
+        "getVaultForAsset(address,address)": encodeAbiParameters([{ type: "address" }], [CONTRACT]),
+        "asset()": encodeAbiParameters([{ type: "address" }], [withdrawalAsset]),
+        "isStewardOf(address,address)": encodeAbiParameters([{ type: "bool" }], [true]),
+        "isOwnerOf(address,address)": encodeAbiParameters([{ type: "bool" }], [false]),
+        "maxWithdraw(address,uint256,address[])": encodeAbiParameters(
+          [{ type: "uint256" }],
+          [available]
+        ),
+      };
+      return fakeRpc({
+        eth_blockNumber: () => "0x1",
+        eth_call: ([request]) => {
+          const { data } = request as { data: Hex };
+          const key = Object.keys(results).find((sig) => data.startsWith(toFunctionSelector(sig)));
+          if (!key) throw new Error("unexpected read");
+          return results[key];
+        },
+        ...overrides,
+      });
+    }
+    beforeEach(() => {
+      target.caseId = "ADM-067";
+      Object.assign(target.approval.cases[0], {
+        caseId: target.caseId,
+        origin: WITHDRAWAL_HUB,
+        gardenAddress: withdrawalGarden,
+        signerRole: "steward",
+        maxBroadcasts: 1,
+        maxFeeWei: "20000000000000",
+        withdrawalVault: CONTRACT,
+      });
+    });
+    const request = () => ({
+      from: signerAddress,
+      to: CONTRACT,
+      data: call(signerAddress as Address),
+    });
+
+    it("signs canonical calldata on Arbitrum within the hard cap and recovers the same hash across jobs and renewed grants", async () => {
+      let raw: Hex | undefined;
+      const calls = node({
+        eth_sendRawTransaction: ([serialized]) => {
+          raw = serialized as Hex;
+          return `0x${"ab".repeat(32)}`;
+        },
+      });
+      const first = makeSigner();
+      await first.authorize([CONTRACT]);
+      const submissions = await Promise.allSettled([
+        first.sendTransaction(request(), page),
+        first.sendTransaction(request(), page),
+      ]);
+      expect(submissions.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const tx = parseTransaction(raw!);
+      expect(tx).toMatchObject({ type: "eip1559", chainId: 42161, data: request().data });
+      expect(tx.to?.toLowerCase()).toBe(CONTRACT.toLowerCase());
+      expect(tx.gas! * tx.maxFeePerGas!).toBeLessThanOrEqual(20_000_000_000_000n);
+      target.jobId = "next-job";
+      target.approval.id = "renewed";
+      const restarted = makeSigner();
+      await restarted.authorize([CONTRACT]);
+      expect(restarted.sent).toEqual(first.sent);
+      await expect(restarted.sendTransaction(request(), page)).rejects.toMatchObject({
+        code: "duplicate",
+      });
+      expect(calls.filter((m) => m === "eth_sendRawTransaction")).toHaveLength(1);
+    });
+
+    it("refuses other selectors, trailing bytes, receiver, owner, amount, queue, loss, chain, value and frame before reserving a send", async () => {
+      const calls = node();
+      const qa = makeSigner();
+      await qa.authorize([CONTRACT]);
+      const owner = signerAddress as Address;
+      for (const change of [
+        {
+          data: encodeFunctionData({
+            abi: erc20Abi,
+            functionName: "transfer",
+            args: [owner, amount],
+          }),
+        },
+        { data: request().data + "00" },
+        { data: call(owner, CONTRACT) },
+        { data: call(CONTRACT, owner) },
+        { data: call(owner, owner, amount + 1n) },
+        { data: call(owner, owner, amount - 1n) },
+        { data: call(owner, owner, amount, 101n) },
+        { data: call(owner, owner, amount, 100n, [owner]) },
+        { chainId: "0x1" },
+        { value: "0x1" },
+        { to: GARDEN },
+        { from: GARDEN },
+      ])
+        await expect(qa.sendTransaction({ ...request(), ...change }, page)).rejects.toThrow();
+      for (const origin of [
+        undefined,
+        "https://other.example.test",
+        WITHDRAWAL_HUB,
+        page.replace(withdrawalGarden, CONTRACT),
+      ])
+        await expect(qa.sendTransaction(request(), origin)).rejects.toThrow();
+      expect(claims()).toEqual([]);
+      expect(calls).not.toContain("eth_sendRawTransaction");
+    });
+
+    it("requires a scoped grant and verifies the live chain and position", async () => {
+      const qa = makeSigner();
+      node({ eth_chainId: () => "0x64" });
+      await expect(qa.authorize([CONTRACT])).rejects.toMatchObject({ code: "wrong-chain" });
+      node({}, 0n);
+      await expect(qa.authorize([CONTRACT])).rejects.toMatchObject({ code: "not-approved" });
+      node();
+      await expect(qa.authorize([GARDEN])).rejects.toMatchObject({ code: "wrong-target" });
+      for (const change of [
+        { maxBroadcasts: 2 },
+        { maxFeeWei: "20000000000001" },
+        { withdrawalVault: undefined },
+        { signatures: [{ kind: "typedData", primaryType: "Permit" }] },
+        { signerRole: "gardener" },
+      ]) {
+        const original = target.approval.cases[0];
+        target.approval.cases[0] = { ...original, ...change } as typeof original;
+        await expect(makeSigner().authorize([CONTRACT])).rejects.toMatchObject({
+          code: "not-approved",
+        });
+        target.approval.cases[0] = original;
+      }
+      expect(claims()).toEqual([]);
+    });
+
+    it("rejects a prepared network fee above the cap before signing", async () => {
+      let estimates = 0;
+      const calls = node({ eth_estimateGas: () => (++estimates === 1 ? "0x186a0" : "0x400000") });
+      const qa = makeSigner();
+      await qa.authorize([CONTRACT]);
+      await expect(qa.sendTransaction(request(), page)).rejects.toMatchObject({
+        code: "over-limit",
+      });
+      expect(calls).not.toContain("eth_sendRawTransaction");
+      expect(claims()).toEqual([]);
+    });
+
+    it("retains the signed hash after a lost RPC response and never replaces it", async () => {
+      node({
+        eth_sendRawTransaction: () => {
+          throw new Error("connection lost");
+        },
+      });
+      const qa = makeSigner();
+      await qa.authorize([CONTRACT]);
+      await expect(qa.sendTransaction(request(), page)).rejects.toThrow();
+      const [record] = claims();
+      expect(record.signedHash).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(record.reconciled).toBeUndefined();
+      const recovered = makeSigner();
+      await recovered.authorize([CONTRACT]);
+      expect(recovered.sent).toEqual([record.signedHash]);
+      await expect(recovered.sendTransaction(request(), page)).rejects.toMatchObject({
+        code: "duplicate",
+      });
+    });
   });
 
   it("leaves the claim unreconciled when the broadcast's fate is unknown", async () => {

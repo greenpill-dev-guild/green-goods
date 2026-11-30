@@ -328,7 +328,7 @@ async function answerSend(
     if (method.toLowerCase() !== "eth_sendtransaction" || !request) {
       throw new SendRefused(4200, `The QA signer does not handle ${method}`);
     }
-    return { ok: true, result: await signer.sendTransaction(request) };
+    return { ok: true, result: await signer.sendTransaction(request, callerUrl) };
   } catch (error) {
     if (error instanceof GuardRefusal || error instanceof SendRefused) {
       onRefused(`${method} (${error.message})`);
@@ -387,7 +387,13 @@ export async function installQaWallet(
   }
   if (signer && config.signing) {
     await context.exposeBinding(config.signing.binding, (source, method: string, params: unknown) =>
-      answerSend(signer, source.frame.url(), method, params, onRefused)
+      answerSend(
+        signer,
+        signer.isWithdrawal && source.frame !== source.page.mainFrame() ? "" : source.frame.url(),
+        method,
+        params,
+        onRefused
+      )
     );
   }
   await context.addInitScript(qaWalletInit, config);

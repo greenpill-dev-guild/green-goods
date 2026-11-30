@@ -9,9 +9,12 @@
 // signer with the identity's key (tests/fixtures/qa-signer.ts), and before its first upload or
 // queue admission it calls qa.authorizeWrite with the requests it will make. Only after Afo's
 // approval file accepts the case do those requests go through; every other write stays refused.
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
-import { GuardRefusal } from "../fixtures/production-qa-guard";
+import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
+import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import {
   KEPT_LOCAL,
@@ -139,13 +142,25 @@ export const test = base.extend<
     let allowed: RegExp[] = [];
     let keptLocal = 0;
     const address = identityAddress(identity);
+    const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+    const withdrawal = writeCase && caseId === WITHDRAWAL_ID;
+    if (
+      withdrawal &&
+      (!address ||
+        profile.chainId !== 42161 ||
+        profile.appOrigin !== "https://greengoods.app" ||
+        profile.hubOrigin !== WITHDRAWAL_HUB ||
+        identity !== "steward" ||
+        !profile.gardenAddress)
+    )
+      blocked("ADM-067 needs the production Arbitrum garden and steward profile");
     if (identity !== "visitor" && !address) {
       throw new Error(`The private QA settings name no ${identity} address (signers.${identity})`);
     }
     if (identity !== "visitor" && !profile.chainId) {
       throw new Error("The private QA settings must name the run's chainId");
     }
-    const caseId = testInfo.title.match(/^([A-Z]+(?:-[A-Z0-9]+)+)\s/)?.[1] ?? "case";
+
     // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
     let writePage: { page: Page; gardenAddress: string } | undefined;
     let signer: QaSigner | undefined;
@@ -160,6 +175,34 @@ export const test = base.extend<
         blocked("no write approval is in force for this environment");
       }
       if (!profile.chainId) throw new Error("The private QA settings must name the run's chainId");
+      const approval = loadApproval(approvalPath);
+      if (withdrawal) {
+        const productionLedger = join(homedir(), "qa-suites", "ledger", "production");
+        if (
+          !existsSync(ledgerDir) ||
+          !existsSync(productionLedger) ||
+          realpathSync(ledgerDir) !== realpathSync(productionLedger)
+        )
+          blocked("ADM-067 needs Scout's persistent production claim ledger");
+        if (account.address.toLowerCase() !== address!.toLowerCase())
+          blocked("The provisioned signer differs from the production steward profile");
+        try {
+          approvedWithdrawalVault(
+            preflight(approval, {
+              caseId,
+              machine: profile.machine,
+              origin: profile.hubOrigin,
+              chainId: profile.chainId,
+              gardenAddress: profile.gardenAddress!,
+              signerAddress: account.address,
+              feeWei: "0",
+            })
+          );
+        } catch (error) {
+          if (error instanceof GuardRefusal) blocked(error.message);
+          throw error;
+        }
+      }
       signer = new QaSigner(
         account,
         {
@@ -168,7 +211,7 @@ export const test = base.extend<
           chainId: profile.chainId,
           ledgerDir,
           jobId,
-          approval: loadApproval(approvalPath),
+          approval,
         },
         async () => {
           if (!writePage) throw new Error("The case wrote before qa.authorizeWrite named its page");
@@ -282,12 +325,16 @@ export const test = base.extend<
             await signer.authorize(scope.contracts, scope.calldata);
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
-            if (error instanceof GuardRefusal && ["not-approved", "expired"].includes(error.code)) {
+            if (
+              error instanceof GuardRefusal &&
+              (["not-approved", "expired"].includes(error.code) ||
+                (withdrawal && ["duplicate", "over-limit"].includes(error.code)))
+            ) {
               blocked(`the write approval does not cover this run (${error.code})`);
             }
             throw error;
           }
-          allowed = scope.requests;
+          allowed = withdrawal ? [] : scope.requests;
         },
       };
       await use(qa);

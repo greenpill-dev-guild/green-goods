@@ -1,4 +1,4 @@
-// The QA signer: the half of the QA wallet that signs, for lane B's write cases. It lives in the
+// The QA signer handles lane B writes and the scoped ADM-067 withdrawal. It lives in the
 // test process; the page's QA wallet asks it to send and never sees a key. Each key comes from the
 // secret the run is given (GREEN_GOODS_QA_KEY_<ROLE>), is taken out of the environment before any
 // browser starts, and is never written or printed.
@@ -7,7 +7,7 @@
 // first upload or queue admission, `authorize` checks the case's target against it and names the
 // contracts the case may call; before each broadcast, `sendTransaction` refuses any other contract
 // and any value, checks the real fee, claims the broadcast in the ledger, signs, sends and
-// reconciles the claim with the hash. So a write case can record, never move funds. A case signs
+// reconciles the claim with the hash. ADM-067 also checks the registered vault and exact calldata. A case signs
 // typed data only when its approval names the contract and primary type (`signTypedData`). A broadcast that certainly did not leave is
 // reconciled as nothing sent; one whose fate is unknown stays unreconciled, so later jobs are
 // refused until a person checks the chain (tests/fixtures/production-qa-guard.ts).
@@ -37,7 +37,19 @@ import {
   type Observed,
   preflight,
   reconcileBroadcast,
+  previousWithdrawalHash,
+  recordSignedWithdrawal,
+  WITHDRAWAL_ID,
 } from "./production-qa-guard";
+
+import {
+  WITHDRAWAL_FEE_CAP,
+  approvedWithdrawalVault,
+  checkWithdrawalPosition,
+  withdrawalCall,
+  withdrawalRoute,
+  verifyWithdrawalReceipt,
+} from "./qa-withdrawal";
 
 export type SignerRole = "steward" | "gardener" | "evaluator";
 
@@ -121,6 +133,7 @@ export interface SendRequest {
   data?: string;
   value?: string;
   gas?: string;
+  chainId?: string | number;
 }
 
 /** A URL's origin, or "null" for one without (about:blank, a data: or malformed URL). */
@@ -177,6 +190,10 @@ export class QaSigner {
     this.walletClient = createWalletClient({ account, chain: this.chain, transport: http(rpcUrl) });
   }
 
+  get isWithdrawal(): boolean {
+    return this.target.caseId === WITHDRAWAL_ID;
+  }
+
   get address(): Address {
     return this.account.address;
   }
@@ -209,11 +226,33 @@ export class QaSigner {
     if (!contracts.length || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
     }
-    const { maxFeePerGas } = await this.publicClient.estimateFeesPerGas();
-    this.approvedCase = preflight(
-      this.target.approval,
-      await this.observed(maxFeePerGas * AUTHORIZE_GAS)
-    );
+    const estimate = this.isWithdrawal
+      ? 0n
+      : (await this.publicClient.estimateFeesPerGas()).maxFeePerGas * AUTHORIZE_GAS;
+    this.approvedCase = preflight(this.target.approval, await this.observed(estimate));
+    if (this.isWithdrawal) {
+      const vault = approvedWithdrawalVault(this.approvedCase);
+      if (contracts.length !== 1 || getAddress(contracts[0]) !== vault)
+        throw new GuardRefusal(
+          "wrong-target",
+          "The selected vault differs from the withdrawal grant"
+        );
+      const previous = previousWithdrawalHash(this.target.ledgerDir);
+      if (previous) {
+        if (!this.sent.includes(previous)) this.sent.push(previous);
+      } else {
+        await checkWithdrawalPosition(this.publicClient, vault, this.address);
+        const [gas, fees] = await Promise.all([
+          this.publicClient.estimateGas({
+            account: this.address,
+            to: vault,
+            data: withdrawalCall(this.address),
+          }),
+          this.publicClient.estimateFeesPerGas(),
+        ]);
+        preflight(this.target.approval, await this.observed(gas * fees.maxFeePerGas));
+      }
+    }
     this.contracts = new Set(contracts.map((c) => getAddress(c)));
     this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
     this.authorized = true;
@@ -231,6 +270,10 @@ export class QaSigner {
         hash,
         timeout: timeoutMs,
       });
+      if (this.isWithdrawal && this.approvedCase) {
+        if (receipt.transactionHash !== hash) throw new Error("Unexpected withdrawal receipt hash");
+        verifyWithdrawalReceipt(receipt, approvedWithdrawalVault(this.approvedCase), this.address);
+      }
       if (receipt.status !== "success") throw new Error(`Transaction ${hash} reverted`);
     }
   }
@@ -339,7 +382,7 @@ export class QaSigner {
    * eth_sendTransaction for the page: checks, claims, signs, broadcasts and reconciles one
    * transaction, and returns its hash. The fee fields are the signer's own, never the page's.
    */
-  async sendTransaction(request: SendRequest): Promise<Hex> {
+  async sendTransaction(request: SendRequest, callerUrl?: string): Promise<Hex> {
     if (!this.authorized) {
       throw new SendRefused(4100, "This case has not been authorized to write");
     }
@@ -348,6 +391,25 @@ export class QaSigner {
     }
     if (!request.to || !isAddress(request.to) || !this.contracts.has(getAddress(request.to))) {
       throw new SendRefused(4001, "The QA signer calls only the contracts this case named");
+    }
+    if (this.isWithdrawal) {
+      const approved = preflight(this.target.approval, await this.observed(0n));
+      const vault = approvedWithdrawalVault(approved);
+      if (
+        !callerUrl ||
+        !withdrawalRoute(callerUrl, approved.gardenAddress) ||
+        !withdrawalRoute((await this.observe()).origin, approved.gardenAddress) ||
+        !request.from ||
+        getAddress(request.to) !== vault ||
+        (request.chainId !== undefined && chainIdOf(request.chainId) !== this.chain.id) ||
+        (request.value !== undefined && BigInt(request.value) !== 0n) ||
+        request.data?.toLowerCase() !== withdrawalCall(this.address).toLowerCase()
+      ) {
+        throw new SendRefused(4001, "The request differs from the approved self-withdrawal");
+      }
+      if (previousWithdrawalHash(this.target.ledgerDir))
+        throw new GuardRefusal("duplicate", "The withdrawal already has a signed transaction");
+      await checkWithdrawalPosition(this.publicClient, vault, this.address);
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,
@@ -365,7 +427,17 @@ export class QaSigner {
     if (!this.calldata.every((fragment) => data.includes(fragment))) {
       throw new SendRefused(4001, "The transaction is not about what this case authorized");
     }
+    if (
+      this.isWithdrawal &&
+      (prepared.maxFeePerGas === undefined || prepared.maxFeePerGas <= 0n || prepared.gas <= 0n)
+    )
+      throw new GuardRefusal(
+        "no-fee-estimate",
+        "The signed withdrawal must have an explicit network fee ceiling"
+      );
     const feeWei = prepared.gas * (prepared.maxFeePerGas ?? 0n);
+    if (this.isWithdrawal && feeWei > WITHDRAWAL_FEE_CAP)
+      throw new GuardRefusal("over-limit", "The maximum signed fee exceeds the ADM-067 ceiling");
     const approved = preflight(this.target.approval, await this.observed(feeWei));
     const claim = claimBroadcast(
       this.target.ledgerDir,
@@ -381,6 +453,7 @@ export class QaSigner {
       throw error;
     }
     const hash = keccak256(serialized);
+    if (this.isWithdrawal) recordSignedWithdrawal(claim, hash);
     try {
       await this.publicClient.sendRawTransaction({ serializedTransaction: serialized });
     } catch (error) {
@@ -398,7 +471,7 @@ export class QaSigner {
       const rejected =
         error instanceof BaseError &&
         Boolean(error.walk((cause) => cause instanceof RpcRequestError));
-      if (rejected) reconcileBroadcast(claim, { nothingSent: true });
+      if (rejected && !this.isWithdrawal) reconcileBroadcast(claim, { nothingSent: true });
       throw error;
     }
     reconcileBroadcast(claim, { hash });
