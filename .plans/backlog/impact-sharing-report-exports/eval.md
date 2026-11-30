@@ -4,6 +4,7 @@
 |---|---|
 | Public consent | Unaccepted fields/media and stale source consent cannot appear in the snapshot |
 | Work eligibility | An approved rehearsal and work pending review are absent from previews, crawler metadata and report totals. An unavailable classification blocks the affected output. |
+| Visibility after approval | Serve a version once to warm its caches, then exclude an included work or approval on its source chain. The page, crawler metadata, report download and direct asset URL all withhold that version. Repeat with classification unavailable. An independently eligible version remains accessible. |
 | Evidence meaning | Missing, target, observed and interpreted values remain distinct; Work is counted once |
 | Preview parity | Public HTML and crawler metadata use the same approved version and permitted assets |
 | Source chain | Two sources with the same record ID on different chains retain their own data and visibility decisions. A missing or unsupported chain prevents publication. |

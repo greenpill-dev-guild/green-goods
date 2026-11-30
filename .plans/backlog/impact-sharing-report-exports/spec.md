@@ -7,7 +7,7 @@ source eligibility and the accepted observation/interpretation/recommended-work 
 
 ## Required behavior
 
-- Apply Shared’s chain-specific public work visibility policy before selecting work or its approvals for snapshots and counts. An unavailable classification blocks the affected output.
+- Apply Shared’s chain-specific public work visibility policy both at selection and on every public read. An excluded work or approval, or an unavailable classification, blocks the entire affected snapshot version and its assets.
 - Public snapshots allowlist fields and media, retain consent/source revisions and deduplicate Work.
 - Targets, observed values, evaluator interpretations, missing data and coverage remain distinct.
 - Public HTML metadata and permitted assets match the snapshot; a client-only route is insufficient for crawler proof.

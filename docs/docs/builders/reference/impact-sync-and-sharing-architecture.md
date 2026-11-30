@@ -470,16 +470,20 @@ size/time limits and no arbitrary HTML from evidence. Credentials/private routes
 
 On approval, Agent stores the exact public payload and permitted asset versions in
 `SHARE_SNAPSHOT` with each source's chain, identity and revision, the public-field policy
-version, content hash and consent digest. Its read API checks correction and revocation state
-before serving a version. Pages, crawler metadata and exports all read that version.
+version, content hash and consent digest. On every public read, Agent checks correction and
+revocation state and applies the current visibility policy to the saved source IDs on their
+recorded chains. If any included work or approval is now excluded, or its classification is
+unavailable, withhold the entire version. This check covers pages, crawler metadata, exports
+and direct asset requests, including cache hits. For an eligible version, serve the approved bytes.
 `EXPORT_ASSET` records format/template/version/checksum; `SHARE_ATTEMPT` records target plus
 copied/downloaded/canceled/handed-off/failed. The current `shareLink` returns `void`, including
 on cancellation, so implementation must expose honest outcomes before displaying success text.
 Neither a popup close nor a resolved Web Share promise marks a provider post Published.
 A voluntarily supplied post URL may be stored as user-reported, separately from API-verified posts.
 
-Source corrections mark cached reports stale and update the public landing page with a correction
-notice; regenerated reports receive a new version. Versioned assets retain their as-of label and
+For versions still eligible for public access, source corrections mark cached reports stale and
+add a correction notice to the landing page. Regenerated reports receive a new version.
+Versioned assets retain their as-of label and
 provenance. Revocation stops serving controlled assets according to retention policy, but cannot
 promise to erase third-party caches, downloaded files or already shared posts. Social distribution
 must not become a loophole around the same consent and evidence rules used by partner adapters.

@@ -19,19 +19,20 @@ mirror; local scope/proof and native scheduling/dependencies are reconciled expl
   unique Work counts, consent and private-field exclusion.
 - [ ] Have Agent validate approval and atomically save the exact public payload, permitted asset
   versions, chain-qualified source revisions, policy version, consent digest and content hash.
-  Return a versioned snapshot ID only after the write commits. The Agent read API checks
-  correction and revocation state before returning that version.
+  Return a versioned snapshot ID only after the write commits. On every public read, Agent
+  checks correction and revocation state and reclassifies included work and approvals on their
+  recorded chains. A current exclusion or unavailable classification blocks the whole version.
 
 Verify that stale consent prevents publication and that retrying the same approval returns the
-same version. After a source changes, the saved bytes retain their hash and the read API reports
-the correction. Revocation withdraws access under the accepted retention policy.
+same version. If a corrected source remains public, the saved bytes retain their hash and the
+read API reports the correction. Revocation withdraws access under the accepted retention policy.
 
 ## `pages` (public page and preview)
 
 Depends on `snapshot`. Select hosting before implementation.
 
 - [ ] Render the public page, metadata and permitted assets from the Agent read API by snapshot
-  ID and version. Apply each source chain's visibility policy.
+  ID and version. Require the same access decision for cached responses and direct asset URLs.
 - [ ] Prove crawler-visible per-record metadata, sanitization, access and correction behavior.
 
 Verify: the person and crawler receive the same approved snapshot and stale versions remain legible.
