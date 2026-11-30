@@ -2,9 +2,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getAddress, verifyTypedData } from "viem";
+import { createSiweMessage } from "viem/siwe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
+import { answerSiwe } from "./qa-wallet";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
 const KEY = `0x${"11".repeat(32)}`;
@@ -134,7 +136,11 @@ describe("the QA signer", () => {
 
   describe("typed data", () => {
     const EAS = "0x00000000000000000000000000000000000000e5";
-    const request = (primaryType = "Attest", chainId = 42161, verifyingContract = EAS) =>
+    const request = (
+      primaryType = "Attest",
+      chainId: number | string = 42161,
+      verifyingContract = EAS
+    ) =>
       JSON.stringify({
         domain: { name: "EAS", version: "1.3.0", chainId, verifyingContract },
         types: {
@@ -200,15 +206,65 @@ describe("the QA signer", () => {
       expect(qa.signed).toEqual([]);
     });
 
-    it("lists the approval's sign-in hosts only once the case is authorized", async () => {
+    it("binds the signature to the approved chain however the page writes the chain id", async () => {
       fakeRpc();
-      target.approval.cases[0].signatures = [{ kind: "siwe", domain: "beta.greengoods.app" }];
       const qa = signer();
-      expect(qa.approvedSignInSites).toEqual([]);
       await qa.authorize([CONTRACT]);
-      expect(qa.approvedSignInSites).toEqual([
+      const page = "https://beta.greengoods.app/garden";
+      for (const chainId of [42161, "42161", "0xa4b1"]) {
+        const raw = request("Attest", chainId);
+        const signature = await qa.signTypedData(page, [signerAddress, raw]);
+        const typed = JSON.parse(raw);
+        const { EIP712Domain: _domainType, ...types } = typed.types;
+        const bound = { ...typed, types, domain: { ...typed.domain, chainId: 42161 } };
+        await expect(
+          verifyTypedData({ address: signerAddress as `0x${string}`, ...bound, signature })
+        ).resolves.toBe(true);
+      }
+      const noChain = JSON.parse(request());
+      delete noChain.domain.chainId;
+      await expect(
+        qa.signTypedData(page, [signerAddress, JSON.stringify(noChain)])
+      ).rejects.toMatchObject({ code: 4001 });
+    });
+
+    it("lists the approval's sign-in hosts, normalized, only while the target check passes", async () => {
+      fakeRpc();
+      target.approval.cases[0].signatures = [{ kind: "siwe", domain: "Beta.GreenGoods.App" }];
+      const qa = signer();
+      await expect(qa.approvedSignInSites()).resolves.toEqual([]);
+      await qa.authorize([CONTRACT]);
+      const sites = await qa.approvedSignInSites();
+      expect(sites).toEqual([
         { domain: "beta.greengoods.app", origin: "https://beta.greengoods.app" },
       ]);
+
+      // The wallet's sign-in path accepts the approved host from a frame on it.
+      const account = takeQaKeys({ [QA_KEY_ENV.gardener]: KEY }).gardener;
+      if (!account) throw new Error("no gardener");
+      const now = new Date();
+      const text = createSiweMessage({
+        domain: "beta.greengoods.app",
+        address: account.address,
+        uri: "https://beta.greengoods.app/",
+        version: "1",
+        chainId: 42161,
+        nonce: "abcdef12345678",
+        issuedAt: now,
+      });
+      const answer = await answerSiwe(
+        account,
+        sites,
+        "https://beta.greengoods.app/garden",
+        [text, account.address],
+        () => undefined,
+        now
+      );
+      expect(answer).toMatchObject({ ok: true });
+
+      // Once the approval expires, the host is no longer offered.
+      target.approval.expiresAt = "2000-01-01T00:00:00Z";
+      await expect(qa.approvedSignInSites()).resolves.toEqual([]);
     });
   });
 

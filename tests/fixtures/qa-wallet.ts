@@ -356,7 +356,11 @@ export async function installQaWallet(
   chainId: number,
   onRefused: (method: string) => void,
   signer?: QaSigner,
-  siwe?: { account: LocalAccount; sites: () => SiweSite[]; onSigned?: (site: SiweSite) => void }
+  siwe?: {
+    account: LocalAccount;
+    sites: () => SiweSite[] | Promise<SiweSite[]>;
+    onSigned?: (site: SiweSite) => void;
+  }
 ): Promise<QaWalletConfig> {
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
@@ -367,16 +371,18 @@ export async function installQaWallet(
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
   if (siwe && config.siwe) {
-    await context.exposeBinding(config.siwe.binding, (source, _method: string, params: unknown) =>
-      answerSiwe(
-        siwe.account,
-        siwe.sites(),
-        source.frame.url(),
-        params,
-        onRefused,
-        new Date(),
-        siwe.onSigned
-      )
+    await context.exposeBinding(
+      config.siwe.binding,
+      async (source, _method: string, params: unknown) =>
+        answerSiwe(
+          siwe.account,
+          await siwe.sites(),
+          source.frame.url(),
+          params,
+          onRefused,
+          new Date(),
+          siwe.onSigned
+        )
     );
   }
   if (signer && config.signing) {

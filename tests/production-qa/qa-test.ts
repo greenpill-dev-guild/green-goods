@@ -213,12 +213,12 @@ export const test = base.extend<
             ? {
                 account: siweAccount,
                 // The Hub's own sign-in always; any other host only as the case's approval names it.
-                sites: () => [
+                sites: async () => [
                   {
                     domain: new URL(profile.hubOrigin).host,
                     origin: new URL(profile.hubOrigin).origin,
                   },
-                  ...(signer?.approvedSignInSites ?? []),
+                  ...(signer ? await signer.approvedSignInSites() : []),
                 ],
                 onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
