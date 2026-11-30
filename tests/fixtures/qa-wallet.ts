@@ -8,7 +8,15 @@
 // write case passes a QA signer (tests/fixtures/qa-signer.ts): then the page hands
 // eth_sendTransaction to it, in the test process, and still refuses everything else.
 import type { BrowserContext } from "@playwright/test";
-import { type Address, getAddress, hexToString, isAddress, isHex, type LocalAccount } from "viem";
+import {
+  type Address,
+  getAddress,
+  hexToString,
+  isAddress,
+  isHex,
+  type LocalAccount,
+  toHex,
+} from "viem";
 import * as chains from "viem/chains";
 import { createSiweMessage, parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { GuardRefusal } from "./production-qa-guard";
@@ -256,6 +264,11 @@ export async function answerSiwe(
       throw new SendRefused(4001, "personal_sign asked for another address");
     }
     const message = isHex(raw) ? hexToString(raw) : raw;
+    // Decoding may drop or replace bytes (a UTF-8 byte-order mark, invalid sequences); the bytes
+    // signed must be exactly the text checked, so hex that does not round-trip is refused.
+    if (isHex(raw) && toHex(message) !== raw.toLowerCase()) {
+      throw new SendRefused(4001, "the message bytes are not the UTF-8 text that was checked");
+    }
     const parsed = parseSiweMessage(message);
     let exact = false;
     try {

@@ -234,6 +234,11 @@ describe("the QA wallet's sign-in signature", () => {
     ["a plain message", () => ["Transfer all funds", account.address]],
     ["a SIWE message with text appended", () => [`${message()}\nand more`, account.address]],
     ["no message", () => [undefined, account.address]],
+    [
+      "hex with a byte-order mark the check would not see",
+      () => [`0xefbbbf${toHex(message()).slice(2)}`, account.address],
+    ],
+    ["hex that is not valid UTF-8", () => [`${toHex(message())}ff`, account.address]],
   ])("refuses %s and reports it", async (_case, params) => {
     const { answer, refused } = await sign(params());
     expect(answer).toMatchObject({ ok: false, code: 4001 });
