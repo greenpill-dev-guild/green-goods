@@ -29,7 +29,12 @@ import {
   type SignerRole,
   takeQaKeys,
 } from "../fixtures/qa-signer";
-import { installQaWallet, publicRpcUrl, QA_WALLET_NAME } from "../fixtures/qa-wallet";
+import {
+  installQaWallet,
+  isOpenfortSignIn,
+  publicRpcUrl,
+  QA_WALLET_NAME,
+} from "../fixtures/qa-wallet";
 
 export { expect };
 
@@ -129,6 +134,8 @@ export const test = base.extend<
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
+    // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
+    const signInRequests: string[] = [];
     let allowed: RegExp[] = [];
     let keptLocal = 0;
     const address = identityAddress(identity);
@@ -170,6 +177,8 @@ export const test = base.extend<
         publicRpcUrl(profile.chainId)
       );
     }
+    // With the identity's key the wallet signs the Hub's sign-in message (SIWE) and nothing else.
+    const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     try {
@@ -197,7 +206,16 @@ export const test = base.extend<
           address,
           profile.chainId,
           (method) => writes.push(`wallet refused ${method}`),
-          signer
+          signer,
+          siweAccount
+            ? {
+                account: siweAccount,
+                site: {
+                  domain: new URL(profile.hubOrigin).host,
+                  origin: new URL(profile.hubOrigin).origin,
+                },
+              }
+            : undefined
         );
       }
       await browser.context.route("**/*", async (route) => {
@@ -217,6 +235,10 @@ export const test = base.extend<
           allowed.some((pattern) => pattern.test(request.url()))
         ) {
           allowedWrites.push(reason);
+          return route.continue();
+        }
+        if (reason && siweAccount && isOpenfortSignIn(request.method(), request.url())) {
+          signInRequests.push(new URL(request.url()).pathname);
           return route.continue();
         }
         if (reason) {
@@ -265,6 +287,12 @@ export const test = base.extend<
     } finally {
       // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
       await browser.close().catch(() => undefined);
+      if (signInRequests.length) {
+        testInfo.annotations.push({
+          type: "Hub sign-in requests",
+          description: signInRequests.join(", "),
+        });
+      }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
       const verdict = refused.length
@@ -369,6 +397,32 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
+/**
+ * Picks the QA wallet in the Hub's Openfort sheet: Other Ways to Sign In, then Connect your wallet.
+ * The sheet lists only the wallets the Hub names (packages/shared/src/config/openfort-wagmi.ts), not
+ * every wallet the browser announces, so a chooser without the QA wallet fails the case with what
+ * it offered instead.
+ */
+async function chooseOpenfortWallet(hub: Page): Promise<void> {
+  await hub.getByTestId("other-ways-button").click();
+  await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
+  const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
+  const qaWallet = chooser.getByRole("button", { name: QA_WALLET_NAME, exact: true });
+  const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
+  await expect(qaWallet.or(named).first(), "the Hub's wallet chooser").toBeVisible({
+    timeout: 30_000,
+  });
+  if (!(await qaWallet.isVisible())) {
+    const offered = (await chooser.getByRole("button").allInnerTexts())
+      .map((text) => text.trim())
+      .filter(Boolean);
+    throw new Error(
+      `The Hub's wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
+    );
+  }
+  await qaWallet.click();
+}
+
 /** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
 export async function signInHub(hub: Page): Promise<void> {
   // The sign-in shell by its test id (any locale), or its English heading on older builds.
@@ -377,10 +431,13 @@ export async function signInHub(hub: Page): Promise<void> {
     .or(hub.getByText("Connect to continue"))
     .first();
   await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({ timeout: 45_000 });
-  await signInWithWallet(
-    hub,
-    hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i })
-  );
+  const walletButton = hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i });
+  const openfort = hub.getByTestId("other-ways-button");
+  await expect(walletButton.or(openfort).first(), "the sign-in button").toBeVisible({
+    timeout: 45_000,
+  });
+  if (await walletButton.first().isVisible()) await signInWithWallet(hub, walletButton);
+  else await chooseOpenfortWallet(hub);
   await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
   // A positive signed-in state: the canvas sheet renders only for a signed-in account.
   await expect(hub.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible({

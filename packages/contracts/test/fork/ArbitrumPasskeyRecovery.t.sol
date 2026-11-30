@@ -19,6 +19,8 @@ struct PackedUserOperation {
 }
 
 interface IEntryPoint07 {
+    error FailedOpWithRevert(uint256 opIndex, string reason, bytes inner);
+
     function handleOps(PackedUserOperation[] calldata ops, address payable beneficiary) external;
     function getUserOpHash(PackedUserOperation calldata op) external view returns (bytes32);
     function getNonce(address sender, uint192 key) external view returns (uint256);
@@ -70,8 +72,9 @@ interface IP256Cheats {
     function publicKeyP256(uint256 privateKey) external pure returns (uint256 x, uint256 y);
 }
 
-interface ISkipCheat {
+interface IPasskeyRecoveryForkCheats {
     function skip(bool skipTest) external;
+    function expectPartialRevert(bytes4 selector) external;
 }
 
 /// @dev Records that the account called it, so a test can tell an executed operation from a refused one.
@@ -146,7 +149,7 @@ contract ArbitrumPasskeyRecoveryForkTest is Test {
 
     modifier onFork() {
         // Without a fork nothing below can run, and a pass would claim proof that was never taken.
-        if (!forked) ISkipCheat(address(vm)).skip(true);
+        if (!forked) IPasskeyRecoveryForkCheats(address(vm)).skip(true);
         _;
     }
 
@@ -312,8 +315,8 @@ contract ArbitrumPasskeyRecoveryForkTest is Test {
             abi.encodeCall(IKernel033.uninstallValidation, (_permissionValidation(permissionId), abi.encode(disable), ""))
         );
         PackedUserOperation memory refused = _permissionOperation(agentKey, permissionId);
-        // The account's validation of the removed grant reverts, with no data of its own.
-        vm.expectRevert(abi.encodeWithSignature("FailedOpWithRevert(uint256,string,bytes)", 0, "AA23 reverted", ""));
+        // The EntryPoint wraps the validation failure; the fork runner can add inner revert diagnostics.
+        IPasskeyRecoveryForkCheats(address(vm)).expectPartialRevert(IEntryPoint07.FailedOpWithRevert.selector);
         _handle(refused);
         assertEq(target.calls(address(account)), 4, "the removed grant can no longer act");
 

@@ -1,13 +1,24 @@
 // The QA wallet: an EIP-1193 provider that production QA injects into Playwright's own browser in
 // place of a wallet extension. It announces itself over EIP-6963, answers with the profile's signer
 // address on the profile's chain, forwards plain reads to the chain's public RPC and refuses every
-// signature, send and wallet change. It holds no key: the App and the Hub sign in with a wallet
-// connection alone, so a read-only case can sign in as a QA identity with nothing to unlock,
-// update or leak. A lane B write case passes a QA signer (tests/fixtures/qa-signer.ts): then the
-// page hands eth_sendTransaction to it, in the test process, and still refuses everything else.
+// signature, send and wallet change. It holds no key: the App signs in with a wallet connection
+// alone. The Hub signs in with Sign-In with Ethereum (Openfort), so when the run holds the
+// identity's key the page hands personal_sign to the test process, which signs only a SIWE message
+// for the Hub's own host and origin, for that identity, while the message is valid. A lane B
+// write case passes a QA signer (tests/fixtures/qa-signer.ts): then the page hands
+// eth_sendTransaction to it, in the test process, and still refuses everything else.
 import type { BrowserContext } from "@playwright/test";
-import { type Address, getAddress, isAddress } from "viem";
+import {
+  type Address,
+  getAddress,
+  hexToString,
+  isAddress,
+  isHex,
+  type LocalAccount,
+  toHex,
+} from "viem";
 import * as chains from "viem/chains";
+import { createSiweMessage, parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { GuardRefusal } from "./production-qa-guard";
 import { SEND_METHODS } from "./qa-cdp";
 import { type QaSigner, SendRefused, type SendRequest } from "./qa-signer";
@@ -23,6 +34,40 @@ const REFUSAL_BINDING = "__greenGoodsQaWalletRefused";
 
 /** The page binding a signing wallet hands its sends to. */
 const SEND_BINDING = "__greenGoodsQaWalletSend";
+
+/** The page binding the wallet hands a sign-in message to, when the run holds the identity's key. */
+const SIWE_BINDING = "__greenGoodsQaWalletSiwe";
+
+/** The site a SIWE message must name: the Hub's host (`domain`) and origin (its `uri`). */
+export interface SiweSite {
+  domain: string;
+  origin: string;
+}
+
+/**
+ * The Openfort requests a Hub sign-in sends: the SIWE nonce and the signed message. The read-only
+ * guard lets these two through, and only for a run that signs in, so every other write stays refused.
+ */
+const OPENFORT_SIGN_IN = new Set([
+  "https://api.openfort.io/iam/v2/auth/siwe/nonce",
+  "https://api.openfort.io/iam/v2/auth/siwe/verify",
+]);
+
+/** A URL's origin, or "null" for one without (about:blank, a data: or malformed URL). */
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "null";
+  }
+}
+
+/** Whether a request is one of the Openfort sign-in requests above (POST, exact URL, no query). */
+export function isOpenfortSignIn(method: string, url: string): boolean {
+  if (method.toUpperCase() !== "POST") return false;
+  const parsed = new URL(url);
+  return !parsed.search && OPENFORT_SIGN_IN.has(`${parsed.origin}${parsed.pathname}`);
+}
 
 /** The one method a signing wallet hands to the QA signer; every other send stays refused. */
 const SIGNED_METHODS = ["eth_sendtransaction"];
@@ -40,6 +85,8 @@ export interface QaWalletConfig {
   binding: string;
   /** Set when a QA signer is attached: the methods it signs and the binding that reaches it. */
   signing?: { methods: string[]; binding: string };
+  /** Set when the run holds the identity's key: the binding personal_sign goes to for a SIWE check. */
+  siwe?: { binding: string };
 }
 
 /**
@@ -81,6 +128,17 @@ export function qaWalletInit(config: QaWalletConfig): void {
         if (typeof send !== "function")
           throw rpcError(4100, `${config.info.name} cannot sign here`);
         const answer = (await send(method, params)) as
+          | { ok: true; result: unknown }
+          | { ok: false; code: number; message: string };
+        if (!answer.ok) throw rpcError(answer.code, answer.message);
+        return answer.result;
+      }
+      if (config.siwe && name === "personal_sign") {
+        // The test process signs only a SIWE message for the Hub and refuses anything else.
+        const sign = (window as unknown as Record<string, unknown>)[config.siwe.binding];
+        if (typeof sign !== "function")
+          throw rpcError(4100, `${config.info.name} cannot sign here`);
+        const answer = (await sign(method, params)) as
           | { ok: true; result: unknown }
           | { ok: false; code: number; message: string };
         if (!answer.ok) throw rpcError(answer.code, answer.message);
@@ -145,8 +203,16 @@ export function publicRpcUrl(chainId: number): string {
   return url;
 }
 
-/** The wallet's full settings for a signer and chain; `signing` hands sends to a QA signer. */
-export function qaWalletConfig(signer: string, chainId: number, signing = false): QaWalletConfig {
+/**
+ * The wallet's full settings for a signer and chain; `signing` hands sends to a QA signer and
+ * `siwe` hands personal_sign to the SIWE check.
+ */
+export function qaWalletConfig(
+  signer: string,
+  chainId: number,
+  signing = false,
+  siwe = false
+): QaWalletConfig {
   if (!isAddress(signer, { strict: false })) {
     throw new Error("The QA signer must be an address");
   }
@@ -165,7 +231,85 @@ export function qaWalletConfig(signer: string, chainId: number, signing = false)
     },
     binding: REFUSAL_BINDING,
     signing: signing ? { methods: SIGNED_METHODS, binding: SEND_BINDING } : undefined,
+    siwe: siwe ? { binding: SIWE_BINDING } : undefined,
   };
+}
+
+/**
+ * Signs a page's personal_sign only when a frame on `site`'s origin asks (`callerUrl`, the asking
+ * frame's URL) and the message is a Sign-In with Ethereum message (EIP-4361), exactly as written,
+ * for `site`'s host and origin, for the key's own address, within its validity window. The exact
+ * match is deliberate: a message viem would write differently is refused, never signed. The bytes
+ * the page sent are the bytes signed. Anything else reaches the page as a user rejection and the
+ * run through `onRefused`.
+ */
+export async function answerSiwe(
+  account: LocalAccount,
+  site: SiweSite,
+  callerUrl: string,
+  params: unknown,
+  onRefused: (method: string) => void,
+  now: Date = new Date()
+): Promise<SendAnswer> {
+  try {
+    if (originOf(callerUrl) !== site.origin) {
+      throw new SendRefused(4001, `a frame off ${site.origin} asked for a signature`);
+    }
+    const [raw, address] = Array.isArray(params) ? params : [];
+    if (typeof raw !== "string") throw new SendRefused(4001, "personal_sign carried no message");
+    if (typeof address !== "string" || !isAddress(address, { strict: false })) {
+      throw new SendRefused(4001, "personal_sign named no address");
+    }
+    if (getAddress(address) !== account.address) {
+      throw new SendRefused(4001, "personal_sign asked for another address");
+    }
+    const message = isHex(raw) ? hexToString(raw) : raw;
+    // Decoding may drop or replace bytes (a UTF-8 byte-order mark, invalid sequences); the bytes
+    // signed must be exactly the text checked, so hex that does not round-trip is refused.
+    if (isHex(raw) && toHex(message) !== raw.toLowerCase()) {
+      throw new SendRefused(4001, "the message bytes are not the UTF-8 text that was checked");
+    }
+    const parsed = parseSiweMessage(message);
+    let exact = false;
+    try {
+      exact = createSiweMessage(parsed as Parameters<typeof createSiweMessage>[0]) === message;
+    } catch {
+      exact = false;
+    }
+    if (!exact) throw new SendRefused(4001, "the message is not a Sign-In with Ethereum message");
+    if (
+      !validateSiweMessage({
+        message: parsed,
+        domain: site.domain,
+        address: account.address,
+        time: now,
+      })
+    ) {
+      throw new SendRefused(
+        4001,
+        `the sign-in message is not for ${site.domain} and this identity now`
+      );
+    }
+    if (!parsed.uri || new URL(parsed.uri).origin !== site.origin) {
+      throw new SendRefused(4001, `the sign-in message's URI is not on ${site.origin}`);
+    }
+    return {
+      ok: true,
+      result: await account.signMessage({ message: isHex(raw) ? { raw } : message }),
+    };
+  } catch (error) {
+    if (error instanceof SendRefused) {
+      onRefused(`personal_sign (${error.message})`);
+      return { ok: false, code: error.code, message: error.message };
+    }
+    const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
+    onRefused(`personal_sign (${message})`);
+    return {
+      ok: false,
+      code: 4001,
+      message: `The QA wallet could not read the message: ${message}`,
+    };
+  }
 }
 
 /**
@@ -202,20 +346,30 @@ async function answerSend(
 /**
  * Adds the QA wallet to every page of the context, before the pages' own scripts run. Each refused
  * method is passed to `onRefused`, so the run can fail on it. With a QA signer for the same
- * address, the wallet's sends go to it.
+ * address, the wallet's sends go to it. With the identity's key and the Hub's site, the wallet signs
+ * the Hub's sign-in message and nothing else.
  */
 export async function installQaWallet(
   context: BrowserContext,
   address: string,
   chainId: number,
   onRefused: (method: string) => void,
-  signer?: QaSigner
+  signer?: QaSigner,
+  siwe?: { account: LocalAccount; site: SiweSite }
 ): Promise<QaWalletConfig> {
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
   }
-  const config = qaWalletConfig(address, chainId, Boolean(signer));
+  if (siwe && getAddress(address) !== siwe.account.address) {
+    throw new Error("The QA key is not the identity's address");
+  }
+  const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
+  if (siwe && config.siwe) {
+    await context.exposeBinding(config.siwe.binding, (source, _method: string, params: unknown) =>
+      answerSiwe(siwe.account, siwe.site, source.frame.url(), params, onRefused)
+    );
+  }
   if (signer && config.signing) {
     await context.exposeBinding(
       config.signing.binding,
