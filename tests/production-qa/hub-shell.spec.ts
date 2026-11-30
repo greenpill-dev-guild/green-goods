@@ -285,7 +285,7 @@ test("ADM-034 The command palette, profile dialog and assessment wizard trap and
   qa,
 }) => {
   const hub = await openHub(qa);
-  await visit(hub, "/review/work");
+  await expect(hub.getByRole("tab", { name: /^Work\b/ })).toBeVisible({ timeout: 30_000 });
   for (const [opener, shortcut, name] of [
     ["Open Search", "Control+k", "Command palette"],
     ["Profile", "Enter", "Profile"],
@@ -367,7 +367,7 @@ test("ADM-183 Phone navigation labels, garden chip and scrolling tabs fit in thr
 }) => {
   const hub = await openHub(qa);
   await hub.setViewportSize({ width: 375, height: 800 });
-  await visit(hub, "/review/work");
+  await expect(hub.getByRole("tab", { name: /^Work\b/ })).toBeVisible({ timeout: 30_000 });
   const gardenChip = chip(hub);
   await expect(gardenChip).toBeVisible();
   if (await gardenChip.evaluate((el) => el.matches("button"))) {
@@ -380,12 +380,13 @@ test("ADM-183 Phone navigation labels, garden chip and scrolling tabs fit in thr
     await options.getByText(names[0], { exact: true }).click();
     await expect(gardenChip).toHaveText(names[0]);
   }
+  const review = new URL(hub.url());
   let truncated = false;
   let overflow = false;
   for (const [language, labels] of [
-    ["English", ["Review", "Garden", "Community", "Profile"]],
-    ["Español", ["Revisión", "Jardín", "Comunidad", "Perfil"]],
-    ["Português", ["Revisão", "Jardim", "Comunidade", "Perfil"]],
+    ["English", ["Garden", "Community", "Profile"]],
+    ["Español", ["Jardín", "Comunidad", "Perfil"]],
+    ["Português", ["Jardim", "Comunidade", "Perfil"]],
   ] as const) {
     if (language !== "English") {
       await visit(hub, "/profile?tab=settings");
@@ -394,10 +395,11 @@ test("ADM-183 Phone navigation labels, garden chip and scrolling tabs fit in thr
         "aria-checked",
         "true"
       );
-      await visit(hub, "/review/work");
+      await visit(hub, review.pathname + review.search);
     }
     for (const width of [375, 360]) {
       await hub.setViewportSize({ width, height: 800 });
+      await expect(hub.locator('nav[data-slot="mobile"] [aria-current="page"]')).toBeVisible();
       await checkNavBounds(hub, [...labels]);
       if (width === 375) {
         const label = gardenChip.locator("span[title]").last();
