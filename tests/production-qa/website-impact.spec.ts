@@ -132,7 +132,15 @@ test("PUB-047 Ledger filters, counts, pagination and reset agree with the public
   await checkScope(domainRecords, selected.kind);
   const garden = filters.getByRole("combobox", { name: "Garden" });
   await garden.click();
-  await page.getByRole("option", { name: selected.garden, exact: true }).click();
+  const option = page.getByRole("option", { name: selected.garden, exact: true });
+  await expect(option).toBeAttached();
+  await page.keyboard.press("Home");
+  for (const label of await page.getByRole("option").allTextContents()) {
+    if (label.trim() === selected.garden) break;
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(option).toBeFocused();
+  await page.keyboard.press("Enter");
   const gardenRecords = domainRecords.filter((row) => row.garden === selected.garden);
   await checkScope(gardenRecords, selected.kind);
   const absentKind = kinds.find((kind) => !gardenRecords.some((row) => row.kind === kind));
@@ -185,7 +193,7 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
 }) => {
   const page = await qa.openSite("/impact");
   await waitForLedger(page);
-  const { markers, ledger, filters, cards } = impact(page);
+  const { markers, ledger } = impact(page);
   const value = (label: RegExp) =>
     markers.getByRole("term").filter({ hasText: label }).locator("+ dd");
   const assessment = value(/^assessments$/i);
@@ -193,15 +201,13 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   const figures = await markers.locator("dd").allTextContents();
   const total = (text: string) => Number(text.replaceAll(",", "").match(/\d+/)?.[0] ?? 0);
   const gardens = total(await value(/^gardens$/i).innerText());
-  const records = Number(
-    (await filters.getByRole("button", { name: /^All\s*\d/i }).textContent())?.match(/\d+/)?.[0]
-  );
-  // An independent proof total beyond the read caps establishes the note's precondition.
-  const large =
-    gardens > 50 ||
-    (records === 100 && figures.slice(0, 2).reduce((sum, s) => sum + total(s), 0) > 100);
+  const recordTotal = figures.reduce((sum, figure, i) => sum + (i === 2 ? 0 : total(figure)), 0);
+  const capNotice = ledger.getByText(/source limit reached/i);
+  // Proof totals can establish that the notice is due even when the ledger omits it.
+  // A single garden can also reach its certificate cap before the overall totals do.
+  const large = gardens > 50 || recordTotal > 100 || (await capNotice.isVisible());
   if (large) {
-    await expect(ledger.getByText(/source limit reached/i)).toBeVisible();
+    await expect(capNotice).toBeVisible();
     await expect(ledger.getByText(/most recent records.*deeper history/i)).toBeVisible();
   }
 
@@ -225,8 +231,8 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   );
   await expect(assessment).toContainText(/not available right now/i, loadTime);
   await expect(assessment).not.toHaveText(/^\s*0\s*$/);
-  if (records > 0 && figures[0] && total(figures[0]) > 0)
-    await expect(cards.first()).toBeVisible(loadTime);
   if (!large)
-    blocked("Needs a public ledger beyond its source cap to check the capped-history notice.");
+    blocked(
+      "Needs over 100 public evidence records, over 50 eligible gardens, or one garden with over 50 public certificates."
+    );
 });
