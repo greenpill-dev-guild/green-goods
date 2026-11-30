@@ -368,11 +368,7 @@ export function FinishedCycles({
           defaultMessage: "Finished seasons and campaigns",
         })}
       </EditorialHeading>
-      {/* Rows share the list's columns (subgrid), so every row's dates and
-          counts start on the same line. Narrow, the record line drops under
-          the name; wide, it sits beside its counts with the name taking the
-          slack. Before Chrome 117 (no subgrid), each row inherits the list's
-          columns and gaps instead and loses only that shared line. */}
+      {/* Subgrid aligns dates and counts across rows. Older browsers inherit the list columns. */}
       <ul className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 divide-y divide-stroke-soft-200 border-y border-stroke-soft-200 @[48rem]:grid-cols-[minmax(0,1fr)_auto_auto] @[48rem]:gap-x-10">
         {visible.map((cycle) => (
           <li
