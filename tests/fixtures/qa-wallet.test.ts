@@ -1,7 +1,16 @@
-import { getAddress } from "viem";
+import { getAddress, type Hex, toHex, verifyMessage } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { createSiweMessage } from "viem/siwe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEND_METHODS } from "./qa-cdp";
-import { publicRpcUrl, QA_WALLET_RDNS, qaWalletConfig, qaWalletInit } from "./qa-wallet";
+import {
+  answerSiwe,
+  isOpenfortSignIn,
+  publicRpcUrl,
+  QA_WALLET_RDNS,
+  qaWalletConfig,
+  qaWalletInit,
+} from "./qa-wallet";
 
 type Provider = {
   request: (args: { method: string; params?: unknown }) => Promise<unknown>;
@@ -10,9 +19,9 @@ type Provider = {
 const STEWARD = "0x027efcf069847641bbe1e76dca2379bd2e428c2f";
 
 /** Runs the page script against a stand-in window and returns what it announced. */
-function announceInStandInWindow(refusals: string[], signing = false) {
+function announceInStandInWindow(refusals: string[], signing = false, siwe = false) {
   const page = new EventTarget() as EventTarget & Record<string, unknown>;
-  const config = qaWalletConfig(STEWARD, 42161, signing);
+  const config = qaWalletConfig(STEWARD, 42161, signing, siwe);
   page[config.binding] = async (method: string) => {
     refusals.push(method);
   };
@@ -145,9 +154,117 @@ describe("the QA wallet", () => {
     expect(new Set(config.refused)).not.toContain("eth_sendtransaction");
   });
 
+  it("hands personal_sign to the SIWE check only when the run signs in", async () => {
+    const { page, announced, config } = announceInStandInWindow(refusals, false, true);
+    const asked: unknown[] = [];
+    const binding = config.siwe?.binding;
+    if (!binding) throw new Error("no SIWE binding");
+    page[binding] = async (_method: string, params: unknown) => {
+      asked.push(params);
+      return { ok: true, result: "0xsigned" };
+    };
+    const wallet = announced[0].provider;
+    await expect(
+      wallet.request({ method: "personal_sign", params: ["0x01", STEWARD] })
+    ).resolves.toBe("0xsigned");
+    for (const method of ["eth_sign", "eth_signTypedData_v4", "eth_sendTransaction"]) {
+      await expect(wallet.request({ method, params: [] })).rejects.toMatchObject({ code: 4001 });
+    }
+    expect(asked).toEqual([["0x01", STEWARD]]);
+    expect(refusals).toEqual(["eth_sign", "eth_signTypedData_v4", "eth_sendTransaction"]);
+  });
+
   it("needs an address and a chain it knows", () => {
     expect(() => qaWalletConfig("steward", 42161)).toThrow(/address/);
     expect(() => publicRpcUrl(123_456_789_012)).toThrow(/123456789012/);
     expect(publicRpcUrl(42161)).toMatch(/^https:\/\//);
+  });
+});
+
+describe("the QA wallet's sign-in signature", () => {
+  const account = privateKeyToAccount(generatePrivateKey());
+  const site = { domain: "hub.example.test", origin: "https://hub.example.test" };
+  const now = new Date("2026-11-30T00:00:00Z");
+  const message = (overrides: Partial<Parameters<typeof createSiweMessage>[0]> = {}) =>
+    createSiweMessage({
+      domain: site.domain,
+      address: account.address,
+      statement: "By signing, you are proving you own this wallet and logging in.",
+      uri: `${site.origin}/`,
+      version: "1",
+      chainId: 42161,
+      nonce: "abcdef12345678",
+      issuedAt: new Date("2026-11-29T23:59:00Z"),
+      ...overrides,
+    });
+
+  async function sign(params: unknown, caller = `${site.origin}/review/work`) {
+    const refused: string[] = [];
+    const answer = await answerSiwe(account, site, caller, params, (m) => refused.push(m), now);
+    return { answer, refused };
+  }
+
+  it("signs the Hub's sign-in message for its identity, given as hex or text", async () => {
+    const text = message();
+    for (const raw of [toHex(text), text]) {
+      const { answer, refused } = await sign([raw, account.address.toLowerCase()]);
+      expect(refused).toEqual([]);
+      if (!answer.ok) throw new Error(answer.message);
+      await expect(
+        verifyMessage({ address: account.address, message: text, signature: answer.result as Hex })
+      ).resolves.toBe(true);
+    }
+  });
+
+  it.each([
+    ["another site's message", () => [message({ domain: "evil.example" }), account.address]],
+    ["a URI off the Hub", () => [message({ uri: "https://evil.example/" }), account.address]],
+    [
+      "another address",
+      () => [message({ address: "0x000000000000000000000000000000000000dEaD" }), account.address],
+    ],
+    [
+      "a request for another signer",
+      () => [message(), "0x000000000000000000000000000000000000dEaD"],
+    ],
+    [
+      "an expired message",
+      () => [message({ expirationTime: new Date("2026-11-29T00:00:00Z") }), account.address],
+    ],
+    ["a plain message", () => ["Transfer all funds", account.address]],
+    ["a SIWE message with text appended", () => [`${message()}\nand more`, account.address]],
+    ["no message", () => [undefined, account.address]],
+    [
+      "hex with a byte-order mark the check would not see",
+      () => [`0xefbbbf${toHex(message()).slice(2)}`, account.address],
+    ],
+    ["hex that is not valid UTF-8", () => [`${toHex(message())}ff`, account.address]],
+  ])("refuses %s and reports it", async (_case, params) => {
+    const { answer, refused } = await sign(params());
+    expect(answer).toMatchObject({ ok: false, code: 4001 });
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatch(/^personal_sign \(/);
+  });
+
+  it.each([
+    "https://evil.example/frame",
+    "https://hub.example.test.evil.example/",
+    "about:blank",
+  ])("refuses the Hub's own message when a frame at %s asks", async (caller) => {
+    const { answer, refused } = await sign([toHex(message()), account.address], caller);
+    expect(answer).toMatchObject({ ok: false, code: 4001 });
+    expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
+  });
+
+  it("lets through only Openfort's two SIWE sign-in requests", () => {
+    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(true);
+    expect(isOpenfortSignIn("post", "https://api.openfort.io/iam/v2/auth/siwe/verify")).toBe(true);
+    expect(isOpenfortSignIn("PUT", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(false);
+    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/link")).toBe(false);
+    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce?x=1")).toBe(
+      false
+    );
+    expect(isOpenfortSignIn("POST", "https://evil.example/iam/v2/auth/siwe/nonce")).toBe(false);
+    expect(isOpenfortSignIn("POST", "https://api.openfort.io/v1/transaction_intents")).toBe(false);
   });
 });
