@@ -1541,14 +1541,14 @@
       "priority": "P2",
       "kind": "journey",
       "area": "Actions",
-      "scenario": "An action card opens its source dialog with the install call to action",
+      "scenario": "An action card opens its source dialog",
       "preconditions": [],
       "steps": [
         "Open /actions and press an action card",
         "Follow the source link",
         "Close with Escape and with the scrim"
       ],
-      "expected": "The dialog shows the action's domain, description, and media where present, an install or open-app call to action, and an external source link; Escape and the scrim close it",
+      "expected": "The dialog shows the action's domain, its description and media where present, and an external source link. It omits the install or open-app control. Escape and the scrim close the dialog.",
       "evidence": "Screenshot of the dialog",
       "role": "none",
       "tags": ["actions"],
