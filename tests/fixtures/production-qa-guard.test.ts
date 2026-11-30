@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type Approval,
+  type ApprovedCase,
+  approvedSignature,
   claimBroadcast,
   GuardRefusal,
   type Observed,
@@ -210,5 +212,50 @@ describe("broadcast claims", () => {
       JSON.stringify({ jobId: "j-1", approvalId: approval.id, reconciled: true })
     );
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
+  });
+});
+
+describe("approved signatures", () => {
+  const EAS = "0x00000000000000000000000000000000000000e5";
+  const withSignatures: ApprovedCase = {
+    ...approval.cases[0],
+    signatures: [
+      { kind: "typedData", verifyingContract: EAS, primaryType: "Attest" },
+      { kind: "siwe", domain: "beta.hub.example.test" },
+    ],
+  };
+  const typed = (
+    overrides: Partial<{ chainId: number; verifyingContract: string; primaryType: string }> = {}
+  ) => ({
+    kind: "typedData" as const,
+    chainId: 42161,
+    verifyingContract: EAS.toUpperCase().replace("0X", "0x"),
+    primaryType: "Attest",
+    ...overrides,
+  });
+
+  it("allows exactly the named typed data and sign-in host", () => {
+    expect(refusal(() => approvedSignature(withSignatures, typed()))).toBe("allowed");
+    expect(
+      refusal(() =>
+        approvedSignature(withSignatures, { kind: "siwe", domain: "Beta.Hub.Example.Test" })
+      )
+    ).toBe("allowed");
+  });
+
+  it("refuses another contract, primary type, chain or host, and any signature a case does not name", () => {
+    for (const request of [
+      typed({ verifyingContract: GARDEN }),
+      typed({ primaryType: "Permit" }),
+      typed({ chainId: 1 }),
+      { kind: "siwe" as const, domain: "evil.example" },
+    ]) {
+      expect(refusal(() => approvedSignature(withSignatures, request))).toBe(
+        "signature-not-approved"
+      );
+    }
+    expect(refusal(() => approvedSignature(approval.cases[0], typed()))).toBe(
+      "signature-not-approved"
+    );
   });
 });

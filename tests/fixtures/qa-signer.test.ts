@@ -1,8 +1,9 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getAddress, verifyTypedData } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Approval } from "./production-qa-guard";
+import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
@@ -129,6 +130,86 @@ describe("the QA signer", () => {
       code: 4001,
     });
     expect(claims()).toEqual([]);
+  });
+
+  describe("typed data", () => {
+    const EAS = "0x00000000000000000000000000000000000000e5";
+    const request = (primaryType = "Attest", chainId = 42161, verifyingContract = EAS) =>
+      JSON.stringify({
+        domain: { name: "EAS", version: "1.3.0", chainId, verifyingContract },
+        types: {
+          EIP712Domain: [
+            { name: "name", type: "string" },
+            { name: "version", type: "string" },
+            { name: "chainId", type: "uint256" },
+            { name: "verifyingContract", type: "address" },
+          ],
+          [primaryType]: [{ name: "schema", type: "bytes32" }],
+        },
+        primaryType,
+        message: { schema: `0x${"5a".repeat(32)}` },
+      });
+
+    beforeEach(() => {
+      target.approval.cases[0].signatures = [
+        { kind: "typedData", verifyingContract: EAS, primaryType: "Attest" },
+      ];
+    });
+
+    it("signs only approved typed data, after authorization, from the case's own origin", async () => {
+      fakeRpc();
+      const qa = signer();
+      const page = "https://beta.greengoods.app/garden";
+      await expect(qa.signTypedData(page, [signerAddress, request()])).rejects.toMatchObject({
+        code: 4100,
+      });
+      await qa.authorize([CONTRACT]);
+      const signature = await qa.signTypedData(page, [signerAddress, request()]);
+      const typed = JSON.parse(request());
+      const { EIP712Domain: _domainType, ...types } = typed.types;
+      await expect(
+        verifyTypedData({ address: signerAddress as `0x${string}`, ...typed, types, signature })
+      ).resolves.toBe(true);
+      expect(qa.signed).toEqual([`typed data Attest for ${getAddress(EAS)}`]);
+      expect(claims()).toEqual([]);
+    });
+
+    it("refuses other typed data, another chain, another account or another site", async () => {
+      fakeRpc();
+      const qa = signer();
+      await qa.authorize([CONTRACT]);
+      const page = "https://beta.greengoods.app/garden";
+      for (const raw of [
+        request("Permit"),
+        request("Attest", 1),
+        request("Attest", 42161, GARDEN),
+      ]) {
+        await expect(qa.signTypedData(page, [signerAddress, raw])).rejects.toBeInstanceOf(
+          GuardRefusal
+        );
+      }
+      await expect(qa.signTypedData(page, [CONTRACT, request()])).rejects.toMatchObject({
+        code: 4001,
+      });
+      await expect(
+        qa.signTypedData("https://evil.example/frame", [signerAddress, request()])
+      ).rejects.toMatchObject({ code: 4001 });
+      await expect(qa.signTypedData(page, [signerAddress, "not json"])).rejects.toMatchObject({
+        code: 4001,
+      });
+      expect(qa.signed).toEqual([]);
+    });
+
+    it("lists the approval's sign-in hosts only once the case is authorized", async () => {
+      fakeRpc();
+      target.approval.cases[0].signatures = [{ kind: "siwe", domain: "beta.greengoods.app" }];
+      const qa = signer();
+      expect(qa.approvedSignInSites).toEqual([]);
+      await qa.authorize([CONTRACT]);
+      expect(qa.approvedSignInSites).toEqual([
+        { domain: "beta.greengoods.app", origin: "https://beta.greengoods.app" },
+      ]);
+    });
   });
 
   it("refuses to authorize a garden the approval does not name", async () => {
