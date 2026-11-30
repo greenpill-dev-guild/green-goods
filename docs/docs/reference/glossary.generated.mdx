@@ -44,7 +44,7 @@ generated_from:
   - packages/shared/src/workflows/auth-passkey-adapters.ts
   - scripts/data/banned-vocabulary.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:1d97e15c18c1bfbe75b491a6df467e28e966e49403f59e4c70db211d75d10319"
+source_digest: "sha256:24fff4acc4536460356a457e29a4d12e091c08498a68c889da2cbb5a6ec13621"
 source_of_truth:
   - docs/docs/community/gardener-guide/keep-a-promise.mdx
   - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
@@ -380,7 +380,7 @@ Kept does not mean paid. A Settled list groups finished records; it is not a lis
 
 ### Kept {#kept}
 
-Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.
+Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. An offer with the receiving garden as its default confirmer keeps ordinary confirmation open. If nobody eligible can act for that garden, ask a steward about a dispute. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.
 
 A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment. [Guide](/community/gardener-guide/confirm-a-promise).
 

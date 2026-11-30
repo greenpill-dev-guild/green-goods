@@ -1370,7 +1370,7 @@
     {
       "label": "Kept",
       "record": "promise",
-      "meaning": "Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.",
+      "meaning": "Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. An offer with the receiving garden as its default confirmer keeps ordinary confirmation open. If nobody eligible can act for that garden, ask a steward about a dispute. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.",
       "example": "A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment.",
       "glossary": "/glossary#kept",
       "guide": "/community/gardener-guide/confirm-a-promise",

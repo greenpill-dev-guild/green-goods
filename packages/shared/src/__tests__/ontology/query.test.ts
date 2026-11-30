@@ -119,8 +119,19 @@ describe("ontology query seam", () => {
     if (result.kind !== "matched") return;
     expect(result.status.example).toMatch(/two confirmations.*only one.*eligible/i);
     expect(result.status.example).toMatch(/fallback.*Kept.*below two/i);
+    expect(result.status.meaning).toMatch(/rules.*ordinary total is unreachable/i);
     expect(result.status.meaning).toMatch(/authorized steward outside the contributing team/i);
     expect(result.status.meaning).toMatch(/Kept status band.*who confirmed.*reason/i);
+  });
+
+  it("directs an offer with an unavailable default receiving garden to a dispute", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(
+      /receiving garden as its default confirmer keeps ordinary confirmation open/i
+    );
+    expect(result.status.meaning).toMatch(/nobody eligible.*garden.*dispute/i);
   });
 
   it("identifies receipt of G$ only in the recipient's wallet history", () => {

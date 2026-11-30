@@ -11,7 +11,7 @@ generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:1fae781b18304eaee72c65ff9d5dbad60c354cc062164610606eb58e4717b86d"
+source_digest: "sha256:fc1d4a0d6474c89ff2b4c85fa0bbe472689b958337c7d38234c02657408641ba"
 source_of_truth:
   - packages/indexer/schema.graphql
   - packages/shared/src/ontology/green-goods-ontology.json
@@ -286,7 +286,7 @@ stateDiagram-v2
 
 ### commitment {#commitment}
 
-Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. A current local-garden steward/owner may use PoolFallback. When explicitly selected before acceptance and no ordinary/local confirmer is reachable, a current steward/owner of the registered Green Goods protocol garden may use ProtocolFallback. The authority paths are not time-based; module ownership alone grants neither fallback; every lead/contributor is excluded. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.
+Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. Fallback requires the ordinary threshold to be unreachable under the promise’s rules. A named group can fall below that threshold while a named confirmer is still eligible. An offer with a default garden recipient remains ordinarily reachable and can go to dispute if nobody eligible can confirm. For an allowed fallback, a local-garden steward/owner uses PoolFallback. A steward/owner of the registered protocol garden can use ProtocolFallback when explicitly enabled before acceptance. A caller with both roles uses PoolFallback. The lead and contributors are excluded from both confirmation paths. Waiting time and module ownership alone grant no fallback authority. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.
 
 ```mermaid
 stateDiagram-v2
