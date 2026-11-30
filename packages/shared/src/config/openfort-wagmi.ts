@@ -49,6 +49,10 @@ type AnnouncedProvider = CustomEvent<{
 
 /** Openfort announces its own embedded wallet over EIP-6963; email sign-in owns that wallet. */
 const OPENFORT_EMBEDDED_RDNS = "xyz.openfort";
+
+/** A reverse-DNS wallet id (`com.brave.wallet`), never one of Openfort's own connector ids. */
+const ANNOUNCED_RDNS = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+const LONGEST_WALLET_NAME = 64;
 type Pairing = { wallet: NamedWallet; uri: string };
 
 export function isMobileWalletBrowser() {
@@ -328,8 +332,10 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitM
       const connectors = config._internal.connectors;
       if (
         rdns === OPENFORT_EMBEDDED_RDNS ||
+        !ANNOUNCED_RDNS.test(rdns) ||
         typeof name !== "string" ||
         !name.trim() ||
+        name.length > LONGEST_WALLET_NAME ||
         config.connectors.some((connector) => connector.id === rdns)
       ) {
         return;

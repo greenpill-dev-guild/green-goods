@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reconnect } from "@wagmi/core";
 import type { Hex } from "viem";
 import { createOpenfortWalletRuntime } from "../../config/openfort-wagmi";
 import { CONNECTOR_RESTORE_DEADLINE_MS } from "../../modules/auth/connector-restore-deadline";
@@ -357,6 +358,35 @@ describe("Openfort WalletConnect pairing", () => {
     expect(brave.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
   });
 
+  it("restores an announced wallet after a reload", async () => {
+    const announce = (runtime: ReturnType<typeof createRuntime>) => {
+      const brave = {
+        on: vi.fn(),
+        removeListener: vi.fn(),
+        request: vi.fn(async ({ method }: { method: string }) =>
+          method === "eth_chainId" ? "0xaa36a7" : [account]
+        ),
+      };
+      runtime.announceProvider(
+        new CustomEvent("eip6963:announceProvider", {
+          detail: { info: { rdns: "com.brave.wallet", name: "Brave Wallet" }, provider: brave },
+        })
+      );
+    };
+    const before = createRuntime();
+    announce(before);
+    await before.config.connectors[4].connect({});
+    await before.config.storage?.setItem("recentConnectorId", "com.brave.wallet");
+
+    // A reload: a fresh config sees the wallet only once it announces, after the first restore
+    // began; the restore asked again after that first one settles reaches it.
+    const after = createRuntime();
+    announce(after);
+    const restored = await reconnect(after.config);
+    expect(restored.map(({ connector }) => connector.id)).toEqual(["com.brave.wallet"]);
+    expect(after.config.state.status).toBe("connected");
+  });
+
   it("adds no connector for Openfort's own wallet, a nameless one, or a named wallet", () => {
     const runtime = createRuntime();
     const provider = { on: vi.fn(), removeListener: vi.fn(), request: vi.fn() };
@@ -365,6 +395,9 @@ describe("Openfort WalletConnect pairing", () => {
       { rdns: "org.example.nameless" },
       { rdns: "org.example.blank", name: " " },
       { rdns: "io.rabby", name: "Rabby Wallet" },
+      { rdns: "walletConnect", name: "WalletConnect" },
+      { rdns: "injected", name: "Browser Wallet" },
+      { rdns: "org.example.long", name: "W".repeat(65) },
     ]) {
       runtime.announceProvider(
         new CustomEvent("eip6963:announceProvider", { detail: { info, provider } })
