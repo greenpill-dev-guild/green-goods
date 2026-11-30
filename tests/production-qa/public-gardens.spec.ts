@@ -648,9 +648,19 @@ test("PUB-062 Garden pages omit pre-launch pools and describe the public pool st
     reads.length = 0;
     await page.goto(new URL("/gardens/" + id, profile.appOrigin).href);
     const heading = page.getByRole("heading", { level: 1 });
-    const stats = page.locator("main dl").first();
     const missing = page.getByRole("heading", { name: "Garden not found", level: 1 });
-    await expect(stats.or(missing)).toBeVisible(waitForData);
+    await expect
+      .poll(
+        async () =>
+          (await missing.isVisible()) ||
+          reads.some(
+            (r) =>
+              /\bquery\s+PublicGardenPool\b/.test(r.request().postData() ?? "") &&
+              r.request().postDataJSON().variables.garden === id
+          ),
+        waitForData
+      )
+      .toBe(true);
     if (await missing.isVisible()) continue;
     await expect(heading).toHaveText(/\S/);
     const pool = (await read("PublicGardenPool", "garden", id)).CommitmentPool[0];
