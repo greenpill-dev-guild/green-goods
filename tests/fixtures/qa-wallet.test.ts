@@ -198,9 +198,9 @@ describe("the QA wallet's sign-in signature", () => {
       ...overrides,
     });
 
-  async function sign(params: unknown) {
+  async function sign(params: unknown, caller = `${site.origin}/review/work`) {
     const refused: string[] = [];
-    const answer = await answerSiwe(account, site, params, (m) => refused.push(m), now);
+    const answer = await answerSiwe(account, site, caller, params, (m) => refused.push(m), now);
     return { answer, refused };
   }
 
@@ -239,6 +239,16 @@ describe("the QA wallet's sign-in signature", () => {
     expect(answer).toMatchObject({ ok: false, code: 4001 });
     expect(refused).toHaveLength(1);
     expect(refused[0]).toMatch(/^personal_sign \(/);
+  });
+
+  it.each([
+    "https://evil.example/frame",
+    "https://hub.example.test.evil.example/",
+    "about:blank",
+  ])("refuses the Hub's own message when a frame at %s asks", async (caller) => {
+    const { answer, refused } = await sign([toHex(message()), account.address], caller);
+    expect(answer).toMatchObject({ ok: false, code: 4001 });
+    expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
   });
 
   it("lets through only Openfort's two SIWE sign-in requests", () => {

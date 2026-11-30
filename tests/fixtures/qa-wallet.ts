@@ -45,6 +45,15 @@ const OPENFORT_SIGN_IN = new Set([
   "https://api.openfort.io/iam/v2/auth/siwe/verify",
 ]);
 
+/** A URL's origin, or "null" for one without (about:blank, a data: or malformed URL). */
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "null";
+  }
+}
+
 /** Whether a request is one of the Openfort sign-in requests above (POST, exact URL, no query). */
 export function isOpenfortSignIn(method: string, url: string): boolean {
   if (method.toUpperCase() !== "POST") return false;
@@ -219,18 +228,25 @@ export function qaWalletConfig(
 }
 
 /**
- * Signs a page's personal_sign only when it is a Sign-In with Ethereum message (EIP-4361), exactly
- * as written, for `site`'s host and origin, for the key's own address, within its validity window.
- * Anything else reaches the page as a user rejection and the run through `onRefused`.
+ * Signs a page's personal_sign only when a frame on `site`'s origin asks (`callerUrl`, the asking
+ * frame's URL) and the message is a Sign-In with Ethereum message (EIP-4361), exactly as written,
+ * for `site`'s host and origin, for the key's own address, within its validity window. The exact
+ * match is deliberate: a message viem would write differently is refused, never signed. The bytes
+ * the page sent are the bytes signed. Anything else reaches the page as a user rejection and the
+ * run through `onRefused`.
  */
 export async function answerSiwe(
   account: LocalAccount,
   site: SiweSite,
+  callerUrl: string,
   params: unknown,
   onRefused: (method: string) => void,
   now: Date = new Date()
 ): Promise<SendAnswer> {
   try {
+    if (originOf(callerUrl) !== site.origin) {
+      throw new SendRefused(4001, `a frame off ${site.origin} asked for a signature`);
+    }
     const [raw, address] = Array.isArray(params) ? params : [];
     if (typeof raw !== "string") throw new SendRefused(4001, "personal_sign carried no message");
     if (typeof address !== "string" || !isAddress(address, { strict: false })) {
@@ -264,7 +280,10 @@ export async function answerSiwe(
     if (!parsed.uri || new URL(parsed.uri).origin !== site.origin) {
       throw new SendRefused(4001, `the sign-in message's URI is not on ${site.origin}`);
     }
-    return { ok: true, result: await account.signMessage({ message }) };
+    return {
+      ok: true,
+      result: await account.signMessage({ message: isHex(raw) ? { raw } : message }),
+    };
   } catch (error) {
     if (error instanceof SendRefused) {
       onRefused(`personal_sign (${error.message})`);
@@ -334,8 +353,8 @@ export async function installQaWallet(
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
   if (siwe && config.siwe) {
-    await context.exposeBinding(config.siwe.binding, (_source, _method: string, params: unknown) =>
-      answerSiwe(siwe.account, siwe.site, params, onRefused)
+    await context.exposeBinding(config.siwe.binding, (source, _method: string, params: unknown) =>
+      answerSiwe(siwe.account, siwe.site, source.frame.url(), params, onRefused)
     );
   }
   if (signer && config.signing) {
