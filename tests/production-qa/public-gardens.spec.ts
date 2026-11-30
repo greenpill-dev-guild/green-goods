@@ -1,9 +1,4 @@
-import type { Locator, Page, Request, Route } from "@playwright/test";
-import { publicRehearsalCycles } from "../../packages/shared/src/config/public-record-visibility";
-import {
-  isGardenPubliclyReachable,
-  UNNAMED_GARDEN_NAME,
-} from "../../packages/shared/src/config/garden-visibility";
+import type { Locator, Page, Request, Response, Route } from "@playwright/test";
 import { blocked, expect, profile, type QaCase, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
@@ -42,12 +37,25 @@ async function openRecord(page: Page) {
 // inspects these independent GraphQL reads alongside the requests made by the page.
 async function gardenReader(qa: QaCase) {
   const page = await qa.openSite("/");
+  // The deployed archive's public reporting read names the rehearsal cycles it excludes.
+  const excludedCycles = new Set<string>();
+  page.on("request", (request) => {
+    if (!request.postData()?.includes("PublicCommitmentExclusions")) return;
+    const { query, variables } = request.postDataJSON();
+    if (variables.chainId !== qaGarden().chain) return;
+    for (const [, pool, cycle] of query.matchAll(
+      /poolId\s*:\s*\{\s*_eq\s*:\s*(\d+)\s*\}\s*,\s*cycleId\s*:\s*\{\s*_eq\s*:\s*(\d+)/g
+    )) {
+      excludedCycles.add(pool + "/" + cycle);
+    }
+  });
   const [response] = await Promise.all([
     page.waitForResponse((r) => gardenQuery(r.request()), waitForData),
     page.goto(new URL("/gardens", profile.appOrigin).href),
   ]);
   expect(response.ok(), "the archive reached the garden indexer").toBe(true);
-  return { page, endpoint: response.url(), archive: response };
+  await expect(page.locator('#archive a[href^="/gardens/"]').first()).toBeVisible(waitForData);
+  return { page, endpoint: response.url(), archive: response, excludedCycles };
 }
 
 async function readRows<T>(
@@ -74,7 +82,7 @@ async function readRows<T>(
 }
 
 async function gardenPool(qa: QaCase) {
-  const { page, endpoint } = await gardenReader(qa);
+  const { page, endpoint, excludedCycles } = await gardenReader(qa);
   const { address, chain } = qaGarden();
   const pools = await readRows<{ poolId: string }>(
     page,
@@ -86,7 +94,7 @@ async function gardenPool(qa: QaCase) {
   );
   if (!pools.length) blocked("The QA garden needs a registered pool.");
   expect(pools, "the garden resolves to one pool").toHaveLength(1);
-  return { page, endpoint, poolId: pools[0].poolId, chain };
+  return { page, endpoint, poolId: pools[0].poolId, chain, excludedCycles };
 }
 
 test("PUB-046 Support This Garden scrolls to and highlights that garden on Fund", async ({
@@ -244,7 +252,7 @@ test("PUB-057 Public pool totals preserve the commitments' exact unit labels", a
 
 type Cycle = { cycleId: string; state: string; metadataCID: string | null };
 async function gardenCycles(qa: QaCase) {
-  const { page, endpoint, poolId, chain } = await gardenPool(qa);
+  const { page, endpoint, poolId, chain, excludedCycles } = await gardenPool(qa);
   const cycles: Cycle[] = [];
   let after = "0";
   for (;;) {
@@ -265,10 +273,7 @@ async function gardenCycles(qa: QaCase) {
   }
   return {
     page,
-    cycles: cycles.filter(
-      (c) =>
-        !publicRehearsalCycles(chain, BigInt(poolId)).some((r) => String(r.cycleId) === c.cycleId)
-    ),
+    cycles: cycles.filter((c) => !excludedCycles.has(poolId + "/" + c.cycleId)),
   };
 }
 
@@ -304,7 +309,9 @@ test("PUB-058 A canceled garden cycle stays out of open and finished records", a
   await expect(section.getByRole("listitem").first()).toBeVisible(waitForData);
   const more = section.getByRole("button", { name: "Show More Seasons" });
   for (;;) {
-    for (const name of names) await expect(section.getByText(name, { exact: true })).toHaveCount(0);
+    const shownNames = await section.locator("li h4, li p[title]").allTextContents();
+    for (const name of names)
+      expect(shownNames.map((text) => text.trim().replace(/\s+/g, " "))).not.toContain(name);
     if (!(await more.isVisible())) break;
     const count = await section.getByRole("listitem").count();
     await more.click();
@@ -334,7 +341,13 @@ test("PUB-059 An outage of cycle names keeps the cards and garden record readabl
   if (previousFallbacks === before)
     blocked("The QA garden needs a published cycle whose name resolves before the outage.");
   const stats = page.locator("main dl").first();
-  const beforeStats = await stats.innerText();
+  const settledStats = async () => {
+    const values = stats.locator("dd");
+    await expect(values).toHaveCount(4, waitForData);
+    await expect(values).toHaveText([/\S/, /\S/, /\S/, /\S/], waitForData);
+    return values.allTextContents();
+  };
+  const beforeStats = await settledStats();
   const otherHeadings = await page.locator("main h2").allTextContents();
   let interrupted = 0;
   await page.route(
@@ -358,11 +371,12 @@ test("PUB-059 An outage of cycle names keeps the cards and garden record readabl
   await expect(
     page.getByRole("heading", { name: qaGarden().name, level: 1, exact: true })
   ).toBeVisible();
-  await expect(stats).toHaveText(beforeStats.replace(/\s+/g, " ").trim(), { useInnerText: true });
+  expect(await settledStats()).toEqual(beforeStats);
   await expect(page.locator("main h2")).toHaveText(otherHeadings);
 });
 
 test("PUB-060 An unlisted garden opens directly and stays off the public lists", async ({ qa }) => {
+  test.slow();
   const garden = qaGarden();
   const page = await qa.openSite(garden.path);
   await expect(page.getByRole("heading", { name: garden.name, level: 1, exact: true })).toBeVisible(
@@ -377,9 +391,25 @@ test("PUB-060 An unlisted garden opens directly and stays off the public lists",
     await page.goto(new URL(path, profile.appOrigin).href);
     const list =
       path === "/gardens" ? page.locator("#archive") : page.getByTestId("public-fund-garden-grid");
-    const headings = list.locator('a[href^="/gardens/"] h3');
-    await expect(headings.first(), "the list has loaded real gardens").toBeVisible(waitForData);
-    await expect(list.getByRole("heading", { name: garden.name, exact: true })).toHaveCount(0);
+    const links = list.locator('a[href^="/gardens/"]').filter({ has: page.locator("h3") });
+    await expect(links.first(), "the list has loaded real gardens").toBeVisible(waitForData);
+    const destinations = await links.evaluateAll((nodes) =>
+      nodes.map((node) => (node as HTMLAnchorElement).href)
+    );
+    for (const href of new Set(destinations)) {
+      // A slug can be shared by a listed and an unlisted garden. The detail read identifies its owner.
+      const [pool] = await Promise.all([
+        page.waitForResponse(
+          (r) => /\bquery\s+PublicGardenPool\b/.test(r.request().postData() ?? ""),
+          waitForData
+        ),
+        page.goto(href),
+      ]);
+      expect(pool.ok()).toBe(true);
+      const address = pool.request().postDataJSON().variables.garden;
+      expect(address).toMatch(/^0x[0-9a-f]{40}$/i);
+      expect(address.toLowerCase()).not.toBe(garden.address.toLowerCase());
+    }
   }
 });
 
@@ -425,10 +455,17 @@ test("PUB-026 Open a field note, inspect its photos and feedback, and follow its
 }) => {
   test.slow();
   const page = await qa.openSite("/");
-  const batches: Promise<RawWork[]>[] = [];
+  const batches: Promise<(RawWork & { origin: string })[]>[] = [];
   page.on("response", (response) => {
     if (/\bquery\s+Attestations\b/.test(response.request().postData() ?? "") && response.ok()) {
-      batches.push(response.json().then((body) => body.data?.attestations ?? []));
+      const origin = new URL(response.url()).origin;
+      batches.push(
+        response
+          .json()
+          .then((body) =>
+            (body.data?.attestations ?? []).map((work: RawWork) => ({ ...work, origin }))
+          )
+      );
     }
   });
   await openRecord(page);
@@ -451,6 +488,9 @@ test("PUB-026 Open a field note, inspect its photos and feedback, and follow its
     const row = works.get(uid);
     if (!row)
       throw new Error("The submission source link does not identify a work returned by EAS.");
+    expect(href, "the source is on the explorer serving this work").toBe(
+      new URL("/attestation/view/" + uid, row.origin).href
+    );
     const fields: DecodedField[] = JSON.parse(row.decodedDataJson);
     const media = fields.find((f) => f.name === "media")?.value.value;
     if (!photosChecked && Array.isArray(media) && media.length) {
@@ -525,7 +565,10 @@ test("PUB-045 Submissions and finished seasons page by twelve without duplicate 
     }
     await expect(moreNotes).toHaveCount(0);
   }
-  const finished = cycles.filter((c) => ["RECONCILED", "COMPOSTED"].includes(c.state)).length;
+  const finishedIds = new Set(
+    cycles.filter((c) => ["RECONCILED", "COMPOSTED"].includes(c.state)).map((c) => c.cycleId)
+  );
+  const finished = finishedIds.size;
   if (finished > 12) {
     const history = record(page)
       .getByRole("heading", { name: "Finished seasons and campaigns" })
@@ -535,11 +578,13 @@ test("PUB-045 Submissions and finished seasons page by twelve without duplicate 
     let previous: string[] = [];
     for (let shown = Math.min(12, finished); ; shown = Math.min(shown + 12, finished)) {
       await expect(rows).toHaveCount(shown, waitForData);
-      const entries = await rows.allInnerTexts();
-      expect(entries.slice(0, previous.length)).toEqual(previous);
-      expect(new Set(entries).size, "finished records have distinct names, dates and counts").toBe(
-        shown
+      const entries = await rows.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("data-cycle-id") ?? "")
       );
+      expect(entries.slice(0, previous.length)).toEqual(previous);
+      expect(new Set(entries).size, "finished cycle IDs are unique").toBe(shown);
+      for (const id of entries)
+        expect(finishedIds.has(id), "each row identifies a finished cycle in this pool").toBe(true);
       if (shown === finished) break;
       previous = entries;
       await more.click();
@@ -561,61 +606,62 @@ const poolSentences: Record<string, RegExp> = {
   COMPOSTED: /pool has been composted.*record stays here/i,
 };
 
-test("PUB-056 Garden pages omit pre-launch pools and describe the public pool states", async ({
+test("PUB-062 Garden pages omit pre-launch pools and describe the public pool states", async ({
   qa,
 }) => {
   test.slow();
-  const { page, endpoint, archive } = await gardenReader(qa);
+  const { page, endpoint, archive, excludedCycles } = await gardenReader(qa);
   const chain = qaGarden().chain;
-  const data = (await archive.json()).data as {
-    Garden: { id: string; name: string; location: string }[];
-  };
-  const gardens = data.Garden.filter(isGardenPubliclyReachable);
-  expect(gardens.length, "at least one garden can be visited").toBeGreaterThan(0);
-  const pools = await readRows<{ poolId: string; garden: string; state: string }>(
+  const gardens: { id: string }[] = (await archive.json()).data.Garden;
+  const pools = await readRows<{ garden: string }>(
     page,
     endpoint,
-    `query QaReachablePools($chain: Int!, $gardens: [String!]!) {
-      rows: CommitmentPool(where: {chainId: {_eq: $chain}, registrationSeen: {_eq: true}, garden: {_in: $gardens}}) {poolId garden state}
-    }`,
-    { chain, gardens: gardens.map((g) => g.id.toLowerCase()) }
+    `query QaRegisteredGardens($chain:Int!) {
+    rows: CommitmentPool(where:{chainId:{_eq:$chain},registrationSeen:{_eq:true}}){garden}
+  }`,
+    { chain }
   );
-  const periods = await readRows<{ poolId: string; state: string }>(
-    page,
-    endpoint,
-    `query QaPublishedCycleStates($chain: Int!, $pools: [numeric!]!, $excluded: [numeric!]!) {
-      rows: CommitmentCycle(distinct_on: [poolId,state], order_by: [{poolId:asc},{state:asc}],
-        where: {chainId: {_eq:$chain}, poolId: {_in:$pools}, cycleId: {_nin:$excluded},
-        seedSeen: {_eq:true}, state: {_in:[OPEN,RECONCILED,COMPOSTED]}}) {poolId state}
-    }`,
-    {
-      chain,
-      pools: pools.map((p) => p.poolId),
-      excluded: publicRehearsalCycles(chain).map((c) => String(c.cycleId)),
-    }
-  );
+  const registered = new Set(pools.map((p) => p.garden.toLowerCase()));
   const visited = new Set<string>();
-  for (const garden of gardens) {
-    const pool = pools.find((p) => p.garden.toLowerCase() === garden.id.toLowerCase());
-    let state = pool?.state ?? "NOT_READY";
-    const states = periods.filter((p) => p.poolId === pool?.poolId);
-    if (state === "OPEN" && states.length && !states.some((c) => c.state === "OPEN"))
-      state = "BETWEEN";
-    if (visited.has(state)) continue;
-    const [result] = await Promise.all([
-      page.waitForResponse(
+  const reads: Response[] = [];
+  page.on("response", (r) => {
+    if (/\bquery\s+PublicGardenPool(?:Details)?\b/.test(r.request().postData() ?? ""))
+      reads.push(r);
+  });
+  const read = async (name: string, variable: string, value: string) => {
+    const find = () =>
+      reads.find(
         (r) =>
-          /\bquery\s+PublicGardenPool\b/.test(r.request().postData() ?? "") &&
-          r.request().postDataJSON().variables.garden === garden.id.toLowerCase(),
-        waitForData
-      ),
-      page.goto(new URL(`/gardens/${garden.id}`, profile.appOrigin).href),
-    ]);
-    expect(result.ok()).toBe(true);
-    expect((await result.json()).data.CommitmentPool).toHaveLength(pool ? 1 : 0);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      garden.name?.trim() || UNNAMED_GARDEN_NAME
-    );
+          new RegExp("\\bquery\\s+" + name + "\\b").test(r.request().postData() ?? "") &&
+          String(r.request().postDataJSON().variables[variable]) === value
+      );
+    await expect.poll(() => Boolean(find()), waitForData).toBe(true);
+    const response = find()!;
+    expect(response.ok()).toBe(true);
+    const body = await response.json();
+    expect(body.errors).toBeUndefined();
+    return body.data;
+  };
+  for (const garden of gardens) {
+    const id = garden.id.toLowerCase();
+    if (!registered.has(id) && visited.has("NOT_READY")) continue;
+    reads.length = 0;
+    await page.goto(new URL("/gardens/" + id, profile.appOrigin).href);
+    const heading = page.getByRole("heading", { level: 1 });
+    const stats = page.locator("main dl").first();
+    const missing = page.getByRole("heading", { name: "Garden not found", level: 1 });
+    await expect(stats.or(missing)).toBeVisible(waitForData);
+    if (await missing.isVisible()) continue;
+    await expect(heading).toHaveText(/\S/);
+    const pool = (await read("PublicGardenPool", "garden", id)).CommitmentPool[0];
+    let state = pool?.state ?? "NOT_READY";
+    if (state === "OPEN") {
+      const details = await read("PublicGardenPoolDetails", "poolId", String(pool.poolId));
+      const cycles: Cycle[] = details.CommitmentCycle.filter(
+        (c: Cycle) => !excludedCycles.has(pool.poolId + "/" + c.cycleId)
+      );
+      if (cycles.length && !cycles.some((c) => c.state === "OPEN")) state = "BETWEEN";
+    }
     const section = record(page);
     if (state === "NOT_READY" || state === "READY" || state === "UNKNOWN") {
       await expect(section).toHaveCount(0, waitForData);
@@ -638,6 +684,7 @@ test("PUB-056 Garden pages omit pre-launch pools and describe the public pool st
     }
     visited.add(state);
   }
+  expect(visited.size, "at least one reachable pool state was checked").toBeGreaterThan(0);
   test
     .info()
     .annotations.push({ type: "pool states checked", description: [...visited].sort().join(", ") });

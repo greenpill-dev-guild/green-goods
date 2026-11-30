@@ -377,6 +377,7 @@ export function FinishedCycles({
         {visible.map((cycle) => (
           <li
             key={cycle.id}
+            data-cycle-id={cycle.cycleId.toString()}
             className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1 py-3 not-supports-[grid-template-columns:subgrid]:grid-cols-[inherit] not-supports-[grid-template-columns:subgrid]:gap-x-[inherit]"
           >
             <p
