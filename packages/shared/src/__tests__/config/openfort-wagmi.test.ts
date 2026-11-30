@@ -315,6 +315,69 @@ describe("Openfort WalletConnect pairing", () => {
     ]);
   });
 
+  it("offers a browser wallet the list does not name and signs in through it", async () => {
+    const runtime = createRuntime();
+    const brave = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      request: vi.fn(async ({ method }: { method: string }) =>
+        method === "eth_chainId" ? "0xaa36a7" : [account]
+      ),
+    };
+    const announce = () =>
+      runtime.announceProvider(
+        new CustomEvent("eip6963:announceProvider", {
+          detail: {
+            info: {
+              rdns: "com.brave.wallet",
+              name: "Brave Wallet",
+              uuid: "brave",
+              icon: "data:image/svg+xml,<svg/>",
+            },
+            provider: brave,
+          },
+        })
+      );
+    announce();
+    announce();
+
+    const ids = runtime.config.connectors.map(({ id }) => id);
+    expect(ids).toEqual([
+      "io.rabby",
+      "me.rainbow",
+      "io.metamask",
+      "com.coinbase.wallet",
+      "com.brave.wallet",
+    ]);
+    const braveConnector = runtime.config.connectors[4];
+    expect(braveConnector.name).toBe("Brave Wallet");
+    expect(braveConnector.type).toBe("injected");
+    await expect(braveConnector.getProvider()).resolves.toBe(brave);
+    await expect(braveConnector.connect({})).resolves.toMatchObject(connection);
+    expect(brave.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
+  });
+
+  it("adds no connector for Openfort's own wallet, a nameless one, or a named wallet", () => {
+    const runtime = createRuntime();
+    const provider = { on: vi.fn(), removeListener: vi.fn(), request: vi.fn() };
+    for (const info of [
+      { rdns: "xyz.openfort", name: "Openfort" },
+      { rdns: "org.example.nameless" },
+      { rdns: "org.example.blank", name: " " },
+      { rdns: "io.rabby", name: "Rabby Wallet" },
+    ]) {
+      runtime.announceProvider(
+        new CustomEvent("eip6963:announceProvider", { detail: { info, provider } })
+      );
+    }
+    expect(runtime.config.connectors.map(({ id }) => id)).toEqual([
+      "io.rabby",
+      "me.rainbow",
+      "io.metamask",
+      "com.coinbase.wallet",
+    ]);
+  });
+
   it.each([
     "announced",
     "extension global",

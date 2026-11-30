@@ -42,7 +42,13 @@ const wallets = [
 ] as const;
 
 type NamedWallet = (typeof wallets)[number];
-type AnnouncedProvider = CustomEvent<{ info: { rdns: string }; provider: EIP1193Provider }>;
+type AnnouncedProvider = CustomEvent<{
+  info: { rdns: string; name?: unknown; icon?: unknown; uuid?: unknown };
+  provider: EIP1193Provider;
+}>;
+
+/** Openfort announces its own embedded wallet over EIP-6963; email sign-in owns that wallet. */
+const OPENFORT_EMBEDDED_RDNS = "xyz.openfort";
 type Pairing = { wallet: NamedWallet; uri: string };
 
 export function isMobileWalletBrowser() {
@@ -309,11 +315,37 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitM
     announceProvider(event: Event) {
       const detail = (event as AnnouncedProvider).detail;
       if (
-        typeof detail?.info?.rdns === "string" &&
-        typeof detail.provider?.request === "function"
+        typeof detail?.info?.rdns !== "string" ||
+        typeof detail.provider?.request !== "function"
       ) {
-        providers.set(detail.info.rdns, detail.provider);
+        return;
       }
+      const { rdns, name, icon, uuid } = detail.info;
+      providers.set(rdns, detail.provider);
+      // A named wallet keeps its own connector with the WalletConnect fallback. Any other browser
+      // wallet (Brave Wallet, Phantom, a wallet the list does not name) gets a plain injected
+      // connector, so a steward signs in to the Hub with the wallet they use in the App.
+      const connectors = config._internal.connectors;
+      if (
+        rdns === OPENFORT_EMBEDDED_RDNS ||
+        typeof name !== "string" ||
+        !name.trim() ||
+        config.connectors.some((connector) => connector.id === rdns)
+      ) {
+        return;
+      }
+      const connector = connectors.setup(
+        connectors.providerDetailToConnector({
+          info: {
+            rdns,
+            name,
+            uuid: typeof uuid === "string" ? uuid : rdns,
+            icon: typeof icon === "string" && icon.startsWith("data:image/") ? icon : "",
+          },
+          provider: detail.provider,
+        } as Parameters<typeof connectors.providerDetailToConnector>[0])
+      );
+      connectors.setState((current) => [...current, connector]);
     },
     getPairing: () => pairing,
     subscribeConnection: (listener: (event: WalletConnectEvent) => void) => {
