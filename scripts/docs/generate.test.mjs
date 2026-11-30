@@ -47,7 +47,7 @@ import {
   renderSkills,
   stateLabel,
 } from "./renderers.mjs";
-import { checkBuiltStatusGuides, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
+import { checkBuiltStatusGuides, generateOntologyArtifacts, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
 import { EXPECTED_MUTATION_BOUNDARIES } from "../quality/task-routing-contract.mjs";
 import { selectExpectedWorkflows } from "../quality/select-validation.mjs";
 
@@ -603,6 +603,45 @@ test("status guide links resolve against rendered IDs, including headings from F
   const broken = ["/missing", "/faq#choose-access-for-the-person-s-task", "/faq#example-only"];
   const errors = await checkBuiltStatusGuides(terms(broken), buildDir);
   for (const guide of broken) assert.ok(errors.some((error) => error.includes(guide)), guide);
+});
+
+test("an anchored agent manifest cannot publish a link from an outdated generated glossary", (t) => {
+  const root = fixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const glossary = createProjections(REPO_ROOT).find((item) => item.output.endsWith("/glossary.generated.mdx"));
+  for (const source of glossary.sources) {
+    const target = path.join(root, source);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(path.join(REPO_ROOT, source)));
+  }
+  const projectionFile = "packages/shared/src/ontology/green-goods-projections.json";
+  const data = readJson(root, projectionFile);
+  data.community_terms.find((term) => term.status).guide = "/glossary#work-requirement";
+  writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
+  syncProjections({ root, projections: [glossary] });
+  const page = path.join(root, glossary.output);
+  assert.ok(parseGlossaryAnchors(readFileSync(page, "utf8")).has("work-requirement"));
+
+  // Use the production renderer and CLI argument parser with just the fixture's glossary.
+  mkdirSync(path.join(root, "scripts/docs"), { recursive: true });
+  writeFileSync(path.join(root, "scripts/docs/generate.mjs"), `
+    import { parseGeneratorArgs, syncProjections } from ${JSON.stringify(new URL("./generator-core.mjs", import.meta.url).href)};
+    import { createProjections } from ${JSON.stringify(new URL("./generate.mjs", import.meta.url).href)};
+    const glossary = createProjections().find((item) => item.output.endsWith("/glossary.generated.mdx"));
+    const { check } = parseGeneratorArgs(process.argv.slice(2));
+    process.exitCode = syncProjections({ root: process.cwd(), projections: [glossary], check }).length ? 1 : 0;
+  `);
+  data.community_terms.find((term) => term.id === "work-requirement").id = "required-work";
+  writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
+  const ontology = readJson(root, "packages/shared/src/ontology/green-goods-ontology.json");
+  const manifest = path.join(root, "packages/shared/src/ontology/agent-manifest.generated.json");
+  writeFileSync(manifest, "previous manifest");
+  assert.throws(() => generateOntologyArtifacts(root, ontology, data), /generate\.mjs --check/);
+  assert.equal(readFileSync(manifest, "utf8"), "previous manifest");
+  execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--scope", "ontology"], { cwd: root });
+  const anchors = parseGlossaryAnchors(readFileSync(page, "utf8"));
+  assert.ok(anchors.has("required-work"));
+  assert.ok(!anchors.has("work-requirement"));
 });
 
 test("offline storage edits make the generated glossary stale", (t) => {

@@ -1958,6 +1958,9 @@ function checkGeneratedArtifacts(ontology, projections) {
 // ---------------------------------------------------------------------------
 
 function buildDocs(root) {
+  // Docusaurus compiles the generated MDX and data already on disk. Require
+  // those inputs to match their owners before trusting the IDs in a fresh build.
+  execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--check"], { cwd: root, stdio: "inherit" });
   execFileSync("bun", ["run", "--cwd", "docs", "build"], { cwd: root, stdio: "inherit" });
 }
 
