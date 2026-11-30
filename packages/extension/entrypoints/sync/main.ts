@@ -35,6 +35,7 @@ interface Identity {
   keys: CryptoKeyPair;
   fingerprint: string;
   publicKey: string;
+  reused: boolean;
 }
 
 interface Peer {
@@ -121,12 +122,18 @@ let initializing: ReturnType<typeof loadIdentity> | null = null;
 
 // The page and the rig may both ask at once; one load answers both, so a device never ends up with
 // two certificates.
-const init = () => (initializing ??= loadIdentity());
+async function init() {
+  const current = await (initializing ??= loadIdentity().finally(() => { initializing = null; }));
+  const { fingerprint, publicKey, certificate, reused } = current;
+  return { fingerprint, publicKey, certificateExpires: new Date(certificate.expires).toISOString(), reused };
+}
 
-async function loadIdentity(): Promise<{ fingerprint: string; publicKey: string; certificateExpires: string; reused: boolean }> {
+async function loadIdentity(): Promise<Identity> {
+  if (identity && identity.certificate.expires > Date.now()) return identity;
   let certificate = await read<RTCCertificate>("keys", "certificate");
-  const reused = Boolean(certificate);
-  if (!certificate) {
+  const expired = certificate !== undefined && certificate.expires <= Date.now();
+  const reused = certificate !== undefined && !expired;
+  if (!certificate || expired) {
     // The DTLS certificate is the device's stable WebRTC identity: its fingerprint is what a member
     // list would pin, so it is stored and reused instead of being generated per connection.
     const algorithm: EcKeyGenParams & { expires: number } = { name: "ECDSA", namedCurve: "P-256", expires: CERTIFICATE_LIFETIME_MS };
@@ -140,10 +147,13 @@ async function loadIdentity(): Promise<{ fingerprint: string; publicKey: string;
   }
   const sha256 = certificate.getFingerprints().find((value) => value.algorithm === "sha-256");
   if (!sha256?.value) throw new Error("certificate has no SHA-256 fingerprint");
-  identity = { certificate, keys, fingerprint: normalizeFingerprint(sha256.value), publicKey: await exportPublicKey(keys.publicKey) };
+  const next = { certificate, keys, fingerprint: normalizeFingerprint(sha256.value), publicKey: await exportPublicKey(keys.publicKey), reused };
+  if (identity) roster.delete(identity.fingerprint);
+  identity = next;
   roster.add(identity.fingerprint);
-  note(`identity ${identity.fingerprint.slice(0, 12)}… (${reused ? "stored" : "new"})`);
-  return { fingerprint: identity.fingerprint, publicKey: identity.publicKey, certificateExpires: new Date(certificate.expires).toISOString(), reused };
+  if (expired) note(`certificate renewed. Update the member list with fingerprint ${identity.fingerprint}`);
+  else note(`identity ${identity.fingerprint.slice(0, 12)}… (${reused ? "stored" : "new"})`);
+  return identity;
 }
 
 const me = () => {
@@ -221,6 +231,7 @@ function remoteFingerprint(details: SetupDetails, pinned: string | null): string
 
 async function offer({ includeFingerprint = true } = {}) {
   const startedAt = performance.now();
+  await init();
   const created = fresh();
   attach(created, created.createDataChannel("sync", { ordered: true }));
   await created.setLocalDescription(await created.createOffer());
@@ -231,6 +242,7 @@ async function answer(code: string, { pinned = null as string | null, includeFin
   const details = decodeDetails(fromCode(code));
   if (details.kind !== "offer") throw new Error("expected an offer code");
   const startedAt = performance.now();
+  await init();
   const created = fresh();
   created.addEventListener("datachannel", (event) => attach(created, event.channel));
   peer = { fingerprint: remoteFingerprint(details, pinned), member: false, publicKey: null };

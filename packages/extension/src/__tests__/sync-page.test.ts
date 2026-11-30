@@ -63,7 +63,7 @@ class TestConnection {
 }
 
 interface Probe {
-  init(): Promise<{ publicKey: string }>;
+  init(): Promise<{ fingerprint: string; publicKey: string; certificateExpires: string; reused: boolean }>;
   offer(): Promise<unknown>;
   complete(code: string): Promise<unknown>;
   createFile(options: { sizeBytes: number; forPublicKey: string }): Promise<{ id: string }>;
@@ -80,9 +80,19 @@ beforeEach(async () => {
   afterFilePut = () => {};
   const put = IDBObjectStore.prototype.put;
   vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (this: IDBObjectStore, value, key) {
-    // This test double's certificate methods cannot be cloned by fake-indexeddb.
-    const request = put.call(this, key === "certificate" ? {} : value, key);
+    // Persist the certificate data and restore its methods on read, as the browser does.
+    const certificate = key === "certificate" ? { expires: value.expires, fingerprints: value.getFingerprints() } : value;
+    const request = put.call(this, certificate, key);
     if (this.name === "files") afterFilePut(request, this.transaction);
+    return request;
+  });
+  const get = IDBObjectStore.prototype.get;
+  vi.spyOn(IDBObjectStore.prototype, "get").mockImplementation(function (this: IDBObjectStore, key) {
+    const request = get.call(this, key);
+    if (key === "certificate") request.addEventListener("success", () => {
+      const saved = request.result;
+      if (saved) saved.getFingerprints = () => saved.fingerprints;
+    });
     return request;
   });
   vi.stubGlobal("indexedDB", new IDBFactory());
@@ -127,6 +137,36 @@ async function beginReceive(line: TestChannel) {
 }
 
 describe("the sync page", () => {
+  it("renews the expired certificate on reload without changing the sealing key", async () => {
+    const original = await probe.init();
+    const expiry = Date.parse(original.certificateExpires);
+    vi.spyOn(Date, "now").mockReturnValue(expiry);
+    const replacement = "bb".repeat(32);
+    const generate = vi.spyOn(TestConnection, "generateCertificate").mockResolvedValue({
+      expires: expiry + 60000,
+      getFingerprints: () => [{ algorithm: "sha-256", value: replacement }],
+    });
+
+    vi.resetModules();
+    await import("../../entrypoints/sync/main");
+    const reloaded = window.__sync as Probe;
+    const [renewed, concurrent] = await Promise.all([reloaded.init(), reloaded.init()]);
+    expect(renewed).toMatchObject({ fingerprint: replacement, publicKey: original.publicKey, reused: false });
+    expect(concurrent).toEqual(renewed);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("renews the certificate before making an offer on an open page", async () => {
+    const original = await probe.init();
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(original.certificateExpires));
+    const generate = vi.spyOn(TestConnection, "generateCertificate");
+
+    await probe.offer();
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect((await probe.init()).certificateExpires).not.toBe(original.certificateExpires);
+  });
+
   it("does not send a delayed inventory on a replacement channel", async () => {
     const request = { result: [], onsuccess: null as (() => void) | null };
     const keys = vi.spyOn(IDBObjectStore.prototype, "getAllKeys");

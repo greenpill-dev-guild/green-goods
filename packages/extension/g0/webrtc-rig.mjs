@@ -97,7 +97,7 @@ async function direct(a, b) {
   const matches = [small, large].every((file) => mine.get(file.id)?.opened && mine.get(file.id)?.plaintextSha256 === file.plaintextSha256);
   const hostOnly = link.from.pair?.local?.type === "host" && link.from.pair?.remote?.type === "host";
   await closeBoth(a, b);
-  return { link, files: [small, large].map(({ id, sealedBytes }) => ({ id: id.slice(0, 12), sealedBytes })), sender: fromA, receiver: atB, opened: matches, hostOnly, pass: Boolean(matches && hostOnly && !fromA?.error) };
+  return { link, files: [small, large].map(({ id, sealedBytes }) => ({ id: id.slice(0, 12), sealedBytes })), sender: fromA, receiver: atB, opened: matches, hostOnly, pass: Boolean(matches && hostOnly && fromA?.error === null) };
 }
 
 async function resync(a, b) {
@@ -124,7 +124,7 @@ async function interrupted(a, b) {
   const resumed = await sync(a);
   const opened = (await openAll(b)).find((entry) => entry.id === file.id);
   await closeBoth(a, b);
-  const pass = Boolean(cut?.error) && !heldAfterCut && opened?.opened && opened.plaintextSha256 === file.plaintextSha256;
+  const pass = Boolean(cut?.error) && !heldAfterCut && resumed?.error === null && opened?.opened && opened.plaintextSha256 === file.plaintextSha256;
   return { cut, heldAfterCut, resumed, reopenedAndOpened: Boolean(opened?.opened), pass };
 }
 
@@ -167,7 +167,7 @@ async function carried(a, b, c) {
   const atC = await openAll(c);
   const delivered = atC.find((entry) => entry.id === forC.id);
   const others = atC.filter((entry) => entry.id !== forC.id);
-  const pass = Boolean(atB && !atB.opened && delivered?.opened && delivered.plaintextSha256 === forC.plaintextSha256 && others.every((entry) => !entry.opened));
+  const pass = Boolean(ab?.error === null && bc?.error === null && atB && !atB.opened && delivered?.opened && delivered.plaintextSha256 === forC.plaintextSha256 && others.every((entry) => !entry.opened));
   return {
     bCarriedIt: Boolean(atB),
     bCouldOpenIt: Boolean(atB?.opened),
@@ -216,7 +216,7 @@ async function incomplete(a, b) {
   const full = await sync(a);
   const heldAfterFull = (await ids(b)).includes(file.id);
   await closeBoth(a, b);
-  const pass = Boolean(short?.error && other?.error) && !heldAfterShort && !full?.error && heldAfterFull;
+  const pass = Boolean(short?.error && other?.error) && !heldAfterShort && full?.error === null && heldAfterFull;
   return { senderError: short?.error ?? null, receiverError: other?.error ?? null, heldAfterShort, heldAfterFull, pass };
 }
 
@@ -333,7 +333,7 @@ async function webOrigin(launch, extensionDir) {
       delivered,
       requestsOffOrigin: requests.filter((url) => url !== controlUrl),
       // The case proves something only while the control is gated and the permission not granted.
-      pass: controlBlocked && permission !== "granted" && link.open && delivered === true && requests.every((url) => url === controlUrl),
+      pass: controlBlocked && permission !== "granted" && link.open && round?.error === null && delivered === true && requests.every((url) => url === controlUrl),
     };
   } finally {
     for (const browser of launched) await browser.kill().catch(() => undefined);
