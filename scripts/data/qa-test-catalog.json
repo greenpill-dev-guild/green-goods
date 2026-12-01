@@ -826,9 +826,9 @@
         "Open a field-note tile on a garden page",
         "Open the lightbox from the mosaic; check index and Escape order",
         "Find a note without feedback; check the placeholder",
-        "Follow View attestation; close and confirm focus returns"
+        "Follow View Source Record, then close and confirm focus returns"
       ],
-      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View attestation' opens the EAS explorer; closing returns focus to the opening tile",
+      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View Source Record' opens the EAS explorer; closing returns focus to the opening tile",
       "evidence": "Screenshot of record + explorer tab",
       "role": "none",
       "tags": ["garden-records"],
@@ -845,9 +845,9 @@
       "area": "Gardens",
       "scenario": "Show more pages entries and finished seasons on the garden page",
       "preconditions": [
-        "A garden with more than twelve field notes and more than one finished season"
+        "A garden with at least thirteen approved field notes and at least thirteen finished seasons or campaigns"
       ],
-      "steps": ["Press Show more entries until the list ends", "Press Show More Seasons"],
+      "steps": ["Press Show more submissions until the list ends", "Press Show More Seasons"],
       "expected": "Entries page by twelve with no duplicates and the control disappears at the end; finished seasons page the same way",
       "evidence": "Screenshots of the paged lists",
       "role": "none",
@@ -899,6 +899,32 @@
       ],
       "expected": "The sentence matches the state: not ready says offers and requests open once the pool is ready, under the heading This garden is preparing its pool; ready says the charter and baseline are in place; open says neighbors can offer and take up commitments right now; between seasons says the next season has not opened yet; paused, closed, and composted each say so and keep the record readable",
       "evidence": "Screenshot of the section in each state reached",
+      "role": "none",
+      "tags": ["garden-records"],
+      "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The pre-launch page omits the Promises section. The successor checks that omission and the published pool states.",
+      "replacedBy": ["PUB-062"],
+      "source": "qa-readiness-catalog-2026-09-21"
+    },
+    {
+      "id": "PUB-062",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P1",
+      "kind": "content",
+      "area": "Gardens",
+      "scenario": "A garden's Promises section says what state its pool is in",
+      "preconditions": [
+        "Gardens in as many pool states as the environment has: not ready, ready, open, between seasons, paused, closed, composted"
+      ],
+      "steps": [
+        "Open the public page of a garden in each state you can reach",
+        "Check whether the Promises section appears. When it does, read its heading and sentence"
+      ],
+      "expected": "Before the pool launches, the garden page omits the Promises section, including when the pool is ready for its first season. An open pool says neighbors can offer and take up commitments now. Between seasons, it says the next season has not opened yet. Paused, closed, and composted pools each name their state and keep the record readable.",
+      "evidence": "Capture the garden page showing the omission in each pre-launch state reached. Capture the Promises section in each launched state reached.",
       "role": "none",
       "tags": ["garden-records"],
       "requiresProduction": false,
@@ -1549,6 +1575,31 @@
         "Close with Escape and with the scrim"
       ],
       "expected": "The dialog shows the action's domain, description, and media where present, an install or open-app call to action, and an external source link; Escape and the scrim close it",
+      "evidence": "Screenshot of the dialog",
+      "role": "none",
+      "tags": ["actions"],
+      "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The action dialog removed its install control. The successor checks the published source and the absence of that control.",
+      "replacedBy": ["PUB-063"],
+      "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "PUB-063",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Actions",
+      "scenario": "An action card opens its source dialog",
+      "preconditions": ["A published action with a readable JSON instructions document"],
+      "steps": [
+        "Open /actions and press an action card",
+        "Follow the source link",
+        "Close with Escape and with the scrim"
+      ],
+      "expected": "The dialog shows the action's domain, its description and media where present, and an external source link. It omits the install or open-app control. Escape and the scrim close the dialog.",
       "evidence": "Screenshot of the dialog",
       "role": "none",
       "tags": ["actions"],
@@ -5529,8 +5580,35 @@
       "role": "steward",
       "tags": ["shell"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The Hub now lists changes since the last visit and remembers which ones this device has seen.",
+      "replacedBy": ["ADM-210"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-210",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "The Hub bell shows what needs attention and what changed since the last visit",
+      "preconditions": [
+        "A steward's selected garden has pending work at least one week old and a recent change this browser has not yet seen"
+      ],
+      "steps": [
+        "Open the bell and read Needs attention and Since your last visit for the selected garden",
+        "Open the waiting-work item and check its queue filter and garden",
+        "Go back and reopen the bell in the same browser"
+      ],
+      "expected": "The waiting item opens that garden's queue in the corresponding age range. The bell keeps pending attention items and omits changes already shown on this device. It offers no manual mark-as-read control.",
+      "evidence": "Screenshot of the sheet",
+      "role": "steward",
+      "tags": ["shell"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-099",
@@ -5590,8 +5668,35 @@
       "role": "steward",
       "tags": ["shell", "responsive"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The mobile Profile page now has separate tabs for identity and settings.",
+      "replacedBy": ["ADM-211"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-211",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "Mobile actions match the desktop header and Profile separates identity from settings",
+      "preconditions": [
+        "A signed-in steward with a selected garden and access to Review, Garden and Community"
+      ],
+      "steps": [
+        "Read the desktop Review actions and their enabled states",
+        "At phone width open the action button, compare its actions, and switch workspaces with the bottom navigation",
+        "Open Profile and switch between the Profile and Settings tabs"
+      ],
+      "expected": "Submit Work, Create Assessment and Create Hypercert have the same availability on desktop and phone. The bottom navigation opens each workspace. On the Profile page, Profile holds the wallet, garden identity and Disconnect. Settings holds theme and language.",
+      "evidence": "Screenshots at phone width",
+      "role": "steward",
+      "tags": ["shell", "responsive"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-002",

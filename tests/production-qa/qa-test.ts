@@ -50,6 +50,8 @@ export interface QaCase {
   identity: Identity;
   /** Requests the guard refused, and signatures or sends the wallet refused, in this case. */
   writes: string[];
+  /** Whether this run can authenticate this identity with the Hub’s Openfort wallet flow. */
+  canSignInWithOpenfort: boolean;
   /** The installed App, opened at its start page. */
   openApp(): Promise<Page>;
   /** An ordinary tab at a path of the App's origin (the website) or of the Hub's. */
@@ -266,6 +268,7 @@ export const test = base.extend<
         browser,
         identity,
         writes,
+        canSignInWithOpenfort: Boolean(siweAccount),
         openApp: () => browser.openInstalledApp(profile.appOrigin),
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
