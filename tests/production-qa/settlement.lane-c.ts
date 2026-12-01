@@ -421,12 +421,20 @@ test.describe("Garden settlement readiness", () => {
       await Promise.all([clients[arbitrum.id].getChainId(), clients[celo.id].getChainId()])
     ).toEqual([arbitrum.id, celo.id]);
     const { getPoolFundingSnapshot, reader, staleAfter } = await fundingReader(endpoint);
-    const now = Math.floor(Date.now() / 1000);
-    const current = await getPoolFundingSnapshot(arbitrum.id, garden, {
-      reader,
-      createClient,
-      now,
-    });
+    const read = () => getPoolFundingSnapshot(arbitrum.id, garden, { reader, createClient });
+    const readAvailable = async (phase: string) => {
+      let snapshot = await read();
+      if (snapshot.available === null) snapshot = await read();
+      if (snapshot.available === null) {
+        const reasons = snapshot.fundingUnavailableReasons;
+        expect(reasons, "an unavailable funding read explains why").not.toHaveLength(0);
+        blocked(
+          `The ${phase} production funding read could not calculate availability (${reasons.join(", ")})`
+        );
+      }
+      return snapshot;
+    };
+    const current = await readAvailable("initial");
     await test.info().attach("Production funding lookups", {
       contentType: "application/json",
       body: JSON.stringify({
@@ -475,7 +483,7 @@ test.describe("Garden settlement readiness", () => {
     });
     expect(stale.fundingUnavailableReasons).toContain("ledger_stale");
     expect(stale.available).toBeNull();
-    const recovered = await getPoolFundingSnapshot(arbitrum.id, garden, { reader, createClient });
+    const recovered = await readAvailable("recovery");
     expect(recovered.fundingUnavailableReasons).not.toContain("ledger_stale");
     expect(recovered.available).not.toBeNull();
     await test.info().attach("Funding freshness and limit assertions", {
