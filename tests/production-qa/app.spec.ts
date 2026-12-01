@@ -724,12 +724,12 @@ for (const identity of ["gardener", "steward"] as const) {
         const now = Date.now();
         expect(dates.every((t) => t >= now - 365 * 86400000 && t <= now)).toBe(true);
         const contextLabel =
-          kind === "myWorkReviewed" ? /\bYour work was reviewed\b/ : /\bReviewed by you\b/;
+          kind === "myWorkReviewed" ? "Your work was reviewed" : "Reviewed by you";
+        const decisionLabel = new RegExp("(Approved|Rejected)\\s*" + contextLabel);
         for (const card of await cards.all()) {
-          await expect(card).toContainText(contextLabel);
-          await expect(card).toContainText(/\b(?:Approved|Rejected)\b/);
+          await expect(card).toContainText(decisionLabel, { useInnerText: true });
         }
-        const isApproved = /\bApproved\b/.test(await cards.first().innerText());
+        const isApproved = decisionLabel.exec(await cards.first().innerText())?.[1] === "Approved";
         await cards.first().click();
         await expect(app).toHaveURL(/\/work\/0x[\da-f]{64}$/i);
         const uid = new URL(app.url()).pathname.split("/").pop()!;
