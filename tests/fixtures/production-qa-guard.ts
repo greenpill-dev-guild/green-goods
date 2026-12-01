@@ -124,15 +124,19 @@ function reconciliationOf(value: unknown): Reconciliation | null {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+export function assertApprovalCurrent(approval: Approval, now = new Date()): void {
+  if (!(Date.parse(approval.expiresAt) > now.getTime())) {
+    throw new GuardRefusal("expired", `approval ${approval.id} expired at ${approval.expiresAt}`);
+  }
+}
+
 /** Returns the approved case the observation matches, or throws the first refusal. */
 export function preflight(approval: Approval, observed: Observed, now = new Date()): ApprovedCase {
   const approved = approval.cases.find((c) => c.caseId === observed.caseId);
   if (!approved) {
     throw new GuardRefusal("not-approved", `${observed.caseId} is not in approval ${approval.id}`);
   }
-  if (!(Date.parse(approval.expiresAt) > now.getTime())) {
-    throw new GuardRefusal("expired", `approval ${approval.id} expired at ${approval.expiresAt}`);
-  }
+  assertApprovalCurrent(approval, now);
   if (approved.machine !== observed.machine || approved.origin !== observed.origin) {
     throw new GuardRefusal(
       "wrong-target",
@@ -331,7 +335,7 @@ export function previousWithdrawalHash(ledgerDir: string): `0x${string}` | undef
   for (const name of names.filter((name) => /^claim-\d+\.json$/.test(name))) {
     const record = JSON.parse(readFileSync(join(dir, name), "utf8")) as ClaimRecord;
     const outcome = reconciliationOf(record.reconciled);
-    if (outcome && "nothingSent" in outcome && !record.signedHash) continue;
+    if (outcome && "nothingSent" in outcome) continue;
     const hash = record.signedHash ?? (outcome && "hash" in outcome ? outcome.hash : undefined);
     if (!hash || !/^0x[0-9a-fA-F]{64}$/.test(hash))
       throw new GuardRefusal(

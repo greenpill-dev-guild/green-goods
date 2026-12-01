@@ -494,6 +494,46 @@ describe("the QA signer", () => {
         code: "duplicate",
       });
     });
+
+    it("does not broadcast when the grant expires during the signing RPC", async () => {
+      const expiry = new Date("2026-12-01T00:00:00Z");
+      target.approval.expiresAt = expiry.toISOString();
+      let sawReservedClaim = false;
+      const calls = node({
+        eth_chainId: () => {
+          if (claims().length === 1) {
+            sawReservedClaim = true;
+            vi.setSystemTime(expiry);
+          }
+          return "0xa4b1";
+        },
+      });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date(expiry.getTime() - 1));
+        const qa = makeSigner();
+        await qa.authorize([CONTRACT]);
+        await expect(qa.sendTransaction(request(), page)).rejects.toMatchObject({
+          code: "expired",
+        });
+        expect(sawReservedClaim).toBe(true);
+        expect(calls).not.toContain("eth_sendRawTransaction");
+        expect(claims()).toEqual([
+          expect.objectContaining({
+            signedHash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+            reconciled: { nothingSent: true },
+          }),
+        ]);
+
+        target.approval.id = "renewed";
+        target.approval.expiresAt = "2026-12-02T00:00:00Z";
+        const restarted = makeSigner();
+        await restarted.authorize([CONTRACT]);
+        expect(restarted.sent).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("leaves the claim unreconciled when the broadcast's fate is unknown", async () => {

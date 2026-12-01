@@ -32,6 +32,7 @@ import {
   type Approval,
   type ApprovedCase,
   approvedSignature,
+  assertApprovalCurrent,
   claimBroadcast,
   GuardRefusal,
   type Observed,
@@ -458,7 +459,16 @@ export class QaSigner {
       throw error;
     }
     const hash = keccak256(serialized);
-    if (this.isWithdrawal) recordSignedWithdrawal(claim, hash);
+    if (this.isWithdrawal) {
+      recordSignedWithdrawal(claim, hash);
+      try {
+        // Signing and durable storage can outlast the grant.
+        assertApprovalCurrent(this.target.approval);
+      } catch (error) {
+        reconcileBroadcast(claim, { nothingSent: true });
+        throw error;
+      }
+    }
     try {
       await this.publicClient.sendRawTransaction({ serializedTransaction: serialized });
     } catch (error) {
