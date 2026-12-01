@@ -208,3 +208,81 @@ test("ADM-180 Endowment totals keep each deposited asset separate across Hub vie
   await expect(standalone).toBeVisible();
   await expect.poll(async () => amounts(await standalone.innerText()).sort()).toEqual(expected);
 });
+
+test("ADM-036 The Review queue, detail and assessment wizard stay legible in both themes", async ({
+  qa,
+}) => {
+  const hub = await workspace(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  const readable = async (locator: import("@playwright/test").Locator, label: string) => {
+    await expect(locator, label + " is visible").toBeVisible();
+    const ratio = await locator.evaluate((node) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d", { willReadFrequently: true })!;
+      function pixel() {
+        return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      }
+      function luminance(rgb: number[]) {
+        const [r, g, b] = rgb.map((value) => {
+          const n = value / 255;
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      const layers: Element[] = [];
+      let parent: Element | null = node;
+      while (parent) {
+        layers.unshift(parent);
+        parent = parent.parentElement;
+      }
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 1, 1);
+      for (const layer of layers) {
+        context.fillStyle = getComputedStyle(layer).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const background = luminance(pixel());
+      const style = getComputedStyle(node);
+      if (style.visibility !== "visible" || Number(style.opacity) === 0) return 0;
+      context.fillStyle = style.color;
+      context.fillRect(0, 0, 1, 1);
+      const foreground = luminance(pixel());
+      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    });
+    expect(ratio, label + " contrast against its painted surface").toBeGreaterThanOrEqual(4.5);
+  };
+  for (const colorScheme of ["light", "dark"] as const) {
+    await hub.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await hub.goto(workspaceUrl("/review/work"));
+    await expect(hub.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    const results = hub.locator("section.review-results-shell");
+    const card = results.locator("li button:visible").first();
+    const empty = results.getByText(/^(?:All caught up|Nothing pending in recent work)$/).first();
+    await expect(card.or(empty)).toBeVisible({ timeout: 30_000 });
+    if (await empty.isVisible())
+      blocked("Needs a visible Work item in the QA steward review queue.");
+    const state = card.getByText(/^(?:Pending|Approved|Rejected|Declined)$/i).first();
+    await readable(state, colorScheme + " queue status");
+    await card.click();
+    const detail = hub.getByRole("dialog").first();
+    await readable(detail.getByRole("heading").first(), colorScheme + " work detail heading");
+    await readable(
+      detail.getByRole("button", { name: "Close", exact: true }),
+      colorScheme + " detail close"
+    );
+    await hub.goto(workspaceUrl("/review/assess/create"));
+    const wizard = hub.getByRole("dialog").filter({ hasText: "Create Assessment" });
+    await readable(wizard.getByRole("heading").first(), colorScheme + " assessment wizard heading");
+    await readable(
+      wizard.getByRole("button", { name: "Next", exact: true }),
+      colorScheme + " assessment next"
+    );
+    await readable(
+      wizard.getByRole("button", { name: "Cancel", exact: true }),
+      colorScheme + " assessment cancel"
+    );
+    await wizard.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(wizard).toBeHidden();
+  }
+});
