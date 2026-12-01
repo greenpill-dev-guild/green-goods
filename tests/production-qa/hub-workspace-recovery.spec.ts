@@ -294,3 +294,88 @@ test("ADM-036 The Review queue, detail and assessment wizard stay legible in bot
     await expect(wizard).toBeHidden();
   }
 });
+
+test("ADM-016 Review dates, garden metrics and action descriptions use the selected Hub locale", async ({
+  qa,
+}) => {
+  const hub = await workspace(qa);
+  const samples = [
+    {
+      tag: "pt",
+      language: "Português",
+      review: "Enviado",
+      health: "Saúde do jardim",
+      activity: "Última atividade",
+      actions: "Ações",
+      field: "campo",
+    },
+    {
+      tag: "es",
+      language: "Español",
+      review: "Enviado",
+      health: "Salud del jardín",
+      activity: "Última actividad",
+      actions: "Acciones",
+      field: "campo",
+    },
+  ];
+  for (const sample of samples) {
+    await hub.setViewportSize({ width: 375, height: 800 });
+    await hub.goto(new URL("/profile?tab=settings", hub.url()).href);
+    const radio = hub.getByRole("radio", { name: sample.language, exact: true });
+    await radio.click();
+    await expect(radio).toHaveAttribute("aria-checked", "true");
+    await hub.setViewportSize({ width: 1280, height: 900 });
+    await hub.goto(workspaceUrl("/review/work"));
+    await expect(hub.locator("html")).toHaveAttribute(
+      "lang",
+      new RegExp("^" + sample.tag + "(?:-|$)", "i")
+    );
+    const results = hub.locator("section.review-results-shell");
+    const row = results.locator("li button:visible").first();
+    const empty = results.getByText(/em dia|al día|nenhum trabalho|ningún trabajo/i).first();
+    await expect(row.or(empty).first()).toBeVisible({ timeout: 30_000 });
+    if (await empty.isVisible()) blocked("Needs dated Work in the QA steward's review queue.");
+    const time = row.locator("time[datetime][title]").first();
+    await expect(time).toBeVisible();
+    const iso = await time.getAttribute("datetime");
+    const expected = await hub.evaluate(
+      ({ tag, iso }) =>
+        new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short" }).format(
+          new Date(iso!)
+        ),
+      { tag: sample.tag, iso }
+    );
+    const actual = await time.getAttribute("title");
+    const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
+    expect
+      .soft(normalize(actual ?? ""), sample.tag + " absolute submitted date")
+      .toBe(normalize(expected));
+    await expect.soft(time).toContainText(new RegExp(sample.review, "i"));
+    await hub.goto(workspaceUrl("/garden/health"));
+    await expect(
+      hub.getByRole("heading", { name: sample.health, exact: true }).last()
+    ).toBeVisible();
+    const activity = hub
+      .getByText(sample.activity, { exact: true })
+      .locator("xpath=following-sibling::*[1]");
+    await expect(activity).toBeVisible();
+    const value = await activity.innerText();
+    expect.soft(value).not.toMatch(/\b(ago|no activity|hours?|weeks?|days?)\b/i);
+    await hub.goto(workspaceUrl("/actions"));
+    await expect(
+      hub.getByRole("heading", { name: sample.actions, exact: true }).first()
+    ).toBeVisible();
+    const descriptions = hub.locator('main [data-component="WorkbenchCard"] p');
+    const fieldCounts = hub.getByText(new RegExp("^\\d+ " + sample.field + "s?$", "i"));
+    await expect(fieldCounts.first()).toBeVisible({ timeout: 30_000 });
+    for (const label of await fieldCounts.allInnerTexts()) {
+      const [count, unit] = label.trim().split(/\s+/);
+      expect.soft(unit).toBe(sample.field + (Number(count) === 1 ? "" : "s"));
+    }
+    const copy = await descriptions.allInnerTexts();
+    if (!copy.some((text) => /[\u00C0-\u017F]/.test(text)))
+      blocked("Needs published action descriptions with diacritics in the selected Hub locale.");
+    expect.soft(copy.some((text) => text.includes("\uFFFD"))).toBe(false);
+  }
+});
