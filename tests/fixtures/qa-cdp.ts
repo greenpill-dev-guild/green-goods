@@ -22,6 +22,8 @@ export interface QaProfile {
   hubOrigin: string;
   gardenName?: string;
   gardenAddress?: string;
+  /** The starting assessment handed over by ADM-037 for this environment's current QA cycle. */
+  startingAssessment?: { uid: string; title: string };
   /** The chain the run's cases expect, such as 42161 for Arbitrum One. */
   chainId?: number;
   /** The signer address the run's cases expect, lower case. */
@@ -81,6 +83,7 @@ export function loadQaProfile(
     hubOrigin: new URL(fromFile.hubOrigin ?? "https://hub.greengoods.app").origin,
     gardenName: fromFile.gardenName,
     gardenAddress: fromFile.gardenAddress?.toLowerCase(),
+    startingAssessment: fromFile.startingAssessment,
     chainId: optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId),
     signer: (env.GREEN_GOODS_QA_SIGNER ?? fromFile.signer)?.toLowerCase(),
     signers: fromFile.signers
