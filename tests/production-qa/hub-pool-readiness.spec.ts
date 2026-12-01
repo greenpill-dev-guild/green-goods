@@ -408,3 +408,63 @@ test("ADM-170 The promise form counts and limits field length and translates the
   await expect(translated.getByText("Ponle un nombre.", { exact: true })).toBeVisible();
   await expect(translated.getByText("Give it a name.", { exact: true })).toHaveCount(0);
 });
+
+test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail and details", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  const funding = fundingRegion(hub);
+  const details = funding.getByRole("button", { name: "View Details", exact: true });
+  const popup = hub
+    .getByRole("dialog")
+    .filter({ has: hub.getByRole("heading", { name: "Pool Funding Details", exact: true }) });
+  const reason = "The current G$ balance could not be read.";
+  const readiness = funding.getByText(/^(?:Settlement ready|Settlement unavailable)$/);
+  await expect(readiness).toBeVisible({ timeout: 45_000 });
+  await details.click();
+  await expect(popup).toBeVisible();
+  const safe = popup.getByRole("link", { name: /Opens in Celo Explorer/i }).first();
+  if (!(await safe.isVisible()))
+    blocked(
+      "Needs a configured Celo settlement Safe and a readable executor to isolate the balance failure."
+    );
+  const address = (await safe.getAttribute("title"))?.toLowerCase();
+  expect(address).toMatch(/^0x[0-9a-f]{40}$/);
+  await popup.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(popup).toBeHidden();
+  let interrupted = 0;
+  const failBalance = async (route: import("@playwright/test").Route) => {
+    if (!route.request().postData()?.includes("0x70a08231")) return route.fallback();
+    const message = route.request().postDataJSON();
+    const data = message?.params?.[0]?.data;
+    if (
+      message?.method !== "eth_call" ||
+      typeof data !== "string" ||
+      !data.startsWith("0x70a08231") ||
+      !data.toLowerCase().endsWith(address!.slice(2))
+    )
+      return route.fallback();
+    interrupted++;
+    await route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: message.id,
+        error: { code: -32000, message: "QA balance read unavailable" },
+      },
+    });
+  };
+  await hub.route("**/*", failBalance);
+  try {
+    await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
+    await expect.poll(() => interrupted, { timeout: 45_000 }).toBeGreaterThan(0);
+    await expect(funding.getByText("Settlement unavailable", { exact: true })).toBeVisible();
+    await expect(funding.getByText(reason, { exact: true })).toBeVisible();
+    await expect(funding.getByText("Settlement ready", { exact: true })).toHaveCount(0);
+    await details.click();
+    await expect(popup.getByText(reason, { exact: true })).toBeVisible();
+    await expect(popup.getByText("Settlement ready", { exact: true })).toHaveCount(0);
+  } finally {
+    await hub.unroute("**/*", failBalance);
+  }
+});
