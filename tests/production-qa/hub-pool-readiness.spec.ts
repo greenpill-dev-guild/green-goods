@@ -1,4 +1,5 @@
-import type { Locator, Page, Response } from "@playwright/test";
+import type { Locator, Page, Response, Route } from "@playwright/test";
+import { toFunctionSelector } from "viem";
 import {
   blocked,
   expect,
@@ -282,6 +283,107 @@ test("ADM-176 A named running season offers a campaign alongside it", async ({ q
 });
 
 const fundingRegion = (hub: Page) => hub.getByRole("region", { name: "Pool Funding", exact: true });
+
+test("ADM-124 Read Again restores the payout plan after an interrupted settlement read", async ({
+  qa,
+}) => {
+  test.setTimeout(180_000);
+  const hub = await openPool(qa);
+  const poolUrl = hub.url();
+  const list = hub.getByTestId("pool-commitments");
+  const inspector = hub.locator('[data-component="CommitmentDialogPanel"][data-state="fulfilled"]');
+  const settlement = inspector.locator('[data-component="CommitmentSettlement"]');
+  const plan = settlement.locator('[data-fact="plan"]');
+  const rows = settlement.locator("[data-disbursement]");
+  const failing = settlement.getByText("Couldn't read the settlement module", { exact: true });
+  const retry = settlement.getByRole("button", { name: "Read Again", exact: true });
+  const confirmed = list.getByRole("button", { name: "Confirmed", exact: true });
+  await expect(confirmed).toBeVisible();
+  await confirmed.click();
+
+  const candidates = await list
+    .locator('li[data-testid^="pool-commitment-"]')
+    .filter({ has: hub.getByText("Kept", { exact: true }) })
+    .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!));
+  let fixture: string | undefined;
+  const payoutPlanOfCommitment = toFunctionSelector("payoutPlanOfCommitment(uint256)").slice(2);
+  const callFor = (id: string) =>
+    payoutPlanOfCommitment +
+    BigInt(id.replace("pool-commitment-", "")).toString(16).padStart(64, "0");
+  const isPlanRead = (body: string | null, id: string) =>
+    /"method"\s*:\s*"eth_call"/.test(body ?? "") &&
+    (body ?? "").toLowerCase().includes(callFor(id));
+  const open = (id: string) => list.getByTestId(id).getByRole("button").first().click();
+  for (const id of candidates) {
+    await open(id);
+    await expect(inspector).toBeVisible();
+    if (await plan.isVisible()) {
+      await expect(plan).toContainText(/Plan #\d+|Not created yet/);
+      // The chain query fills in the plan and disbursements together.
+      const ready = await expect
+        .poll(async () => (await failing.isVisible()) || (await rows.count()) > 0, {
+          timeout: 5_000,
+        })
+        .toBe(true)
+        .then(
+          () => true,
+          () => false
+        );
+      if (await failing.isVisible())
+        blocked("Needs a working settlement RPC for the existing fulfilled promise.");
+      if (ready && (await rows.count()) > 0) {
+        fixture = id;
+        break;
+      }
+    }
+    await hub.keyboard.press("Escape");
+    await expect(inspector).toBeHidden();
+  }
+  if (!fixture)
+    blocked(
+      "Needs a fulfilled G$ promise on the first Confirmed page with a visible settlement plan and disbursements."
+    );
+  const expectedPlan = await plan.innerText();
+  expect(expectedPlan).toMatch(/Plan #\d+.*\S/);
+  const displays = () =>
+    rows.evaluateAll((items) =>
+      items.map((item) => [
+        item.getAttribute("data-disbursement"),
+        item.getAttribute("data-display"),
+      ])
+    );
+  const expectedRows = await displays();
+  expect(expectedRows.every(([id, state]) => Boolean(id && state))).toBe(true);
+
+  const selected = fixture;
+  let interrupted = 0;
+  const failRead = async (route: Route) => {
+    if (!isPlanRead(route.request().postData(), selected)) return route.fallback();
+    interrupted++;
+    await route.abort("internetdisconnected");
+  };
+  await hub.route("**/*", failRead);
+  try {
+    // A fresh document clears the cached success before we interrupt the read.
+    await hub.goto(poolUrl);
+    await confirmed.click();
+    await open(selected);
+    await expect(failing).toBeVisible({ timeout: 45_000 });
+    expect(interrupted).toBeGreaterThan(0);
+    await expect(retry).toBeEnabled();
+  } finally {
+    await hub.unroute("**/*", failRead);
+  }
+  const before = await hub.evaluate(() => performance.timeOrigin);
+  const restored = hub.waitForResponse(
+    (response) => response.ok() && isPlanRead(response.request().postData(), selected)
+  );
+  await Promise.all([restored, retry.click()]);
+  await expect(failing).toBeHidden();
+  await expect(plan).toHaveText(expectedPlan);
+  await expect.poll(displays).toEqual(expectedRows);
+  expect(await hub.evaluate(() => performance.timeOrigin)).toBe(before);
+});
 
 test("ADM-154 A ready settlement keeps its funding state when the read is refreshed", async ({
   qa,
