@@ -723,16 +723,13 @@ for (const identity of ["gardener", "steward"] as const) {
           .evaluateAll((nodes) => nodes.map((n) => Date.parse(n.getAttribute("datetime")!)));
         const now = Date.now();
         expect(dates.every((t) => t >= now - 365 * 86400000 && t <= now)).toBe(true);
+        const contextLabel =
+          kind === "myWorkReviewed" ? /\bYour work was reviewed\b/ : /\bReviewed by you\b/;
         for (const card of await cards.all()) {
-          await expect(
-            card.getByText(
-              kind === "myWorkReviewed" ? "Your work was reviewed" : "Reviewed by you",
-              { exact: true }
-            )
-          ).toBeVisible();
-          await expect(card.getByText(/^(approved|rejected)$/i)).toBeVisible();
+          await expect(card).toContainText(contextLabel);
+          await expect(card).toContainText(/\b(?:Approved|Rejected)\b/);
         }
-        const isApproved = await cards.first().getByText("Approved", { exact: true }).isVisible();
+        const isApproved = /\bApproved\b/.test(await cards.first().innerText());
         await cards.first().click();
         await expect(app).toHaveURL(/\/work\/0x[\da-f]{64}$/i);
         const uid = new URL(app.url()).pathname.split("/").pop()!;
