@@ -137,7 +137,7 @@ test("ADM-184 Attention Needed leads on mobile and returns to the desktop rail",
   await hub.setViewportSize({ width: 375, height: 800 });
   await hub.goto(workspaceUrl("/garden/health"));
   const alerts = hub
-    .locator('[data-component="AdminCard"]')
+    .locator('[data-component="GardenAlertsCard"]')
     .filter({ has: hub.getByRole("heading", { name: "Attention Needed", exact: true }) });
   const health = hub.getByRole("heading", { name: "Garden Health", exact: true }).last();
   await expect(alerts).toBeVisible({ timeout: 30000 });
