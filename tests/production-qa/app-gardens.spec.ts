@@ -571,8 +571,13 @@ for (const identity of ["gardener", "steward"] as const) {
       const named = rows
         .filter({ has: app.locator(".gg-item-row-title").filter({ hasNotText: /^0x/i }) })
         .first();
-      if (!(await named.isVisible()))
-        blocked("Needs a member with a resolved Green Goods or ENS name in this garden.");
+      // The roster renders addresses while its independent name lookups settle.
+      try {
+        await named.waitFor({ state: "visible", timeout: 30_000 });
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+        blocked("Needs a member whose Green Goods or ENS name resolves in this garden.");
+      }
       const name = await named.locator(".gg-item-row-title").innerText();
       const roleText = await named.locator(".gg-item-row-subtitle").innerText();
       await named.click();
