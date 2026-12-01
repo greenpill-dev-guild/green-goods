@@ -265,6 +265,7 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
       field: "campo",
     },
   ];
+  let actionGateSeen = false;
   for (const sample of samples) {
     await hub.setViewportSize({ width: 375, height: 800 });
     await hub.goto(new URL("/profile?tab=settings", hub.url()).href);
@@ -309,9 +310,13 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
     const value = await activity.innerText();
     expect.soft(value).not.toMatch(/\b(ago|no activity|hours?|weeks?|days?)\b/i);
     await hub.goto(workspaceUrl("/actions"));
-    await expect(
-      hub.getByRole("heading", { name: sample.actions, exact: true }).first()
-    ).toBeVisible();
+    const actions = hub.getByRole("heading", { name: sample.actions, exact: true }).first();
+    const gate = hub.getByTestId("unauthorized");
+    await expect(actions.or(gate).first()).toBeVisible();
+    if (await gate.isVisible()) {
+      actionGateSeen = true;
+      continue;
+    }
     const descriptions = hub.locator('main [data-component="WorkbenchCard"] p');
     const fieldCounts = hub.getByText(new RegExp("^\\d+ " + sample.field + "s?$", "i"));
     await expect(fieldCounts.first()).toBeVisible({ timeout: 30_000 });
@@ -323,5 +328,10 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
     if (!copy.some((text) => /[\u00C0-\u017F]/.test(text)))
       blocked("Needs published action descriptions with diacritics in the selected Hub locale.");
     expect.soft(copy.some((text) => text.includes("\uFFFD"))).toBe(false);
+  }
+  if (actionGateSeen) {
+    const reason = "Needs a Hub QA identity allowed to read published action descriptions.";
+    if (test.info().errors.length === 0) blocked(reason);
+    test.info().annotations.push({ type: "unverified", description: reason });
   }
 });
