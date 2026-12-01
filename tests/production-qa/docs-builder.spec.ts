@@ -19,16 +19,20 @@ test("DOCS-028 Quality docs describe QA runs and match the deployed QA catalog",
   const article = page.locator("article");
   const qaApp = article.getByRole("link", { name: "QA app", exact: true }).first();
   await expect(qaApp).toHaveAttribute("href", /^https:\/\/qa\.greengoods\.app\/?$/);
-  await expect
-    .soft(article, "Product Experience QA identifies the three run environments")
-    .toContainText(/production, beta, and local can each have one open run/i);
-  await expect.soft(article).toContainText(/closed runs stay readable/i);
-  await expect.soft(article).toContainText(/Pass, Fail, Blocked, or N\/A/i);
-  await expect.soft(article).toContainText(/private Drive QA folder/i);
-  await expect.soft(article).toContainText(/bun run qa report --slug/);
-  await expect
-    .soft(article, "The full report has an identifiable private destination")
-    .toContainText(/(?:full report.{0,180}Linear|Linear document.{0,100}report)/i);
+  const prose = (await article.innerText()).replace(/\s+/g, " ");
+  for (const [requirement, words] of [
+    [
+      "one open run per production, beta and local environment",
+      /production, beta, and local can each have one open run/i,
+    ],
+    ["closed runs stay readable", /closed runs stay readable/i],
+    ["the four available verdicts", /Pass, Fail, Blocked, or N\/A/i],
+    ["where private screenshots go", /private Drive QA folder/i],
+    ["the report command", /bun run qa report --slug/],
+    ["where the full report goes", /(?:full report.{0,180}Linear|Linear document.{0,100}report)/i],
+  ] as const) {
+    expect.soft(words.test(prose), "Product Experience QA documents " + requirement).toBe(true);
+  }
   const qaOrigin = await qaApp.getAttribute("href");
   if (!qaOrigin) throw new Error("The QA app link has no destination.");
   const live = await qa.browser.context.newPage();
