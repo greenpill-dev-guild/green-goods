@@ -128,11 +128,9 @@ test("DOCS-032 Deployment environments, explorer URLs and CI workflow names matc
     const network = Object.values(networks).find((n) => n.chainId === chainId);
     const chain = publicChains.find((chain) => chain.id === chainId);
     if (!network || !chain) throw new Error("Unrecognized recorded deployment network " + chainId);
-    await expect
-      .soft(
-        article.getByRole("heading", { name: network.name + " (" + chainId + ")", exact: true })
-      )
-      .toBeVisible();
+    const title = network.name + " (" + chainId + ")";
+    // The generated permalink adds its own accessible name to the heading.
+    await expect.soft(article.locator("h2").filter({ hasText: title })).toBeVisible();
     const artifact = JSON.parse(readFileSync(new URL(chainId + "-latest.json", dataDir), "utf8"));
     const address = chainId === mainnet.id ? artifact.ensReceiver : artifact.actionRegistry;
     expect(address).toMatch(/^0x[0-9a-f]{40}$/i);
