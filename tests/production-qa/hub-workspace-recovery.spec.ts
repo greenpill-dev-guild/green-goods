@@ -1,5 +1,13 @@
 import type { Route } from "@playwright/test";
-import { expect, profile, type QaCase, signInHub, skipTermsWhenAsked, test } from "./qa-test";
+import {
+  blocked,
+  expect,
+  profile,
+  type QaCase,
+  signInHub,
+  skipTermsWhenAsked,
+  test,
+} from "./qa-test";
 
 test.use({ identity: "steward" });
 
@@ -91,4 +99,58 @@ test("ADM-032 A failed workspace data read shows an error and a retry restores t
   const items = hub.locator("section.review-results-shell li button:visible");
   const empty = hub.getByText(/^(All caught up|Nothing pending in recent work)$/);
   await expect(items.first().or(empty.first())).toBeVisible({ timeout: 30_000 });
+});
+
+test("ADM-181 The missing payout jar has the same explanation in both workspace layouts", async ({
+  qa,
+}) => {
+  const hub = await workspace(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  await hub.goto(workspaceUrl("/community/payouts"));
+  const action = hub
+    .getByRole("button", { name: "Fund Cookie Jar", exact: true })
+    .filter({ visible: true });
+  const reason = "This garden has no payout jar yet.";
+  const noJar = hub.getByText(
+    "Payout jars are set up when a garden is created. This garden has none yet; ask the Green Goods team about adding one.",
+    { exact: true }
+  );
+  await expect(action).toBeVisible({ timeout: 30_000 });
+  if (await action.isEnabled())
+    blocked("Needs a garden managed by the QA steward with no payout cookie jar.");
+  await expect(noJar).toBeVisible();
+  await action.hover();
+  await expect(hub.getByRole("tooltip").getByText(reason, { exact: true })).toBeVisible();
+  await hub.setViewportSize({ width: 375, height: 800 });
+  await hub.getByRole("button", { name: "Open Actions", exact: true }).click();
+  const menu = hub.getByRole("menu", { name: "Actions", exact: true });
+  const phoneAction = menu.getByRole("menuitem", { name: "Fund Cookie Jar", exact: true });
+  await expect(phoneAction).toBeDisabled();
+  await expect(phoneAction.getByText(reason, { exact: true })).toBeVisible();
+  await hub.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(noJar).toBeVisible();
+});
+
+test("ADM-184 Attention Needed leads on mobile and returns to the desktop rail", async ({ qa }) => {
+  const hub = await workspace(qa);
+  await hub.setViewportSize({ width: 375, height: 800 });
+  await hub.goto(workspaceUrl("/garden/health"));
+  const alerts = hub
+    .locator('[data-component="AdminCard"]')
+    .filter({ has: hub.getByRole("heading", { name: "Attention Needed", exact: true }) });
+  const health = hub.getByRole("heading", { name: "Garden Health", exact: true }).last();
+  await expect(alerts).toBeVisible({ timeout: 30000 });
+  await expect(health).toBeVisible();
+  if (await alerts.getByText("No active alerts.", { exact: true }).isVisible())
+    blocked("Needs a QA garden with at least one active health alert.");
+  await expect(hub.locator(".garden-tab-main").locator(alerts)).toBeVisible();
+  let a = await alerts.boundingBox();
+  let h = await health.boundingBox();
+  expect(a && h && a.y + a.height <= h.y).toBeTruthy();
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  await expect(hub.locator("aside.garden-tab-rail").locator(alerts)).toBeVisible();
+  a = await alerts.boundingBox();
+  h = await health.boundingBox();
+  expect(a && h && a.x > h.x).toBeTruthy();
 });
