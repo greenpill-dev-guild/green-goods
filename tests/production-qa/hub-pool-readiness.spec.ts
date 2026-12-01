@@ -13,7 +13,12 @@ test.use({ identity: "steward" });
 const offlineNote = "Needs a connection. Pool changes are sent right away, not queued.";
 const statusCard = (hub: Page) => hub.locator('[data-component="PoolStatusCard"]');
 const stages =
-  /^(?:Not taking promises yet|Taking promises|Open, no season running|Set up, no season yet|Paused|Closed|Archived)$/;
+  /^(?:Not taking (?:promises|commitments) yet|Taking (?:promises|commitments)|Open, no season running|Set up, no season yet|Paused|Closed|Archived)$/;
+
+async function poolState(hub: Page) {
+  // Both release vocabularies describe the same recorded state.
+  return (await statusCard(hub).getByText(stages).innerText()).replace("commitments", "promises");
+}
 
 async function openPool(qa: QaCase, beforePool?: (hub: Page) => void) {
   const hub = await qa.openHub("/");
@@ -36,7 +41,7 @@ async function openPool(qa: QaCase, beforePool?: (hub: Page) => void) {
 
 async function readyForSetup(qa: QaCase) {
   const hub = await openPool(qa);
-  if ((await statusCard(hub).getByText(stages).innerText()) !== "Not taking promises yet")
+  if ((await poolState(hub)) !== "Not taking promises yet")
     blocked(
       "Needs an existing registered pool in NotReady state in a garden this steward manages."
     );
@@ -160,7 +165,7 @@ test("ADM-149 Pool Settings keeps a local edit until the steward discards it", a
   const hub = await openPool(qa);
   await hub.setViewportSize({ width: 1280, height: 900 });
   const edit = statusCard(hub).getByRole("button", { name: "Edit Pool", exact: true });
-  const state = await statusCard(hub).getByText(stages).innerText();
+  const state = await poolState(hub);
   if (state === "Closed" || state === "Archived" || state === "Not taking promises yet")
     blocked("Needs a registered pool whose settings the QA steward can edit.");
   await edit.click();
@@ -201,8 +206,8 @@ async function openSeason(qa: QaCase) {
       }
     });
   });
-  const poolState = await statusCard(hub).getByText(stages).innerText();
-  if (poolState !== "Taking promises" && poolState !== "Open, no season running")
+  const state = await poolState(hub);
+  if (state !== "Taking promises" && state !== "Open, no season running")
     blocked("Needs an open pool with a running season in the steward's QA garden.");
   await expect
     .poll(() => Boolean(poolRead), {
@@ -356,7 +361,7 @@ test("ADM-170 The promise form counts and limits field length and translates the
 }) => {
   const hub = await openPool(qa);
   await hub.setViewportSize({ width: 1280, height: 900 });
-  if ((await statusCard(hub).getByText(stages).innerText()) !== "Taking promises")
+  if ((await poolState(hub)) !== "Taking promises")
     blocked("Needs an open garden pool that offers Seed Promises to the QA steward.");
   const poolUrl = new URL(hub.url());
   const open = hub
