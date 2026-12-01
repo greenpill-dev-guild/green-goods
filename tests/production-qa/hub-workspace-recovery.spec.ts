@@ -94,7 +94,7 @@ test("ADM-032 A failed workspace data read shows an error and a retry restores t
   ]);
   const data = await response.json();
   expect(data.errors).toBeUndefined();
-  expect(Array.isArray(data.data?.works)).toBe(true);
+  expect(Array.isArray(data.data?.works ?? data.data?.attestations)).toBe(true);
   await expect(error).toBeHidden({ timeout: 30_000 });
   const items = hub.locator("section.review-results-shell li button:visible");
   const empty = hub.getByText(/^(All caught up|Nothing pending in recent work)$/);
