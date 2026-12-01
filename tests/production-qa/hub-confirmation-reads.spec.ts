@@ -182,3 +182,52 @@ for (const scenario of disputes) {
     await expect(drawer).toBeVisible();
   });
 }
+
+test("ADM-014 The pool console reports readiness and reviews a local promise before creation", async ({
+  qa,
+}) => {
+  const { hub, url, promises } = await records(qa);
+  const state = hub.locator('[data-component="PoolStatusCard"]');
+  await expect(state.getByRole("heading", { name: "Pool Status", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  const funding = hub.getByRole("region", { name: "Pool Funding", exact: true });
+  await expect(funding.getByText(/^(?:Settlement ready|Settlement unavailable)$/)).toBeVisible({
+    timeout: 45_000,
+  });
+  const available = state.getByText(/^(?:Taking promises|Open, no season running)$/);
+  if (!(await available.isVisible()))
+    blocked("Needs a managed pool open for new promises to inspect its review.");
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  const seed = new URL(url.href);
+  seed.pathname += "/seed";
+  await hub.goto(seed.href);
+  const dialog = hub.getByRole("dialog").filter({
+    has: hub.getByRole("heading", { name: "Seed Promises", exact: true }),
+  });
+  const next = dialog.getByRole("button", { name: "Next", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId("seed-review")).toHaveCount(0);
+  const title = "QA local review";
+  await dialog.getByLabel("Title", { exact: true }).fill(title);
+  await next.click();
+  await dialog.getByLabel("Unit", { exact: true }).fill("visits");
+  await next.click();
+  await next.click();
+  const review = dialog.getByTestId("seed-review");
+  await expect(review).toBeVisible();
+  await expect(review).toContainText(title);
+  await expect(review).toContainText("visits");
+  await expect(dialog.getByRole("button", { name: "Create Promise", exact: true })).toBeVisible();
+  await hub.keyboard.press("Escape");
+  await hub.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(hub).toHaveURL(url.href);
+  if (!promises.length)
+    blocked("Needs at least one existing promise in the selected QA pool to open its inspector.");
+  const drawer = await inspector(hub, url, promises[0]);
+  await expect(drawer.getByTestId("commitment-acts")).toBeVisible();
+  await hub.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(state).toBeVisible();
+});
