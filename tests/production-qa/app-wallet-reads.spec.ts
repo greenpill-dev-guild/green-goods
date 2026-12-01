@@ -206,6 +206,7 @@ test.describe("gardener locale", () => {
       {
         tag: "pt",
         language: "Portuguese",
+        home: "Início",
         about: "Sobre este jardim",
         insights: "Descrição e avaliações",
         singular: "membro",
@@ -216,6 +217,7 @@ test.describe("gardener locale", () => {
       {
         tag: "es",
         language: /Español|Espanhol/i,
+        home: "Inicio",
         about: "Sobre este jardín",
         insights: "Descripción y evaluaciones",
         singular: "miembro",
@@ -242,43 +244,58 @@ test.describe("gardener locale", () => {
       await expect(app.getByRole("button", { name: locale.logout, exact: true })).toBeVisible();
       await app.goto(root.href);
       const about = app.getByText(locale.about, { exact: true }).filter({ visible: true }).first();
-      await expect(about).toBeVisible({ timeout: 30_000 });
-      await expect(app.getByText(locale.insights, { exact: true })).toBeVisible();
-      const homeCount = await app
-        .getByText(new RegExp("^\\d+(?:[.,]\\d+)? " + locale.plural + "?$"))
-        .first()
-        .innerText();
-      const number = Number(homeCount.split(" ")[0].replace(/[.,]/g, ""));
-      await expect(
-        app
-          .getByText(number + " " + (number === 1 ? locale.singular : locale.plural), {
-            exact: true,
-          })
-          .first()
-      ).toBeVisible();
+      // The previous release has a garden-card directory on Home.
+      const legacyCards = app.locator(".cv-garden-card:visible");
+      await expect(about.or(legacyCards.first()).first()).toBeVisible({ timeout: 30_000 });
+      const legacy = !(await about.isVisible());
+      if (legacy) {
+        await expect(app.getByRole("heading", { name: locale.home, exact: true })).toBeVisible();
+      } else {
+        await expect(app.getByText(locale.insights, { exact: true })).toBeVisible();
+      }
+      const countPattern = new RegExp("^(\\d+(?:[.,]\\d+)?) (" + locale.plural + "?)$", "i");
+      const scope = legacy ? legacyCards : app.locator('[data-component="AboutGarden"]');
+      const counts = scope.getByText(countPattern).filter({ visible: true });
+      await expect(counts.first()).toBeVisible();
+      for (const label of new Set(await counts.allInnerTexts())) {
+        const number = Number(countPattern.exec(label.trim())?.[1]?.replace(/[.,]/g, ""));
+        const member = number === 1 ? locale.singular : locale.plural;
+        expect
+          .soft(
+            label
+              .trim()
+              .toLowerCase()
+              .endsWith(" " + member),
+            "Home plural: " + label
+          )
+          .toBe(true);
+      }
       await app.goto(detail.href);
       const header = app.getByTestId("garden-header");
       await expect(
         header.getByRole("heading", { name: profile.gardenName, exact: true })
       ).toBeVisible();
       const founded = await app.evaluate(
-        ({ tag, date }) =>
+        ({ tag, date, legacy }) =>
           "Fundado " +
-          new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(
+          new Intl.DateTimeFormat(tag, legacy ? undefined : { dateStyle: "medium" }).format(
             new Date(Number(date) * 1000)
           ),
-        { tag: locale.tag, date: garden.createdAt }
+        { tag: locale.tag, date: garden.createdAt, legacy }
       );
-      await expect(header.getByText(founded, { exact: true })).toBeVisible();
-      await header.getByTestId("tab-gardeners").click();
-      const rows = app.locator("button.cv-member:visible");
-      await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-      const count = await rows.count();
-      await expect(
-        app
-          .getByText(count + " " + (count === 1 ? locale.singular : locale.plural), { exact: true })
-          .first()
-      ).toBeVisible();
+      await expect
+        .soft(header.getByText(founded, { exact: true }), "Garden date in " + locale.tag)
+        .toBeVisible();
+      if (!legacy) {
+        await header.getByTestId("tab-gardeners").click();
+        const rows = app.locator("button.cv-member:visible");
+        await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+        const count = await rows.count();
+        const label = count + " " + (count === 1 ? locale.singular : locale.plural);
+        await expect(
+          app.getByRole("status").filter({ hasText: new RegExp("^" + label + "$") })
+        ).toBeVisible();
+      }
       await app.goto(profileUrl.href);
       await expect(app.getByRole("button", { name: locale.logout, exact: true })).toBeVisible();
     }
