@@ -222,7 +222,7 @@ test("PWA-100 The pool filters its cycles, offers and requests and explains its 
   const cycle = cycles.first();
   await cycle.click();
   await expect(cycle).toHaveAttribute("aria-pressed", "true");
-  const row = app.locator("button[data-direction]");
+  const row = app.locator("button[data-direction]:visible");
   const empty = app.getByText("Nothing of this kind is live right now.", { exact: true });
   await expect(row.first().or(empty)).toBeVisible();
   const filtered = await row.allInnerTexts();
@@ -315,7 +315,7 @@ test("PWA-101 Two commitment details show their recorded progress, people, evide
     );
   const status = app.getByLabel("Status", { exact: true });
   await status.selectOption("all");
-  const first = app.locator('button[data-component="CommitmentRow"]').first();
+  const first = app.locator('button[data-component="CommitmentRow"]:visible').first();
   await first.click();
   await expect(app).toHaveURL(/\/commitments\/\d+$/);
   await app.getByRole("button", { name: "Go back" }).click();
@@ -546,7 +546,8 @@ test("PWA-105 A reviewed submission shows its media and feedback, and linked wor
     )
     .toBe(true);
   const [download] = await Promise.all([
-    app.waitForEvent("download", { timeout: 20000 }),
+    // Online media can open a new tab. Chromium reports its download on the context.
+    app.context().waitForEvent("download", { timeout: 20000 }),
     app.getByRole("button", { name: "Download Media" }).click(),
   ]);
   expect(await download.failure()).toBeNull();
