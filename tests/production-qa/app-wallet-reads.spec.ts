@@ -171,3 +171,111 @@ test("PWA-072 Search, paste and ENS identify recipients before the Send review",
       "Camera scanning requires an available camera and a second display. Scout is headless.",
   });
 });
+
+test.describe("gardener locale", () => {
+  test.use({ identity: "gardener" });
+  test("PWA-025 Portuguese and Spanish render stored garden dates and member plurals", async ({
+    qa,
+  }) => {
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    if (!profile.gardenAddress || !profile.gardenName)
+      blocked("Needs an active garden with a name and dated member records.");
+    const [directoryReply] = await Promise.all([
+      app.waitForResponse((response) =>
+        /\bquery\s+Gardens\b/.test(response.request().postData() ?? "")
+      ),
+      app.reload(),
+    ]);
+    expect(directoryReply.ok()).toBe(true);
+    const gardens = await directoryReply.json();
+    const garden = gardens.data?.Garden?.find(
+      (row: { id: string }) => row.id.toLowerCase() === profile.gardenAddress
+    );
+    if (!garden?.createdAt) blocked("Needs the selected garden's creation date in the directory.");
+    const root = new URL("/home", app.url());
+    const detail = new URL("/home/" + profile.gardenAddress, root);
+    const profileUrl = new URL("/home/profile", root);
+    for (const locale of [
+      {
+        tag: "pt",
+        language: "Portuguese",
+        about: "Sobre este jardim",
+        insights: "Descrição e avaliações",
+        singular: "membro",
+        plural: "membros",
+        settings: "Configurações",
+        logout: "Sair",
+      },
+      {
+        tag: "es",
+        language: /Español|Espanhol/i,
+        about: "Sobre este jardín",
+        insights: "Descripción y evaluaciones",
+        singular: "miembro",
+        plural: "miembros",
+        settings: "Configuración",
+        logout: "Cerrar Sesión",
+      },
+    ]) {
+      await app.goto(profileUrl.href);
+      const language = app
+        .getByText("Language", { exact: true })
+        .or(app.getByText("Idioma", { exact: true }))
+        .filter({ visible: true })
+        .first();
+      await language.locator("xpath=../..").getByRole("combobox").click();
+      await app.getByRole("option", { name: locale.language, exact: false }).click();
+      await expect(app.locator("html")).toHaveAttribute(
+        "lang",
+        new RegExp("^" + locale.tag + "(?:-|$)", "i")
+      );
+      await expect(
+        app.getByText(locale.settings, { exact: true }).filter({ visible: true }).first()
+      ).toBeVisible();
+      await expect(app.getByRole("button", { name: locale.logout, exact: true })).toBeVisible();
+      await app.goto(root.href);
+      const about = app.getByText(locale.about, { exact: true }).filter({ visible: true }).first();
+      await expect(about).toBeVisible({ timeout: 30_000 });
+      await expect(app.getByText(locale.insights, { exact: true })).toBeVisible();
+      const homeCount = await app
+        .getByText(new RegExp("^\\d+(?:[.,]\\d+)? " + locale.plural + "?$"))
+        .first()
+        .innerText();
+      const number = Number(homeCount.split(" ")[0].replace(/[.,]/g, ""));
+      await expect(
+        app
+          .getByText(number + " " + (number === 1 ? locale.singular : locale.plural), {
+            exact: true,
+          })
+          .first()
+      ).toBeVisible();
+      await app.goto(detail.href);
+      const header = app.getByTestId("garden-header");
+      await expect(
+        header.getByRole("heading", { name: profile.gardenName, exact: true })
+      ).toBeVisible();
+      const founded = await app.evaluate(
+        ({ tag, date }) =>
+          "Fundado " +
+          new Intl.DateTimeFormat(tag, { dateStyle: "medium" }).format(
+            new Date(Number(date) * 1000)
+          ),
+        { tag: locale.tag, date: garden.createdAt }
+      );
+      await expect(header.getByText(founded, { exact: true })).toBeVisible();
+      await header.getByTestId("tab-gardeners").click();
+      const rows = app.locator("button.cv-member:visible");
+      await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+      const count = await rows.count();
+      await expect(
+        app
+          .getByText(count + " " + (count === 1 ? locale.singular : locale.plural), { exact: true })
+          .first()
+      ).toBeVisible();
+      await app.goto(profileUrl.href);
+      await expect(app.getByRole("button", { name: locale.logout, exact: true })).toBeVisible();
+    }
+  });
+});
