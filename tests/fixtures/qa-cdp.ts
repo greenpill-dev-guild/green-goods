@@ -22,7 +22,7 @@ export interface QaProfile {
   hubOrigin: string;
   gardenName?: string;
   gardenAddress?: string;
-  /** The starting assessment handed over by ADM-037 for this environment's current QA cycle. */
+  /** The ADM-037 handoff for the chain configured in this private profile. */
   startingAssessment?: { uid: string; title: string };
   /** The chain the run's cases expect, such as 42161 for Arbitrum One. */
   chainId?: number;
@@ -74,6 +74,13 @@ export function loadQaProfile(
   const fromFile = file
     ? (JSON.parse(readFileSync(expandHome(file), "utf8")) as Partial<QaProfile>)
     : {};
+  const chainId = optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId);
+  const startingAssessment =
+    fromFile.startingAssessment &&
+    chainId !== undefined &&
+    chainId === optionalChainId(fromFile.chainId)
+      ? fromFile.startingAssessment
+      : undefined;
   const profile: QaProfile = {
     machine: fromFile.machine ?? hostname().replace(/\.local$/, ""),
     browserChannel: fromFile.browserChannel ?? "unknown",
@@ -83,8 +90,8 @@ export function loadQaProfile(
     hubOrigin: new URL(fromFile.hubOrigin ?? "https://hub.greengoods.app").origin,
     gardenName: fromFile.gardenName,
     gardenAddress: fromFile.gardenAddress?.toLowerCase(),
-    startingAssessment: fromFile.startingAssessment,
-    chainId: optionalChainId(env.GREEN_GOODS_QA_CHAIN_ID ?? fromFile.chainId),
+    startingAssessment,
+    chainId,
     signer: (env.GREEN_GOODS_QA_SIGNER ?? fromFile.signer)?.toLowerCase(),
     signers: fromFile.signers
       ? Object.fromEntries(
