@@ -868,3 +868,108 @@ test.describe("gardener navigating the installed app", () => {
     await bar(true);
   });
 });
+
+async function tabTo(app: Page, target: Locator) {
+  await expect(target.first()).toBeVisible({ timeout: 30000 });
+  const seen = new Set<string>();
+  for (let i = 0; i < 160; i++) {
+    if (await target.evaluateAll((nodes) => nodes.includes(document.activeElement!))) return;
+    await app.keyboard.press("Tab");
+    // Traversal can pass through browser chrome before it wraps into the document.
+    const token = await app.evaluate(() =>
+      document.activeElement && document.activeElement !== document.body
+        ? String(Array.from(document.querySelectorAll("*")).indexOf(document.activeElement))
+        : ""
+    );
+    if (token && seen.has(token)) break;
+    if (token) seen.add(token);
+  }
+  await expect(target.first(), "the keyboard can reach the control").toBeFocused();
+}
+
+test.describe("desktop keyboard", () => {
+  test.use({ identity: "gardener" });
+  test("PWA-042 Tab reaches each work step and nested sheets restore focus in order", async ({
+    qa,
+  }) => {
+    test.setTimeout(180000);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    const home = new URL("/home", app.url()).href;
+    await app.goto(new URL("/home/garden", home).href);
+    const chooser = app
+      .getByRole("listbox")
+      .filter({ has: app.getByRole("option", { name: ACTION }) });
+    const noActions = app.getByText("No active actions at this time.", { exact: true });
+    await expect(app.getByRole("option").first().or(noActions)).toBeVisible({ timeout: 45000 });
+    if (!(await chooser.count()))
+      blocked(
+        "Needs the Learning Reflection action open to the gardener for a keyboard-only submission draft."
+      );
+    const options = chooser.getByRole("option");
+    await tabTo(app, options);
+    const desired = chooser.getByRole("option", { name: ACTION }).first();
+    for (let i = 0; i < (await options.count()); i++) {
+      if (await desired.evaluate((el) => el === document.activeElement)) break;
+      await app.keyboard.press("ArrowDown");
+    }
+    await expect(desired).toBeFocused();
+    await app.keyboard.press("Enter");
+    await tabTo(app, app.getByRole("button", { name: "Details", exact: true }));
+    await app.keyboard.press("Enter");
+    await tabTo(app, app.locator("textarea").last());
+    await app.keyboard.type("QA keyboard navigation draft");
+    await tabTo(app, app.getByRole("button", { name: "Review Work", exact: true }));
+    await app.keyboard.press("Enter");
+    await expect(app.getByText("QA keyboard navigation draft", { exact: true })).toBeVisible();
+    // Reaching the final control completes the navigation. Enter here would upload the work.
+    await tabTo(app, app.getByRole("button", { name: "Upload Work", exact: true }));
+    await app.goto(home);
+    const open = app.getByTestId("commitments-sheet-button");
+    await tabTo(app, open);
+    await app.keyboard.press("Enter");
+    const sheet = app.getByRole("dialog").filter({ has: app.getByTestId("tab-live") });
+    await expect(sheet).toBeVisible();
+    const trap = async (dialog: Locator) => {
+      const controls = await dialog
+        .locator(
+          "button:visible,select:visible,a[href]:visible,input:visible,[tabindex='0']:visible"
+        )
+        .count();
+      expect(controls).toBeGreaterThan(0);
+      for (const key of ["Tab", "Shift+Tab"]) {
+        for (let i = 0; i <= controls; i++) {
+          await app.keyboard.press(key);
+          await expect
+            .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
+            .toBe(true);
+        }
+      }
+    };
+    await trap(sheet);
+    const about = sheet.getByRole("button", { name: /^About / }).first();
+    const content = sheet.locator('[data-component="CommitmentRow"]').first();
+    const empty = sheet.getByText("Nothing moving right now", { exact: true });
+    await expect(about.or(content).or(empty).first()).toBeVisible({ timeout: 30000 });
+    if (!(await about.isVisible()))
+      blocked(
+        "Needs a cycle in the active garden so the Promises drawer can open its nested details."
+      );
+    await tabTo(app, about);
+    await app.keyboard.press("Enter");
+    const details = app
+      .getByRole("dialog")
+      .filter({ hasNot: app.getByTestId("tab-live") })
+      .last();
+    await expect(details).toBeVisible();
+    await trap(details);
+    await app.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await expect(about).toBeFocused();
+    await app.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+});
