@@ -177,19 +177,24 @@ test.describe("gardener locale", () => {
   test("PWA-025 Portuguese and Spanish render stored garden dates and member plurals", async ({
     qa,
   }) => {
+    test.setTimeout(180_000);
     const app = await qa.openApp();
     await skipTermsWhenAsked(app);
     await signInApp(app);
     if (!profile.gardenAddress || !profile.gardenName)
       blocked("Needs an active garden with a name and dated member records.");
+    const directory = await qa.openSite("/");
     const [directoryReply] = await Promise.all([
-      app.waitForResponse((response) =>
-        /\bquery\s+Gardens\b/.test(response.request().postData() ?? "")
+      directory.waitForResponse(
+        (response) => /\bquery\s+Gardens\b/.test(response.request().postData() ?? ""),
+        { timeout: 30_000 }
       ),
-      app.reload(),
+      directory.goto(new URL("/gardens", profile.appOrigin).href),
     ]);
     expect(directoryReply.ok()).toBe(true);
     const gardens = await directoryReply.json();
+    expect(gardens.errors ?? []).toEqual([]);
+    expect(Array.isArray(gardens.data?.Garden)).toBe(true);
     const garden = gardens.data?.Garden?.find(
       (row: { id: string }) => row.id.toLowerCase() === profile.gardenAddress
     );
