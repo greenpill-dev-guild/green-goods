@@ -319,3 +319,61 @@ test("ADM-161 The protocol pool carries an identity chip and garden pools do not
     );
   await expect(protocolMark()).toHaveCount(0);
 });
+
+test("ADM-170 The promise form counts and limits field length and translates the title error", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  if ((await statusCard(hub).getByText(stages).innerText()) !== "Taking promises")
+    blocked("Needs an open garden pool that offers Seed Promises to the QA steward.");
+  const poolUrl = new URL(hub.url());
+  const open = hub
+    .getByRole("button", { name: "Seed Promises", exact: true })
+    .filter({ visible: true });
+  await open.click();
+  const dialog = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
+  const next = dialog.getByRole("button", { name: "Next", exact: true });
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(dialog.getByText("Give it a name.", { exact: true })).toBeVisible();
+  const paste = "x".repeat(300);
+  await hub
+    .context()
+    .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
+  await hub.evaluate((value) => navigator.clipboard.writeText(value), paste);
+  const readLimit = async (label: string, limit: number) => {
+    const field = dialog.getByLabel(label, { exact: true });
+    await field.focus();
+    await hub.keyboard.press("ControlOrMeta+A");
+    await hub.keyboard.press("ControlOrMeta+V");
+    await expect(field).toHaveValue(paste.slice(0, limit));
+    const descriptions = ((await field.getAttribute("aria-describedby")) ?? "").split(/\s+/);
+    const id = descriptions.find((value) => value.endsWith("-count"));
+    expect(id, "the field references its character count").toBeDefined();
+    const counter = dialog.locator('[id="' + id + '"]');
+    await expect(counter).toBeVisible();
+    await expect(counter).toHaveText(limit + " / " + limit);
+  };
+  await readLimit("Title", 60);
+  await readLimit("Note", 280);
+  await next.click();
+  await readLimit("Unit", 24);
+  await discard(hub, dialog);
+
+  await hub.setViewportSize({ width: 375, height: 800 });
+  await hub.goto(new URL("/profile?tab=settings", hub.url()).href);
+  const language = hub.getByRole("radio", { name: "Español", exact: true });
+  await language.click();
+  await expect(language).toHaveAttribute("aria-checked", "true");
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  await hub.goto(poolUrl.href);
+  await hub
+    .getByRole("button", { name: "Sembrar promesas", exact: true })
+    .filter({ visible: true })
+    .click();
+  const translated = hub.getByRole("dialog", { name: "Sembrar promesas", exact: true });
+  await translated.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(translated.getByText("Ponle un nombre.", { exact: true })).toBeVisible();
+  await expect(translated.getByText("Give it a name.", { exact: true })).toHaveCount(0);
+});
