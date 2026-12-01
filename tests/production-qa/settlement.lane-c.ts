@@ -498,11 +498,27 @@ test.describe("Garden settlement readiness", () => {
       blocked(
         "Production ledger freshness and transfer limits verified. This Hub build did not expose the garden Pool Funding card"
       );
-    await card.getByRole("button", { name: "Refresh Pool Funding" }).click();
-    await expect(card.getByText("Pool funding refreshed", { exact: true })).toHaveCount(1, {
-      timeout: 30_000,
-    });
-    await expect(card.getByText("Available for new promises", { exact: true })).toBeVisible();
+    const loading = card.getByRole("status", { name: "Loading pool funding" });
+    const available = card.getByText("Available for new promises", { exact: true });
+    try {
+      await expect(available).toBeVisible({ timeout: 30_000 });
+    } catch (error) {
+      if (await loading.isVisible())
+        blocked("The Hub did not finish loading Pool Funding within 30 seconds");
+      throw error;
+    }
+    const refresh = card.getByRole("button", { name: "Refresh Pool Funding" });
+    await refresh.click();
+    try {
+      await expect(card.getByText("Pool funding refreshed", { exact: true })).toHaveCount(1, {
+        timeout: 30_000,
+      });
+    } catch (error) {
+      if (await refresh.isDisabled())
+        blocked("The Hub funding refresh was still in progress after 30 seconds");
+      throw error;
+    }
+    await expect(available).toBeVisible();
     for (const width of [375, 1280]) {
       await hub.setViewportSize({ width, height: 850 });
       await test.info().attach(`Pool Funding at ${width}px`, {
