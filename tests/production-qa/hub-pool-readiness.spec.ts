@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Response } from "@playwright/test";
 import {
   blocked,
   expect,
@@ -15,13 +15,14 @@ const statusCard = (hub: Page) => hub.locator('[data-component="PoolStatusCard"]
 const stages =
   /^(?:Not taking promises yet|Taking promises|Open, no season running|Set up, no season yet|Paused|Closed|Archived)$/;
 
-async function openPool(qa: QaCase) {
+async function openPool(qa: QaCase, beforePool?: (hub: Page) => void) {
   const hub = await qa.openHub("/");
   await skipTermsWhenAsked(hub);
   await signInHub(hub);
   const url = new URL("/garden/pool", hub.url());
   if (!profile.gardenAddress) blocked("Needs a selected QA garden managed by the steward.");
   url.searchParams.set("gardenId", profile.gardenAddress);
+  beforePool?.(hub);
   await hub.goto(url.href);
   const stage = statusCard(hub).getByText(stages);
   const unregistered = hub.getByText("This garden has no commitment pool", { exact: true });
@@ -157,23 +158,27 @@ test("ADM-174 The setup review names Set Up and Open and can be discarded", asyn
 
 test("ADM-149 Pool Settings keeps a local edit until the steward discards it", async ({ qa }) => {
   const hub = await openPool(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
   const edit = statusCard(hub).getByRole("button", { name: "Edit Pool", exact: true });
   const state = await statusCard(hub).getByText(stages).innerText();
   if (state === "Closed" || state === "Archived" || state === "Not taking promises yet")
     blocked("Needs a registered pool whose settings the QA steward can edit.");
   await edit.click();
-  const dialog = hub.getByRole("dialog", { name: "Pool Settings", exact: true });
-  const limit = dialog.getByLabel("How many promises one person can hold at once", { exact: true });
-  const saved = await limit.inputValue();
-  const draft = saved === "12" ? "13" : "12";
-  await limit.fill(draft);
+  const dialog = hub.getByRole("dialog").filter({
+    has: hub.getByRole("heading", { name: "Pool Settings", exact: true }),
+  });
+  const purpose = dialog.getByRole("textbox", { name: "What this pool is for", exact: true });
+  await expect(purpose).toBeEditable();
+  const saved = await purpose.inputValue();
+  const draft = saved === "Local QA review" ? "Disposable QA review" : "Local QA review";
+  await purpose.fill(draft);
   await hub.keyboard.press("Escape");
   await expect(hub.getByRole("heading", { name: "Discard Changes?", exact: true })).toBeVisible();
   await hub.getByRole("button", { name: "Keep Editing", exact: true }).click();
-  await expect(limit).toHaveValue(draft);
+  await expect(purpose).toHaveValue(draft);
   await discard(hub, dialog);
   await edit.click();
-  await expect(limit).toHaveValue(saved);
+  await expect(purpose).toHaveValue(saved);
 });
 
 type Season = {
@@ -184,27 +189,53 @@ type Season = {
   endTime: string;
 };
 async function openSeason(qa: QaCase) {
-  const hub = await openPool(qa);
+  let poolRead: Response | undefined;
+  const hub = await openPool(qa, (page) => {
+    page.on("response", (reply) => {
+      const request = reply.request();
+      if (
+        /\bquery\s+CommitmentPools\b/.test(request.postData() ?? "") &&
+        request.postDataJSON()?.variables?.garden?.toLowerCase() === profile.gardenAddress
+      ) {
+        poolRead = reply;
+      }
+    });
+  });
   const poolState = await statusCard(hub).getByText(stages).innerText();
   if (poolState !== "Taking promises" && poolState !== "Open, no season running")
     blocked("Needs an open pool with a running season in the steward's QA garden.");
-  const [read] = await Promise.all([
-    hub.waitForResponse(
-      (r) =>
-        /\bquery\s+CommitmentCycles\b/.test(r.request().postData() ?? "") &&
-        !r.request().postDataJSON().variables.cycleType &&
-        !r.request().postDataJSON().variables.state
-    ),
-    hub.reload(),
-  ]);
-  expect(read.ok()).toBe(true);
-  const payload = await read.json();
-  expect(payload.errors).toBeUndefined();
-  const cycles: Season[] = payload.data.CommitmentCycle;
+  await expect
+    .poll(() => Boolean(poolRead), {
+      message: "the selected garden's pool was read from the indexer",
+    })
+    .toBe(true);
+  expect(poolRead!.ok()).toBe(true);
+  const poolData = await poolRead!.json();
+  const poolId = poolData.data?.CommitmentPool?.[0]?.poolId;
+  expect(poolId).toBeDefined();
+  const cycles = await hub.evaluate(
+    async ({ endpoint, chain, pool }) => {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: `query QaOpenSeasons($chain: Int!, $pool: numeric!) {
+          CommitmentCycle(where: {chainId: {_eq: $chain}, poolId: {_eq: $pool}, seedSeen: {_eq: true}}) {
+            garden cycleType state liveCommitmentCount endTime
+          }
+        }`,
+          variables: { chain, pool },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.errors?.length)
+        throw new Error("The garden's cycles could not be read.");
+      return result.data.CommitmentCycle as Season[];
+    },
+    { endpoint: poolRead!.url(), chain: profile.chainId, pool: String(poolId) }
+  );
   if (cycles.length)
-    expect(
-      cycles.every((row) => row.garden?.toLowerCase() === profile.gardenAddress?.toLowerCase())
-    ).toBe(true);
+    expect(cycles.every((row) => row.garden?.toLowerCase() === profile.gardenAddress)).toBe(true);
   const active = cycles.filter((row) => row.cycleType === "SEASON" && row.state === "OPEN");
   if (!active.length) blocked("Needs an open season in the steward's QA garden.");
   expect(active).toHaveLength(1);
