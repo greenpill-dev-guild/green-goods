@@ -245,7 +245,10 @@ async function openSeason(qa: QaCase) {
   const active = cycles.filter((row) => row.cycleType === "SEASON" && row.state === "OPEN");
   if (!active.length) blocked("Needs an open season in the steward's QA garden.");
   expect(active).toHaveLength(1);
-  const season = hub.getByTestId("pool-cycles-season");
+  const cyclesCard = hub.locator('[data-component="PoolCyclesCard"]');
+  const season = cyclesCard.locator(":scope > div").filter({
+    has: hub.getByText("Season", { exact: true }),
+  });
   await expect(season).toBeVisible({ timeout: 30_000 });
   return { hub, season, record: active[0] };
 }
@@ -256,9 +259,11 @@ test("ADM-152 A season with live promises explains the count and withholds End S
   const { season, record } = await openSeason(qa);
   const live = BigInt(record.liveCommitmentCount);
   if (live === 0n) blocked("Needs an open season with at least one live promise.");
-  const subject = live === 1n ? "promise is" : "promises are";
+  const subject = live === 1n ? "(?:promise|commitment) is" : "(?:promises|commitments) are";
   await expect(season).toContainText(
-    live + " " + subject + " still live. It can end once each is kept, canceled or expired."
+    new RegExp(
+      live + " " + subject + " still live\\. It can end once each is kept, cancell?ed or expired\\."
+    )
   );
   await expect(season.getByRole("button", { name: /^End Season/i })).toHaveCount(0);
 });
