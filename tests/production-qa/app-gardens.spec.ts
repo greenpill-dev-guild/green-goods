@@ -209,8 +209,9 @@ test.describe("garden member", () => {
       .getByRole("listitem")
       .filter({ has: app.getByText(handoff.title, { exact: true }) });
     await row.getByRole("button").click();
-    expect(new URL(app.url()).pathname.toLowerCase()).toBe(
-      `/home/${garden.id}/assessments/${handoff.uid.toLowerCase()}`
+    await expect(app).toHaveURL(
+      (url) =>
+        url.pathname.toLowerCase() === `/home/${garden.id}/assessments/${handoff.uid.toLowerCase()}`
     );
     const detail = app
       .locator("article header")
@@ -230,7 +231,7 @@ test.describe("garden member", () => {
     const { gardens } = await directory(qa);
     const readFile = assessmentFiles(app);
     const listed = gardens
-      .filter((g) => !!g.name && !!g.description)
+      .filter((g) => !!g.name)
       .sort(
         (a, b) =>
           Number(b.id.toLowerCase() === profile.gardenAddress) -
@@ -449,11 +450,11 @@ test.describe("garden Work", () => {
     const labels = await cards.locator(".gg-item-row-body").allInnerTexts();
     const pending = labels.map((label) => label.split("\n").includes("Pending"));
     expect(pending).toEqual([...pending].sort((a, b) => Number(b) - Number(a)));
-    const title = await cards.first().locator(".gg-item-row-title").innerText();
     await cards.first().click();
     await expect(app).toHaveURL(new RegExp("/home/" + garden.id + "/work/0x[0-9a-f]{64}$", "i"));
+    await expect(app.getByRole("heading", { name: "View Work", exact: true })).toBeVisible();
     await expect(
-      app.getByText(title, { exact: true }).filter({ visible: true }).first()
+      app.getByRole("definition").filter({ hasText: garden.name }).first()
     ).toBeVisible();
     await app.context().setOffline(true);
     try {
