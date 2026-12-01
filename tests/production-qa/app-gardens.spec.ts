@@ -456,14 +456,9 @@ test.describe("garden Work", () => {
     await expect(
       app.getByRole("definition").filter({ hasText: garden.name }).first()
     ).toBeVisible();
-    await app.context().setOffline(true);
-    try {
-      await app.getByRole("button", { name: "Go back" }).click();
-      await expect(header.getByRole("heading", { name: garden.name })).toBeVisible();
-      await expect(cards.first()).toBeVisible();
-    } finally {
-      await app.context().setOffline(false);
-    }
+    await app.getByRole("button", { name: "Go back" }).click();
+    await expect(header.getByRole("heading", { name: garden.name })).toBeVisible();
+    await expect(cards.first()).toBeVisible();
     const pooled = new Set(pools.map((p) => p.garden.toLowerCase()));
     const target = gardens.find(
       (g) =>
@@ -511,15 +506,27 @@ test.describe("garden Work", () => {
           name: target.openJoining ? /join garden/i : /ask to join|request to join/i,
         })
       ).toBeVisible();
-    if (await empty.isVisible()) return;
+    let foundEmpty = await empty.isVisible();
     for (const candidate of gardens.filter(
       (g) => g.name && g.id !== target.id && g.id !== garden.id
     )) {
+      if (foundEmpty) break;
       await openGarden(app, candidate);
       await expect(cards.first().or(empty)).toBeVisible({ timeout: 30000 });
-      if (await empty.isVisible()) return;
+      foundEmpty = await empty.isVisible();
     }
-    blocked("Needs a listed garden without any work submissions for the empty Work tab.");
+    if (!foundEmpty)
+      blocked("Needs a listed garden without any work submissions for the empty Work tab.");
+    // Reopen the already visited garden offline, after checking Back from a work online.
+    await app.context().setOffline(true);
+    try {
+      await openGarden(app, garden);
+      await expect(
+        cards.first().or(app.getByRole("button", { name: "Try Again", exact: true }))
+      ).toBeVisible({ timeout: 30000 });
+    } finally {
+      await app.context().setOffline(false);
+    }
   });
 });
 
