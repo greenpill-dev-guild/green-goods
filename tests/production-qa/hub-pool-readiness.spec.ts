@@ -467,8 +467,8 @@ test("ADM-170 The promise form counts and limits field length and translates the
     blocked("Needs an open garden pool that offers Seed Promises to the QA steward.");
   const poolUrl = new URL(hub.url());
   const open = hub
-    .getByRole("button", { name: "Seed Promises", exact: true })
-    .filter({ visible: true });
+    .getByTestId("pool-commitments")
+    .getByRole("button", { name: "Seed Promises", exact: true });
   await open.click();
   const dialog = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
   const next = dialog.getByRole("button", { name: "Next", exact: true });
@@ -507,8 +507,8 @@ test("ADM-170 The promise form counts and limits field length and translates the
   await hub.setViewportSize({ width: 1280, height: 900 });
   await hub.goto(poolUrl.href);
   await hub
+    .getByTestId("pool-commitments")
     .getByRole("button", { name: "Sembrar promesas", exact: true })
-    .filter({ visible: true })
     .click();
   const translated = hub.getByRole("dialog", { name: "Sembrar promesas", exact: true });
   await translated.getByRole("button", { name: "Siguiente", exact: true }).click();
