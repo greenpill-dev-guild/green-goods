@@ -195,13 +195,16 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   await expect(funding.getByText(/^(?:Settlement ready|Settlement unavailable)$/)).toBeVisible({
     timeout: 45_000,
   });
-  const available = state.getByText(/^(?:Taking promises|Open, no season running)$/);
+  const available = state.getByText(
+    /^(?:Taking (?:promises|commitments)|Open, no season running)$/
+  );
   if (!(await available.isVisible()))
     blocked("Needs a managed pool open for new promises to inspect its review.");
   await hub.setViewportSize({ width: 1280, height: 900 });
-  const seed = new URL(url.href);
-  seed.pathname += "/seed";
-  await hub.goto(seed.href);
+  await hub
+    .getByTestId("pool-commitments")
+    .getByRole("button", { name: "Seed Promises", exact: true })
+    .click();
   const dialog = hub.getByRole("dialog").filter({
     has: hub.getByRole("heading", { name: "Seed Promises", exact: true }),
   });
@@ -209,9 +212,9 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId("seed-review")).toHaveCount(0);
   const title = "QA local review";
-  await dialog.getByLabel("Title", { exact: true }).fill(title);
+  await dialog.getByRole("textbox", { name: /^Title\b/ }).fill(title);
   await next.click();
-  await dialog.getByLabel("Unit", { exact: true }).fill("visits");
+  await dialog.getByRole("textbox", { name: /^Unit\b/ }).fill("visits");
   await next.click();
   await next.click();
   const review = dialog.getByTestId("seed-review");

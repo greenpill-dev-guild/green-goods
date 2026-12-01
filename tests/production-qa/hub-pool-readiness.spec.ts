@@ -472,7 +472,7 @@ test("ADM-170 The promise form counts and limits field length and translates the
   await open.click();
   const dialog = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
   const next = dialog.getByRole("button", { name: "Next", exact: true });
-  await expect(dialog.getByLabel("Title", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: /^Title\b/ })).toBeVisible();
   await next.click();
   await expect(dialog.getByText("Give it a name.", { exact: true })).toBeVisible();
   const paste = "x".repeat(300);
@@ -481,7 +481,7 @@ test("ADM-170 The promise form counts and limits field length and translates the
     .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
   await hub.evaluate((value) => navigator.clipboard.writeText(value), paste);
   const readLimit = async (label: string, limit: number) => {
-    const field = dialog.getByLabel(label, { exact: true });
+    const field = dialog.getByRole("textbox", { name: new RegExp("^" + label + "\\b") });
     await field.focus();
     await hub.keyboard.press("ControlOrMeta+A");
     await hub.keyboard.press("ControlOrMeta+V");
