@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:388a314b3734a4bb39a42822168955f6c4ad78d90c85acc4603ff9a6a02ced2f"
+source_digest: "sha256:aa1413d663957ebdb9043ac30395fba284822e06f78000844512797db240613d"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -348,7 +348,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-044` | Accessibility | Home | Persona accordion expands and collapses with correct aria | Screenshot of the inspector on an expanded row |
 | `PUB-052` | Journey | Fund | Stale and ambiguous garden parameters on /fund show a status banner | Screenshots of both banners |
 | `PUB-054` | Data integrity | Impact | Impact ledger partial-data and source-limit notes | Screenshots of the notes |
-| `PUB-055` | Journey | Actions | An action card opens its source dialog with the install call to action | Screenshot of the dialog |
+| `PUB-063` | Journey | Actions | An action card opens its source dialog | Screenshot of the dialog |
 
 ## Green Goods App
 
@@ -846,6 +846,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PUB-023` | Public Website · Garden detail deep interactions: field-note drawer, lightbox, show-more, Support handoff | 2026-09-07 | Split by act; the note drawer and lightbox were already PUB-026 | `PUB-026`, `PUB-045`, `PUB-046` |
 | `PUB-024` | Public Website · Impact filters, pagination, evidence drawer, and Cite this record | 2026-09-07 | Split reading from acting: filters and paging, evidence dialog and Cite | `PUB-047`, `PUB-048` |
 | `PUB-027` | Public Website · Read the public commitments story across pool states | 2026-09-21 | Split by outcome: pool states, unit labels, finished cycles, canceled cycles, and a metadata outage are independent results. Paging finished cycles was already PUB-045. | `PUB-056`, `PUB-057`, `PUB-045`, `PUB-058`, `PUB-059` |
+| `PUB-055` | Green Goods Website · An action card opens its source dialog with the install call to action | 2026-11-30 | The action dialog removed its install control. The successor checks the published source and the absence of that control. | `PUB-063` |
 | `PUB-056` | Green Goods Website · A garden's Promises section says what state its pool is in | 2026-11-30 | The pre-launch page omits the Promises section. The successor checks that omission and the published pool states. | `PUB-062` |
 | `PWA-021` | PWA · Join flows: open joining, request-to-join with note, withdraw request, steward welcome/decline | 2026-09-07 | Split by actor and act after the 2026-09-04 call: one row per join act | `PWA-051`, `PWA-052`, `PWA-053`, `PWA-054` |
 | `PWA-027` | PWA · Home orientation: pull-to-refresh (online/offline), filters, drawer entry points, arrival toast | 2026-09-07 | Split by act after the 2026-09-04 call: refresh, filters, and the arrival toast each stand alone; the drawer entry points open each drawer's own rows | `PWA-067`, `PWA-068`, `PWA-069` |
