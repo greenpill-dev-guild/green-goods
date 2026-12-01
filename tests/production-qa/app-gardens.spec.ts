@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
 import {
+  isGardenMembersOnly,
+  UNNAMED_GARDEN_NAME,
+  withoutHiddenGardens,
+} from "../../packages/shared/src/config/garden-visibility";
+import type { Address } from "../../packages/shared/src/types/domain";
+import {
   blocked,
   expect,
   identityAddress,
@@ -61,8 +67,7 @@ async function explore(app: Page, qa: QaCase) {
   await expect(app.getByRole("heading", { name: "Explore Gardens", exact: true })).toBeVisible();
   const cards = app.getByTestId("garden-card").filter({ visible: true });
   await expect(cards.first()).toBeVisible({ timeout: 30000 });
-  const names = await cards.getByRole("heading").allTextContents();
-  return { cards, names, gardens };
+  return { cards, gardens };
 }
 
 async function openGarden(app: Page, garden: { id: string; name: string }) {
@@ -144,22 +149,34 @@ test.describe("garden member", () => {
     qa,
   }) => {
     const app = await signedApp(qa);
-    const { cards, names, gardens } = await explore(app, qa);
+    const { cards, gardens } = await explore(app, qa);
     const viewer = identityAddress("gardener")!;
-    const listed = gardens.filter((g) => names.includes(g.name));
-    expect(listed).toHaveLength(names.length);
     const mine = (g: Garden) =>
       [g.gardeners, g.operators, g.owners, g.evaluators].some((list) =>
         list?.some((a) => a.toLowerCase() === viewer)
       );
+    const listed = withoutHiddenGardens(gardens).filter(
+      (garden) => mine(garden) || !isGardenMembersOnly(garden.id as Address)
+    );
     const members = listed.filter(mine);
     if (!members.length) blocked("The gardener needs membership in a listed garden.");
+    if (members.length === listed.length)
+      blocked(
+        "Needs a listed garden outside the gardener's memberships to distinguish the scopes."
+      );
     const byDate = (a: Garden, b: Garden) => Number(b.createdAt) - Number(a.createdAt);
     const byName = (a: Garden, b: Garden) =>
-      a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+      (a.name || UNNAMED_GARDEN_NAME).localeCompare(b.name || UNNAMED_GARDEN_NAME, "en", {
+        sensitivity: "base",
+      });
     const ordered = (rows: Garden[], sort: typeof byDate) =>
-      [...rows].sort((a, b) => Number(mine(b)) - Number(mine(a)) || sort(a, b)).map((g) => g.name);
+      [...rows]
+        .sort((a, b) => Number(mine(b)) - Number(mine(a)) || sort(a, b))
+        .map((g) => g.name || UNNAMED_GARDEN_NAME);
     const titles = cards.getByRole("heading");
+    await expect(cards, "Explore renders every eligible garden from the directory").toHaveCount(
+      listed.length
+    );
     await expect(titles).toHaveText(ordered(listed, byDate));
     const filters = app.getByRole("button", { name: "Filters", exact: true });
     const sheet = app.getByRole("dialog", { name: "Filter Gardens" });
