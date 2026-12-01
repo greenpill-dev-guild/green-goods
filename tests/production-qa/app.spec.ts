@@ -873,7 +873,8 @@ async function tabTo(app: Page, target: Locator) {
   await expect(target.first()).toBeVisible({ timeout: 30000 });
   const seen = new Set<string>();
   for (let i = 0; i < 160; i++) {
-    if (await target.evaluateAll((nodes) => nodes.includes(document.activeElement!))) return;
+    if (await target.evaluateAll((nodes) => nodes.some((node) => node === document.activeElement)))
+      return;
     await app.keyboard.press("Tab");
     // Traversal can pass through browser chrome before it wraps into the document.
     const token = await app.evaluate(() =>
