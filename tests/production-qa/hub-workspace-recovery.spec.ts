@@ -216,7 +216,7 @@ test("ADM-036 The Review queue, detail and assessment wizard stay legible in bot
   await hub.setViewportSize({ width: 1280, height: 900 });
   const readable = async (locator: import("@playwright/test").Locator, label: string) => {
     await expect(locator, label + " is visible").toBeVisible();
-    const ratio = await locator.evaluate((node) => {
+    const paint = await locator.evaluate((node) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 1;
       const context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -244,13 +244,21 @@ test("ADM-036 The Review queue, detail and assessment wizard stay legible in bot
       }
       const background = luminance(pixel());
       const style = getComputedStyle(node);
-      if (style.visibility !== "visible" || Number(style.opacity) === 0) return 0;
+      const fontSize = parseFloat(style.fontSize);
+      const large = fontSize >= 24 || (fontSize >= 18.66 && Number(style.fontWeight) >= 700);
+      if (style.visibility !== "visible" || Number(style.opacity) === 0) return { ratio: 0, large };
       context.fillStyle = style.color;
       context.fillRect(0, 0, 1, 1);
       const foreground = luminance(pixel());
-      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+      return {
+        ratio:
+          (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05),
+        large,
+      };
     });
-    expect(ratio, label + " contrast against its painted surface").toBeGreaterThanOrEqual(4.5);
+    expect(paint.ratio, label + " contrast against its painted surface").toBeGreaterThanOrEqual(
+      paint.large ? 3 : 4.5
+    );
   };
   for (const colorScheme of ["light", "dark"] as const) {
     await hub.emulateMedia({ colorScheme, reducedMotion: "reduce" });
