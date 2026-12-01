@@ -151,8 +151,7 @@ test("PUB-028 Open and finished cycle counts fit the pool totals and its certifi
     const cert = page.locator('section[aria-labelledby="public-garden-detail-certificates"]');
     const records = cert.getByRole("listitem");
     const noCert = cert.getByText(
-      "No impact certificates yet. They appear when approved submissions are bundled.",
-      { exact: true }
+      /^No impact certificates yet\. They appear when approved submissions are bundled\.$/i
     );
     await expect(records.first().or(noCert)).toBeVisible({ timeout: 45000 });
     const pool = page.locator('section[aria-labelledby="public-garden-detail-commitments"]');
@@ -164,6 +163,13 @@ test("PUB-028 Open and finished cycle counts fit the pool totals and its certifi
       await expect(tie).toHaveCount(0);
       sawAbsent = true;
     }
+    // The published season rail names a pool with records even when the total is missing.
+    // Require the garden total when cycle counts are displayed.
+    const showsCycleCounts = await pool
+      .getByText(/^[\d,]+ (?:of [\d,]+ kept|made · [\d,]+ kept so far)$/)
+      .first()
+      .isVisible();
+    if (showsCycleCounts) await expect(total).toBeVisible();
     // An empty or pre-launch pool has no cycle record to compare.
     if (!(await total.isVisible())) continue;
     const readTotal = async (label: string) => {
