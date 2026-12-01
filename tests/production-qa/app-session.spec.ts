@@ -9,6 +9,12 @@ import {
   test,
 } from "./qa-test";
 
+declare global {
+  interface Window {
+    qaColdStart?: { interactive: number; recovered: boolean };
+  }
+}
+
 async function signedApp(qa: QaCase) {
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
@@ -43,7 +49,7 @@ test("PWA-064 Logout clears the session and signing back in restores the same ac
           id.toLowerCase()
       )
       .toBe(true);
-    await app.evaluate(() => navigator.clipboard.writeText(""));
+    await expect(app.getByRole("button", { name: /0x.*copied/i })).toBeVisible();
   };
   await checkAccount();
   await app.getByRole("button", { name: "Logout", exact: true }).click();
@@ -129,7 +135,7 @@ test("PWA-065 A cleared-cache cold start reaches sign-in within the boot watchdo
   }
   await app.addInitScript(() => {
     const measurement = { interactive: 0, recovered: false };
-    Object.assign(window, { qaColdStart: measurement });
+    window.qaColdStart = measurement;
     const observer = new MutationObserver((changes) => {
       const fallback = document.getElementById("boot-fallback");
       if (
@@ -163,10 +169,8 @@ test("PWA-065 A cleared-cache cold start reaches sign-in within the boot watchdo
   const login = app.getByRole("button", { name: /sign in with a wallet/i });
   await expect(login).toBeVisible({ timeout: 30000 });
   await expect(login).toBeEnabled();
-  const measured = await app.evaluate(
-    () =>
-      (window as Window & { qaColdStart: { interactive: number; recovered: boolean } }).qaColdStart
-  );
+  const measured = await app.evaluate(() => window.qaColdStart);
+  if (!measured) throw new Error("The cold-start observer did not run.");
   expect(measured.recovered, "the startup recovery screen never appeared").toBe(false);
   expect(measured.interactive).toBeGreaterThan(0);
   expect(measured.interactive, "milliseconds from navigation start to usable sign-in").toBeLessThan(
