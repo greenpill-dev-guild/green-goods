@@ -83,6 +83,7 @@ interface AssessmentRecord {
   id: string;
   recipient: string;
   attester: string;
+  timeCreated: number | string;
   decodedDataJson: string;
 }
 interface AssessmentField {
@@ -210,18 +211,37 @@ test.describe("garden member", () => {
   });
 
   test("PWA-046 A garden member can read this QA cycle's starting assessment", async ({ qa }) => {
-    const app = await signedApp(qa);
-    const garden = qaGarden();
-    const header = await openGarden(app, garden);
-    await header.getByTestId("tab-insights").click();
-    await expect(app.getByRole("heading", { name: "Assessments", exact: true })).toBeVisible();
+    // Scout passes the open QA run's openedAt for this invocation alongside the saved handoff.
+    const cycleStart = Date.parse(process.env.GREEN_GOODS_QA_CYCLE_STARTED_AT ?? "");
+    if (!Number.isFinite(cycleStart) || cycleStart > Date.now())
+      blocked("Needs the current QA cycle start in GREEN_GOODS_QA_CYCLE_STARTED_AT.");
     const handoff = profile.startingAssessment;
     if (!handoff)
       blocked(
-        "The current cycle needs Tester A's ADM-037 assessment UID and title in the private profile's startingAssessment."
+        "Needs Tester A's ADM-037 assessment UID and title in startingAssessment for this chain."
       );
     expect(handoff.uid).toMatch(/^0x[\da-f]{64}$/i);
     expect(handoff.title.trim()).not.toBe("");
+
+    const app = await signedApp(qa);
+    const garden = qaGarden();
+    const header = await openGarden(app, garden);
+    const assessments = await assessmentRecords(app, header, garden.id);
+    const record = assessments.find((item) => item.id.toLowerCase() === handoff.uid.toLowerCase());
+    if (!record) blocked("Needs the current-cycle ADM-037 assessment indexed for the QA garden.");
+    const recordedAt = Number(record.timeCreated) * 1000;
+    expect(
+      Number.isSafeInteger(recordedAt) && recordedAt > 0,
+      "the assessment has a valid attestation timestamp"
+    ).toBe(true);
+    if (recordedAt < cycleStart)
+      blocked(
+        "The configured ADM-037 assessment predates the current QA cycle. Refresh the handoff."
+      );
+    expect(record.recipient.toLowerCase()).toBe(garden.id.toLowerCase());
+    expect(assessmentField(record, "title")).toBe(handoff.title);
+
+    await expect(app.getByRole("heading", { name: "Assessments", exact: true })).toBeVisible();
     const row = app
       .getByRole("listitem")
       .filter({ has: app.getByText(handoff.title, { exact: true }) });
