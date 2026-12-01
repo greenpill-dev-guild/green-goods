@@ -206,12 +206,20 @@ test("PWA-100 The pool filters its cycles, offers and requests and explains its 
   await sheet.getByRole("button", { name: /close/i }).click();
   const status = app.getByLabel("Status", { exact: true });
   await status.selectOption("all");
-  const cycle = app
+  const cycles = app
     .locator('button[aria-pressed][data-pressable="card"]')
-    .filter({ hasText: /Season|Campaign/ })
-    .first();
-  await expect(cycle).toContainText(/\b(?:Open|Ended|Closed|Upcoming|Active|Planned)\b/i);
-  await expect(cycle).toContainText(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/);
+    .filter({ hasText: /Season|Campaign/ });
+  await expect(cycles).toHaveCount(data.CommitmentCycle.length);
+  for (const card of await cycles.all()) {
+    await expect(
+      card.getByText(/^(?:Open|Ended|Canceled|Composted|Not open yet|Being set up)$/)
+    ).toBeVisible();
+    await expect(
+      card.getByText(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d/)
+    ).toBeVisible();
+    await expect(card.locator("[title]")).toHaveText(/\S/);
+  }
+  const cycle = cycles.first();
   await cycle.click();
   await expect(cycle).toHaveAttribute("aria-pressed", "true");
   const row = app.locator("button[data-direction]");
@@ -417,6 +425,8 @@ test("PWA-105 A reviewed submission shows its media and feedback, and linked wor
   if (!profile.gardenAddress) throw new Error("The configured garden is missing.");
   const garden = profile.gardenAddress;
   const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
   const workReplies: import("@playwright/test").Response[] = [];
   const decisionReplies: import("@playwright/test").Response[] = [];
   app.on("response", (response) => {
@@ -429,8 +439,6 @@ test("PWA-105 A reviewed submission shows its media and feedback, and linked wor
       workReplies.push(response);
     if (data?.includes("WorkApprovalsForWorks")) decisionReplies.push(response);
   });
-  await skipTermsWhenAsked(app);
-  await signInApp(app);
   await app.goto(new URL("/home/" + garden, profile.appOrigin).href);
   const header = app.getByTestId("garden-header").filter({ visible: true });
   await header.getByTestId("tab-work").click();
@@ -487,20 +495,17 @@ test("PWA-105 A reviewed submission shows its media and feedback, and linked wor
     expect(count, "the Work tab lists the indexed submission").toBeGreaterThan(0);
     for (let i = 0; i < count; i++) {
       const card = matches.nth(i);
-      const title = await card.locator(".gg-item-row-title").innerText();
       await card.click();
       await expect(app).toHaveURL(/\/work\/0x[\da-f]{64}$/i);
-      if (new URL(app.url()).pathname.toLowerCase().endsWith("/" + w.id.toLowerCase()))
-        return title;
+      if (new URL(app.url()).pathname.toLowerCase().endsWith("/" + w.id.toLowerCase())) return;
       await app.getByRole("button", { name: "Go back" }).click();
       await expect(header).toBeVisible();
     }
     throw new Error("No work card opened the expected record.");
   };
-  const reviewedTitle = await openWork(reviewed);
-  await expect(
-    app.getByText(reviewedTitle, { exact: true }).filter({ visible: true }).first()
-  ).toBeVisible();
+  await openWork(reviewed);
+  await expect(app.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "Media", exact: true })).toBeVisible();
   const approval = workField<boolean | string | number>(decision, "approved");
   const approved = [true, "true", "1", 1].includes(approval ?? false);
   await expect(
