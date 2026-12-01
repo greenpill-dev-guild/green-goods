@@ -48,6 +48,32 @@ describe("QA browser connection", () => {
       loadQaProfile({ GREEN_GOODS_QA_CHAIN_ID: "arbitrum" }, { needsCdp: false })
     ).toThrow(/positive integer/);
   });
+
+  it("uses the assessment handoff for the profile chain only", () => {
+    const assessment = { uid: "0x" + "a".repeat(64), title: "Starting assessment" };
+    const file = writeSettings({ chainId: 42161, startingAssessment: assessment });
+    const env = { GREEN_GOODS_QA_CONFIG: file };
+    const options = { needsCdp: false };
+
+    expect(loadQaProfile(env, options).startingAssessment).toEqual(assessment);
+    expect(
+      loadQaProfile({ ...env, GREEN_GOODS_QA_CHAIN_ID: "42161" }, options).startingAssessment
+    ).toEqual(assessment);
+    const otherChain = loadQaProfile({ ...env, GREEN_GOODS_QA_CHAIN_ID: "421614" }, options);
+    expect(otherChain.chainId).toBe(421614);
+    expect(otherChain.startingAssessment).toBeUndefined();
+  });
+
+  it("ignores an assessment handoff without a profile chain", () => {
+    const file = writeSettings({
+      startingAssessment: { uid: "0x" + "a".repeat(64), title: "Starting assessment" },
+    });
+    const profile = loadQaProfile(
+      { GREEN_GOODS_QA_CONFIG: file, GREEN_GOODS_QA_CHAIN_ID: "42161" },
+      { needsCdp: false }
+    );
+    expect(profile.startingAssessment).toBeUndefined();
+  });
 });
 
 describe("finding the installed app window", () => {
