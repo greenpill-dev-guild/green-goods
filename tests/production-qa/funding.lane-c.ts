@@ -7,6 +7,19 @@ test.beforeEach(() => {
     blocked("The private QA wallet and chain are required");
 });
 
+async function donationRow(page: Page) {
+  const row = page.getByRole("group", {
+    name: `${profile.gardenName} funding options`,
+    exact: true,
+  });
+  const firstDonation = page.getByRole("button", { name: "Donate", exact: true }).first();
+  const empty = page.getByText(/gardens will appear here after their first approved submission/i);
+  await expect(firstDonation.or(empty).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await row.count()))
+    blocked("The private test garden is absent from the deployed funding list");
+  return row;
+}
+
 test.describe("Campaign connection", () => {
   test.use({ identity: "gardener" });
 
@@ -75,15 +88,7 @@ test.describe("Donation wallet rejection", () => {
     });
     await context.addInitScript(qaWalletInit, config);
     const page = await qa.openSite("/fund");
-    const row = page.getByRole("group", {
-      name: `${profile.gardenName} funding options`,
-      exact: true,
-    });
-    const firstDonation = page.getByRole("button", { name: "Donate", exact: true }).first();
-    const empty = page.getByText(/gardens will appear here after their first approved submission/i);
-    await expect(firstDonation.or(empty).first()).toBeVisible({ timeout: 45_000 });
-    if (!(await row.count()))
-      blocked("The private test garden is absent from the deployed funding list");
+    const row = await donationRow(page);
     await signInApp(await qa.openApp());
     await page.reload();
     await row.getByRole("button", { name: "Donate", exact: true }).click();
@@ -122,4 +127,123 @@ test.describe("Donation wallet rejection", () => {
     expect(attempts).toBe(2);
     expect(qa.broadcasts).toEqual([]);
   });
+});
+
+test.describe("Public funding previews", () => {
+  test.use({ identity: "gardener" });
+
+  test("PUB-035 Review the donation asset, denomination and required signatures", async ({
+    qa,
+  }) => {
+    if (!profile.gardenName || !profile.gardenAddress)
+      blocked("The QA profile needs a named test garden");
+    const page = await qa.openSite("/fund");
+    const row = await donationRow(page);
+    await signInApp(await qa.openApp());
+    await page.reload();
+    await row.getByRole("button", { name: "Donate", exact: true }).click();
+    const card = page.getByRole("dialog");
+    const weth = card.getByRole("button", { name: /WETH.*Wrapped Ether/i });
+    if (!(await weth.count())) blocked("No wrapped Ether donation jar on the test garden row");
+    await weth.click();
+    const units = card.getByRole("group", { name: "Enter amount in" });
+    await units.getByRole("button", { name: "WETH" }).click();
+    const amount = card.getByLabel("Amount", { exact: true });
+    await amount.fill("0.000001");
+    await expect(
+      card.getByTestId("usd-estimate").or(card.getByTestId("weth-unavailable")).first()
+    ).toBeVisible();
+    await units.getByRole("button", { name: "USD" }).click();
+    await amount.fill("1.00");
+    await expect(
+      card.getByTestId("weth-estimate").or(card.getByTestId("weth-unavailable")).first()
+    ).toBeVisible();
+    await units.getByRole("button", { name: "WETH" }).click();
+    await expect(amount).toHaveValue("0.000001");
+    const dai = card.getByRole("button", { name: /DAI.*Stablecoin/i });
+    if (!(await dai.count())) blocked("No DAI donation jar for the stablecoin approval path");
+    await dai.click();
+    await amount.fill("0.01");
+    await expect(card.getByRole("button", { name: /^donate .* in DAI$/i })).toBeVisible();
+    await expect(card.getByText(/\b[12] signatures?\b/i)).toBeVisible();
+    blocked(
+      "Donation preview verified. The DAI approval, deposit, retry and receipt need the supervised funder"
+    );
+  });
+
+  for (const id of ["PUB-019", "PUB-039"] as const) {
+    test(`${id} ${id === "PUB-019" ? "Check claim eligibility" : "Review a deposit"} on a public campaign jar`, async ({
+      qa,
+    }) => {
+      const page = await qa.openSite("/cookies");
+      const cards = page
+        .getByRole("article")
+        .filter({ has: page.getByRole("button", { name: /^check claim access$/i }) });
+      const empty = page.getByText(/no seasonal campaign jars/i);
+      await expect(cards.first().or(empty).first()).toBeVisible({ timeout: 45_000 });
+      if (await empty.isVisible()) blocked("No public campaign jar is listed");
+      await expect(
+        cards.first().getByRole("button", { name: /^check claim access$/i })
+      ).toBeEnabled();
+      await signInApp(await qa.openApp());
+      await page.reload();
+      const account = identityAddress("gardener")!;
+      await expect(
+        page.getByText(`Connected as ${account.slice(0, 6)}...${account.slice(-4)}`)
+      ).toBeVisible();
+      const claim = page.getByRole("button", { name: /^claim cookie$/i });
+      await expect(claim.first()).toBeVisible({ timeout: 30_000 });
+      const active = page.getByRole("article").filter({ has: claim });
+      const summaries = [];
+      for (const card of await active.all()) {
+        const restriction = card
+          .getByText(
+            /not on the list|not eligible|claims are paused|needs funds|next claim window opens|already claimed/i
+          )
+          .first();
+        const restricted = await restriction.isVisible();
+        if (restricted)
+          await expect(card.getByRole("button", { name: /^claim cookie$/i })).toBeDisabled();
+        summaries.push({ restricted, note: restricted ? await restriction.innerText() : null });
+      }
+      await test.info().attach("Connected campaign cards", {
+        contentType: "application/json",
+        body: JSON.stringify(summaries),
+      });
+      for (const width of [375, 1280]) {
+        await page.setViewportSize({ width, height: 850 });
+        await test.info().attach(`Campaign controls at ${width}px`, {
+          contentType: "image/png",
+          body: await active.first().screenshot(),
+        });
+      }
+      if (!profile.gardenName) blocked("The campaign source garden is missing from the profile");
+      const gardenCard = active
+        .filter({
+          has: page.getByTitle(profile.gardenName, { exact: true }).and(page.locator("p")),
+        })
+        .first();
+      if (!(await gardenCard.count()))
+        blocked("The connected campaign cards show no named source matching the test garden");
+      if (id === "PUB-019") {
+        const amount = gardenCard.getByLabel("Amount to claim");
+        if (await amount.count()) await amount.fill("0.000001");
+        if (!(await gardenCard.getByRole("button", { name: /^claim cookie$/i }).isEnabled()))
+          blocked(
+            "The QA wallet cannot claim from the test garden campaign at this amount or time"
+          );
+        blocked(
+          "Claim preview reached. A supervised claim is required to verify the toast and balance update"
+        );
+      }
+      const deposit = gardenCard.getByRole("button", { name: "Deposit", exact: true });
+      const input = gardenCard.getByLabel("Deposit amount");
+      await expect(deposit).toBeDisabled();
+      await input.fill("0.000001");
+      await expect(gardenCard.getByText(/\b[12] signatures?\b/i)).toBeVisible();
+      blocked(
+        "Deposit preview verified. Approval, deposit, DAI retry and receipt need the supervised funder"
+      );
+    });
+  }
 });

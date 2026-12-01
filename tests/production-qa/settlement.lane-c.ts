@@ -1,3 +1,5 @@
+import { canonicalReceipt } from "./qa-receipt";
+import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { deployedIndexer, query } from "./qa-indexer";
 import {
@@ -7,50 +9,20 @@ import {
   zeroAddress,
   encodeEventTopics,
   type Abi,
-  TransactionReceiptNotFoundError,
   getAddress,
   http,
   isHash,
+  parseAbi,
   parseEventLogs,
   type Address,
-  type Chain,
   type Hash,
 } from "viem";
 import { arbitrum, celo, gnosis } from "viem/chains";
 import settlementAbi from "../../packages/contracts/abis/ISettlementModule.json";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
-import { blocked, expect, profile, test } from "./qa-test";
+import { blocked, expect, identityAddress, profile, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
-
-async function canonicalReceipt(chain: Chain, hash: Hash) {
-  // Historic Arbitrum receipts require an archive reader. The default sequencer
-  // endpoint can return a legacy receipt decoding error for these blocks.
-  const readers =
-    chain.id === arbitrum.id
-      ? ["https://arbitrum.drpc.org"]
-      : chain.id === celo.id
-        ? ["https://celo-rpc.publicnode.com", ...chain.rpcUrls.default.http]
-        : chain.rpcUrls.default.http;
-  for (const url of readers) {
-    const client = createPublicClient({ chain, transport: http(url) });
-    expect(await client.getChainId()).toBe(chain.id);
-    const receipt = await client.getTransactionReceipt({ hash }).catch((error) => {
-      if (error instanceof TransactionReceiptNotFoundError) return null;
-      throw error;
-    });
-    if (!receipt) continue;
-    const block = await client.getBlock({ blockNumber: receipt.blockNumber });
-    expect(receipt.transactionHash).toBe(hash);
-    expect(receipt.status).toBe("success");
-    expect(receipt.blockHash).toBe(block.hash);
-    expect(block.transactions).toContain(hash);
-    return receipt;
-  }
-  return blocked(
-    `The configured ${chain.name} readers have no receipt for the indexed transaction`
-  );
-}
 
 function transfer(
   receipt: Awaited<ReturnType<typeof canonicalReceipt>>,
@@ -90,27 +62,12 @@ type Message = {
   txHash: Hash;
 };
 
-test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens", async ({ qa }) => {
-  if (!profile.gardenAddress) blocked("No test garden in the private profile");
-  const page = await qa.openSite("/fund");
-  const endpoint = await deployedIndexer(page);
-  const garden = profile.gardenAddress;
-  const rows = await query<{ Disbursement: Payment[]; SettlementAccount: { account: Address }[] }>(
-    page,
-    endpoint,
-    `query($g:String!){
-      Disbursement(where:{chainId:{_eq:42161},garden:{_ilike:$g},kind:{_eq:FUNDING},state:{_eq:CONFIRMED}},
-        order_by:{confirmedAt:desc},limit:1){executionKey commandMessageId acknowledgmentMessageId recipient source token amount commitmentId}
-      SettlementAccount(where:{chainId:{_eq:42161},garden:{_ilike:$g},accountChainId:{_eq:"42220"},active:{_eq:true}}){account}
-    }`,
-    { g: garden }
-  );
-  const payment = rows.Disbursement[0];
-  if (!payment || !rows.SettlementAccount.length)
-    blocked("No confirmed top-up and active receiving Safe for this garden");
-  expect(rows.SettlementAccount).toHaveLength(1);
-  expect(getAddress(payment.recipient)).toBe(getAddress(rows.SettlementAccount[0].account));
-  expect(payment.commitmentId, "a discretionary transfer has no commitment").toBeNull();
+async function reconcilePayment(
+  page: Page,
+  endpoint: string,
+  payment: Payment,
+  attachment: string
+) {
   const history = await query<{
     SettlementMessage: Message[];
     SettlementExecution: { txHash: Hash; commandMessageId: Hash }[];
@@ -173,7 +130,7 @@ test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens",
     const value = transfer(receipt, payment.token, payment.source, payment.recipient);
     expect(value).toBeGreaterThan(0n);
     expect(value).toBe(BigInt(payment.amount));
-    await test.info().attach("Historical top-up receipts", {
+    await test.info().attach(attachment, {
       contentType: "application/json",
       body: Buffer.from(
         JSON.stringify({
@@ -185,6 +142,30 @@ test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens",
       ),
     });
   });
+}
+
+test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens", async ({ qa }) => {
+  if (!profile.gardenAddress) blocked("No test garden in the private profile");
+  const page = await qa.openSite("/fund");
+  const endpoint = await deployedIndexer(page);
+  const garden = profile.gardenAddress;
+  const rows = await query<{ Disbursement: Payment[]; SettlementAccount: { account: Address }[] }>(
+    page,
+    endpoint,
+    `query($g:String!){
+      Disbursement(where:{chainId:{_eq:42161},garden:{_ilike:$g},kind:{_eq:FUNDING},state:{_eq:CONFIRMED}},
+        order_by:{confirmedAt:desc},limit:1){executionKey commandMessageId acknowledgmentMessageId recipient source token amount commitmentId}
+      SettlementAccount(where:{chainId:{_eq:42161},garden:{_ilike:$g},accountChainId:{_eq:"42220"},active:{_eq:true}}){account}
+    }`,
+    { g: garden }
+  );
+  const payment = rows.Disbursement[0];
+  if (!payment || !rows.SettlementAccount.length)
+    blocked("No confirmed top-up and active receiving Safe for this garden");
+  expect(rows.SettlementAccount).toHaveLength(1);
+  expect(getAddress(payment.recipient)).toBe(getAddress(rows.SettlementAccount[0].account));
+  expect(payment.commitmentId, "a discretionary transfer has no commitment").toBeNull();
+  await reconcilePayment(page, endpoint, payment, "Historical top-up receipts");
   blocked(
     "Historical top-up reconciled. Queueing a new protocol transfer requires live value authority"
   );
@@ -289,3 +270,98 @@ test("ADM-067 Match a garden vault withdrawal to its burned shares and asset pay
     "Historical withdrawal reconciled. A new steward share preview and live redemption require an authorized owner and amount"
   );
 });
+
+for (const id of ["ADM-043", "ADM-044"] as const) {
+  test(`${id} Reconcile earned G$ received by the ${id === "ADM-043" ? "garden Safe" : "garden contributor"}`, async ({
+    qa,
+  }) => {
+    if (!profile.gardenAddress || profile.chainId !== arbitrum.id)
+      blocked("The private Arbitrum garden profile is required");
+    const page = await qa.openSite("/fund");
+    const endpoint = await deployedIndexer(page);
+    const gardenPayment = id === "ADM-043";
+    const destination = await query<{ SettlementAccount: { account: Address }[] }>(
+      page,
+      endpoint,
+      `query($g:String!){
+      SettlementAccount(where:{chainId:{_eq:42161},garden:{_ilike:$g},accountChainId:{_eq:"42220"},active:{_eq:true}}){account}}`,
+      { g: profile.gardenAddress }
+    );
+    if (!destination.SettlementAccount.length)
+      blocked("No active Celo settlement Safe for the test garden");
+    expect(destination.SettlementAccount).toHaveLength(1);
+    const safe = getAddress(destination.SettlementAccount[0].account);
+    const recipient = gardenPayment ? safe : identityAddress("gardener");
+    if (!recipient) blocked("The QA contributor receiving identity is missing");
+    const criteria = gardenPayment
+      ? "kind:{_eq:GARDEN_BENEFICIARY},settlementFlow:{_eq:PROTOCOL_TO_GARDEN}"
+      : "kind:{_eq:CONTRIBUTOR_CONSIDERATION},settlementFlow:{_eq:INTERNAL},source:{_ilike:$safe}";
+    const record = await query<{
+      Disbursement: (Payment & { payoutPlanEntityId: string; disbursementId: string })[];
+    }>(
+      page,
+      endpoint,
+      `query($r:String!${gardenPayment ? "" : ",$safe:String!"}){
+        Disbursement(where:{chainId:{_eq:42161},state:{_eq:CONFIRMED},${criteria},
+          recipient:{_ilike:$r},payoutPlanId:{_gt:"0"},commitmentId:{_gt:"0"}},order_by:{confirmedAt:desc},limit:1){
+          payoutPlanEntityId disbursementId commitmentId commandMessageId acknowledgmentMessageId executionKey source recipient token amount
+        }}`,
+      gardenPayment ? { r: recipient } : { r: recipient, safe }
+    );
+    const payment = record.Disbursement[0];
+    if (!payment)
+      blocked(
+        `No confirmed earned payout to the QA ${gardenPayment ? "garden Safe" : "contributor"} on the requested settlement flow`
+      );
+    const plan = await query<{
+      CommitmentPayoutPlan: {
+        commitmentId: string;
+        beneficiaryGarden: Address | null;
+        beneficiaryDisbursementId: string | null;
+        payerGarden: Address;
+        token: Address;
+      }[];
+    }>(
+      page,
+      endpoint,
+      `query($id:String!){CommitmentPayoutPlan(where:{id:{_eq:$id},finalized:{_eq:true}}){
+        commitmentId payerGarden beneficiaryGarden beneficiaryDisbursementId token}}`,
+      { id: payment.payoutPlanEntityId }
+    );
+    expect(plan.CommitmentPayoutPlan).toHaveLength(1);
+    const parent = plan.CommitmentPayoutPlan[0];
+    expect(parent.commitmentId).toBe(payment.commitmentId);
+    const rpc = createPublicClient({ chain: arbitrum, transport: http() });
+    expect(await rpc.getChainId()).toBe(arbitrum.id);
+    const gdollar = await rpc.readContract({
+      address: getAddress(deployment.settlementModule),
+      abi: parseAbi(["function gDollarToken() view returns (address)"]),
+      functionName: "gDollarToken",
+    });
+    expect(getAddress(payment.token)).toBe(getAddress(gdollar));
+    expect(getAddress(parent.token)).toBe(getAddress(payment.token));
+    expect(getAddress(gardenPayment ? parent.beneficiaryGarden! : parent.payerGarden)).toBe(
+      getAddress(profile.gardenAddress)
+    );
+    if (gardenPayment) expect(parent.beneficiaryDisbursementId).toBe(payment.disbursementId);
+    else {
+      const members = await query<{
+        ContributorPayout: { recipient: string; amount: string; contributor: string }[];
+      }>(
+        page,
+        endpoint,
+        `query($id:String!,$dis: numeric!){ContributorPayout(where:{payoutPlanEntityId:{_eq:$id},disbursementId:{_eq:$dis}}){recipient amount contributor}}`,
+        { id: payment.payoutPlanEntityId, dis: payment.disbursementId }
+      );
+      expect(members.ContributorPayout).toHaveLength(1);
+      const member = members.ContributorPayout[0];
+      expect(getAddress(member.contributor)).toBe(getAddress(recipient));
+      expect(getAddress(member.recipient)).toBe(getAddress(recipient));
+      expect(member.amount).toBe(payment.amount);
+    }
+    await reconcilePayment(page, endpoint, payment, "Historical earned payout receipts");
+    blocked(
+      "The earned payout receipts reconcile. A new steward settlement and independent recipient check remain supervised"
+    );
+  });
+}
