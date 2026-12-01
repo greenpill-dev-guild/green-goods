@@ -857,7 +857,7 @@ test.describe("gardener navigating the installed app", () => {
       blocked("Needs the member's garden to have a registered pool with a commitment.");
     await tab.click();
     await app.getByLabel("Status", { exact: true }).selectOption("all");
-    const promise = app.locator('button[data-component="CommitmentRow"]').first();
+    const promise = app.locator('button[data-component="CommitmentRow"]:visible').first();
     const empty = app.getByText("Nothing of this kind is live right now.", { exact: true });
     await expect(promise.or(empty)).toBeVisible({ timeout: 30000 });
     if (await empty.isVisible()) blocked("Needs an existing commitment in the gardener's pool.");
@@ -919,6 +919,14 @@ test.describe("desktop keyboard", () => {
     await app.keyboard.press("Enter");
     await tabTo(app, app.getByRole("button", { name: "Details", exact: true }));
     await app.keyboard.press("Enter");
+    await tabTo(app, app.locator("#timeSpentMinutes"));
+    await app.keyboard.press("ControlOrMeta+a");
+    await app.keyboard.type("1");
+    await tabTo(app, app.getByRole("combobox", { name: /Key Insights/i }));
+    await app.keyboard.press("ArrowDown");
+    await app.keyboard.press("Enter");
+    await tabTo(app, app.getByRole("button", { name: "What worked well", exact: true }));
+    await app.keyboard.press("Space");
     await tabTo(app, app.locator("textarea").last());
     await app.keyboard.type("QA keyboard navigation draft");
     await tabTo(app, app.getByRole("button", { name: "Review Work", exact: true }));
