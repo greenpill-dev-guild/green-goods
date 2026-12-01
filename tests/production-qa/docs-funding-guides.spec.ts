@@ -48,7 +48,7 @@ test("DOCS-024 The donation guide follows Fund and the garden's Support handoff"
   const { page, cards } = await fund(qa);
   const liveTitle = cards.first().getByRole("heading", { level: 3 });
   const name = await liveTitle.innerText();
-  const gardenLink = cards.first().getByRole("link").filter({ has: liveTitle });
+  const gardenLink = cards.first().getByRole("link", { name, exact: true });
   const href = await gardenLink.getAttribute("href");
   expect(href, base + slug + " refers to a funded listing with a garden page").toBeTruthy();
   await cards.first().getByRole("button", { name: "Donate", exact: true }).click();
