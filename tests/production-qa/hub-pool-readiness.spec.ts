@@ -21,14 +21,14 @@ async function poolState(hub: Page) {
   return (await statusCard(hub).getByText(stages).innerText()).replace("commitments", "promises");
 }
 
-async function openPool(qa: QaCase, beforePool?: (hub: Page) => void) {
+async function openPool(qa: QaCase, beforePool?: (hub: Page) => void | Promise<void>) {
   const hub = await qa.openHub("/");
   await skipTermsWhenAsked(hub);
   await signInHub(hub);
   const url = new URL("/garden/pool", hub.url());
   if (!profile.gardenAddress) blocked("Needs a selected QA garden managed by the steward.");
   url.searchParams.set("gardenId", profile.gardenAddress);
-  beforePool?.(hub);
+  await beforePool?.(hub);
   await hub.goto(url.href);
   const stage = statusCard(hub).getByText(stages);
   const unregistered = hub.getByText("This garden has no commitment pool", { exact: true });
@@ -527,37 +527,40 @@ test("ADM-170 The promise form counts and limits field length and translates the
 test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail and details", async ({
   qa,
 }) => {
-  const hub = await openPool(qa);
-  await hub.setViewportSize({ width: 1280, height: 900 });
-  const funding = fundingRegion(hub);
-  const details = funding.getByRole("button", { name: "View Details", exact: true });
-  const popup = hub
-    .getByRole("dialog")
-    .filter({ has: hub.getByRole("heading", { name: "Pool Funding Details", exact: true }) });
-  const reason = "The current G$ balance could not be read.";
-  const readiness = funding.getByText(/^(?:Settlement ready|Settlement unavailable)$/);
-  await expect(readiness).toBeVisible({ timeout: 45_000 });
-  await details.click();
-  await expect(popup).toBeVisible();
-  const safe = popup.getByRole("link", { name: /Opens in Celo Explorer/i }).first();
-  if (!(await safe.isVisible()))
-    blocked(
-      "Needs a configured Celo settlement Safe and a readable executor to isolate the balance failure."
-    );
-  const address = (await safe.getAttribute("title"))?.toLowerCase();
-  expect(address).toMatch(/^0x[0-9a-f]{40}$/);
-  await popup.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(popup).toBeHidden();
+  let safe: Promise<string | undefined> | undefined;
+  let token: Promise<string | undefined> | undefined;
   let interrupted = 0;
-  const failBalance = async (route: import("@playwright/test").Route) => {
-    if (!route.request().postData()?.includes("0x70a08231")) return route.fallback();
-    const message = route.request().postDataJSON();
-    const data = message?.params?.[0]?.data;
+  const observeFundingConfiguration = (response: Response) => {
+    if (!response.ok()) return;
+    const request = response.request();
+    const query = request.postData() ?? "";
     if (
+      /\bquery\s+PoolFundingHeader\b/.test(query) &&
+      request.postDataJSON()?.variables?.garden?.toLowerCase() === profile.gardenAddress
+    ) {
+      safe = response
+        .json()
+        .then((body) => body.data?.SettlementGardenRoute?.[0]?.safe?.toLowerCase());
+    }
+    if (/\bquery\s+PoolFundingExecutorConfiguration\b/.test(query)) {
+      token = response
+        .json()
+        .then((body) => body.data?.SettlementConfiguration?.[0]?.gDollarToken?.toLowerCase());
+    }
+  };
+  const failBalance = async (route: Route) => {
+    const selector = "0x70a08231";
+    if (!route.request().postData()?.includes(selector)) return route.fallback();
+    const message = route.request().postDataJSON();
+    const call = message?.params?.[0];
+    const [account, rewardToken] = await Promise.all([safe, token]);
+    if (
+      !account ||
+      !rewardToken ||
       message?.method !== "eth_call" ||
-      typeof data !== "string" ||
-      !data.startsWith("0x70a08231") ||
-      !data.toLowerCase().endsWith(address!.slice(2))
+      call?.to?.toLowerCase() !== rewardToken ||
+      typeof call?.data !== "string" ||
+      call.data.toLowerCase() !== selector + account.slice(2).padStart(64, "0")
     )
       return route.fallback();
     interrupted++;
@@ -569,19 +572,32 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
       },
     });
   };
-  await hub.route("**/*", failBalance);
+  // Read the public funding configuration before the first balance can succeed.
+  const hub = await openPool(qa, async (page) => {
+    page.on("response", observeFundingConfiguration);
+    await page.route("**/*", failBalance);
+  });
   try {
-    // Fail the first read of this document. A failed refresh after a previous
-    // success deliberately shows the age of the cached balance instead.
-    await hub.reload();
+    await hub.setViewportSize({ width: 1280, height: 900 });
+    const funding = fundingRegion(hub);
+    const ready = funding.getByText("Settlement ready", { exact: true });
+    const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+    await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
+    if (!(await safe) || !(await token))
+      blocked("Needs a configured Celo settlement Safe and executor reward token.");
     await expect.poll(() => interrupted, { timeout: 45_000 }).toBeGreaterThan(0);
-    await expect(funding.getByText("Settlement unavailable", { exact: true })).toBeVisible();
+    const reason = "The current G$ balance could not be read.";
+    await expect(unavailable).toBeVisible();
     await expect.soft(funding.getByText(reason, { exact: true })).toBeVisible();
-    await expect(funding.getByText("Settlement ready", { exact: true })).toHaveCount(0);
-    await details.click();
+    await expect(ready).toHaveCount(0);
+    await funding.getByRole("button", { name: "View Details", exact: true }).click();
+    const popup = hub.getByRole("dialog").filter({
+      has: hub.getByRole("heading", { name: "Pool Funding Details", exact: true }),
+    });
     await expect(popup.getByText(reason, { exact: true })).toBeVisible();
     await expect(popup.getByText("Settlement ready", { exact: true })).toHaveCount(0);
   } finally {
+    hub.off("response", observeFundingConfiguration);
     await hub.unroute("**/*", failBalance);
   }
 });
