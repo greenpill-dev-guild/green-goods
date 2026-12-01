@@ -1,3 +1,4 @@
+import { selectTransferBlock } from "../../packages/shared/src/modules/commitment-pooling/pool-funding";
 import { canonicalReceipt } from "./qa-receipt";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -20,7 +21,7 @@ import {
 import { arbitrum, celo, gnosis } from "viem/chains";
 import settlementAbi from "../../packages/contracts/abis/ISettlementModule.json";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
-import { blocked, expect, identityAddress, profile, test } from "./qa-test";
+import { blocked, expect, identityAddress, profile, signInHub, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
 
@@ -70,13 +71,13 @@ async function reconcilePayment(
 ) {
   const history = await query<{
     SettlementMessage: Message[];
-    SettlementExecution: { txHash: Hash; commandMessageId: Hash }[];
+    SettlementExecution: { txHash: Hash; commandMessageId: Hash; duplicateMessageIds: Hash[] }[];
   }>(
     page,
     endpoint,
     `query($k:String!){
       SettlementMessage(where:{executionKey:{_eq:$k}}){chainId messageId direction status txHash}
-      SettlementExecution(where:{executionKey:{_eq:$k},chainId:{_eq:42220},status:{_eq:SUCCESS}}){txHash commandMessageId}
+      SettlementExecution(where:{executionKey:{_eq:$k},chainId:{_eq:42220},status:{_eq:SUCCESS}}){txHash commandMessageId duplicateMessageIds}
     }`,
     { k: payment.executionKey }
   );
@@ -99,7 +100,7 @@ async function reconcilePayment(
   expect(history.SettlementExecution).toHaveLength(1);
   const execution = history.SettlementExecution[0];
   expect(execution.commandMessageId).toBe(payment.commandMessageId);
-  await test.step("Confirm dispatch, payment and acknowledgment against their canonical blocks", async () => {
+  return test.step("Confirm dispatch, payment and acknowledgment against their canonical blocks", async () => {
     const [dispatch, receipt, acknowledgment] = await Promise.all([
       canonicalReceipt(arbitrum, command!.txHash),
       canonicalReceipt(celo, execution.txHash),
@@ -141,14 +142,11 @@ async function reconcilePayment(
         })
       ),
     });
+    return { dispatch, receipt, acknowledgment, execution };
   });
 }
 
-test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens", async ({ qa }) => {
-  if (!profile.gardenAddress) blocked("No test garden in the private profile");
-  const page = await qa.openSite("/fund");
-  const endpoint = await deployedIndexer(page);
-  const garden = profile.gardenAddress;
+async function confirmedFundingPayment(page: Page, endpoint: string, garden: string) {
   const rows = await query<{ Disbursement: Payment[]; SettlementAccount: { account: Address }[] }>(
     page,
     endpoint,
@@ -165,6 +163,15 @@ test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens",
   expect(rows.SettlementAccount).toHaveLength(1);
   expect(getAddress(payment.recipient)).toBe(getAddress(rows.SettlementAccount[0].account));
   expect(payment.commitmentId, "a discretionary transfer has no commitment").toBeNull();
+  return payment;
+}
+
+test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens", async ({ qa }) => {
+  if (!profile.gardenAddress) blocked("No test garden in the private profile");
+  const page = await qa.openSite("/fund");
+  const endpoint = await deployedIndexer(page);
+  const garden = profile.gardenAddress;
+  const payment = await confirmedFundingPayment(page, endpoint, garden);
   await reconcilePayment(page, endpoint, payment, "Historical top-up receipts");
   blocked(
     "Historical top-up reconciled. Queueing a new protocol transfer requires live value authority"
@@ -365,3 +372,184 @@ for (const id of ["ADM-043", "ADM-044"] as const) {
     );
   });
 }
+
+async function fundingReader(endpoint: string) {
+  // The shared module also initializes the app's default reader at import time.
+  // Bind it to the indexer this browser actually observed.
+  const previous = process.env.VITE_ENVIO_INDEXER_URL;
+  process.env.VITE_ENVIO_INDEXER_URL = endpoint;
+  try {
+    const { getPoolFundingSnapshot } = await import(
+      "../../packages/shared/src/modules/commitment-pooling/data-pool-funding"
+    );
+    const { LEDGER_MAX_AGE_SECONDS } = await import(
+      "../../packages/shared/src/modules/commitment-pooling/data-pool-funding-freshness"
+    );
+    const { GQLClient } = await import("../../packages/shared/src/modules/data/graphql-client");
+    return {
+      getPoolFundingSnapshot,
+      staleAfter: LEDGER_MAX_AGE_SECONDS,
+      reader: new GQLClient(endpoint),
+    };
+  } finally {
+    if (previous === undefined) delete process.env.VITE_ENVIO_INDEXER_URL;
+    else process.env.VITE_ENVIO_INDEXER_URL = previous;
+  }
+}
+
+test.describe("Garden settlement readiness", () => {
+  test.use({ identity: "steward" });
+
+  test("ADM-207 Read the production funding ledger and exercise its freshness and transfer limits", async ({
+    qa,
+  }) => {
+    if (!profile.gardenAddress || profile.chainId !== arbitrum.id)
+      blocked("An Arbitrum QA garden is required");
+    const garden = getAddress(profile.gardenAddress);
+    const endpoint = await deployedIndexer(await qa.openSite("/fund"));
+    const clients = {
+      [arbitrum.id]: createPublicClient({ transport: http(arbitrum.rpcUrls.default.http[0]) }),
+      [celo.id]: createPublicClient({
+        transport: http("https://celo-rpc.publicnode.com"),
+      }),
+    };
+    const createClient = (id: number) => {
+      if (id === arbitrum.id || id === celo.id) return clients[id];
+      throw new Error("Unexpected settlement chain");
+    };
+    expect(
+      await Promise.all([clients[arbitrum.id].getChainId(), clients[celo.id].getChainId()])
+    ).toEqual([arbitrum.id, celo.id]);
+    const { getPoolFundingSnapshot, reader, staleAfter } = await fundingReader(endpoint);
+    const now = Math.floor(Date.now() / 1000);
+    const current = await getPoolFundingSnapshot(arbitrum.id, garden, {
+      reader,
+      createClient,
+      now,
+    });
+    await test.info().attach("Production funding lookups", {
+      contentType: "application/json",
+      body: JSON.stringify({
+        fundingState: current.fundingState,
+        fundingReasons: current.fundingUnavailableReasons,
+        settlementReasons: current.settlementUnavailableReasons,
+        routeAgrees: Boolean(current.safe),
+      }),
+    });
+    if (!current.safe || !current.balance || current.available === null)
+      blocked(
+        `The garden funding ledger cannot calculate availability (${current.fundingUnavailableReasons.join(", ")})`
+      );
+
+    const { account, indexed, live } = current.routeAddresses;
+    expect(account).toBe(current.safe);
+    expect(indexed).toBe(current.safe);
+    expect(live).toBe(current.safe);
+    const { maxTransferAmount, periodAllowanceRemaining, rolesAllowanceRemaining } = current.limits;
+    if (
+      maxTransferAmount === null ||
+      periodAllowanceRemaining === null ||
+      rolesAllowanceRemaining === null
+    )
+      blocked("A production transfer limit could not be read");
+    const checks = { snapshot: current, isError: false, hasStaleBalance: false };
+    const smallest = [
+      maxTransferAmount,
+      periodAllowanceRemaining,
+      rolesAllowanceRemaining,
+      current.balance.value,
+    ].reduce((min, limit) => (limit < min ? limit : min));
+    expect(selectTransferBlock(checks, smallest)).toBeNull();
+    expect(selectTransferBlock(checks, smallest + 1n)).toMatch(
+      /^(transfer_cap|period_allowance|roles_allowance|balance)$/
+    );
+    expect(selectTransferBlock({ ...checks, hasStaleBalance: true }, smallest)).toBe(
+      "limits_unread"
+    );
+
+    // Advance only the reader's clock. The deployed indexer and contracts still answer ordinary reads.
+    const stale = await getPoolFundingSnapshot(arbitrum.id, garden, {
+      reader,
+      createClient,
+      now: Math.floor(Date.now() / 1000) + staleAfter + 30,
+    });
+    expect(stale.fundingUnavailableReasons).toContain("ledger_stale");
+    expect(stale.available).toBeNull();
+    const recovered = await getPoolFundingSnapshot(arbitrum.id, garden, { reader, createClient });
+    expect(recovered.fundingUnavailableReasons).not.toContain("ledger_stale");
+    expect(recovered.available).not.toBeNull();
+    await test.info().attach("Funding freshness and limit assertions", {
+      body: JSON.stringify({
+        current: current.fundingState,
+        stale: stale.fundingUnavailableReasons,
+        recovered: recovered.fundingState,
+      }),
+    });
+
+    const hub = await qa.openHub();
+    await signInHub(hub);
+    await hub.goto(new URL(`/garden/pool?gardenId=${garden}`, profile.hubOrigin).href);
+    const card = hub.locator('[data-component="PoolFundingSection"]');
+    const visible = await card.waitFor({ state: "visible", timeout: 15_000 }).then(
+      () => true,
+      () => false
+    );
+    if (!visible)
+      blocked(
+        "Production ledger freshness and transfer limits verified. This Hub build did not expose the garden Pool Funding card"
+      );
+    await card.getByRole("button", { name: "Refresh Pool Funding" }).click();
+    await expect(card.getByText("Pool funding refreshed", { exact: true })).toHaveCount(1, {
+      timeout: 30_000,
+    });
+    await expect(card.getByText("Available for new promises", { exact: true })).toBeVisible();
+    for (const width of [375, 1280]) {
+      await hub.setViewportSize({ width, height: 850 });
+      await test.info().attach(`Pool Funding at ${width}px`, {
+        contentType: "image/png",
+        body: await card.screenshot(),
+      });
+    }
+    blocked(
+      "Production funding and refresh checked. A controlled fixture is needed for the remaining route, fee, reserve and send-time cases"
+    );
+  });
+});
+
+test("ADM-208 Reconcile one historical Safe payout through dispatch, execution and acknowledgment", async ({
+  qa,
+}) => {
+  if (!profile.gardenAddress || profile.chainId !== arbitrum.id)
+    blocked("An Arbitrum QA garden is required");
+  const page = await qa.openSite("/fund");
+  const endpoint = await deployedIndexer(page);
+  const payment = await confirmedFundingPayment(page, endpoint, profile.gardenAddress);
+  const { dispatch, receipt, acknowledgment, execution } = await reconcilePayment(
+    page,
+    endpoint,
+    payment,
+    "Historical Safe payout"
+  );
+  expect(dispatch.blockNumber).toBeLessThan(acknowledgment.blockNumber);
+  // The executor's successful module call must be emitted by the paying Safe in the same receipt as the G$ transfer.
+  const moduleAbi = parseAbi(["event ExecutionFromModuleSuccess(address indexed module)"]);
+  const safeEvents = parseEventLogs({
+    abi: moduleAbi,
+    eventName: "ExecutionFromModuleSuccess",
+    logs: receipt.logs,
+  }).filter((log) => getAddress(log.address) === getAddress(payment.source));
+  expect(safeEvents).toHaveLength(1);
+  expect(new Set(execution.duplicateMessageIds).size).toBe(execution.duplicateMessageIds.length);
+  await test.info().attach("Safe settlement chronology", {
+    contentType: "application/json",
+    body: JSON.stringify({
+      sourceDispatchBlock: String(dispatch.blockNumber),
+      celoPaymentBlock: String(receipt.blockNumber),
+      sourceAcknowledgmentBlock: String(acknowledgment.blockNumber),
+      indexedDuplicateMessages: execution.duplicateMessageIds.length,
+    }),
+  });
+  blocked(
+    "Historical Safe payment and acknowledgment verified. Proposal-only, delayed acknowledgment and replay need an authorized controlled settlement"
+  );
+});
