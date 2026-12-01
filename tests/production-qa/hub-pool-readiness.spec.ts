@@ -563,10 +563,12 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
   };
   await hub.route("**/*", failBalance);
   try {
-    await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
+    // Fail the first read of this document. A failed refresh after a previous
+    // success deliberately shows the age of the cached balance instead.
+    await hub.reload();
     await expect.poll(() => interrupted, { timeout: 45_000 }).toBeGreaterThan(0);
     await expect(funding.getByText("Settlement unavailable", { exact: true })).toBeVisible();
-    await expect(funding.getByText(reason, { exact: true })).toBeVisible();
+    await expect.soft(funding.getByText(reason, { exact: true })).toBeVisible();
     await expect(funding.getByText("Settlement ready", { exact: true })).toHaveCount(0);
     await details.click();
     await expect(popup.getByText(reason, { exact: true })).toBeVisible();
