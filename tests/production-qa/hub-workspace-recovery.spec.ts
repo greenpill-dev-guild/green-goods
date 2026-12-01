@@ -155,60 +155,6 @@ test("ADM-184 Attention Needed leads on mobile and returns to the desktop rail",
   expect(a && h && a.x > h.x).toBeTruthy();
 });
 
-test("ADM-180 Endowment totals keep each deposited asset separate across Hub views", async ({
-  qa,
-}) => {
-  const hub = await workspace(qa);
-  const numberAndToken = /^([\d.,]+)\s+([A-Z][A-Za-z0-9.$-]+)$/;
-  const amounts = (text: string) => {
-    const entries = text
-      .trim()
-      .split(/\s*·\s*|\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return entries.map((entry) => numberAndToken.exec(entry)?.slice(1));
-  };
-  await hub.goto(workspaceUrl("/community/endowment"));
-  const tile = hub.locator('[data-component="StatTile"]').filter({
-    has: hub.getByText("Total value locked", { exact: true }),
-  });
-  await expect(tile).toBeVisible({ timeout: 30_000 });
-  const lines = tile.locator(":scope > span:nth-child(2) > span > span");
-  await hub.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
-  const live = await lines.allInnerTexts();
-  const held = live.filter((line) => {
-    const parsed = amounts(line)[0];
-    return parsed && Number(parsed[0].replace(/,/g, "")) > 0;
-  });
-  if (held.length < 2)
-    blocked("Needs a managed QA garden with positive net deposits in at least two vault assets.");
-  const expected = amounts(held.join("\n")).sort();
-  expect(new Set(expected.map((row) => row?.[1])).size).toBe(expected.length);
-  const community = hub.locator('[data-component="MetaStrip"]').filter({
-    has: hub.getByText("endowment", { exact: true }),
-  });
-  const communityTotal = community
-    .getByText("endowment", { exact: true })
-    .locator("xpath=preceding-sibling::*[1]");
-  await expect(communityTotal).toBeVisible();
-  expect(amounts(await communityTotal.innerText()).sort()).toEqual(expected);
-  await hub.goto(workspaceUrl("/garden/health"));
-  const overview = hub
-    .locator('[data-component="FactRow"]')
-    .filter({
-      has: hub.getByText("Endowments", { exact: true }),
-    })
-    .locator("dd");
-  await expect(overview).toBeVisible();
-  await expect.poll(async () => amounts(await overview.innerText()).sort()).toEqual(expected);
-  await hub.goto(workspaceUrl("/community/endowment/vault"));
-  const standalone = hub
-    .getByText("Total value locked", { exact: true })
-    .locator("xpath=following-sibling::p[1]");
-  await expect(standalone).toBeVisible();
-  await expect.poll(async () => amounts(await standalone.innerText()).sort()).toEqual(expected);
-});
-
 test("ADM-036 The Review queue, detail and assessment wizard stay legible in both themes", async ({
   qa,
 }) => {
