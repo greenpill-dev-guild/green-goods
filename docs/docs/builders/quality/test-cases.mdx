@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:aa1413d663957ebdb9043ac30395fba284822e06f78000844512797db240613d"
+source_digest: "sha256:efc0729241e2a257450f396420df02ce91c3ce2a2c96896b422638120c278335"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -606,7 +606,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-095` | Transaction | Garden · Impact | Cancel a hypercert listing | Screenshot of the unlisted state |
 | `ADM-096` | Journey | Shell | Switching gardens re-scopes every workspace and syncs the URL | Screenshots of two workspaces under the second garden |
 | `ADM-097` | Journey | Shell | Command palette finds pages, gardens, and actions and runs quick actions | Screenshot of the palette results |
-| `ADM-098` | Journey | Shell | Notifications sheet lists needs-attention and recent activity for the garden | Screenshot of the sheet |
 | `ADM-100` | Transaction | Actions | Create an action through the four-step wizard | Screenshots of the review step and the new action |
 | `ADM-101` | Transaction | Actions | Edit an action and save changes including translations | Screenshots of the edit sheet and the saved action |
 | `ADM-102` | Journey | Actions | Action create and edit forms block incomplete saves | Screenshots of the blocked steps |
@@ -660,6 +659,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-199` | Transaction | Garden · Pool | Edit a group's reward: one prompt per promise on a plain wallet, one request on a legacy passkey | Screenshots of the summary and note, the partial and declined states, and the group's new reward |
 | `ADM-203` | Journey | Steward access | Decline, withdraw and resubmit without losing request history | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-209` | Transaction | Garden · Pool | Open an already seeded season with Open to the Garden | Screenshots of the seeded row, the prompt count, and the opened season with its terms |
+| `ADM-210` | Journey | Shell | The Hub bell shows what needs attention and what changed since the last visit | Screenshot of the sheet |
 
 ### P2 (35) {#green-goods-hub-p2}
 
@@ -672,7 +672,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-036` | Accessibility | App-wide | Admin light and dark themes keep every control legible | Paired light/dark screenshots of any issue |
 | `ADM-047` | Data integrity | Review · Work | The admin work queue shows a gardener's ENS name and avatar | Screenshot of the queue row and submission |
 | `ADM-099` | Journey | Shell | View Public opens the garden's public page | Screenshot of the public page |
-| `ADM-108` | Journey | Shell | Mobile chrome: the action button and bottom navigation reach the same acts | Screenshots at phone width |
 | `ADM-134` | Journey | Garden · Pool | At your promise limit, Add Another Like This is held for an offer but not for a request | Screenshots of the footer as an offer and as a request |
 | `ADM-146` | Data integrity | Review · Confirm | A commitment that has left the confirmation queue says so when its link is opened | Screenshot of the dialog opened from the copied address |
 | `ADM-149` | Journey | Garden · Pool | Closing Pool Settings with an unsaved change asks Discard Changes? | Screenshot of the Discard Changes? prompt |
@@ -699,6 +698,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-187` | Journey | Actions | The Actions workspace is purple in light and dark | Screenshots in light and dark |
 | `ADM-188` | Journey | Community · Payouts | Campaign Cookie Jars live on the Green Goods Community Garden's Payouts, for deployers only | Screenshots of the card, the flow's first step, and Review |
 | `ADM-197` | Journey | Shell | The floating action button shows a plus in every workspace | Screenshots of each button closed and one menu open |
+| `ADM-211` | Journey | Shell | Mobile actions match the desktop header and Profile separates identity from settings | Screenshots at phone width |
 | `XPLAT-007` | Transaction | Review · Work | Two stewards acting on the same submission converge on one state | Screenshots from both sessions |
 
 ## Docs
@@ -824,6 +824,8 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-078` | Admin Dashboard · Resolve a dispute with each outcome | 2026-09-21 | Split by outcome: four disputed commitments in one case produced one verdict for four results. The two guards that withhold Kept, a steward on the roster and a record that had expired, are a case each. | `ADM-113`, `ADM-114`, `ADM-115`, `ADM-116`, `ADM-117`, `ADM-141` |
 | `ADM-083` | Admin Dashboard · Create and finalize a payout plan for a fulfilled commitment | 2026-09-21 | Split by act: creating and finalizing a payout plan are two transactions with two results. | `ADM-118`, `ADM-119` |
 | `ADM-085` | Admin Dashboard · Dispatch a disbursement, then retry or requeue a failed one | 2026-09-21 | Split by act: dispatch, retry, requeue, a rejected wallet prompt, and Read Again are five independent results. | `ADM-120`, `ADM-121`, `ADM-122`, `ADM-123`, `ADM-124` |
+| `ADM-098` | Green Goods Hub · Notifications sheet lists needs-attention and recent activity for the garden | 2026-11-30 | The Hub now lists changes since the last visit and remembers which ones this device has seen. | `ADM-210` |
+| `ADM-108` | Green Goods Hub · Mobile chrome: the action button and bottom navigation reach the same acts | 2026-11-30 | The mobile Profile page now has separate tabs for identity and settings. | `ADM-211` |
 | `ADM-129` | Admin Dashboard · Seed several commitments in one sitting with Add Another Like This and Create All | 2026-10-01 | Creation signing depends on wallet capability: atomic bundles of up to ten promises or one prompt per promise; unconditional sequential prompt counts no longer describe this flow. | `ADM-190` |
 | `ADM-150` | Admin Dashboard · Seeding several shows where each commitment stands, and ends on how each one went | 2026-10-01 | Creation progress distinguishes atomic bundle requests from individual wallet prompts and reports current per-copy outcomes; the fixed two-prompt progress and transaction-row UI are superseded. | `ADM-191` |
 | `ADM-175` | Admin Dashboard · A running season blocks starting a second one with a recovery path | 2026-09-24 | The running-season state does not expose Start Season, so the described wizard cannot be opened. The reachable pool-card action state is checked by ADM-172. | `ADM-176` |
