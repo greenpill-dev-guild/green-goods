@@ -244,3 +244,78 @@ test("ADM-176 A named running season offers a campaign alongside it", async ({ q
   ).toHaveCount(0);
   await expect(cycles.getByRole("button", { name: "Start Campaign", exact: true })).toBeEnabled();
 });
+
+const fundingRegion = (hub: Page) => hub.getByRole("region", { name: "Pool Funding", exact: true });
+
+test("ADM-154 A ready settlement keeps its funding state when the read is refreshed", async ({
+  qa,
+}) => {
+  test.setTimeout(180_000);
+  const hub = await openPool(qa);
+  const funding = fundingRegion(hub);
+  const ready = funding.getByText("Settlement ready", { exact: true });
+  const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+  await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
+  if (await unavailable.isVisible())
+    blocked(
+      "Needs a QA garden with funded Celo settlement, active matching routes and a current ledger on both chains."
+    );
+  await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
+  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
+  const stamp = funding.getByText(/^Read \d/);
+  const first = await stamp.innerText();
+  // The displayed read time has minute precision. Refresh in the next displayed minute.
+  const ms = 60_000 - (Date.now() % 60_000) + 1_000;
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
+  await expect(funding.getByText("Pool funding refreshed", { exact: true })).toBeAttached({
+    timeout: 45_000,
+  });
+  await expect(ready).toBeVisible();
+  await expect(stamp).not.toHaveText(first);
+  await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
+  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
+});
+
+test("ADM-161 The protocol pool carries an identity chip and garden pools do not", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  const chip = hub.locator(
+    '[data-component="GardenChip"]:is([data-slot="root"],[data-slot="trigger"]):visible'
+  );
+  const options = hub.locator('[data-component="GardenChip"][data-slot="option"]');
+  const protocol = "Green Goods Community Garden";
+  const opener = chip.filter({ hasText: /\S/ });
+  const protocolMark = () => statusCard(hub).getByText("Protocol pool", { exact: true });
+  await expect(opener).toBeVisible();
+  if (!(await opener.evaluate((node) => node.matches("button"))))
+    blocked(
+      "Needs steward access to both the Green Goods protocol garden and another garden with a pool."
+    );
+  if (!((await opener.innerText()).trim() === protocol)) {
+    await opener.click();
+    await expect(options.first()).toBeVisible();
+    const target = options.getByText(protocol, { exact: true }).first();
+    if (!(await target.isVisible()))
+      blocked("Needs a steward who manages the Green Goods protocol garden.");
+    await target.click();
+    await expect(opener).toHaveText(protocol);
+  }
+  await expect(protocolMark()).toBeVisible({ timeout: 30_000 });
+  await opener.click();
+  const second = options.filter({ hasNotText: protocol }).first();
+  await expect(second).toBeVisible();
+  const name = (await second.innerText()).trim();
+  await second.click();
+  await expect(opener).toHaveText(name);
+  const stage = statusCard(hub).getByText(stages);
+  const unregistered = hub.getByText("This garden has no commitment pool", { exact: true });
+  const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+  await expect(stage.or(unregistered).or(reader).first()).toBeVisible({ timeout: 30_000 });
+  if ((await unregistered.isVisible()) || (await reader.isVisible()))
+    blocked(
+      "Needs a second garden with a pool and Hub management access for the protocol steward."
+    );
+  await expect(protocolMark()).toHaveCount(0);
+});
