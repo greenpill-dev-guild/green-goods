@@ -28,6 +28,14 @@ function actionList(page: Page) {
   return { cards, empty };
 }
 
+function canFingerprintInputs(inputs: unknown[]): boolean {
+  return inputs.every((input) => {
+    if (input == null) return false;
+    const fields = (input as { repeaterFields?: unknown }).repeaterFields;
+    return fields == null || (Array.isArray(fields) && canFingerprintInputs(fields));
+  });
+}
+
 test("PUB-007 Actions shows public content and public detail links", async ({ qa }) => {
   const page = await qa.openSite("/actions");
   const { cards, empty } = actionList(page);
@@ -84,7 +92,13 @@ test("PUB-063 Action details show the record and close by Escape and scrim", asy
     for (const response of documents.get(ref) ?? []) {
       const body = await response.text();
       try {
-        JSON.parse(body);
+        const document = JSON.parse(body) as {
+          uiConfig?: { details?: { inputs?: unknown } };
+        } | null;
+        const inputs = document?.uiConfig?.details?.inputs;
+        // Missing definitions use the template. An array that the source
+        // fingerprint cannot traverse makes the loader suppress the source link.
+        if (Array.isArray(inputs) && !canFingerprintInputs(inputs)) continue;
         readable.add(ref);
         break;
       } catch (error) {
@@ -100,7 +114,9 @@ test("PUB-063 Action details show the record and close by Escape and scrim", asy
       published.every((ref) => documents.has(ref)),
       "the published instructions could all be read"
     ).toBe(true);
-    blocked("Needs a published action whose instructions parse as JSON.");
+    blocked(
+      "Needs a published action with readable JSON instructions and traversable work inputs."
+    );
   }
   const card = cards.nth(position);
   const title = await card.locator("h3").innerText();
