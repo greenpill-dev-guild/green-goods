@@ -861,7 +861,7 @@ describe("GardenDetail § 02 Commitments", () => {
     const finished = Array.from({ length: 14 }, (_, i) =>
       makeCycle({
         cycleId: BigInt(i + 1),
-        name: i === 2 ? "Summer Mutirão" : `Season ${i + 1}`,
+        name: i === 2 ? "Summer Mutirão" : i >= 12 ? "Harvest season" : `Season ${i + 1}`,
         cycleType: i === 2 ? "CAMPAIGN" : "SEASON",
         state: i % 2 === 0 ? "RECONCILED" : "COMPOSTED",
         commitmentsAccepted: 12n,
@@ -888,6 +888,11 @@ describe("GardenDetail § 02 Commitments", () => {
       within(history)
         .getAllByRole("listitem")
         .map((row) => row.querySelector("p")?.textContent);
+    const rowIds = () =>
+      within(history)
+        .getAllByRole("listitem")
+        .map((row) => row.dataset.cycleId);
+    expect(rowIds()).toEqual(finished.slice(0, 12).map((c) => String(c.cycleId)));
     expect(names()).toHaveLength(12);
     expect(names()[0]).toBe("Season 1");
     expect(names()[2]).toBe("Summer Mutirão");
@@ -904,6 +909,7 @@ describe("GardenDetail § 02 Commitments", () => {
       within(history).getByRole("button", { name: en["public.pool.garden.history.loadMore"] })
     );
     expect(names()).toHaveLength(14);
+    expect(rowIds()).toEqual(finished.map((c) => String(c.cycleId)));
     // Paging asked the data boundary for a wider window rather than slicing
     // a fully resolved history on the client.
     expect(mockUsePublicGardenPool).toHaveBeenLastCalledWith(

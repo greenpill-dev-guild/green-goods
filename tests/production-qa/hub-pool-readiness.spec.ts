@@ -1,0 +1,603 @@
+import type { Locator, Page, Response, Route } from "@playwright/test";
+import { toFunctionSelector } from "viem";
+import {
+  blocked,
+  expect,
+  profile,
+  type QaCase,
+  signInHub,
+  skipTermsWhenAsked,
+  test,
+} from "./qa-test";
+
+test.use({ identity: "steward" });
+const offlineNote = "Needs a connection. Pool changes are sent right away, not queued.";
+const statusCard = (hub: Page) => hub.locator('[data-component="PoolStatusCard"]');
+const stages =
+  /^(?:Not taking (?:promises|commitments) yet|Taking (?:promises|commitments)|Open, no season running|Set up, no season yet|Paused|Closed|Archived)$/;
+
+async function poolState(hub: Page) {
+  // Both release vocabularies describe the same recorded state.
+  return (await statusCard(hub).getByText(stages).innerText()).replace("commitments", "promises");
+}
+
+async function openPool(qa: QaCase, beforePool?: (hub: Page) => void | Promise<void>) {
+  const hub = await qa.openHub("/");
+  await skipTermsWhenAsked(hub);
+  await signInHub(hub);
+  const url = new URL("/garden/pool", hub.url());
+  if (!profile.gardenAddress) blocked("Needs a selected QA garden managed by the steward.");
+  url.searchParams.set("gardenId", profile.gardenAddress);
+  await beforePool?.(hub);
+  await hub.goto(url.href);
+  const stage = statusCard(hub).getByText(stages);
+  const unregistered = hub.getByText("This garden has no commitment pool", { exact: true });
+  const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+  await expect(stage.or(unregistered).or(reader).first()).toBeVisible({ timeout: 45_000 });
+  if (await reader.isVisible()) blocked("Needs management access to the selected QA garden.");
+  if (await unregistered.isVisible())
+    blocked("Needs an existing registered pool in the selected QA garden.");
+  return hub;
+}
+
+async function readyForSetup(qa: QaCase) {
+  const hub = await openPool(qa);
+  if ((await poolState(hub)) !== "Not taking promises yet")
+    blocked(
+      "Needs an existing registered pool in NotReady state in a garden this steward manages."
+    );
+  const card = hub.locator('[data-component="PoolNotReadyCard"]');
+  const setup = card.getByRole("button", { name: "Set Up Promises", exact: true });
+  await expect(setup).toBeEnabled();
+  return { hub, card, setup };
+}
+
+async function splitStep(hub: Page, setup: Locator) {
+  await setup.click();
+  const dialog = hub.getByRole("dialog", { name: "Set Up Promises", exact: true });
+  const next = dialog.getByRole("button", { name: "Next", exact: true });
+  await dialog
+    .getByLabel("What this pool is for", { exact: true })
+    .fill("A local review of the setup form");
+  await dialog
+    .getByLabel("How many promises one person can hold at once", { exact: true })
+    .fill("24");
+  await next.click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Local QA season");
+  await next.click();
+  await expect(dialog.getByLabel("Gardeners", { exact: true })).toBeVisible();
+  return dialog;
+}
+
+async function discard(hub: Page, dialog: Locator) {
+  await hub.keyboard.press("Escape");
+  await expect(hub.getByRole("heading", { name: "Discard Changes?", exact: true })).toBeVisible();
+  await hub.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("ADM-162 Pool setup explains why it waits while offline and recovers online", async ({
+  qa,
+}) => {
+  const { hub, card, setup } = await readyForSetup(qa);
+  const note = card.getByText(offlineNote, { exact: true });
+  await hub.context().setOffline(true);
+  try {
+    await expect(setup).toBeDisabled();
+    await expect(note).toBeVisible();
+  } finally {
+    await hub.context().setOffline(false);
+  }
+  await expect(note).toBeHidden();
+  await expect(setup).toBeEnabled();
+});
+
+test("ADM-163 Pool setup names the four steps and wallet prompts before sending", async ({
+  qa,
+}) => {
+  const { hub, setup } = await readyForSetup(qa);
+  await expect(statusCard(hub)).toContainText(
+    "in four short steps. Your wallet will ask up to six times, fewer when it can take several changes at once."
+  );
+  const dialog = await splitStep(hub, setup);
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    dialog.getByText(/Your wallet will ask you (?:once|twice|[3-6] times)/)
+  ).toBeVisible();
+  await discard(hub, dialog);
+});
+
+test("ADM-171 The split explains when the season's certificate shares become permanent", async ({
+  qa,
+}) => {
+  const { hub, setup } = await readyForSetup(qa);
+  const dialog = await splitStep(hub, setup);
+  await expect(
+    dialog.getByText(
+      "This split is fixed for good once the season opens, and it decides how the season's impact certificate is shared.",
+      { exact: true }
+    )
+  ).toBeVisible();
+  await discard(hub, dialog);
+});
+
+const shares = [
+  ["Gardeners", "60", "Shared among the gardeners whose promises were kept"],
+  ["Treasury", "15", "Held by the garden itself"],
+  ["Steward", "10", "For the garden's stewards"],
+  ["Evaluator", "5", "For those who assess the garden's impact"],
+  ["Community", "5", "For the wider community around the garden"],
+  ["Funder", "5", "For those who fund the garden"],
+] as const;
+
+test("ADM-172 The garden-led preset assigns the standard six role shares", async ({ qa }) => {
+  const { hub, setup } = await readyForSetup(qa);
+  const dialog = await splitStep(hub, setup);
+  await dialog.getByText("Garden-led (standard)", { exact: true }).click();
+  for (const [role, percent] of shares)
+    await expect(dialog.getByLabel(role, { exact: true })).toHaveValue(percent);
+  await discard(hub, dialog);
+});
+
+test("ADM-173 Each of the six shares explains what its role receives", async ({ qa }) => {
+  const { hub, setup } = await readyForSetup(qa);
+  const dialog = await splitStep(hub, setup);
+  for (const [role, , hint] of shares) {
+    const input = dialog.getByLabel(role, { exact: true });
+    await expect(input).toBeVisible();
+    await expect(input).toHaveAccessibleDescription(
+      new RegExp(hint.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    );
+    await expect(dialog.getByText(hint, { exact: true })).toBeVisible();
+  }
+  await discard(hub, dialog);
+});
+
+test("ADM-174 The setup review names Set Up and Open and can be discarded", async ({ qa }) => {
+  const { hub, setup } = await readyForSetup(qa);
+  const dialog = await splitStep(hub, setup);
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Set Up and Open", exact: true })).toBeVisible();
+  await discard(hub, dialog);
+  await expect(setup).toBeEnabled();
+});
+
+test("ADM-149 Pool Settings keeps a local edit until the steward discards it", async ({ qa }) => {
+  const hub = await openPool(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  const edit = statusCard(hub).getByRole("button", { name: "Edit Pool", exact: true });
+  const state = await poolState(hub);
+  if (state === "Closed" || state === "Archived" || state === "Not taking promises yet")
+    blocked("Needs a registered pool whose settings the QA steward can edit.");
+  await edit.click();
+  const dialog = hub.getByRole("dialog").filter({
+    has: hub.getByRole("heading", { name: "Pool Settings", exact: true }),
+  });
+  const purpose = dialog.getByRole("textbox", { name: "What this pool is for", exact: true });
+  await expect(purpose).toBeEditable();
+  const saved = await purpose.inputValue();
+  const draft = saved === "Local QA review" ? "Disposable QA review" : "Local QA review";
+  await purpose.fill(draft);
+  await hub.keyboard.press("Escape");
+  await expect(hub.getByRole("heading", { name: "Discard Changes?", exact: true })).toBeVisible();
+  await hub.getByRole("button", { name: "Keep Editing", exact: true }).click();
+  await expect(purpose).toHaveValue(draft);
+  await discard(hub, dialog);
+  await edit.click();
+  await expect(purpose).toHaveValue(saved);
+});
+
+type Season = {
+  garden: string;
+  cycleType: string;
+  state: string;
+  liveCommitmentCount: string;
+  endTime: string;
+};
+async function openSeason(qa: QaCase) {
+  let poolRead: Response | undefined;
+  const hub = await openPool(qa, (page) => {
+    page.on("response", (reply) => {
+      const request = reply.request();
+      if (
+        /\bquery\s+CommitmentPools\b/.test(request.postData() ?? "") &&
+        request.postDataJSON()?.variables?.garden?.toLowerCase() === profile.gardenAddress
+      ) {
+        poolRead = reply;
+      }
+    });
+  });
+  const state = await poolState(hub);
+  if (state !== "Taking promises" && state !== "Open, no season running")
+    blocked("Needs an open pool with a running season in the steward's QA garden.");
+  await expect
+    .poll(() => Boolean(poolRead), {
+      message: "the selected garden's pool was read from the indexer",
+    })
+    .toBe(true);
+  expect(poolRead!.ok()).toBe(true);
+  const poolData = await poolRead!.json();
+  const poolId = poolData.data?.CommitmentPool?.[0]?.poolId;
+  expect(poolId).toBeDefined();
+  const cycles = await hub.evaluate(
+    async ({ endpoint, chain, pool }) => {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: `query QaOpenSeasons($chain: Int!, $pool: numeric!) {
+          CommitmentCycle(where: {chainId: {_eq: $chain}, poolId: {_eq: $pool}, seedSeen: {_eq: true}}) {
+            garden cycleType state liveCommitmentCount endTime
+          }
+        }`,
+          variables: { chain, pool },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.errors?.length)
+        throw new Error("The garden's cycles could not be read.");
+      return result.data.CommitmentCycle as Season[];
+    },
+    { endpoint: poolRead!.url(), chain: profile.chainId, pool: String(poolId) }
+  );
+  if (cycles.length)
+    expect(cycles.every((row) => row.garden?.toLowerCase() === profile.gardenAddress)).toBe(true);
+  const active = cycles.filter((row) => row.cycleType === "SEASON" && row.state === "OPEN");
+  if (!active.length) blocked("Needs an open season in the steward's QA garden.");
+  expect(active).toHaveLength(1);
+  const cyclesCard = hub.locator('[data-component="PoolCyclesCard"]');
+  const season = cyclesCard.locator(":scope > div").filter({
+    has: hub.getByText("Season", { exact: true }),
+  });
+  await expect(season).toBeVisible({ timeout: 30_000 });
+  return { hub, season, record: active[0] };
+}
+
+test("ADM-152 A season with live promises explains the count and withholds End Season", async ({
+  qa,
+}) => {
+  const { season, record } = await openSeason(qa);
+  const live = BigInt(record.liveCommitmentCount);
+  if (live === 0n) blocked("Needs an open season with at least one live promise.");
+  const subject = live === 1n ? "(?:promise|commitment) is" : "(?:promises|commitments) are";
+  await expect(season).toContainText(
+    new RegExp(
+      live + " " + subject + " still live\\. It can end once each is kept, cancell?ed or expired\\."
+    )
+  );
+  await expect(season.getByRole("button", { name: /^End Season/i })).toHaveCount(0);
+});
+
+test("ADM-176 A named running season offers a campaign alongside it", async ({ qa }) => {
+  const { hub, season, record } = await openSeason(qa);
+  if (Number(record.endTime) * 1000 <= Date.now())
+    blocked("Needs an open season whose end date is still ahead.");
+  await expect(season.getByText("Open", { exact: true })).toBeVisible();
+  const title = season.locator("[title]").first();
+  await expect(title).toHaveText(/\S/);
+  if (/^Season \d+$/.test(await title.innerText()))
+    blocked("Needs a running season with a recorded name.");
+  const cycles = hub.locator('[data-component="PoolCyclesCard"]');
+  await expect(
+    cycles
+      .getByRole("button", { name: "Start Season", exact: true })
+      .filter({ visible: true })
+      .and(hub.locator(":enabled"))
+  ).toHaveCount(0);
+  await expect(cycles.getByRole("button", { name: "Start Campaign", exact: true })).toBeEnabled();
+});
+
+const fundingRegion = (hub: Page) => hub.getByRole("region", { name: "Pool Funding", exact: true });
+
+test("ADM-124 Read Again restores the payout plan after an interrupted settlement read", async ({
+  qa,
+}) => {
+  test.setTimeout(180_000);
+  const hub = await openPool(qa);
+  const poolUrl = hub.url();
+  const list = hub.getByTestId("pool-commitments");
+  const inspector = hub.locator('[data-component="CommitmentDialogPanel"][data-state="fulfilled"]');
+  const settlement = inspector.locator('[data-component="CommitmentSettlement"]');
+  const plan = settlement.locator('[data-fact="plan"]');
+  const rows = settlement.locator("[data-disbursement]");
+  const failing = settlement.getByText("Couldn't read the settlement module", { exact: true });
+  const retry = settlement.getByRole("button", { name: "Read Again", exact: true });
+  const confirmed = list.getByRole("button", { name: "Confirmed", exact: true });
+  await expect(confirmed).toBeVisible();
+  await confirmed.click();
+
+  const candidates = await list
+    .locator('li[data-testid^="pool-commitment-"]')
+    .filter({ has: hub.getByText("Kept", { exact: true }) })
+    .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!));
+  let fixture: string | undefined;
+  const payoutPlanOfCommitment = toFunctionSelector("payoutPlanOfCommitment(uint256)").slice(2);
+  const callFor = (id: string) =>
+    payoutPlanOfCommitment +
+    BigInt(id.replace("pool-commitment-", "")).toString(16).padStart(64, "0");
+  const isPlanRead = (body: string | null, id: string) =>
+    /"method"\s*:\s*"eth_call"/.test(body ?? "") &&
+    (body ?? "").toLowerCase().includes(callFor(id));
+  const open = (id: string) => list.getByTestId(id).getByRole("button").first().click();
+  for (const id of candidates) {
+    await open(id);
+    await expect(inspector).toBeVisible();
+    if (await plan.isVisible()) {
+      await expect(plan).toContainText(/Plan #\d+|Not created yet/);
+      // The chain query fills in the plan and disbursements together.
+      const ready = await expect
+        .poll(async () => (await failing.isVisible()) || (await rows.count()) > 0, {
+          timeout: 5_000,
+        })
+        .toBe(true)
+        .then(
+          () => true,
+          () => false
+        );
+      if (await failing.isVisible())
+        blocked("Needs a working settlement RPC for the existing fulfilled promise.");
+      if (ready && (await rows.count()) > 0) {
+        fixture = id;
+        break;
+      }
+    }
+    await hub.keyboard.press("Escape");
+    await expect(inspector).toBeHidden();
+  }
+  if (!fixture)
+    blocked(
+      "Needs a fulfilled G$ promise on the first Confirmed page with a visible settlement plan and disbursements."
+    );
+  const expectedPlan = await plan.innerText();
+  expect(expectedPlan).toMatch(/Plan #\d+.*\S/);
+  const displays = () =>
+    rows.evaluateAll((items) =>
+      items.map((item) => [
+        item.getAttribute("data-disbursement"),
+        item.getAttribute("data-display"),
+      ])
+    );
+  const expectedRows = await displays();
+  expect(expectedRows.every(([id, state]) => Boolean(id && state))).toBe(true);
+
+  const selected = fixture;
+  let interrupted = 0;
+  const failRead = async (route: Route) => {
+    if (!isPlanRead(route.request().postData(), selected)) return route.fallback();
+    interrupted++;
+    await route.abort("internetdisconnected");
+  };
+  await hub.route("**/*", failRead);
+  try {
+    // A fresh document clears the cached success before we interrupt the read.
+    await hub.goto(poolUrl);
+    await confirmed.click();
+    await open(selected);
+    await expect(failing).toBeVisible({ timeout: 45_000 });
+    expect(interrupted).toBeGreaterThan(0);
+    await expect(retry).toBeEnabled();
+  } finally {
+    await hub.unroute("**/*", failRead);
+  }
+  const before = await hub.evaluate(() => performance.timeOrigin);
+  const restored = hub.waitForResponse(
+    (response) => response.ok() && isPlanRead(response.request().postData(), selected)
+  );
+  await Promise.all([restored, retry.click()]);
+  await expect(failing).toBeHidden();
+  await expect(plan).toHaveText(expectedPlan);
+  await expect.poll(displays).toEqual(expectedRows);
+  expect(await hub.evaluate(() => performance.timeOrigin)).toBe(before);
+});
+
+test("ADM-154 A ready settlement keeps its funding state when the read is refreshed", async ({
+  qa,
+}) => {
+  test.setTimeout(180_000);
+  const hub = await openPool(qa);
+  const funding = fundingRegion(hub);
+  const ready = funding.getByText("Settlement ready", { exact: true });
+  const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+  await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
+  if (await unavailable.isVisible())
+    blocked(
+      "Needs a QA garden with funded Celo settlement, active matching routes and a current ledger on both chains."
+    );
+  await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
+  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
+  const stamp = funding.getByText(/^Read \d/);
+  const first = await stamp.innerText();
+  // The displayed read time has minute precision. Refresh in the next displayed minute.
+  const ms = 60_000 - (Date.now() % 60_000) + 1_000;
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
+  await expect(funding.getByText("Pool funding refreshed", { exact: true })).toBeAttached({
+    timeout: 45_000,
+  });
+  await expect(ready).toBeVisible();
+  await expect(stamp).not.toHaveText(first);
+  await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
+  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
+});
+
+test("ADM-161 The protocol pool carries an identity chip and garden pools do not", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  const chip = hub.locator(
+    '[data-component="GardenChip"]:is([data-slot="root"],[data-slot="trigger"]):visible'
+  );
+  const options = hub.locator('[data-component="GardenChip"][data-slot="option"]');
+  const protocol = "Green Goods Community Garden";
+  const opener = chip.filter({ hasText: /\S/ });
+  const protocolMark = () => statusCard(hub).getByText("Protocol pool", { exact: true });
+  await expect(opener).toBeVisible();
+  if (!(await opener.evaluate((node) => node.matches("button"))))
+    blocked(
+      "Needs steward access to both the Green Goods protocol garden and another garden with a pool."
+    );
+  if (!((await opener.innerText()).trim() === protocol)) {
+    await opener.click();
+    await expect(options.first()).toBeVisible();
+    const target = options.getByText(protocol, { exact: true }).first();
+    if (!(await target.isVisible()))
+      blocked("Needs a steward who manages the Green Goods protocol garden.");
+    await target.click();
+    await expect(opener).toHaveText(protocol);
+  }
+  await expect(protocolMark()).toBeVisible({ timeout: 30_000 });
+  await opener.click();
+  const second = options.filter({ hasNotText: protocol }).first();
+  await expect(second).toBeVisible();
+  const name = (await second.innerText()).trim();
+  await second.click();
+  await expect(opener).toHaveText(name);
+  const stage = statusCard(hub).getByText(stages);
+  const unregistered = hub.getByText("This garden has no commitment pool", { exact: true });
+  const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+  await expect(stage.or(unregistered).or(reader).first()).toBeVisible({ timeout: 30_000 });
+  if ((await unregistered.isVisible()) || (await reader.isVisible()))
+    blocked(
+      "Needs a second garden with a pool and Hub management access for the protocol steward."
+    );
+  await expect(protocolMark()).toHaveCount(0);
+});
+
+test("ADM-170 The promise form counts and limits field length and translates the title error", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  if ((await poolState(hub)) !== "Taking promises")
+    blocked("Needs an open garden pool that offers Seed Promises to the QA steward.");
+  const poolUrl = new URL(hub.url());
+  const open = hub
+    .getByTestId("pool-commitments")
+    .getByRole("button", { name: "Seed Promises", exact: true });
+  await open.click();
+  const dialog = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
+  const next = dialog.getByRole("button", { name: "Next", exact: true });
+  await expect(dialog.getByRole("textbox", { name: /^Title\b/ })).toBeVisible();
+  await next.click();
+  await expect(dialog.getByText("Give it a name.", { exact: true })).toBeVisible();
+  const paste = "x".repeat(300);
+  await hub
+    .context()
+    .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
+  await hub.evaluate((value) => navigator.clipboard.writeText(value), paste);
+  const readLimit = async (label: string, limit: number) => {
+    const field = dialog.getByRole("textbox", { name: new RegExp("^" + label + "\\b") });
+    await field.focus();
+    await hub.keyboard.press("ControlOrMeta+A");
+    await hub.keyboard.press("ControlOrMeta+V");
+    await expect(field).toHaveValue(paste.slice(0, limit));
+    const descriptions = ((await field.getAttribute("aria-describedby")) ?? "").split(/\s+/);
+    const id = descriptions.find((value) => value.endsWith("-count"));
+    expect(id, "the field references its character count").toBeDefined();
+    const counter = dialog
+      .locator('[data-component="CharacterCounter"]')
+      .filter({ has: hub.locator('[id="' + id + '"]') })
+      .locator('[aria-hidden="true"]');
+    await expect(counter).toBeVisible();
+    await expect(counter).toHaveText(limit + " / " + limit);
+  };
+  await readLimit("Title", 60);
+  await readLimit("Note", 280);
+  await next.click();
+  await readLimit("Unit", 24);
+  await discard(hub, dialog);
+
+  await hub.setViewportSize({ width: 375, height: 800 });
+  await hub.goto(new URL("/profile?tab=settings", hub.url()).href);
+  const language = hub.getByRole("radio", { name: "Español", exact: true });
+  await language.click();
+  await expect(language).toHaveAttribute("aria-checked", "true");
+  await hub.setViewportSize({ width: 1280, height: 900 });
+  await hub.goto(poolUrl.href);
+  await hub
+    .getByTestId("pool-commitments")
+    .getByRole("button", { name: "Sembrar promesas", exact: true })
+    .click();
+  const translated = hub.getByRole("dialog", { name: "Sembrar promesas", exact: true });
+  await translated.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(translated.getByText("Ponle un nombre.", { exact: true })).toBeVisible();
+  await expect(translated.getByText("Give it a name.", { exact: true })).toHaveCount(0);
+});
+
+test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail and details", async ({
+  qa,
+}) => {
+  let safe: Promise<string | undefined> | undefined;
+  let token: Promise<string | undefined> | undefined;
+  let interrupted = 0;
+  const observeFundingConfiguration = (response: Response) => {
+    if (!response.ok()) return;
+    const request = response.request();
+    const query = request.postData() ?? "";
+    if (
+      /\bquery\s+PoolFundingHeader\b/.test(query) &&
+      request.postDataJSON()?.variables?.garden?.toLowerCase() === profile.gardenAddress
+    ) {
+      safe = response
+        .json()
+        .then((body) => body.data?.SettlementGardenRoute?.[0]?.safe?.toLowerCase());
+    }
+    if (/\bquery\s+PoolFundingExecutorConfiguration\b/.test(query)) {
+      token = response
+        .json()
+        .then((body) => body.data?.SettlementConfiguration?.[0]?.gDollarToken?.toLowerCase());
+    }
+  };
+  const failBalance = async (route: Route) => {
+    const selector = "0x70a08231";
+    if (!route.request().postData()?.includes(selector)) return route.fallback();
+    const message = route.request().postDataJSON();
+    const call = message?.params?.[0];
+    const [account, rewardToken] = await Promise.all([safe, token]);
+    if (
+      !account ||
+      !rewardToken ||
+      message?.method !== "eth_call" ||
+      call?.to?.toLowerCase() !== rewardToken ||
+      typeof call?.data !== "string" ||
+      call.data.toLowerCase() !== selector + account.slice(2).padStart(64, "0")
+    )
+      return route.fallback();
+    interrupted++;
+    await route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: message.id,
+        error: { code: -32000, message: "QA balance read unavailable" },
+      },
+    });
+  };
+  // Read the public funding configuration before the first balance can succeed.
+  const hub = await openPool(qa, async (page) => {
+    page.on("response", observeFundingConfiguration);
+    await page.route("**/*", failBalance);
+  });
+  try {
+    await hub.setViewportSize({ width: 1280, height: 900 });
+    const funding = fundingRegion(hub);
+    const ready = funding.getByText("Settlement ready", { exact: true });
+    const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+    await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
+    if (!(await safe) || !(await token))
+      blocked("Needs a configured Celo settlement Safe and executor reward token.");
+    await expect.poll(() => interrupted, { timeout: 45_000 }).toBeGreaterThan(0);
+    const reason = "The current G$ balance could not be read.";
+    await expect(unavailable).toBeVisible();
+    await expect.soft(funding.getByText(reason, { exact: true })).toBeVisible();
+    await expect(ready).toHaveCount(0);
+    await funding.getByRole("button", { name: "View Details", exact: true }).click();
+    const popup = hub.getByRole("dialog").filter({
+      has: hub.getByRole("heading", { name: "Pool Funding Details", exact: true }),
+    });
+    await expect(popup.getByText(reason, { exact: true })).toBeVisible();
+    await expect(popup.getByText("Settlement ready", { exact: true })).toHaveCount(0);
+  } finally {
+    hub.off("response", observeFundingConfiguration);
+    await hub.unroute("**/*", failBalance);
+  }
+});

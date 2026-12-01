@@ -33,6 +33,7 @@ export function PublicGardenCard({
   return (
     <Link
       to={`/gardens/${garden.slug}`}
+      data-garden-id={garden.id}
       viewTransition
       className={cn(
         "group flex h-full flex-col gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2",
