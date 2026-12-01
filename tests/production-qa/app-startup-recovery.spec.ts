@@ -60,8 +60,16 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     app.evaluate(() => Number(sessionStorage.getItem("qa-startup-navigations") ?? 0));
   const reset = () => app.evaluate(() => sessionStorage.removeItem("gg-chunk-reload"));
   const cdp = await app.context().newCDPSession(app);
+  await cdp.send("Network.enable");
   await cdp.send("Network.setBypassServiceWorker", { bypass: true });
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+  const shell = new URL(module);
+  const shellRequest = (url: URL) => url.origin === shell.origin && url.pathname === shell.pathname;
+  const reload = async () => {
+    const loaded = app.waitForEvent("domcontentloaded");
+    await cdp.send("Page.reload", { ignoreCache: true });
+    await loaded;
+  };
   let mode: "offline" | "keep-broken" | "stale" = "offline";
   let requests = 0;
   const replace = async (route: Route) => {
@@ -85,15 +93,17 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await expect(nav).toBeVisible({ timeout: 45_000 });
     await expect(app.locator("html")).toHaveAttribute("data-theme", "dark");
   };
-  await app.route(module, replace);
+  await app.route(shellRequest, replace);
   try {
     // First, lose the network only at the AppShell request and let it recover by itself.
     await reset();
     const first = await count();
-    await app.reload({ waitUntil: "domcontentloaded" });
+    await reload();
+    await expect
+      .poll(() => requests, { message: "the AppShell import reached the browser route" })
+      .toBeGreaterThan(0);
     await expect(offline).toBeVisible({ timeout: 45_000 });
     await expect(update).toBeHidden();
-    expect(requests).toBeGreaterThan(0);
     mode = "stale";
     requests = 1; // The recovery reload may fetch the original module.
     await app.context().setOffline(false);
@@ -104,7 +114,7 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await reset();
     const second = await count();
     mode = "offline";
-    await app.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await expect(offline).toBeVisible({ timeout: 45_000 });
     mode = "keep-broken";
     await app.context().setOffline(false);
@@ -124,14 +134,14 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await reset();
     const third = await count();
     requests = 0;
-    await app.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await recovered();
     expect(requests).toBeGreaterThanOrEqual(2);
     expect(await count()).toBe(third + 2);
     await expect(offline).toBeHidden();
   } finally {
     await app.context().setOffline(false);
-    await app.unroute(module, replace);
+    await app.unroute(shellRequest, replace);
     await cdp.detach();
   }
 });
