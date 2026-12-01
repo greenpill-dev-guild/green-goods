@@ -178,12 +178,24 @@ test("ADM-045 Reconcile a queued top-up with the garden Safe's received tokens",
   );
 });
 
-test("ADM-206 Reconcile the issuer reserve before the supervised listing walk", async () => {
+const voucherReadAbi = parseAbi([
+  "function tokenRegistry() view returns (address)",
+  "function tokenLimiter() view returns (address)",
+  "function owner() view returns (address)",
+  "function have(address) view returns (bool)",
+  "function limitOf(address,address) view returns (uint256)",
+  "function getOwners() view returns (address[])",
+  "function getThreshold() view returns (uint256)",
+  "function isOwner(address) view returns (bool)",
+]);
+
+test("ADM-206 Verify Gnosis voucher listings, reserve limits and Safe roles", async () => {
   const file = process.env.GREEN_GOODS_QA_POOL_MANIFEST;
-  const hash = process.env.GREEN_GOODS_QA_RESERVE_TX;
-  if (!file || !hash || !profile.gardenAddress)
-    blocked("Supply the test garden pool manifest and its previous reserve-funding receipt");
-  if (!isHash(hash)) throw new Error("Invalid reserve receipt hash");
+  const steward = identityAddress("steward");
+  if (!file || !profile.gardenAddress || !steward)
+    blocked(
+      "Supply the Gnosis test pool manifest and the garden and QA steward in the private profile"
+    );
   const pin = JSON.parse(readFileSync(file, "utf8")) as {
     chainId: number;
     testOnly: boolean;
@@ -194,9 +206,126 @@ test("ADM-206 Reconcile the issuer reserve before the supervised listing walk", 
   expect(pin.chainId).toBe(gnosis.id);
   expect(pin.testOnly).toBe(true);
   expect(getAddress(pin.garden)).toBe(getAddress(profile.gardenAddress));
-  const asset = pin.contracts.find((c) => c.component === "fixture:garden");
+  const vouchers = pin.contracts.filter((c) => c.component.startsWith("fixture:"));
+  const asset = vouchers.find((c) => c.component === "fixture:garden");
   const pool = pin.contracts.find((c) => c.component === "pool");
-  if (!asset || !pool) blocked("The manifest names no garden voucher or pool");
+  const index = pin.contracts.find((c) => c.component === "index");
+  const limiter = pin.contracts.find((c) => c.component === "limiter");
+  if (!asset || !pool || !index || !limiter)
+    blocked(
+      "The manifest must name the garden voucher, pool, listing registry and reserve limiter"
+    );
+
+  await test.step("Read the current listings, reserve and Safe roles at one Gnosis block", async () => {
+    const client = createPublicClient({
+      chain: gnosis,
+      transport: http("https://gnosis-rpc.publicnode.com", {
+        methods: { include: ["eth_chainId", "eth_blockNumber", "eth_call"] },
+      }),
+    });
+    const chainId = await client.getChainId();
+    expect(chainId).toBe(gnosis.id);
+    const blockNumber = await client.getBlockNumber();
+    const at = { abi: voucherReadAbi, blockNumber } as const;
+    const [registry, tokenLimiter] = await Promise.all([
+      client.readContract({ ...at, address: pool.address, functionName: "tokenRegistry" }),
+      client.readContract({ ...at, address: pool.address, functionName: "tokenLimiter" }),
+    ]);
+    expect(getAddress(registry), "pool listing registry").toBe(getAddress(index.address));
+    expect(getAddress(tokenLimiter), "pool reserve limiter").toBe(getAddress(limiter.address));
+
+    const safe = getAddress(pin.safe);
+    const [indexOwner, limiterOwner, voucherOwner, owners, threshold, stewardIsSafeOwner] =
+      await Promise.all([
+        client.readContract({ ...at, address: registry, functionName: "owner" }),
+        client.readContract({ ...at, address: tokenLimiter, functionName: "owner" }),
+        client.readContract({ ...at, address: asset.address, functionName: "owner" }),
+        client.readContract({ ...at, address: safe, functionName: "getOwners" }),
+        client.readContract({ ...at, address: safe, functionName: "getThreshold" }),
+        client.readContract({
+          ...at,
+          address: safe,
+          functionName: "isOwner",
+          args: [getAddress(steward)],
+        }),
+      ]);
+    const safeControlsListing = getAddress(indexOwner) === safe;
+    const safeControlsReserveCap = getAddress(limiterOwner) === safe;
+    const safeOwnsVoucher = getAddress(voucherOwner) === safe;
+    const reportedOwners = await Promise.all(
+      owners.map((owner) =>
+        client.readContract({ ...at, address: safe, functionName: "isOwner", args: [owner] })
+      )
+    );
+    const listings = await Promise.all(
+      vouchers.map(async ({ address, component }) => ({
+        component,
+        listed: await client.readContract({
+          ...at,
+          address: registry,
+          functionName: "have",
+          args: [address],
+        }),
+      }))
+    );
+    const voucher = { address: asset.address, abi: erc20Abi, blockNumber } as const;
+    const [safeReserve, poolStock, holdingCap, poolAllowance, decimals, symbol] = await Promise.all(
+      [
+        client.readContract({ ...voucher, functionName: "balanceOf", args: [safe] }),
+        client.readContract({ ...voucher, functionName: "balanceOf", args: [pool.address] }),
+        client.readContract({
+          ...at,
+          address: tokenLimiter,
+          functionName: "limitOf",
+          args: [asset.address, pool.address],
+        }),
+        client.readContract({ ...voucher, functionName: "allowance", args: [safe, pool.address] }),
+        client.readContract({ ...voucher, functionName: "decimals" }),
+        client.readContract({ ...voucher, functionName: "symbol" }),
+      ]
+    );
+    const safeOwnersVerified = reportedOwners.length > 0 && reportedOwners.every(Boolean);
+    await test.info().attach("Current Gnosis listing, reserve and Safe roles", {
+      contentType: "application/json",
+      body: Buffer.from(
+        JSON.stringify({
+          chainId,
+          blockNumber: blockNumber.toString(),
+          listings,
+          safeControlsListing,
+          safeControlsReserveCap,
+          safeOwnsVoucher,
+          safeOwnerCount: owners.length,
+          safeThreshold: threshold.toString(),
+          safeOwnersVerified,
+          stewardIsSafeOwner,
+          symbol,
+          decimals,
+          safeReserve: safeReserve.toString(),
+          poolStock: poolStock.toString(),
+          poolHoldingCap: holdingCap.toString(),
+          safeToPoolAllowance: poolAllowance.toString(),
+        })
+      ),
+    });
+    expect(safeControlsListing, "the fixture Safe owns the listing registry").toBe(true);
+    expect(safeControlsReserveCap, "the fixture Safe owns the reserve limiter").toBe(true);
+    expect(safeOwnsVoucher, "the fixture Safe owns the garden voucher").toBe(true);
+    expect(safeOwnersVerified, "each reported signer is an owner of the Safe").toBe(true);
+    expect(threshold).toBeGreaterThan(0n);
+    expect(threshold).toBeLessThanOrEqual(BigInt(owners.length));
+    for (const { component, listed } of listings)
+      expect(listed, `the registry admits ${component}`).toBe(true);
+    expect(holdingCap, "the garden voucher has a configured holding cap").toBeGreaterThan(0n);
+    expect(poolStock, "current inventory fits the holding cap").toBeLessThanOrEqual(holdingCap);
+    if (stewardIsSafeOwner)
+      blocked("The named QA steward is a Safe owner. Use a separate non-owner");
+  });
+
+  const hash = process.env.GREEN_GOODS_QA_RESERVE_TX;
+  if (!hash)
+    blocked("Current Gnosis checks completed. Supply the previous reserve-funding receipt");
+  if (!isHash(hash)) throw new Error("Invalid reserve receipt hash");
   await test.step("Verify one positive reserve transfer from the garden Safe to its Gnosis pool", async () => {
     const receipt = await canonicalReceipt(gnosis, hash);
     const value = transfer(receipt, asset.address, pin.safe, pool.address);
@@ -209,7 +338,7 @@ test("ADM-206 Reconcile the issuer reserve before the supervised listing walk", 
     });
   });
   blocked(
-    "Historical reserve funding reconciled. The catalog also needs a disposable issuer, a Safe proposer and executor, and an independently authorized listing change"
+    "Gnosis contract reads and historical funding verified. The Hub role comparison, controlled refusal, Safe listing change and delisting still need proof"
   );
 });
 
