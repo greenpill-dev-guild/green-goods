@@ -489,7 +489,10 @@ test("ADM-170 The promise form counts and limits field length and translates the
     const descriptions = ((await field.getAttribute("aria-describedby")) ?? "").split(/\s+/);
     const id = descriptions.find((value) => value.endsWith("-count"));
     expect(id, "the field references its character count").toBeDefined();
-    const counter = dialog.locator('[id="' + id + '"]');
+    const counter = dialog
+      .locator('[data-component="CharacterCounter"]')
+      .filter({ has: hub.locator('[id="' + id + '"]') })
+      .locator('[aria-hidden="true"]');
     await expect(counter).toBeVisible();
     await expect(counter).toHaveText(limit + " / " + limit);
   };

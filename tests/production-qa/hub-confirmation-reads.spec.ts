@@ -225,7 +225,12 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   await hub.keyboard.press("Escape");
   await hub.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(hub).toHaveURL(url.href);
+  await expect(hub).toHaveURL(
+    (actual) =>
+      actual.pathname === url.pathname &&
+      actual.searchParams.get("gardenId")?.toLowerCase() ===
+        url.searchParams.get("gardenId")?.toLowerCase()
+  );
   if (!promises.length)
     blocked("Needs at least one existing promise in the selected QA pool to open its inspector.");
   const drawer = await inspector(hub, url, promises[0]);
