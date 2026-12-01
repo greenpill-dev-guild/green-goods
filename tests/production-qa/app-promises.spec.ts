@@ -627,3 +627,176 @@ for (const identity of ["gardener", "steward"] as const) {
     });
   });
 }
+
+interface EarlierPromise
+  extends Pick<PromiseRecord, "commitmentId" | "state" | "direction" | "metadataCID"> {
+  claimMode: string;
+  contributorPolicy: string;
+  commitmentType: string;
+  targetUnits: string;
+  unitLabel: string;
+}
+interface EarlierWords {
+  title: string;
+  note?: string;
+  links?: { url: string }[];
+}
+async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
+  const cid = raw.replace(/^ipfs:\/\//, "");
+  if (!/^[A-Za-z0-9]+$/.test(cid))
+    throw new Error("The source promise needs a valid metadata CID.");
+  for (const base of ["https://gateway.pinata.cloud", "https://ipfs.io"]) {
+    const response = await app.request
+      .get(base + "/ipfs/" + cid, { timeout: 15000 })
+      .catch(() => undefined);
+    if (!response?.ok()) continue;
+    const metadata = await response.json();
+    if (typeof metadata.title !== "string" || !metadata.title.trim())
+      throw new Error("The source has no recorded title.");
+    return metadata;
+  }
+  throw new Error("Neither public gateway returned the recorded promise metadata.");
+}
+
+async function openHistory(app: Page, garden: Pool) {
+  await app.goto(new URL("/home", profile.appOrigin).href);
+  const chip = app.locator('[data-component="GardenChip"]:visible');
+  const chooser = app
+    .getByRole("region", { name: "Your Gardens" })
+    .getByRole("button")
+    .filter({ hasText: profile.gardenName });
+  await expect(chip.or(chooser).first()).toBeVisible({ timeout: 30000 });
+  if (await chooser.isVisible()) await chooser.click();
+  else if (!(await chip.innerText()).includes(profile.gardenName!)) {
+    await chip.click();
+    await app
+      .getByRole("dialog")
+      .getByRole("button")
+      .filter({ hasText: profile.gardenName })
+      .click();
+  }
+  expect(garden.garden.toLowerCase()).toBe(profile.gardenAddress);
+  await expect(chip).toContainText(profile.gardenName!);
+  await app.getByTestId("commitments-sheet-button").click();
+  const sheet = app.getByRole("dialog");
+  await sheet.getByTestId("tab-over-time").click();
+  return sheet;
+}
+
+for (const scenario of [
+  { id: "PWA-115", direction: "OFFER", act: "Offer It Again" },
+  { id: "PWA-116", direction: "REQUEST", act: "Request It Again" },
+] as const) {
+  test(`${scenario.id} ${scenario.act} restores the ended promise into a fresh composer`, async ({
+    qa,
+  }) => {
+    test.setTimeout(150000);
+    const { app, pool, endpoint } = await poolVisit(qa);
+    const viewer = identityAddress("gardener");
+    if (!viewer) throw new Error("The gardener must be configured.");
+    const { Commitment: items } = await poolRecords(app, endpoint, pool);
+    const sourceRecord = items
+      .filter(
+        (item) =>
+          item.creator.toLowerCase() === viewer &&
+          item.direction === scenario.direction &&
+          finalStates.has(item.state)
+      )
+      .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)))[0];
+    if (!sourceRecord)
+      blocked(
+        "Needs an ended " +
+          scenario.direction.toLowerCase() +
+          " made by the QA gardener in the member pool."
+      );
+    const data = await records<{
+      Commitment: EarlierPromise[];
+      CommitmentRequirement: { commitmentId: string; actionUID: string; requiredCount: number }[];
+    }>(
+      app,
+      endpoint,
+      `query QaRepeat($chain:Int!,$id:numeric!){
+      Commitment(where:{chainId:{_eq:$chain},commitmentId:{_eq:$id},creationSeen:{_eq:true}}){
+        commitmentId state direction commitmentType metadataCID unitLabel targetUnits contributorPolicy claimMode requirementCount
+      }
+      CommitmentRequirement(where:{chainId:{_eq:$chain},commitmentId:{_eq:$id},creationSeen:{_eq:true}},order_by:{requirementIndex:asc}){commitmentId actionUID requiredCount}
+    }`,
+      { chain: profile.chainId, id: sourceRecord.commitmentId }
+    );
+    const previous = data.Commitment[0];
+    expect(previous, "the ended promise still exists").toBeDefined();
+    if (!previous.metadataCID)
+      blocked(
+        "Needs an ended " +
+          scenario.direction.toLowerCase() +
+          " with the creator's saved composer answers."
+      );
+    const words = await earlierWords(app, previous.metadataCID);
+    const sheet = await openHistory(app, pool);
+    const source = sheet
+      .getByRole("button")
+      .filter({ has: app.getByText(words.title, { exact: true }) });
+    await expect(source.first()).toBeVisible({ timeout: 30000 });
+    const path = "/home/" + pool.garden + "/commitments/" + previous.commitmentId;
+    let found = false;
+    for (let i = 0; i < (await source.count()); i++) {
+      await source.nth(i).click();
+      await expect(app).toHaveURL(/\/commitments\/\d+$/);
+      if (new URL(app.url()).pathname.toLowerCase() === path.toLowerCase()) {
+        found = true;
+        break;
+      }
+      await app.getByRole("button", { name: "Go back" }).click();
+      await expect(sheet).toBeVisible();
+    }
+    expect(found, "History opens this ended promise").toBe(true);
+    await expect(app.locator('[data-component="CommitmentStatusBand"]')).toContainText(
+      finalStates.get(previous.state)!
+    );
+    await app.getByRole("button", { name: scenario.act, exact: true }).click();
+    await expect(app).toHaveURL(
+      (url) =>
+        url.pathname.toLowerCase() === "/home/" + pool.garden.toLowerCase() + "/commitments/new" &&
+        url.searchParams.get("from") === String(previous.commitmentId) &&
+        url.searchParams.get("direction") === scenario.direction.toLowerCase()
+    );
+    await expect(app.locator("#compose-title")).toHaveValue(words.title);
+    const outside = app.getByRole("button", { name: "On its own, outside any season or campaign" });
+    if (await outside.isVisible()) await expect(outside).toHaveAttribute("aria-pressed", "true");
+    const next = app.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+    await expect(app.locator("#compose-units")).toHaveValue(String(previous.targetUnits));
+    if (previous.commitmentType !== "DOMAIN_IMPACT")
+      await expect(app.locator("#compose-label")).toHaveValue(previous.unitLabel);
+    else {
+      const rows = data.CommitmentRequirement.filter(
+        (r) => r.commitmentId === previous.commitmentId
+      );
+      await expect(app.locator('[id^="compose-row-"]')).toHaveCount(rows.length);
+      for (const row of rows)
+        await expect(app.locator("#compose-row-" + row.actionUID)).toHaveValue(
+          String(row.requiredCount)
+        );
+    }
+    await expect(app.getByRole("button", { name: "14 days", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    if (scenario.direction === "REQUEST")
+      await expect(app.locator("#compose-claim-" + previous.claimMode)).toBeChecked();
+    await next.click();
+    await expect(app.locator("#compose-note")).toHaveValue(words.note ?? "");
+    await expect(app.locator("#compose-open-team")).toBeChecked({
+      checked: previous.contributorPolicy !== "LEAD_MANAGED",
+    });
+    const links = app.getByRole("list", { name: "Links" }).getByRole("listitem");
+    await expect(links).toHaveCount(words.links?.length ?? 0);
+    for (const [i, link] of (words.links ?? []).entries())
+      await expect(links.nth(i)).toContainText(link.url);
+    await next.click();
+    await expect(app.getByRole("heading", { name: "Before you place this" })).toBeVisible();
+    await expect(app.getByText(words.title, { exact: true }).first()).toBeVisible();
+    await openHistory(app, pool);
+    await expect(source.first()).toBeVisible({ timeout: 30000 });
+  });
+}
