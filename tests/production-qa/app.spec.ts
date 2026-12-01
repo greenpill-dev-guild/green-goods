@@ -5,7 +5,15 @@ import { generateKeyPairSync } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import type { Locator, Page } from "@playwright/test";
 import { addQaPasskey } from "../fixtures/qa-passkey";
-import { blocked, expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import {
+  blocked,
+  expect,
+  identityAddress,
+  profile,
+  signInApp,
+  skipTermsWhenAsked,
+  test,
+} from "./qa-test";
 
 /** The number in a label such as "To Review 1" or "1 submission to review", or 0. */
 async function countIn(locator: Locator): Promise<number> {
@@ -658,5 +666,205 @@ test.describe("passkey account", () => {
       remembered
     );
     expect(await savedDrafts(app), "the unsent work survived every attempt").toBe(1);
+  });
+});
+
+for (const identity of ["gardener", "steward"] as const) {
+  test.describe(identity + " reads Completed work", () => {
+    test.use({ identity });
+    test(`PWA-076 Completed filters the account's submissions and reviews by date (${identity})`, async ({
+      qa,
+    }) => {
+      test.setTimeout(180000);
+      const app = await qa.openApp();
+      let endpoint: string | undefined;
+      app.on("request", (r) => {
+        if (
+          /query\s+(?:Attestations|WorkListPage|WorkApprovalsForWorks)\b/.test(r.postData() ?? "")
+        )
+          endpoint = r.url();
+      });
+      await skipTermsWhenAsked(app);
+      await signInApp(app);
+      const actor = identityAddress(identity);
+      if (!actor) throw new Error("The QA role must identify its wallet.");
+      await app.getByTestId("work-dashboard-button").click();
+      const sheet = app.getByRole("dialog");
+      await sheet.getByTestId("tab-completed").click();
+      const scope = sheet.getByRole("combobox", { name: "Completed work filter" });
+      const period = sheet.getByRole("combobox", { name: "Time period" });
+      const cards = sheet.locator('button[data-component="WorkCard"],button.cv-work-card');
+      const empty = sheet.getByText("Approved and rejected work will appear here", { exact: true });
+      const needs: string[] = [];
+      let sawEmpty = false;
+      for (const kind of identity === "steward"
+        ? ["myWorkReviewed", "reviewedByYou"]
+        : ["myWorkReviewed"]) {
+        await scope.selectOption(kind);
+        await period.selectOption("day");
+        await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
+        const day = await cards.allInnerTexts();
+        sawEmpty ||= await empty.isVisible();
+        await period.selectOption("year");
+        await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
+        const year = await cards.allInnerTexts();
+        expect(day.every((t) => year.includes(t))).toBe(true);
+        if (await empty.isVisible()) {
+          sawEmpty = true;
+          needs.push(
+            kind === "myWorkReviewed"
+              ? "the account's own reviewed work within the last year"
+              : "work reviewed by this steward within the last year"
+          );
+          continue;
+        }
+        const dates = await cards
+          .locator("time[datetime]")
+          .evaluateAll((nodes) => nodes.map((n) => Date.parse(n.getAttribute("datetime")!)));
+        const now = Date.now();
+        expect(dates.every((t) => t >= now - 365 * 86400000 && t <= now)).toBe(true);
+        for (const card of await cards.all()) {
+          await expect(
+            card.getByText(
+              kind === "myWorkReviewed" ? "Your work was reviewed" : "Reviewed by you",
+              { exact: true }
+            )
+          ).toBeVisible();
+          await expect(card.getByText(/^(approved|rejected)$/i)).toBeVisible();
+        }
+        const isApproved = await cards.first().getByText("Approved", { exact: true }).isVisible();
+        await cards.first().click();
+        await expect(app).toHaveURL(/\/work\/0x[\da-f]{64}$/i);
+        const uid = new URL(app.url()).pathname.split("/").pop()!;
+        if (!endpoint) throw new Error("The app did not read its work attestations.");
+        const evidence = await app.evaluate(
+          async ({ endpoint, uid }) => {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                query:
+                  "query QaCompleted($uid:String!){work:attestations(where:{id:{equals:$uid},revoked:{equals:false}}){attester} decisions:attestations(where:{decodedDataJson:{contains:$uid},revoked:{equals:false}},orderBy:{timeCreated:desc}){attester timeCreated decodedDataJson}}",
+                variables: { uid },
+              }),
+            });
+            const body = await response.json();
+            if (!response.ok || body.errors?.length)
+              throw new Error("The work and its decisions could not be read.");
+            return body.data as {
+              work: { attester: string }[];
+              decisions: { attester: string; timeCreated: number; decodedDataJson: string }[];
+            };
+          },
+          { endpoint, uid }
+        );
+        expect(evidence.work).toHaveLength(1);
+        if (kind === "myWorkReviewed")
+          expect(evidence.work[0].attester.toLowerCase() === actor.toLowerCase()).toBe(true);
+        const decision = evidence.decisions.find((d) => {
+          const fields = JSON.parse(d.decodedDataJson) as {
+            name: string;
+            value: { value: unknown };
+          }[];
+          const get = (key: string) => fields.find((f) => f.name === key)?.value.value;
+          return (
+            String(get("workUID")).toLowerCase() === uid.toLowerCase() &&
+            typeof get("approved") === "boolean" &&
+            (kind === "myWorkReviewed" || d.attester.toLowerCase() === actor.toLowerCase())
+          );
+        });
+        expect(decision, "the selected submission has the expected review").toBeDefined();
+        const answer = (
+          JSON.parse(decision!.decodedDataJson) as { name: string; value: { value: unknown } }[]
+        ).find((f) => f.name === "approved")!;
+        expect(answer.value.value).toBe(isApproved);
+        expect(Number(decision!.timeCreated) * 1000).toBeGreaterThanOrEqual(now - 365 * 86400000);
+        await app.getByRole("button", { name: "Go back" }).click();
+        await expect(sheet).toBeVisible();
+        await expect(scope).toHaveValue(kind);
+        await expect(period).toHaveValue("year");
+      }
+      if (!sawEmpty)
+        needs.push("a time period containing no completed items for an exercised filter");
+      if (needs.length) blocked("Needs " + needs.join(" and ") + ".");
+    });
+  });
+}
+
+test.describe("gardener navigating the installed app", () => {
+  test.use({ identity: "gardener" });
+  test("PWA-096 Home counts pending work and gives drawers and work flows the whole screen", async ({
+    qa,
+  }) => {
+    test.setTimeout(180000);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    const nav = app.getByTestId("authenticated-nav");
+    const bar = async (visible: boolean) => {
+      await expect
+        .poll(() =>
+          nav.evaluate((n) => {
+            const r = n.getBoundingClientRect();
+            return r.height > 0 && r.top < window.innerHeight - 1 && r.bottom > 0;
+          })
+        )
+        .toBe(visible);
+    };
+    const home = new URL("/home", app.url()).href;
+    await app.goto(new URL("/home/garden", home).href);
+    await bar(false);
+    await expect(app.getByTestId("submission-garden")).toBeVisible({ timeout: 30000 });
+    await fillDraft(app, "QA navigation draft", false);
+    await expect.poll(() => savedDrafts(app)).toBe(1);
+    await app.goto(home);
+    await bar(true);
+    const draftCount = await savedDrafts(app);
+    const homeLink = nav.getByRole("link", { name: /Home/ });
+    await expect(homeLink).toContainText(draftCount > 9 ? "9+" : String(draftCount));
+    for (const opener of [
+      app.getByRole("button", { name: "Your Wallet", exact: true }),
+      app.getByTestId("commitments-sheet-button"),
+      app.getByTestId("work-dashboard-button"),
+    ]) {
+      await opener.click();
+      await expect(app.getByRole("dialog")).toBeVisible();
+      await bar(false);
+      await app.keyboard.press("Escape");
+      await expect(app.getByRole("dialog")).toBeHidden();
+      await bar(true);
+    }
+    await nav.getByRole("link", { name: "Profile", exact: true }).click();
+    await bar(true);
+    if (!profile.gardenAddress) throw new Error("The QA garden must be configured.");
+    const gardenUrl = new URL("/home/" + profile.gardenAddress, home).href;
+    await app.goto(gardenUrl);
+    const header = app.getByTestId("garden-header").filter({ visible: true });
+    await header.getByTestId("tab-work").click();
+    const work = app.locator('button[data-component="WorkCard"]:visible').first();
+    const noWork = app.getByText("No work yet, get started by submitting new work.", {
+      exact: true,
+    });
+    await expect(work.or(noWork)).toBeVisible({ timeout: 30000 });
+    if (await noWork.isVisible()) blocked("Needs a work submission in the QA garden.");
+    await work.click();
+    await expect(app).toHaveURL(/\/work\/0x[\da-f]{64}$/i);
+    await bar(false);
+    await app.getByRole("button", { name: "Go back" }).click();
+    const tab = header.getByTestId("tab-pool");
+    await expect(header).toBeVisible();
+    if (!(await tab.count()))
+      blocked("Needs the member's garden to have a registered pool with a commitment.");
+    await tab.click();
+    await app.getByLabel("Status", { exact: true }).selectOption("all");
+    const promise = app.locator('button[data-component="CommitmentRow"]').first();
+    const empty = app.getByText("Nothing of this kind is live right now.", { exact: true });
+    await expect(promise.or(empty)).toBeVisible({ timeout: 30000 });
+    if (await empty.isVisible()) blocked("Needs an existing commitment in the gardener's pool.");
+    await promise.click();
+    await expect(app).toHaveURL(/\/commitments\/\d+$/);
+    await bar(false);
+    await app.goto(home);
+    await bar(true);
   });
 });
