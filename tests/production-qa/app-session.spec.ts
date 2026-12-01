@@ -53,7 +53,10 @@ test("PWA-064 Logout clears the session and signing back in restores the same ac
   };
   await checkAccount();
   await app.getByRole("button", { name: "Logout", exact: true }).click();
-  const login = app.getByRole("button", { name: /sign in with a wallet/i });
+  const login = app
+    .getByRole("button", { name: /^(?:other ways to sign in|sign in with a wallet)$/i })
+    .filter({ visible: true })
+    .first();
   await expect(login).toBeVisible({ timeout: 30000 });
   await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
   await app.goto(new URL("/home/profile", app.url()).href);
@@ -94,7 +97,7 @@ test("PWA-040 The wallet explains offline balances and sending, then recovers in
   await app.getByRole("button", { name: "Your Wallet", exact: true }).click();
   const sheet = app.getByRole("dialog");
   await sheet.getByText("Tokens", { exact: true }).click();
-  await sheet.getByRole("button", { name: "Balance", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Balance", exact: true }).click();
   const offline = sheet.getByText("You're offline, so balances can't refresh right now.", {
     exact: true,
   });
@@ -103,15 +106,15 @@ test("PWA-040 The wallet explains offline balances and sending, then recovers in
   await app.context().setOffline(true);
   try {
     await expect(offline).toBeVisible();
-    await sheet.getByRole("button", { name: "Send", exact: true }).click();
+    await sheet.getByRole("tab", { name: "Send", exact: true }).click();
     await expect(sendWarning).toBeVisible();
   } finally {
     await app.context().setOffline(false);
   }
   await expect(sendWarning).toBeHidden();
-  await sheet.getByRole("button", { name: "Balance", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Balance", exact: true }).click();
   await expect(offline).toBeHidden();
-  await sheet.getByRole("button", { name: "Receive", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Receive", exact: true }).click();
   await expect(sheet.getByRole("img", { name: /qr/i })).toBeVisible();
   expect(await app.evaluate(() => performance.timeOrigin)).toBe(origin);
 });
@@ -120,7 +123,14 @@ test("PWA-065 A cleared-cache cold start reaches sign-in within the boot watchdo
   qa,
 }) => {
   const app = await qa.openApp();
-  const startUrl = app.url();
+  const startUrl = await app.evaluate(async () => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!manifest) throw new Error("The installed App needs a launch manifest.");
+    const response = await fetch(manifest.href);
+    if (!response.ok) throw new Error("The App manifest could not be read.");
+    const { start_url } = await response.json();
+    return new URL(start_url, manifest.href).href;
+  });
   await app.goto("about:blank");
   const cdp = await app.context().newCDPSession(app);
   try {
@@ -151,7 +161,9 @@ test("PWA-065 A cleared-cache cold start reaches sign-in within the boot watchdo
       if (!measurement.interactive) {
         const login = Array.from(document.querySelectorAll("button")).find(
           (b) =>
-            /sign in with a wallet/i.test(b.textContent ?? "") &&
+            /^(?:other ways to sign in|sign in with a wallet)$/i.test(
+              b.textContent?.trim() ?? ""
+            ) &&
             !b.disabled &&
             b.getClientRects().length > 0
         );
@@ -166,7 +178,10 @@ test("PWA-065 A cleared-cache cold start reaches sign-in within the boot watchdo
     });
   });
   await app.goto(startUrl);
-  const login = app.getByRole("button", { name: /sign in with a wallet/i });
+  const login = app
+    .getByRole("button", { name: /^(?:other ways to sign in|sign in with a wallet)$/i })
+    .filter({ visible: true })
+    .first();
   await expect(login).toBeVisible({ timeout: 30000 });
   await expect(login).toBeEnabled();
   const measured = await app.evaluate(() => window.qaColdStart);
