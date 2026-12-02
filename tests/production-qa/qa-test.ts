@@ -50,6 +50,8 @@ export interface QaCase {
   identity: Identity;
   /** Requests the guard refused, and signatures or sends the wallet refused, in this case. */
   writes: string[];
+  /** Whether this run can authenticate this identity with the Hub’s Openfort wallet flow. */
+  canSignInWithOpenfort: boolean;
   /** The installed App, opened at its start page. */
   openApp(): Promise<Page>;
   /** An ordinary tab at a path of the App's origin (the website) or of the Hub's. */
@@ -179,6 +181,8 @@ export const test = base.extend<
     }
     // With the identity's key the wallet signs the Hub's sign-in message (SIWE) and nothing else.
     const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
+    // The sign-in messages it signed, for a write case's receipt beside its other signatures.
+    const signedIn: string[] = [];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     try {
@@ -210,10 +214,15 @@ export const test = base.extend<
           siweAccount
             ? {
                 account: siweAccount,
-                site: {
-                  domain: new URL(profile.hubOrigin).host,
-                  origin: new URL(profile.hubOrigin).origin,
-                },
+                // The Hub's own sign-in always; any other host only as the case's approval names it.
+                sites: async () => [
+                  {
+                    domain: new URL(profile.hubOrigin).host,
+                    origin: new URL(profile.hubOrigin).origin,
+                  },
+                  ...(signer ? await signer.approvedSignInSites() : []),
+                ],
+                onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
             : undefined
         );
@@ -259,6 +268,7 @@ export const test = base.extend<
         browser,
         identity,
         writes,
+        canSignInWithOpenfort: Boolean(siweAccount),
         openApp: () => browser.openInstalledApp(profile.appOrigin),
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
@@ -321,6 +331,7 @@ export const test = base.extend<
             ? {
                 allowedWrites,
                 broadcasts: signer?.sent ?? [],
+                signatures: [...signedIn, ...(signer?.signed ?? [])],
                 approvalId: signer ? signer.approvalId : undefined,
               }
             : {}),
@@ -370,6 +381,23 @@ export async function skipTermsNotice(page: Page): Promise<void> {
   }
 }
 
+/**
+ * The App can ask for the Terms of Use a few seconds after sign-in, as a sheet that hides the rest of
+ * the page until it is answered. From now on, whenever that browsing notice ("Skip for Now") covers
+ * the page before an action, it is skipped, never accepted. The notice at upload offers Cancel, not
+ * Skip for Now, so a write case's own terms step is untouched.
+ */
+export async function skipTermsWhenAsked(page: Page): Promise<void> {
+  const skip = page.getByRole("button", { name: /^skip for now$/i });
+  const notice = page
+    .getByRole("dialog")
+    .filter({ hasText: "Before You Share" })
+    .filter({ has: skip });
+  await page.addLocatorHandler(notice, async () => {
+    await notice.getByRole("button", { name: /^skip for now$/i }).click();
+  });
+}
+
 /** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
 export async function signInApp(app: Page): Promise<void> {
   await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
@@ -390,12 +418,21 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
   await hub.getByTestId("other-ways-button").click();
   await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
   const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
-  const qaWallet = chooser.getByRole("button", { name: QA_WALLET_NAME, exact: true });
+  // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
+  // accessible name is the name twice.
+  const qaWallet = chooser
+    .getByRole("button")
+    .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
   const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
   await expect(qaWallet.or(named).first(), "the Hub's wallet chooser").toBeVisible({
     timeout: 30_000,
   });
-  if (!(await qaWallet.isVisible())) {
+  // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
+  const listed = await qaWallet
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!listed) {
     const offered = (await chooser.getByRole("button").allInnerTexts())
       .map((text) => text.trim())
       .filter(Boolean);

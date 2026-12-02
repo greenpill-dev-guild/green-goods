@@ -7,7 +7,8 @@
 // first upload or queue admission, `authorize` checks the case's target against it and names the
 // contracts the case may call; before each broadcast, `sendTransaction` refuses any other contract
 // and any value, checks the real fee, claims the broadcast in the ledger, signs, sends and
-// reconciles the claim with the hash. So a write case can record, never move funds. A broadcast that certainly did not leave is
+// reconciles the claim with the hash. So a write case can record, never move funds. A case signs
+// typed data only when its approval names the contract and primary type (`signTypedData`). A broadcast that certainly did not leave is
 // reconciled as nothing sent; one whose fate is unknown stays unreconciled, so later jobs are
 // refused until a person checks the chain (tests/fixtures/production-qa-guard.ts).
 import { readFileSync } from "node:fs";
@@ -29,7 +30,10 @@ import { type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
 import * as chains from "viem/chains";
 import {
   type Approval,
+  type ApprovedCase,
+  approvedSignature,
   claimBroadcast,
+  GuardRefusal,
   type Observed,
   preflight,
   reconcileBroadcast,
@@ -119,6 +123,25 @@ export interface SendRequest {
   gas?: string;
 }
 
+/** A URL's origin, or "null" for one without (about:blank, a data: or malformed URL). */
+export function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "null";
+  }
+}
+
+/** An EIP-712 domain's chain id as a number (number, bigint, decimal or hex string), or undefined. */
+function chainIdOf(value: unknown): number | undefined {
+  let id: bigint | undefined;
+  if (typeof value === "number" && Number.isSafeInteger(value)) id = BigInt(value);
+  else if (typeof value === "bigint") id = value;
+  else if (typeof value === "string" && /^(0x[0-9a-f]+|[0-9]+)$/i.test(value)) id = BigInt(value);
+  if (id === undefined || id <= 0n || id > BigInt(Number.MAX_SAFE_INTEGER)) return undefined;
+  return Number(id);
+}
+
 /** A send the wallet refuses: the page gets it as an EIP-1193 error with this code. */
 export class SendRefused extends Error {
   constructor(
@@ -133,7 +156,10 @@ export class SendRefused extends Error {
 export class QaSigner {
   /** Hashes broadcast in this case, in order. */
   readonly sent: Hex[] = [];
+  /** Signatures made in this case besides its sends, for its receipt. */
+  readonly signed: string[] = [];
   private authorized = false;
+  private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
   private calldata: string[] = [];
   private readonly chain: Chain;
@@ -184,7 +210,10 @@ export class QaSigner {
       throw new Error("A write case names the contracts it calls");
     }
     const { maxFeePerGas } = await this.publicClient.estimateFeesPerGas();
-    preflight(this.target.approval, await this.observed(maxFeePerGas * AUTHORIZE_GAS));
+    this.approvedCase = preflight(
+      this.target.approval,
+      await this.observed(maxFeePerGas * AUTHORIZE_GAS)
+    );
     this.contracts = new Set(contracts.map((c) => getAddress(c)));
     this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
     this.authorized = true;
@@ -208,6 +237,102 @@ export class QaSigner {
 
   get isAuthorized(): boolean {
     return this.authorized;
+  }
+
+  /**
+   * The hosts whose sign-in messages the approval lets this case sign now, with normalized host and
+   * origin. The target is checked again as for a send, so there are none before authorization or
+   * once the check refuses (an expired approval, another garden or signer).
+   */
+  async approvedSignInSites(): Promise<{ domain: string; origin: string }[]> {
+    if (!this.authorized) return [];
+    let approved: ApprovedCase;
+    try {
+      approved = preflight(this.target.approval, await this.observed(0n));
+    } catch (error) {
+      if (error instanceof GuardRefusal) return [];
+      throw error;
+    }
+    return (approved.signatures ?? []).flatMap((allowed) => {
+      if (allowed.kind !== "siwe") return [];
+      try {
+        const url = new URL(`https://${allowed.domain}`);
+        if (url.pathname !== "/" || url.search || url.username || url.password) return [];
+        return [{ domain: url.host, origin: url.origin }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  /**
+   * eth_signTypedData_v4 for the page: only after authorization, from a frame on the case's
+   * origin, for the signer's own address, and only typed data whose chain, contract and primary
+   * type the approval names. The target is checked again as for a send. Returns the signature.
+   */
+  async signTypedData(callerUrl: string, params: unknown): Promise<Hex> {
+    const approvedCase = this.approvedCase;
+    if (!this.authorized || !approvedCase) {
+      throw new SendRefused(4100, "This case has not been authorized to sign");
+    }
+    const origin = new URL(approvedCase.origin).origin;
+    if (originOf(callerUrl) !== origin) {
+      throw new SendRefused(4001, `a frame off ${origin} asked for a signature`);
+    }
+    const [address, raw] = Array.isArray(params) ? params : [];
+    if (
+      typeof address !== "string" ||
+      !isAddress(address, { strict: false }) ||
+      getAddress(address) !== this.address
+    ) {
+      throw new SendRefused(4001, "The page asked to sign for another account");
+    }
+    let typed: {
+      domain?: { chainId?: unknown; verifyingContract?: unknown };
+      types?: Record<string, unknown>;
+      primaryType?: unknown;
+      message?: unknown;
+    };
+    try {
+      typed = typeof raw === "string" ? JSON.parse(raw) : (raw as typeof typed);
+    } catch {
+      throw new SendRefused(4001, "The typed data is not JSON");
+    }
+    const { domain, types, primaryType, message } = typed ?? {};
+    const contract = domain?.verifyingContract;
+    if (
+      !domain ||
+      !types ||
+      typeof primaryType !== "string" ||
+      !message ||
+      typeof contract !== "string" ||
+      !isAddress(contract, { strict: false })
+    ) {
+      throw new SendRefused(4001, "The request is not EIP-712 typed data for a contract");
+    }
+    // One domain, with its chain id as a number, is both checked and signed: viem binds the chain
+    // into the signature only for a number or bigint chain id.
+    const chainId = chainIdOf(domain.chainId);
+    if (chainId === undefined) {
+      throw new SendRefused(4001, "The typed data names no chain, so it cannot be bound to one");
+    }
+    const signedDomain = { ...domain, chainId };
+    const approved = preflight(this.target.approval, await this.observed(0n));
+    approvedSignature(approved, {
+      kind: "typedData",
+      chainId,
+      verifyingContract: contract,
+      primaryType,
+    });
+    const { EIP712Domain: _domainType, ...signedTypes } = types;
+    const signature = await this.account.signTypedData({
+      domain: signedDomain as Parameters<PrivateKeyAccount["signTypedData"]>[0]["domain"],
+      types: signedTypes as Parameters<PrivateKeyAccount["signTypedData"]>[0]["types"],
+      primaryType,
+      message: message as Record<string, unknown>,
+    });
+    this.signed.push(`typed data ${primaryType} for ${getAddress(contract)}`);
+    return signature;
   }
 
   /**

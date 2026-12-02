@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:e3096b3370c42374f84f3b00712ff8cc2fa1c89272b0ec17b5c7eab7e2ac3057"
+source_digest: "sha256:39d0dfc89b50a21fcf09561568c5ccaf532f59268b94f9fb34e98d0625e7dfa9"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -322,12 +322,12 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-050` | Journey | Install | Install App on mobile: step list, Brave variants, and the Open App flip | Screenshots of each branch |
 | `PUB-051` | Journey | Fund | The funding receipt renders from the intent parameter | Screenshot of the receipt |
 | `PUB-053` | Resilience | Gardens | Garden page unavailable state offers Try Again, distinct from not-found | Screenshots of the unavailable and recovered page |
-| `PUB-056` | Content & vocabulary | Gardens | A garden's Promises section says what state its pool is in | Screenshot of the section in each state reached |
 | `PUB-057` | Content & vocabulary | Gardens | Unit summaries on the public page use the commitments' own unit labels | Screenshot of the unit summaries |
 | `PUB-058` | Data integrity | Gardens | A canceled cycle never appears on the public page | Screenshots of the open and finished cycles |
 | `PUB-059` | Resilience | Gardens | A cycle-name outage shows a notice, not broken cards | Screenshot of the notice with the cards |
 | `PUB-060` | Content & vocabulary | Gardens | An unlisted garden opens by its own link and says it is unlisted | Screenshots of the page with the line, of the robots tag in the page head, and of the archive and the Fund list without the garden |
 | `PUB-061` | Journey | WebMCP | Discover public browser tools and reject private or external navigation | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `PUB-062` | Content & vocabulary | Gardens | A garden's Promises section says what state its pool is in | Capture the garden page showing the omission in each pre-launch state reached. Capture the Promises section in each launched state reached. |
 
 ### P2 (16) {#green-goods-website-p2}
 
@@ -348,7 +348,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PUB-044` | Accessibility | Home | Persona accordion expands and collapses with correct aria | Screenshot of the inspector on an expanded row |
 | `PUB-052` | Journey | Fund | Stale and ambiguous garden parameters on /fund show a status banner | Screenshots of both banners |
 | `PUB-054` | Data integrity | Impact | Impact ledger partial-data and source-limit notes | Screenshots of the notes |
-| `PUB-055` | Journey | Actions | An action card opens its source dialog with the install call to action | Screenshot of the dialog |
+| `PUB-063` | Journey | Actions | An action card opens its source dialog | Screenshot of the dialog |
 
 ## Green Goods App
 
@@ -426,7 +426,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-064` | Journey | Auth | Log out from the profile and log back in | Screenshot of the login screen after logout |
 | `PWA-065` | Resilience | App-wide | Cold start on the hosted build stays under the boot watchdog | Console timings screenshot |
 | `PWA-067` | Resilience | Home | Native page refresh works in Android Chrome and the installed app | Android screen recording covering browser and installed app; desktop emulation is insufficient |
-| `PWA-068` | Journey | Explore | Filter the garden list by scope and sort order, then reset | Screenshot of the filtered list with the badge |
 | `PWA-069` | Journey | Home | Arrival toast names the uploads still on this phone and its action lands | Screenshot of the toast and where its action landed |
 | `PWA-070` | Journey | Wallet | Tokens tab reads balances and the Receive QR without sending | Screenshots of Balance and Receive |
 | `PWA-071` | Transaction | Wallet | Send a token to a garden member found by browsing, using Max and a note | Recording of the send and the updated balance |
@@ -436,10 +435,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-080` | Data integrity | Work | Remove a photo before submitting and clear a broken media item from a resumed draft | Screenshots of the broken-media notice and the cleared review |
 | `PWA-081` | Transaction | Commitments | Compose and place an offer through the four beats with the read-to-end gate | Screenshot of the done screen and the new pool row |
 | `PWA-092` | Transaction | Commitments | Join an open team on an in-progress commitment | Screenshot of the roster after joining |
-| `PWA-094` | Journey | Garden | Steward notifications on the garden page list pending work and open it | Screenshot of the drawer and badge |
-| `PWA-097` | Journey | Garden | Garden page header and Work tab read correctly | Screenshots of the header and Work tab |
-| `PWA-098` | Journey | Garden | Insights tab lists the garden description and assessments, and opens one | Screenshots of the list and detail |
-| `PWA-099` | Journey | Garden | Gardeners tab lists stewards first with names and avatars, plus a steward's join queue | Screenshot of the list |
 | `PWA-100` | Journey | Commitments | Pool tab reads the cycle rail, offer and request filters, and commitment rows | Screenshots of the rail and the filtered list |
 | `PWA-101` | Journey | Commitments | Commitment detail reads status, progress, people, evidence, and work without acting | Screenshots of two commitments in different states |
 | `PWA-102` | Journey | Commitments | Commitments drawer groups live and settled acts by garden, with To confirm for stewards | Screenshots of the three tabs |
@@ -474,6 +469,11 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-143` | Resilience | Service vouchers | Refuse stale terms, insufficient funds and unavailable service reads | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-148` | Resilience | Home | Follow journal sections and recover empty or partial reads | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-149` | Data integrity | Home | Read and clear Home notifications within the current account and garden | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `PWA-150` | Journey | Explore | Filter Explore by membership and sort gardens by creation date or name | Screenshot of the filtered list with the badge |
+| `PWA-151` | Journey | Garden | Home opens the active garden’s pending work for a steward | Screenshot of the drawer and badge |
+| `PWA-152` | Journey | Garden | Open an assessment from Insights and read its findings | Screenshots of the list and detail |
+| `PWA-153` | Journey | Garden | Garden page header and Work tab read correctly | Screenshots of the header and Work tab |
+| `PWA-154` | Journey | Garden | Gardeners orders members by highest role and opens member details | Screenshot of the list |
 | `PWA-AND-005` | Accessibility | App-wide | Keyboard and drawer layout remain usable on Android | Screenshots |
 | `PWA-AND-008` | Data integrity | Work | [Android] Gallery image survives the submission draft and replacement | Screenshot before and after reopen |
 | `PWA-IOS-005` | Data integrity | Work | [iOS] HEIC or library image survives submission draft | Screenshot before and after reopen |
@@ -606,7 +606,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-095` | Transaction | Garden · Impact | Cancel a hypercert listing | Screenshot of the unlisted state |
 | `ADM-096` | Journey | Shell | Switching gardens re-scopes every workspace and syncs the URL | Screenshots of two workspaces under the second garden |
 | `ADM-097` | Journey | Shell | Command palette finds pages, gardens, and actions and runs quick actions | Screenshot of the palette results |
-| `ADM-098` | Journey | Shell | Notifications sheet lists needs-attention and recent activity for the garden | Screenshot of the sheet |
 | `ADM-100` | Transaction | Actions | Create an action through the four-step wizard | Screenshots of the review step and the new action |
 | `ADM-101` | Transaction | Actions | Edit an action and save changes including translations | Screenshots of the edit sheet and the saved action |
 | `ADM-102` | Journey | Actions | Action create and edit forms block incomplete saves | Screenshots of the blocked steps |
@@ -660,6 +659,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-199` | Transaction | Garden · Pool | Edit a group's reward: one prompt per promise on a plain wallet, one request on a legacy passkey | Screenshots of the summary and note, the partial and declined states, and the group's new reward |
 | `ADM-203` | Journey | Steward access | Decline, withdraw and resubmit without losing request history | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-209` | Transaction | Garden · Pool | Open an already seeded season with Open to the Garden | Screenshots of the seeded row, the prompt count, and the opened season with its terms |
+| `ADM-210` | Journey | Shell | The Hub bell shows what needs attention and what changed since the last visit | Screenshot of the sheet |
 
 ### P2 (35) {#green-goods-hub-p2}
 
@@ -672,7 +672,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-036` | Accessibility | App-wide | Admin light and dark themes keep every control legible | Paired light/dark screenshots of any issue |
 | `ADM-047` | Data integrity | Review · Work | The admin work queue shows a gardener's ENS name and avatar | Screenshot of the queue row and submission |
 | `ADM-099` | Journey | Shell | View Public opens the garden's public page | Screenshot of the public page |
-| `ADM-108` | Journey | Shell | Mobile chrome: the action button and bottom navigation reach the same acts | Screenshots at phone width |
 | `ADM-134` | Journey | Garden · Pool | At your promise limit, Add Another Like This is held for an offer but not for a request | Screenshots of the footer as an offer and as a request |
 | `ADM-146` | Data integrity | Review · Confirm | A commitment that has left the confirmation queue says so when its link is opened | Screenshot of the dialog opened from the copied address |
 | `ADM-149` | Journey | Garden · Pool | Closing Pool Settings with an unsaved change asks Discard Changes? | Screenshot of the Discard Changes? prompt |
@@ -699,6 +698,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-187` | Journey | Actions | The Actions workspace is purple in light and dark | Screenshots in light and dark |
 | `ADM-188` | Journey | Community · Payouts | Campaign Cookie Jars live on the Green Goods Community Garden's Payouts, for deployers only | Screenshots of the card, the flow's first step, and Review |
 | `ADM-197` | Journey | Shell | The floating action button shows a plus in every workspace | Screenshots of each button closed and one menu open |
+| `ADM-211` | Journey | Shell | Mobile actions match the desktop header and Profile separates identity from settings | Screenshots at phone width |
 | `XPLAT-007` | Transaction | Review · Work | Two stewards acting on the same submission converge on one state | Screenshots from both sessions |
 
 ## Docs
@@ -824,6 +824,8 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-078` | Admin Dashboard · Resolve a dispute with each outcome | 2026-09-21 | Split by outcome: four disputed commitments in one case produced one verdict for four results. The two guards that withhold Kept, a steward on the roster and a record that had expired, are a case each. | `ADM-113`, `ADM-114`, `ADM-115`, `ADM-116`, `ADM-117`, `ADM-141` |
 | `ADM-083` | Admin Dashboard · Create and finalize a payout plan for a fulfilled commitment | 2026-09-21 | Split by act: creating and finalizing a payout plan are two transactions with two results. | `ADM-118`, `ADM-119` |
 | `ADM-085` | Admin Dashboard · Dispatch a disbursement, then retry or requeue a failed one | 2026-09-21 | Split by act: dispatch, retry, requeue, a rejected wallet prompt, and Read Again are five independent results. | `ADM-120`, `ADM-121`, `ADM-122`, `ADM-123`, `ADM-124` |
+| `ADM-098` | Green Goods Hub · Notifications sheet lists needs-attention and recent activity for the garden | 2026-11-30 | The Hub now lists changes since the last visit and remembers which ones this device has seen. | `ADM-210` |
+| `ADM-108` | Green Goods Hub · Mobile chrome: the action button and bottom navigation reach the same acts | 2026-11-30 | The mobile Profile page now has separate tabs for identity and settings. | `ADM-211` |
 | `ADM-129` | Admin Dashboard · Seed several commitments in one sitting with Add Another Like This and Create All | 2026-10-01 | Creation signing depends on wallet capability: atomic bundles of up to ten promises or one prompt per promise; unconditional sequential prompt counts no longer describe this flow. | `ADM-190` |
 | `ADM-150` | Admin Dashboard · Seeding several shows where each commitment stands, and ends on how each one went | 2026-10-01 | Creation progress distinguishes atomic bundle requests from individual wallet prompts and reports current per-copy outcomes; the fixed two-prompt progress and transaction-row UI are superseded. | `ADM-191` |
 | `ADM-175` | Admin Dashboard · A running season blocks starting a second one with a recovery path | 2026-09-24 | The running-season state does not expose Start Season, so the described wizard cannot be opened. The reachable pool-card action state is checked by ADM-172. | `ADM-176` |
@@ -846,6 +848,8 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PUB-023` | Public Website · Garden detail deep interactions: field-note drawer, lightbox, show-more, Support handoff | 2026-09-07 | Split by act; the note drawer and lightbox were already PUB-026 | `PUB-026`, `PUB-045`, `PUB-046` |
 | `PUB-024` | Public Website · Impact filters, pagination, evidence drawer, and Cite this record | 2026-09-07 | Split reading from acting: filters and paging, evidence dialog and Cite | `PUB-047`, `PUB-048` |
 | `PUB-027` | Public Website · Read the public commitments story across pool states | 2026-09-21 | Split by outcome: pool states, unit labels, finished cycles, canceled cycles, and a metadata outage are independent results. Paging finished cycles was already PUB-045. | `PUB-056`, `PUB-057`, `PUB-045`, `PUB-058`, `PUB-059` |
+| `PUB-055` | Green Goods Website · An action card opens its source dialog with the install call to action | 2026-11-30 | The action dialog removed its install control. The successor checks the published source and the absence of that control. | `PUB-063` |
+| `PUB-056` | Green Goods Website · A garden's Promises section says what state its pool is in | 2026-11-30 | The pre-launch page omits the Promises section. The successor checks that omission and the published pool states. | `PUB-062` |
 | `PWA-021` | PWA · Join flows: open joining, request-to-join with note, withdraw request, steward welcome/decline | 2026-09-07 | Split by actor and act after the 2026-09-04 call: one row per join act | `PWA-051`, `PWA-052`, `PWA-053`, `PWA-054` |
 | `PWA-027` | PWA · Home orientation: pull-to-refresh (online/offline), filters, drawer entry points, arrival toast | 2026-09-07 | Split by act after the 2026-09-04 call: refresh, filters, and the arrival toast each stand alone; the drawer entry points open each drawer's own rows | `PWA-067`, `PWA-068`, `PWA-069` |
 | `PWA-029` | PWA · Send tokens: recipient search/QR/browse, amount+Max, review with note, confirm | 2026-09-07 | Split reading from writing and by recipient path: balances and Receive, a browse-and-send, the recipient entry paths, and the governance send | `PWA-070`, `PWA-071`, `PWA-072`, `PWA-073` |
@@ -862,11 +866,16 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PWA-043` | PWA · Boot performance: warm reload locally; cold-start budget on a production build | 2026-09-07 | Local dev timings are environment artifacts, not QA evidence, and boot performance is measured by PostHog benchmarks; the hosted cold start keeps one human row | `PWA-065` |
 | `PWA-044` | PWA · Identity parity: the same gardener across website records, PWA, and admin queue | 2026-09-07 | Identity parity spans three surfaces; one row per surface instead | `PWA-066`, `PUB-034`, `ADM-047` |
 | `PWA-062` | PWA · Claim and release an ENS name from the profile, online and offline | 2026-11-11 | Profile ENS claim and release controls were removed; existing name display remains supported. | None |
+| `PWA-068` | Green Goods App · Filter the garden list by scope and sort order, then reset | 2026-11-30 | Newest first is the default sort. Explore offers it and Name (A-Z). | `PWA-150` |
 | `PWA-074` | PWA · Resume one work draft into the wizard and delete another with confirmation | 2026-10-01 | Your Work now unifies drafts with other Pending items and exposes them through Editing, rather than a separate Draft tab; its row actions and counts need a current check. | `PWA-136` |
 | `PWA-082` | PWA · Compose and place a request, including the garden-work kind with action rows | 2026-09-21 | Split by kind: a garden-work request and a help-or-service request are two placements with different rules. | `PWA-108`, `PWA-109` |
 | `PWA-083` | PWA · Abandon a composer draft, then choose Resume Draft or Start Fresh | 2026-09-21 | Split by choice: Resume Draft and Start Fresh are two independent results. | `PWA-110`, `PWA-111` |
 | `PWA-093` | PWA · Retry or discard a failed queued commitment act | 2026-09-21 | Split by act, and its setup no longer holds: a wallet reader's declined prompt now drops the act instead of leaving it to give up. Try Again and Discard are separate results for a passkey reader. | `PWA-112`, `PWA-113` |
+| `PWA-094` | Green Goods App · Steward notifications on the garden page list pending work and open it | 2026-11-30 | Home now opens the active garden’s waiting work from Needs Your Attention. | `PWA-151` |
 | `PWA-095` | PWA · ENS claim reminder toast fires once per address and routes to the profile | 2026-11-11 | The Home ENS claim-name reminder was removed; no replacement prompt is required. | None |
+| `PWA-097` | Green Goods App · Garden page header and Work tab read correctly | 2026-11-30 | The garden’s pool tab is named Promises. | `PWA-153` |
+| `PWA-098` | Green Goods App · Insights tab lists the garden description and assessments, and opens one | 2026-11-30 | Insights rows show the reporting period and domain. The detail holds the assessment findings. | `PWA-152` |
+| `PWA-099` | Green Goods App · Gardeners tab lists stewards first with names and avatars, plus a steward's join queue | 2026-11-30 | The roster now sorts by highest role and lists roles in words. Reading the join requests behind the steward entry requires a signature. | `PWA-154` |
 | `PWA-104` | PWA · Offer It Again on an expired offer returns to the garden to compose anew | 2026-09-21 | The behavior changed: Offer It Again now opens the composer on the earlier offer's answers instead of returning to the garden, and it goes to whoever made the commitment. | `PWA-115` |
 | `PWA-AND-003` | PWA · [Android] Camera and gallery image handling works on Android | 2026-09-07 | Split into the Android twins of the iOS capture and gallery rows | `PWA-AND-007`, `PWA-AND-008` |
 | `PWA-IOS-009` | PWA iOS · Commitment compose, accept/decline, and proof loop is coherent | 2026-08-29 | PWA tabs merged in catalog v2; commitments are covered by device-neutral rows | `PWA-032`, `PWA-033`, `PWA-034` |

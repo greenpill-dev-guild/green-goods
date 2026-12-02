@@ -826,9 +826,9 @@
         "Open a field-note tile on a garden page",
         "Open the lightbox from the mosaic; check index and Escape order",
         "Find a note without feedback; check the placeholder",
-        "Follow View attestation; close and confirm focus returns"
+        "Follow View Source Record, then close and confirm focus returns"
       ],
-      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View attestation' opens the EAS explorer; closing returns focus to the opening tile",
+      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View Source Record' opens the EAS explorer; closing returns focus to the opening tile",
       "evidence": "Screenshot of record + explorer tab",
       "role": "none",
       "tags": ["garden-records"],
@@ -845,9 +845,9 @@
       "area": "Gardens",
       "scenario": "Show more pages entries and finished seasons on the garden page",
       "preconditions": [
-        "A garden with more than twelve field notes and more than one finished season"
+        "A garden with at least thirteen approved field notes and at least thirteen finished seasons or campaigns"
       ],
-      "steps": ["Press Show more entries until the list ends", "Press Show More Seasons"],
+      "steps": ["Press Show more submissions until the list ends", "Press Show More Seasons"],
       "expected": "Entries page by twelve with no duplicates and the control disappears at the end; finished seasons page the same way",
       "evidence": "Screenshots of the paged lists",
       "role": "none",
@@ -899,6 +899,32 @@
       ],
       "expected": "The sentence matches the state: not ready says offers and requests open once the pool is ready, under the heading This garden is preparing its pool; ready says the charter and baseline are in place; open says neighbors can offer and take up commitments right now; between seasons says the next season has not opened yet; paused, closed, and composted each say so and keep the record readable",
       "evidence": "Screenshot of the section in each state reached",
+      "role": "none",
+      "tags": ["garden-records"],
+      "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The pre-launch page omits the Promises section. The successor checks that omission and the published pool states.",
+      "replacedBy": ["PUB-062"],
+      "source": "qa-readiness-catalog-2026-09-21"
+    },
+    {
+      "id": "PUB-062",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P1",
+      "kind": "content",
+      "area": "Gardens",
+      "scenario": "A garden's Promises section says what state its pool is in",
+      "preconditions": [
+        "Gardens in as many pool states as the environment has: not ready, ready, open, between seasons, paused, closed, composted"
+      ],
+      "steps": [
+        "Open the public page of a garden in each state you can reach",
+        "Check whether the Promises section appears. When it does, read its heading and sentence"
+      ],
+      "expected": "Before the pool launches, the garden page omits the Promises section, including when the pool is ready for its first season. An open pool says neighbors can offer and take up commitments now. Between seasons, it says the next season has not opened yet. Paused, closed, and composted pools each name their state and keep the record readable.",
+      "evidence": "Capture the garden page showing the omission in each pre-launch state reached. Capture the Promises section in each launched state reached.",
       "role": "none",
       "tags": ["garden-records"],
       "requiresProduction": false,
@@ -1553,6 +1579,31 @@
       "role": "none",
       "tags": ["actions"],
       "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The action dialog removed its install control. The successor checks the published source and the absence of that control.",
+      "replacedBy": ["PUB-063"],
+      "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "PUB-063",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Actions",
+      "scenario": "An action card opens its source dialog",
+      "preconditions": ["A published action with a readable JSON instructions document"],
+      "steps": [
+        "Open /actions and press an action card",
+        "Follow the source link",
+        "Close with Escape and with the scrim"
+      ],
+      "expected": "The dialog shows the action's domain, its description and media where present, and an external source link. It omits the install or open-app control. Escape and the scrim close the dialog.",
+      "evidence": "Screenshot of the dialog",
+      "role": "none",
+      "tags": ["actions"],
+      "requiresProduction": false,
       "status": "active",
       "source": "qa-runs-catalog-third-pass-2026-09-07"
     },
@@ -2171,8 +2222,33 @@
       "role": "gardener",
       "tags": ["explore"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Newest first is the default sort. Explore offers it and Name (A-Z).",
+      "replacedBy": ["PWA-150"]
+    },
+    {
+      "id": "PWA-150",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Explore",
+      "scenario": "Filter Explore by membership and sort gardens by creation date or name",
+      "preconditions": ["Authenticated gardener who belongs to at least one garden"],
+      "steps": [
+        "Open Filters in Explore and read the default order",
+        "Choose My gardens and compare its count and cards with the signed-in account’s memberships",
+        "Select Name (A-Z), switch to All gardens, then reset the filters"
+      ],
+      "expected": "Member gardens come first. Each group sorts newest first by default and alphabetically under Name (A-Z). My gardens lists only memberships. The badge counts active filters. Reset restores All gardens and Newest first and clears the badge.",
+      "evidence": "Screenshot of the filtered list with the badge",
+      "role": "gardener",
+      "tags": ["explore"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-069",
@@ -2281,7 +2357,8 @@
       "scenario": "Garden page header and Work tab read correctly",
       "preconditions": [
         "Authenticated gardener",
-        "One garden with work and one garden without a pool"
+        "One garden with work and one garden without a pool",
+        "A garden without submissions for the empty Work state"
       ],
       "steps": [
         "Open a garden from Home and read the header",
@@ -2294,8 +2371,38 @@
       "role": "gardener",
       "tags": ["garden"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The garden’s pool tab is named Promises.",
+      "replacedBy": ["PWA-153"]
+    },
+    {
+      "id": "PWA-153",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Garden page header and Work tab read correctly",
+      "preconditions": [
+        "Authenticated gardener",
+        "One garden with work and one garden without a pool",
+        "A garden without submissions for the empty Work state"
+      ],
+      "steps": [
+        "Open a garden from Home and read the header",
+        "Read the Work tab, open a work, and come back",
+        "Open the garden without a pool and read its tabs",
+        "Toggle the network offline and open a garden"
+      ],
+      "expected": "The header shows the banner or a named fallback, the name, location, and founded date, and Join Garden or a join request only when you are not a member; the tabs read Work, Promises (only when a pool exists), Insights, Gardeners; the Work tab lists pending work first, opens a work into its detail, and back returns to the garden; an empty tab says so and a failed load offers Try Again",
+      "evidence": "Screenshots of the header and Work tab",
+      "role": "gardener",
+      "tags": ["garden"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-098",
@@ -2320,8 +2427,36 @@
       "role": "gardener",
       "tags": ["garden", "assessments"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Insights rows show the reporting period and domain. The detail holds the assessment findings.",
+      "replacedBy": ["PWA-152"]
+    },
+    {
+      "id": "PWA-152",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Open an assessment from Insights and read its findings",
+      "preconditions": [
+        "A garden with a description and at least one assessment",
+        "A garden with no assessment"
+      ],
+      "steps": [
+        "Read the garden description and the assessment row’s title, reporting period and domain",
+        "Open the row and read the assessment’s detail, including the diagnosis and phase when recorded, outcomes, SDG alignment and evidence",
+        "Return to the garden and open Insights in a garden with no assessments"
+      ],
+      "expected": "The row opens the named assessment under the same garden. The detail shows the recorded findings and distinguishes empty sections. A garden without assessments says “No assessments yet for this garden.”",
+      "evidence": "Screenshots of the list and detail",
+      "role": "gardener",
+      "tags": ["garden", "assessments"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-099",
@@ -2346,8 +2481,35 @@
       "role": "gardener",
       "tags": ["garden", "identity"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The roster now sorts by highest role and lists roles in words. Reading the join requests behind the steward entry requires a signature.",
+      "replacedBy": ["PWA-154"]
+    },
+    {
+      "id": "PWA-154",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Gardeners orders members by highest role and opens member details",
+      "preconditions": [
+        "A garden shared by a steward and a plain gardener, with a member who has a resolved name"
+      ],
+      "steps": [
+        "Read the roster, role labels and member names as a plain gardener and as a steward",
+        "Open a named member, read their photo and roles, and copy the address",
+        "Read the join queue entry as each identity without opening its signed request list"
+      ],
+      "expected": "Members appear in highest-role order, starting with owners. Their held roles appear as text. Opening a member shows the same name and roles, a profile picture or fallback, and the copy action copies that member’s address. Only the steward sees the queue entry.",
+      "evidence": "Screenshot of the list",
+      "role": "gardener",
+      "tags": ["garden", "identity"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-094",
@@ -2372,8 +2534,36 @@
       "role": "steward",
       "tags": ["garden", "review"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Home now opens the active garden’s waiting work from Needs Your Attention.",
+      "replacedBy": ["PWA-151"]
+    },
+    {
+      "id": "PWA-151",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Home opens the active garden’s pending work for a steward",
+      "preconditions": [
+        "Steward of a garden with at least one pending work from another gardener",
+        "A plain member identity for the same garden"
+      ],
+      "steps": [
+        "Open Home for the test garden as its steward",
+        "Open the submissions to review row under Needs Your Attention and open a pending submission",
+        "Open Home for the same garden as a plain member"
+      ],
+      "expected": "The steward’s review row opens the garden’s Work sheet. Its pending submission opens the matching work detail in that garden. The plain member sees no review duty.",
+      "evidence": "Screenshot of the drawer and badge",
+      "role": "steward",
+      "tags": ["garden", "review"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-051",
@@ -5390,8 +5580,35 @@
       "role": "steward",
       "tags": ["shell"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The Hub now lists changes since the last visit and remembers which ones this device has seen.",
+      "replacedBy": ["ADM-210"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-210",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "The Hub bell shows what needs attention and what changed since the last visit",
+      "preconditions": [
+        "A steward's selected garden has pending work at least one week old and a recent change this browser has not yet seen"
+      ],
+      "steps": [
+        "Open the bell and read Needs attention and Since your last visit for the selected garden",
+        "Open the waiting-work item and check its queue filter and garden",
+        "Go back and reopen the bell in the same browser"
+      ],
+      "expected": "The waiting item opens that garden's queue in the corresponding age range. The bell keeps pending attention items and omits changes already shown on this device. It offers no manual mark-as-read control.",
+      "evidence": "Screenshot of the sheet",
+      "role": "steward",
+      "tags": ["shell"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-099",
@@ -5451,8 +5668,35 @@
       "role": "steward",
       "tags": ["shell", "responsive"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The mobile Profile page now has separate tabs for identity and settings.",
+      "replacedBy": ["ADM-211"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-211",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "Mobile actions match the desktop header and Profile separates identity from settings",
+      "preconditions": [
+        "A signed-in steward with a selected garden and access to Review, Garden and Community"
+      ],
+      "steps": [
+        "Read the desktop Review actions and their enabled states",
+        "At phone width open the action button, compare its actions, and switch workspaces with the bottom navigation",
+        "Open Profile and switch between the Profile and Settings tabs"
+      ],
+      "expected": "Submit Work, Create Assessment and Create Hypercert have the same availability on desktop and phone. The bottom navigation opens each workspace. On the Profile page, Profile holds the wallet, garden identity and Disconnect. Settings holds theme and language.",
+      "evidence": "Screenshots at phone width",
+      "role": "steward",
+      "tags": ["shell", "responsive"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-002",
