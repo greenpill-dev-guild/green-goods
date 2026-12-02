@@ -22,9 +22,11 @@ import { registerMessagingRoutes } from "../../../api/routes/messaging";
 import { registerReportingOpsRoutes } from "../../../api/routes/reporting-ops";
 import { createReportingRuntime, type ReportingRuntime } from "../../../runtime/reporting";
 import { challengeById, proofFields } from "../../../services/reporting/browser-access";
-import { requestById } from "../../../services/reporting/continuations";
 import type { ReportingConfig } from "../../../services/reporting/config";
+import { requestById } from "../../../services/reporting/continuations";
+import type { ReportingClock } from "../../../services/reporting/runtime";
 import { FixtureUploader } from "../support/browser";
+import { FakeDelegatedSender } from "../support/delegated";
 import { FakeChain } from "../support/fake-chain";
 import {
   AIYELOJA,
@@ -52,7 +54,10 @@ export interface Driver {
   dataDir: string;
   runtime: ReportingRuntime;
   chain: FakeChain;
+  uploader: FixtureUploader;
   transport: RecordingTransport;
+  delegation: { sender: FakeDelegatedSender; permissionId: `0x${string}` } | null;
+  restart(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -66,7 +71,13 @@ function key(): string {
  * `/api/messaging` here and pass its own origin.
  */
 export async function startDriver(
-  options: { port?: number; dataDir?: string; origin?: string } = {}
+  options: {
+    port?: number;
+    dataDir?: string;
+    origin?: string;
+    clock?: ReportingClock;
+    delegation?: boolean;
+  } = {}
 ): Promise<Driver> {
   if (process.env.NODE_ENV === "production" || process.env.APP_ENV === "production") {
     throw new Error("The reporting driver never runs in production");
@@ -84,7 +95,12 @@ export async function startDriver(
   const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "gg-reporting-driver-"));
   const chain = new FakeChain();
   const transport = new RecordingTransport();
+  const uploader = new FixtureUploader();
   const media = new Map<string, Uint8Array>();
+  const delegation = options.delegation
+    ? { sender: new FakeDelegatedSender(chain), permissionId: "0x7e57ab1e" as const }
+    : null;
+  if (delegation) chain.kernels.add(WALLETS.ada.address.toLowerCase());
   chain.grantRole(TAS.address, WALLETS.ada.address, { gardener: true });
   chain.grantRole(TAS.address, WALLETS.steward.address, { operator: true });
 
@@ -98,38 +114,65 @@ export async function startDriver(
     pinata: null,
     workerIntervalMs: 250,
   };
-  const runtime = createReportingRuntime({
-    config,
-    chainId: 42161,
-    chain,
-    gardens: fixedGardens([TAS, AIYELOJA], chain),
-    catalog: new FixtureCatalog(),
-    interpreter: null,
-    uploader: new FixtureUploader(),
-    verifier: async ({ address, message, signature }) =>
-      verifyMessage({ address, message, signature }),
-    transport,
-    mediaFetcher: new FixtureMediaFetcher(media),
-    initialControls: {
-      intake: true,
-      model_processing: false,
-      dialogue_planner: false,
-      documents: false,
-      voice: false,
-      publication: true,
-      outbound_messages: true,
-      channel_whatsapp: false,
-      channel_telegram: false,
-    },
-    secureCookies: false,
-    workerId: "driver",
-  });
+  const openRuntime = () => {
+    const runtime = createReportingRuntime({
+      config,
+      chainId: 42161,
+      chain,
+      gardens: fixedGardens([TAS, AIYELOJA], chain),
+      catalog: new FixtureCatalog(),
+      interpreter: null,
+      uploader,
+      verifier: async ({ address, message, signature }) =>
+        verifyMessage({ address, message, signature }),
+      transport,
+      mediaFetcher: new FixtureMediaFetcher(media),
+      ...(delegation && {
+        delegationModules: [
+          {
+            moduleRef: "kernel-0.3.1-permission-v0.0.4",
+            chainId: 42161,
+            validatorAddress: "0x0000000000000000000000000000000000007a11",
+            validatorCodeHash: `0x${"ab".repeat(32)}`,
+          },
+        ],
+        delegation: {
+          sender: delegation.sender,
+          gasCap: 2_000_000,
+          gasPerSubmission: 200_000,
+          permissionIdFor: async () => delegation.permissionId,
+        },
+      }),
+      initialControls: {
+        intake: true,
+        model_processing: false,
+        dialogue_planner: false,
+        documents: false,
+        voice: false,
+        publication: true,
+        outbound_messages: true,
+        channel_whatsapp: false,
+        channel_telegram: false,
+      },
+      secureCookies: false,
+      workerId: "driver",
+    });
+    // A controlled clock advances between explicit driver ticks.
+    if (options.clock) runtime.core.clock = options.clock;
+    return runtime;
+  };
+  let runtime = openRuntime();
+
+  const messagingFor = (current: ReportingRuntime) => {
+    const api = new Hono().basePath("/api");
+    registerMessagingRoutes(api, current.messaging);
+    return api;
+  };
+  let messaging = messagingFor(runtime);
 
   app = new Hono();
   mountSyntheticIngress(app, () => runtime.core);
-  const api = new Hono();
-  registerMessagingRoutes(api, runtime.messaging);
-  app.route("/api", api);
+  app.all("/api/messaging/*", (c) => messaging.fetch(c.req.raw));
   registerReportingOpsRoutes(app, { botApiToken: DRIVER_API_TOKEN }, () => runtime.core);
 
   app.get("/__driver/outbox", (c) => {
@@ -200,13 +243,23 @@ export async function startDriver(
 
   app.post("/__driver/tick", async (c) => c.json(await runtime.tickOnce()));
 
-  runtime.start();
+  if (!options.clock) runtime.start();
   return {
     url: `http://127.0.0.1:${server.port}`,
     dataDir,
-    runtime,
+    get runtime() {
+      return runtime;
+    },
     chain,
+    uploader,
     transport,
+    delegation,
+    async restart() {
+      await runtime.stop();
+      runtime = openRuntime();
+      messaging = messagingFor(runtime);
+      if (!options.clock) runtime.start();
+    },
     async stop() {
       server.stop(true);
       await runtime.stop();

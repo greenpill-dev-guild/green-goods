@@ -1,6 +1,6 @@
 /**
  * Scripted walkthrough against the loopback driver: a gardener tells a story with a photo,
- * corrects it, links a wallet, publishes, and a steward reviews the published work. Every step is
+ * corrects it, links a wallet, retries a declined signature, and a steward reviews the published work. Every step is
  * a real HTTP request to the driver, and every chat reply is printed. The chain, wallets, catalog
  * and transport are fixtures, so the transcript shows orchestration, never live compatibility.
  *
@@ -12,8 +12,11 @@
  * They never start this HTTP driver or send anything to a chat or a chain.
  */
 
+import assert from "node:assert/strict";
+
 interface Message {
   index: number;
+  chat: string;
   text: string;
   choices: Array<{ id: string; label: string }>;
   link: { url: string; label: string } | null;
@@ -22,7 +25,7 @@ interface Message {
 
 type Log = (line: string) => void;
 
-class Browser {
+export class Browser {
   private readonly cookies = new Map<string, string>();
   csrf: string | null = null;
   challengeId: string | null = null;
@@ -86,11 +89,27 @@ class Browser {
   }
 }
 
-export async function runWalkthrough(base: string, log: Log = console.log): Promise<Message[]> {
-  const { DRIVER_API_TOKEN } = await import("./server");
+export const REPORTER = ["101", "101"] as const;
+const STEWARD = ["202", "202"] as const;
+
+export function createTelegramWalkthrough(base: string, log: Log = () => {}) {
   let seen = 0;
   let counter = 0;
   const transcript: Message[] = [];
+  let lastDelivery: string | undefined;
+
+  function deliver(body: string) {
+    return fetch(`${base}/__synthetic/events`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+  }
+
+  function replayLastDelivery() {
+    if (!lastDelivery) throw new Error("No Telegram delivery to replay");
+    return deliver(lastDelivery);
+  }
 
   async function settle(): Promise<Message[]> {
     for (let pass = 0; pass < 20; pass += 1) {
@@ -119,28 +138,29 @@ export async function runWalkthrough(base: string, log: Log = console.log): Prom
   ) {
     counter += 1;
     log(`${chat}: ${text || "(attachment)"}`);
-    await fetch(`${base}/__synthetic/events`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "message",
-        providerRealm: "whatsapp-fixture:wefa",
-        eventId: `walk-${counter}`,
-        providerMessageId: `walk-in-${counter}`,
-        chat: { externalChatId: chat, kind: "direct" },
-        sender: { externalSubjectId: subject },
-        sentAt: Date.now(),
-        ...(text ? { text } : {}),
-        ...extra,
-      }),
+    lastDelivery = JSON.stringify({
+      kind: "message",
+      providerRealm: "telegram-fixture:reporting-driver",
+      eventId: `walk-${counter}`,
+      providerMessageId: `walk-in-${counter}`,
+      chat: { externalChatId: chat, kind: "direct" },
+      sender: { externalSubjectId: subject },
+      sentAt: Date.now(),
+      ...(text ? { text } : {}),
+      ...extra,
     });
+    const accepted = await deliver(lastDelivery);
+    assert.equal(accepted.status, 202, "the fixture accepted the Telegram event");
     return settle();
   }
 
   const press = (chat: string, subject: string, label: string) => {
     const offer = [...transcript]
       .reverse()
-      .find((message) => message.choices.some((choice) => choice.label === label));
+      .find(
+        (message) =>
+          message.chat === chat && message.choices.some((choice) => choice.label === label)
+      );
     const choice = offer?.choices.find((candidate) => candidate.label === label);
     if (!choice) throw new Error(`No button labelled ${label}`);
     return say(chat, subject, label, { replyId: choice.id });
@@ -153,18 +173,23 @@ export async function runWalkthrough(base: string, log: Log = console.log): Prom
     if (!match) throw new Error(`No ${word} token in the latest replies`);
     return match;
   };
-  const link = () => {
-    const message = [...transcript].reverse().find((candidate) => candidate.link);
+  const link = (chat: string) => {
+    const message = [...transcript]
+      .reverse()
+      .find((candidate) => candidate.chat === chat && candidate.link);
     if (!message?.link) throw new Error("No link was sent");
     return message.link.url;
   };
 
-  async function signAndSend(
+  async function completeSigning(
+    chat: string,
     wallet: "ada" | "steward",
-    resource: "drafts" | "reviews"
-  ): Promise<void> {
-    const browser = new Browser(base, new URL(link()).origin);
-    await browser.open(link());
+    resource: "drafts" | "reviews",
+    decision: "reject" | "send" | "send_without_callback"
+  ): Promise<Message[]> {
+    const url = link(chat);
+    const browser = new Browser(base, new URL(url).origin);
+    await browser.open(url);
     await browser.prove(wallet);
     const access = await browser.access();
     const scope = access.body.scope as { resourceId: string };
@@ -185,10 +210,26 @@ export async function runWalkthrough(base: string, log: Log = console.log): Prom
       {
         expectedAttemptVersion: operation.attemptVersion,
         payloadDigest: operation.envelope.payloadDigest,
-        idempotencyKey: `walk-attempt-${wallet}`,
+        idempotencyKey: `walk-attempt-${wallet}-${decision}`,
       }
     );
-    const sent = (await fetch(`${base}/__driver/chain/submit`, {
+    assert.equal(attempt.status, 200, "the browser reserved a signing attempt");
+    const outcome = {
+      attemptId: attempt.body.attemptId,
+      idempotencyKey: `walk-outcome-${wallet}-${decision}`,
+      payloadDigest: operation.envelope.payloadDigest,
+    };
+    const outcomePath = `/api/messaging/operations/${operation.operationId}/outcome`;
+    if (decision === "reject") {
+      const rejected = await browser.call("POST", outcomePath, {
+        ...outcome,
+        outcome: { kind: "rejected_before_send", reason: "user_rejected" },
+      });
+      assert.equal(rejected.status, 200, "the browser recorded the declined signature");
+      assert.equal(rejected.body.attemptState, "rejected_before_send");
+      return settle();
+    }
+    const submission = await fetch(`${base}/__driver/chain/submit`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -196,61 +237,94 @@ export async function runWalkthrough(base: string, log: Log = console.log): Prom
         to: operation.envelope.call.to,
         data: operation.envelope.call.data,
       }),
-    }).then((response) => response.json())) as { transactionHash: string };
-    await browser.call("POST", `/api/messaging/operations/${operation.operationId}/outcome`, {
-      attemptId: attempt.body.attemptId,
-      idempotencyKey: `walk-outcome-${wallet}`,
-      payloadDigest: operation.envelope.payloadDigest,
+    });
+    assert.equal(submission.status, 200, "the fixture chain received the transaction");
+    if (decision === "send_without_callback") return [];
+    const sent = (await submission.json()) as { transactionHash: string };
+    const recorded = await browser.call("POST", outcomePath, {
+      ...outcome,
       outcome: { kind: "broadcast", transactionHash: sent.transactionHash },
     });
-    await settle();
+    assert.equal(recorded.status, 200, "the browser recorded the sent transaction");
+    return settle();
   }
 
-  const ADA = ["chat-ada", "+2340000000001"] as const;
-  const STEWARD = ["chat-steward", "+2340000000002"] as const;
+  async function draftReport() {
+    log("\n— Story, photo and questions —");
+    await say(...REPORTER, "Today I planted twelve baobab seedlings by the fence");
+    await press(...REPORTER, "I agree");
+    await say(...REPORTER, "1");
+    await press(...REPORTER, "Tree planting");
+    await fetch(`${base}/__driver/media/photo-1/sample-photo`, { method: "POST" });
+    await say(...REPORTER, "", {
+      media: [{ providerMediaId: "photo-1", declaredMime: "image/jpeg" }],
+    });
+    await say(...REPORTER, "12");
+    await say(...REPORTER, "2");
+    await say(...REPORTER, "3 hours");
+    log("\n— Correction and confirmation —");
+    await press(...REPORTER, "Edit");
+    await press(...REPORTER, "Seedlings planted");
+    return say(...REPORTER, "14");
+  }
 
-  log("\n— Story, photo and questions —");
-  await say(...ADA, "Today I planted twelve baobab seedlings by the fence");
-  await press(...ADA, "I agree");
-  await say(...ADA, "1");
-  await press(...ADA, "Tree planting");
-  await fetch(`${base}/__driver/media/photo-1/sample-photo`, { method: "POST" });
-  await say(...ADA, "", { media: [{ providerMediaId: "photo-1", declaredMime: "image/jpeg" }] });
-  await say(...ADA, "12");
-  await say(...ADA, "2");
-  await say(...ADA, "3 hours");
+  async function authorizeReport(summary: Message[]) {
+    await say(...REPORTER, `CONFIRM ${token(summary, "CONFIRM")}`);
+    log("\n— Link the wallet in the browser, then pair in chat —");
+    const adaLink = link(REPORTER[0]);
+    const linking = new Browser(base, new URL(adaLink).origin);
+    await linking.open(adaLink);
+    const proof = await linking.prove("ada");
+    log("  browser: received the fixture pairing code");
+    const consent = await say(...REPORTER, String(proof.body.pairingCode));
+    await say(...REPORTER, `PUBLISH ${token(consent, "PUBLISH")}`);
+  }
+  return {
+    draftReport,
+    authorizeReport,
+    completeSigning,
+    settle,
+    say,
+    press,
+    link,
+    token,
+    replayLastDelivery,
+    transcript,
+  };
+}
 
-  log("\n— Correction and confirmation —");
-  await press(...ADA, "Edit");
-  await press(...ADA, "Seedlings planted");
-  const summary = await say(...ADA, "14");
-  await say(...ADA, `CONFIRM ${token(summary, "CONFIRM")}`);
-
-  log("\n— Link the wallet in the browser, then pair in chat —");
-  const linking = new Browser(base, new URL(link()).origin);
-  await linking.open(link());
-  const proof = await linking.prove("ada");
-  log(`  browser: shows pairing code ${String(proof.body.pairingCode)}`);
-  const consent = await say(...ADA, `PAIR ${String(proof.body.pairingCode)}`);
-  await say(...ADA, `PUBLISH ${token(consent, "PUBLISH")}`);
+export async function runWalkthrough(
+  base: string,
+  log: Log = console.log,
+  checkpoints: { afterRejection?: () => void; beforeReview?: () => void } = {}
+): Promise<Message[]> {
+  const { DRIVER_API_TOKEN } = await import("./server");
+  const { draftReport, authorizeReport, completeSigning, say, press, link, token, transcript } =
+    createTelegramWalkthrough(base, log);
+  await authorizeReport(await draftReport());
 
   log("\n— Owner signs the exact publication —");
-  await signAndSend("ada", "drafts");
+  const rejected = await completeSigning(REPORTER[0], "ada", "drafts", "reject");
+  checkpoints.afterRejection?.();
+  await say(...REPORTER, `CONFIRM ${token(rejected, "CONFIRM")}`);
+  await completeSigning(REPORTER[0], "ada", "drafts", "send");
+  checkpoints.beforeReview?.();
 
   log("\n— Steward review —");
   await say(...STEWARD, "REVIEW");
   await press(...STEWARD, "I agree");
-  const stewardLink = new Browser(base, new URL(link()).origin);
-  await stewardLink.open(link());
+  const stewardUrl = link(STEWARD[0]);
+  const stewardLink = new Browser(base, new URL(stewardUrl).origin);
+  await stewardLink.open(stewardUrl);
   const stewardProof = await stewardLink.prove("steward");
-  await say(...STEWARD, `PAIR ${String(stewardProof.body.pairingCode)}`);
+  await say(...STEWARD, String(stewardProof.body.pairingCode));
   await say(...STEWARD, "REVIEW");
   await say(...STEWARD, "1");
   await press(...STEWARD, "Approve");
   await press(...STEWARD, "High");
   const review = await say(...STEWARD, "Clear photos and counts, thank you");
   await say(...STEWARD, `CONFIRM ${token(review, "CONFIRM")}`);
-  await signAndSend("steward", "reviews");
+  await completeSigning(STEWARD[0], "steward", "reviews", "send");
 
   log("\n— Operator view —");
   const health = await fetch(`${base}/reporting/ops/health`, {
