@@ -47,4 +47,32 @@ describe("SubmissionDetails", () => {
     );
     expect(screen.queryByText("Counts as")).not.toBeInTheDocument();
   });
+
+  it("says nothing about a unit when the linked promise has none", () => {
+    renderWithProviders(
+      <SubmissionDetails
+        work={work}
+        gardenName="North Beds Garden"
+        actionTitle="Food waste pickup"
+        metadata={null}
+        promiseUnits=""
+      />
+    );
+    expect(screen.queryByText("Counts as")).not.toBeInTheDocument();
+    expect(screen.getByText("Food waste pickup")).toBeInTheDocument();
+  });
+
+  it("shows the unit with the gardener's note", () => {
+    renderWithProviders(
+      <SubmissionDetails
+        work={{ ...work, feedback: "Four buckets from the north lane." }}
+        gardenName="North Beds Garden"
+        actionTitle="Food waste pickup"
+        metadata={null}
+        promiseUnits="25 buckets"
+      />
+    );
+    expect(screen.getByText("25 buckets")).toBeInTheDocument();
+    expect(screen.getByText("Four buckets from the north lane.")).toBeInTheDocument();
+  });
 });
