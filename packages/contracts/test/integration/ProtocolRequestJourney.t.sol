@@ -104,7 +104,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
         );
     }
 
-    function testProtocolRequestJourney_FromGardenClaimThroughEarnedPayoutPreview() public {
+    function testIntegration_ProtocolRequest_fromGardenClaimThroughEarnedPayoutPreview() public {
         // ADM-139: a single Garden work row in an open protocol cycle.
         Pool.CreateCommitmentParams memory p = _baseParams(keccak256("service-relay"));
         p.poolId = protocolPool;
