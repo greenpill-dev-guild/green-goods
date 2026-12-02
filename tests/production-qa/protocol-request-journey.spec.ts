@@ -120,6 +120,14 @@ async function selectRequest(page: Page, endpoint: string) {
   }
   // An unclaimed public Request has no evidence connecting it to this QA garden. Walk the
   // garden's own claim history so an unrelated Request never supplies a downstream handoff.
+  const { CommitmentCycle: cycles } = await query<{ CommitmentCycle: { cycleId: string }[] }>(
+    page,
+    endpoint,
+    `query($root:String!){CommitmentCycle(where:{chainId:{_eq:42161},garden:{_ilike:$root},seedSeen:{_eq:true},state:{_eq:OPEN}}){cycleId}}`,
+    { root }
+  );
+  if (!cycles.length) blocked("ADM-139 needs an open protocol cycle for its Garden-work Request.");
+  const openCycleIds = cycles.map((cycle) => cycle.cycleId);
   let after = "";
   for (;;) {
     const { CommitmentClaimRequest: rows } = await query<{
@@ -137,11 +145,11 @@ async function selectRequest(page: Page, endpoint: string) {
     } = await query<{ Commitment: RequestRecord[] }>(
       page,
       endpoint,
-      `query($ids:[numeric!]!,$root:String!){Commitment(where:{chainId:{_eq:42161},commitmentId:{_in:$ids},
+      `query($ids:[numeric!]!,$root:String!,$cycles:[numeric!]!){Commitment(where:{chainId:{_eq:42161},commitmentId:{_in:$ids},cycleId:{_in:$cycles},
         creationSeen:{_eq:true},payerGarden:{_ilike:$root},direction:{_eq:REQUEST},commitmentType:{_eq:DOMAIN_IMPACT},
         claimMode:{_eq:APPROVAL_GATED},claimType:{_eq:GARDEN},considerationRail:{_eq:CELO_SETTLEMENT}},
         order_by:{commitmentId:desc},limit:1){${fields}}}`,
-      { ids: rows.map((row) => row.commitmentId), root }
+      { ids: rows.map((row) => row.commitmentId), root, cycles: openCycleIds }
     );
     if (request) return request;
     after = rows[rows.length - 1].id;
@@ -259,6 +267,8 @@ test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout pr
   const endpoint = await deployedIndexer(site);
   const request = await selectRequest(site, endpoint);
   const id = request.commitmentId;
+  if (!request.cycleId || request.cycleId === "0")
+    blocked("ADM-139 needs a protocol Garden-work Request attached to an open cycle.");
   expect(request).toMatchObject({
     direction: "REQUEST",
     commitmentType: "DOMAIN_IMPACT",
@@ -275,21 +285,26 @@ test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout pr
     CommitmentRequirement: requirements,
   } = await query<{
     CommitmentPool: { garden: Address; poolType: string }[];
-    CommitmentCycle: { poolId: string }[];
+    CommitmentCycle: { poolId: string; state: string }[];
     CommitmentRequirement: { actionUID: string; requiredCount: number; approvedCount: number }[];
   }>(
     site,
     endpoint,
     `query($id:numeric!,$pool:numeric!,$cycle:numeric!){
     CommitmentPool(where:{chainId:{_eq:42161},poolId:{_eq:$pool}}){garden poolType}
-    CommitmentCycle(where:{chainId:{_eq:42161},cycleId:{_eq:$cycle}}){poolId}
+    CommitmentCycle(where:{chainId:{_eq:42161},cycleId:{_eq:$cycle}}){poolId state}
     CommitmentRequirement(where:{chainId:{_eq:42161},commitmentId:{_eq:$id},creationSeen:{_eq:true}}){actionUID requiredCount approvedCount}}`,
-    { id, pool: request.poolId, cycle: request.cycleId ?? "0" }
+    { id, pool: request.poolId, cycle: request.cycleId }
   );
   expect(pool).toHaveLength(1);
   expect(pool[0].poolType).toBe("PROTOCOL");
   expect(getAddress(pool[0].garden)).toBe(root);
-  expect(cycle).toEqual([{ poolId: request.poolId }]);
+  expect(cycle).toHaveLength(1);
+  expect(cycle[0].poolId).toBe(request.poolId);
+  if (cycle[0].state !== "OPEN")
+    blocked(
+      "ADM-139 needs a Request in an open protocol cycle. Current cycle state: " + cycle[0].state
+    );
   expect(requirements).toHaveLength(1);
   expect(requirements[0].requiredCount).toBeGreaterThan(0);
   observed("ADM-139: located protocol Request " + id + " with one Garden work action row.");
