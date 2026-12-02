@@ -16,7 +16,7 @@ const request = {
   onBehalfOf: zeroAddress,
   domainTags: [],
   requirements: [{ actionUID: 0n, requiredCount: 1 }],
-  unitLabel: "reflections",
+  unitLabel: "hours",
   targetUnits: 1n,
   requiresAssessment: false,
   dueDate: 100n,
@@ -48,6 +48,7 @@ describe("protocol Request creation scope", () => {
     { claimMode: 0 },
     { direction: 0 },
     { targetUnits: 2n },
+    { unitLabel: "visits" },
     { requirements: [{ actionUID: 1n, requiredCount: 1 }] },
     { consideration: { ...request.consideration, amount: 1n } },
   ])("refuses a different creation term %o", (change) => expect(accepts(change)).toBe(false));

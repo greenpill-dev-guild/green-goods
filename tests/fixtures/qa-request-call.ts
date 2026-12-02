@@ -20,6 +20,7 @@ export function acceptsGardenRequest(
     claimType: number;
     claimMode: number;
     targetUnits: bigint;
+    unitLabel: string;
     requirements: { actionUID: bigint; requiredCount: number }[];
     confirmers: Address[];
     confirmationThreshold: number;
@@ -36,6 +37,7 @@ export function acceptsGardenRequest(
     p.claimType === 0 &&
     p.claimMode === 1 &&
     p.targetUnits === 1n &&
+    p.unitLabel === "hours" &&
     p.requirements.length === 1 &&
     p.requirements[0].actionUID === actionUID &&
     p.requirements[0].requiredCount === 1 &&

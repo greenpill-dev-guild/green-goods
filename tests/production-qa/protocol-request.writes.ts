@@ -113,7 +113,7 @@ test.describe("Protocol Request creator", () => {
     await dialog.getByLabel(/^title/i).fill(jobTitle());
     const next = dialog.getByRole("button", { name: "Next", exact: true });
     await next.click();
-    await dialog.getByLabel(/^unit/i).fill("reflections");
+    await expect(dialog.getByText("Counted in hours", { exact: true })).toBeVisible();
     await dialog.getByLabel(/^amount/i).fill("1");
     await dialog.getByRole("button", { name: "Add Action" }).click();
     const action = dialog.getByLabel("Action", { exact: true });
@@ -136,6 +136,7 @@ test.describe("Protocol Request creator", () => {
     await expect(review).toContainText(/the pool asks/i);
     await expect(review).toContainText(/learning reflection × 1/i);
     await expect(review).toContainText(/ordinary rule/i);
+    await expect(review).toContainText(/steward-reviewed/i);
     // The deployed composer has sent Individual here even for Garden work. Refuse the
     // immutable wrong class before signing, even if the case has a valid grant.
     await qa.authorizeWrite(hub, root, {
