@@ -230,8 +230,8 @@ export const test = base.extend<
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
     const brave = webMcpBrave
-      ? (process.env.GREEN_GOODS_BRAVE_BIN ??
-        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
+      ? process.env.GREEN_GOODS_BRAVE_BIN?.trim() ||
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
       : undefined;
     if (brave && !existsSync(brave)) blocked("this case needs a Brave installation with WebMCP");
     try {
