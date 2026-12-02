@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.25;
 
-import {AttestationRequest, AttestationRequestData, Attestation} from "@eas/IEAS.sol";
-import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
-import {ICommitmentPoolingModule as Pool} from "../../src/interfaces/ICommitmentPoolingModule.sol";
-import {ISettlementModule as Settlement} from "../../src/interfaces/ISettlementModule.sol";
-import {MockGardenAccessControl} from "../../src/mocks/GardenAccessControl.sol";
-import {NotGardenOperator} from "../../src/CommonErrors.sol";
-import {WorkResolver} from "../../src/resolvers/Work.sol";
-import {WorkApprovalResolver, SelfAttestation} from "../../src/resolvers/WorkApproval.sol";
-import {CommitmentPoolingFixture} from "../helpers/CommitmentPoolingFixture.sol";
+import { AttestationRequest, AttestationRequestData, Attestation } from "@eas/IEAS.sol";
+import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import { ICommitmentPoolingModule as Pool } from "../../src/interfaces/ICommitmentPoolingModule.sol";
+import { ISettlementModule as Settlement } from "../../src/interfaces/ISettlementModule.sol";
+import { MockGardenAccessControl } from "../../src/mocks/GardenAccessControl.sol";
+import { NotGardenOperator } from "../../src/CommonErrors.sol";
+import { WorkResolver } from "../../src/resolvers/Work.sol";
+import { WorkApprovalResolver, SelfAttestation } from "../../src/resolvers/WorkApproval.sol";
+import { CommitmentPoolingFixture } from "../helpers/CommitmentPoolingFixture.sol";
 
 /// @notice The protocol half of the catalog's service-relay journey, ending at the earned payout preview.
 /// @dev Runs on Foundry's ephemeral EVM. MockEAS stores attestations; the test delivers its callbacks
@@ -40,9 +40,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
         cycle = module.seedCycle(
             protocolPool, Pool.CycleType.Season, uint64(block.timestamp), uint64(block.timestamp + 7 days), "season"
         );
-        module.openCycle(
-            cycle, Pool.AllocationBps(5000, 2000, 1000, 1000, 500, 500), Pool.RecognitionPolicy(2000, 8000)
-        );
+        module.openCycle(cycle, Pool.AllocationBps(5000, 2000, 1000, 1000, 500, 500), Pool.RecognitionPolicy(2000, 8000));
         vm.stopPrank();
 
         vm.etch(POOL_GARDEN, type(MockGardenAccessControl).runtimeCode);
@@ -58,9 +56,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
         );
         address reviewImpl = address(new WorkApprovalResolver(address(mockEAS), address(actions)));
         reviewResolver = WorkApprovalResolver(
-            payable(address(
-                    new ERC1967Proxy(reviewImpl, abi.encodeCall(WorkApprovalResolver.initialize, (address(this))))
-                ))
+            payable(address(new ERC1967Proxy(reviewImpl, abi.encodeCall(WorkApprovalResolver.initialize, (address(this))))))
         );
         workResolver.setSchemaUID(WORK_SCHEMA_UID);
         reviewResolver.setSchemaUID(WORK_APPROVAL_SCHEMA_UID);
@@ -77,8 +73,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
                 new ERC1967Proxy(
                     impl,
                     abi.encodeCall(
-                        Settlement.initialize,
-                        (address(this), address(hats), address(module), ROOT_GARDEN, REWARD_TOKEN)
+                        Settlement.initialize, (address(this), address(hats), address(module), ROOT_GARDEN, REWARD_TOKEN)
                     )
                 )
             )
@@ -115,8 +110,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
         p.claimMode = Pool.ClaimMode.ApprovalGated;
         p.requirements = new Pool.CommitmentRequirementInput[](1);
         p.requirements[0] = Pool.CommitmentRequirementInput(0, 1);
-        p.consideration =
-            Pool.DeclaredConsideration(Pool.ConsiderationRail.CeloSettlement, address(0), address(0), REWARD);
+        p.consideration = Pool.DeclaredConsideration(Pool.ConsiderationRail.CeloSettlement, address(0), address(0), REWARD);
         vm.prank(CREATOR);
         uint256 id = module.createCommitment(p);
         assertEq(module.getCommitment(id).cycleId, cycle);
@@ -208,9 +202,7 @@ contract ProtocolRequestJourneyTest is CommitmentPoolingFixture {
         bytes memory data = abi.encode(uint256(0), work, true, "Evidence reviewed", uint8(2), uint8(1), "");
         vm.prank(CREATOR);
         bytes32 uid = mockEAS.attest(
-            AttestationRequest(
-                WORK_APPROVAL_SCHEMA_UID, AttestationRequestData(POOL_GARDEN, 0, false, bytes32(0), data, 0)
-            )
+            AttestationRequest(WORK_APPROVAL_SCHEMA_UID, AttestationRequestData(POOL_GARDEN, 0, false, bytes32(0), data, 0))
         );
         Attestation memory decision = mockEAS.getAttestation(uid);
         Attestation memory evaluatorReview = mockEAS.getAttestation(uid);
