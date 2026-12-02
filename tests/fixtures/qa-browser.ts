@@ -21,14 +21,22 @@ export interface QaBrowser {
 const INSTALL_ATTEMPTS = 4;
 const INSTALL_RETRY_MS = 5_000;
 
-export async function launchQaBrowser(env: NodeJS.ProcessEnv = process.env): Promise<QaBrowser> {
+export async function launchQaBrowser(
+  env: NodeJS.ProcessEnv = process.env,
+  braveExecutable?: string
+): Promise<QaBrowser> {
   const dir = mkdtempSync(join(tmpdir(), "green-goods-qa-"));
   const proxy = env.HTTPS_PROXY ?? env.https_proxy;
   const bypass = env.NO_PROXY ?? env.no_proxy;
   // Channel "chromium" is the full browser, headless by default. Playwright's default headless
   // shell has no web-app support, so it cannot install the App.
   const context = await chromium.launchPersistentContext(dir, {
-    channel: "chromium",
+    ...(braveExecutable
+      ? {
+          executablePath: braveExecutable,
+          args: ["--enable-features=WebMCP", "--enable-blink-features=WebMCP"],
+        }
+      : { channel: "chromium" }),
     headless: env.GREEN_GOODS_QA_HEADED !== "1",
     viewport: { width: 420, height: 860 },
     ...(proxy ? { proxy: { server: proxy, ...(bypass ? { bypass } : {}) } } : {}),
@@ -40,7 +48,7 @@ export async function launchQaBrowser(env: NodeJS.ProcessEnv = process.env): Pro
 
   return {
     context,
-    label: `Chromium ${browser.version()}`,
+    label: `${braveExecutable ? "Brave" : "Chromium"} ${browser.version()}`,
 
     async openInstalledApp(appOrigin) {
       const page = await context.newPage();

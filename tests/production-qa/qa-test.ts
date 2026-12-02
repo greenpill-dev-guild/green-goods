@@ -112,11 +112,12 @@ interface WriteScope {
 type QaKeys = ReturnType<typeof takeQaKeys>;
 
 export const test = base.extend<
-  { identity: Identity; writes: boolean; qa: QaCase },
+  { identity: Identity; writes: boolean; webMcpBrave: boolean; qa: QaCase },
   { qaPasskey: QaPasskeyGiven; qaKeys: QaKeys }
 >({
   identity: ["steward", { option: true }],
   writes: [false, { option: true }],
+  webMcpBrave: [false, { option: true }],
 
   qaKeys: [async ({}, use) => use(takeQaKeys()), { scope: "worker", auto: true }],
 
@@ -135,7 +136,7 @@ export const test = base.extend<
     { scope: "worker", auto: true },
   ],
 
-  qa: async ({ identity, writes: writeCase, qaKeys }, use, testInfo) => {
+  qa: async ({ identity, writes: writeCase, qaKeys, webMcpBrave }, use, testInfo) => {
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
@@ -228,8 +229,13 @@ export const test = base.extend<
     const signedIn: string[] = [];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
+    const brave = webMcpBrave
+      ? (process.env.GREEN_GOODS_BRAVE_BIN ??
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
+      : undefined;
+    if (brave && !existsSync(brave)) blocked("this case needs a Brave installation with WebMCP");
     try {
-      browser = await launchQaBrowser();
+      browser = await launchQaBrowser(process.env, brave);
     } catch (error) {
       // A case whose browser cannot start still leaves a receipt, so a setup failure is evidence too.
       writeReceipt(profile.evidenceDir, receiptName, {
