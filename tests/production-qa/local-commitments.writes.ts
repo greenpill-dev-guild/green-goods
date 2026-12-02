@@ -89,6 +89,7 @@ async function takeUp(qa: QaCase, seed: SeedCase) {
   const hash = creationHash(seed, ctx.garden, ctx.creator);
   if (!hash) return blocked("Needs the " + seed + " creation receipt from this job.");
   if (!ctx.canClaim) blocked("The QA gardener needs membership in the delivery garden.");
+  if (!ctx.hasRoom) blocked("Needs a free open-commitment slot for the QA gardener.");
   const local = await creation(hash, ctx.creator);
   expect(local.poolId).toBe(ctx.poolId);
   const id = local.commitmentId;

@@ -1,3 +1,4 @@
+import { deployedIndexer, query } from "./qa-indexer";
 import { createHash } from "node:crypto";
 import {
   createPublicClient,
@@ -64,10 +65,33 @@ export async function context() {
     rpc.readContract({ ...role, functionName: "isOperator", args: [creator] }),
     rpc.readContract({ ...role, functionName: "isGardener", args: [gardener] }),
   ]);
-  return { garden, creator, gardener, poolId, canSeed: owner || operator, canClaim };
+  const registry = {
+    address: getAddress(release.commitmentRegistry),
+    abi: parseAbi([
+      "function openCommitmentCountOf(uint256,address) view returns (uint256)",
+      "function providerOpenCommitmentCapOf(uint256) view returns (uint256)",
+    ]),
+  } as const;
+  const [count, cap] = await Promise.all([
+    rpc.readContract({
+      ...registry,
+      functionName: "openCommitmentCountOf",
+      args: [poolId, gardener],
+    }),
+    rpc.readContract({ ...registry, functionName: "providerOpenCommitmentCapOf", args: [poolId] }),
+  ]);
+  return {
+    garden,
+    creator,
+    gardener,
+    poolId,
+    canSeed: owner || operator,
+    canClaim,
+    hasRoom: count < cap,
+  };
 }
 export type LocalContext = Awaited<ReturnType<typeof context>>;
-export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext) {
+export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requireCampaign = true) {
   if (!ctx.canSeed) blocked("Needs a steward of the local QA garden.");
   const hub = await qa.openHub();
   await signInHub(hub);
@@ -77,19 +101,23 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext) {
   await expect(dialog).toBeVisible({ timeout: 45000 });
   // The title field is only on step one; use the named dialog for subsequent steps.
   const form = hub.getByRole("dialog", { name: /seed promises/i });
-  const cycle = form.getByLabel(/what does this promise tie to/i);
+  const cycle = form.getByLabel(/what does this (?:promise|commitment) tie to/i);
   let cycleId = 0n;
   let cycleName = "";
-  if (id === "ADM-140") {
-    const options = await cycle
-      .locator("option:enabled")
-      .evaluateAll((nodes) =>
-        nodes.map((n) => ({ value: (n as HTMLOptionElement).value, label: n.textContent ?? "" }))
-      );
-    const campaign = options.find((o) => /^campaign\s*·/i.test(o.label));
-    if (!campaign) blocked("Needs an open Campaign in the designated QA garden.");
-    cycleId = BigInt(campaign.value);
-    cycleName = campaign.label.replace(/^campaign\s*·\s*/i, "");
+  await expect(cycle).toBeVisible();
+  if (id === "ADM-140" && requireCampaign) {
+    const endpoint = await deployedIndexer(hub);
+    const { CommitmentCycle: cycles } = await query<{ CommitmentCycle: { cycleId: string }[] }>(
+      hub,
+      endpoint,
+      `query($pool:numeric!){CommitmentCycle(where:{chainId:{_eq:42161},poolId:{_eq:$pool},cycleType:{_eq:CAMPAIGN},state:{_eq:OPEN},seedSeen:{_eq:true}},order_by:{cycleId:desc}){cycleId}}`,
+      { pool: String(ctx.poolId) }
+    );
+    if (!cycles.length) blocked("Needs an open Campaign in the designated QA garden.");
+    cycleId = BigInt(cycles[0].cycleId);
+    const option = cycle.locator('option[value="' + cycleId + '"]');
+    await expect(option).toHaveCount(1);
+    cycleName = (await option.innerText()).replace(/^campaign\s*·\s*/i, "");
     expect(
       await rpc.readContract({
         address: moduleAddress,
@@ -102,7 +130,7 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext) {
   await cycle.selectOption(String(cycleId));
   const work = id === "ADM-140";
   await form.getByRole("radio", { name: work ? /garden work/i : /^support/i }).click();
-  await form.getByRole("radio", { name: /the pool asks/i }).click();
+  await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
   const next = form.getByRole("button", { name: "Next", exact: true });
   if (work) {
     await next.click();
@@ -143,10 +171,10 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext) {
   await next.click();
   const review = form.getByTestId("seed-review");
   await expect(review).toContainText(title);
-  await expect(review).toContainText(/the pool asks/i);
+  await expect(review).toContainText(/the pool (?:asks|requests)/i);
   await expect(review).toContainText(work ? /garden work/i : /support/i);
   if (work) {
-    await expect(review).toContainText(cycleName);
+    if (cycleName) await expect(review).toContainText(cycleName);
     await expect(review).toContainText(/learning reflection × 1/i);
     await expect(review).toContainText(/1 must confirm/i);
   }

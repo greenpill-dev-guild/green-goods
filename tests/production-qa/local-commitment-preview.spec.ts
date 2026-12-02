@@ -6,3 +6,8 @@ for (const id of ["ADM-125", "ADM-140"] as const) {
     expect(qa.broadcasts).toEqual([]);
   });
 }
+
+test("QA-LOCAL-FORM Exercise the named-confirmer form without a Campaign", async ({ qa }) => {
+  await preview(qa, "ADM-140", await context(), false);
+  expect(qa.broadcasts).toEqual([]);
+});
