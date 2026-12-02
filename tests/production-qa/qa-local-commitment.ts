@@ -1,0 +1,184 @@
+import { createHash } from "node:crypto";
+import {
+  createPublicClient,
+  http,
+  parseAbi,
+  getAddress,
+  zeroAddress,
+  type Address,
+  type Abi,
+  decodeFunctionData,
+  type Hex,
+} from "viem";
+import { arbitrum } from "viem/chains";
+import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json";
+import release from "../../packages/contracts/deployments/42161-latest.json";
+import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
+import {
+  blocked,
+  expect,
+  identityAddress,
+  profile,
+  signInHub,
+  skipTermsNotice,
+  type QaCase,
+} from "./qa-test";
+
+export type SeedCase = "ADM-125" | "ADM-140";
+export const moduleAddress = getAddress(release.commitmentPoolingModule);
+export const abi = pooling as Abi;
+export const rpc = createPublicClient({ chain: arbitrum, transport: http() });
+const gardenAbi = parseAbi([
+  "function isOwner(address) view returns (bool)",
+  "function isOperator(address) view returns (bool)",
+  "function isGardener(address) view returns (bool)",
+]);
+export function titleFor(caseId: SeedCase) {
+  const token = createHash("sha256")
+    .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
+    .digest("hex")
+    .slice(0, 16);
+  return "SYNTHETIC QA ONLY - " + caseId + " " + token;
+}
+export async function context() {
+  const configured = identityAddress("steward"),
+    member = identityAddress("gardener");
+  if (profile.chainId !== 42161 || !profile.gardenAddress || !configured || !member)
+    return blocked("Needs the designated Arbitrum QA garden and both QA identities.");
+  const garden = getAddress(profile.gardenAddress),
+    creator = getAddress(configured),
+    gardener = getAddress(member);
+  expect(garden).not.toBe(getAddress(release.rootGarden.address));
+  expect(creator).not.toBe(gardener);
+  const [poolId, pool] = (await rpc.readContract({
+    address: moduleAddress,
+    abi,
+    functionName: "getPoolByGarden",
+    args: [garden],
+  })) as [bigint, { state: number; garden: Address }];
+  if (!poolId || pool.state !== 3) blocked("Needs an open pool in the designated garden.");
+  expect(pool.garden).toBe(garden);
+  const role = { address: garden, abi: gardenAbi } as const;
+  const [owner, operator, canClaim] = await Promise.all([
+    rpc.readContract({ ...role, functionName: "isOwner", args: [creator] }),
+    rpc.readContract({ ...role, functionName: "isOperator", args: [creator] }),
+    rpc.readContract({ ...role, functionName: "isGardener", args: [gardener] }),
+  ]);
+  return { garden, creator, gardener, poolId, canSeed: owner || operator, canClaim };
+}
+export type LocalContext = Awaited<ReturnType<typeof context>>;
+export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext) {
+  if (!ctx.canSeed) blocked("Needs a steward of the local QA garden.");
+  const hub = await qa.openHub();
+  await signInHub(hub);
+  await hub.goto(new URL("/garden/pool/seed?gardenId=" + ctx.garden, profile.hubOrigin).href);
+  await skipTermsNotice(hub);
+  const dialog = hub.getByRole("dialog").filter({ has: hub.getByLabel(/^title/i) });
+  await expect(dialog).toBeVisible({ timeout: 45000 });
+  // The title field is only on step one; use the named dialog for subsequent steps.
+  const form = hub.getByRole("dialog", { name: /seed promises/i });
+  const cycle = form.getByLabel(/what does this promise tie to/i);
+  let cycleId = 0n;
+  let cycleName = "";
+  if (id === "ADM-140") {
+    const options = await cycle
+      .locator("option:enabled")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => ({ value: (n as HTMLOptionElement).value, label: n.textContent ?? "" }))
+      );
+    const campaign = options.find((o) => /^campaign\s*·/i.test(o.label));
+    if (!campaign) blocked("Needs an open Campaign in the designated QA garden.");
+    cycleId = BigInt(campaign.value);
+    cycleName = campaign.label.replace(/^campaign\s*·\s*/i, "");
+    expect(
+      await rpc.readContract({
+        address: moduleAddress,
+        abi,
+        functionName: "getCycle",
+        args: [cycleId],
+      })
+    ).toMatchObject({ poolId: ctx.poolId, cycleType: 1, state: 2 });
+  }
+  await cycle.selectOption(String(cycleId));
+  const work = id === "ADM-140";
+  await form.getByRole("radio", { name: work ? /garden work/i : /^support/i }).click();
+  await form.getByRole("radio", { name: /the pool asks/i }).click();
+  const next = form.getByRole("button", { name: "Next", exact: true });
+  if (work) {
+    await next.click();
+    await expect(form.getByLabel(/^title/i)).toBeVisible();
+  }
+  const title = titleFor(id);
+  await form.getByLabel(/^title/i).fill(title);
+  await next.click();
+  if (!work) await form.getByLabel(/^unit/i).fill("visits");
+  await form.getByLabel(/^amount/i).fill("1");
+  let actionUID: bigint | undefined;
+  if (work) {
+    await form.getByRole("button", { name: "Add Action" }).click();
+    const action = form.getByLabel("Action", { exact: true });
+    const choice = action.locator("option:enabled").filter({ hasText: /^Learning Reflection$/i });
+    if (!(await choice.count()))
+      blocked("Needs the active Learning Reflection action for this garden.");
+    await expect(choice).toHaveCount(1);
+    actionUID = BigInt((await choice.getAttribute("value"))!);
+    await action.selectOption(String(actionUID));
+  }
+  await next.click();
+  await form.getByRole("radio", { name: /^open\b/i }).click();
+  if (work) {
+    const input = form.getByLabel(/^add a confirmer/i),
+      add = form.getByRole("button", { name: "Add", exact: true });
+    await input.fill(zeroAddress);
+    await add.click();
+    await expect(form.getByText(/enter a confirmer.s own name or address/i)).toBeVisible();
+    await input.fill(ctx.creator);
+    await add.click();
+    await expect(form.getByRole("button", { name: /^remove /i })).toHaveCount(1);
+    await input.fill(ctx.creator);
+    await add.click();
+    await expect(form.getByText("Already named.")).toBeVisible();
+    await input.fill("");
+  }
+  await next.click();
+  const review = form.getByTestId("seed-review");
+  await expect(review).toContainText(title);
+  await expect(review).toContainText(/the pool asks/i);
+  await expect(review).toContainText(work ? /garden work/i : /support/i);
+  if (work) {
+    await expect(review).toContainText(cycleName);
+    await expect(review).toContainText(/learning reflection × 1/i);
+    await expect(review).toContainText(/1 must confirm/i);
+  }
+  await expect(form.getByRole("button", { name: "Create Promise", exact: true })).toBeEnabled();
+  const acceptsCall = (data: Hex) => {
+    const decoded = decodeFunctionData({ abi, data });
+    if (decoded.functionName !== "createCommitment") return false;
+    const p = decoded.args?.[0] as CommitmentCreationPayload;
+    return (
+      p.poolId === ctx.poolId &&
+      p.cycleId === cycleId &&
+      p.commitmentSeriesId === 0n &&
+      p.onBehalfOf === zeroAddress &&
+      p.direction === 1 &&
+      p.commitmentType === (work ? 0 : 1) &&
+      p.claimType === 1 &&
+      p.claimMode === 0 &&
+      p.targetUnits === 1n &&
+      p.unitLabel === (work ? "hours" : "visits") &&
+      !p.requiresAssessment &&
+      p.counterCommitmentId === 0n &&
+      p.consideration.amount === 0n &&
+      p.consideration.rail === 0 &&
+      p.confirmationThreshold === 1 &&
+      (work
+        ? p.requirements.length === 1 &&
+          p.requirements[0].actionUID === actionUID &&
+          p.requirements[0].requiredCount === 1 &&
+          p.confirmers.length === 1 &&
+          getAddress(p.confirmers[0]) === ctx.creator
+        : !p.requirements.length && !p.confirmers.length)
+    );
+  };
+  return { hub, form, title, cycleId, acceptsCall };
+}
