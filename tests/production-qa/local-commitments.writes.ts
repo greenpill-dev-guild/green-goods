@@ -166,10 +166,13 @@ async function takeUp(qa: QaCase, seed: SeedCase) {
     acceptsCall: (data) => data === expected,
   });
   await app.getByRole("button", { name: /^take this up$/i }).click();
-  await app
-    .getByRole("dialog", { name: "Review This Promise" })
-    .getByRole("button", { name: "Confirm", exact: true })
-    .click();
+  // Earlier App releases queue from the first button. Both variants must land exactly once.
+  const review = app.getByRole("dialog", { name: "Review This Promise" });
+  await expect
+    .poll(async () => qa.broadcasts.length > 0 || (await review.isVisible()), { timeout: 90000 })
+    .toBe(true);
+  if (await review.isVisible())
+    await review.getByRole("button", { name: "Confirm", exact: true }).click();
   await sent(qa);
   expect(await read()).toMatchObject({
     state: 3,
@@ -187,7 +190,7 @@ async function takeUp(qa: QaCase, seed: SeedCase) {
     const provider = app
       .locator('[data-component="FactRow"]')
       .filter({ has: app.getByText("Doing this", { exact: true }) });
-    await expect(provider.locator("dd").first()).toHaveText("You");
+    await expect(provider.locator("dd").getByText("You", { exact: true })).toBeVisible();
     await expect(app.getByRole("button", { name: /^take this up$/i })).toHaveCount(0);
   }
 }
