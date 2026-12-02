@@ -129,6 +129,7 @@ export function prepareDepositBatch(input: {
 const DEPOSIT_EVENTS = parseAbi([
   "event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares)",
   "event Deposit(address indexed depositor, uint256 amount, address indexed token)",
+  "event Deposited(address indexed funder, address indexed asset, uint256 amount)",
   "event Approval(address indexed owner, address indexed spender, uint256 value)",
 ]);
 
@@ -144,6 +145,7 @@ const same = (left: unknown, right: unknown) =>
 function proves(
   item: PreparedBatch["items"][number],
   account: Address,
+  target: DepositTarget,
   logs: readonly Log[]
 ): boolean {
   const events = parseEventLogs({ abi: DEPOSIT_EVENTS, logs: [...logs], strict: false }).filter(
@@ -159,11 +161,24 @@ function proves(
         same(args.spender, first) &&
         args.value === second
       );
-    if (log.eventName !== "Deposit") return false;
-    // A vault's call names its receiver, and a jar's has only the amount.
-    return second === undefined
-      ? same(args.depositor, account) && args.amount === first
-      : same(args.sender, account) && same(args.owner, second) && args.assets === first;
+    if (target.kind === "jar") {
+      if (log.eventName === "Deposited")
+        return (
+          same(args.funder, account) && same(args.asset, target.asset) && args.amount === first
+        );
+      return (
+        log.eventName === "Deposit" &&
+        same(args.depositor, account) &&
+        same(args.token, target.asset) &&
+        args.amount === first
+      );
+    }
+    return (
+      log.eventName === "Deposit" &&
+      same(args.sender, account) &&
+      same(args.owner, second) &&
+      args.assets === first
+    );
   });
 }
 
@@ -177,7 +192,7 @@ interface DepositBatchInput {
 
 function verifyDeposit(
   prepared: PreparedBatch,
-  { chain, retryMs }: Pick<DepositBatchInput, "chain" | "retryMs">
+  { chain, retryMs, target }: Pick<DepositBatchInput, "chain" | "retryMs" | "target">
 ): VerifyBatchItems {
   const proven = async (itemId: string, receipts: readonly BatchReceipt[]) => {
     const item = prepared.items.find((candidate) => candidate.id === itemId);
@@ -186,7 +201,7 @@ function verifyDeposit(
     const logs = await Promise.all(receipts.map((r) => chain.logsOf(r.transactionHash))).catch(
       () => []
     );
-    return proves(item, prepared.account, logs.flat());
+    return proves(item, prepared.account, target, logs.flat());
   };
   return (execution) =>
     verifyByReading((itemId) => proven(itemId, execution.receipts), retryMs)(execution);
