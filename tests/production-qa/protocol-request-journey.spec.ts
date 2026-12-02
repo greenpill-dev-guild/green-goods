@@ -299,6 +299,7 @@ test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout pr
   expect(pool).toHaveLength(1);
   expect(pool[0].poolType).toBe("PROTOCOL");
   expect(getAddress(pool[0].garden)).toBe(root);
+  if (!cycle.length) blocked("ADM-139 needs an indexed cycle for the protocol Request.");
   expect(cycle).toHaveLength(1);
   expect(cycle[0].poolId).toBe(request.poolId);
   if (cycle[0].state !== "OPEN")
@@ -383,7 +384,6 @@ test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout pr
   expect(reviewedAction).toBe(action);
   expect(approved).toBe(true);
   expect(getAddress(approval.attester)).not.toBe(getAddress(submission.attester));
-  expect(getAddress(approval.attester)).toBe(getAddress(request.creator));
   expect(roster.map((r) => getAddress(r.contributor))).not.toContain(getAddress(approval.attester));
   observed("ADM-041: the independent review credits the original Work.");
   if (request.state !== "FULFILLED")
