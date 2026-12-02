@@ -176,6 +176,7 @@ export class QaSigner {
   private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
   private calldata: string[] = [];
+  private acceptsCall?: (data: Hex) => boolean;
   private readonly chain: Chain;
   private readonly publicClient;
   private readonly walletClient;
@@ -223,7 +224,11 @@ export class QaSigner {
    * cap. Throws the guard's refusal otherwise. Only the named contracts may then be called, with
    * calldata that carries every given fragment (an address or id the write must be about).
    */
-  async authorize(contracts: string[], calldata: string[] = []): Promise<void> {
+  async authorize(
+    contracts: string[],
+    calldata: string[] = [],
+    acceptsCall?: (data: Hex) => boolean
+  ): Promise<void> {
     if (!contracts.length || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
     }
@@ -256,6 +261,7 @@ export class QaSigner {
     }
     this.contracts = new Set(contracts.map((c) => getAddress(c)));
     this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
+    this.acceptsCall = acceptsCall;
     this.authorized = true;
   }
 
@@ -416,6 +422,9 @@ export class QaSigner {
       await checkWithdrawalPosition(this.publicClient, vault, this.address);
       // The Hub permits 1% slippage. The scoped signer can only sign the zero-loss version.
       calldata = exact;
+    }
+    if (this.acceptsCall && !this.acceptsCall(calldata ?? "0x")) {
+      throw new SendRefused(4001, "The transaction differs from the case's approved operation");
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,
