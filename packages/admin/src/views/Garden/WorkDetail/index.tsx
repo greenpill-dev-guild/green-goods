@@ -1,4 +1,10 @@
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
+import {
+  useCommitment,
+  useCommitmentWorkAttributionsForWork,
+} from "@green-goods/shared/commitment-pooling";
+import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { useResolvedWorkDetail } from "@green-goods/shared/hooks/admin-ui/garden/useResolvedWorkDetail";
 import { trackWorkApprovalPresentationFailed } from "@green-goods/shared/modules/app/analytics-events";
 import { logger } from "@green-goods/shared/modules/app/logger";
@@ -123,6 +129,23 @@ export function WorkDetailPanel({
   onSuccess,
 }: WorkDetailPanelProps) {
   const { formatMessage, locale } = useIntl();
+  const { attributions } = useCommitmentWorkAttributionsForWork({
+    chainId: DEFAULT_CHAIN_ID,
+    workUID: workId,
+  });
+  const linkedAttribution = attributions.find((entry) => entry.linked) ?? null;
+  const linkedCommitment = useCommitment(
+    { chainId: DEFAULT_CHAIN_ID, commitmentId: linkedAttribution?.commitmentId ?? 0n },
+    { enabled: linkedAttribution !== null }
+  );
+  const linkedUnit = linkedCommitment.commitment?.unitLabel;
+  const promiseUnits = linkedUnit
+    ? formatCommitmentUnits(
+        { formatMessage, locale },
+        linkedCommitment.commitment?.targetUnits ?? 0n,
+        linkedUnit
+      )
+    : null;
   const resolved = useResolvedWorkDetail(workId);
   const { garden, action, canReview, canApproveOrReject, metadata } = resolved;
   const decided =
@@ -280,6 +303,7 @@ export function WorkDetailPanel({
               actionTitle={localizedActionTitle}
               actionSlug={action?.slug}
               metadata={metadata}
+              promiseUnits={promiseUnits}
             />
           </div>
           <div className="lg:sticky lg:top-0 lg:col-span-2">
@@ -322,6 +346,7 @@ export function WorkDetailPanel({
             actionTitle={localizedActionTitle}
             actionSlug={action?.slug}
             metadata={metadata}
+            promiseUnits={promiseUnits}
           />
         </div>
 

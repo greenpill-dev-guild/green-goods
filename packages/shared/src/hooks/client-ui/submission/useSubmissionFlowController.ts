@@ -55,6 +55,9 @@ export type SubmissionPromiseDirection = NonNullable<CommitmentReadModel["direct
 export interface SubmissionPromise {
   title: string;
   direction: SubmissionPromiseDirection | null;
+  /** What it counts, when the log knows, so the unit stays visible through review. */
+  unitLabel?: string | null;
+  targetUnits?: bigint;
 }
 
 /** The forward act on the current stage, except where it goes. */
@@ -216,6 +219,8 @@ function workKind(controller: WorkSubmissionFlowController): SubmissionKindModul
       ? {
           title: controller.linkIntent.commitmentTitle,
           direction: controller.linkIntent.direction ?? null,
+          unitLabel: controller.linkIntent.unitLabel,
+          targetUnits: controller.linkIntent.targetUnits,
         }
       : null,
     identity: null,
@@ -278,7 +283,12 @@ function evidenceKind(
     },
     completed: false,
     promise: controller.commitment
-      ? { title: input.promiseTitle, direction: controller.commitment.direction ?? null }
+      ? {
+          title: input.promiseTitle,
+          direction: controller.commitment.direction ?? null,
+          unitLabel: controller.commitment.unitLabel,
+          targetUnits: controller.commitment.targetUnits,
+        }
       : null,
     identity: `${input.commitmentId === null ? "" : input.commitmentId.toString()}:${controller.viewer ?? ""}`,
   };

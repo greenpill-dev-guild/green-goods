@@ -79,7 +79,7 @@ export function SeedStepReview({
 }: SeedStepReviewProps) {
   const { formatMessage, locale } = useIntl();
   const count = values.count ?? 1;
-  // Garden work's unit is set to hours, in the steward's language, when the kind is chosen.
+  // The unit the steward named, for garden work as well as support.
   const unit = values.unitLabel;
   const cycleLabel = cycleOptions.find((option) => option.value === values.cycleId)?.label ?? "—";
 

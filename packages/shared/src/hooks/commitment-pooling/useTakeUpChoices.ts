@@ -87,6 +87,8 @@ export function takeUpAsk(
         direction: commitment.direction,
         returnTo,
         takesUp: true,
+        targetUnits: commitment.targetUnits,
+        unitLabel: commitment.unitLabel ?? null,
       })
     ),
   };

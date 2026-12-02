@@ -70,6 +70,22 @@ export const WithoutMetadata: Story = {
   },
 };
 
+/** A linked garden-work upload, reviewed in the unit the promise counts. */
+export const CountsAsBuckets: Story = {
+  args: {
+    work: {
+      ...BASE_WORK,
+      title: "Weekly waste collection",
+      feedback: "",
+    },
+    gardenName: "North Beds Garden",
+    actionTitle: "Food waste pickup",
+    actionSlug: "waste.pickup",
+    metadata: null,
+    promiseUnits: "25 buckets",
+  },
+};
+
 export const WithFeedback: Story = {
   args: {
     work: {

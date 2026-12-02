@@ -136,11 +136,14 @@ describe("SeedStepHowMuch", () => {
     expect(screen.getByLabelText(/^due in/i)).toHaveValue("14");
   });
 
-  it("counts garden work in hours as a fact, and keeps it by its approved actions", async () => {
+  it("lets a steward name the unit garden work counts, and keeps it by its approved actions", async () => {
     renderWithProviders(<Harness kind="GARDEN_WORK" unitLabel="hours" />);
 
-    expect(screen.getByText("Counted in hours")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^unit/i)).toBeNull();
+    const unit = screen.getByLabelText(/^unit/i);
+    expect(unit).toHaveValue("hours");
+    fireEvent.change(unit, { target: { value: "buckets" } });
+    expect(unit).toHaveValue("buckets");
+    expect(screen.queryByText("Counted in hours")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "12" }));
     expect(screen.getByLabelText(/^amount/i)).toHaveValue("12");
     fireEvent.change(screen.getByLabelText(/^due in/i), { target: { value: "30" } });

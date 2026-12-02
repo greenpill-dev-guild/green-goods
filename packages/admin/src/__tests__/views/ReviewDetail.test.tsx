@@ -25,6 +25,9 @@ let mockSelectedGarden: { id: string; name: string } | null = {
 
 vi.mock("@green-goods/shared/config/blockchain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
+  // Work detail reads a linked promise's unit through the indexer client, which
+  // is built at import. Nothing is fetched.
+  getIndexerUrl: () => "http://127.0.0.1:9/graphql",
 }));
 
 vi.mock("@green-goods/shared/config/default-chain", () => ({
@@ -63,6 +66,11 @@ vi.mock("@green-goods/shared/hooks/work/useWorks", () => ({
 // The work detail reads its metadata file; these works carry none.
 vi.mock("@green-goods/shared/hooks/work/useWorkMetadata", () => ({
   useWorkMetadata: () => ({ metadata: null, status: "success", error: null, retryFetch: () => {} }),
+}));
+
+vi.mock("@green-goods/shared/commitment-pooling", () => ({
+  useCommitmentWorkAttributionsForWork: () => ({ attributions: [] }),
+  useCommitment: () => ({ commitment: null }),
 }));
 
 vi.mock("@green-goods/shared/modules/app/analytics-events", () => ({
