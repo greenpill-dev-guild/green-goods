@@ -14,12 +14,12 @@ import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { formatTokenAmount } from "../../packages/shared/src/utils/blockchain/vaults";
 import { deployedIndexer, query } from "./qa-indexer";
-import { blocked, expect, identityAddress, profile, signInHub, test } from "./qa-test";
+import { blocked, expect, identityAddress, profile, signInApp, signInHub, test } from "./qa-test";
 
 // These read-only witnesses use QA check names. An indexed record cannot certify that Scout
 // performed a catalog write in the current run. Use one named Request for a current-cycle check.
 const rpc = createPublicClient({ chain: arbitrum, transport: http() });
-const root = getAddress(deployment.rootGarden);
+const root = getAddress(deployment.rootGarden.address);
 const settlement = getAddress(deployment.settlementModule);
 const abi = parseAbi([
   "function settlementAccountOf(address garden) view returns ((uint64 chainId,address account,bool active,address[3] recoveryOwners,address rolesModifier,bytes32 roleKey,bytes32 allowanceKey,bytes32 permissionsConfigHash,bytes32 recoveryConfigHash,uint8 recoveryThreshold))",
@@ -236,6 +236,22 @@ test.describe("Signed-out service relay prerequisites", () => {
   });
 });
 
+test("QA-RELAY-DISCOVERY Open the protocol garden's Requests in the installed App", async ({
+  qa,
+}) => {
+  const app = await qa.openApp();
+  await signInApp(app);
+  await app.goto(new URL("/home/" + root.toLowerCase(), profile.appOrigin).href);
+  const header = app.getByTestId("garden-header").filter({ visible: true });
+  const tab = header.getByTestId("tab-pool");
+  await tab.click({ timeout: 30_000 });
+  await expect(tab).toHaveAttribute("aria-current", "true");
+  const kind = app.getByRole("combobox", { name: "Kind" });
+  await kind.selectOption("REQUEST");
+  await expect(kind).toHaveValue("REQUEST");
+  expect(new URL(app.url()).pathname.toLowerCase()).toContain(root.toLowerCase());
+});
+
 test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout preview", async ({
   qa,
 }) => {
@@ -320,7 +336,7 @@ test("QA-RELAY-REQUEST Trace one protocol Request to its earned garden payout pr
   const blockNumber = await rpc.getBlockNumber();
   const attestation = (uid: Hex) =>
     rpc.readContract({
-      address: getAddress(deployment.eas),
+      address: getAddress(deployment.eas.address),
       abi,
       functionName: "getAttestation",
       args: [uid],
