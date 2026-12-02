@@ -29,6 +29,7 @@ const EVENTS = parseAbi([
 ]);
 const JAR_EVENTS = parseAbi([
   "event Deposit(address indexed depositor, uint256 amount, address indexed token)",
+  "event Deposited(address indexed funder, address indexed asset, uint256 amount)",
 ]);
 
 /** Every test gets its own addresses: the journal outlives each one. */
@@ -53,14 +54,26 @@ function vaultDepositLog(
   };
 }
 
-function jarDepositLog(jar: Address, depositor: Address, token: Address, amount: bigint) {
+function jarDepositLog(
+  jar: Address,
+  depositor: Address,
+  token: Address,
+  amount: bigint,
+  hats = false
+) {
   return {
     address: jar,
-    topics: encodeEventTopics({
-      abi: JAR_EVENTS,
-      eventName: "Deposit",
-      args: { depositor, token },
-    }) as Log["topics"],
+    topics: hats
+      ? (encodeEventTopics({
+          abi: JAR_EVENTS,
+          eventName: "Deposited",
+          args: { funder: depositor, asset: token },
+        }) as Log["topics"])
+      : (encodeEventTopics({
+          abi: JAR_EVENTS,
+          eventName: "Deposit",
+          args: { depositor, token },
+        }) as Log["topics"]),
     data: encodeAbiParameters([{ type: "uint256" }], [amount]),
   } as Partial<Log>;
 }
@@ -187,6 +200,27 @@ describe("depositRoute", () => {
       expect(route({ action, asset: dai, passkeyProfile: "kernel-0.3.3-pilot" })).toBeNull();
     }
   });
+
+  it.each([
+    ["beta.hub.greengoods.app", true],
+    ["beta.admin.greengoods.app", true],
+    ["hub.greengoods.app", false],
+    ["beta.greengoods.app", false],
+  ])("scopes the Kernel 0.3.3 DAI jar pilot on %s", (hostname, enabled) => {
+    vi.stubGlobal("location", { hostname });
+    try {
+      const pilot = {
+        passkeyProfile: "kernel-0.3.3",
+        asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
+      } as const;
+      expect(route({ ...pilot, action: "jar-deposit" })).toEqual(enabled ? { atomic: true } : null);
+      expect(route({ ...pilot, action: "jar-deposit", asset })).toBeNull();
+      expect(route({ ...pilot, action: "jar-deposit", chainId: 100 })).toBeNull();
+      expect(route({ ...pilot, action: "vault-deposit" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("sendDepositBatch", () => {
@@ -235,10 +269,13 @@ describe("sendDepositBatch", () => {
     await expect(send(50n)).rejects.toThrow("batch-items-held");
   });
 
-  it("confirms a jar by its own Deposit event", async () => {
+  it.each([
+    false,
+    true,
+  ])("confirms the jar receipt for the matching asset (Hats: %s)", async (hats) => {
     const { input, logs, account, asset } = setup(CONFIRMED, 100n);
     const jar = address();
-    logs.push(jarDepositLog(jar, account, asset, 100n));
+    logs.push(jarDepositLog(jar, account, asset, 100n, hats));
 
     await expect(
       sendDepositBatch({
@@ -254,6 +291,19 @@ describe("sendDepositBatch", () => {
   it.each([
     ["another amount", (a: Address, j: Address, t: Address) => [jarDepositLog(j, a, t, 99n)]],
     ["another depositor", (_a: Address, j: Address, t: Address) => [jarDepositLog(j, j, t, 100n)]],
+    ["another asset", (a: Address, j: Address) => [jarDepositLog(j, a, address(), 100n)]],
+    [
+      "another Hats asset",
+      (a: Address, j: Address) => [jarDepositLog(j, a, address(), 100n, true)],
+    ],
+    [
+      "another Hats funder",
+      (_a: Address, j: Address, t: Address) => [jarDepositLog(j, address(), t, 100n, true)],
+    ],
+    [
+      "another Hats amount",
+      (a: Address, j: Address, t: Address) => [jarDepositLog(j, a, t, 99n, true)],
+    ],
   ])("is not done with a jar's event for %s", async (_case, logsFor) => {
     const { input, logs, account, asset } = setup(CONFIRMED, 100n);
     const jar = address();

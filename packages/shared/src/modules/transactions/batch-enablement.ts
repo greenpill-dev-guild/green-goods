@@ -37,6 +37,8 @@ export type BatchEnablement = RailListing &
     | { action: DepositAction; asset: Address }
   );
 
+type BatchListing = BatchEnablement & { hosts?: readonly string[] };
+
 /**
  * What may send as one batch. `getBatchCapability` only checks an encoding, so a listing waits for
  * a live batch on that rail, account profile, and chain. A passkey signs only on a deployed host,
@@ -44,7 +46,7 @@ export type BatchEnablement = RailListing &
  * Removing one stops new batches; a save already sent still recovers, because recovery never reads
  * this list.
  */
-export const ENABLED_BATCHES: readonly BatchEnablement[] = [
+export const ENABLED_BATCHES: readonly BatchListing[] = [
   { action: "garden-settings", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
   { action: "pool-setup", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
   { action: "add-members", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
@@ -74,6 +76,14 @@ export const ENABLED_BATCHES: readonly BatchEnablement[] = [
     asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
   },
   {
+    action: "jar-deposit",
+    rail: "passkey",
+    profile: "kernel-0.3.3",
+    chainId: 42161,
+    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
+    hosts: ["beta.hub.greengoods.app", "beta.admin.greengoods.app"],
+  },
+  {
     action: "vault-deposit",
     rail: "wallet",
     profile: "sequential",
@@ -91,7 +101,7 @@ export const ENABLED_BATCHES: readonly BatchEnablement[] = [
 
 export function isBatchEnabled(
   query: BatchEnablement,
-  list: readonly BatchEnablement[] = ENABLED_BATCHES
+  list: readonly BatchListing[] = ENABLED_BATCHES
 ): boolean {
   return list.some(
     (entry) =>
@@ -99,6 +109,7 @@ export function isBatchEnabled(
       entry.rail === query.rail &&
       entry.profile === query.profile &&
       entry.chainId === query.chainId &&
-      entry.asset?.toLowerCase() === query.asset?.toLowerCase()
+      entry.asset?.toLowerCase() === query.asset?.toLowerCase() &&
+      (!entry.hosts || entry.hosts.includes(globalThis.location?.hostname ?? ""))
   );
 }
