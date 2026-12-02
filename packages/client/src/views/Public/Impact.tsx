@@ -2,7 +2,9 @@ import { DOMAIN_TOKEN_SLUG } from "@green-goods/shared/types/domain";
 import { ALL_DOMAINS, DOMAIN_LABELS } from "@green-goods/shared/utils/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { NativeSelect } from "@green-goods/shared/components/Form/ControlPrimitives";
+import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import {
+  isGardenPubliclyVisible,
   type PublicGardenSummary,
   usePublicGardens,
 } from "@green-goods/shared/hooks/public/usePublicGardens";
@@ -103,6 +105,7 @@ export default function ImpactPage() {
   // pagination are pure client-side concerns over a stable dataset.
   const evidence = usePublicImpactEvidence({ pageSize: PUBLIC_IMPACT_RECORD_FETCH_CAP });
   const { data: gardens = [] } = usePublicGardens();
+  const { data: indexedGardens } = useGardens();
   const [activeRecord, setActiveRecord] = useState<PublicImpactEvidenceRecord | null>(null);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [domainFilter, setDomainFilter] = useState<EditorialDomain>("all");
@@ -197,8 +200,7 @@ export default function ImpactPage() {
     setPage(1);
   };
 
-  // Gardens sorted by name so the visitor scans predictably; the data comes back by latest
-  // activity. One memo, not a sorted list feeding a second (react-patterns Rule 9).
+  // The picker uses indexed gardens so visitors can find them before their first approved work.
   const gardenSelectOptions = useMemo<EditorialSelectOption[]>(
     () => [
       {
@@ -208,11 +210,12 @@ export default function ImpactPage() {
           defaultMessage: "All gardens",
         }),
       },
-      ...[...gardens]
+      ...(indexedGardens ?? [])
+        .filter(isGardenPubliclyVisible)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((garden) => ({ value: garden.id, label: garden.name })),
     ],
-    [gardens, formatMessage]
+    [indexedGardens, formatMessage]
   );
 
   const canPrev = page > 1;
