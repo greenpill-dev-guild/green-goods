@@ -95,7 +95,6 @@ test.describe("Donation wallet rejection", () => {
     const amount = card.getByLabel("Amount", { exact: true });
     const idle = card.locator('[data-component="PublicFundingCard"]');
     await expect(card.getByRole("button", { name: /^manage$/i })).toBeVisible();
-    donationPage = page;
     const dai = card.getByRole("button", { name: /DAI.*Stablecoin/i });
     if (!(await dai.count())) blocked("The test garden has no selectable DAI donation jar");
     await dai.click();
