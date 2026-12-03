@@ -55,7 +55,7 @@ function checkPriorAttempt(caseId: string, garden: Address, steward: Address) {
   }
 }
 
-async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057") {
+async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "preview" | "write") {
   const season = caseId === "ADM-057";
   const kind = season ? "Season" : "Campaign";
   const signer = identityAddress("steward");
@@ -81,7 +81,10 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057") {
   const reader = hub.locator('[data-component="GardenPoolReaderView"]');
   await expect(cycles.or(reader).first()).toBeVisible({ timeout: 45000 });
   if (await reader.isVisible()) blocked("Needs management access to the designated QA garden.");
-  const existing = cycles.getByText("Season", { exact: true }).locator("../..");
+  const existing = cycles
+    .locator(":scope > div")
+    .filter({ has: hub.getByText("Season", { exact: true }) })
+    .first();
   if (season && pool.openSeasonCycleId !== 0n)
     return blocked(
       "Needs a Ready or Open QA pool with no running Season. The existing Season must finish first."
@@ -137,6 +140,7 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057") {
     exact: true,
   });
   await expect(submit).toBeEnabled();
+  if (mode === "preview") return;
   const type = season ? 0 : 1,
     from = BigInt(dates.start),
     to = BigInt(dates.end);
@@ -243,8 +247,19 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057") {
   }
 }
 
-test.use({ identity: "steward", writes: true });
-test("ADM-057 Start and open a Season in the QA garden", async ({ qa }) =>
-  exerciseCycle(qa, "ADM-057"));
-test("ADM-038 Open a relay Campaign beside the QA Season before making promises", async ({ qa }) =>
-  exerciseCycle(qa, "ADM-038"));
+test.use({ identity: "steward" });
+test.describe("Cycle form previews", () => {
+  test("QA-CYCLE-SEASON Inspect the new Season through its wallet prompt count", async ({ qa }) =>
+    exerciseCycle(qa, "ADM-057", "preview"));
+  test("QA-CYCLE-CAMPAIGN Inspect the relay Campaign through its wallet prompt count", async ({
+    qa,
+  }) => exerciseCycle(qa, "ADM-038", "preview"));
+});
+test.describe("Cycle writes", () => {
+  test.use({ writes: true });
+  test("ADM-057 Start and open a Season in the QA garden", async ({ qa }) =>
+    exerciseCycle(qa, "ADM-057", "write"));
+  test("ADM-038 Open a relay Campaign beside the QA Season before making promises", async ({
+    qa,
+  }) => exerciseCycle(qa, "ADM-038", "write"));
+});
