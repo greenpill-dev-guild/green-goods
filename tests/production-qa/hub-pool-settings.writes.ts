@@ -26,13 +26,17 @@ const rpc = createPublicClient({ chain: arbitrum, transport: http() });
 const abi = parseAbi([
   "struct Pool { address garden; uint8 poolType; uint8 state; bool proofEnabled; bool settlementEnabled; string charterCID; uint256 openSeasonCycleId; address settlementAdapter; uint32 liveCommitmentCount; uint32 nonTerminalCycleCount; }",
   "function getPoolByGarden(address) view returns (uint256, Pool)",
-  "function providerOpenCommitmentCapOf(uint256) view returns (uint256)",
   "function setPoolCharter(uint256,string)",
   "function setProviderOpenCommitmentCap(uint256,uint256)",
 ]);
 const contract = { address, abi };
 const capOf = (id: bigint) =>
-  rpc.readContract({ ...contract, functionName: "providerOpenCommitmentCapOf", args: [id] });
+  rpc.readContract({
+    address: getAddress(deployment.commitmentRegistry),
+    abi: parseAbi(["function providerOpenCommitmentCapOf(uint256) view returns (uint256)"]),
+    functionName: "providerOpenCommitmentCapOf",
+    args: [id],
+  });
 const poolFor = (garden: Address) =>
   rpc.readContract({ ...contract, functionName: "getPoolByGarden", args: [garden] });
 
