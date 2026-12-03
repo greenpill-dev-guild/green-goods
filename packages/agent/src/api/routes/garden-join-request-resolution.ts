@@ -104,10 +104,6 @@ export async function handleGardenJoinRequestResolution(
         new Date(ctx.deps.now?.() ?? Date.now()).toISOString(),
         kind
       );
-      void trackResolution("welcomed", authenticated.proof.factory !== undefined, kind, {
-        garden: preflight.garden,
-        account: authenticated.proof.accountAddress,
-      });
       // Reconcile confirmed membership even if the reviewer was looking at a stale
       // queue. A decline cannot succeed once the account has the requested role.
       if (action === "decline") {
@@ -119,6 +115,10 @@ export async function handleGardenJoinRequestResolution(
           409
         );
       }
+      void trackResolution("welcomed", authenticated.proof.factory !== undefined, kind, {
+        garden: preflight.garden,
+        account: authenticated.proof.accountAddress,
+      });
       return publicBrowserCorsResponse(c, ctx.deps, { ok: true, request: welcomed });
     }
     if (request.revision !== parsed.value.expectedRevision) {

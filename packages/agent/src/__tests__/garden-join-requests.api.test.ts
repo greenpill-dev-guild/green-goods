@@ -1,3 +1,4 @@
+import * as analytics from "../services/analytics";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum } from "viem/chains";
 import { createGardenJoinRequestSignatureVerifier } from "../services/garden-join-requests-verifier";
@@ -947,7 +948,11 @@ describe("garden join request public API", () => {
     expect(await welcomed.json()).toMatchObject({ request: { state: "welcomed", revision: 1 } });
   });
 
-  it("reports conflict when a stale reviewer declines after a confirmed welcome", async () => {
+  it("reports conflict when a stale reviewer declines after a confirmed welcome", async ({
+    onTestFinished,
+  }) => {
+    const tracked = vi.spyOn(analytics, "trackGardenJoinRequestEvent").mockResolvedValue(undefined);
+    onTestFinished(() => tracked.mockRestore());
     const { app, setMember, store } = createApp();
     await submit(app);
     setMember(true);
@@ -968,6 +973,9 @@ describe("garden join request public API", () => {
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ errorCode: "resolution_conflict" });
     expect(await store.getById(GARDEN, "request-1")).toEqual(before);
+    const outcomes = tracked.mock.calls.filter(([event]) => event === "join_request_resolved");
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0][1]).toMatchObject({ resolution: "welcomed" });
   });
 
   it("lets confirmed membership override a stale declined revision", async () => {

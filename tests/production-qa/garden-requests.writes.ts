@@ -578,8 +578,16 @@ test.describe("Resolve the current job's QA requests", () => {
       blocked("Needs a separate QA evaluator with a current-job membership request to decline.");
     const q = await openQueue(qa, "garden_membership", "hub");
     const account = getAddress(evaluator);
-    if (existsSync(declinedRequestReceipt()))
-      blocked("This job already confirmed its decline. Continue with the applicant readback.");
+    const receipt = declinedRequestReceipt();
+    const saved = existsSync(receipt) ? JSON.parse(readFileSync(receipt, "utf8")) : undefined;
+    if (
+      saved &&
+      !q.items.some(
+        (item) =>
+          item.id === saved.id && item.state === "pending" && item.revision === saved.revision
+      )
+    )
+      blocked("Reconcile this job's saved decline target with the independent applicant readback.");
     const state = await flags();
     if (
       state.open ||
@@ -592,11 +600,13 @@ test.describe("Resolve the current job's QA requests", () => {
     )
       blocked("Needs a closed QA garden and a nonmember evaluator to receive the decline.");
     const target = ownRequest(q, "garden_membership", account, "hub decline");
-    await confirmDecline(qa, q, await prepareDecline(q, target));
-    writeFileSync(declinedRequestReceipt(), JSON.stringify({ id: target.item.id }), {
-      flag: "wx",
-      mode: 0o600,
-    });
+    const selected = { id: target.item.id, revision: target.item.revision };
+    if (saved) expect(saved).toEqual(selected);
+    const form = await prepareDecline(q, target);
+    // The Agent may commit before the response arrives. Keep the exact applicant
+    // target available to the readback even if the response or a UI assertion fails.
+    if (!saved) writeFileSync(receipt, JSON.stringify(selected), { flag: "wx", mode: 0o600 });
+    await confirmDecline(qa, q, form);
     expect(qa.broadcasts).toHaveLength(0);
   });
   test("ADM-055 Report a stale decline after the other Hub page welcomes the applicant", async ({
@@ -642,7 +652,7 @@ test.describe("Read the Hub decline as the applicant", () => {
   test.use({ identity: "evaluator", writes: true });
   test("ADM-055 Show the steward’s reason and allow the applicant to ask again", async ({ qa }) => {
     if (!existsSync(declinedRequestReceipt()))
-      blocked("Needs this job's confirmed ADM-055 Hub decline.");
+      blocked("Needs this job's saved ADM-055 Hub decline target.");
     const expected = JSON.parse(readFileSync(declinedRequestReceipt(), "utf8"));
     expect(expected.id).toMatch(/^[a-z0-9-]{1,128}$/i);
     const { app, header } = await appGarden(qa);
