@@ -2072,8 +2072,36 @@
       "role": "gardener",
       "tags": ["auth"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-session-2026-08-29",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App starts the wallet session on connection. Its browser login has no message signature to decline.",
+      "replacedBy": ["PWA-155"]
+    },
+    {
+      "id": "PWA-155",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "journey",
+      "area": "Auth",
+      "scenario": "Cancel a browser-wallet connection and retry from the same sign-in page",
+      "preconditions": [
+        "App login in a desktop browser",
+        "A browser wallet available for the retry"
+      ],
+      "steps": [
+        "Open wallet sign-in and dismiss the connection chooser",
+        "Confirm the App stays signed out and offers wallet sign-in again",
+        "Retry from the same page, connect the browser wallet and open Home"
+      ],
+      "expected": "Canceling leaves the account signed out and the sign-in control usable. Retrying with the wallet reaches authenticated Home.",
+      "evidence": "Browser assertions for chooser dismissal, signed-out navigation and authenticated Home after retry",
+      "role": "gardener",
+      "tags": ["auth"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-session-2026-08-29"
+      "source": "qa-automation-2026-12-02"
     },
     {
       "id": "PWA-026",
@@ -6756,7 +6784,7 @@
         "Press Set Up Promises and complete the flow",
         "Read the pool status card and the app's garden tabs"
       ],
-      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Pool tab",
+      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Promises tab",
       "evidence": "Screenshots of the checklist and the configured pool",
       "role": "steward",
       "tags": ["garden-pool", "tx"],

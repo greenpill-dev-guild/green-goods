@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,6 +19,7 @@ import {
   compareMembers,
   evalNumericToken,
   extractQuotedConstant,
+  generateOntologyArtifacts,
   normalizeDocText,
   parseCapitalsNote,
   parseCanonicalEntityCounts,
@@ -1047,6 +1048,110 @@ test("projection integrity requires capability and human coverage", () => {
   const errors = checkProjectionIntegrity(miniOntology, broken, () => true);
   assert.ok(errors.includes("capabilities: missing entity:garden"));
   assert.ok(errors.includes("human concepts: missing persona:gardener"));
+});
+
+test("status labels may repeat on different records but each lookup must have one meaning", () => {
+  const source = structuredClone(miniProjections);
+  const entry = {
+    meaning: "The steward accepted it.", example: "Your request was approved.",
+    guide: "/community/gardener-guide/make-a-promise", source_of_truth: ["scripts/quality/check-ontology.mjs"],
+  };
+  source.community_terms = [
+    { ...entry, id: "approved-work", status: { label: "Approved", record: "work submission" } },
+    { ...entry, id: "approved-participation", status: { label: "Approved", record: "participation request" } },
+  ];
+  assert.deepEqual(checkProjectionIntegrity(miniOntology, source, () => true), []);
+  source.community_terms.push(
+    { id: "second-approval", status: { label: "approved", record: "Work Submission" } },
+    { id: "unscoped", status: { label: "Kept" } },
+  );
+  const errors = checkProjectionIntegrity(miniOntology, source, () => true);
+  assert.ok(errors.some((error) => error.startsWith("record statuses: duplicate")));
+  assert.ok(errors.some((error) => error.startsWith("status unscoped:")));
+});
+
+test("status definitions validate every field exposed to agents", async (t) => {
+  const temp = mkdtempSync(path.join(tmpdir(), "ontology-status-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const root = path.join(temp, "repo");
+  const docs = path.join(root, "docs/docs");
+  mkdirSync(docs, { recursive: true });
+  writeFileSync(path.join(docs, "old-name.mdx"), "---\nslug: '/guide/current'\n---\n");
+  writeFileSync(path.join(docs, "draft.md"), "---\nslug: /guide/draft\ndraft: true\n---\n");
+  writeFileSync(path.join(temp, "outside.md"), "outside the repository");
+  symlinkSync(path.join(temp, "outside.md"), path.join(root, "outside-link.md"));
+  const term = {
+    id: "approved", status: { label: "Approved", record: "submission" },
+    meaning: "A steward accepted this work.", example: "Your submission reads Approved.",
+    guide: "/guide/current", source_of_truth: ["docs/docs/old-name.mdx"],
+  };
+  const validate = (overrides) => checkProjectionIntegrity(miniOntology, {
+    ...miniProjections, community_terms: [{ ...term, ...overrides }, { id: "ordinary-glossary-term" }],
+  }, () => true, root);
+
+  await t.test("meaning and example must each contain text", () => {
+    for (const field of ["meaning", "example"]) {
+      for (const value of [undefined, "  ", 42]) {
+        assert.ok(validate({ [field]: value }).some((error) => error.includes(`status approved: ${field}`)));
+      }
+    }
+  });
+  await t.test("guide URLs must use a published slug and a well-formed fragment", () => {
+    assert.deepEqual(validate({}), []);
+    assert.deepEqual(validate({ guide: "/guide/current#review" }), []);
+    for (const guide of [
+      undefined, 42, " ", "//elsewhere.test/guide", "guide/current", "/old-name", "/guide/draft",
+      "/guide/current#", "/guide/current#bad%2", "/guide/current#a#b", "/guide/../guide/current",
+    ]) {
+      assert.ok(validate({ guide }).some((error) => error.includes("status approved: guide")), String(guide));
+    }
+  });
+  await t.test("every evidence entry must resolve to a file inside the repository", () => {
+    for (const evidence of [
+      undefined, [], "docs/docs/old-name.mdx", [" "], [null], ["docs"], ["../outside.md"],
+      ["/outside.md"], ["outside-link.md"], [...term.source_of_truth, "missing.ts"],
+    ]) {
+      assert.ok(validate({ source_of_truth: evidence }).some((error) => error.includes("status approved: source_of_truth")), JSON.stringify(evidence));
+    }
+  });
+});
+
+test("generating an anchored status rebuilds the current guides before replacing the agent manifest", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "ontology-generate-status-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const reference = path.join(root, "docs/docs/reference/ontology.generated.mdx");
+  const claims = path.join(root, "docs/claims.generated.md");
+  const agent = path.join(root, "packages/shared/src/ontology/agent-manifest.generated.json");
+  const guide = path.join(root, "docs/docs/guide.mdx");
+  const page = path.join(root, "docs/build/site/guide.html");
+  for (const file of [reference, agent, page]) mkdirSync(path.dirname(file), { recursive: true });
+  for (const file of [reference, claims, agent]) writeFileSync(file, "previous contents");
+  writeFileSync(page, '<h2 id="old">Old</h2>');
+  writeFileSync(guide, '<h2 id="new">New</h2>');
+  const status = {
+    id: "approved", status: { label: "Approved", record: "work" }, guide: "/guide#old",
+    meaning: "A steward accepted this work.", example: "This submission reads Approved.", source_of_truth: ["a.sol"],
+  };
+  const projections = { ...miniProjections, community_terms: [status] };
+  let builds = 0;
+  function build() {
+    builds++;
+    assert.equal(readFileSync(reference, "utf8"), renderOntologyMdx(miniOntology, projections));
+    assert.equal(readFileSync(agent, "utf8"), "previous contents");
+    copyFileSync(guide, page);
+    const id = status.guide.split("#")[1];
+    if (!readFileSync(page, "utf8").includes(`id="${id}"`)) throw new Error("Missing guide fragment");
+  }
+  assert.throws(() => generateOntologyArtifacts(root, miniOntology, projections, build), /Missing guide fragment/);
+  for (const file of [reference, claims, agent]) assert.equal(readFileSync(file, "utf8"), "previous contents");
+  status.guide = "/guide#new";
+  generateOntologyArtifacts(root, miniOntology, projections, build);
+  assert.equal(builds, 2);
+  assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
+
+  status.guide = "/guide";
+  generateOntologyArtifacts(root, miniOntology, projections, () => assert.fail("page-only guides do not require a build"));
+  assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
 });
 
 test("projection integrity requires a journey per persona and a built interaction to say where and show its code", () => {

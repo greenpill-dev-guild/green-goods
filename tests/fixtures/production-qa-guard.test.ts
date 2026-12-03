@@ -167,6 +167,22 @@ describe("broadcast claims", () => {
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
   });
 
+  it("allows one assessment per job even when the approval covers two broadcasts", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const approved = { ...approval.cases[0], caseId: "ADM-046", maxBroadcasts: 2 };
+    const first = claimBroadcast(dir, approval, approved, "assessment-a");
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
+      "duplicate"
+    );
+    reconcileBroadcast(first, { nothingSent: true });
+    const retry = claimBroadcast(dir, approval, approved, "assessment-a");
+    reconcileBroadcast(retry, { hash: HASH });
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
+      "duplicate"
+    );
+    expect(claimBroadcast(dir, approval, approved, "assessment-b")).toMatch(/claim-3\.json$/);
+  });
+
   it("stops at the approved number of broadcasts once earlier ones are reconciled", () => {
     dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
     const approved = preflight(approval, observed, now);

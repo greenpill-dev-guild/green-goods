@@ -6,8 +6,8 @@ ontology constraints or state machines, capability evidence, or the ontology sid
 ## Quick reference
 
 ```bash
+bun ./scripts/docs/generate.mjs                    # Refresh generated guides and their data
 bun ./scripts/quality/check-ontology.mjs --generate # Formal reference, claims, agent manifest
-bun ./scripts/docs/generate.mjs --scope ontology    # Community glossary and other docs projections
 bun run check --only ontology       # Verify declarations, anchors, generated output, and accepted drift
 node --test scripts/quality/check-ontology.test.mjs   # Run the checker fixtures directly
 ```
@@ -49,8 +49,9 @@ that its contents still support a claim.
 ## Change protocol
 
 1. Edit the implementation, sidecar, and projection data together.
-2. Run `bun ./scripts/quality/check-ontology.mjs --generate` and
-   `bun ./scripts/docs/generate.mjs --scope ontology`; never hand-edit generated projections.
+2. Run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`.
+   When a status links to a page fragment, the second command checks that the generated guides
+   are current and rebuilds the Docs site to verify the destination before writing the agent manifest.
 3. Run `bun run check --only ontology` and fix every unlisted or stale finding.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.

@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:9f0aafc8fdd804afb3e3b3dd527abb90bb7b6ebc1bd160048e2703979276d4af"
+source_digest: "sha256:fb0a1e3cbe32f2fa47e69fdaa6cbca0e5f8b726cf0956bc667ed3e9ddc335884"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -356,7 +356,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 
 | ID | Kind | Area | Scenario | Evidence requested |
 |---|---|---|---|---|
-| `PWA-020` | Journey | Auth | Wallet login in the app connects, signs, and recovers from a rejected signature | Recording of reject + retry |
 | `PWA-028` | Transaction | Wallet | Claim from a garden cookie jar in the Wallet drawer (purpose required) | Screenshot of claim result |
 | `PWA-047` | Transaction | Commitments | Claim the protocol Request for the test garden | Screenshot of the pending garden claim |
 | `PWA-048` | Transaction | Work | Submit Work and evidence against the original protocol Request | Screenshot of the linked Work and evidence on the Request |
@@ -384,6 +383,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-145` | Transaction | Identity | Sign after passkey recovery and keep account switching isolated | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-146` | Resilience | Identity | Recover from a directory outage or mismatched account without overwriting the saved account | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-147` | Journey | Home | Choose and switch the active garden while keeping visits separate | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `PWA-155` | Journey | Auth | Cancel a browser-wallet connection and retry from the same sign-in page | Browser assertions for chooser dismissal, signed-out navigation and authenticated Home after retry |
 | `PWA-156` | Transaction | Commitments | Withdraw an untaken promise and read its reason in the record | Private run evidence for the promise, its status and its recorded outcome |
 | `PWA-157` | Transaction | Commitments | Retry Not Yet and read both the disputed state and its recorded reason | Private run evidence for the promise, its status and its recorded outcome |
 | `PWA-158` | Transaction | Work | Log Work against an existing promise from its action list | Private run evidence for the promise, its status and its recorded outcome |
@@ -852,6 +852,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PUB-027` | Public Website · Read the public commitments story across pool states | 2026-09-21 | Split by outcome: pool states, unit labels, finished cycles, canceled cycles, and a metadata outage are independent results. Paging finished cycles was already PUB-045. | `PUB-056`, `PUB-057`, `PUB-045`, `PUB-058`, `PUB-059` |
 | `PUB-055` | Green Goods Website · An action card opens its source dialog with the install call to action | 2026-11-30 | The action dialog removed its install control. The successor checks the published source and the absence of that control. | `PUB-063` |
 | `PUB-056` | Green Goods Website · A garden's Promises section says what state its pool is in | 2026-11-30 | The pre-launch page omits the Promises section. The successor checks that omission and the published pool states. | `PUB-062` |
+| `PWA-020` | Green Goods App · Wallet login in the app connects, signs, and recovers from a rejected signature | 2026-12-02 | The App starts the wallet session on connection. Its browser login has no message signature to decline. | `PWA-155` |
 | `PWA-021` | PWA · Join flows: open joining, request-to-join with note, withdraw request, steward welcome/decline | 2026-09-07 | Split by actor and act after the 2026-09-04 call: one row per join act | `PWA-051`, `PWA-052`, `PWA-053`, `PWA-054` |
 | `PWA-027` | PWA · Home orientation: pull-to-refresh (online/offline), filters, drawer entry points, arrival toast | 2026-09-07 | Split by act after the 2026-09-04 call: refresh, filters, and the arrival toast each stand alone; the drawer entry points open each drawer's own rows | `PWA-067`, `PWA-068`, `PWA-069` |
 | `PWA-029` | PWA · Send tokens: recipient search/QR/browse, amount+Max, review with note, confirm | 2026-09-07 | Split reading from writing and by recipient path: balances and Receive, a browse-and-send, the recipient entry paths, and the governance send | `PWA-070`, `PWA-071`, `PWA-072`, `PWA-073` |

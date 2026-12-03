@@ -245,6 +245,11 @@ export function claimBroadcast(
         `${name} of ${approved.caseId} was claimed by job ${prior.jobId} and is not reconciled`
       );
     }
+    // The assessment title is derived from the job ID. Enforce one attestation per job
+    // at the atomic claim boundary, even when the approval covers several jobs.
+    if (approved.caseId === "ADM-046" && prior.jobId === jobId && "hash" in outcome) {
+      throw new GuardRefusal("duplicate", "This job already broadcast its assessment");
+    }
     if (
       "hash" in outcome &&
       (approved.caseId === WITHDRAWAL_ID || prior.approvalId === approval.id)
