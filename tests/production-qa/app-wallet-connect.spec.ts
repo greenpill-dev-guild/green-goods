@@ -1,4 +1,4 @@
-import { QA_WALLET_NAME, QA_WALLET_RDNS } from "../fixtures/qa-wallet";
+import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
 import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "gardener" });
@@ -40,7 +40,10 @@ test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async 
 });
 
 test.describe("Wallet chooser cancellation", () => {
-  test.use({ identity: "gardener" });
+  // The deployed AppKit picker lists four supported wallets. Simulate the EIP-6963
+  // identity of an installed one while retaining the read-only QA provider.
+  const rabby = { name: "Rabby Wallet", rdns: "io.rabby" };
+  test.use({ identity: "gardener", walletListing: rabby });
   test("PWA-155 Cancel a wallet connection and retry from the same sign-in page", async ({
     qa,
   }) => {
@@ -69,7 +72,7 @@ test.describe("Wallet chooser cancellation", () => {
         };
       });
       window.dispatchEvent(new Event("eip6963:requestProvider"));
-    }, QA_WALLET_RDNS);
+    }, rabby.rdns);
     const app = await qa.openApp();
     await skipTermsWhenAsked(app);
     const login = app.getByRole("button", { name: /sign in with a wallet/i });
@@ -90,7 +93,7 @@ test.describe("Wallet chooser cancellation", () => {
     });
     await login.click();
     const session = app.getByTestId("authenticated-nav");
-    const wallet = app.getByText(QA_WALLET_NAME, { exact: true }).first();
+    const wallet = chooser.getByRole("button", { name: /rabby/i }).first();
     await expect(
       session.or(wallet).first(),
       "Retry should reconnect or offer the announced browser wallet"
