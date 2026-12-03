@@ -18,7 +18,7 @@
         "integration": ["packages/shared/src/__tests__/modules/job-queue.imports.test.ts"]
       },
       "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:09bef9c099a56b5a34794a044b2deff6905451850bc92b70d6af5c0b2eabbee2"
+      "evidenceFingerprint": "sha256:0c62d4417f18f555eb228834584c8b290ca0956aa78f955bb445f7a6c7d5d647"
     },
     {
       "id": "shared-auth-session",
@@ -43,7 +43,7 @@
         ]
       },
       "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:2e44a0c5bd04300461e0f544d62a65e688794cdc948879e951bc63c346f625f3"
+      "evidenceFingerprint": "sha256:3093d895fc3ad914428f8af15458e504f5cb78eebfedaf502c04b50e283a62ca"
     },
     {
       "id": "shared-work-provider-command",
@@ -64,7 +64,7 @@
         "integration": ["packages/shared/src/__tests__/providers/WorkProvider.test.tsx"]
       },
       "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:026e9d850eb68545058f1a4771629c1d6e0c3cf4548dc336adafd8288bea7d2f"
+      "evidenceFingerprint": "sha256:9826bd0d9e129abb21441c12e660fdbbd8f714d6ec55aefeaadd7a624c0dd7d9"
     },
     {
       "id": "shared-commitment-pooling-public",
@@ -83,7 +83,7 @@
         "integration": ["packages/shared/src/__tests__/commitment-pooling-hooks.test.tsx"]
       },
       "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:e58646d29a3ac6c423ce87d4fc60e18ad5d99c1a6d852ebf0602491eeda0e6aa"
+      "evidenceFingerprint": "sha256:fb2dcc5c479203e0372d05fa7e5fc7db7851b55b98c8e7134f5981547d2072d6"
     }
   ]
 }
