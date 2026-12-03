@@ -28,6 +28,7 @@ import {
   flags,
   gardenAbi,
   exactRole,
+  requireGardenerReset,
   landed,
   membershipTarget,
   jobTxs,
@@ -72,14 +73,7 @@ async function join(qa: QaCase) {
     blocked(
       "Needs an uncapped open QA garden. Removing the hat does not restore the garden's join counter."
     );
-  if (
-    !(await exactRole(gardener, "isFunderOf")) &&
-    !(await exactRole(gardener, "isCommunityOf")) &&
-    !(await exactRole(gardener, "isEvaluatorOf"))
-  )
-    blocked(
-      "Needs a retained non-management hat for ADM-053 to verify and reset the new Gardener grant."
-    );
+  await requireGardenerReset();
   const { app, header } = await appGarden(qa);
   const button = header.getByRole("button", { name: "Join Garden", exact: true });
   const expected = encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" });

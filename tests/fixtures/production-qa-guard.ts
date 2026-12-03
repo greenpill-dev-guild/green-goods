@@ -66,6 +66,8 @@ export interface ApprovedCase {
   maxBroadcasts: number;
   /** ADM-067 only. The approved vault must also match the live Octant registry. */
   withdrawalVault?: string;
+  /** ADM-202 authorizes only this QA account's newly granted Steward hat and its restoration. */
+  stewardRoleCycle?: { recipient: string; restoreNewStewardRole: boolean };
   /** ADM-215 grant and restoration of precisely the two designated QA Gardener hats. */
   memberBatch?: { recipients: string[]; ens: string; restoreNewGardenerRoles: boolean };
   /** The largest network fee the signer may accept for one broadcast, in wei. */

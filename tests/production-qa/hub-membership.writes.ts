@@ -1,7 +1,3 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { preflight } from "../fixtures/production-qa-guard";
-import { loadApproval, QA_APPROVAL_ENV } from "../fixtures/qa-signer";
 import {
   type Address,
   type Hex,
@@ -13,6 +9,7 @@ import {
 import { arbitrum } from "viem/chains";
 import { blocked, expect, profile, identityAddress, test } from "./qa-test";
 import {
+  approvedMembershipCycle,
   exactRole,
   flags,
   hats,
@@ -74,6 +71,7 @@ test.describe("QA garden role removal", () => {
       );
     // Remove only the Gardener grant issued for this job. A long-standing fixture role stays held.
     const hashes = [
+      ...jobTxs("PWA-053", steward).map((hash) => ({ hash, from: steward, to: hats })),
       ...jobTxs("ADM-054", steward).map((hash) => ({ hash, from: steward, to: hats })),
       ...jobTxs("PWA-051", gardener).map((hash) => ({ hash, from: gardener, to: garden })),
     ];
@@ -98,7 +96,7 @@ test.describe("QA garden role removal", () => {
     }
     if (!granted)
       blocked(
-        "Needs this job's Gardener grant from ADM-054 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
+        "Needs this job's Gardener grant from PWA-053, ADM-054 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
       );
     const hub = await hubMembers(qa, "manage-members");
     const row = hub
@@ -153,24 +151,13 @@ const batchAbi = parseAbi([
 function batchFixture() {
   const { garden, gardener, steward } = membershipTarget(),
     evaluator = identityAddress("evaluator");
-  const approvalFile = process.env[QA_APPROVAL_ENV];
-  if (!evaluator || !approvalFile)
+  if (!evaluator)
     return blocked(
       "Needs the QA evaluator and private approval for the two-person batch and its reset."
     );
   const target = getAddress(evaluator);
   expect(new Set([target, gardener, steward]).size).toBe(3);
-  const approval = loadApproval(approvalFile);
-  const scoped = preflight(approval, {
-    caseId: "ADM-215",
-    machine: profile.machine,
-    origin: profile.hubOrigin,
-    chainId: 42161,
-    gardenAddress: garden,
-    signerAddress: steward,
-    signerRole: "steward",
-    feeWei: "0",
-  });
+  const scoped = approvedMembershipCycle("ADM-215", 3);
   if (!scoped?.memberBatch || !scoped.memberBatch.restoreNewGardenerRoles)
     return blocked(
       "Needs an explicit ADM-215 batch and reset grant naming the two QA recipients and their ENS."
@@ -178,25 +165,6 @@ function batchFixture() {
   const fixture = scoped.memberBatch;
   expect(fixture.recipients.map((a) => getAddress(a))).toEqual([gardener, target]);
   expect(fixture.ens).toMatch(/^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.eth$/u);
-  const ledger = process.env.GREEN_GOODS_QA_LEDGER;
-  if (!ledger)
-    return blocked("Needs the persistent ledger to reserve headroom for both reset transactions.");
-  const dir = join(ledger, "ADM-215", ["42161", garden, steward].join("-").toLowerCase());
-  const claims = existsSync(dir)
-    ? readdirSync(dir)
-        .filter((f) => /^claim-\d+\.json$/.test(f))
-        .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")))
-    : [];
-  if (
-    claims.some(
-      (c) =>
-        c.reconciled?.nothingSent !== true && !/^0x[a-f\d]{64}$/i.test(c.reconciled?.hash ?? "")
-    )
-  )
-    blocked("Needs all earlier ADM-215 claims reconciled before beginning a new batch.");
-  const used = claims.filter((c) => c.approvalId === approval.id && c.reconciled?.hash).length;
-  if (scoped.maxBroadcasts - used < 3)
-    blocked("Needs capacity for one batch and two per-recipient role resets.");
   return { garden, steward, gardener, evaluator: target, ens: fixture.ens };
 }
 test.describe("Add QA gardeners one entry at a time", () => {
