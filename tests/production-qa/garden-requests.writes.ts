@@ -14,6 +14,9 @@ import {
   approvedMembershipCycle,
   requireGardenerReset,
   exactRole,
+  requireCurrentGrant,
+  requireExistingProtocolHat,
+  requireStewardSubroles,
   flags,
   gardenAbi,
   hats,
@@ -252,7 +255,7 @@ interface Introduction {
   displayName: string;
   note: string;
 }
-function introductionReceipt(stage: "submitted" | "reviewed") {
+function introductionReceipt(stage: "creating" | "submitted" | "reviewed") {
   const tag = createHash("sha256")
     .update(
       [
@@ -310,6 +313,14 @@ async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
 test.describe("Submit the membership introduction", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-161 Request membership and check the applicant's pending status", async ({ qa }) => {
+    if (
+      (["creating", "submitted", "reviewed"] as const).some((stage) =>
+        existsSync(introductionReceipt(stage))
+      )
+    )
+      blocked(
+        "Reconcile this job's earlier introduction attempt or resume its review and withdrawal using the saved ID."
+      );
     const { app, dialog } = await introductionDialog(qa);
     const prior = await readIntroduction(qa, app, dialog);
     if (prior && !prior.canAskAgain)
@@ -336,6 +347,11 @@ test.describe("Submit the membership introduction", () => {
         input: { displayName, note, requestedVia: "garden_detail" },
       },
     });
+    // Reserve before the request. A lost response must not create a second introduction.
+    writeFileSync(introductionReceipt("creating"), JSON.stringify({ note }), {
+      flag: "wx",
+      mode: 0o600,
+    });
     const creating = app.waitForResponse(
       (r) => r.request().method() === "POST" && r.url() === collection()
     );
@@ -346,14 +362,14 @@ test.describe("Submit the membership introduction", () => {
     expect(request).toMatchObject({ state: "pending", requestedVia: "garden_detail" });
     expect(request.id).toMatch(/^[a-z0-9-]{1,128}$/i);
     expect(request.revision).toBeGreaterThanOrEqual(0);
-    await expect(dialog.getByText("Waiting for a steward", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Withdraw", exact: true })).toBeVisible();
     saveIntroduction("submitted", {
       id: request.id,
       revision: request.revision,
       note,
       displayName,
     });
+    await expect(dialog.getByText("Waiting for a steward", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Withdraw", exact: true })).toBeVisible();
   });
 });
 test.describe("Review the membership introduction", () => {
@@ -556,8 +572,10 @@ test.describe("Approve the linked stewardship", () => {
   test("ADM-202 Approve the linked QA steward request and confirm the Steward hat", async ({
     qa,
   }) => {
-    await requireStewardRoleCycle(2);
-    if (await exactRole(membershipTarget().gardener, "isOperatorOf"))
+    const { gardener } = await requireStewardRoleCycle(2);
+    await requireExistingProtocolHat(gardener);
+    await requireStewardSubroles(gardener);
+    if (await exactRole(gardener, "isOperatorOf"))
       blocked("Needs the disposable requester to start without a Steward hat.");
     const q = await openQueue(qa, "steward_access", "hub");
     await welcome(
@@ -664,6 +682,7 @@ test.describe("Restore the steward access fixture", () => {
       contracts: [hats],
       acceptsCall: (data) => data === call,
     });
+    await requireCurrentGrant(gardener, 2, hashes[0], grant.blockNumber);
     await hub.getByRole("button", { name: "Remove 1 Role", exact: true }).click();
     const receipt = await landed(qa, 1);
     expect(getAddress(receipt.from)).toBe(steward);
@@ -675,6 +694,8 @@ test.describe("Restore the steward access fixture", () => {
     });
     expect(removals).toHaveLength(1);
     expect(removals[0].args).toMatchObject(expected);
+    expect(await exactRole(gardener, "isEvaluatorOf")).toBe(true);
+    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
     expect(await exactRole(gardener, "isOperatorOf")).toBe(false);
     expect((await flags()).manager).toBe(true);
   });

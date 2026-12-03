@@ -29,6 +29,7 @@ import {
   gardenAbi,
   exactRole,
   requireGardenerReset,
+  hasCommitmentRole,
   landed,
   membershipTarget,
   jobTxs,
@@ -73,7 +74,7 @@ async function join(qa: QaCase) {
     blocked(
       "Needs an uncapped open QA garden. Removing the hat does not restore the garden's join counter."
     );
-  await requireGardenerReset();
+  await requireGardenerReset(true);
   const { app, header } = await appGarden(qa);
   const button = header.getByRole("button", { name: "Join Garden", exact: true });
   const expected = encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" });
@@ -211,6 +212,10 @@ test.describe("Take up immediately after joining", () => {
     const tx = await rpc.getTransaction({ hash: hashes[0] });
     expect(tx.value).toBe(0n);
     expect(tx.input).toBe(encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" }));
+    if (await hasCommitmentRole(gardener, joined.blockNumber - 1n))
+      blocked(
+        "Needs a PWA-051 applicant with no commitment-eligible hat before joining and a separately approved sole-hat reset."
+      );
     const joinBlock = await rpc.getBlock({ blockNumber: joined.blockNumber });
     if (Date.now() / 1000 - Number(joinBlock.timestamp) >= 60)
       blocked("Needs PWA-162 to start within one minute of PWA-051's confirmed join.");

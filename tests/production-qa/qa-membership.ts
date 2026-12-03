@@ -22,6 +22,8 @@ export const hats = getAddress(release.hatsModule);
 export const hatsAbi = parseAbi([
   "function grantRole(address garden,address account,uint8 role)",
   "function revokeRole(address garden,address account,uint8 role)",
+  "function hats() view returns(address)",
+  "function protocolGardenersHatId() view returns(uint256)",
   "function isProtocolTeam(address) view returns(bool)",
   "event RoleGranted(address indexed garden,address indexed account,uint8 role)",
   "event RoleRevoked(address indexed garden,address indexed account,uint8 role)",
@@ -78,13 +80,15 @@ export function exactRole(
     | "isOperatorOf"
     | "isOwnerOf"
     | "isFunderOf"
-    | "isCommunityOf"
+    | "isCommunityOf",
+  blockNumber?: bigint
 ) {
   return rpc.readContract({
     address: hats,
     abi: hatsAbi,
     functionName: role,
     args: [membershipTarget().garden, account],
+    blockNumber,
   });
 }
 export async function appGarden(qa: QaCase) {
@@ -135,7 +139,10 @@ export async function landed(qa: QaCase, count: number) {
   return canonicalReceipt(arbitrum, hash);
 }
 
-export function approvedMembershipCycle(caseId: "ADM-053" | "ADM-202" | "ADM-215", needed: number) {
+export function approvedMembershipCycle(
+  caseId: "ADM-053" | "ADM-202" | "ADM-215" | "PWA-162",
+  needed: number
+) {
   const { garden, steward } = membershipTarget();
   const approvalFile = process.env[QA_APPROVAL_ENV];
   if (!approvalFile || !existsSync(approvalFile))
@@ -183,15 +190,116 @@ export function approvedMembershipCycle(caseId: "ADM-053" | "ADM-202" | "ADM-215
   return scoped;
 }
 
-export async function requireGardenerReset() {
+export async function requireStewardSubroles(account: Address) {
+  const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });
+  const [evaluator, member] = await Promise.all([
+    exactRole(account, "isEvaluatorOf", blockNumber),
+    exactRole(account, "isGardenerOf", blockNumber),
+  ]);
+  if (!evaluator || !member)
+    blocked(
+      "Needs a QA requester already wearing both Gardener and Evaluator hats so the grant changes only Steward."
+    );
+}
+
+export async function requireExistingProtocolHat(account: Address) {
+  const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });
+  const base = { address: hats, abi: hatsAbi, blockNumber } as const;
+  const hatId = await rpc.readContract({ ...base, functionName: "protocolGardenersHatId" });
+  if (hatId === 0n) return;
+  const registry = await rpc.readContract({ ...base, functionName: "hats" });
+  const held = await rpc.readContract({
+    address: registry,
+    blockNumber,
+    abi: parseAbi(["function isWearerOfHat(address,uint256) view returns(bool)"]),
+    functionName: "isWearerOfHat",
+    args: [account, hatId],
+  });
+  if (!held) blocked("Needs an established QA account already wearing the protocol Gardener hat.");
+}
+
+export async function hasCommitmentRole(account: Address, blockNumber: bigint) {
+  const roles = [
+    "isGardenerOf",
+    "isEvaluatorOf",
+    "isOperatorOf",
+    "isOwnerOf",
+    "isFunderOf",
+    "isCommunityOf",
+  ] as const;
+  return (await Promise.all(roles.map((role) => exactRole(account, role, blockNumber)))).some(
+    Boolean
+  );
+}
+
+export function requireSoleGardenerReset() {
   const { gardener } = membershipTarget();
-  approvedMembershipCycle("ADM-053", 1);
+  const grant = approvedMembershipCycle("PWA-162", 1);
+  if (!grant.soleGardenerReset || getAddress(grant.soleGardenerReset.recipient) !== gardener)
+    blocked(
+      "Needs a separate PWA-162 steward approval for restoring only the named applicant's new Gardener hat."
+    );
+}
+
+// The current hat must still belong to the QA grant. Check both event kinds including
+// events later in the grant block, just before requesting the scoped removal.
+export async function requireCurrentGrant(
+  account: Address,
+  role: number,
+  hash: Hex,
+  fromBlock: bigint
+) {
+  const { garden } = membershipTarget();
+  const tip = await rpc.getBlockNumber({ cacheTime: 0 });
+  if (tip < fromBlock) blocked("Needs a role history reader caught up to the QA grant.");
+  for (let end = tip; end >= fromBlock; ) {
+    const start = end - fromBlock >= 1999n ? end - 1999n : fromBlock;
+    const base = {
+      address: hats,
+      abi: hatsAbi,
+      args: { garden, account },
+      fromBlock: start,
+      toBlock: end,
+      strict: true,
+    } as const;
+    const [grants, removals] = await Promise.all([
+      rpc.getContractEvents({ ...base, eventName: "RoleGranted" }),
+      rpc.getContractEvents({ ...base, eventName: "RoleRevoked" }),
+    ]);
+    const latest = [...grants, ...removals]
+      .filter((event) => event.args.role === role)
+      .sort((a, b) =>
+        a.blockNumber === b.blockNumber
+          ? b.logIndex - a.logIndex
+          : a.blockNumber > b.blockNumber
+            ? -1
+            : 1
+      )[0];
+    if (latest) {
+      if (latest.eventName === "RoleGranted" && latest.transactionHash === hash) return;
+      break;
+    }
+    end = start - 1n;
+  }
+  blocked(
+    "The current hat must still be the grant from this QA job. Reconcile any later role changes."
+  );
+}
+
+export async function requireGardenerReset(allowSoleGardener = false) {
+  const { gardener } = membershipTarget();
+  await requireExistingProtocolHat(gardener);
   const roles = await Promise.all(
     (["isFunderOf", "isCommunityOf", "isEvaluatorOf"] as const).map((role) =>
       exactRole(gardener, role)
     )
   );
   const state = await flags();
+  if (allowSoleGardener && state.manager && !state.ownAccess && !roles.some(Boolean)) {
+    requireSoleGardenerReset();
+    return;
+  }
+  approvedMembershipCycle("ADM-053", 1);
   if (!state.manager || state.ownAccess || !roles.some(Boolean))
     blocked(
       "Needs the independent ADM-053 steward and a separate non-management hat retained by the designated QA applicant."

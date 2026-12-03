@@ -68,6 +68,8 @@ export interface ApprovedCase {
   withdrawalVault?: string;
   /** ADM-202 authorizes only this QA account's newly granted Steward hat and its restoration. */
   stewardRoleCycle?: { recipient: string; restoreNewStewardRole: boolean };
+  /** PWA-162 steward cleanup of a previously role-free QA applicant after PWA-051. */
+  soleGardenerReset?: { recipient: string };
   /** ADM-215 grant and restoration of precisely the two designated QA Gardener hats. */
   memberBatch?: { recipients: string[]; ens: string; restoreNewGardenerRoles: boolean };
   /** The largest network fee the signer may accept for one broadcast, in wei. */
