@@ -1,8 +1,10 @@
 import type { Locator, Page, Response, Route } from "@playwright/test";
 import { toFunctionSelector } from "viem";
+import { deployedIndexer, query } from "./qa-indexer";
 import {
   blocked,
   expect,
+  identityAddress,
   profile,
   type QaCase,
   signInHub,
@@ -600,4 +602,133 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
     hub.off("response", observeFundingConfiguration);
     await hub.unroute("**/*", failBalance);
   }
+});
+
+async function openSeedComposer(hub: Page) {
+  if ((await poolState(hub)) !== "Taking promises")
+    blocked("Needs an open pool that offers Seed Promises to the QA steward.");
+  await hub
+    .getByTestId("pool-commitments")
+    .getByRole("button", { name: "Seed Promises", exact: true })
+    .click();
+  const form = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
+  const cycle = form.getByLabel(/what does this (?:promise|commitment) tie to/i);
+  await expect(cycle).toBeVisible();
+  if (!(await cycle.locator('option[value="0"]:enabled').count()))
+    blocked("Needs the standalone promise option in the QA pool.");
+  await cycle.selectOption("0");
+  await form.getByRole("radio", { name: /^support/i }).click();
+  return form;
+}
+
+async function reviewSeed(form: Locator) {
+  const next = form.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await expect(form.getByLabel(/^unit/i)).toBeVisible();
+  await next.click();
+  await expect(form.getByRole("radio", { name: /^open\b/i })).toBeVisible();
+  await next.click();
+  await expect(form.getByTestId("seed-review")).toBeVisible();
+}
+
+async function composeSupportPromise(form: Locator, title: string, amount: string) {
+  const next = form.getByRole("button", { name: "Next", exact: true });
+  await form.getByRole("textbox", { name: /^title/i }).fill(title);
+  await next.click();
+  await form.getByLabel(/^unit/i).fill("visits");
+  await form.getByLabel(/^amount/i).fill(amount);
+  await next.click();
+  await form.getByRole("radio", { name: /^open\b/i }).click();
+  await next.click();
+  await expect(form.getByTestId("seed-review")).toBeVisible();
+}
+
+test("ADM-130 Editing a tray promise keeps the other two and their answers", async ({ qa }) => {
+  const hub = await openPool(qa);
+  const form = await openSeedComposer(hub);
+  await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
+  const add = form.getByRole("button", { name: "Add Another Like This", exact: true });
+  await composeSupportPromise(form, "QA first tray promise", "2");
+  await add.click();
+  await composeSupportPromise(form, "QA second tray promise", "3");
+  await add.click();
+  await composeSupportPromise(form, "QA third tray promise", "4");
+
+  const tray = form.getByTestId("seed-tray");
+  const first = "QA first tray promise";
+  await expect(tray.getByRole("listitem")).toHaveCount(2);
+  await tray.getByRole("button", { name: "Edit " + first, exact: true }).click();
+  const title = form.getByRole("textbox", { name: /^title/i });
+  await expect(title).toHaveValue(first);
+  await expect(form.getByRole("radio", { name: /the pool (?:asks|requests)/i })).toBeChecked();
+  await title.fill("QA first tray promise edited");
+  await form.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(form.getByLabel(/^unit/i)).toHaveValue("visits");
+  await expect(form.getByLabel(/^amount/i)).toHaveValue("2");
+  await form.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(form.getByRole("radio", { name: /^open\b/i })).toBeChecked();
+  await form.getByRole("button", { name: "Next", exact: true }).click();
+
+  await expect(tray.getByRole("listitem")).toHaveCount(2);
+  for (const [name, amount] of [
+    ["QA second tray promise", 3],
+    ["QA third tray promise", 4],
+  ]) {
+    const row = tray.getByRole("listitem").filter({ hasText: String(name) });
+    await expect(row).toContainText(amount + " visits each");
+    await expect(row).toContainText("Open");
+  }
+  await expect(tray.getByText("QA first tray promise edited", { exact: true })).toHaveCount(0);
+  await expect(form.getByTestId("seed-review")).toContainText("QA first tray promise edited");
+  await expect(form.getByRole("button", { name: "Create 3 Promises", exact: true })).toBeEnabled();
+  await discard(hub, form);
+});
+
+test("ADM-133 A full offer allowance blocks an offer while allowing a request", async ({ qa }) => {
+  const hub = await openPool(qa);
+  const garden = profile.gardenAddress;
+  const steward = identityAddress("steward");
+  if (!garden || !steward || profile.chainId !== 42161)
+    blocked("Needs the designated Arbitrum QA garden and steward.");
+  const endpoint = await deployedIndexer(hub);
+  const pools = await query<{
+    CommitmentPool: { poolId: string; providerOpenCommitmentCap: string }[];
+  }>(
+    hub,
+    endpoint,
+    `query($garden:String!){CommitmentPool(where:{chainId:{_eq:42161},garden:{_ilike:$garden},registrationSeen:{_eq:true}}){poolId providerOpenCommitmentCap}}`,
+    { garden }
+  );
+  if (!pools.CommitmentPool.length) blocked("Needs the indexed pool for the QA garden.");
+  expect(pools.CommitmentPool).toHaveLength(1);
+  const { poolId, providerOpenCommitmentCap } = pools.CommitmentPool[0];
+  const cap = BigInt(providerOpenCommitmentCap);
+  const exposures = await query<{ CommitmentProviderExposure: { openCommitmentCount: string }[] }>(
+    hub,
+    endpoint,
+    `query($pool:numeric!,$steward:String!){CommitmentProviderExposure(where:{chainId:{_eq:42161},poolId:{_eq:$pool},provider:{_ilike:$steward}}){openCommitmentCount}}`,
+    { pool: String(poolId), steward }
+  );
+  if (cap <= 0n || BigInt(exposures.CommitmentProviderExposure[0]?.openCommitmentCount ?? 0) < cap)
+    blocked("Needs a QA steward already at the garden pool's configured offer limit (ADM-147).");
+
+  const form = await openSeedComposer(hub);
+  const create = form.getByRole("button", { name: "Create Promise", exact: true });
+  const add = form.getByRole("button", { name: "Add Another Like This", exact: true });
+  const capacity = form.getByText(
+    "You have room for no more under the pool's promise limit of " + cap + " per person.",
+    { exact: false }
+  );
+  await form.getByRole("radio", { name: "The pool offers", exact: true }).click();
+  await composeSupportPromise(form, "QA capacity comparison", "1");
+  await expect(capacity).toBeVisible();
+  await expect(create).toBeDisabled();
+  await expect(add).toBeDisabled();
+  for (let step = 0; step < 3; step++)
+    await form.getByRole("button", { name: "Back", exact: true }).click();
+  await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
+  await reviewSeed(form);
+  await expect(capacity).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  await discard(hub, form);
 });
