@@ -106,6 +106,8 @@ interface WriteScope {
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
   calldata?: string[];
+  /** Check decoded arguments when a call contains generated fields such as a CID. */
+  acceptsCall?: (data: `0x${string}`) => boolean;
 }
 
 /** The QA wallets' keys, taken out of the environment once, before any browser starts. */
@@ -330,7 +332,7 @@ export const test = base.extend<
           if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
           writePage = { page, gardenAddress };
           try {
-            await signer.authorize(scope.contracts, scope.calldata);
+            await signer.authorize(scope.contracts, scope.calldata, scope.acceptsCall);
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
             if (
