@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:f1d831484c66a32a0b684e9d41929f141a9b14384a81b63bf89f113c3bfb1986"
+source_digest: "sha256:7ea661df7f3ff09c6bf829db161d0537c31dec68f1f3a65403dfbfbdd817a133"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -527,7 +527,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-055` | Transaction | Community · Members | Decline a join request with a reason from the admin | Screenshots of the decline dialog and the gardener's view |
 | `ADM-056` | Transaction | Garden · Pool | Set up commitments for a registered NotReady pool | Screenshots of the checklist and the configured pool |
 | `ADM-057` | Transaction | Garden · Pool | Start a season and open it to the garden | Screenshots of the prompt count, the cycles list and the app's rail |
-| `ADM-058` | Transaction | Garden · Pool | Start a campaign and open it | Screenshots of the campaign in the console and the app |
 | `ADM-065` | Transaction | Garden · Pool | Decline a claim with a reason from the pool console | Screenshots of the decline dialog and the requester's view |
 | `ADM-075` | Transaction | Garden · Commitment | Send a commitment for confirmation from the inspector | Screenshots of the inspector and the confirm queue |
 | `ADM-077` | Transaction | Garden · Commitment | Raise a dispute with a reason from the inspector | Screenshots of the dispute dialog and the disputed band |
@@ -556,6 +555,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-206` | Transaction | Service vouchers | Manage issuer listing and reserve limits with the correct authority | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-207` | Resilience | Settlement | Recover stale ledgers and refuse changed routes, fees and limits before sending | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-208` | Transaction | Settlement | Keep Safe proposal, execution and acknowledgment separate through retry | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `ADM-212` | Transaction | Garden · Pool | Start and open a Campaign from the guided wizard | Screenshots of the campaign in the console and the app |
 | `ADM-213` | Transaction | Garden · Commitment | Confirm as garden fallback with a reason when ordinary confirmation is unreachable | Screenshots of the fallback dialog and the Kept state |
 | `ADM-214` | Transaction | Garden · Commitment | Confirm for the Green Goods team on a commitment that allows it | Screenshots of the team fallback dialog and the Kept state |
 | `ADM-215` | Transaction | Community · Members | Batch-add QA gardeners by staging one address or ENS name at a time | Screenshots of the staged list and the updated directory |
@@ -808,7 +808,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-013` | Admin Dashboard · Commitment confirmation states who and what before commit | 2026-09-23 | Its result changed: Confirm Kept… now opens a review before anything is sent, where this case's one press never offered one, and Hub → Confirm lists only what the garden in the header confirms (ADM-144). Confirming through the review is ADM-145, and a commitment that has left the queue is ADM-146. Not yet… raises a dispute, which is ADM-077. | `ADM-145`, `ADM-146` |
 | `ADM-020` | Admin Dashboard · Garden settings: per-field edits, banner upload/remove+undo, joining toggle, gardener cap, domains | 2026-09-07 | Split by act after the 2026-09-07 sweep: field saves, banner, joining and cap, domain rules and dirty close | `ADM-048`, `ADM-049`, `ADM-050`, `ADM-051` |
 | `ADM-021` | Admin Dashboard · Members: batch add via 0x/ENS/clipboard, remove with confirm, join-request queue welcome/decline | 2026-09-07 | Split by act: batch add, remove, welcome, decline | `ADM-215`, `ADM-053`, `ADM-054`, `ADM-055` |
-| `ADM-022` | Admin Dashboard · Pool lifecycle: set up commitments, start/open a season or campaign, cancel with reason, pause/resume, close/archive/reopen | 2026-09-07 | Split into one row per pool lifecycle act | `ADM-056`, `ADM-057`, `ADM-058`, `ADM-059`, `ADM-060`, `ADM-061`, `ADM-062`, `ADM-063`, `ADM-064` |
+| `ADM-022` | Admin Dashboard · Pool lifecycle: set up commitments, start/open a season or campaign, cancel with reason, pause/resume, close/archive/reopen | 2026-09-07 | Split into one row per pool lifecycle act | `ADM-056`, `ADM-057`, `ADM-212`, `ADM-059`, `ADM-060`, `ADM-061`, `ADM-062`, `ADM-063`, `ADM-064` |
 | `ADM-023` | Admin Dashboard · Endowment operations: vault deposit with limits, withdraw, harvest & distribute, emergency pause, auto-allocate | 2026-09-07 | Split by act: deposit, withdraw, harvest, owner gates | `ADM-066`, `ADM-067`, `ADM-068`, `ADM-069` |
 | `ADM-024` | Admin Dashboard · Cookie jar payouts: deposit, withdraw with purpose within limits and cooldown | 2026-09-07 | Split by act and extended to the manage modal the row never named | `ADM-070`, `ADM-071`, `ADM-074` |
 | `ADM-025` | Admin Dashboard · Commitment inspector steward acts: confirm ordinary/fallback, raise & resolve dispute, expire, recovery overrides | 2026-09-07 | Split into one row per inspector act | `ADM-075`, `ADM-076`, `ADM-077`, `ADM-078`, `ADM-079`, `ADM-080`, `ADM-081`, `ADM-082` |
@@ -818,6 +818,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-029` | Admin Dashboard · Global chrome: garden switch chip, command palette (⌘K), notifications sheet, view-public | 2026-09-07 | Split by act: garden switch, palette, notifications, view public | `ADM-096`, `ADM-097`, `ADM-098`, `ADM-099` |
 | `ADM-039` | Admin Dashboard · Seed an approval-gated protocol Request for a concrete service | 2026-09-21 | The relay walks the Work rails, which a service Request has no action rows for. Its successor seeds a garden-work Request with an action row, which is a different result from the service Request this case verified. | `ADM-139` |
 | `ADM-052` | Green Goods Hub · Batch-add members by address, ENS name, and clipboard paste, under one signature on Arbitrum | 2026-12-02 | Add Members validates one address or ENS per staging action, including one pasted address. | `ADM-215` |
+| `ADM-058` | Green Goods Hub · Start a campaign and open it | 2026-12-02 | The new Campaign wizard reviews the split and sends both ordered writes from one flow. Opening an already prepared Campaign from its row is a separate path. | `ADM-212` |
 | `ADM-063` | Admin Dashboard · Edit pool settings and save | 2026-09-23 | Its result changed: a save no longer sends one transaction. The dialog says how many times the wallet will ask and shows each change landing (ADM-147); a save stopped partway names what was saved, and Try Again sends only the rest (ADM-148). Closing with an unsaved change is ADM-149. | `ADM-147`, `ADM-149` |
 | `ADM-072` | Admin Dashboard · Pause and resume the payouts jar | 2026-09-19 | The manage modal was removed; pause and resume have no control until they return through the garden account | None |
 | `ADM-073` | Admin Dashboard · Emergency-withdraw the payouts jar | 2026-09-19 | The manage modal was removed; emergency withdraw has no control until it returns through the garden account | None |
