@@ -1,3 +1,6 @@
+import { commitmentPoolingKeys } from "@green-goods/shared/config/query-keys/commitment-pooling";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { daysAgo } from "../../../../../../shared/.storybook/fixtures";
 import { STORY_JOAO, storyCommitmentDialog } from "../poolStoryFixtures";
@@ -33,7 +36,30 @@ type Story = StoryObj<typeof CommitmentTimeline>;
 
 export const Recorded: Story = {};
 
+function ReviewedReasons({ children }: { children: ReactNode }) {
+  const [client] = useState(() => {
+    const cache = new QueryClient();
+    cache.setQueryData(commitmentPoolingKeys.reason("story-dispute"), {
+      version: 1,
+      reason: "The delivery record is missing.",
+    });
+    cache.setQueryData(commitmentPoolingKeys.reason("story-resolution"), {
+      version: 1,
+      reason: "The steward checked the signed delivery record.",
+    });
+    return cache;
+  });
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 export const ReviewedAndKept: Story = {
+  decorators: [
+    (Story) => (
+      <ReviewedReasons>
+        <Story />
+      </ReviewedReasons>
+    ),
+  ],
   args: {
     events: [
       { ...latest, id: "e-6", eventType: "FULFILLED", actor: STORY_JOAO, timestamp: daysAgo(0) },
@@ -41,10 +67,18 @@ export const ReviewedAndKept: Story = {
         ...latest,
         id: "e-5",
         eventType: "DISPUTE_RESOLVED",
+        data: "story-resolution",
         actor: STORY_JOAO,
         timestamp: daysAgo(1),
       },
-      { ...latest, id: "e-4", eventType: "DISPUTED", actor: STORY_JOAO, timestamp: daysAgo(2) },
+      {
+        ...latest,
+        id: "e-4",
+        eventType: "DISPUTED",
+        data: "story-dispute",
+        actor: STORY_JOAO,
+        timestamp: daysAgo(2),
+      },
       ...dialog.events,
     ],
   },
