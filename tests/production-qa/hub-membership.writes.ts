@@ -28,7 +28,7 @@ test("QA-MEMBER-PASTE Inspect multiline staging on the released Add Members dial
   await hub.evaluate((text) => navigator.clipboard.writeText(text), [gardener, steward].join("\n"));
   await dialog.getByRole("button", { name: "Paste from Clipboard" }).click();
   await expect(field).toHaveAttribute("aria-invalid", "true", { timeout: 45000 });
-  await expect(dialog.getByRole("button", { name: "Add to list" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: /^(Add to list|Add)$/ })).toBeDisabled();
   await expect(
     dialog.getByRole("group", { name: "Members to add" }).getByRole("listitem")
   ).toHaveCount(0);
