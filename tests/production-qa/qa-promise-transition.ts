@@ -23,7 +23,6 @@ import {
 } from "./qa-test";
 
 const rpc = createPublicClient({ chain: arbitrum, transport: http() });
-export type PromiseRow = Awaited<ReturnType<typeof getPromise>>;
 // The full ABI also returns the immutable terms and confirmation counts.
 function getPromise(id: bigint) {
   return rpc.readContract({
