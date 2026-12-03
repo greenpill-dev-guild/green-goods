@@ -236,6 +236,48 @@ describe("persistent member issuer desk", () => {
       )
     ).rejects.toMatchObject({ code: "already_decided" });
   });
+  it("keeps earlier approval history while changed terms require a new sent revision", async () => {
+    const f = fixture();
+    const sent = await f.sent();
+    const approval = await f.approve(sent.draft);
+    const approved = (
+      await f.request(
+        { action: "approve", id: sent.draft.id, expectedRevision: sent.revision, approval },
+        f.member
+      )
+    ).record!;
+    const next = {
+      ...sent.draft,
+      sentAt: null,
+      terms: { ...sent.draft.terms, revision: 2, replyBusinessDays: 3 },
+    };
+    const edited = (
+      await f.request({
+        action: "save",
+        selection,
+        draft: next,
+        expectedRevision: approved.revision,
+      })
+    ).record!;
+    expect(edited.approval).toBeNull();
+    expect(edited.draft.sentAt).toBeNull();
+    expect(edited.draft.changed).toEqual(["replyBusinessDays"]);
+    const resent = (
+      await f.request({ action: "send", id: next.id, expectedRevision: edited.revision })
+    ).record!;
+    await expect(
+      f.request(
+        { action: "approve", id: next.id, expectedRevision: resent.revision, approval },
+        f.member
+      )
+    ).rejects.toMatchObject({ code: "approval_outdated" });
+    expect(
+      f.db
+        .query("SELECT COUNT(*) AS count FROM service_issuer_draft_revisions WHERE id=?")
+        .get(next.id)
+    ).toMatchObject({ count: 5 });
+    expect(createServiceIssuerDeskStore(f.db).get(next.id)).toEqual(resent);
+  });
   it("ROLL-001 revises the issued terms, refuses the old approval and retains both member decisions", async () => {
     const f = fixture();
     const sent = await f.sent();
