@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
+  BaseError,
   createPublicClient,
   getAddress,
   http,
@@ -31,6 +32,8 @@ const abi = parseAbi([
   "function getPoolByGarden(address) view returns (uint256, Pool)",
   "function getPool(uint256) view returns (Pool)",
   "function nextCycleId() view returns (uint256)",
+  "function isStewardOf(address,address) view returns(bool)",
+  "function isOwnerOf(address,address) view returns(bool)",
   "function setPoolCharter(uint256,string)",
   "function setProviderOpenCommitmentCap(uint256,uint256)",
   "function markPoolReady(uint256)",
@@ -182,13 +185,26 @@ test("ADM-056 Set up a registered NotReady pool and review its first season", as
 
 // Pin the historical QA state once in the private profile. The simulation executes against the
 // real module on that block and drops every change, so the same first season can run again.
-test("QA-FIRST-POOL-SIMULATION The six setup calls open one season after a failed final call", async () => {
+async function runPoolSimulation() {
+  const rpc = createPublicClient({
+    chain: arbitrum,
+    transport: http(process.env.ARBITRUM_RPC_URL),
+  });
   const { garden, steward } = gardenAndSteward();
   const config = process.env.GREEN_GOODS_QA_CONFIG;
-  const blockValue = config && JSON.parse(readFileSync(config, "utf8")).poolSetupNotReadyBlock;
+  const blockValue =
+    process.env.GREEN_GOODS_QA_POOL_SETUP_BLOCK ??
+    (config ? JSON.parse(readFileSync(config, "utf8")).poolSetupNotReadyBlock : undefined);
   if (blockValue !== undefined && !/^[1-9]\d*$/.test(String(blockValue)))
-    throw new Error("poolSetupNotReadyBlock must be a positive Arbitrum block number.");
+    throw new Error("The QA pool setup block must be a positive decimal Arbitrum block number.");
+  expect(await rpc.getChainId()).toBe(arbitrum.id);
   const block = await rpc.getBlock(blockValue ? { blockNumber: BigInt(blockValue) } : {});
+  if (blockValue) {
+    // Probe using only the public module before asking the archive about a QA identity.
+    expect(await rpc.getCode({ address: moduleAddress, blockNumber: block.number })).toMatch(
+      /^0x[0-9a-f]+$/i
+    );
+  }
   const target = { address: moduleAddress, abi, blockNumber: block.number } as const;
   const [poolId, initial] = await rpc.readContract({
     ...target,
@@ -200,6 +216,19 @@ test("QA-FIRST-POOL-SIMULATION The six setup calls open one season after a faile
       "Needs poolSetupNotReadyBlock at an Arbitrum block where the designated garden was registered and NotReady and the QA steward held the role."
     );
   expect(getAddress(initial.garden)).toBe(garden);
+  const hats = {
+    ...target,
+    address: getAddress(deployment.hatsModule),
+    args: [garden, steward],
+  } as const;
+  const [isSteward, isOwner] = await Promise.all([
+    rpc.readContract({ ...hats, functionName: "isStewardOf" }),
+    rpc.readContract({ ...hats, functionName: "isOwnerOf" }),
+  ]);
+  if (!isSteward && !isOwner)
+    blocked(
+      "Needs a QA identity holding the steward or owner hat in this garden at the selected block."
+    );
   const id = await rpc.readContract({ ...target, functionName: "nextCycleId" });
   const send = { to: moduleAddress, abi, account: steward } as const;
   const open = { ...send, functionName: "openCycle", args: [id, shares, recognition] } as const;
@@ -259,4 +288,27 @@ test("QA-FIRST-POOL-SIMULATION The six setup calls open one season after a faile
     nonTerminalCycleCount: 1,
   });
   expect(run.calls[9].result).toBe(cap);
+}
+
+test("QA-FIRST-POOL-SIMULATION The six setup calls open one season after a failed final call", async () => {
+  try {
+    await runPoolSimulation();
+  } catch (error) {
+    if (!(error instanceof BaseError)) throw error;
+    if (
+      /missing trie node|historical state .*not available|state (?:is )?pruned/i.test(error.message)
+    )
+      blocked("Needs an Arbitrum archive RPC retaining the designated pool setup block.");
+    if (
+      /eth_simulateV1/i.test(error.message) &&
+      /method (?:is |was )?(?:not found|not supported|not available)|method .*does not exist|unsupported method/i.test(
+        error.message
+      )
+    )
+      blocked("Needs an Arbitrum archive RPC supporting eth_simulateV1 for unsigned execution.");
+    // viem error messages may contain the private RPC URL. Keep only the error class.
+    throw new Error(
+      "Arbitrum RPC failed during the unsigned pool setup check (" + error.name + ")."
+    );
+  }
 });
