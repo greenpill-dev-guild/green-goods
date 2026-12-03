@@ -1050,6 +1050,48 @@ test("projection integrity requires capability and human coverage", () => {
   assert.ok(errors.includes("human concepts: missing persona:gardener"));
 });
 
+test("generation requires a note on every marketing claim evidence entry", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "ontology-claim-evidence-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = "packages/shared/src/ontology";
+  for (const dir of ["scripts/quality", "scripts/docs", "scripts/data", source, "docs/docs/reference"]) {
+    mkdirSync(path.join(root, dir), { recursive: true });
+  }
+  for (const name of ["check-ontology.mjs", "ontology-render.mjs"]) {
+    copyFileSync(new URL(name, import.meta.url), path.join(root, "scripts/quality", name));
+  }
+  copyFileSync(new URL("../docs/generator-core.mjs", import.meta.url), path.join(root, "scripts/docs/generator-core.mjs"));
+  const ontology = { ...miniOntology, personas: [] };
+  const projections = structuredClone(miniProjections);
+  projections.persona_journeys = [];
+  projections.human_concepts.pop();
+  for (const file of ["a.sol", "g.md", "spec.md", "schemas.json", "w.sol", "y.sol", "second.sol"]) {
+    writeFileSync(path.join(root, file), "");
+  }
+  writeFileSync(path.join(root, "scripts/data/qa-test-catalog.json"), JSON.stringify({ cases: [] }));
+  writeFileSync(path.join(root, source, "green-goods-ontology.json"), JSON.stringify(ontology));
+  const manifest = path.join(root, source, "agent-manifest.generated.json");
+  writeFileSync(manifest, "previous manifest");
+  const claim = projections.marketing_claims[0];
+  const second = { file: "second.sol", note: "" };
+  claim.evidence.push(second);
+  const generate = () => {
+    writeFileSync(path.join(root, source, "green-goods-projections.json"), JSON.stringify(projections));
+    return execFileSync(process.execPath, [path.join(root, "scripts/quality/check-ontology.mjs"), "--generate"], {
+      stdio: "pipe",
+    });
+  };
+  for (const note of [undefined, "  ", 42]) {
+    second.note = note;
+    assert.throws(generate, /marketing claim garden: evidence entry 2 \(second\.sol\) needs a nonblank note/);
+    assert.equal(readFileSync(manifest, "utf8"), "previous manifest");
+  }
+  second.note = "Confirms the garden coordinates work.";
+  generate();
+  const { safe_claims: claims } = JSON.parse(readFileSync(manifest, "utf8")).terms[0];
+  assert.deepEqual(claims[0].evidence, claim.evidence);
+});
+
 test("status labels may repeat on different records but each lookup must have one meaning", () => {
   const source = structuredClone(miniProjections);
   const entry = {
@@ -1149,9 +1191,6 @@ test("generating an anchored status rebuilds the current guides before replacing
   assert.equal(builds, 2);
   assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
 
-  status.guide = "/guide";
-  generateOntologyArtifacts(root, miniOntology, projections, () => assert.fail("page-only guides do not require a build"));
-  assert.equal(readFileSync(agent, "utf8"), renderAgentManifest(miniOntology, projections));
 });
 
 test("projection integrity requires a journey per persona and a built interaction to say where and show its code", () => {

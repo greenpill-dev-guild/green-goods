@@ -45,13 +45,15 @@ that its contents still support a claim.
   and checks both destinations; neither authored prose nor a copied glossary definition overrides it.
 - **Each layer's spelling is explicit.** GraphQL sentinels, numeric enums, lowercase slugs, and
   other layer-specific forms belong in declared representations or mappings, not assumptions.
+- **Community is an audience and area of the product.** Use the hosting surface, such as `client`
+  for the Green Goods App. Use `public` for terms that also belong on public pages.
 
 ## Change protocol
 
 1. Edit the implementation, sidecar, and projection data together.
 2. Run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`.
-   When a status links to a page fragment, the second command checks that the generated guides
-   are current and rebuilds the Docs site to verify the destination before writing the agent manifest.
+   When the manifest includes statuses, the second command checks that the generated docs are
+   current and rebuilds the Docs site to verify every guide and glossary link before writing it.
 3. Run `bun run check --only ontology` and fix every unlisted or stale finding.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.

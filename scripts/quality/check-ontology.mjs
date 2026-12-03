@@ -20,6 +20,7 @@ import {
   renderAgentManifest,
   renderMarketingClaimsMdx,
   renderOntologyMdx,
+  statusGlossaryLink,
 } from "./ontology-render.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -36,9 +37,8 @@ const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 
-// Product surfaces a term may appear on. `community` is carried verbatim from the
-// glossary pending the community-surface-token known issue.
-export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "community", "public", "docs"];
+// Community experiences use the product surface that hosts them.
+export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
 
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
@@ -701,7 +701,10 @@ export function collectProjectionFiles(projections) {
     }
   }
   for (const claim of projections.marketing_claims ?? []) {
-    for (const evidence of claim.evidence ?? []) files.add(evidence.file);
+    if (!Array.isArray(claim.evidence)) continue;
+    for (const evidence of claim.evidence) {
+      if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
+    }
   }
   return files;
 }
@@ -733,7 +736,7 @@ function isStatusEvidenceFile(root, file) {
   }
 }
 
-function statusGuideTarget(link) {
+function statusLinkTarget(link) {
   if (typeof link !== "string" || !/^\/(?!\/)/.test(link) || /[\s?\\\0]/.test(link)) return null;
   const [pathname, hash, ...extra] = link.split("#");
   const route = pathname.replace(/\/$/, "") || "/";
@@ -746,29 +749,32 @@ function statusGuideTarget(link) {
   }
 }
 
-// Components can emit IDs absent from the MDX source. The Docs build checks the
-// finished pages, and generation checks them before publishing an anchored status.
-export async function checkBuiltStatusGuides(terms, buildDir) {
+// Components can emit IDs absent from the MDX source. Verify the links agents receive
+// against the built pages, including the glossary anchor on every status.
+export async function checkBuiltStatusLinks(terms, buildDir) {
   const errors = [];
   const documents = new Map();
   for (const term of terms) {
     if (term.status === undefined) continue;
-    const target = statusGuideTarget(term.guide);
-    if (!target) {
-      errors.push(`status ${term.id}: invalid guide link`);
-      continue;
-    }
-    const { route, anchor } = target;
-    const htmlPath = path.join(buildDir, `${route === "/" ? "index" : route.slice(1)}.html`);
-    if (!statSync(htmlPath, { throwIfNoEntry: false })?.isFile()) {
-      errors.push(`status ${term.id}: guide page ${route} is missing from the Docs build`);
-    } else if (anchor !== null) {
+    for (const [kind, link] of [["guide", term.guide], ["glossary", statusGlossaryLink(term.id)]]) {
+      const target = statusLinkTarget(link);
+      if (!target) {
+        errors.push(`status ${term.id}: invalid ${kind} link`);
+        continue;
+      }
+      const { route, anchor } = target;
+      const htmlPath = path.join(buildDir, `${route === "/" ? "index" : route.slice(1)}.html`);
+      if (!statSync(htmlPath, { throwIfNoEntry: false })?.isFile()) {
+        errors.push(`status ${term.id}: ${kind} page ${route} is missing from the Docs build`);
+        continue;
+      }
+      if (anchor === null) continue;
       if (!documents.has(route)) {
         const { JSDOM } = await import("jsdom");
         documents.set(route, JSDOM.fragment(readFileSync(htmlPath, "utf8")));
       }
       if (!documents.get(route).getElementById(anchor)) {
-        errors.push(`status ${term.id}: guide fragment is missing from the rendered page: ${term.guide}`);
+        errors.push(`status ${term.id}: ${kind} fragment is missing from the rendered page: ${link}`);
       }
     }
   }
@@ -811,7 +817,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
     for (const field of ["meaning", "example"]) {
       if (typeof term[field] !== "string" || !term[field].trim()) errors.push(`status ${term.id}: ${field} must be nonblank text`);
     }
-    const target = statusGuideTarget(term.guide);
+    const target = statusLinkTarget(term.guide);
     if (!target || !guides.has(target.route)) {
       errors.push(`status ${term.id}: guide must link to a published docs route`);
     }
@@ -918,7 +924,19 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
       errors.push(`marketing claim ${claim.id}: invalid maturity "${claim.maturity}"`);
     }
     if (!claim.safe_wording?.trim()) errors.push(`marketing claim ${claim.id}: safe_wording is required`);
-    if (!claim.evidence?.length) errors.push(`marketing claim ${claim.id}: evidence is required`);
+    if (!Array.isArray(claim.evidence) || !claim.evidence.length) {
+      errors.push(`marketing claim ${claim.id}: evidence is required`);
+    } else {
+      for (const [index, evidence] of claim.evidence.entries()) {
+        const entry = `marketing claim ${claim.id}: evidence entry ${index + 1}`;
+        if (typeof evidence?.file !== "string" || !evidence.file.trim()) {
+          errors.push(`${entry} needs a nonblank file path`);
+        }
+        if (typeof evidence?.note !== "string" || !evidence.note.trim()) {
+          errors.push(`${entry} (${evidence?.file ?? "no file"}) needs a nonblank note`);
+        }
+      }
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(claim.verified_at)) {
       errors.push(`marketing claim ${claim.id}: verified_at must be YYYY-MM-DD`);
     }
@@ -1966,7 +1984,7 @@ function buildDocs(root) {
 
 export function generateOntologyArtifacts(root, ontology, projections, verifyDocs = buildDocs) {
   const manifest = renderAgentManifest(ontology, projections);
-  const anchored = projections.community_terms?.some((term) => term.status && term.guide.includes("#"));
+  const hasStatuses = projections.community_terms?.some((term) => term.status !== undefined);
   const changedDocs = [];
   try {
     for (const [file, content] of [
@@ -1979,9 +1997,8 @@ export function generateOntologyArtifacts(root, ontology, projections, verifyDoc
       writeFileSync(target, content);
       changedDocs.push({ target, previous, content });
     }
-    // A generated guide can itself be the destination. Build with the proposed
-    // docs in place before exposing any of their fragment links to agents.
-    if (anchored) verifyDocs(root);
+    // Build with the proposed docs in place before exposing guide and glossary links.
+    if (hasStatuses) verifyDocs(root);
     writeFileSync(path.join(root, AGENT_MANIFEST_PATH), manifest);
   } catch (error) {
     for (const { target, previous, content } of changedDocs) {
@@ -2048,13 +2065,13 @@ async function main() {
   }
 
   if (process.argv.includes("--built-guides")) {
-    const errors = await checkBuiltStatusGuides(projections.community_terms ?? [], path.join(REPO_ROOT, "docs/build/site"));
+    const errors = await checkBuiltStatusLinks(projections.community_terms ?? [], path.join(REPO_ROOT, "docs/build/site"));
     if (errors.length) {
-      console.error("Status guide verification needs a current Docs build. Run bun run --cwd docs build.");
+      console.error("Status link verification needs a current Docs build. Run bun run --cwd docs build.");
       for (const error of errors) console.error(`- ${error}`);
       process.exit(2);
     }
-    console.log("All status guides resolve in the built documentation.");
+    console.log("All status guide and glossary links resolve in the built documentation.");
     return;
   }
 

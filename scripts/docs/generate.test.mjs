@@ -47,7 +47,7 @@ import {
   renderSkills,
   stateLabel,
 } from "./renderers.mjs";
-import { checkBuiltStatusGuides, generateOntologyArtifacts, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
+import { checkBuiltStatusLinks, generateOntologyArtifacts, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
 import { EXPECTED_MUTATION_BOUNDARIES } from "../quality/task-routing-contract.mjs";
 import { selectExpectedWorkflows } from "../quality/select-validation.mjs";
 
@@ -588,7 +588,7 @@ test("every projection source is routed to the Docs workflow", () => {
   }
 });
 
-test("status guide links resolve against rendered IDs, including headings from FAQ components", async (t) => {
+test("status links resolve against rendered glossary IDs and guide headings", async (t) => {
   const buildDir = mkdtempSync(path.join(tmpdir(), "ontology-built-guides-"));
   t.after(() => rmSync(buildDir, { recursive: true, force: true }));
   writeFileSync(path.join(buildDir, "faq.html"), [
@@ -596,16 +596,20 @@ test("status guide links resolve against rendered IDs, including headings from F
     '<details><h3 id="approved-work-promise-still-waiting">My work was approved. Why am I waiting?</h3></details>',
     '<div id="café"></div><code>&lt;h3 id="example-only"&gt;</code>',
   ].join("\n"));
+  writeFileSync(path.join(buildDir, "glossary.html"), '<h2 id="work">Work</h2>');
   const terms = (links) => links.map((guide) => ({ id: "work", status: { label: "Approved", record: "work" }, guide }));
-  assert.deepEqual(await checkBuiltStatusGuides(terms([
+  assert.deepEqual(await checkBuiltStatusLinks(terms([
     "/faq", "/faq#choose-access-for-the-persons-task", "/faq#approved-work-promise-still-waiting", "/faq#caf%C3%A9",
   ]), buildDir), []);
   const broken = ["/missing", "/faq#choose-access-for-the-person-s-task", "/faq#example-only"];
-  const errors = await checkBuiltStatusGuides(terms(broken), buildDir);
+  const errors = await checkBuiltStatusLinks(terms(broken), buildDir);
   for (const guide of broken) assert.ok(errors.some((error) => error.includes(guide)), guide);
+  assert.deepEqual(await checkBuiltStatusLinks([{ ...terms(["/faq"])[0], id: "renamed-work" }], buildDir), [
+    "status renamed-work: glossary fragment is missing from the rendered page: /glossary#renamed-work",
+  ]);
 });
 
-test("an anchored agent manifest cannot publish a link from an outdated generated glossary", (t) => {
+test("a renamed status with a page-only guide cannot publish an outdated glossary link", (t) => {
   const root = fixture();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const glossary = createProjections(REPO_ROOT).find((item) => item.output.endsWith("/glossary.generated.mdx"));
@@ -616,11 +620,13 @@ test("an anchored agent manifest cannot publish a link from an outdated generate
   }
   const projectionFile = "packages/shared/src/ontology/green-goods-projections.json";
   const data = readJson(root, projectionFile);
-  data.community_terms.find((term) => term.status).guide = "/glossary#work-requirement";
+  const status = data.community_terms.find((term) => term.status);
+  assert.ok(!status.guide.includes("#"));
   writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
   syncProjections({ root, projections: [glossary] });
   const page = path.join(root, glossary.output);
-  assert.ok(parseGlossaryAnchors(readFileSync(page, "utf8")).has("work-requirement"));
+  const oldId = status.id;
+  assert.ok(parseGlossaryAnchors(readFileSync(page, "utf8")).has(oldId));
 
   // Use the production renderer and CLI argument parser with just the fixture's glossary.
   mkdirSync(path.join(root, "scripts/docs"), { recursive: true });
@@ -631,7 +637,7 @@ test("an anchored agent manifest cannot publish a link from an outdated generate
     const { check } = parseGeneratorArgs(process.argv.slice(2));
     process.exitCode = syncProjections({ root: process.cwd(), projections: [glossary], check }).length ? 1 : 0;
   `);
-  data.community_terms.find((term) => term.id === "work-requirement").id = "required-work";
+  status.id = "renamed-status";
   writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
   const ontology = readJson(root, "packages/shared/src/ontology/green-goods-ontology.json");
   const manifest = path.join(root, "packages/shared/src/ontology/agent-manifest.generated.json");
@@ -640,8 +646,8 @@ test("an anchored agent manifest cannot publish a link from an outdated generate
   assert.equal(readFileSync(manifest, "utf8"), "previous manifest");
   execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--scope", "ontology"], { cwd: root });
   const anchors = parseGlossaryAnchors(readFileSync(page, "utf8"));
-  assert.ok(anchors.has("required-work"));
-  assert.ok(!anchors.has("work-requirement"));
+  assert.ok(anchors.has(status.id));
+  assert.ok(!anchors.has(oldId));
 });
 
 test("offline storage edits make the generated glossary stale", (t) => {
