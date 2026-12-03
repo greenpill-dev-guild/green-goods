@@ -1,16 +1,24 @@
-import { expect } from "vitest";
 import type {
   GrantActivationOperation,
   GrantView,
   ResourceView,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { Hex } from "viem";
+import { expect } from "vitest";
 import { TestBrowser } from "./browser";
 import { latestLink, reportUntilSummary } from "./flows";
-import { ADA, summaryToken, type Harness } from "./harness";
+import { ADA, type Harness, summaryToken } from "./harness";
 
 export const KERNEL = "0x00000000000000000000000000000000000000ca" as const;
 export const KERNEL_PROOF = "0x6b65726e656c" as const;
+
+type GrantBrowser = {
+  request<T = Record<string, unknown>>(
+    method: string,
+    path: string,
+    options?: { body?: unknown }
+  ): Promise<{ status: number; body: T }>;
+};
 
 /** Confirms, links the Kernel account, and records the separate publication consent. */
 export async function confirmedKernelReport(harness: Harness) {
@@ -32,6 +40,19 @@ export async function prepareActivation(
   await browser.open(latestLink(harness));
   await browser.proveAs(KERNEL, KERNEL_PROOF);
   await browser.access();
+  return {
+    browser,
+    ...(await prepareGrantActivation(browser, () => harness.drain(), KERNEL, options)),
+  };
+}
+
+/** Prepares the first publish and permission installation through the grant ceremony API. */
+export async function prepareGrantActivation(
+  browser: GrantBrowser,
+  drain: () => Promise<unknown>,
+  account: Hex,
+  options: { beforeReserve?: () => void; expectedReservationStatus?: number } = {}
+) {
   const proposed = await browser.request<{ grant: GrantView }>(
     "POST",
     "/messaging/execution-grants"
@@ -43,7 +64,7 @@ export async function prepareActivation(
     body: { expectedVersion: grant.version, policyDigest: grant.policyDigest },
   });
   expect(started.status).toBe(200);
-  await harness.drain();
+  await drain();
   const read = await browser.request<{ resource: ResourceView }>("GET", path);
   expect(read.status).toBe(200);
   const operation = read.body.resource.operation!;
@@ -62,7 +83,7 @@ export async function prepareActivation(
   );
   expect(attempt.status).toBe(options.expectedReservationStatus ?? 201);
   const userOperation: GrantActivationOperation = {
-    sender: KERNEL,
+    sender: account,
     nonce: "0x1",
     callData: operation.envelope!.call.data,
     callGasLimit: "0x1",
@@ -81,29 +102,40 @@ export async function prepareActivation(
     payloadDigest: operation.envelope!.payloadDigest,
     userOperation,
   };
-  return { browser, grant, path, operation, signatureBody };
+  return { grant, path, operation, signatureBody };
 }
 
-export async function grantInBrowser(harness: Harness): Promise<TestBrowser> {
-  const prepared = await prepareActivation(harness);
-  const signed = await prepared.browser.request("POST", `${prepared.path}/signature`, {
+export async function completeGrantActivation(
+  browser: GrantBrowser,
+  prepared: Awaited<ReturnType<typeof prepareGrantActivation>>,
+  include: () => Promise<Hex>
+) {
+  const signed = await browser.request("POST", `${prepared.path}/signature`, {
     body: prepared.signatureBody,
   });
   expect(signed.status).toBe(200);
-  const hash = [...harness.sender.activationOperations.keys()].at(-1)!;
-  harness.chain.permissions.add(`${KERNEL}:${harness.permissionId}`);
-  await harness.sender
-    .submit(harness.sender.activationOperations.get(hash)!)
-    .catch(() => undefined);
-  const outcome = await prepared.browser.request("POST", `${prepared.path}/outcome`, {
+  const hash = await include();
+  const outcome = await browser.request("POST", `${prepared.path}/outcome`, {
     body: {
       attemptId: prepared.signatureBody.attemptId,
       idempotencyKey: "activation-broadcast",
       payloadDigest: prepared.operation.envelope!.payloadDigest,
-      outcome: { kind: "broadcast", userOperationHash: hash as Hex },
+      outcome: { kind: "broadcast", userOperationHash: hash },
     },
   });
   expect(outcome.status).toBe(200);
+}
+
+export async function grantInBrowser(harness: Harness): Promise<TestBrowser> {
+  const prepared = await prepareActivation(harness);
+  await completeGrantActivation(prepared.browser, prepared, async () => {
+    const hash = [...harness.sender.activationOperations.keys()].at(-1)!;
+    harness.chain.permissions.add(`${KERNEL}:${harness.permissionId}`);
+    await harness.sender
+      .submit(harness.sender.activationOperations.get(hash)!)
+      .catch(() => undefined);
+    return hash;
+  });
   await harness.drain();
   harness.clock.advance(30_000);
   await harness.drain();

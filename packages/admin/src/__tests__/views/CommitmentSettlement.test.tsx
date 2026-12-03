@@ -92,6 +92,26 @@ describe("CommitmentSettlement", () => {
     expect(screen.queryByTestId("settlement-blockers")).not.toBeInTheDocument();
   });
 
+  it("ADM-043 previews the earned amount from the protocol Safe to the garden Safe and cancels", async () => {
+    const fixture = commitmentSettlementControllerFixture();
+    const createPlan = vi.fn(fixture.acts.createPlan);
+    const settlement = { ...fixture, acts: { ...fixture.acts, createPlan } };
+    renderWithProviders(<CommitmentSettlement settlement={settlement} tone="garden" />);
+
+    const open = screen.getByRole("button", { name: "Create Payout Plan…" });
+    fireEvent.click(open);
+    const dialog = await screen.findByRole("alertdialog", { name: "Review Before Sending" });
+    const short = (address: string) => address.slice(0, 6) + "…" + address.slice(-4);
+    const payer = short(fixture.payerAccount!.account);
+    const beneficiary = short(fixture.beneficiaryAccount!.account);
+    expect(payer).not.toBe(beneficiary);
+    expect(dialog).toHaveTextContent(`250 G$ from ${payer} to ${beneficiary}`);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(open).toBeEnabled();
+    expect(createPlan).not.toHaveBeenCalled();
+  });
+
   it("requires an explicit review before every transaction and reports confirmation", async () => {
     const createPlan = vi.fn(async () => "0xabc123456789" as `0x${string}`);
     const settlement = commitmentSettlementControllerFixture({

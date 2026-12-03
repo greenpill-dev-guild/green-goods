@@ -8,6 +8,7 @@ import type {
   EntityRelationship,
   OntologyCapability,
   OntologyChainCapability,
+  OntologyStatusResult,
   OntologySurface,
 } from "./types";
 
@@ -23,6 +24,24 @@ for (const term of manifest.terms) {
 /** Resolve a canonical id, typed ref, display name, or declared alias. */
 export function getOntologyTerm(query: string): AgentOntologyTerm | undefined {
   return termByLookup.get(query.trim().toLowerCase());
+}
+
+/** A UI label describes the record displaying it. Ask for that record if it is missing. */
+export function getOntologyStatus(label: string, record?: string): OntologyStatusResult {
+  const normalizedLabel = label.trim().toLowerCase();
+  const candidates = manifest.statuses.filter(
+    (status) => status.label.toLowerCase() === normalizedLabel
+  );
+  if (!candidates.length) return { kind: "unknown" };
+
+  const normalizedRecord = record?.trim().toLowerCase();
+  if (!normalizedRecord) {
+    return { kind: "needs-record", records: candidates.map((status) => status.record) };
+  }
+  const status = candidates.find(
+    (candidate) => candidate.record.toLowerCase() === normalizedRecord
+  );
+  return status ? { kind: "matched", status } : { kind: "unknown" };
 }
 
 export function getOntologyRelationships(query: string): readonly EntityRelationship[] {

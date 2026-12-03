@@ -1,7 +1,7 @@
 import { useAppKit } from "@green-goods/shared/providers/AppKitProvider";
 import { withAdminIdentity } from "../../../../shared/.storybook/decorators";
 import type { Meta, StoryObj } from "@storybook/react";
-import { fn, mocked, screen, userEvent } from "storybook/test";
+import { expect, fn, mocked, screen, userEvent, waitFor } from "storybook/test";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useEthUsdPrice } from "@green-goods/shared/hooks/blockchain/useEthUsdPrice";
 import { useCookieJarDeposit } from "@green-goods/shared/hooks/cookie-jar/useCookieJarDeposit";
@@ -74,20 +74,21 @@ function documentationFunding() {
     isLoading: false,
     refetch: fn(),
   } as unknown as ReturnType<typeof useGardenVaults>);
+  const succeed = (_input: unknown, callbacks?: { onSuccess?: () => void }) =>
+    callbacks?.onSuccess?.();
   const mutation = {
-    mutate: fn((_input: unknown, callbacks?: { onSuccess?: () => void }) =>
-      callbacks?.onSuccess?.()
-    ),
     reset: fn(),
     isPending: false,
     error: null,
   };
-  mocked(useCookieJarDeposit).mockReturnValue(
-    mutation as unknown as ReturnType<typeof useCookieJarDeposit>
-  );
-  mocked(useVaultDeposit).mockReturnValue(
-    mutation as unknown as ReturnType<typeof useVaultDeposit>
-  );
+  mocked(useCookieJarDeposit).mockReturnValue({
+    ...mutation,
+    mutate: fn(succeed),
+  } as unknown as ReturnType<typeof useCookieJarDeposit>);
+  mocked(useVaultDeposit).mockReturnValue({
+    ...mutation,
+    mutate: fn(succeed),
+  } as unknown as ReturnType<typeof useVaultDeposit>);
   mocked(useDepositPlan).mockReturnValue({
     signatures: null,
     signatureLine: null,
@@ -167,6 +168,23 @@ const enterAmount = async () => {
   await userEvent.type(await screen.findByRole("textbox"), "50.00");
 };
 export const Donate: Story = { play: enterAmount };
+export const MinimumDonation: Story = {
+  tags: ["storybook-ci"],
+  play: async ({ userEvent }) => {
+    const amount = await screen.findByRole("textbox", { name: /amount/i });
+    await waitFor(() => expect(amount).toBeEnabled());
+    await userEvent.type(amount, "0.01");
+    await userEvent.click(await screen.findByRole("button", { name: /Donate \$0\.01/i }));
+    await expect(await screen.findByRole("button", { name: /donate again/i })).toBeVisible();
+    const deposit = mocked(useCookieJarDeposit).mock.results.at(-1)?.value?.mutate;
+    await expect(deposit).toHaveBeenCalledTimes(1);
+    await expect(mocked(useVaultDeposit).mock.results.at(-1)?.value?.mutate).not.toHaveBeenCalled();
+    await expect(deposit).toHaveBeenCalledWith(
+      expect.objectContaining({ assetAddress: DAI, jarAddress: DESTINATION, amount: 10n ** 16n }),
+      expect.any(Object)
+    );
+  },
+};
 /** An earlier donation nobody can confirm pauses the next one until it lands or the person moves on. */
 export const DonateHeld: Story = {
   beforeEach: () => {
