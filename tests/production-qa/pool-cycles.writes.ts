@@ -7,6 +7,7 @@ import {
   encodeFunctionData,
   getAddress,
   http,
+  isHash,
   parseEventLogs,
   type Abi,
   type Address,
@@ -187,7 +188,8 @@ async function exerciseCycle(
     to = BigInt(dates.end);
   const seededId = async () => {
     const seedHash = qa.broadcasts[0];
-    if (!seedHash) throw new Error("Expected the seed broadcast before opening the cycle");
+    if (!seedHash || !isHash(seedHash))
+      throw new Error("Expected the seed broadcast before opening the cycle");
     const receipt = await canonicalReceipt(arbitrum, seedHash, { waitForReader: true });
     expect(getAddress(receipt.from)).toBe(steward);
     expect(getAddress(receipt.to!)).toBe(moduleAddress);
