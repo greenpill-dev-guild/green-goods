@@ -1,9 +1,12 @@
+import type { BrowserContext } from "@playwright/test";
+import { installQaWallet } from "./qa-wallet";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type Address,
   type Hex,
+  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   erc20Abi,
@@ -206,6 +209,32 @@ describe("the QA signer", () => {
     });
     expect(calls).not.toContain("eth_sendRawTransaction");
     expect(claims()).toEqual([]);
+  });
+
+  it("records undecodable calldata as a refused wallet send without preparing or claiming", async () => {
+    const calls = fakeRpc();
+    const qa = signer();
+    await qa.authorize(
+      [CONTRACT],
+      [],
+      (data) => decodeFunctionData({ abi: erc20Abi, data }).functionName === "approve"
+    );
+    const exposeBinding = vi.fn();
+    const onRefused = vi.fn();
+    const context = { exposeBinding, addInitScript: vi.fn() } as unknown as BrowserContext;
+    const config = await installQaWallet(context, qa.address, 42161, onRefused, qa);
+    const send = exposeBinding.mock.calls.find(([name]) => name === config.signing?.binding)?.[1];
+    expect(send).toBeTypeOf("function");
+    const result = await send(
+      { frame: { url: () => "https://greengoods.app" } },
+      "eth_sendTransaction",
+      [{ to: CONTRACT, data: "0x12" }]
+    );
+    expect(result).toMatchObject({ ok: false, code: 4001 });
+    expect(onRefused).toHaveBeenCalledWith(expect.stringContaining("eth_sendTransaction"));
+    expect(calls).not.toContain("eth_estimateGas");
+    expect(claims()).toEqual([]);
+    expect(qa.sent).toEqual([]);
   });
 
   describe("typed data", () => {

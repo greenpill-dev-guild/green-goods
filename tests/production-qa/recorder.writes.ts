@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import { parseSiweMessage } from "viem/siwe";
@@ -66,7 +66,7 @@ function scope(id: RecorderCase, account: PrivateKeyAccount) {
       !/^run-[1-9]\d*$/.test(grant.run) ||
       grant.environment !== env ||
       !grant.label ||
-      !grant.isolatedStorage
+      grant.isolatedStorage !== true
     )
       return blocked(
         "Needs a disposable recorder with isolated private storage and a grant for its exact open run."
@@ -77,7 +77,14 @@ function scope(id: RecorderCase, account: PrivateKeyAccount) {
   const check = () => expect(authorize()).toEqual(initial);
   const marker =
     "QA rehearsal " + createHash("sha256").update(job).digest("hex").slice(0, 16) + " " + id;
-  return { origin, run: initial.run, label: initial.label, marker, id, check };
+  return {
+    origin,
+    run: initial.run,
+    label: initial.label,
+    marker: id === "QA-002" ? marker + " " + randomUUID() : marker,
+    id,
+    check,
+  };
 }
 type Scope = ReturnType<typeof scope>;
 async function state(page: Page, target: Scope): Promise<State> {
@@ -188,6 +195,7 @@ async function device(
             (patch.s === undefined || ["pass", "blocked"].includes(patch.s))
           ) {
             await state(page, target);
+            target.check();
             writes++;
             return route.continue({ headers: { ...req.headers(), "x-qa-exact-run": target.run } });
           }
@@ -297,7 +305,7 @@ test.describe("Disposable recorder", () => {
     await device(browser, target, account, async (first) => {
       await signIn(first);
       await expect(first.locator("#signin-btn")).toBeHidden();
-      const { before } = await openRecord(first, target, account);
+      const { before, note: firstNote } = await openRecord(first, target, account);
       const others = (v: State) =>
         Object.entries(v.entries)
           .flatMap(([id, owners]) =>
@@ -325,6 +333,10 @@ test.describe("Disposable recorder", () => {
           return v.entries[target.id]?.[v.you];
         };
         await expect.poll(converged).toMatchObject({ s: verdict, n: target.marker });
+        await expect(firstNote).toHaveValue(target.marker, { timeout: 30000 });
+        await expect(
+          second.locator('[data-id="QA-002"][data-s="' + verdict + '"]')
+        ).toHaveAttribute("aria-pressed", "true", { timeout: 30000 });
         await second.context().setOffline(true);
         try {
           await note.fill(target.marker + " offline");

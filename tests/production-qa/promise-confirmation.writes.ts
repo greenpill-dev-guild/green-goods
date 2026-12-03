@@ -231,6 +231,7 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
     const hub = await hubPage(qa, "/review/confirm?gardenId=" + confirmingGarden);
     const row = hub.getByTestId("review-confirm-" + f.id);
     await expect(row).toContainText(f.title, { timeout: 90000 });
+    await expect(row.getByText(/^(Ready to confirm|Yours to confirm)$/)).toBeVisible();
     await expect(row.getByRole("button", { name: /^Confirm Kept/ })).toBeEnabled();
   } else {
     const app = await appPage(qa);

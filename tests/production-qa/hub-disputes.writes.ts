@@ -13,16 +13,10 @@ import {
 } from "viem";
 import { arbitrum } from "viem/chains";
 import release from "../../packages/contracts/deployments/42161-latest.json";
+import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
 import { deployedIndexer, query } from "./qa-indexer";
 import { UPLOADS } from "./qa-learning-reflection";
-import {
-  appPage,
-  detail,
-  fixture,
-  hubPage,
-  metadata,
-  type PromiseFixture,
-} from "./qa-promise-transition";
+import { appPage, detail, fixture, hubPage, type PromiseFixture } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import { abi, actors, hashes, landed, pooling, read, steward } from "./qa-request-journey";
 import { blocked, expect, profile, test, type QaCase } from "./qa-test";
@@ -70,6 +64,20 @@ function units(id: bigint, blockNumber: bigint) {
 }
 function inspector(garden: Address, id: bigint) {
   return "/garden/pool/" + id + "?gardenId=" + garden;
+}
+
+async function disputeReason(raw: string) {
+  const cid = raw.replace(/^ipfs:\/\//, "");
+  if (!/^(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/.test(cid))
+    throw new Error("Invalid dispute reason CID");
+  try {
+    return await getJsonByHash<{ version: number; reason: string }>(cid);
+  } catch (cause) {
+    throw new Error(
+      "The configured IPFS gateways could not return the recorded dispute reason JSON.",
+      { cause }
+    );
+  }
 }
 
 async function timeline(page: Page, eventId: string, raised: boolean, reason: string) {
@@ -198,7 +206,7 @@ async function submitReason(qa: QaCase, page: Page, f: PromiseFixture, caseId: C
       if (functionName !== action || typeof cid !== "string") return false;
       const exactArgs = resolution ? [f.id, resolution.code, cid] : [f.id, cid];
       if (encodeFunctionData({ abi, functionName: action, args: exactArgs }) !== data) return false;
-      const doc = await metadata(page, cid);
+      const doc = await disputeReason(cid);
       if (reserved || doc.version !== 1 || doc.reason !== reason) return false;
       reserved = true;
       return true;
@@ -216,7 +224,7 @@ async function submitReason(qa: QaCase, page: Page, f: PromiseFixture, caseId: C
   expect(logs).toHaveLength(1);
   const [log] = logs;
   expect(log.args.commitmentId).toBe(f.id);
-  expect(await metadata(page, log.args.reasonCID)).toMatchObject({ version: 1, reason });
+  expect(await disputeReason(log.args.reasonCID)).toMatchObject({ version: 1, reason });
   return {
     receipt,
     reason,
@@ -365,7 +373,7 @@ test("QA-HUB-DISPUTE-HISTORY Read an existing dispute reason in its own timeline
   if (!latest)
     blocked("Needs a recorded dispute or resolution with a reason in the designated QA garden.");
   expect(latest.commitmentId).toMatch(/^\d+$/);
-  const doc = await metadata(page, latest.data);
+  const doc = await disputeReason(latest.data);
   expect(doc).toMatchObject({ version: 1, reason: expect.any(String) });
   expect(doc.reason.trim().length).toBeGreaterThan(0);
   await page.goto(new URL(inspector(garden, BigInt(latest.commitmentId)), profile.hubOrigin).href);
