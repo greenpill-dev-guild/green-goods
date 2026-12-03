@@ -10,7 +10,6 @@ import {
   parseEventLogs,
   type Abi,
   type Address,
-  type Hex,
 } from "viem";
 import { arbitrum } from "viem/chains";
 import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json";
@@ -187,7 +186,9 @@ async function exerciseCycle(
     from = BigInt(dates.start),
     to = BigInt(dates.end);
   const seededId = async () => {
-    const receipt = await canonicalReceipt(arbitrum, qa.broadcasts[0] as Hex);
+    const seedHash = qa.broadcasts[0];
+    if (!seedHash) throw new Error("Expected the seed broadcast before opening the cycle");
+    const receipt = await canonicalReceipt(arbitrum, seedHash, { waitForReader: true });
     expect(getAddress(receipt.from)).toBe(steward);
     expect(getAddress(receipt.to!)).toBe(moduleAddress);
     const logs = parseEventLogs({
