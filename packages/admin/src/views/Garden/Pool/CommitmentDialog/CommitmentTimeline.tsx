@@ -1,10 +1,25 @@
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
+import { useCommitmentReason } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentReason";
 import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
 import { EventTime } from "../EventTime";
 import { timelineTime, zoneName } from "../poolTime";
 import { eventLabel } from "./commitmentDialogPresentation";
+
+function DisputeReason({ cid }: { cid: string }) {
+  const { formatMessage } = useIntl();
+  const { reason, isLoading, isUnavailable } = useCommitmentReason(cid);
+  let text: string;
+  if (reason)
+    text = formatMessage({ id: "app.commitment.history.reason" }, { reason: reason.reason });
+  else if (isLoading) text = formatMessage({ id: "app.commitment.history.reasonLoading" });
+  else if (isUnavailable) text = formatMessage({ id: "app.commitment.history.reasonUnavailable" });
+  else return null;
+  return (
+    <span className="block whitespace-normal break-words type-meta text-text-soft">{text}</span>
+  );
+}
 
 /**
  * Everything that has happened to the record, newest first, in member words.
@@ -55,7 +70,13 @@ export function CommitmentTimeline({ events }: { events: CommitmentDialogControl
             const ms = event.timestamp * 1000;
             return (
               <li key={event.id} className="flex justify-between gap-2 py-1.5">
-                <span className="min-w-0 text-text-strong">{eventLabel(event, formatMessage)}</span>
+                <span className="min-w-0 text-text-strong">
+                  {eventLabel(event, formatMessage)}
+                  {(event.eventType === "DISPUTED" || event.eventType === "DISPUTE_RESOLVED") &&
+                  event.data ? (
+                    <DisputeReason cid={event.data} />
+                  ) : null}
+                </span>
                 {/* Who acted, by name, then when. A long name gives way, whole in its title. */}
                 <span className="flex min-w-0 max-w-[60%] items-center gap-1.5 type-meta text-text-soft">
                   {event.actor ? (
