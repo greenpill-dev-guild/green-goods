@@ -123,7 +123,10 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
     .digest("hex")
     .slice(0, 16);
   const name = "SYNTHETIC QA ONLY - " + caseId + " " + token;
-  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await expect(dialog).toBeVisible();
+  const field = dialog.getByRole("textbox", { name: /^Name(?:\s*\*)?$/i });
+  await expect(field).toBeEditable();
+  await field.fill(name);
   const dates = await hub.evaluate(() => {
     const day = (offset: number) =>
       new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -136,8 +139,8 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
       end: Date.parse(last + "T23:59:59") / 1000,
     };
   });
-  await dialog.getByLabel("Starts", { exact: true }).fill(dates.first);
-  await dialog.getByLabel("Runs through", { exact: true }).fill(dates.last);
+  await dialog.getByLabel(/^Starts(?:\s*\*)?$/i).fill(dates.first);
+  await dialog.getByLabel(/^Runs through(?:\s*\*)?$/i).fill(dates.last);
   const next = dialog.getByRole("button", { name: "Next", exact: true });
   await next.click();
   await dialog.getByText("Garden-led (standard)", { exact: true }).click();
