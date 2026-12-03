@@ -1,4 +1,19 @@
-import { encodeFunctionData, getAddress } from "viem";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { arbitrum } from "viem/chains";
+import deployment from "../../packages/contracts/deployments/42161-latest.json";
+import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json";
+import { canonicalReceipt } from "./qa-receipt";
+import { deployedIndexer, query } from "./qa-indexer";
+import { rpc } from "./qa-membership";
+import {
+  parseEventLogs,
+  type Abi,
+  type Address,
+  type Hex,
+  encodeFunctionData,
+  getAddress,
+} from "viem";
 import { blocked, expect, profile, test, type QaCase } from "./qa-test";
 import { appGarden, flags, gardenAbi, exactRole, landed, membershipTarget } from "./qa-membership";
 test.describe("Membership fixtures", () => {
@@ -74,6 +89,185 @@ test.describe("Open-garden joining", () => {
         header.getByRole("heading", { name: profile.gardenName, exact: true })
       ).toBeVisible({ timeout: 45000 });
       await expect(header.getByRole("button", { name: /^join garden$/i })).toHaveCount(0);
+    }
+  });
+});
+
+const commitmentModule = getAddress(deployment.commitmentPoolingModule);
+const commitmentAbi = pooling as Abi;
+type TakeUpDirection = "Offer" | "Request";
+interface PromiseRow {
+  state: number;
+  direction: number;
+  claimType: number;
+  claimMode: number;
+  creator: Address;
+  leadProvider: Address;
+  counterparty: Address;
+  poolId: bigint;
+  consideration: { amount: bigint };
+}
+function promiseRow(id: bigint) {
+  return rpc.readContract({
+    abi: commitmentAbi,
+    address: commitmentModule,
+    functionName: "getCommitment",
+    args: [id],
+  }) as Promise<PromiseRow>;
+}
+async function takeUpFixture(direction: TakeUpDirection) {
+  const file = process.env.GREEN_GOODS_QA_PROMISE_FIXTURES,
+    job = process.env.GREEN_GOODS_QA_JOB;
+  const { garden, gardener, steward } = membershipTarget(),
+    key = "PWA-162-" + direction;
+  if (!file || !job)
+    return blocked(
+      "Needs this job's two dedicated free, open individual promises and their QA creation receipts."
+    );
+  const designated = JSON.parse(readFileSync(file, "utf8"))[key];
+  if (!designated)
+    return blocked("Needs the private " + key + " QA creation receipt for this job.");
+  expect(designated.job).toBe(job);
+  expect(getAddress(designated.garden)).toBe(garden);
+  expect(getAddress(designated.creator)).toBe(steward);
+  expect(designated.creationHash).toMatch(/^0x[a-f\d]{64}$/i);
+  const receipt = await canonicalReceipt(arbitrum, designated.creationHash);
+  expect(getAddress(receipt.from)).toBe(steward);
+  expect(getAddress(receipt.to!)).toBe(commitmentModule);
+  const events = parseEventLogs({
+    abi: commitmentAbi,
+    eventName: "CommitmentCreated",
+    logs: receipt.logs.filter((l) => getAddress(l.address) === commitmentModule),
+  });
+  expect(events).toHaveLength(1);
+  const { commitmentId: id, poolId } = events[0].args as { commitmentId: bigint; poolId: bigint };
+  const pool = (await rpc.readContract({
+    abi: commitmentAbi,
+    address: commitmentModule,
+    functionName: "getPool",
+    args: [poolId],
+  })) as { garden: Address; state: number; poolType: number };
+  expect(pool).toMatchObject({ garden, state: 3, poolType: 0 });
+  const row = await promiseRow(id);
+  expect(row).toMatchObject({
+    poolId,
+    direction: direction === "Offer" ? 0 : 1,
+    claimType: 1,
+    claimMode: 0,
+    creator: steward,
+    consideration: { amount: 0n },
+  });
+  if (row.state !== (direction === "Offer" ? 1 : 2))
+    blocked("Needs this job's " + direction + " still open and unclaimed.");
+  const title =
+    "SYNTHETIC QA ONLY - " +
+    key +
+    " " +
+    createHash("sha256").update(job).digest("hex").slice(0, 16);
+  return { id, title, provider: direction === "Offer" ? steward : gardener, direction };
+}
+test.describe("Take up immediately after joining", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-162 Open both unpriced promises after joining and distinguish Offer and Request providers", async ({
+    qa,
+  }) => {
+    const { garden, gardener } = membershipTarget();
+    const targets = await Promise.all([takeUpFixture("Offer"), takeUpFixture("Request")]);
+    expect(targets[0].id).not.toBe(targets[1].id);
+    const app = await join(qa);
+    const joined = await canonicalReceipt(arbitrum, qa.broadcasts[0] as Hex);
+    const joinBlock = await rpc.getBlock({ blockNumber: joined.blockNumber });
+    const pages = [app, await qa.browser.context.newPage()];
+    await Promise.all(
+      targets.map(async (f, i) => {
+        const page = pages[i];
+        await page.goto(
+          new URL("/home/" + garden + "/commitments/" + f.id, profile.appOrigin).href
+        );
+        await expect(page.getByRole("heading", { name: f.title, exact: true })).toBeVisible({
+          timeout: 45000,
+        });
+        await expect(page.getByRole("button", { name: "Take This Up", exact: true })).toBeEnabled();
+        await expect(page.getByText(/you are not a member|join .* to take this up/i)).toHaveCount(
+          0
+        );
+      })
+    );
+    const endpoint = await deployedIndexer(app);
+    const result = await query<{ Garden: { gardeners: string[] }[] }>(
+      app,
+      endpoint,
+      "query($id:String!){Garden(where:{id:{_ilike:$id},chainId:{_eq:42161}}){gardeners}}",
+      { id: garden }
+    );
+    expect(result.Garden).toHaveLength(1);
+    if (result.Garden[0].gardeners.some((a) => a.toLowerCase() === gardener.toLowerCase()))
+      blocked("The indexer already published this join. Needs an observable pending-index window.");
+    if (Date.now() / 1000 - Number(joinBlock.timestamp) >= 60)
+      blocked("Needs both promises opened within one minute of the confirmed join.");
+    for (const [i, f] of targets.entries()) {
+      const page = pages[i],
+        count = i + 2;
+      const call = encodeFunctionData({
+        abi: commitmentAbi,
+        functionName: "claimCommitment",
+        args: [f.id, 1, garden],
+      });
+      await qa.authorizeWrite(page, garden, {
+        requests: [],
+        contracts: [commitmentModule],
+        acceptsCall: (actual) => actual === call,
+      });
+      await page.getByRole("button", { name: "Take This Up", exact: true }).click();
+      const review = page.getByRole("dialog", { name: "Review This Promise" });
+      await expect
+        .poll(async () => (await review.isVisible()) || qa.broadcasts.length === count, {
+          timeout: 90000,
+        })
+        .toBe(true);
+      if (await review.isVisible())
+        await review.getByRole("button", { name: "Confirm", exact: true }).click();
+      const receipt = await landed(qa, count);
+      expect(getAddress(receipt.from)).toBe(gardener);
+      const events = parseEventLogs({
+        abi: commitmentAbi,
+        eventName: "CommitmentAccepted",
+        logs: receipt.logs.filter((log) => getAddress(log.address) === commitmentModule),
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0].args).toMatchObject({
+        commitmentId: f.id,
+        claimant: gardener,
+        kind: 1,
+        gardenContext: garden,
+        leadProvider: f.provider,
+      });
+      expect(await promiseRow(f.id)).toMatchObject({
+        state: 3,
+        leadProvider: f.provider,
+        counterparty: gardener,
+      });
+      await page.reload();
+      const people = page
+        .locator('[data-component="FactRow"]')
+        .filter({ has: page.getByText("Doing this", { exact: true }) })
+        .locator("dd");
+      await expect(people).toBeVisible({ timeout: 90000 });
+      if (f.direction === "Request")
+        await expect(people.getByText("You", { exact: true })).toBeVisible();
+      else {
+        const address = people
+          .locator('[title$="' + f.provider + '" i]')
+          .or(people.getByText(f.provider, { exact: true }));
+        await expect(address.first()).toBeAttached();
+        await expect(people.getByText("You", { exact: true })).toHaveCount(0);
+      }
+      await expect(page.locator('[data-component="CommitmentStatusBand"]')).toContainText(
+        f.direction === "Request"
+          ? /add proof as you go/i
+          : /nothing to do yet|you will be asked to confirm/i
+      );
+      await expect(page.getByRole("button", { name: "Take This Up", exact: true })).toHaveCount(0);
     }
   });
 });

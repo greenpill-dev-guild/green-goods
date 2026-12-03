@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { encodeFunctionData, getAddress, type Address } from "viem";
 import type { Locator, Page } from "@playwright/test";
@@ -396,6 +398,170 @@ test.describe("Submit a QA steward access request", () => {
     await expect(page.getByTestId("canvas-no-garden-access")).toBeVisible({ timeout: 45000 });
     await expect(page.getByTestId("community-steward-requests")).toHaveCount(0);
     expect((await flags()).ownAccess).toBe(false);
+    expect(qa.broadcasts).toHaveLength(0);
+  });
+});
+
+// The suite uses one worker and a fresh browser per title. Keep the reviewed ID in
+// private evidence so the last requester cannot withdraw another pending record.
+interface Introduction {
+  id: string;
+  revision: number;
+  displayName: string;
+  note: string;
+}
+function introductionReceipt(stage: "submitted" | "reviewed") {
+  const tag = createHash("sha256")
+    .update(
+      [
+        noteFor("introduction"),
+        profile.appOrigin,
+        membershipTarget().garden,
+        membershipTarget().gardener,
+      ].join("|")
+    )
+    .digest("hex");
+  return join(profile.evidenceDir, "pwa-161-" + tag + "-" + stage + ".json");
+}
+function saveIntroduction(stage: "submitted" | "reviewed", entry: Introduction) {
+  const path = introductionReceipt(stage);
+  if (existsSync(path)) {
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(entry);
+    return;
+  }
+  writeFileSync(path, JSON.stringify(entry), { flag: "wx", mode: 0o600 });
+}
+function previousIntroduction(stage: "submitted" | "reviewed"): Introduction {
+  const path = introductionReceipt(stage);
+  if (!existsSync(path)) blocked("Needs this job's " + stage + " PWA-161 introduction.");
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+async function introductionDialog(qa: QaCase) {
+  const state = await flags();
+  if (state.open || state.member) blocked("Needs a closed QA garden and a nonmember QA gardener.");
+  const { app, header } = await appGarden(qa);
+  await serviceReady(app, "garden_membership");
+  await header.getByRole("button", { name: "Ask to Join", exact: true }).click();
+  const dialog = app.getByRole("dialog", { name: /Ask to Join This Garden/i });
+  await expect(dialog).toBeVisible();
+  return { app, dialog };
+}
+async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
+  await qa.authorizeWrite(app, membershipTarget().garden, {
+    contracts: [],
+    requests: [],
+    joinProof: { kind: "garden_membership", action: "read_self" },
+  });
+  const result = app.waitForResponse(
+    (r) => r.request().method() === "GET" && r.url() === collection() + "/me"
+  );
+  await dialog.getByRole("button", { name: "Check Status", exact: true }).click();
+  const response = await result;
+  expect(response.status()).toBe(200);
+  return (await response.json()).request as {
+    id: string;
+    revision: number;
+    state: string;
+    canAskAgain: boolean;
+  } | null;
+}
+test.describe("Submit the membership introduction", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-161 Request membership and check the applicant's pending status", async ({ qa }) => {
+    const { app, dialog } = await introductionDialog(qa);
+    const prior = await readIntroduction(qa, app, dialog);
+    if (prior && !prior.canAskAgain)
+      blocked("Needs a QA applicant without an outstanding request for the designated garden.");
+    const note = noteFor("introduction");
+    const nameField = dialog.getByRole("textbox", { name: "Display name", exact: true });
+    const chosen = dialog.locator("p strong");
+    await expect(nameField.or(chosen).first()).toBeVisible();
+    let displayName: string;
+    if (await nameField.isVisible()) {
+      displayName = "QA release gardener";
+      await nameField.fill(displayName);
+    } else {
+      displayName = (await chosen.innerText()).trim();
+      expect(displayName.length).toBeGreaterThan(0);
+    }
+    await dialog.getByRole("textbox", { name: "Note (optional)" }).fill(note);
+    await qa.authorizeWrite(app, membershipTarget().garden, {
+      contracts: [],
+      requests: [endpoint(collection())],
+      joinProof: {
+        kind: "garden_membership",
+        action: "create",
+        input: { displayName, note, requestedVia: "garden_detail" },
+      },
+    });
+    const creating = app.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url() === collection()
+    );
+    await dialog.getByRole("button", { name: "Ask to Join", exact: true }).click();
+    const reply = await creating;
+    expect(reply.ok()).toBe(true);
+    const { request } = await reply.json();
+    expect(request).toMatchObject({ state: "pending", requestedVia: "garden_detail" });
+    expect(request.id).toMatch(/^[a-z0-9-]{1,128}$/i);
+    expect(request.revision).toBeGreaterThanOrEqual(0);
+    await expect(dialog.getByText("Waiting for a steward", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Withdraw", exact: true })).toBeVisible();
+    saveIntroduction("submitted", {
+      id: request.id,
+      revision: request.revision,
+      note,
+      displayName,
+    });
+  });
+});
+test.describe("Review the membership introduction", () => {
+  test.use({ identity: "steward", writes: true });
+  test("PWA-161 Review the same applicant's display name and note as steward", async ({ qa }) => {
+    const expected = previousIntroduction("submitted");
+    const q = await openQueue(qa, "garden_membership", "app");
+    const { item, row } = ownRequest(
+      q,
+      "garden_membership",
+      membershipTarget().gardener,
+      "introduction"
+    );
+    expect(item).toMatchObject(expected);
+    await expect(row).toContainText(expected.note);
+    await expect(row).toContainText(expected.displayName.replace(/\.greengoods\.eth$/i, ""));
+    saveIntroduction("reviewed", expected);
+  });
+});
+test.describe("Withdraw the reviewed introduction", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-161 Withdraw only the reviewed introduction and verify the garden is requestable again", async ({
+    qa,
+  }) => {
+    const reviewed = previousIntroduction("reviewed");
+    const { app, dialog } = await introductionDialog(qa);
+    expect(await readIntroduction(qa, app, dialog)).toMatchObject({
+      id: reviewed.id,
+      revision: reviewed.revision,
+      state: "pending",
+    });
+    const url = collection() + "/me";
+    await qa.authorizeWrite(app, membershipTarget().garden, {
+      contracts: [],
+      requests: [endpoint(url)],
+      joinProof: {
+        kind: "garden_membership",
+        action: "withdraw",
+        id: reviewed.id,
+        revision: reviewed.revision,
+      },
+    });
+    const withdrawing = app.waitForResponse(
+      (r) => r.request().method() === "DELETE" && r.url() === url
+    );
+    await dialog.getByRole("button", { name: "Withdraw", exact: true }).click();
+    expect((await withdrawing).ok()).toBe(true);
+    await expect(dialog.getByText("Withdrawn", { exact: true })).toBeVisible();
+    expect(await readIntroduction(qa, app, dialog)).toBeNull();
+    await expect(dialog.getByRole("button", { name: "Ask to Join", exact: true })).toBeVisible();
     expect(qa.broadcasts).toHaveLength(0);
   });
 });
