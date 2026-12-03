@@ -311,13 +311,13 @@ const RECORDED_ELSEWHERE: Record<string, string> = {
   "blockchain/useContractTxSender.ts": "the primitive itself; its callers record the act",
   "blockchain/useTransactionSender.ts": "the primitive itself; its callers record the act",
   "garden/createGardenOperation.ts": "member changes record admin_member_*",
-  "garden/useGardenJoinRequests.ts": "signs an API session, not a send; garden_join_request_*",
   "yield/useHarvestDistribution.ts": "records admin_harvest_distribution_*",
 };
 
 const SEND_PRIMITIVE =
   /\.sendContractCall\(|\.sendAtomicBatch|\.submitAtomicBatch\(|\.signTypedData\(|writeContractAsync\(|sendContractTx\(|\.sendTransaction\(|signMessageAsync\(|signMessage: signMessageAsync/;
-const RECORDS_ACT = /\brecordSendAct\b|\brecordedSendAct\b|\brecordedSetupRun\b/;
+const RECORDS_ACT =
+  /\b(?:recordSendAct|recordedSendAct|recordedSetupRun|recordGardenJoinRequest)\b/;
 
 function hookSources(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {

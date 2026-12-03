@@ -1,6 +1,7 @@
 import { isSmartAccountAuthMode } from "../../types/auth";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSignMessage } from "wagmi";
+import { newAttemptId } from "../../modules/app/sendActAnalytics";
 import {
   GardenJoinRequestTransportError,
   gardenJoinRequestTransport,
@@ -26,11 +27,10 @@ import {
   validateCreateGardenJoinRequest,
 } from "../../public-contracts/join-requests";
 import {
-  type GardenJoinRequestFailure,
-  trackGardenJoinRequestFailed,
+  failureToShow,
+  recordGardenJoinRequest,
 } from "../../modules/garden-join-requests/analytics";
 import type { Address } from "../../types/domain";
-import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useAuth } from "../auth/useAuth";
 import { usePrimaryAddress } from "../auth/usePrimaryAddress";
 import { useCurrentChain } from "../blockchain/useChainConfig";
@@ -226,51 +226,62 @@ export function useGardenJoinRequests(
   const submitRequest = useCallback(
     async (input: CreateGardenJoinRequestInput) => {
       const operationScope = scopeKey;
+      const attemptId = newAttemptId();
       const finishRequestMutation = beginRequestMutation(session.barrierKey);
       const operationId = session.beginOperation();
       setMutationState({ isLoading: true, error: null });
       setHasCheckedStatus(false);
       setStatusState(IDLE_ASYNC_STATE);
       try {
-        if (input.kind !== undefined && input.kind !== kind) {
-          throw new GardenJoinRequestTransportError(
-            "Request kind does not match this flow.",
-            400,
-            "invalid_request"
-          );
-        }
-        const validated = validateCreateGardenJoinRequest({
-          ...input,
-          ...(kind === "steward_access" ? { kind } : {}),
-        });
-        if (!validated.ok)
-          throw new GardenJoinRequestTransportError(
-            validated.error.message,
-            400,
-            validated.error.errorCode
-          );
-        const content = validated.value;
-        const proof = await signProof(
-          "create",
-          { ...content, note: content.note ?? null },
-          {
-            readSelf: { audience: window.location.origin, content },
+        const response = await recordGardenJoinRequest(
+          { operation: kind, authMode, chainId, attemptId },
+          async () => {
+            if (input.kind !== undefined && input.kind !== kind) {
+              throw new GardenJoinRequestTransportError(
+                "Request kind does not match this flow.",
+                400,
+                "invalid_request"
+              );
+            }
+            const validated = validateCreateGardenJoinRequest({
+              ...input,
+              ...(kind === "steward_access" ? { kind } : {}),
+            });
+            if (!validated.ok)
+              throw new GardenJoinRequestTransportError(
+                validated.error.message,
+                400,
+                validated.error.errorCode
+              );
+            const content = validated.value;
+            const proof = await signProof(
+              "create",
+              { ...content, note: content.note ?? null },
+              { readSelf: { audience: window.location.origin, content } }
+            );
+            if (!isCurrentScope(operationScope) || !session.isCurrentOperation(operationId))
+              return null;
+            session.retainAuthorization(proof);
+            return gardenJoinRequestTransport.create(gardenAddress!, content, proof);
           }
         );
-        if (!isCurrentScope(operationScope) || !session.isCurrentOperation(operationId))
+        if (
+          !response ||
+          !isCurrentScope(operationScope) ||
+          !session.isCurrentOperation(operationId)
+        )
           return null;
-        session.retainAuthorization(proof);
-        const response = await gardenJoinRequestTransport.create(gardenAddress!, content, proof);
-        if (isCurrentScope(operationScope) && session.isCurrentOperation(operationId)) {
-          setRequest(response.request);
-          setHasCheckedStatus(true);
-          session.setOutcomeUnknown(false);
-        }
-        return isCurrentScope(operationScope) && session.isCurrentOperation(operationId)
-          ? response.request
-          : null;
+        setRequest(response.request);
+        setHasCheckedStatus(true);
+        session.setOutcomeUnknown(false);
+        return response.request;
       } catch (caught) {
-        const error = failureToShow(caught, "Unable to send your join request.", "create");
+        const error = failureToShow(
+          caught,
+          "Unable to send your join request.",
+          "create",
+          attemptId
+        );
         if (isCurrentScope(operationScope) && session.isCurrentOperation(operationId)) {
           if (caught instanceof GardenJoinRequestTransportError && caught.outcomeUnknown)
             session.setOutcomeUnknown(true);
@@ -285,7 +296,9 @@ export function useGardenJoinRequests(
       }
     },
     [
+      authMode,
       beginRequestMutation,
+      chainId,
       gardenAddress,
       kind,
       isCurrentScope,
@@ -455,23 +468,6 @@ function randomNonce(): `0x${string}` {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return `0x${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
-// Keep signature cancellations recognizable and silent. Record other failures
-// without account addresses, names, or notes.
-function failureToShow(
-  caught: unknown,
-  fallback: string,
-  operation: GardenJoinRequestFailure["operation"]
-): Error | null {
-  if (isCancelledTxError(caught)) return null;
-  const error = caught instanceof Error ? caught : new Error(fallback);
-  trackGardenJoinRequestFailed(
-    error instanceof GardenJoinRequestTransportError
-      ? { operation, status: error.status, errorCode: error.errorCode }
-      : { operation, errorName: error.name }
-  );
-  return error;
 }
 
 // The declared join-request entrypoint also exposes the service's availability, the dialog's

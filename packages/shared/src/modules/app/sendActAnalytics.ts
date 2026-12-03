@@ -31,6 +31,7 @@ const SEND_ACT_ENDED = "send_act_ended";
 type SendActName =
   // Joining and claiming
   | "garden_join"
+  | "garden_join_request"
   | "commitment"
   | "greenwill_badge_claim"
   // Vault, yield and token sends
@@ -127,6 +128,7 @@ export interface SendActContext {
 }
 
 const OPTIONS = { includeSessionId: false };
+const ANONYMOUS_OPTIONS = { ...OPTIONS, anonymizeIdentity: true };
 
 /**
  * The version of the send-act records' shape (PRD-1561). Raise it when a property changes
@@ -245,7 +247,11 @@ function contextProperties(context: SendActContext) {
 }
 
 function trackSendActStarted(context: SendActContext): void {
-  track(SEND_ACT_STARTED, contextProperties(context), OPTIONS);
+  track(
+    SEND_ACT_STARTED,
+    contextProperties(context),
+    context.act === "garden_join_request" ? ANONYMOUS_OPTIONS : OPTIONS
+  );
 }
 
 /**
@@ -283,7 +289,7 @@ function trackSendActEnded(
       parsed_error_family: ending.parsedErrorFamily,
       ...copies,
     },
-    OPTIONS
+    context.act === "garden_join_request" ? ANONYMOUS_OPTIONS : OPTIONS
   );
 }
 

@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   withdraw: vi.fn(),
   list: vi.fn(),
   resolve: vi.fn(),
-  trackFailed: vi.fn(),
+  track: vi.fn(),
   availability: vi.fn(),
   authMode: "wallet" as "wallet" | "passkey",
   smartAccount: {
@@ -66,8 +66,9 @@ vi.mock("../../modules/auth/account-message-signer", () => ({
   resolveAccountFactoryArgs: vi.fn(async () => undefined),
 }));
 
-vi.mock("../../modules/garden-join-requests/analytics", () => ({
-  trackGardenJoinRequestFailed: (...args: unknown[]) => mocks.trackFailed(...args),
+vi.mock("../../modules/app/posthog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../modules/app/posthog")>()),
+  track: (...args: unknown[]) => mocks.track(...args),
 }));
 
 vi.mock("../../modules/garden-join-requests", async (importOriginal) => ({
@@ -826,7 +827,35 @@ describe("useGardenJoinRequests", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("shows and records a failed request, but not a declined signature", async () => {
+  it("records one anonymous send attempt when the service accepts a join request", async () => {
+    const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+    await act(async () => {
+      await result.current.submitRequest({ displayName: "Maya", requestedVia: "garden_detail" });
+    });
+
+    const options = { includeSessionId: false, anonymizeIdentity: true };
+    const [start, end] = mocks.track.mock.calls;
+    expect(mocks.track).toHaveBeenCalledTimes(2);
+    expect(start).toEqual([
+      "send_act_started",
+      {
+        act: "garden_join_request",
+        operation: "garden_membership",
+        auth_mode: "wallet",
+        chain_id: 42161,
+        attempt_id: expect.any(String),
+        schema_version: 1,
+      },
+      options,
+    ]);
+    expect(end).toEqual([
+      "send_act_ended",
+      expect.objectContaining({ ...start?.[1], outcome: "confirmed" }),
+      options,
+    ]);
+  });
+
+  it("correlates an uncertain delivery and records a declined retry as a separate cancellation", async () => {
     const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
     const input = { displayName: "Maya", requestedVia: "garden_detail" as const };
 
@@ -837,21 +866,44 @@ describe("useGardenJoinRequests", () => {
       await result.current.submitRequest(input).catch(() => undefined);
     });
     expect(result.current.mutationState.error).toBeInstanceOf(GardenJoinRequestTransportError);
-    expect(mocks.trackFailed).toHaveBeenCalledWith({
-      operation: "create",
-      status: 503,
-      errorCode: "provider_unavailable",
-    });
+    const options = { includeSessionId: false, anonymizeIdentity: true };
+    const firstAttemptId = mocks.track.mock.calls[0]?.[1].attempt_id;
+    expect(firstAttemptId).toEqual(expect.any(String));
+    expect(mocks.track).toHaveBeenCalledTimes(3);
+    expect(mocks.track).toHaveBeenCalledWith(
+      "send_act_ended",
+      expect.objectContaining({ attempt_id: firstAttemptId, outcome: "confirming" }),
+      options
+    );
+    expect(mocks.track).toHaveBeenCalledWith(
+      "garden_join_request_failed",
+      expect.objectContaining({
+        operation: "create",
+        attempt_id: firstAttemptId,
+        status: 503,
+        error_code: "provider_unavailable",
+      }),
+      options
+    );
 
-    mocks.trackFailed.mockClear();
-    mocks.create.mockRejectedValueOnce(
+    mocks.track.mockClear();
+    mocks.sign.mockRejectedValueOnce(
       Object.assign(new Error("User rejected the request."), { code: 4001 })
     );
     await act(async () => {
       await result.current.submitRequest(input).catch(() => undefined);
     });
     expect(result.current.mutationState.error).toBeNull();
-    expect(mocks.trackFailed).not.toHaveBeenCalled();
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.track).toHaveBeenCalledTimes(2);
+    const retryAttemptId = mocks.track.mock.calls[0]?.[1].attempt_id;
+    expect(retryAttemptId).toEqual(expect.any(String));
+    expect(retryAttemptId).not.toBe(firstAttemptId);
+    expect(mocks.track).toHaveBeenLastCalledWith(
+      "send_act_ended",
+      expect.objectContaining({ attempt_id: retryAttemptId, outcome: "cancelled" }),
+      options
+    );
   });
 
   it("binds a withdrawal proof to the loaded request and revision", async () => {
