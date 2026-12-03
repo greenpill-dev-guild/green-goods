@@ -69,7 +69,11 @@ export function CommitmentTimeline({ events }: { events: CommitmentDialogControl
           {events.map((event) => {
             const ms = event.timestamp * 1000;
             return (
-              <li key={event.id} className="flex justify-between gap-2 py-1.5">
+              <li
+                key={event.id}
+                data-event-id={event.id}
+                className="flex justify-between gap-2 py-1.5"
+              >
                 <span className="min-w-0 text-text-strong">
                   {eventLabel(event, formatMessage)}
                   {(event.eventType === "DISPUTED" || event.eventType === "DISPUTE_RESOLVED") &&
