@@ -374,6 +374,9 @@ export async function installQaWallet(
     await context.exposeBinding(
       config.siwe.binding,
       async (source, _method: string, params: unknown) =>
+        (signer && source.frame === source.page.mainFrame()
+          ? await signer.answerJoinProof(source.frame.url(), params)
+          : null) ??
         answerSiwe(
           siwe.account,
           await siwe.sites(),

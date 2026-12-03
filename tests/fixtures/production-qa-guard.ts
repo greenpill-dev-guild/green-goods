@@ -70,6 +70,11 @@ export interface ApprovedCase {
   maxFeeWei: string;
   /** Signatures this case may make besides its sends; none when absent. */
   signatures?: ApprovedSignature[];
+  /** Specific garden request signatures permitted for this QA case. */
+  joinProofs?: {
+    kind: "garden_membership" | "steward_access";
+    action: "list" | "read_self" | "create" | "welcome" | "decline";
+  }[];
 }
 
 export interface Approval {
