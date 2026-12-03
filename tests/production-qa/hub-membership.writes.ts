@@ -1,6 +1,17 @@
-import { encodeFunctionData, getAddress, parseEventLogs, parseAbi } from "viem";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { preflight } from "../fixtures/production-qa-guard";
+import { loadApproval, QA_APPROVAL_ENV } from "../fixtures/qa-signer";
+import {
+  type Address,
+  type Hex,
+  encodeFunctionData,
+  getAddress,
+  parseEventLogs,
+  parseAbi,
+} from "viem";
 import { arbitrum } from "viem/chains";
-import { blocked, expect, profile, test } from "./qa-test";
+import { blocked, expect, profile, identityAddress, test } from "./qa-test";
 import {
   exactRole,
   flags,
@@ -131,5 +142,199 @@ test.describe("QA garden role removal", () => {
     await hub.reload();
     for (const role of retained) await expect(keeps(role.name)).toBeVisible({ timeout: 90000 });
     await expect(chip).toHaveCount(0);
+  });
+});
+
+const batchAbi = parseAbi([
+  "function grantRoles(address garden,address[] accounts,uint8[] roles)",
+  "event RoleGranted(address indexed garden,address indexed account,uint8 role)",
+  "event RoleRevoked(address indexed garden,address indexed account,uint8 role)",
+]);
+function batchFixture() {
+  const { garden, gardener, steward } = membershipTarget(),
+    evaluator = identityAddress("evaluator");
+  const approvalFile = process.env[QA_APPROVAL_ENV];
+  if (!evaluator || !approvalFile)
+    return blocked(
+      "Needs the QA evaluator and private approval for the two-person batch and its reset."
+    );
+  const target = getAddress(evaluator);
+  expect(new Set([target, gardener, steward]).size).toBe(3);
+  const approval = loadApproval(approvalFile);
+  const scoped = preflight(approval, {
+    caseId: "ADM-215",
+    machine: profile.machine,
+    origin: profile.hubOrigin,
+    chainId: 42161,
+    gardenAddress: garden,
+    signerAddress: steward,
+    feeWei: "0",
+  });
+  if (!scoped?.memberBatch || !scoped.memberBatch.restoreNewGardenerRoles)
+    return blocked(
+      "Needs an explicit ADM-215 batch and reset grant naming the two QA recipients and their ENS."
+    );
+  const fixture = scoped.memberBatch;
+  expect(fixture.recipients.map((a) => getAddress(a))).toEqual([gardener, target]);
+  expect(fixture.ens).toMatch(/^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.eth$/u);
+  const ledger = process.env.GREEN_GOODS_QA_LEDGER;
+  if (!ledger)
+    return blocked("Needs the persistent ledger to reserve headroom for both reset transactions.");
+  const dir = join(ledger, "ADM-215", ["42161", garden, steward].join("-").toLowerCase());
+  const claims = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => /^claim-\d+\.json$/.test(f))
+        .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")))
+    : [];
+  if (
+    claims.some(
+      (c) =>
+        c.reconciled?.nothingSent !== true && !/^0x[a-f\d]{64}$/i.test(c.reconciled?.hash ?? "")
+    )
+  )
+    blocked("Needs all earlier ADM-215 claims reconciled before beginning a new batch.");
+  const used = claims.filter((c) => c.approvalId === approval.id && c.reconciled?.hash).length;
+  if (scoped.maxBroadcasts - used < 3)
+    blocked("Needs capacity for one batch and two per-recipient role resets.");
+  return { garden, steward, gardener, evaluator: target, ens: fixture.ens };
+}
+test.describe("Add QA gardeners one entry at a time", () => {
+  test.use({ identity: "steward", writes: true });
+  test("ADM-215 Stage an address and ENS individually, verify both grants and reset only these new roles", async ({
+    qa,
+  }) => {
+    const { garden, steward, gardener, evaluator, ens } = batchFixture();
+    const recipients = [gardener, evaluator];
+    if (!(await flags()).manager || !(await exactRole(steward, "isGardenerOf")))
+      blocked(
+        "Needs a managing steward holding an explicit Gardener hat as the existing-holder control."
+      );
+    for (const account of recipients) {
+      if (
+        (await exactRole(account, "isGardenerOf")) ||
+        (await exactRole(account, "isOwnerOf")) ||
+        (await exactRole(account, "isOperatorOf"))
+      )
+        blocked("Needs two QA accounts without Gardener, Steward or Owner hats for this batch.");
+    }
+    const hub = await hubMembers(qa, "add-member"),
+      dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
+    const coverage = hub
+      .locator('aside [data-component="FactRow"]')
+      .filter({ has: hub.getByText("Gardeners", { exact: true }) })
+      .locator("dd");
+    await expect(coverage).toHaveText(/^\d+$/);
+    const initial = Number((await coverage.textContent())?.trim());
+    expect(Number.isSafeInteger(initial)).toBe(true);
+    await dialog.getByLabel("Role", { exact: true }).selectOption("gardener");
+    const field = dialog.getByLabel(/Ethereum Address or ENS Name/i),
+      stage = dialog.getByRole("button", { name: /^(Add to list|Add)$/ });
+    const list = dialog.getByRole("group", { name: "Members to add" });
+    const staged = (address: Address) =>
+      list.getByRole("listitem").filter({ has: hub.locator('[title$="' + address + '" i]') });
+    await field.fill(steward);
+    await expect(dialog).toContainText(/already a gardener/i);
+    await expect(stage).toBeDisabled();
+    await field.fill("not a valid address");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(stage).toBeDisabled();
+    await hub
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
+    await hub.evaluate((a) => navigator.clipboard.writeText(a), gardener);
+    await dialog.getByRole("button", { name: "Paste from Clipboard" }).click();
+    await expect(field).toHaveValue(gardener);
+    await stage.click();
+    await expect(staged(gardener)).toBeVisible();
+    await field.fill(gardener);
+    await expect(dialog).toContainText(/already in the list/i);
+    await expect(stage).toBeDisabled();
+    await field.fill(ens);
+    await expect(stage).toBeEnabled({ timeout: 45000 });
+    await stage.click();
+    await expect(staged(evaluator)).toBeVisible();
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
+    const grant = encodeFunctionData({
+      abi: batchAbi,
+      functionName: "grantRoles",
+      args: [garden, recipients, [0, 0]],
+    });
+    await qa.authorizeWrite(hub, garden, {
+      contracts: [hats],
+      requests: [],
+      acceptsCall: (data) => data === grant,
+    });
+    await dialog.getByRole("button", { name: "Add 2 Gardeners", exact: true }).click();
+    const receipt = await landed(qa, 1);
+    expect(getAddress(receipt.from)).toBe(steward);
+    expect(getAddress(receipt.to!)).toBe(hats);
+    const grants = parseEventLogs({
+      abi: batchAbi,
+      eventName: "RoleGranted",
+      logs: receipt.logs.filter((l) => getAddress(l.address) === hats),
+    }).filter((l) => getAddress(l.args.garden) === garden && l.args.role === 0);
+    expect(grants.map((l) => getAddress(l.args.account)).sort()).toEqual([...recipients].sort());
+    try {
+      await expect(dialog).toBeHidden();
+      await expect(coverage).toHaveText(String(initial + 2), { timeout: 90000 });
+      for (const address of recipients) {
+        expect(await exactRole(address, "isGardenerOf")).toBe(true);
+        await expect(
+          hub
+            .getByRole("listitem")
+            .filter({ has: hub.locator('a[href*="member=' + address + '" i]') })
+            .first()
+        ).toBeVisible();
+      }
+    } finally {
+      // These exact recipients lacked the hat before Add and each grant is in this case's receipt.
+      await hub.goto(
+        new URL("/community/members?gardenId=" + garden + "&item=manage-members", profile.hubOrigin)
+          .href
+      );
+      const manage = hub.getByRole("dialog", { name: "Manage Roles" });
+      for (const address of recipients) {
+        const row = manage
+          .locator('[data-component="ManageRolesPersonRow"]')
+          .filter({ has: hub.locator('[title$="' + address + '" i]') });
+        await row.getByRole("checkbox", { name: /^Remove Gardener from / }).check();
+      }
+      await manage.getByRole("button", { name: "Review Removal", exact: true }).click();
+      const resets = new Map(
+        recipients.map((address) => [
+          encodeFunctionData({
+            abi: hatsAbi,
+            functionName: "revokeRole",
+            args: [garden, address, 0],
+          }),
+          address,
+        ])
+      );
+      const allowed = new Set(resets.keys());
+      await qa.authorizeWrite(hub, garden, {
+        contracts: [hats],
+        requests: [],
+        acceptsCall: (data) => allowed.delete(data),
+      });
+      await hub.getByRole("button", { name: "Remove 2 Roles", exact: true }).click();
+      await landed(qa, 3);
+      const revoked: Address[] = [];
+      for (const hash of qa.broadcasts.slice(1)) {
+        const done = await canonicalReceipt(arbitrum, hash as Hex);
+        expect(getAddress(done.from)).toBe(steward);
+        expect(getAddress(done.to!)).toBe(hats);
+        const revokes = parseEventLogs({
+          abi: batchAbi,
+          eventName: "RoleRevoked",
+          logs: done.logs.filter((l) => getAddress(l.address) === hats),
+        }).filter((l) => getAddress(l.args.garden) === garden && l.args.role === 0);
+        expect(revokes).toHaveLength(1);
+        revoked.push(getAddress(revokes[0].args.account));
+      }
+      expect(revoked.sort()).toEqual([...recipients].sort());
+      for (const address of recipients)
+        expect(await exactRole(address, "isGardenerOf")).toBe(false);
+    }
   });
 });

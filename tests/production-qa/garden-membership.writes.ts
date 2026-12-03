@@ -6,16 +6,25 @@ import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json
 import { canonicalReceipt } from "./qa-receipt";
 import { deployedIndexer, query } from "./qa-indexer";
 import { rpc } from "./qa-membership";
+import { parseEventLogs, type Abi, type Address, encodeFunctionData, getAddress } from "viem";
 import {
-  parseEventLogs,
-  type Abi,
-  type Address,
-  type Hex,
-  encodeFunctionData,
-  getAddress,
-} from "viem";
-import { blocked, expect, profile, test, type QaCase } from "./qa-test";
-import { appGarden, flags, gardenAbi, exactRole, landed, membershipTarget } from "./qa-membership";
+  blocked,
+  expect,
+  profile,
+  test,
+  signInApp,
+  skipTermsWhenAsked,
+  type QaCase,
+} from "./qa-test";
+import {
+  appGarden,
+  flags,
+  gardenAbi,
+  exactRole,
+  landed,
+  membershipTarget,
+  jobTxs,
+} from "./qa-membership";
 test.describe("Membership fixtures", () => {
   test.use({ identity: "gardener" });
   test("QA-MEMBER-STATE Read the designated garden and test member", async ({ qa }) => {
@@ -47,6 +56,23 @@ async function join(qa: QaCase) {
       "Needs open joining, space and a QA gardener who is not already a member of the designated garden."
     );
   const { garden, gardener } = membershipTarget();
+  const maxGardeners = await rpc.readContract({
+    address: garden,
+    abi: gardenAbi,
+    functionName: "maxGardeners",
+  });
+  if (maxGardeners !== 0n)
+    blocked(
+      "Needs an uncapped open QA garden. Removing the hat does not restore the garden's join counter."
+    );
+  if (
+    !(await exactRole(gardener, "isFunderOf")) &&
+    !(await exactRole(gardener, "isCommunityOf")) &&
+    !(await exactRole(gardener, "isEvaluatorOf"))
+  )
+    blocked(
+      "Needs a retained non-management hat for ADM-053 to verify and reset the new Gardener grant."
+    );
   const { app, header } = await appGarden(qa);
   const button = header.getByRole("button", { name: "Join Garden", exact: true });
   const expected = encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" });
@@ -174,9 +200,23 @@ test.describe("Take up immediately after joining", () => {
     const { garden, gardener } = membershipTarget();
     const targets = await Promise.all([takeUpFixture("Offer"), takeUpFixture("Request")]);
     expect(targets[0].id).not.toBe(targets[1].id);
-    const app = await join(qa);
-    const joined = await canonicalReceipt(arbitrum, qa.broadcasts[0] as Hex);
+    const hashes = jobTxs("PWA-051", gardener);
+    if (!hashes.length)
+      blocked("Needs PWA-051's confirmed, current-job join before taking up these promises.");
+    expect(hashes).toHaveLength(1);
+    const joined = await canonicalReceipt(arbitrum, hashes[0]);
+    expect(getAddress(joined.from)).toBe(gardener);
+    expect(getAddress(joined.to!)).toBe(garden);
+    const tx = await rpc.getTransaction({ hash: hashes[0] });
+    expect(tx.value).toBe(0n);
+    expect(tx.input).toBe(encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" }));
     const joinBlock = await rpc.getBlock({ blockNumber: joined.blockNumber });
+    if (Date.now() / 1000 - Number(joinBlock.timestamp) >= 60)
+      blocked("Needs PWA-162 to start within one minute of PWA-051's confirmed join.");
+    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
     const pages = [app, await qa.browser.context.newPage()];
     await Promise.all(
       targets.map(async (f, i) => {
@@ -187,27 +227,16 @@ test.describe("Take up immediately after joining", () => {
         await expect(page.getByRole("heading", { name: f.title, exact: true })).toBeVisible({
           timeout: 45000,
         });
-        await expect(page.getByRole("button", { name: "Take This Up", exact: true })).toBeEnabled();
-        await expect(page.getByText(/you are not a member|join .* to take this up/i)).toHaveCount(
-          0
-        );
       })
     );
     const endpoint = await deployedIndexer(app);
-    const result = await query<{ Garden: { gardeners: string[] }[] }>(
-      app,
-      endpoint,
-      "query($id:String!){Garden(where:{id:{_ilike:$id},chainId:{_eq:42161}}){gardeners}}",
-      { id: garden }
-    );
-    expect(result.Garden).toHaveLength(1);
-    if (result.Garden[0].gardeners.some((a) => a.toLowerCase() === gardener.toLowerCase()))
-      blocked("The indexer already published this join. Needs an observable pending-index window.");
     if (Date.now() / 1000 - Number(joinBlock.timestamp) >= 60)
       blocked("Needs both promises opened within one minute of the confirmed join.");
     for (const [i, f] of targets.entries()) {
       const page = pages[i],
-        count = i + 2;
+        count = i + 1;
+      await expect(page.getByRole("button", { name: "Take This Up", exact: true })).toBeEnabled();
+      await expect(page.getByText(/you are not a member|join .* to take this up/i)).toHaveCount(0);
       const call = encodeFunctionData({
         abi: commitmentAbi,
         functionName: "claimCommitment",
@@ -218,6 +247,17 @@ test.describe("Take up immediately after joining", () => {
         contracts: [commitmentModule],
         acceptsCall: (actual) => actual === call,
       });
+      const result = await query<{ Garden: { gardeners: string[] }[] }>(
+        app,
+        endpoint,
+        "query($id:String!){Garden(where:{id:{_ilike:$id},chainId:{_eq:42161}}){gardeners}}",
+        { id: garden }
+      );
+      expect(result.Garden).toHaveLength(1);
+      if (result.Garden[0].gardeners.some((a) => a.toLowerCase() === gardener.toLowerCase()))
+        blocked(
+          "Needs " + f.direction + " taken up before the deployed indexer publishes the gardener."
+        );
       await page.getByRole("button", { name: "Take This Up", exact: true }).click();
       const review = page.getByRole("dialog", { name: "Review This Promise" });
       await expect
@@ -247,6 +287,9 @@ test.describe("Take up immediately after joining", () => {
         leadProvider: f.provider,
         counterparty: gardener,
       });
+    }
+    for (const [i, f] of targets.entries()) {
+      const page = pages[i];
       await page.reload();
       const people = page
         .locator('[data-component="FactRow"]')
