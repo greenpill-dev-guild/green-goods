@@ -753,6 +753,7 @@ describe("SeedCommitmentDialog", () => {
     fillWhat("Prune the trees");
     next();
     await waitFor(() => expect(within(dialog()).getByLabelText(/^amount/i)).toBeInTheDocument());
+    fireEvent.change(within(dialog()).getByLabelText(/^unit/i), { target: { value: "buckets" } });
     fireEvent.change(within(dialog()).getByLabelText(/^amount/i), { target: { value: "2" } });
     fireEvent.click(within(dialog()).getByRole("button", { name: "Add Action" }));
     fireEvent.change(within(dialog()).getByLabelText("Action"), { target: { value: "44" } });
