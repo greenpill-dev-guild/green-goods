@@ -5,6 +5,8 @@ import {
   createPublicClient,
   getAddress,
   http,
+  MethodNotFoundRpcError,
+  MethodNotSupportedRpcError,
   parseAbi,
   toFunctionSelector,
   type Address,
@@ -301,8 +303,9 @@ test("QA-FIRST-POOL-SIMULATION The six setup calls open one season after a faile
       blocked("Needs an Arbitrum archive RPC retaining the designated pool setup block.");
     if (
       /eth_simulateV1/i.test(error.message) &&
-      /method (?:is |was )?(?:not found|not supported|not available)|method .*does not exist|unsupported method/i.test(
-        error.message
+      error.walk(
+        (cause) =>
+          cause instanceof MethodNotFoundRpcError || cause instanceof MethodNotSupportedRpcError
       )
     )
       blocked("Needs an Arbitrum archive RPC supporting eth_simulateV1 for unsigned execution.");
