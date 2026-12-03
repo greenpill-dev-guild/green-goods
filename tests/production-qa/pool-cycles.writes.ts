@@ -91,7 +91,24 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
     );
   if (!season && (pool.state !== 3 || !pool.openSeasonCycleId))
     return blocked("Needs an open Season in the designated QA garden for the relay Campaign.");
-  if (!season) await expect(existing.getByText("Open", { exact: true })).toBeVisible();
+  let expired = false;
+  if (!season) {
+    const selected = (await rpc.readContract({
+      ...contract,
+      functionName: "getCycle",
+      args: [pool.openSeasonCycleId],
+    })) as { poolId: bigint; cycleType: number; state: number; endTime: bigint };
+    expect(selected).toMatchObject({ poolId, cycleType: 0, state: 2 });
+    expired = selected.endTime < (await rpc.getBlock()).timestamp;
+    await expect(existing.getByText(expired ? "Ended" : "Open", { exact: true })).toBeVisible({
+      timeout: 30000,
+    });
+    if (expired)
+      test.info().annotations.push({
+        type: "fixture",
+        description: "The recorded Season is still open on chain but past its end date.",
+      });
+  }
   const start = cycles.getByRole("button", { name: "Start " + kind, exact: true });
   if (
     season &&
@@ -141,6 +158,10 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
   });
   await expect(submit).toBeEnabled();
   if (mode === "preview") return;
+  if (expired)
+    blocked(
+      "Needs an open QA Season still within its dates for the relay Campaign. The existing Season has ended."
+    );
   const type = season ? 0 : 1,
     from = BigInt(dates.start),
     to = BigInt(dates.end);
