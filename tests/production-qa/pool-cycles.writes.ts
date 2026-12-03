@@ -100,13 +100,17 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
     })) as { poolId: bigint; cycleType: number; state: number; endTime: bigint };
     expect(selected).toMatchObject({ poolId, cycleType: 0, state: 2 });
     expired = selected.endTime < (await rpc.getBlock()).timestamp;
-    await expect(existing.getByText(expired ? "Ended" : "Open", { exact: true })).toBeVisible({
+    // Older Hub releases show chain state even after the end date.
+    const standing = existing.getByText(expired ? /^(Ended|Open)$/ : /^Open$/);
+    await expect(standing).toBeVisible({
       timeout: 30000,
     });
     if (expired)
       test.info().annotations.push({
         type: "fixture",
-        description: "The recorded Season is still open on chain but past its end date.",
+        description:
+          "The Season is past its end date and open on chain. Hub label: " +
+          (await standing.innerText()),
       });
   }
   const start = cycles.getByRole("button", { name: "Start " + kind, exact: true });
