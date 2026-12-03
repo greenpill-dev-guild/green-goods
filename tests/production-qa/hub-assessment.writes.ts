@@ -38,10 +38,13 @@ const baseline = parseAbiParameters(
   "string title,string description,string configCID,uint8 domain,uint256 start,uint256 end,string location,uint8 kind,uint256 cycle,bytes32 baselineUID"
 );
 const location = "QA assessment fixture";
-const description = "Synthetic QA observation for testing the assessment form.";
 const dateStamp = (date: string) => BigInt(Date.parse(date + "T00:00:00Z") / 1000);
 
-async function assessment(qa: QaCase, preview: boolean) {
+async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: boolean) {
+  const starting = caseId === "ADM-037";
+  const description = starting
+    ? "Synthetic QA starting context: two garden beds, one water point, and no tool storage."
+    : "Synthetic QA observation for testing the assessment form.";
   if (profile.chainId !== arbitrum.id || !profile.gardenAddress || !identityAddress("steward"))
     blocked("Needs the designated Arbitrum QA garden and its steward.");
   const garden = getAddress(profile.gardenAddress);
@@ -51,6 +54,18 @@ async function assessment(qa: QaCase, preview: boolean) {
   await signInHub(hub);
   const url = new URL("/review/assess/create", profile.hubOrigin);
   url.searchParams.set("gardenId", garden);
+  if (starting) {
+    const poolUrl = new URL("/garden/pool", profile.hubOrigin);
+    poolUrl.searchParams.set("gardenId", garden);
+    await hub.goto(poolUrl.href);
+    const cycles = hub.locator('[data-component="PoolCyclesCard"]');
+    const missing = hub.getByText("This garden has no commitment pool", { exact: true });
+    const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+    await expect(cycles.or(missing).or(reader).first()).toBeVisible({ timeout: 45_000 });
+    if (!(await cycles.isVisible()))
+      blocked("Needs a registered QA pool managed by the assessment steward.");
+    await expect(cycles).not.toContainText(/\bassessment\b/i);
+  }
   await hub.goto(url.href);
   const form = hub.getByRole("dialog", { name: "Create Assessment", exact: true });
   const oldRoute = hub.getByText("Page not found", { exact: true });
@@ -69,7 +84,10 @@ async function assessment(qa: QaCase, preview: boolean) {
   expect(domainValue).toMatch(/^[0-3]$/);
   const job = process.env.GREEN_GOODS_QA_JOB ?? "read-only";
   const name =
-    "SYNTHETIC QA ONLY - ADM-046 " + createHash("sha256").update(job).digest("hex").slice(0, 16);
+    "SYNTHETIC QA ONLY - " +
+    caseId +
+    " " +
+    createHash("sha256").update(job).digest("hex").slice(0, 16);
   await form.getByRole("textbox", { name: /^Title\b/i }).fill(name);
   await form.getByRole("textbox", { name: /^Location\b/i }).fill(location);
   await form.getByRole("textbox", { name: /^Description\b/i }).fill(description);
@@ -111,7 +129,7 @@ async function assessment(qa: QaCase, preview: boolean) {
   const ledger = process.env.GREEN_GOODS_QA_LEDGER;
   if (!ledger || !process.env.GREEN_GOODS_QA_JOB)
     blocked("Needs a guarded job with its claim ledger.");
-  const dir = join(ledger, "ADM-046", [arbitrum.id, garden, steward].join("-").toLowerCase());
+  const dir = join(ledger, caseId, [arbitrum.id, garden, steward].join("-").toLowerCase());
   if (existsSync(dir)) {
     for (const filename of readdirSync(dir).filter((f) => /^claim-\d+\.json$/.test(f))) {
       const claim = JSON.parse(readFileSync(join(dir, filename), "utf8"));
@@ -197,13 +215,24 @@ async function assessment(qa: QaCase, preview: boolean) {
       .getAttribute("href", { timeout: 4000 });
     expect(href?.toLowerCase().endsWith(event.uid.toLowerCase())).toBe(true);
   }).toPass({ intervals: [3000, 5000], timeout: 90000 });
+  if (starting)
+    test.info().annotations.push({
+      type: "startingAssessment",
+      description: JSON.stringify({ uid: event.uid, title: name }),
+    });
 }
 test.use({ identity: "steward" });
 test("QA-ASSESSMENT-FORM A steward can review the complete assessment before signing", async ({
   qa,
-}) => assessment(qa, true));
+}) => assessment(qa, "ADM-046", true));
+test("QA-STARTING-ASSESSMENT Review baseline context without changing cycle setup", async ({
+  qa,
+}) => assessment(qa, "ADM-037", true));
 test.describe("Guarded garden assessment", () => {
   test.use({ writes: true });
   test("ADM-046 Submit one assessment and find its attestation in the garden", async ({ qa }) =>
-    assessment(qa, false));
+    assessment(qa, "ADM-046", false));
+  test("ADM-037 Record the garden baseline and hand its receipt to the member read", async ({
+    qa,
+  }) => assessment(qa, "ADM-037", false));
 });
