@@ -58,7 +58,9 @@ async function settings(hub: Page) {
   return {
     dialog,
     purpose: dialog.getByRole("textbox", { name: "What this pool is for", exact: true }),
-    cap: dialog.getByLabel("How many promises one person can hold at once", { exact: true }),
+    cap: dialog.getByRole("textbox", {
+      name: /^How many (?:promises|commitments) one person can hold at once$/,
+    }),
   };
 }
 
@@ -157,7 +159,7 @@ async function exercise(qa: QaCase, preview: boolean) {
     });
     const changes = dialog.getByTestId("pool-setup-writes");
     await expect(changes.getByText("Agreement written", { exact: true })).toBeVisible();
-    await expect(changes.getByText("Promise limit set", { exact: true })).toBeVisible();
+    await expect(changes.getByText(/^(?:Promise|Commitment) limit set$/)).toBeVisible();
     expect(qa.broadcasts).toHaveLength(prior + 2);
     await qa.confirmBroadcasts();
     expect((await poolFor(garden))[1].charterCID).toBe(expectedCID);
