@@ -31,6 +31,7 @@ test("QA-ISSUER-DESK-PREFLIGHT The member desk waits for a request and explains 
   await app.context().setOffline(true);
   try {
     await expect.poll(() => app.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(failure).toHaveCount(0);
     await lookup.click();
     await expect(failure).toBeVisible();
     await expect(services.getByText("No drafts waiting for you.", { exact: true })).toHaveCount(0);
