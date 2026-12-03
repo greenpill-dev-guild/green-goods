@@ -154,7 +154,7 @@ describe("the QA signer", () => {
   it("refuses another operation on an allowed contract before claiming a broadcast", async () => {
     fakeRpc();
     const qa = signer();
-    await qa.authorize([CONTRACT], [], (data) => data === "0x1234");
+    await qa.authorize([CONTRACT], [], async (data) => data === "0x1234");
     await expect(qa.sendTransaction({ to: CONTRACT, data: "0x1235" })).rejects.toMatchObject({
       code: 4001,
     });

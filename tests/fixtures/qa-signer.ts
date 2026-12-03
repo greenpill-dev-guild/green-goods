@@ -176,7 +176,7 @@ export class QaSigner {
   private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
   private calldata: string[] = [];
-  private acceptsCall?: (data: Hex) => boolean;
+  private acceptsCall?: (data: Hex) => boolean | Promise<boolean>;
   private readonly chain: Chain;
   private readonly publicClient;
   private readonly walletClient;
@@ -227,7 +227,7 @@ export class QaSigner {
   async authorize(
     contracts: string[],
     calldata: string[] = [],
-    acceptsCall?: (data: Hex) => boolean
+    acceptsCall?: (data: Hex) => boolean | Promise<boolean>
   ): Promise<void> {
     if (!contracts.length || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
@@ -423,7 +423,7 @@ export class QaSigner {
       // The Hub permits 1% slippage. The scoped signer can only sign the zero-loss version.
       calldata = exact;
     }
-    if (this.acceptsCall && !this.acceptsCall(calldata ?? "0x")) {
+    if (this.acceptsCall && !(await this.acceptsCall(calldata ?? "0x"))) {
       throw new SendRefused(4001, "The transaction differs from the case's approved operation");
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
