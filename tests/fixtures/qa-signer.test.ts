@@ -151,6 +151,17 @@ describe("the QA signer", () => {
     expect(claims()).toEqual([]);
   });
 
+  it("refuses another operation on an allowed contract before claiming a broadcast", async () => {
+    fakeRpc();
+    const qa = signer();
+    await qa.authorize([CONTRACT], [], (data) => data === "0x1234");
+    await expect(qa.sendTransaction({ to: CONTRACT, data: "0x1235" })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(claims()).toEqual([]);
+    expect(qa.sent).toEqual([]);
+  });
+
   describe("typed data", () => {
     const EAS = "0x00000000000000000000000000000000000000e5";
     const request = (
