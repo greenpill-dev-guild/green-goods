@@ -1,9 +1,12 @@
+import type { BrowserContext } from "@playwright/test";
+import { installQaWallet } from "./qa-wallet";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type Address,
   type Hex,
+  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   erc20Abi,
@@ -23,6 +26,7 @@ import { createSiweMessage } from "viem/siwe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
+import { buildGardenJoinProofMessage } from "../../packages/shared/src/public-contracts/join-request-auth";
 import { answerSiwe } from "./qa-wallet";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
@@ -158,6 +162,77 @@ describe("the QA signer", () => {
     await expect(qa.sendTransaction({ to: CONTRACT, data: "0x1235" })).rejects.toMatchObject({
       code: 4001,
     });
+    expect(claims()).toEqual([]);
+    expect(qa.sent).toEqual([]);
+  });
+
+  it("issues one scoped join proof and disables sends during a signature-only step", async () => {
+    const calls = fakeRpc();
+    const qa = signer(),
+      grant = target.approval.cases[0];
+    const intent = { kind: "steward_access", action: "list" } as const;
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const message = buildGardenJoinProofMessage(
+      {
+        version: 1,
+        chainId: 42161,
+        gardenAddress: GARDEN,
+        accountAddress: getAddress(signerAddress),
+        action: "list",
+        kind: "steward_access",
+        nonce: `0x${"a1".repeat(32)}`,
+        issuedAt,
+        expiresAt: issuedAt + 300,
+      },
+      { state: "pending", limit: 25 }
+    );
+    const params = [message, signerAddress];
+    await expect(qa.authorize([], [], undefined, intent)).rejects.toMatchObject({
+      code: "wrong-target",
+    });
+    grant.joinProofs = [intent];
+    grant.maxFeeWei = "0";
+    grant.maxBroadcasts = 0;
+    await qa.authorize([], [], undefined, intent);
+    expect(await qa.answerJoinProof("https://other.example", params)).toBeNull();
+    expect(
+      await qa.answerJoinProof(grant.origin, [message + "\nKind: garden_membership", signerAddress])
+    ).toBeNull();
+    const answers = await Promise.all([
+      qa.answerJoinProof(grant.origin, params),
+      qa.answerJoinProof(grant.origin, params),
+    ]);
+    expect(answers.filter((x) => x?.ok)).toHaveLength(1);
+    expect(await qa.answerJoinProof(grant.origin, params)).toBeNull();
+    await expect(qa.sendTransaction({ to: GARDEN, data: "0x" })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(calls).not.toContain("eth_sendRawTransaction");
+    expect(claims()).toEqual([]);
+  });
+
+  it("records undecodable calldata as a refused wallet send without preparing or claiming", async () => {
+    const calls = fakeRpc();
+    const qa = signer();
+    await qa.authorize(
+      [CONTRACT],
+      [],
+      (data) => decodeFunctionData({ abi: erc20Abi, data }).functionName === "approve"
+    );
+    const exposeBinding = vi.fn();
+    const onRefused = vi.fn();
+    const context = { exposeBinding, addInitScript: vi.fn() } as unknown as BrowserContext;
+    const config = await installQaWallet(context, qa.address, 42161, onRefused, qa);
+    const send = exposeBinding.mock.calls.find(([name]) => name === config.signing?.binding)?.[1];
+    expect(send).toBeTypeOf("function");
+    const result = await send(
+      { frame: { url: () => "https://greengoods.app" } },
+      "eth_sendTransaction",
+      [{ to: CONTRACT, data: "0x12" }]
+    );
+    expect(result).toMatchObject({ ok: false, code: 4001 });
+    expect(onRefused).toHaveBeenCalledWith(expect.stringContaining("eth_sendTransaction"));
+    expect(calls).not.toContain("eth_estimateGas");
     expect(claims()).toEqual([]);
     expect(qa.sent).toEqual([]);
   });

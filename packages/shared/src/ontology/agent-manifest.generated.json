@@ -11,6 +11,12 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["community garden"],
+      "example": "A campus solar team, a neighborhood waste crew, or a tree-planting group, each with its own people, records, and funds.",
+      "not_confused_with": [
+        "a place only for growing plants",
+        "a personal wallet",
+        "a single project"
+      ],
       "relationships": [
         {
           "to": "vault",
@@ -47,7 +53,13 @@
           "id": "place-rooted-coordination",
           "maturity": "available",
           "safe_wording": "Communities can organize people and records around a shared garden.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Garden and Hats modules are deployed on Arbitrum."
+            }
+          ]
         }
       ]
     },
@@ -60,6 +72,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["work template"],
+      "example": "Plant native species and capture before-and-after photos.",
+      "not_confused_with": ["Work", "Promise"],
       "relationships": [
         {
           "to": "garden",
@@ -97,6 +111,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["work submission", "field record"],
+      "example": "Photos and a short description of trees a gardener planted, sent to a steward for review.",
+      "not_confused_with": ["Work Approval", "Assessment"],
       "relationships": [
         {
           "to": "action",
@@ -132,19 +148,37 @@
           "id": "field-evidence",
           "maturity": "available",
           "safe_wording": "Gardeners can document work in the field and sync it when connectivity returns.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/shared/src/modules/job-queue",
+              "note": "Offline-first submission queue is the runtime write boundary."
+            }
+          ]
         },
         {
           "id": "steward-review",
           "maturity": "available",
           "safe_wording": "Stewards review work and record an approval or rejection separately.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+              "note": "Work Approval is steward-only and separate from Work submission."
+            }
+          ]
         },
         {
           "id": "impact-certificates",
           "maturity": "in-build",
           "safe_wording": "Green Goods is building the activation path that turns approved work into portable impact certificates.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Hypercert contracts are deployed, while activation and indexing remain environment-dependent."
+            }
+          ]
         }
       ]
     },
@@ -157,6 +191,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["work review", "approval attestation"],
+      "example": "A steward approves a planting submission with feedback and a confidence level.",
+      "not_confused_with": ["Work", "Assessment", "a kept promise", "a payment receipt"],
       "relationships": [
         {
           "to": "work",
@@ -192,7 +228,20 @@
         ],
         "verified_at": "2026-08-22"
       },
-      "safe_claims": []
+      "safe_claims": [
+        {
+          "id": "steward-review",
+          "maturity": "available",
+          "safe_wording": "Stewards review work and record an approval or rejection separately.",
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+              "note": "Work Approval is steward-only and separate from Work submission."
+            }
+          ]
+        }
+      ]
     },
     {
       "ref": "entity:assessment",
@@ -203,6 +252,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["baseline"],
+      "example": "A soil-health baseline with targets and selected actions.",
+      "not_confused_with": ["Work Approval"],
       "relationships": [
         {
           "to": "garden",
@@ -234,7 +285,13 @@
           "id": "assessment-rigor",
           "maturity": "available",
           "safe_wording": "Assessments make the baseline, plan, and evidence standard explicit.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/src/resolvers/Assessment.sol",
+              "note": "Assessment authorizes both Evaluator and Steward roles."
+            }
+          ]
         }
       ]
     },
@@ -247,6 +304,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["Impact Certificate"],
+      "example": "A certificate bundling a season of approved work.",
+      "not_confused_with": ["Attestation", "Work Approval"],
       "relationships": [
         {
           "to": "work",
@@ -278,7 +337,13 @@
           "id": "impact-certificates",
           "maturity": "in-build",
           "safe_wording": "Green Goods is building the activation path that turns approved work into portable impact certificates.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Hypercert contracts are deployed, while activation and indexing remain environment-dependent."
+            }
+          ]
         }
       ]
     },
@@ -291,6 +356,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["endowment"],
+      "example": "A funder endows a garden, and what the deposit earns supports the garden's work.",
+      "not_confused_with": ["Cookie Jar", "a guaranteed deposit"],
       "relationships": [
         {
           "to": "garden",
@@ -321,7 +388,13 @@
           "id": "durable-funding",
           "maturity": "available",
           "safe_wording": "Support can meet near-term needs or remain deposited so yield supports work over time.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Vault and Cookie Jar modules are deployed."
+            }
+          ]
         }
       ]
     },
@@ -334,6 +407,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["jar"],
+      "example": "A gardener claims a small, capped amount for supplies and says what it is for.",
+      "not_confused_with": ["Vault"],
       "relationships": [
         {
           "to": "garden",
@@ -364,7 +439,13 @@
           "id": "durable-funding",
           "maturity": "available",
           "safe_wording": "Support can meet near-term needs or remain deposited so yield supports work over time.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Vault and Cookie Jar modules are deployed."
+            }
+          ]
         }
       ]
     },
@@ -377,6 +458,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["EAS record"],
+      "example": "A Work submission and its later approval are two attestations.",
+      "not_confused_with": ["Hypercert"],
       "relationships": [
         {
           "to": "work",
@@ -413,6 +496,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["role Hat"],
+      "example": "A Steward Hat allows its wearer to approve work.",
+      "not_confused_with": ["persona"],
       "relationships": [
         {
           "to": "garden",
@@ -443,7 +528,13 @@
           "id": "place-rooted-coordination",
           "maturity": "available",
           "safe_wording": "Communities can organize people and records around a shared garden.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/deployments/42161-latest.json",
+              "note": "Garden and Hats modules are deployed on Arbitrum."
+            }
+          ]
         }
       ]
     },
@@ -456,6 +547,11 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["garden season"],
+      "example": "A garden's autumn season holds its planting and repair promises, while a seed swap runs beside it as a campaign.",
+      "not_confused_with": [
+        "a campaign",
+        "a network program period such as Season One or Season Two"
+      ],
       "relationships": [
         {
           "to": "commitment-cycle",
@@ -491,8 +587,10 @@
       "canonical": "Need",
       "definition": "A community-authored statement of a place-based problem paired with a desired outcome. A Need can gather signals, moderation, linked commitments, and verified funding attribution without becoming a commitment or payment itself.",
       "semantic_status": "canonical",
-      "surfaces": ["community", "admin", "client", "public", "docs"],
+      "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["community need"],
+      "example": "Reliable shade is needed at a neighborhood gathering place.",
+      "not_confused_with": ["Commitment", "Action"],
       "relationships": [
         {
           "to": "garden",
@@ -530,7 +628,13 @@
           "id": "community-needs",
           "maturity": "planned",
           "safe_wording": "Community Needs is a planned layer, not a feature people can use today.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": ".plans/backlog/community-interface/status.json",
+              "note": "Community Needs remains planned with blocked implementation lanes."
+            }
+          ]
         }
       ]
     },
@@ -543,6 +647,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["pool"],
+      "example": "A garden pool coordinates transport offers under a charter.",
+      "not_confused_with": ["Vault", "Cookie Jar"],
       "relationships": [
         {
           "to": "garden",
@@ -605,7 +711,13 @@
           "id": "commitment-pooling",
           "maturity": "available",
           "safe_wording": "Gardens can run a commitment pool: members make, take up, and confirm promises, and where the garden's settlement account is active, a promise can carry a G$ reward, paid on Celo after it's kept. No member payout has been sent yet.",
-          "verified_at": "2026-10-30"
+          "verified_at": "2026-10-30",
+          "evidence": [
+            {
+              "file": "packages/client/src/views/Public/GardenDetail.tsx",
+              "note": "Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30."
+            }
+          ]
         }
       ]
     },
@@ -618,6 +730,11 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["cycle"],
+      "example": "A Season cycle opens with a six-role allocation.",
+      "not_confused_with": [
+        "an assessment's reporting period",
+        "a network program period such as Season One or Season Two"
+      ],
       "relationships": [
         {
           "to": "commitment-pool",
@@ -654,6 +771,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["series"],
+      "example": "A weekly transport Offer represented by separate commitments over time.",
+      "not_confused_with": ["Commitment Cycle"],
       "relationships": [
         {
           "to": "commitment-pool",
@@ -695,6 +814,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["provider exposure"],
+      "example": "A lead provider currently holds two open commitments in one pool.",
+      "not_confused_with": ["Commitment Contributor"],
       "relationships": [
         {
           "to": "commitment-pool",
@@ -727,6 +848,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["unit summary"],
+      "example": "A cycle reports ride commitments separately from hours of work.",
+      "not_confused_with": ["Commitment Series Cycle Summary"],
       "relationships": [
         {
           "to": "commitment-pool",
@@ -767,6 +890,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["series cycle summary"],
+      "example": "A weekly transport series has three fulfilled and one canceled instance this cycle.",
+      "not_confused_with": ["Commitment Unit Summary"],
       "relationships": [
         {
           "to": "commitment-series",
@@ -801,8 +926,10 @@
       "canonical": "Commitment",
       "definition": "A module-native promise record (offer or request) with one accountable lead, an optional contributor roster, repeatable action requirements, direction-aware confirmation, unit accounting in a non-transferable register, and evidence/work linkage — deliberately not an EAS attestation.",
       "semantic_status": "canonical",
-      "surfaces": ["admin", "client", "community", "docs"],
+      "surfaces": ["admin", "client", "docs"],
       "aliases": ["promise", "offer", "request"],
+      "example": "A gardener offers a composting workshop, and the member who takes it up confirms it was kept.",
+      "not_confused_with": ["a work record", "a payment"],
       "relationships": [
         {
           "to": "commitment-pool",
@@ -859,13 +986,25 @@
           "id": "commitment-pooling",
           "maturity": "available",
           "safe_wording": "Gardens can run a commitment pool: members make, take up, and confirm promises, and where the garden's settlement account is active, a promise can carry a G$ reward, paid on Celo after it's kept. No member payout has been sent yet.",
-          "verified_at": "2026-10-30"
+          "verified_at": "2026-10-30",
+          "evidence": [
+            {
+              "file": "packages/client/src/views/Public/GardenDetail.tsx",
+              "note": "Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30."
+            }
+          ]
         },
         {
           "id": "community-needs",
           "maturity": "planned",
           "safe_wording": "Community Needs is a planned layer, not a feature people can use today.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": ".plans/backlog/community-interface/status.json",
+              "note": "Community Needs remains planned with blocked implementation lanes."
+            }
+          ]
         }
       ]
     },
@@ -876,8 +1015,10 @@
       "canonical": "Commitment Contributor",
       "definition": "A person on a commitment's roster whose approved Work or confirmed evidence can earn Hypercert recognition and a contributor payout; one roster member is the accountable lead.",
       "semantic_status": "canonical",
-      "surfaces": ["admin", "client", "community", "docs"],
+      "surfaces": ["admin", "client", "docs"],
       "aliases": ["contributor"],
+      "example": "Two gardeners contribute approved work to a promise. Another eligible person confirms it.",
+      "not_confused_with": ["lead provider", "confirmer"],
       "relationships": [
         {
           "to": "commitment",
@@ -922,6 +1063,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": ["payout plan"],
+      "example": "A garden retains part and assigns the rest to eligible contributors.",
+      "not_confused_with": ["recognition weights", "payment receipt"],
       "relationships": [
         {
           "to": "commitment",
@@ -966,6 +1109,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": [],
+      "example": "A gardener uses a Tech and Sun voucher for an available hub day. A career call may require a different voucher.",
+      "not_confused_with": ["Cash", "Service capacity"],
       "relationships": [
         {
           "to": "garden",
@@ -1006,6 +1151,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": [],
+      "example": "Tech and Sun can list a designer’s voucher locally. The Green Goods pool reviews its own list before offering exchanges for career calls or subscriptions.",
+      "not_confused_with": ["Commitment Pool", "Signal Pool"],
       "relationships": [
         {
           "to": "garden",
@@ -1046,6 +1193,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "docs"],
       "aliases": [],
+      "example": "A steward prepares five hub vouchers for someone who helped before vouchers were available. The record shows them as sent only after the transfer is confirmed.",
+      "not_confused_with": ["Work Approval", "A draft payment"],
       "relationships": [
         {
           "to": "service-voucher",
@@ -1086,6 +1235,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["field contributor"],
+      "example": "A gardener records a planting with no signal and uploads it once back in range.",
+      "not_confused_with": ["Commitment Contributor"],
       "relationships": [],
       "maturity": null,
       "safe_claims": [
@@ -1093,7 +1244,13 @@
           "id": "field-evidence",
           "maturity": "available",
           "safe_wording": "Gardeners can document work in the field and sync it when connectivity returns.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/shared/src/modules/job-queue",
+              "note": "Offline-first submission queue is the runtime write boundary."
+            }
+          ]
         }
       ]
     },
@@ -1106,6 +1263,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "agent", "public", "docs"],
       "aliases": ["Garden Steward", "Garden Operator", "operator"],
+      "example": "A steward adds members and approves or rejects submitted work.",
+      "not_confused_with": ["Evaluator"],
       "relationships": [],
       "maturity": null,
       "safe_claims": [
@@ -1113,7 +1272,13 @@
           "id": "steward-review",
           "maturity": "available",
           "safe_wording": "Stewards review work and record an approval or rejection separately.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/src/resolvers/WorkApproval.sol",
+              "note": "Work Approval is steward-only and separate from Work submission."
+            }
+          ]
         }
       ]
     },
@@ -1126,6 +1291,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["impact assessor"],
+      "example": "An evaluator authors a soil-health assessment.",
+      "not_confused_with": ["Steward", "Work approver"],
       "relationships": [],
       "maturity": null,
       "safe_claims": [
@@ -1133,7 +1300,13 @@
           "id": "assessment-rigor",
           "maturity": "available",
           "safe_wording": "Assessments make the baseline, plan, and evidence standard explicit.",
-          "verified_at": "2026-08-15"
+          "verified_at": "2026-08-15",
+          "evidence": [
+            {
+              "file": "packages/contracts/src/resolvers/Assessment.sol",
+              "note": "Assessment authorizes both Evaluator and Steward roles."
+            }
+          ]
         }
       ]
     },
@@ -1146,6 +1319,8 @@
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
       "aliases": ["supporter"],
+      "example": "One funder donates to a garden's cookie jar, another endows its vault, and a grantmaker backs the same garden through a grant.",
+      "not_confused_with": ["Community Member"],
       "relationships": [],
       "maturity": null,
       "safe_claims": []
@@ -1159,9 +1334,66 @@
       "semantic_status": "canonical",
       "surfaces": ["client", "public", "docs"],
       "aliases": ["resident"],
+      "example": "A resident reads the public record of approved work in a nearby garden.",
+      "not_confused_with": ["Gardener"],
       "relationships": [],
       "maturity": null,
       "safe_claims": []
+    }
+  ],
+  "statuses": [
+    {
+      "label": "Approved",
+      "record": "participation request",
+      "meaning": "A steward accepted this request to take up a promise. The decision tells you who will take part. Work review happens later, on the submission itself.",
+      "example": "Your garden asked to provide a repair. When its request reads Approved, your garden can start the repair.",
+      "glossary": "/glossary#approved-participation",
+      "guide": "/community/steward-guide/review-promises",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol",
+        "packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx"
+      ]
+    },
+    {
+      "label": "Approved",
+      "record": "work submission",
+      "meaning": "Approved means a steward accepted your work submission. Work can stand on its own. If you linked it to a promise requirement, eligible work can count automatically. Check the promise for counted work and whether it was kept. Check your wallet receipt for any G$ payment.",
+      "example": "If the promise says “Approved · waiting for a steward to count it”, ask your steward to count the existing submission. You do not need to submit it again.",
+      "glossary": "/glossary#linked-work",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/resolvers/WorkApproval.sol",
+        "packages/contracts/src/lib/CommitmentPooling/ProofLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol"
+      ]
+    },
+    {
+      "label": "Kept",
+      "record": "promise",
+      "meaning": "Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. An offer with the receiving garden as its default confirmer keeps ordinary confirmation open. If nobody eligible can act for that garden, ask a steward about a dispute. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.",
+      "example": "A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment.",
+      "glossary": "/glossary#kept",
+      "guide": "/community/gardener-guide/confirm-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
+        "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol",
+        "packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx",
+        "packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx"
+      ]
+    },
+    {
+      "label": "Arrived",
+      "record": "wallet receipt",
+      "meaning": "Arrived in Recent support means the G$ transfer reached this wallet. A promise can carry a reward when its accepted terms include one. The paying garden needs an active settlement account, and a steward sends the payout from its Safe.",
+      "example": "If your receipt says Support on its way, delivery is still pending. If a garden took up the request, check with its steward about the receiving garden's Safe.",
+      "glossary": "/glossary#arrived-wallet-receipt",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx",
+        "docs/docs/community/gardener-guide/keep-a-promise.mdx"
+      ]
     }
   ]
 }

@@ -30,9 +30,13 @@ function actionList(page: Page) {
 
 function canFingerprintInputs(inputs: unknown[]): boolean {
   return inputs.every((input) => {
-    if (input == null) return false;
+    if (input === null || input === undefined) return false;
     const fields = (input as { repeaterFields?: unknown }).repeaterFields;
-    return fields == null || (Array.isArray(fields) && canFingerprintInputs(fields));
+    return (
+      fields === null ||
+      fields === undefined ||
+      (Array.isArray(fields) && canFingerprintInputs(fields))
+    );
   });
 }
 

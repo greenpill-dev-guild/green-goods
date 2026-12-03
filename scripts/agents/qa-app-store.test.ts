@@ -717,7 +717,7 @@ describe("state endpoint runs", () => {
     });
   });
 
-  it.each(["close", "rollover"])("restores a beta save racing %s and never writes it to production", async (action) => {
+  it.each([["close", false], ["rollover", false], ["rollover", true]] as const)("restores a beta save racing %s with exact-run pin %s", async (action, pinned) => {
     const store = legacyStore();
     await withConfig([ADDRESS, OTHER_ADDRESS], async () => {
       const change = async (body: object) => rollover(await signedAs(OTHER_ADDRESS, {
@@ -734,11 +734,17 @@ describe("state endpoint runs", () => {
         });
         const saved = await handler(await signedAs(ADDRESS, {
           method: "POST",
+          headers: pinned ? { "x-qa-exact-run": "run-1" } : {},
           body: JSON.stringify({ run: "run-1", entries: { "PWA-021": { s: "pass" } } }),
         }));
-        if (action === "close") {
+        if (action === "close" || pinned) {
           expect(saved.status).toBe(409);
-          expect(await saved.json()).toMatchObject({ reason: "closed", openRuns: { production: "run-2" } });
+          const refusal = await saved.json();
+          expect(refusal.reason).toBe("closed");
+          expect(refusal.openRuns).toEqual(action === "close"
+            ? { production: "run-2" }
+            : { production: "run-2", beta: "run-3" });
+          if (pinned) expect(store.json(runShardPath("run-3", ADDRESS)).entries).not.toHaveProperty("PWA-021");
         } else {
           expect(saved.status).toBe(200);
           expect(await saved.json()).toMatchObject({ run: "run-3", retargeted: true });

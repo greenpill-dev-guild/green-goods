@@ -52,6 +52,8 @@ import {
   verifyWithdrawalReceipt,
 } from "./qa-withdrawal";
 
+import { matchesJoinProof, type JoinIntent } from "./qa-join-proof";
+
 export type SignerRole = "steward" | "gardener" | "evaluator";
 
 export const QA_KEY_ENV: Record<SignerRole, string> = {
@@ -115,6 +117,7 @@ function chainById(chainId: number): Chain {
 
 /** Where a write case runs, and what it writes to. */
 export interface WriteTarget {
+  signerRole?: SignerRole;
   caseId: string;
   machine: string;
   chainId: number;
@@ -173,6 +176,8 @@ export class QaSigner {
   /** Signatures made in this case besides its sends, for its receipt. */
   readonly signed: string[] = [];
   private authorized = false;
+  private joinProof?: JoinIntent;
+  cancelledJoinProofs = 0;
   private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
   private calldata: string[] = [];
@@ -214,6 +219,7 @@ export class QaSigner {
       chainId: this.target.chainId,
       gardenAddress,
       signerAddress: this.account.address,
+      signerRole: this.target.signerRole,
       feeWei: feeWei.toString(),
     };
   }
@@ -227,14 +233,18 @@ export class QaSigner {
   async authorize(
     contracts: string[],
     calldata: string[] = [],
-    acceptsCall?: (data: Hex) => boolean | Promise<boolean>
+    acceptsCall?: (data: Hex) => boolean | Promise<boolean>,
+    joinProof?: JoinIntent
   ): Promise<void> {
-    if (!contracts.length || !contracts.every((c) => isAddress(c))) {
+    this.authorized = false;
+    this.joinProof = undefined;
+    if ((!contracts.length && !joinProof) || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
     }
-    const estimate = this.isWithdrawal
-      ? 0n
-      : (await this.publicClient.estimateFeesPerGas()).maxFeePerGas * AUTHORIZE_GAS;
+    const estimate =
+      this.isWithdrawal || !contracts.length
+        ? 0n
+        : (await this.publicClient.estimateFeesPerGas()).maxFeePerGas * AUTHORIZE_GAS;
     this.approvedCase = preflight(this.target.approval, await this.observed(estimate));
     if (this.isWithdrawal) {
       const vault = approvedWithdrawalVault(this.approvedCase);
@@ -259,10 +269,52 @@ export class QaSigner {
         preflight(this.target.approval, await this.observed(gas * fees.maxFeePerGas));
       }
     }
+    if (
+      joinProof &&
+      !this.approvedCase.joinProofs?.some(
+        (scope) => scope.kind === joinProof.kind && scope.action === joinProof.action
+      )
+    )
+      throw new GuardRefusal(
+        "wrong-target",
+        "This case has no approval for this garden request signature"
+      );
+    this.joinProof = joinProof;
     this.contracts = new Set(contracts.map((c) => getAddress(c)));
     this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
     this.acceptsCall = acceptsCall;
     this.authorized = true;
+  }
+
+  async answerJoinProof(callerUrl: string, params: unknown) {
+    const intent = this.joinProof;
+    if (!this.authorized || !intent) return null;
+    const target = await this.observed(0n);
+    const approval = preflight(this.target.approval, target);
+    if (
+      originOf(callerUrl) !== target.origin ||
+      !approval.joinProofs?.some(
+        (scope) => scope.kind === intent.kind && scope.action === intent.action
+      )
+    )
+      return null;
+    const message = matchesJoinProof(
+      params,
+      intent,
+      target.origin,
+      getAddress(target.gardenAddress),
+      this.address,
+      target.chainId
+    );
+    if (!message || this.joinProof !== intent) return null;
+    this.joinProof = undefined;
+    if (intent.action === "create" && intent.cancel) {
+      this.cancelledJoinProofs++;
+      return { ok: false as const, code: 4001, message: "User cancelled the QA request" };
+    }
+    const result = await this.account.signMessage({ message });
+    this.signed.push("garden request " + intent.kind + " " + intent.action);
+    return { ok: true as const, result };
   }
 
   /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
@@ -423,8 +475,15 @@ export class QaSigner {
       // The Hub permits 1% slippage. The scoped signer can only sign the zero-loss version.
       calldata = exact;
     }
-    if (this.acceptsCall && !(await this.acceptsCall(calldata ?? "0x"))) {
-      throw new SendRefused(4001, "The transaction differs from the case's approved operation");
+    if (this.acceptsCall) {
+      let accepted = false;
+      try {
+        accepted = await this.acceptsCall(calldata ?? "0x");
+      } catch {
+        // A predicate that cannot decode or verify the request refuses it.
+      }
+      if (!accepted)
+        throw new SendRefused(4001, "The transaction differs from the case's approved operation");
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,
