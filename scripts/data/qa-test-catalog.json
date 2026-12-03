@@ -6621,7 +6621,7 @@
         "Press Set Up Promises and complete the flow",
         "Read the pool status card and the app's garden tabs"
       ],
-      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Pool tab",
+      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Promises tab",
       "evidence": "Screenshots of the checklist and the configured pool",
       "role": "steward",
       "tags": ["garden-pool", "tx"],
