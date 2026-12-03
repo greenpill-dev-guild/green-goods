@@ -55,7 +55,11 @@ function checkPriorAttempt(caseId: string, garden: Address, steward: Address) {
   }
 }
 
-async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "preview" | "write") {
+async function exerciseCycle(
+  qa: QaCase,
+  caseId: "ADM-038" | "ADM-057" | "ADM-212",
+  mode: "preview" | "write"
+) {
   const season = caseId === "ADM-057";
   const kind = season ? "Season" : "Campaign";
   const signer = identityAddress("steward");
@@ -148,6 +152,16 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
   const next = dialog.getByRole("button", { name: "Next", exact: true });
   await next.click();
   await dialog.getByText("Garden-led (standard)", { exact: true }).click();
+  for (const [role, percent] of [
+    ["Gardeners", "60"],
+    ["Treasury", "15"],
+    ["Steward", "10"],
+    ["Evaluator", "5"],
+    ["Community", "5"],
+    ["Funder", "5"],
+  ]) {
+    await expect(dialog.getByLabel(role, { exact: true })).toHaveValue(percent);
+  }
   await next.click();
   const count = pool.state === 2 ? 3 : 2;
   await expect(
@@ -165,7 +179,7 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
   });
   await expect(submit).toBeEnabled();
   if (mode === "preview") return;
-  if (expired)
+  if (caseId === "ADM-038" && expired)
     blocked(
       "Needs an open QA Season still within its dates for the relay Campaign. The existing Season has ended."
     );
@@ -249,7 +263,15 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
   await qa.confirmBroadcasts();
   const id = await seededId();
   const cycle = await rpc.readContract({ ...contract, functionName: "getCycle", args: [id] });
-  expect(cycle).toMatchObject({ poolId, cycleType: type, state: 2, startTime: from, endTime: to });
+  expect(cycle).toMatchObject({
+    poolId,
+    cycleType: type,
+    state: 2,
+    startTime: from,
+    endTime: to,
+    allocation,
+    recognitionPolicy: recognition,
+  });
   expect((await readPool())[1].openSeasonCycleId).toBe(season ? id : pool.openSeasonCycleId);
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   const row = season ? existing : cycles.getByTestId("pool-cycle-" + id);
@@ -290,4 +312,6 @@ test.describe("Cycle writes", () => {
   test("ADM-038 Open a relay Campaign beside the QA Season before making promises", async ({
     qa,
   }) => exerciseCycle(qa, "ADM-038", "write"));
+  test("ADM-212 Start and open a Campaign through the two-prompt wizard", async ({ qa }) =>
+    exerciseCycle(qa, "ADM-212", "write"));
 });

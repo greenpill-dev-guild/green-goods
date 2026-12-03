@@ -7270,8 +7270,35 @@
       "role": "steward",
       "tags": ["garden-pool", "cycle", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-third-pass-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The new Campaign wizard reviews the split and sends both ordered writes from one flow. Opening an already prepared Campaign from its row is a separate path.",
+      "replacedBy": ["ADM-212"]
+    },
+    {
+      "id": "ADM-212",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Pool",
+      "scenario": "Start and open a Campaign from the guided wizard",
+      "preconditions": [
+        "A steward with a plain wallet manages the QA garden and its open pool with an open Season."
+      ],
+      "steps": [
+        "Press Start Campaign and enter the name, start date and end date.",
+        "Review the six role shares and the two wallet prompts, then press Open Campaign.",
+        "Confirm the seed and open prompts in order. Read the completed wizard and the new Campaign in the Hub and App."
+      ],
+      "expected": "The first write records the named Campaign and its dates. The second opens the Campaign identified by that receipt with the reviewed split. The Hub shows the completed flow and the open Campaign. The App rail shows the same Campaign with its dates and Open state.",
+      "evidence": "Screenshots of the campaign in the console and the app",
+      "role": "steward",
+      "tags": ["garden-pool", "cycle", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-third-pass-2026-09-07"
+      "source": "qa-cycle-review-2026-12-02"
     },
     {
       "id": "ADM-038",
@@ -9963,7 +9990,7 @@
       "replacedBy": [
         "ADM-056",
         "ADM-057",
-        "ADM-058",
+        "ADM-212",
         "ADM-059",
         "ADM-060",
         "ADM-061",
