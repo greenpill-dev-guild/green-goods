@@ -234,6 +234,8 @@ export class QaSigner {
     acceptsCall?: (data: Hex) => boolean | Promise<boolean>,
     joinProof?: JoinIntent
   ): Promise<void> {
+    this.authorized = false;
+    this.joinProof = undefined;
     if ((!contracts.length && !joinProof) || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
     }

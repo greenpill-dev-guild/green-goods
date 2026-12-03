@@ -23,6 +23,7 @@ import { createSiweMessage } from "viem/siwe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
+import { buildGardenJoinProofMessage } from "../../packages/shared/src/public-contracts/join-request-auth";
 import { answerSiwe } from "./qa-wallet";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
@@ -160,6 +161,51 @@ describe("the QA signer", () => {
     });
     expect(claims()).toEqual([]);
     expect(qa.sent).toEqual([]);
+  });
+
+  it("issues one scoped join proof and disables sends during a signature-only step", async () => {
+    const calls = fakeRpc();
+    const qa = signer(),
+      grant = target.approval.cases[0];
+    const intent = { kind: "steward_access", action: "list" } as const;
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const message = buildGardenJoinProofMessage(
+      {
+        version: 1,
+        chainId: 42161,
+        gardenAddress: GARDEN,
+        accountAddress: getAddress(signerAddress),
+        action: "list",
+        kind: "steward_access",
+        nonce: `0x${"a1".repeat(32)}`,
+        issuedAt,
+        expiresAt: issuedAt + 300,
+      },
+      { state: "pending", limit: 25 }
+    );
+    const params = [message, signerAddress];
+    await expect(qa.authorize([], [], undefined, intent)).rejects.toMatchObject({
+      code: "wrong-target",
+    });
+    grant.joinProofs = [intent];
+    grant.maxFeeWei = "0";
+    grant.maxBroadcasts = 0;
+    await qa.authorize([], [], undefined, intent);
+    expect(await qa.answerJoinProof("https://other.example", params)).toBeNull();
+    expect(
+      await qa.answerJoinProof(grant.origin, [message + "\nKind: garden_membership", signerAddress])
+    ).toBeNull();
+    const answers = await Promise.all([
+      qa.answerJoinProof(grant.origin, params),
+      qa.answerJoinProof(grant.origin, params),
+    ]);
+    expect(answers.filter((x) => x?.ok)).toHaveLength(1);
+    expect(await qa.answerJoinProof(grant.origin, params)).toBeNull();
+    await expect(qa.sendTransaction({ to: GARDEN, data: "0x" })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(calls).not.toContain("eth_sendRawTransaction");
+    expect(claims()).toEqual([]);
   });
 
   describe("typed data", () => {

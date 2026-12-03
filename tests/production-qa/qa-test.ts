@@ -262,6 +262,7 @@ export const test = base.extend<
           siweAccount
             ? {
                 account: siweAccount,
+                joinPage: () => writePage?.page,
                 // The Hub's own sign-in always; any other host only as the case's approval names it.
                 sites: async () => [
                   {
