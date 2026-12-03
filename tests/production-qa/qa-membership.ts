@@ -19,9 +19,10 @@ export const rpc = createPublicClient({ chain: arbitrum, transport: http() });
 export const hats = getAddress(release.hatsModule);
 export const hatsAbi = parseAbi([
   "function grantRole(address garden,address account,uint8 role)",
-  "function grantRoles(address garden,address[] accounts,uint8[] roles)",
   "function revokeRole(address garden,address account,uint8 role)",
   "function isGardenerOf(address,address) view returns(bool)",
+  "function isFunderOf(address,address) view returns(bool)",
+  "function isCommunityOf(address,address) view returns(bool)",
   "function isEvaluatorOf(address,address) view returns(bool)",
   "function isOperatorOf(address,address) view returns(bool)",
   "function isOwnerOf(address,address) view returns(bool)",
@@ -66,7 +67,13 @@ export async function flags() {
 }
 export function exactRole(
   account: Address,
-  role: "isEvaluatorOf" | "isGardenerOf" | "isOperatorOf" | "isOwnerOf"
+  role:
+    | "isEvaluatorOf"
+    | "isGardenerOf"
+    | "isOperatorOf"
+    | "isOwnerOf"
+    | "isFunderOf"
+    | "isCommunityOf"
 ) {
   return rpc.readContract({
     address: hats,

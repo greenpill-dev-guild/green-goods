@@ -42,24 +42,37 @@ test.describe("QA garden role removal", () => {
   }) => {
     const { garden, gardener, steward } = membershipTarget();
     const state = await flags();
+    const roleChecks = [
+      { name: "Funder", check: "isFunderOf" },
+      { name: "Community", check: "isCommunityOf" },
+      { name: "Evaluator", check: "isEvaluatorOf" },
+    ] as const;
+    const retained = (
+      await Promise.all(
+        roleChecks.map(async (role) => ((await exactRole(gardener, role.check)) ? role : null))
+      )
+    ).filter((role) => role !== null);
     if (
       !state.manager ||
       state.ownAccess ||
-      !(await exactRole(gardener, "isEvaluatorOf")) ||
+      !retained.length ||
       !(await exactRole(gardener, "isGardenerOf"))
     )
       blocked(
-        "Needs a steward and an independent QA gardener with both explicit Gardener and Evaluator hats and no management rights."
+        "Needs a steward and an independent QA gardener with a Gardener hat plus a second non-management hat to retain."
       );
     // Remove only the Gardener grant issued for this job. A long-standing fixture role stays held.
-    const hashes = jobTxs("ADM-054", steward);
+    const hashes = [
+      ...jobTxs("ADM-054", steward).map((hash) => ({ hash, from: steward, to: hats })),
+      ...jobTxs("PWA-051", gardener).map((hash) => ({ hash, from: gardener, to: garden })),
+    ];
     const grantAbi = parseAbi([
       "event RoleGranted(address indexed garden,address indexed account,uint8 role)",
     ]);
     let granted = false;
-    for (const hash of hashes) {
+    for (const { hash, from, to } of hashes) {
       const receipt = await canonicalReceipt(arbitrum, hash);
-      if (getAddress(receipt.from) !== steward || !receipt.to || getAddress(receipt.to) !== hats)
+      if (getAddress(receipt.from) !== from || !receipt.to || getAddress(receipt.to) !== to)
         continue;
       const logs = parseEventLogs({
         abi: grantAbi,
@@ -74,7 +87,7 @@ test.describe("QA garden role removal", () => {
     }
     if (!granted)
       blocked(
-        "Needs this job's confirmed ADM-054 Gardener grant to the QA gardener and a separate Evaluator hat that will stay held."
+        "Needs this job's Gardener grant from ADM-054 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
       );
     const hub = await hubMembers(qa, "manage-members");
     const row = hub
@@ -84,11 +97,14 @@ test.describe("QA garden role removal", () => {
     const review = hub.getByRole("button", { name: "Review Removal", exact: true });
     const dialog = hub.getByRole("dialog");
     await expect(row).toHaveCount(1);
-    await expect(row.getByRole("checkbox", { name: /^Remove Evaluator from / })).toBeVisible();
+    const keeps = (name: string) =>
+      row.getByRole("checkbox", { name: new RegExp("^Remove " + name + " from ") });
+    for (const role of retained) await expect(keeps(role.name)).toBeVisible();
     await chip.check();
     await review.click();
     await expect(dialog).toContainText(profile.gardenName!);
-    await expect(dialog).toContainText(/Keeps .*Evaluator/);
+    for (const role of retained)
+      await expect(dialog).toContainText(new RegExp("Keeps .*" + role.name));
     await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
     const remove = dialog.getByRole("button", { name: "Remove 1 Role", exact: true });
     await expect(remove).toBeEnabled();
@@ -111,11 +127,9 @@ test.describe("QA garden role removal", () => {
     expect(getAddress(receipt.from)).toBe(steward);
     expect(getAddress(receipt.to!)).toBe(hats);
     expect(await exactRole(gardener, "isGardenerOf")).toBe(false);
-    expect(await exactRole(gardener, "isEvaluatorOf")).toBe(true);
+    for (const role of retained) expect(await exactRole(gardener, role.check)).toBe(true);
     await hub.reload();
-    await expect(row.getByRole("checkbox", { name: /^Remove Evaluator from / })).toBeVisible({
-      timeout: 90000,
-    });
+    for (const role of retained) await expect(keeps(role.name)).toBeVisible({ timeout: 90000 });
     await expect(chip).toHaveCount(0);
   });
 });
