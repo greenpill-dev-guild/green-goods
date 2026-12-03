@@ -334,6 +334,7 @@ contract ExecutorMockRoles is IZodiacRoles {
         }
 
         function testCeloSettlementExecutor_loanPrincipalUsesTheBoundedGDollarTransferPath() public {
+            _authorizePersonalTransfer();
             router.deliver(
                 address(executor),
                 keccak256("loan-principal"),
@@ -347,9 +348,11 @@ contract ExecutorMockRoles is IZodiacRoles {
             assertEq(uint8(result.status), uint8(ICeloSettlementExecutor.ResultStatus.Success));
             assertEq(token.balanceOf(CONTRIBUTOR), 100 ether);
             assertEq(token.balanceOf(address(payerSafe)), 9900 ether);
+            assertEq(CeloSettlementExecutor(payable(address(executor))).payeeLimits(GARDEN, CONTRIBUTOR), 0);
         }
 
         function testCeloSettlementExecutor_refundUsesTheTypedBoundedGDollarTransferPath() public {
+            _authorizePersonalTransfer();
             router.deliver(
                 address(executor),
                 keccak256("refund"),
@@ -367,6 +370,7 @@ contract ExecutorMockRoles is IZodiacRoles {
         }
 
         function testCeloSettlementExecutor_refundBelowSafeBalanceFailsWithoutPartialTransfer() public {
+            _authorizePersonalTransfer();
             token.setBalance(address(payerSafe), 99 ether);
             router.deliver(
                 address(executor),
@@ -383,6 +387,59 @@ contract ExecutorMockRoles is IZodiacRoles {
             assertEq(token.balanceOf(CONTRIBUTOR), 0);
             assertEq(token.balanceOf(address(payerSafe)), 99 ether);
             assertTrue(result.acknowledgmentSent);
+        }
+
+        function _authorizePersonalTransfer() private {
+            CeloSettlementExecutor deployed = CeloSettlementExecutor(payable(address(executor)));
+            vm.startPrank(address(payerSafe));
+            deployed.setPayeeApproval(CONTRIBUTOR, true);
+            deployed.setPayeeLimit(CONTRIBUTOR, 100 ether);
+            vm.stopPrank();
+        }
+
+        function testCeloSettlementExecutor_rewardPreservesRefundAndLoanAllowance() public {
+            _authorizePersonalTransfer();
+            router.deliver(
+                address(executor),
+                keccak256("earned"),
+                SOURCE_SELECTOR,
+                SOURCE_MODULE,
+                _command(false, 14, 0, 0, _one(CONTRIBUTOR), _oneAmount(200 ether))
+            );
+            assertEq(token.balanceOf(CONTRIBUTOR), 200 ether);
+            assertEq(CeloSettlementExecutor(payable(address(executor))).payeeLimits(GARDEN, CONTRIBUTOR), 100 ether);
+        }
+
+        function testCeloSettlementExecutor_refundsAndLoansStillRequireApprovalAndLimit() public {
+            CeloSettlementExecutor deployed = CeloSettlementExecutor(payable(address(executor)));
+            for (uint8 kind = 2; kind <= 4; kind += 2) {
+                vm.startPrank(address(payerSafe));
+                deployed.setPayeeApproval(CONTRIBUTOR, false);
+                deployed.setPayeeLimit(CONTRIBUTOR, 100 ether);
+                vm.stopPrank();
+                _assertPayeeRejected(kind, kind);
+                vm.startPrank(address(payerSafe));
+                deployed.setPayeeApproval(CONTRIBUTOR, true);
+                deployed.setPayeeLimit(CONTRIBUTOR, 99 ether);
+                vm.stopPrank();
+                _assertPayeeRejected(kind, kind + 1);
+            }
+        }
+
+        function _assertPayeeRejected(uint8 kind, uint256 id) private {
+            bytes32 key = keccak256(abi.encode(SOURCE_SELECTOR, SOURCE_MODULE, false, id, uint32(0)));
+            router.deliver(
+                address(executor),
+                keccak256(abi.encode(id)),
+                SOURCE_SELECTOR,
+                SOURCE_MODULE,
+                _command(false, id, 0, kind, _one(CONTRIBUTOR), _oneAmount(100 ether))
+            );
+            assertEq(
+                uint8(executor.executionResultOf(key).failureCode),
+                uint8(ICeloSettlementExecutor.FailureCode.InvalidRecipient)
+            );
+            assertEq(token.balanceOf(CONTRIBUTOR), 0);
         }
 
         /// @notice Measures the executor's compile-time maximum atomic batch with all success-path

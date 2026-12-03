@@ -401,12 +401,14 @@ export function renderOntologyMdx(ontology, projections) {
   }
   lines.push("");
 
-  lines.push("## Known Issues");
-  lines.push("");
-  for (const issue of ontology.known_issues) {
-    lines.push(`- **\`${issue.id}\`** — ${prose(issue.statement)} _(${issue.anchors.map((a) => `\`${a}\``).join(", ")})_`);
+  if (ontology.known_issues.length > 0) {
+    lines.push("## Known Issues");
+    lines.push("");
+    for (const issue of ontology.known_issues) {
+      lines.push(`- **\`${issue.id}\`** — ${prose(issue.statement)} _(${issue.anchors.map((a) => `\`${a}\``).join(", ")})_`);
+    }
+    lines.push("");
   }
-  lines.push("");
 
   if (ontology.meta.excluded_from_v1.length > 0) {
     lines.push("## Deliberately excluded from v1");
@@ -606,11 +608,15 @@ export function renderMarketingClaimsMdx(projections) {
   return lines.join("\n");
 }
 
+export function statusGlossaryLink(id) {
+  return `/glossary#${id}`;
+}
+
 function projectStatuses(projections) {
   return (projections.community_terms ?? [])
     .filter((term) => term.status)
     .map(({ id, status, meaning, example, guide, source_of_truth }) => ({
-      ...status, meaning, example, glossary: `/glossary#${id}`, guide, source_of_truth,
+      ...status, meaning, example, glossary: statusGlossaryLink(id), guide, source_of_truth,
     }));
 }
 
