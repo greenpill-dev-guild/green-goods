@@ -68,16 +68,27 @@ describe("additive member CLC release planning", () => {
       expect(next.memberAssets.find((candidate) => candidate.id === asset.id)?.token).toBe(asset.token);
     expect(next.manifestHash).not.toBe(first.manifestHash);
   });
-  it("binds changed terms, source authority, quantity and rate to the full plan even when deployment identity stays stable", () => {
+  it("ROLL-001 rejects a stale release plan and keeps current member terms gated on source and activation authority", () => {
     const m = memberReleaseFixture();
     const original = buildCLCReleasePlan(m, memberPlannerArtifact(), revision);
     if (original.schemaVersion !== 2) throw new Error("Expected member plan");
-    m.members.assets[0].priceIndex = "3000000";
+    const member = m.members.assets[0];
+    const approvedAuthority = member.sourceAuthority;
+    member.priceIndex = "3000000";
+    member.sourceAuthority = null;
     const changed = buildCLCReleasePlan(m, memberPlannerArtifact(), revision);
     if (changed.schemaVersion !== 2) throw new Error("Expected member plan");
     expect(changed.memberAssets[0].token).toBe(original.memberAssets[0].token);
     expect(changed.manifestHash).not.toBe(original.manifestHash);
     expect(() => validateCLCReleasePlan(original, m, memberPlannerArtifact(), revision)).toThrow("mismatch");
+    expect(changed.activationMissing).toContain(`members.assets.${member.id}.sourceAuthority`);
+    member.sourceAuthority = approvedAuthority;
+    const refreshed = buildCLCReleasePlan(m, memberPlannerArtifact(), revision);
+    expect(refreshed.activationMissing).not.toContain(`members.assets.${member.id}.sourceAuthority`);
+    expect(refreshed.activationMissing).toContain("members.actualMemberSigningAndReadback");
+    expect(refreshed.activationMissing).toContain("members.explicitActivationAuthorization");
+    expect(refreshed.activationIncluded).toBe(false);
+    expect(refreshed.liveBroadcast).toBe(false);
   });
   it("changes only the affected token when its deployment descriptor changes", () => {
     const m = memberReleaseFixture();
