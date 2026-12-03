@@ -296,6 +296,7 @@
     "./modules/work/submit-work-command": "./src/modules/work/submit-work-command.ts",
     "./modules/work/work-submission": "./src/modules/work/work-submission.ts",
     "./modules/translation/browser-translator": "./src/modules/translation/browser-translator.ts",
+    "./ontology/query": "./src/ontology/query.ts",
     "./ontology/types": "./src/ontology/types.ts",
     "./providers/App": "./src/providers/App.tsx",
     "./providers/AppKitProvider": "./src/providers/AppKitProvider.tsx",
