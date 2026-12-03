@@ -947,6 +947,29 @@ describe("garden join request public API", () => {
     expect(await welcomed.json()).toMatchObject({ request: { state: "welcomed", revision: 1 } });
   });
 
+  it("reports conflict when a stale reviewer declines after a confirmed welcome", async () => {
+    const { app, setMember, store } = createApp();
+    await submit(app);
+    setMember(true);
+    const resolve = (action: "decline" | "welcome") =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/request-1/resolve`, {
+        method: "POST",
+        headers: headers(proof(action, OPERATOR, { requestId: "request-1", expectedRevision: 0 })),
+        body: JSON.stringify({
+          action,
+          expectedRevision: 0,
+          ...(action === "decline" ? { reason: "No capacity." } : {}),
+        }),
+      });
+    expect((await resolve("welcome")).status).toBe(200);
+    const before = await store.getById(GARDEN, "request-1");
+    expect(before).toMatchObject({ state: "welcomed", revision: 1 });
+    const stale = await resolve("decline");
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ errorCode: "resolution_conflict" });
+    expect(await store.getById(GARDEN, "request-1")).toEqual(before);
+  });
+
   it("lets confirmed membership override a stale declined revision", async () => {
     const { app, setMember } = createApp();
     await submit(app);

@@ -85,6 +85,7 @@ async function removeGardener(qa: QaCase, sole: boolean) {
   // Remove only the Gardener grant issued for this job. A long-standing fixture role stays held.
   const hashes = [
     ...jobTxs("PWA-053", steward).map((hash) => ({ hash, from: steward, to: hats })),
+    ...jobTxs("ADM-055", steward).map((hash) => ({ hash, from: steward, to: hats })),
     ...jobTxs("ADM-054", steward).map((hash) => ({ hash, from: steward, to: hats })),
     ...jobTxs("PWA-051", gardener).map((hash) => ({ hash, from: gardener, to: garden })),
   ];
@@ -113,7 +114,7 @@ async function removeGardener(qa: QaCase, sole: boolean) {
   }
   if (!granted)
     blocked(
-      "Needs this job's Gardener grant from PWA-053, ADM-054 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
+      "Needs this job's Gardener grant from PWA-053, ADM-054, ADM-055 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
     );
   if (sole && (await hasCommitmentRole(gardener, granted.blockNumber - 1n)))
     blocked("Needs the current job's PWA-051 receipt for a previously role-free applicant.");

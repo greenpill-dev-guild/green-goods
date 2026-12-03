@@ -60,7 +60,12 @@ async function serviceReady(page: Page, kind: GardenJoinRequestKind) {
   if (!state.enabled || !(state.supportedKinds ?? ["garden_membership"]).includes(kind))
     blocked("Needs the deployed Agent request service enabled for " + kind + ".");
 }
-async function openQueue(qa: QaCase, kind: GardenJoinRequestKind, surface: "app" | "hub") {
+async function openQueue(
+  qa: QaCase,
+  kind: GardenJoinRequestKind,
+  surface: "app" | "hub",
+  existingHub?: Page
+) {
   if (!(await flags()).manager)
     blocked("Needs a steward with manage rights in the designated QA garden.");
   let page: Page, queue: Locator;
@@ -70,7 +75,7 @@ async function openQueue(qa: QaCase, kind: GardenJoinRequestKind, surface: "app"
     await header.getByTestId("tab-gardeners").click();
     queue = app.getByRole("region", { name: "Asking to Join" });
   } else {
-    page = await hubMembers(qa);
+    page = existingHub ?? (await hubMembers(qa));
     queue = page.getByTestId(
       kind === "steward_access" ? "community-steward-requests" : "community-join-requests"
     );
@@ -187,14 +192,26 @@ async function welcome(qa: QaCase, q: Queue, target: Target, kind: GardenJoinReq
   await expect(notice).toBeVisible();
   await expect(row).toHaveCount(0);
 }
-async function decline(qa: QaCase, q: Queue, target: Target) {
-  const { garden } = membershipTarget(),
-    { item, row } = target,
-    reason = noteFor("declined");
+async function prepareDecline(q: Queue, target: Target) {
+  const { item, row } = target,
+    reason = noteFor(q.surface === "hub" ? "hub decline reason" : "declined");
   await row.getByRole("button", { name: "Decline", exact: true }).click();
-  const confirm = row.getByRole("button", { name: "Decline", exact: true });
+  const form =
+    q.surface === "hub" ? q.page.getByRole("dialog", { name: "Decline Membership" }) : row;
+  const confirm = form.getByRole("button", { name: "Decline", exact: true });
   await expect(confirm).toBeDisabled();
-  await row.getByRole("textbox", { name: "Reason for declining" }).fill(reason);
+  await form.getByRole("textbox", { name: "Reason for declining" }).fill(reason);
+  await expect(confirm).toBeEnabled();
+  return { confirm, form, reason, item, row };
+}
+async function confirmDecline(
+  qa: QaCase,
+  q: Queue,
+  target: Awaited<ReturnType<typeof prepareDecline>>,
+  stale = false
+) {
+  const { garden } = membershipTarget();
+  const { item, confirm, reason, row, form } = target;
   const url = collection() + "/" + item.id + "/resolve";
   await qa.authorizeWrite(q.page, garden, {
     contracts: [],
@@ -212,6 +229,13 @@ async function decline(qa: QaCase, q: Queue, target: Target) {
   );
   await confirm.click();
   const response = await resolved;
+  if (stale) {
+    expect(response.status()).toBe(409);
+    expect(await response.json()).toMatchObject({ errorCode: "resolution_conflict" });
+    await expect(form.getByRole("alert")).toContainText(/changed|already/i);
+    await expect(q.page.getByText("They were declined.", { exact: true })).toHaveCount(0);
+    return;
+  }
   expect(response.status()).toBe(200);
   expect((await response.json()).request).toMatchObject({ id: item.id, state: "declined", reason });
   await expect(q.queue.getByText("They were declined.", { exact: true })).toBeVisible();
@@ -308,6 +332,7 @@ async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
     revision: number;
     state: string;
     canAskAgain: boolean;
+    reason?: string;
   } | null;
 }
 test.describe("Submit the membership introduction", () => {
@@ -509,6 +534,18 @@ test.describe("Submit a QA steward access request", () => {
   });
 });
 
+function declinedRequestReceipt() {
+  const key = [
+    noteFor("hub decline reason"),
+    profile.appOrigin,
+    membershipTarget().garden,
+    identityAddress("evaluator"),
+  ].join("|");
+  return join(
+    profile.evidenceDir,
+    "adm-055-" + createHash("sha256").update(key).digest("hex") + ".json"
+  );
+}
 test.describe("Resolve the current job's QA requests", () => {
   test.use({ identity: "steward", writes: true });
   test("PWA-053 Welcome and decline two distinct QA join requests from Gardeners", async ({
@@ -532,7 +569,56 @@ test.describe("Resolve the current job's QA requests", () => {
     )
       blocked("Needs a QA decline requester who is not already a garden member.");
     await welcome(qa, q, welcomed, "garden_membership");
-    await decline(qa, q, declined);
+    await confirmDecline(qa, q, await prepareDecline(q, declined));
+    expect(qa.broadcasts).toHaveLength(1);
+  });
+  test("ADM-055 Confirm a reason before declining the QA applicant in the Hub", async ({ qa }) => {
+    const evaluator = identityAddress("evaluator");
+    if (!evaluator || getAddress(evaluator) === membershipTarget().gardener)
+      blocked("Needs a separate QA evaluator with a current-job membership request to decline.");
+    const q = await openQueue(qa, "garden_membership", "hub");
+    const account = getAddress(evaluator);
+    if (existsSync(declinedRequestReceipt()))
+      blocked("This job already confirmed its decline. Continue with the applicant readback.");
+    const state = await flags();
+    if (
+      state.open ||
+      (await rpc.readContract({
+        address: membershipTarget().garden,
+        abi: gardenAbi,
+        functionName: "isGardener",
+        args: [account],
+      }))
+    )
+      blocked("Needs a closed QA garden and a nonmember evaluator to receive the decline.");
+    const target = ownRequest(q, "garden_membership", account, "hub decline");
+    await confirmDecline(qa, q, await prepareDecline(q, target));
+    writeFileSync(declinedRequestReceipt(), JSON.stringify({ id: target.item.id }), {
+      flag: "wx",
+      mode: 0o600,
+    });
+    expect(qa.broadcasts).toHaveLength(0);
+  });
+  test("ADM-055 Report a stale decline after the other Hub page welcomes the applicant", async ({
+    qa,
+  }) => {
+    const { gardener } = membershipTarget();
+    const first = await openQueue(qa, "garden_membership", "hub");
+    const target = ownRequest(first, "garden_membership", gardener, "hub stale decline");
+    const prepared = await prepareDecline(first, target);
+    const otherHub = await qa.browser.context.newPage();
+    await skipTermsWhenAsked(otherHub);
+    await otherHub.goto(first.page.url());
+    const second = await openQueue(qa, "garden_membership", "hub", otherHub);
+    expect(second.page).not.toBe(first.page);
+    const current = ownRequest(second, "garden_membership", gardener, "hub stale decline");
+    expect([current.item.id, current.item.revision]).toEqual([
+      target.item.id,
+      target.item.revision,
+    ]);
+    await welcome(qa, second, current, "garden_membership");
+    await confirmDecline(qa, first, prepared, true);
+    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
     expect(qa.broadcasts).toHaveLength(1);
   });
   test("ADM-054 Welcome the QA membership request and verify the directory", async ({ qa }) => {
@@ -550,6 +636,33 @@ test.describe("Resolve the current job's QA requests", () => {
         .filter({ has: q.page.locator('a[href*="member=' + gardener + '" i]') })
         .first()
     ).toBeVisible({ timeout: 90000 });
+  });
+});
+test.describe("Read the Hub decline as the applicant", () => {
+  test.use({ identity: "evaluator", writes: true });
+  test("ADM-055 Show the steward’s reason and allow the applicant to ask again", async ({ qa }) => {
+    if (!existsSync(declinedRequestReceipt()))
+      blocked("Needs this job's confirmed ADM-055 Hub decline.");
+    const expected = JSON.parse(readFileSync(declinedRequestReceipt(), "utf8"));
+    expect(expected.id).toMatch(/^[a-z0-9-]{1,128}$/i);
+    const { app, header } = await appGarden(qa);
+    const ask = header.getByRole("button", { name: /^Ask to Join/i });
+    if (!(await ask.isVisible()))
+      blocked("Needs a closed QA garden and a nonmember evaluator with this job's decline.");
+    await ask.click();
+    const dialog = app.getByRole("dialog", { name: /Ask to Join This Garden/i });
+    const request = await readIntroduction(qa, app, dialog);
+    const reason = noteFor("hub decline reason");
+    expect(request).toMatchObject({
+      id: expected.id,
+      state: "declined",
+      reason,
+      canAskAgain: true,
+    });
+    await expect(dialog.getByText("A steward declined this", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(reason, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Ask to Join", exact: true })).toBeVisible();
+    expect(qa.broadcasts).toHaveLength(0);
   });
 });
 test.describe("Verify the reviewed membership", () => {
