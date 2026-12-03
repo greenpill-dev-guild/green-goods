@@ -1,4 +1,4 @@
-import { commitmentPoolingKeys } from "@green-goods/shared/config/query-keys/commitment-pooling";
+import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
@@ -39,11 +39,11 @@ export const Recorded: Story = {};
 function ReviewedReasons({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const cache = new QueryClient();
-    cache.setQueryData(commitmentPoolingKeys.reason("story-dispute"), {
+    cache.setQueryData(queryKeys.commitmentPooling.reason("story-dispute"), {
       version: 1,
       reason: "The delivery record is missing.",
     });
-    cache.setQueryData(commitmentPoolingKeys.reason("story-resolution"), {
+    cache.setQueryData(queryKeys.commitmentPooling.reason("story-resolution"), {
       version: 1,
       reason: "The steward checked the signed delivery record.",
     });
