@@ -160,6 +160,9 @@ async function exercise(qa: QaCase, preview: boolean) {
     expect(await capOf(id)).toBe(after.cap);
     await dialog.getByRole("button", { name: "Done", exact: true }).click();
     await expect(status.getByText(after.purpose, { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(status.getByText(after.cap + " per person at once", { exact: true })).toBeVisible({
+      timeout: 45_000,
+    });
   };
 
   await edit(original, updated, pool.charterCID);
