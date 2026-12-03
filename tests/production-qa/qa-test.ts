@@ -107,7 +107,7 @@ interface WriteScope {
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
   calldata?: string[];
   /** Check decoded arguments when a call contains generated fields such as a CID. */
-  acceptsCall?: (data: `0x${string}`) => boolean;
+  acceptsCall?: (data: `0x${string}`) => boolean | Promise<boolean>;
 }
 
 /** The QA wallets' keys, taken out of the environment once, before any browser starts. */
