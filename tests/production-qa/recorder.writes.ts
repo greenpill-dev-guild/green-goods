@@ -14,6 +14,7 @@ type State = {
   you: string;
   address: string;
   named: boolean;
+  supportsExactRunWrites?: boolean;
   openRuns: Record<string, string>;
   entries: Record<string, Record<string, Entry>>;
   runs: {
@@ -80,9 +81,13 @@ function scope(id: RecorderCase, account: PrivateKeyAccount) {
 }
 type Scope = ReturnType<typeof scope>;
 async function state(page: Page, target: Scope): Promise<State> {
-  const response = await page.request.get(target.origin + "/api/state?run=" + target.run);
+  const response = await page.request.get(
+    target.origin + "/api/state?exactRun=true&run=" + target.run
+  );
   expect(response.ok()).toBe(true);
   const data = (await response.json()) as State;
+  if (data.supportsExactRunWrites !== true)
+    blocked("Needs the recorder release that can pin a write across concurrent run rollover.");
   expect(data.run).toBe(target.run);
   const record = data.runs.find((row) => row.id === target.run);
   if (
@@ -184,7 +189,7 @@ async function device(
           ) {
             await state(page, target);
             writes++;
-            return route.continue();
+            return route.continue({ headers: { ...req.headers(), "x-qa-exact-run": target.run } });
           }
         }
       }
@@ -327,7 +332,13 @@ test.describe("Disposable recorder", () => {
             timeout: 25000,
           });
           expect(await converged()).toMatchObject({ s: verdict, n: target.marker });
-          await second.reload({ timeout: 15000 }).catch(() => undefined);
+          await second.reload({ timeout: 15000 }).catch((error: unknown) => {
+            if (
+              !(error instanceof Error) ||
+              !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED/.test(error.message)
+            )
+              throw error;
+          });
         } finally {
           await second.context().setOffline(false);
         }
