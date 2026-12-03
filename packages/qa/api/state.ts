@@ -349,6 +349,7 @@ export async function handler(request: Request): Promise<Response> {
       runs: labelledRuns(index, nameFor),
       run: served.id,
       openRuns: openRunIds(index),
+      ...(params.get("exactRun") === "true" ? { supportsExactRunWrites: true } : {}),
     });
   }
 
@@ -370,6 +371,10 @@ export async function handler(request: Request): Promise<Response> {
 
     // `body.person` sets THIS caller's own display name — a label on their own
     // shard. It cannot change which shard is written; that is the address.
+    const exactRun = request.headers.get("x-qa-exact-run");
+    if (exactRun !== null && (!exactRun || exactRun !== body.run)) {
+      return json({ error: "the save must name the exact requested run" }, 412);
+    }
     const delta = sanitizeDelta(body.entries);
     const declaredName = body.person as string | undefined;
 
@@ -396,7 +401,7 @@ export async function handler(request: Request): Promise<Response> {
           if (after && closed?.closedAt) {
             await restoreShard(target.id, written);
             const successor = openRunFor(after.index, target.environment);
-            if (!successor) {
+            if (!successor || exactRun !== null) {
               const { status, ...refusal } = closedRunRefusal(after.index, closed);
               return json(refusal, status);
             }

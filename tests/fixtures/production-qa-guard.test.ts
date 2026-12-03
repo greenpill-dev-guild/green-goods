@@ -65,6 +65,42 @@ describe("production QA preflight", () => {
     expect(preflight(approval, observed, now).caseId).toBe("PWA-077");
   });
 
+  it("matches each identity's independent grant and refuses ambiguous grants", () => {
+    const gardener = approval.cases[0];
+    const evaluator = {
+      ...gardener,
+      signerRole: "evaluator" as const,
+      signerAddress: "0x00000000000000000000000000000000000000ce",
+      maxBroadcasts: 1,
+    };
+    const pair = { ...approval, cases: [gardener, evaluator] };
+    const second = {
+      ...observed,
+      signerAddress: evaluator.signerAddress,
+      signerRole: "evaluator" as const,
+    };
+    expect(preflight(pair, second, now)).toBe(evaluator);
+    expect(preflight(pair, { ...observed, signerRole: "gardener" }, now)).toBe(gardener);
+    expect(refusal(() => preflight(pair, { ...second, signerRole: "steward" }, now))).toBe(
+      "wrong-signer"
+    );
+    expect(
+      refusal(() => preflight({ ...pair, cases: [...pair.cases, evaluator] }, second, now))
+    ).toBe("wrong-signer");
+  });
+
+  it("selects the distinct requester or reviewer grant for the joint introduction", () => {
+    const requester = { ...approval.cases[0], caseId: "PWA-161" };
+    const reviewer = { ...requester, signerRole: "steward" as const, signerAddress: GARDEN };
+    const scoped = { ...approval, cases: [reviewer, requester] };
+    const visit = { ...observed, caseId: "PWA-161" };
+    expect(preflight(scoped, visit, now)).toBe(requester);
+    expect(preflight(scoped, { ...visit, signerAddress: GARDEN }, now)).toBe(reviewer);
+    expect(() => preflight({ ...scoped, cases: [requester, requester] }, visit, now)).toThrow(
+      GuardRefusal
+    );
+  });
+
   it("refuses a case the approval does not name", () => {
     expect(refusal(() => preflight(approval, { ...observed, caseId: "PWA-137" }, now))).toBe(
       "not-approved"
@@ -141,6 +177,22 @@ describe("broadcast claims", () => {
     const claim = claimBroadcast(dir, approval, approved, "j-1");
     expect(claim).toMatch(/claim-1\.json$/);
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
+  });
+
+  it("allows one assessment per job even when the approval covers two broadcasts", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const approved = { ...approval.cases[0], caseId: "ADM-046", maxBroadcasts: 2 };
+    const first = claimBroadcast(dir, approval, approved, "assessment-a");
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
+      "duplicate"
+    );
+    reconcileBroadcast(first, { nothingSent: true });
+    const retry = claimBroadcast(dir, approval, approved, "assessment-a");
+    reconcileBroadcast(retry, { hash: HASH });
+    expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
+      "duplicate"
+    );
+    expect(claimBroadcast(dir, approval, approved, "assessment-b")).toMatch(/claim-3\.json$/);
   });
 
   it("stops at the approved number of broadcasts once earlier ones are reconciled", () => {

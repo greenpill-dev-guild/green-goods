@@ -40,9 +40,9 @@ export type OntologyLayer = "solidity" | "indexer" | "shared" | "docs";
 /**
  * Product surfaces a term is allowed to appear on. Mirrors the glossary's
  "Allowed surfaces" column, which the docs-glossary guard locks to the sidecar.
- * `community` is carried verbatim pending the community-surface-token known issue.
+ * Community experiences use their hosting surface, such as `client` for the App.
  */
-export type OntologySurface = "admin" | "client" | "agent" | "community" | "public" | "docs";
+export type OntologySurface = "admin" | "client" | "agent" | "public" | "docs";
 
 export type VocabularyExtract =
   | "solidity-enum"
@@ -354,6 +354,7 @@ export interface GreenGoodsOntologyProjections {
   community_terms?: Array<{
     id: string;
     label: string;
+    status?: Pick<AgentOntologyStatus, "label" | "record">;
     meaning: string;
     example: string;
     guide: string;
@@ -363,12 +364,25 @@ export interface GreenGoodsOntologyProjections {
   persona_journeys: OntologyPersonaJourney[];
 }
 
-export interface AgentOntologyClaim {
-  id: string;
-  maturity: OntologyAvailability;
-  safe_wording: string;
-  verified_at: string;
+export type AgentOntologyClaim = Pick<
+  OntologyMarketingClaim,
+  "id" | "maturity" | "safe_wording" | "evidence" | "verified_at"
+>;
+
+export interface AgentOntologyStatus {
+  label: string;
+  record: string;
+  meaning: string;
+  example: string;
+  glossary: string;
+  guide: string;
+  source_of_truth: string[];
 }
+
+export type OntologyStatusResult =
+  | { kind: "matched"; status: AgentOntologyStatus }
+  | { kind: "needs-record"; records: string[] }
+  | { kind: "unknown" };
 
 export interface AgentOntologyTerm {
   ref: `entity:${string}` | `persona:${string}`;
@@ -379,6 +393,8 @@ export interface AgentOntologyTerm {
   semantic_status: OntologySemanticStatus;
   surfaces: OntologySurface[];
   aliases: string[];
+  example?: string;
+  not_confused_with: string[];
   relationships: EntityRelationship[];
   maturity: OntologyCapability | null;
   safe_claims: AgentOntologyClaim[];
@@ -388,6 +404,7 @@ export interface AgentOntologyManifest {
   version: number;
   verified_at: string;
   terms: AgentOntologyTerm[];
+  statuses: AgentOntologyStatus[];
 }
 
 export interface GreenGoodsOntology {
