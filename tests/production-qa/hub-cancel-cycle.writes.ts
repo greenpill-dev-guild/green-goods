@@ -1,10 +1,19 @@
 import { createHash } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
-import { createPublicClient, decodeFunctionData, getAddress, http, type Address } from "viem";
+import {
+  createPublicClient,
+  decodeFunctionData,
+  getAddress,
+  http,
+  isHash,
+  parseAbiItem,
+  type Address,
+} from "viem";
 import { arbitrum } from "viem/chains";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
-import { hubPage } from "./qa-promise-transition";
-import { abi, event, hashes, pooling, root, steward } from "./qa-request-journey";
+import { appPage, hubPage } from "./qa-promise-transition";
+import { canonicalReceipt } from "./qa-receipt";
+import { abi, event, hashes, pooling, read, root, steward } from "./qa-request-journey";
 import { blocked, expect, identityAddress, profile, test, type QaCase } from "./qa-test";
 
 const rpc = createPublicClient({ chain: arbitrum, transport: http() });
@@ -184,6 +193,175 @@ test.describe("Cancel a current-job Campaign", () => {
       await site.reload();
       const refreshed = await expandPublicCycles(site);
       await expect(refreshed.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+    }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
+  });
+});
+
+const poolPauseEvent = parseAbiItem("event PoolPaused(uint256 indexed poolId, string reasonCID)");
+const poolResumeEvent = parseAbiItem("event PoolResumed(uint256 indexed poolId)");
+
+async function openPoolControls(qa: QaCase, garden: Address) {
+  const hub = await hubPage(qa, "/garden/pool?gardenId=" + garden);
+  const status = hub.locator('[data-component="PoolStatusCard"]');
+  const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+  const missing = hub.getByText("This garden has no commitment pool", { exact: true });
+  await expect(status.or(reader).or(missing).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await status.isVisible())) blocked("Needs a managed, registered QA pool.");
+  const pause = status.getByRole("button", { name: /^Pause(?:…|\.\.\.)$/ });
+  if (!(await pause.isVisible())) blocked("Needs a QA pool in the open state.");
+  await pause.click();
+  const dialog = hub.getByRole("dialog", { name: "Pause This Pool", exact: true });
+  await expect(dialog.getByText(/resuming clears this reason/i)).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "Pause Pool", exact: true });
+  await expect(confirm).toBeDisabled();
+  return { confirm, dialog, hub, status };
+}
+
+test("QA-PAUSE-POOL Review the reason field and leave the QA pool open", async ({ qa }) => {
+  if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
+  const garden = getAddress(profile.gardenAddress);
+  const { confirm, dialog, status } = await openPoolControls(qa, garden);
+  await dialog.getByRole("textbox", { name: /^Reason/i }).fill("QA pause preview only");
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole("button", { name: "Keep Running", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(status.getByRole("button", { name: /^Pause(?:…|\.\.\.)$/ })).toBeVisible();
+});
+
+test.describe("Pause and resume the designated QA pool", () => {
+  test.use({ writes: true });
+
+  test("ADM-060 Verify the pause reason and restore promise composition when the pool resumes", async ({
+    qa,
+  }) => {
+    const actor = identityAddress("steward");
+    if (!profile.gardenAddress || !actor || profile.chainId !== arbitrum.id)
+      blocked("Needs the designated Arbitrum QA garden and its steward.");
+    const garden = getAddress(profile.gardenAddress),
+      signer = getAddress(actor);
+    expect(garden).not.toBe(root);
+    const [id, pool] = (await rpc.readContract({
+      address: pooling,
+      abi,
+      functionName: "getPoolByGarden",
+      args: [garden],
+    })) as [bigint, { garden: Address; poolType: number; state: number }];
+    if (!id || pool.poolType !== 0 || pool.state !== 3 || !(await steward(garden, signer)))
+      blocked("Needs an open local QA pool managed by the acting steward.");
+    expect(getAddress(pool.garden)).toBe(garden);
+    if (hashes("ADM-060", garden, signer).length)
+      blocked("This job already changed the pool. Reconcile its prior pause and resume receipts.");
+
+    const app = await appPage(qa);
+    const appPool = async () => {
+      await app.goto(new URL("/home/" + garden, profile.appOrigin).href);
+      await app
+        .getByTestId("garden-header")
+        .filter({ visible: true })
+        .getByTestId("tab-pool")
+        .click();
+    };
+    const offer = app.getByRole("button", { name: /^(Offer or Request|Make an Offer|Offer)$/i });
+    await appPool();
+    if (!(await offer.first().isVisible()))
+      blocked("Needs an eligible QA steward who can compose an offer in the open App pool.");
+    const { confirm, dialog, hub, status } = await openPoolControls(qa, garden);
+    const job = process.env.GREEN_GOODS_QA_JOB ?? "";
+    const reason =
+      "QA pause rehearsal " + createHash("sha256").update(job).digest("hex").slice(0, 12);
+    await dialog.getByRole("textbox", { name: /^Reason/i }).fill(reason);
+    await qa.authorizeWrite(hub, garden, {
+      contracts: [pooling],
+      requests: [
+        /^https:\/\/agent\.greengoods\.app\/api\/uploads\/sign$/,
+        /^https:\/\/uploads\.pinata\.cloud\//,
+      ],
+      acceptsCall: async (data) => {
+        const call = decodeFunctionData({ abi, data });
+        if (call.functionName !== "pausePool" || call.args?.[0] !== id || qa.broadcasts.length)
+          return false;
+        if ((await read("getPool", id)).state !== 3) return false;
+        const cid = call.args?.[1];
+        if (typeof cid !== "string") return false;
+        const pinned = await document<{ version: number; reason: string }>(cid);
+        return pinned.version === 1 && pinned.reason === reason;
+      },
+    });
+    try {
+      await confirm.click();
+      await expect(dialog).toBeHidden({ timeout: 90_000 });
+      expect(qa.broadcasts).toHaveLength(1);
+      const pauseHash = qa.broadcasts[0];
+      if (!isHash(pauseHash)) throw new Error("Expected the exact QA pause broadcast hash");
+      const paused = await event(pauseHash, pooling, signer, "PoolPaused");
+      expect(paused).toMatchObject({ poolId: id });
+      expect(await document(String(paused.reasonCID))).toMatchObject({ version: 1, reason });
+      await expect(async () => {
+        await appPool();
+        await expect(app.locator('[data-component="PoolPauseReason"]')).toContainText(reason);
+        await expect(offer).toHaveCount(0);
+      }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
+    } finally {
+      const pauseHash = qa.broadcasts[0];
+      // Restore only this run's own confirmed pause, including after a failed UI assertion.
+      if (pauseHash && isHash(pauseHash)) {
+        const receipt = await canonicalReceipt(arbitrum, pauseHash);
+        const paused = await event(pauseHash, pooling, signer, "PoolPaused");
+        expect(paused).toMatchObject({ poolId: id });
+        await qa.confirmBroadcasts();
+        await qa.authorizeWrite(hub, garden, {
+          contracts: [pooling],
+          requests: [],
+          acceptsCall: async (data) => {
+            const call = decodeFunctionData({ abi, data });
+            if (
+              call.functionName !== "resumePool" ||
+              call.args?.[0] !== id ||
+              qa.broadcasts.length !== 1
+            )
+              return false;
+            const [pauses, resumes, live] = await Promise.all([
+              rpc.getLogs({
+                address: pooling,
+                event: poolPauseEvent,
+                args: { poolId: id },
+                fromBlock: receipt.blockNumber,
+              }),
+              rpc.getLogs({
+                address: pooling,
+                event: poolResumeEvent,
+                args: { poolId: id },
+                fromBlock: receipt.blockNumber,
+              }),
+              read("getPool", id),
+            ]);
+            return (
+              live.state === 4 &&
+              resumes.length === 0 &&
+              pauses.length === 1 &&
+              pauses[0].transactionHash === pauseHash
+            );
+          },
+        });
+        await hub.reload();
+        await status.getByRole("button", { name: "Resume Pool", exact: true }).click();
+        await expect(status.getByRole("button", { name: /^Pause(?:…|\.\.\.)$/ })).toBeVisible({
+          timeout: 90_000,
+        });
+        expect(qa.broadcasts).toHaveLength(2);
+        await qa.confirmBroadcasts();
+        const hashesOfRun = hashes("ADM-060", garden, signer);
+        expect(hashesOfRun).toHaveLength(2);
+        expect(await event(hashesOfRun[1], pooling, signer, "PoolResumed")).toMatchObject({
+          poolId: id,
+        });
+        expect((await read("getPool", id)).state).toBe(3);
+      }
+    }
+    await expect(async () => {
+      await appPool();
+      await expect(app.locator('[data-component="PoolPauseReason"]')).toHaveCount(0);
+      await expect(offer.first()).toBeEnabled();
     }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
   });
 });
