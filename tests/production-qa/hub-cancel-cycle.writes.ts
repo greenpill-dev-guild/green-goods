@@ -1,0 +1,189 @@
+import { createHash } from "node:crypto";
+import type { Locator, Page } from "@playwright/test";
+import { createPublicClient, decodeFunctionData, getAddress, http, type Address } from "viem";
+import { arbitrum } from "viem/chains";
+import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
+import { hubPage } from "./qa-promise-transition";
+import { abi, event, hashes, pooling, root, steward } from "./qa-request-journey";
+import { blocked, expect, identityAddress, profile, test, type QaCase } from "./qa-test";
+
+const rpc = createPublicClient({ chain: arbitrum, transport: http() });
+
+const readCycle = (id: bigint) =>
+  rpc.readContract({ address: pooling, abi, functionName: "getCycle", args: [id] }) as Promise<{
+    poolId: bigint;
+    cycleType: number;
+    state: number;
+    liveCommitmentCount: number;
+    metadataCID: string;
+  }>;
+
+async function document<T>(raw: string): Promise<T> {
+  const cid = raw.replace(/^ipfs:\/\//, "");
+  if (!/^(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/.test(cid))
+    throw new Error("Invalid QA cycle document CID");
+  return getJsonByHash<T>(cid);
+}
+
+async function requirePendingCampaign(garden: Address, signer: Address, poolId: bigint) {
+  if (hashes("ADM-059", garden, signer).length)
+    blocked(
+      "This job already canceled its cycle. Reconcile the original receipt before repeating."
+    );
+  const prior = hashes("ADM-212", garden, signer);
+  if (prior.length !== 2) blocked("Needs this job's two successful ADM-212 Campaign receipts.");
+  const seeded = await event(prior[0], pooling, signer, "CycleSeeded");
+  const opened = await event(prior[1], pooling, signer, "CycleOpened");
+  expect(seeded).toMatchObject({ poolId, cycleType: 1 });
+  expect(opened).toMatchObject({ poolId, cycleId: seeded.cycleId });
+  expect(typeof opened.cycleId).toBe("bigint");
+  const id = opened.cycleId as bigint;
+  const cycle = await readCycle(id);
+  expect(cycle).toMatchObject({ poolId, cycleType: 1 });
+  if (cycle.state !== 2 || cycle.liveCommitmentCount !== 0)
+    blocked("Needs the current job's still-open Campaign with no live commitments.");
+  const info = await document<{ version: number; name: string }>(cycle.metadataCID);
+  expect(info.version).toBe(1);
+  expect(info.name).toMatch(/^SYNTHETIC QA ONLY - ADM-212 [a-f0-9]{16}$/);
+  return { id, name: info.name };
+}
+
+async function cycleReview(button: Locator, hub: Page) {
+  await button.click();
+  const dialog = hub.getByRole("dialog", { name: /^Cancel This (?:Season|Campaign)$/ });
+  await expect(dialog.getByText(/ends it for everyone in it/i)).toBeVisible();
+  await expect(dialog.getByText(/keeps its own record/i)).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: /^Cancel (?:Season|Campaign)$/ });
+  await expect(confirm).toBeDisabled();
+  return { dialog, confirm };
+}
+
+const publicRecord = (page: Page) =>
+  page.locator('section[aria-labelledby="public-garden-detail-commitments"]');
+
+async function publicPage(qa: QaCase, garden: Address) {
+  if (!profile.gardenName) blocked("Needs the public name of the designated QA garden.");
+  const path = new URL("/gardens/" + garden.toLowerCase(), profile.appOrigin);
+  const page = await qa.openSite("/");
+  await page.goto(path.href);
+  const heading = page.getByRole("heading", { level: 1, name: profile.gardenName, exact: true });
+  const hidden = page.getByText("Garden not found", { exact: true });
+  await expect(heading.or(hidden).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await heading.isVisible()))
+    blocked("Needs a designated QA garden visible in the public archive.");
+  return page;
+}
+
+async function expandPublicCycles(page: Page) {
+  const section = publicRecord(page);
+  await expect(section.getByRole("listitem").first()).toBeVisible({ timeout: 45_000 });
+  const more = section.getByRole("button", { name: "Show More Seasons", exact: true });
+  while (await more.isVisible()) {
+    const rowCount = await section.getByRole("listitem").count();
+    await more.click();
+    await expect.poll(() => section.getByRole("listitem").count()).toBeGreaterThan(rowCount);
+  }
+  return section;
+}
+
+test.use({ identity: "steward" });
+
+test("QA-CANCEL-CYCLE Read the impact and required reason without canceling", async ({ qa }) => {
+  const garden = profile.gardenAddress;
+  if (!garden) blocked("Needs the designated QA garden.");
+  const hub = await hubPage(qa, "/garden/pool?gardenId=" + garden);
+  const cycles = hub.locator('[data-component="PoolCyclesCard"]');
+  const reader = hub.locator('[data-component="GardenPoolReaderView"]');
+  const missing = hub.getByText("This garden has no commitment pool", { exact: true });
+  await expect(cycles.or(reader).or(missing).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await cycles.isVisible())) blocked("Needs a managed, registered QA pool.");
+  const cancel = cycles.getByRole("button", { name: /^Cancel (?:Season|Campaign)(?:…|\.\.\.)$/ });
+  if (!(await cancel.count()))
+    blocked("Needs a cancelable QA Season or Campaign with no live promises.");
+  const { dialog, confirm } = await cycleReview(cancel.first(), hub);
+  await dialog.getByRole("textbox", { name: /^Reason/i }).fill("QA cancellation preview only");
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole("button", { name: "Keep It", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cancel.first()).toBeVisible();
+});
+
+test.describe("Cancel a current-job Campaign", () => {
+  test.use({ writes: true });
+
+  test("ADM-059 Cancel the current Campaign with a reason and verify public exclusion", async ({
+    qa,
+  }) => {
+    const stewardAddress = identityAddress("steward");
+    if (!profile.gardenAddress || !stewardAddress || profile.chainId !== 42161)
+      blocked("Needs the designated Arbitrum QA garden and its steward.");
+    const garden = getAddress(profile.gardenAddress);
+    const signer = getAddress(stewardAddress);
+    expect(garden).not.toBe(root);
+    const [poolId, pool] = (await rpc.readContract({
+      address: pooling,
+      abi,
+      functionName: "getPoolByGarden",
+      args: [garden],
+    })) as [bigint, { garden: Address; poolType: number }];
+    if (!poolId || pool.poolType !== 0 || !(await steward(garden, signer)))
+      blocked("Needs a local QA pool managed by the acting steward.");
+    expect(getAddress(pool.garden)).toBe(garden);
+    const { id, name } = await requirePendingCampaign(garden, signer, poolId);
+    const site = await publicPage(qa, garden);
+    const section = await expandPublicCycles(site);
+    const publicRow = section.getByRole("listitem").filter({ hasText: name });
+    if (!(await publicRow.isVisible()))
+      blocked("Needs the current QA Campaign published in the garden archive before cancellation.");
+    if (!(await section.getByRole("listitem").filter({ hasNotText: name }).count()))
+      blocked("Needs a separate published cycle so the archive has a positive control.");
+    const hub = await hubPage(qa, "/garden/pool?gardenId=" + garden);
+    const row = hub.getByTestId("pool-cycle-" + id);
+    await expect(row).toContainText(name, { timeout: 45_000 });
+    const { dialog, confirm } = await cycleReview(
+      row.getByRole("button", { name: /^Cancel Campaign(?:…|\.\.\.)$/ }),
+      hub
+    );
+    await expect(dialog).toContainText(name);
+    const marker = createHash("sha256").update(name).digest("hex").slice(0, 12);
+    const reason = "QA canceled an empty rehearsal Campaign " + marker;
+    await dialog.getByRole("textbox", { name: /^Reason/i }).fill(reason);
+    await expect(confirm).toBeEnabled();
+    await qa.authorizeWrite(hub, garden, {
+      contracts: [pooling],
+      requests: [
+        /^https:\/\/agent\.greengoods\.app\/api\/uploads\/sign$/,
+        /^https:\/\/uploads\.pinata\.cloud\//,
+      ],
+      acceptsCall: async (data) => {
+        const call = decodeFunctionData({ abi, data });
+        if (call.functionName !== "cancelCycle" || call.args?.[0] !== id || qa.broadcasts.length)
+          return false;
+        const live = await readCycle(id);
+        if (live.state !== 2 || live.liveCommitmentCount !== 0) return false;
+        const cid = call.args?.[1];
+        if (typeof cid !== "string") return false;
+        const pinned = await document<{ version: number; reason: string }>(cid);
+        return pinned.version === 1 && pinned.reason === reason;
+      },
+    });
+    await confirm.click();
+    await expect(dialog).toBeHidden({ timeout: 90_000 });
+    expect(qa.broadcasts).toHaveLength(1);
+    await qa.confirmBroadcasts();
+    const hash = hashes("ADM-059", garden, signer);
+    expect(hash).toHaveLength(1);
+    const canceled = await event(hash[0], pooling, signer, "CycleCancelled");
+    expect(canceled).toMatchObject({ cycleId: id, poolId });
+    expect(await document(String(canceled.reasonCID))).toMatchObject({ version: 1, reason });
+    expect(await readCycle(id)).toMatchObject({ state: 5 });
+    await expect(row.getByText(/^Cancel(?:l)?ed$/)).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(async () => {
+      await site.reload();
+      const refreshed = await expandPublicCycles(site);
+      await expect(refreshed.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+    }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
+  });
+});
