@@ -67,6 +67,11 @@ test.describe("Withdraw before take-up", () => {
     });
     await app.goto(new URL("/home/" + f.garden, profile.appOrigin).href);
     await app.getByTestId("tab-pool").click();
+    const status = app.getByRole("combobox", { name: "Status", exact: true });
+    await expect(status.or(app.getByText("No promises yet", { exact: true })).first()).toBeVisible({
+      timeout: 45000,
+    });
+    if (await status.isVisible()) await status.selectOption("live");
     await expect(app.getByRole("button").filter({ hasText: f.title })).toHaveCount(0);
     await inbox(app, f, "History");
   });

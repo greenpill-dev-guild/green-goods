@@ -24,7 +24,7 @@ import {
 } from "./qa-request-journey";
 import { appPage, detail, fixture, hubPage, metadata } from "./qa-promise-transition";
 import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
-import { blocked, expect, test } from "./qa-test";
+import { blocked, expect, profile, skipTermsNotice, test } from "./qa-test";
 
 const rpc = createPublicClient({ chain: arbitrum, transport: http() });
 const easRead = parseAbi([
@@ -418,20 +418,10 @@ test.describe("Work selected from a garden promise", () => {
         IDBObjectStore.prototype.add = real;
       };
     }, String(f.id));
-    const uidForLink: { value?: Hex } = {};
     await qa.authorizeWrite(app, garden, {
       requests: UPLOADS,
-      contracts: [eas, pooling],
+      contracts: [eas],
       acceptsCall: (call) => {
-        if (uidForLink.value) {
-          const { functionName, args } = decodeFunctionData({ abi, data: call });
-          return (
-            functionName === "linkWork" &&
-            args?.[0] === f.id &&
-            args[1] === uidForLink.value &&
-            args[2] === 0
-          );
-        }
         const encoded = forGarden(call, schemas.workSchemaUID);
         if (!encoded) return false;
         const [actual, , note, uri] = decodeAbiParameters(workData, encoded);
@@ -442,7 +432,19 @@ test.describe("Work selected from a garden promise", () => {
     await passUploadTerms(app, qa);
     const submission = await work(await landed(qa, 1));
     expect(submission.action).toBe(action);
-    uidForLink.value = submission.uid;
+    await qa.authorizeWrite(app, garden, {
+      requests: [],
+      contracts: [pooling],
+      acceptsCall: (call) => {
+        const { functionName, args } = decodeFunctionData({ abi, data: call });
+        return (
+          functionName === "linkWork" &&
+          args?.[0] === f.id &&
+          args[1] === submission.uid &&
+          args[2] === 0
+        );
+      },
+    });
     const retry = app.getByRole("button", { name: "Retry Link", exact: true });
     await expect(retry).toBeVisible({ timeout: 90000 });
     await app.evaluate(() =>
@@ -630,5 +632,55 @@ test.describe("Independent approval after the link", () => {
     await expect(
       app.locator('[data-component="CommitmentProgress"]').getByRole("progressbar").nth(index)
     ).toHaveAttribute("aria-valuenow", String(baseline + 1));
+  });
+});
+
+test.describe("Read-only inspection of the Work start screen", () => {
+  test.use({ identity: "gardener" });
+  test("QA-PROMISE-WORK-START Inspect the promise and independent Work choices for PWA-158", async ({
+    qa,
+  }) => {
+    const app = await appPage(qa),
+      url = new URL("/home/garden", profile.appOrigin).href;
+    await app.goto(url);
+    await skipTermsNotice(app);
+    await expect(app.getByText("Logging work in " + profile.gardenName)).toBeVisible({
+      timeout: 45000,
+    });
+    const start = app.locator('[data-component="WorkStart"]');
+    const legacyAction = app
+      .getByRole("radio", { name: /Learning Reflection/i })
+      .or(app.getByRole("option", { name: /Learning Reflection/i }))
+      .or(app.getByRole("button", { name: /Learning Reflection/i }));
+    await expect(start.or(legacyAction).first()).toBeVisible({ timeout: 45000 });
+    if (!(await start.isVisible())) {
+      await expect(legacyAction.first()).toBeVisible();
+      blocked(
+        "This release shows the older action-first Work composer; it predates the promise-first path in PWA-158."
+      );
+    }
+    if ((await start.getAttribute("data-screen")) === "actions") {
+      await expect(
+        start.getByRole("radio").or(start.getByRole("option")).or(start.getByRole("button")).first()
+      ).toBeVisible();
+      blocked(
+        "The promise-first composer is available. Needs a gardener with an active promise and a required action to exercise both branches."
+      );
+    }
+    await expect(start).toHaveAttribute("data-screen", "promises");
+    const own = start.getByRole("button", { name: /Log Work on Its Own/i });
+    await expect(own).toBeVisible();
+    const card = start
+      .locator('[data-component="PromiseCard"]:not([data-component="StartAsks"] *)')
+      .first();
+    if (!(await card.isVisible()))
+      blocked("Needs an active promise for this QA gardener, distinct from an open ask.");
+    await card.click();
+    await expect(start).toHaveAttribute("data-screen", "promise");
+    await expect(start.getByRole("heading", { name: /action/i }).first()).toBeVisible();
+    await app.goto(url);
+    await skipTermsNotice(app);
+    await own.click();
+    await expect(start).toHaveAttribute("data-screen", "actions");
   });
 });
