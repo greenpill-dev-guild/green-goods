@@ -1,3 +1,4 @@
+import * as analytics from "../services/analytics";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum } from "viem/chains";
 import { createGardenJoinRequestSignatureVerifier } from "../services/garden-join-requests-verifier";
@@ -476,6 +477,50 @@ describe("garden join request public API", () => {
     expect((await membershipMine.json()).request.id).toBe(membership.request.id);
   });
 
+  it("ADM-204 converges for two reviewers across lost responses and unavailable role receipts", async () => {
+    const { app, store, chainReader, setSteward } = createApp();
+    const secondReviewer = "0x4444444444444444444444444444444444444444";
+    const created = await submitSteward(app);
+    expect(created.ok).toBe(true);
+    const { id } = (await created.json()).request;
+    chainReader.canManage.mockImplementation(async (_garden, account) =>
+      [OPERATOR, secondReviewer].includes(account.toLowerCase())
+    );
+    const resolve = (reviewer: Address) =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/${id}/resolve`, {
+        method: "POST",
+        headers: headers(
+          proof("welcome", reviewer, { kind: "steward_access", requestId: id, expectedRevision: 0 })
+        ),
+        body: JSON.stringify({ action: "welcome", expectedRevision: 0 }),
+      });
+    expect((await resolve(APPLICANT)).status).toBe(403);
+    chainReader.isSteward.mockRejectedValueOnce(new Error("receipt reader unavailable"));
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "pending", revision: 0 });
+    const pending = await resolve(secondReviewer);
+    expect(pending.status).toBe(202);
+    expect(await pending.json()).toMatchObject({
+      pendingOnchainRole: true,
+      request: { state: "pending", revision: 0 },
+    });
+    setSteward(true);
+    // The first reviewer loses the resolution response after the store committed it.
+    const reconcile = store.reconcileWelcomed.bind(store);
+    vi.spyOn(store, "reconcileWelcomed").mockImplementationOnce(async (...args) => {
+      await reconcile(...args);
+      throw new Error("connection interrupted after persistence");
+    });
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    for (const response of await Promise.all([resolve(OPERATOR), resolve(secondReviewer)])) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        request: { id, state: "welcomed", revision: 1 },
+      });
+    }
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "welcomed", revision: 1 });
+  });
+
   it("keeps stewardship pending until the Operator or Owner role is confirmed", async () => {
     const { app, setMember, setSteward } = createApp();
     await submitSteward(app);
@@ -901,6 +946,36 @@ describe("garden join request public API", () => {
     );
     expect(welcomed.status).toBe(200);
     expect(await welcomed.json()).toMatchObject({ request: { state: "welcomed", revision: 1 } });
+  });
+
+  it("reports conflict when a stale reviewer declines after a confirmed welcome", async ({
+    onTestFinished,
+  }) => {
+    const tracked = vi.spyOn(analytics, "trackGardenJoinRequestEvent").mockResolvedValue(undefined);
+    onTestFinished(() => tracked.mockRestore());
+    const { app, setMember, store } = createApp();
+    await submit(app);
+    setMember(true);
+    const resolve = (action: "decline" | "welcome") =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/request-1/resolve`, {
+        method: "POST",
+        headers: headers(proof(action, OPERATOR, { requestId: "request-1", expectedRevision: 0 })),
+        body: JSON.stringify({
+          action,
+          expectedRevision: 0,
+          ...(action === "decline" ? { reason: "No capacity." } : {}),
+        }),
+      });
+    expect((await resolve("welcome")).status).toBe(200);
+    const before = await store.getById(GARDEN, "request-1");
+    expect(before).toMatchObject({ state: "welcomed", revision: 1 });
+    const stale = await resolve("decline");
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ errorCode: "resolution_conflict" });
+    expect(await store.getById(GARDEN, "request-1")).toEqual(before);
+    const outcomes = tracked.mock.calls.filter(([event]) => event === "join_request_resolved");
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0][1]).toMatchObject({ resolution: "welcomed" });
   });
 
   it("lets confirmed membership override a stale declined revision", async () => {

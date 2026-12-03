@@ -104,6 +104,17 @@ export async function handleGardenJoinRequestResolution(
         new Date(ctx.deps.now?.() ?? Date.now()).toISOString(),
         kind
       );
+      // Reconcile confirmed membership even if the reviewer was looking at a stale
+      // queue. A decline cannot succeed once the account has the requested role.
+      if (action === "decline") {
+        return gardenJoinRequestFailure(
+          c,
+          ctx,
+          "resolution_conflict",
+          "This request changed. Refresh and try again.",
+          409
+        );
+      }
       void trackResolution("welcomed", authenticated.proof.factory !== undefined, kind, {
         garden: preflight.garden,
         account: authenticated.proof.accountAddress,

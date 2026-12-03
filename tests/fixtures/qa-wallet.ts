@@ -7,7 +7,7 @@
 // for the Hub's own host and origin, for that identity, while the message is valid. A lane B
 // write case passes a QA signer (tests/fixtures/qa-signer.ts): then the page hands
 // eth_sendTransaction to it, in the test process, and still refuses everything else.
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import {
   type Address,
   getAddress,
@@ -347,8 +347,8 @@ async function answerSend(
  * Adds the QA wallet to every page of the context, before the pages' own scripts run. Each refused
  * method is passed to `onRefused`, so the run can fail on it. With a QA signer for the same
  * address, the wallet's sends and approved typed data go to it. With the identity's key, the wallet
- * signs sign-in messages for `siwe.sites()` (the Hub's, and any the case's approval names) and no
- * other message.
+ * signs sign-in messages for `siwe.sites()`. A case may separately authorize a one-shot garden
+ * request message from its current page.
  */
 export async function installQaWallet(
   context: BrowserContext,
@@ -360,7 +360,9 @@ export async function installQaWallet(
     account: LocalAccount;
     sites: () => SiweSite[] | Promise<SiweSite[]>;
     onSigned?: (site: SiweSite) => void;
-  }
+    joinPage?: () => Page | undefined;
+  },
+  listing?: Pick<QaWalletConfig["info"], "name" | "rdns">
 ): Promise<QaWalletConfig> {
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
@@ -369,11 +371,15 @@ export async function installQaWallet(
     throw new Error("The QA key is not the identity's address");
   }
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
+  if (listing) Object.assign(config.info, listing);
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
   if (siwe && config.siwe) {
     await context.exposeBinding(
       config.siwe.binding,
       async (source, _method: string, params: unknown) =>
+        (signer && source.page === siwe.joinPage?.() && source.frame === source.page.mainFrame()
+          ? await signer.answerJoinProof(source.frame.url(), params)
+          : null) ??
         answerSiwe(
           siwe.account,
           await siwe.sites(),

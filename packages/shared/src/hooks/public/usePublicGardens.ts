@@ -37,6 +37,8 @@ import { derivePublicGardenSlug } from "../../public-contracts/garden-slug";
 import type { Address, Garden } from "../../types/domain";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 
+export { isGardenPubliclyVisible };
+
 export interface PublicGardenSummary {
   id: string;
   /** Lowercased garden address (Address type). */

@@ -24,6 +24,9 @@ describe("ontology query seam", () => {
     expect(getOntologySurfaces("Work")).toContain("agent");
     expect(getOntologySurfaces("Commitment Payout Plan")).not.toContain("agent");
     expect(getOntologySurfaces("Work Approval")).toEqual(["admin", "client", "public", "docs"]);
+    expect(getOntologySurfaces("Need")).toEqual(["admin", "client", "public", "docs"]);
+    expect(getOntologySurfaces("Commitment")).toEqual(["admin", "client", "docs"]);
+    expect(getOntologySurfaces("Commitment Contributor")).toEqual(["admin", "client", "docs"]);
     expect(getOntologySurfaces("not-a-term")).toEqual([]);
   });
 
@@ -156,7 +159,10 @@ describe("ontology query seam", () => {
         id: "steward-review",
         maturity: "available",
         evidence: [
-          { file: "packages/contracts/src/resolvers/WorkApproval.sol", note: expect.any(String) },
+          {
+            file: "packages/contracts/src/resolvers/WorkApproval.sol",
+            note: "Work Approval is steward-only and separate from Work submission.",
+          },
         ],
       })
     );

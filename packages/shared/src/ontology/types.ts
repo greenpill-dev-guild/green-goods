@@ -40,9 +40,9 @@ export type OntologyLayer = "solidity" | "indexer" | "shared" | "docs";
 /**
  * Product surfaces a term is allowed to appear on. Mirrors the glossary's
  "Allowed surfaces" column, which the docs-glossary guard locks to the sidecar.
- * `community` is carried verbatim pending the community-surface-token known issue.
+ * Community experiences use their hosting surface, such as `client` for the App.
  */
-export type OntologySurface = "admin" | "client" | "agent" | "community" | "public" | "docs";
+export type OntologySurface = "admin" | "client" | "agent" | "public" | "docs";
 
 export type VocabularyExtract =
   | "solidity-enum"
