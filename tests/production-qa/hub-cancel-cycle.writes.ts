@@ -261,9 +261,11 @@ test.describe("Pause and resume the designated QA pool", () => {
         .getByTestId("tab-pool")
         .click();
     };
-    const offer = app.getByRole("button", { name: /^(Offer or Request|Make an Offer|Offer)$/i });
+    const choice = app.getByRole("button", { name: "Offer or Request", exact: true });
+    const offer = app.getByRole("button", { name: /^Offer(?:$| Something you can)/ });
+    const entry = choice.or(offer);
     await appPool();
-    if (!(await offer.first().isVisible()))
+    if (!(await entry.first().isVisible()))
       blocked("Needs an eligible QA steward who can compose an offer in the open App pool.");
     const { confirm, dialog, hub, status } = await openPoolControls(qa, garden);
     const job = process.env.GREEN_GOODS_QA_JOB ?? "";
@@ -299,7 +301,7 @@ test.describe("Pause and resume the designated QA pool", () => {
       await expect(async () => {
         await appPool();
         await expect(app.locator('[data-component="PoolPauseReason"]')).toContainText(reason);
-        await expect(offer).toHaveCount(0);
+        await expect(entry).toHaveCount(0);
       }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
     } finally {
       const pauseHash = qa.broadcasts[0];
@@ -361,7 +363,10 @@ test.describe("Pause and resume the designated QA pool", () => {
     await expect(async () => {
       await appPool();
       await expect(app.locator('[data-component="PoolPauseReason"]')).toHaveCount(0);
-      await expect(offer.first()).toBeEnabled();
+      await expect(entry.first()).toBeEnabled();
     }).toPass({ intervals: [3000, 5000], timeout: 90_000 });
+    if (await choice.isVisible()) await choice.click();
+    await offer.click();
+    await expect(app.getByLabel("Name it", { exact: true })).toBeVisible();
   });
 });
