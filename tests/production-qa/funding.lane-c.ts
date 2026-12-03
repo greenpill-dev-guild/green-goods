@@ -62,7 +62,6 @@ test.describe("Donation wallet rejection", () => {
     }
     const context = qa.browser.context;
     const config = qaWalletConfig(account, profile.chainId);
-    let donationPage: Page | undefined;
     const binding = "__greenGoodsQaDeclineDonation";
     config.signing = { methods: ["eth_sendtransaction"], binding };
     let attempts = 0;
@@ -73,9 +72,11 @@ test.describe("Donation wallet rejection", () => {
     await context.exposeBinding(config.binding, (_, method: string) => {
       qa.writes.push(`wallet refused ${method}`);
     });
+    await context.addInitScript(qaWalletInit, config);
+    const page = await qa.openSite("/fund");
     await context.exposeBinding(binding, async ({ frame }, method: string) => {
       if (
-        frame !== donationPage?.mainFrame() ||
+        frame !== page.mainFrame() ||
         new URL(frame.url()).origin !== profile.appOrigin ||
         method.toLowerCase() !== "eth_sendtransaction"
       ) {
@@ -86,8 +87,6 @@ test.describe("Donation wallet rejection", () => {
       }
       return { ok: false, code: 4001, message: "User rejected the request" };
     });
-    await context.addInitScript(qaWalletInit, config);
-    const page = await qa.openSite("/fund");
     const row = await donationRow(page);
     await signInApp(await qa.openApp());
     await page.reload();

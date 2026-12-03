@@ -43,7 +43,7 @@ async function records(qa: QaCase) {
   const pools = await poolRead.json();
   expect(pools.errors).toBeUndefined();
   const poolId = pools.data?.CommitmentPool?.[0]?.poolId;
-  if (poolId == null) blocked("Needs a registered QA garden pool.");
+  if (poolId === null || poolId === undefined) blocked("Needs a registered QA garden pool.");
   const data = await hub.evaluate(
     async ({ endpoint, chain, pool, account }) => {
       const response = await fetch(endpoint, {
