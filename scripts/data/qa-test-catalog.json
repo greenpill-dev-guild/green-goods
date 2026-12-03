@@ -2666,8 +2666,35 @@
       "role": "gardener",
       "tags": ["garden-join", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Pending applicants see their status. The reviewer sees their submitted display name and note.",
+      "replacedBy": ["PWA-161"]
+    },
+    {
+      "id": "PWA-161",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden",
+      "scenario": "Request membership with an introduction, review it and withdraw",
+      "preconditions": [
+        "A closed QA garden, a nonmember requester and an independent reviewer with queue access"
+      ],
+      "steps": [
+        "Ask to join with a display name and a unique note",
+        "Read the pending status as the requester and the same introduction as the reviewer",
+        "Withdraw that pending request and check that the requester can ask again"
+      ],
+      "expected": "The request is pending for the applicant. The reviewing steward sees the same requester, display name and note. Withdrawal removes the request and opens the form again.",
+      "evidence": "Screenshots of the pending and withdrawn states",
+      "role": "gardener",
+      "tags": ["garden-join", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-split-2026-09-07"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "PWA-053",
@@ -3777,8 +3804,36 @@
       "platform": "Desktop Browser (PWA shell)",
       "area": "Commitments",
       "requiresProduction": false,
+      "status": "retired",
+      "source": "prd-990",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "An Offer retains its creator as provider. An individual Request claimant becomes the provider.",
+      "replacedBy": ["PWA-162"]
+    },
+    {
+      "id": "PWA-162",
+      "priority": "P0",
+      "kind": "transaction",
+      "scenario": "Take up an open promise immediately after joining and verify its provider",
+      "preconditions": [
+        "An open QA garden with a nonmember gardener and space to join",
+        "A current-job, unpriced individual Offer or Request with open claiming, created by a different QA account; exercise both directions"
+      ],
+      "steps": [
+        "Join the garden and open the promise within one minute of the confirmed join",
+        "Before membership is indexed, use Take This Up and wait for the receipt",
+        "Reload, check the accepted state and read Doing this for the Offer and Request directions"
+      ],
+      "expected": "Take This Up is available before the indexer publishes the membership. Both promises become accepted, with the gardener as counterparty. Doing this names the Offer creator or the individual Request claimant, respectively.",
+      "evidence": "Screenshots before and after the take-up",
+      "role": "gardener",
+      "tags": ["commitments", "claim", "tx"],
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "area": "Commitments",
+      "requiresProduction": false,
       "status": "active",
-      "source": "prd-990"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "PWA-125",
@@ -5311,7 +5366,7 @@
       "source": "qa-session-2026-08-29",
       "retiredOn": "2026-09-07",
       "retiredReason": "Split by actor and act after the 2026-09-04 call: one row per join act",
-      "replacedBy": ["PWA-051", "PWA-052", "PWA-053", "PWA-054"]
+      "replacedBy": ["PWA-051", "PWA-161", "PWA-053", "PWA-054"]
     },
     {
       "id": "PWA-027",
@@ -9379,8 +9434,36 @@
       "role": "steward",
       "tags": ["members", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-third-pass-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Add Members validates one address or ENS per staging action, including one pasted address.",
+      "replacedBy": ["ADM-215"]
+    },
+    {
+      "id": "ADM-215",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Community · Members",
+      "scenario": "Batch-add QA gardeners by staging one address or ENS name at a time",
+      "preconditions": [
+        "An Arbitrum QA garden with a managing steward, two distinct disposable QA role recipients, one verifiable ENS and a known holder of the selected role",
+        "A repeatable, approved way to reset only the newly granted fixture roles"
+      ],
+      "steps": [
+        "Stage an address, an ENS name and an individually pasted address, checking resolution, duplicate or already-held feedback and invalid input",
+        "Read the role, count and signature estimate, then submit the staged entries",
+        "Verify the grants, the role directory and the coverage count; check partial failure and individual retry on the supported fallback rail"
+      ],
+      "expected": "An invalid entry cannot be staged. Existing holders are skipped. The Arbitrum batch names the role and count and grants the staged roles in one signature. A refusal identifies its row, and individual fallback preserves a failed row for retry. The role directory and count reflect the confirmed grants.",
+      "evidence": "Screenshots of the staged list and the updated directory",
+      "role": "steward",
+      "tags": ["members", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-third-pass-2026-09-07"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "ADM-053",
@@ -10156,7 +10239,7 @@
       "source": "qa-session-2026-08-29",
       "retiredOn": "2026-09-07",
       "retiredReason": "Split by act: batch add, remove, welcome, decline",
-      "replacedBy": ["ADM-052", "ADM-053", "ADM-054", "ADM-055"]
+      "replacedBy": ["ADM-215", "ADM-053", "ADM-054", "ADM-055"]
     },
     {
       "id": "ADM-022",

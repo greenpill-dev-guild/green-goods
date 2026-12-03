@@ -9,6 +9,7 @@
 // signer with the identity's key (tests/fixtures/qa-signer.ts), and before its first upload or
 // queue admission it calls qa.authorizeWrite with the requests it will make. Only after Afo's
 // approval file accepts the case do those requests go through; every other write stays refused.
+import type { JoinIntent } from "../fixtures/qa-join-proof";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -70,6 +71,7 @@ export interface QaCase {
   authorizeWrite(page: Page, gardenAddress: string, writes: WriteScope): Promise<void>;
   /** Transaction hashes the case broadcast, in order. */
   broadcasts: string[];
+  cancelledJoinProofs(): number;
   /** Waits until every broadcast landed on chain and fails on a revert. */
   confirmBroadcasts(): Promise<void>;
   /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
@@ -103,6 +105,7 @@ export type QaPasskeyGiven =
 
 /** What a write case may do once authorized: the requests that write, and the contracts it calls. */
 interface WriteScope {
+  joinProof?: JoinIntent;
   requests: RegExp[];
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
@@ -273,6 +276,7 @@ export const test = base.extend<
           siweAccount
             ? {
                 account: siweAccount,
+                joinPage: () => writePage?.page,
                 // The Hub's own sign-in always; any other host only as the case's approval names it.
                 sites: async () => [
                   {
@@ -333,6 +337,7 @@ export const test = base.extend<
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
         broadcasts: signer?.sent ?? [],
+        cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
         confirmBroadcasts: async () => {
           if (!signer) throw new Error("Only a write case broadcasts");
           await signer.confirm();
@@ -342,7 +347,12 @@ export const test = base.extend<
           if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
           writePage = { page, gardenAddress };
           try {
-            await signer.authorize(scope.contracts, scope.calldata, scope.acceptsCall);
+            await signer.authorize(
+              scope.contracts,
+              scope.calldata,
+              scope.acceptsCall,
+              scope.joinProof
+            );
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
             if (
@@ -395,6 +405,7 @@ export const test = base.extend<
             ? {
                 allowedWrites,
                 broadcasts: signer?.sent ?? [],
+                cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
                 signatures: [...signedIn, ...(signer?.signed ?? [])],
                 approvalId: signer ? signer.approvalId : undefined,
               }
@@ -508,7 +519,7 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
 }
 
 /** Signs in to the Hub with the QA wallet and waits until it no longer asks to connect. */
-export async function signInHub(hub: Page): Promise<void> {
+export async function connectHubWallet(hub: Page): Promise<void> {
   // The sign-in shell by its test id (any locale), or its English heading on older builds.
   const connect = hub
     .getByTestId(/^(connect-shell|admin-sign-in-shell)$/)
@@ -523,6 +534,10 @@ export async function signInHub(hub: Page): Promise<void> {
   if (await walletButton.first().isVisible()) await signInWithWallet(hub, walletButton);
   else await chooseOpenfortWallet(hub);
   await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
+}
+
+export async function signInHub(hub: Page): Promise<void> {
+  await connectHubWallet(hub);
   // A positive signed-in state: the canvas sheet renders only for a signed-in account.
   await expect(hub.getByTestId("main-sheet"), "the Hub shows its signed-in canvas").toBeVisible({
     timeout: 45_000,
