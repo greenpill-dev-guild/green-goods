@@ -176,6 +176,7 @@ export class QaSigner {
   readonly signed: string[] = [];
   private authorized = false;
   private joinProof?: JoinIntent;
+  cancelledJoinProofs = 0;
   private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
   private calldata: string[] = [];
@@ -233,12 +234,13 @@ export class QaSigner {
     acceptsCall?: (data: Hex) => boolean | Promise<boolean>,
     joinProof?: JoinIntent
   ): Promise<void> {
-    if (!contracts.length || !contracts.every((c) => isAddress(c))) {
+    if ((!contracts.length && !joinProof) || !contracts.every((c) => isAddress(c))) {
       throw new Error("A write case names the contracts it calls");
     }
-    const estimate = this.isWithdrawal
-      ? 0n
-      : (await this.publicClient.estimateFeesPerGas()).maxFeePerGas * AUTHORIZE_GAS;
+    const estimate =
+      this.isWithdrawal || !contracts.length
+        ? 0n
+        : (await this.publicClient.estimateFeesPerGas()).maxFeePerGas * AUTHORIZE_GAS;
     this.approvedCase = preflight(this.target.approval, await this.observed(estimate));
     if (this.isWithdrawal) {
       const vault = approvedWithdrawalVault(this.approvedCase);
@@ -302,8 +304,10 @@ export class QaSigner {
     );
     if (!message || this.joinProof !== intent) return null;
     this.joinProof = undefined;
-    if (intent.action === "create" && intent.cancel)
+    if (intent.action === "create" && intent.cancel) {
+      this.cancelledJoinProofs++;
       return { ok: false as const, code: 4001, message: "User cancelled the QA request" };
+    }
     const result = await this.account.signMessage({ message });
     this.signed.push("garden request " + intent.kind + " " + intent.action);
     return { ok: true as const, result };

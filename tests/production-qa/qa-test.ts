@@ -70,6 +70,7 @@ export interface QaCase {
   authorizeWrite(page: Page, gardenAddress: string, writes: WriteScope): Promise<void>;
   /** Transaction hashes the case broadcast, in order. */
   broadcasts: string[];
+  cancelledJoinProofs(): number;
   /** Waits until every broadcast landed on chain and fails on a revert. */
   confirmBroadcasts(): Promise<void>;
   /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
@@ -320,6 +321,7 @@ export const test = base.extend<
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
         broadcasts: signer?.sent ?? [],
+        cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
         confirmBroadcasts: async () => {
           if (!signer) throw new Error("Only a write case broadcasts");
           await signer.confirm();
@@ -387,6 +389,7 @@ export const test = base.extend<
             ? {
                 allowedWrites,
                 broadcasts: signer?.sent ?? [],
+                cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
                 signatures: [...signedIn, ...(signer?.signed ?? [])],
                 approvalId: signer ? signer.approvalId : undefined,
               }
