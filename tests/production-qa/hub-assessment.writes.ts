@@ -115,7 +115,13 @@ async function assessment(qa: QaCase, preview: boolean) {
   if (existsSync(dir)) {
     for (const filename of readdirSync(dir).filter((f) => /^claim-\d+\.json$/.test(f))) {
       const claim = JSON.parse(readFileSync(join(dir, filename), "utf8"));
-      if (claim.jobId === job && claim.reconciled?.nothingSent !== true)
+      if (claim.jobId !== job) continue;
+      if (
+        typeof claim.reconciled?.hash === "string" &&
+        /^0x[0-9a-f]{64}$/i.test(claim.reconciled.hash)
+      )
+        blocked("This job already broadcast its assessment.");
+      if (claim.reconciled?.nothingSent !== true)
         blocked("Reconcile this job's prior assessment before resubmitting.");
     }
   }
@@ -186,9 +192,10 @@ async function assessment(qa: QaCase, preview: boolean) {
   const row = hub.getByRole("listitem").filter({ hasText: name });
   await expect(async () => {
     await hub.reload();
-    await expect(
-      row.getByRole("link", { name: /View Assessment on EAS Explorer/i })
-    ).toHaveAttribute("href", new RegExp(event.uid + "$", "i"), { timeout: 4000 });
+    const href = await row
+      .getByRole("link", { name: /View Assessment on EAS Explorer/i })
+      .getAttribute("href", { timeout: 4000 });
+    expect(href?.toLowerCase().endsWith(event.uid.toLowerCase())).toBe(true);
   }).toPass({ intervals: [3000, 5000], timeout: 90000 });
 }
 test.use({ identity: "steward" });
