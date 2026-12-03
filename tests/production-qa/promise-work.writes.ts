@@ -22,7 +22,7 @@ import {
   schemas,
   steward,
 } from "./qa-request-journey";
-import { appPage, detail, fixture, hubPage } from "./qa-promise-transition";
+import { appPage, detail, fixture, hubPage, metadata } from "./qa-promise-transition";
 import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
 import { blocked, expect, test } from "./qa-test";
 
@@ -103,8 +103,8 @@ test.describe("Local promise evidence", () => {
         acceptsCall: (call) => {
           const data = forGarden(call, schemas.workSchemaUID);
           if (!data) return false;
-          const [actual, , , uri] = decodeAbiParameters(workData, data);
-          return actual === action && uri.trim().length > 0;
+          const [actual, , notes, uri] = decodeAbiParameters(workData, data);
+          return actual === action && notes === marker && uri.trim().length > 0;
         },
       });
       await app.getByRole("button", { name: "Upload Work", exact: true }).click();
@@ -224,5 +224,136 @@ test.describe("Independent review failure and retry", () => {
     await expect(approve).toBeHidden();
     await expect(review.getByRole("button", { name: "Reject", exact: true })).toBeHidden();
     expect(qa.broadcasts).toHaveLength(1);
+  });
+});
+
+test.describe("Recovering the gardener's Work draft", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-078 An unanswered QA wallet prompt expires and Submit Again posts the same Work once", async ({
+    qa,
+  }) => {
+    const { garden, b } = actors(),
+      marker = "SYNTHETIC QA ONLY - PWA-078 " + process.env.GREEN_GOODS_QA_JOB;
+    if (hashes("PWA-078", garden, b).length)
+      blocked("Needs a new job without a completed PWA-078 Work.");
+    const app = await appPage(qa),
+      point = { latitude: 0, longitude: 0 };
+    await app.context().setGeolocation(point);
+    await app.context().grantPermissions(["geolocation"], { origin: new URL(app.url()).origin });
+    const own = app.getByRole("button", { name: /log work on its own/i });
+    await app.addLocatorHandler(own, () => own.click(), { times: 1 });
+    await prepareLearningReflection(app, marker, {
+      media: async () => {
+        // A generated image and tone keep this check independent of the host's camera or microphone.
+        const image = await app.evaluate(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 32;
+          canvas.height = 32;
+          const ctx = canvas.getContext("2d")!;
+          ctx.fillStyle = "#227744";
+          ctx.fillRect(0, 0, 32, 32);
+          return canvas.toDataURL("image/png").split(",")[1];
+        });
+        await app.locator("#work-media-upload").setInputFiles({
+          name: "qa-marker.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(image, "base64"),
+        });
+        await app.evaluate(() => {
+          const devices = navigator.mediaDevices;
+          Object.defineProperty(devices, "getUserMedia", {
+            configurable: true,
+            value: async (constraints: MediaStreamConstraints) => {
+              if (!constraints.audio || constraints.video)
+                throw Error("The QA recording grants synthetic audio only");
+              const audio = new AudioContext(),
+                tone = audio.createOscillator(),
+                destination = audio.createMediaStreamDestination();
+              tone.connect(destination);
+              tone.start();
+              await audio.resume();
+              destination.stream
+                .getAudioTracks()[0]
+                .addEventListener("ended", () => void audio.close(), { once: true });
+              return destination.stream;
+            },
+          });
+        });
+        await app.getByRole("button", { name: "Record a voice note", exact: true }).click();
+        await expect(app.getByText(/recording.*0:0[1-9]/i)).toBeVisible({ timeout: 10000 });
+        await app.getByRole("button", { name: "Stop Recording", exact: true }).click();
+      },
+      details: async () => {
+        const location = app.getByRole("switch", { name: /location/i });
+        await location.click();
+        await expect(location).toBeChecked();
+        await expect(location).toBeEnabled();
+      },
+    });
+    await expect(app.locator("audio").first()).toBeAttached();
+    let expired: Hex | undefined;
+    await qa.authorizeWrite(app, garden, {
+      requests: UPLOADS,
+      contracts: [eas],
+      acceptsCall: (call) => {
+        // A send can only retry the exact reviewed request that expired before reaching the signer.
+        return expired !== undefined && call === expired;
+      },
+    });
+    await app.evaluate(() => {
+      const wallet = window as unknown as {
+        __greenGoodsQaWalletSend: (method: string, params: unknown) => Promise<unknown>;
+        __qaExpiredWork?: { to: string; data: string };
+      };
+      const send = wallet.__greenGoodsQaWalletSend;
+      if (typeof send !== "function") throw Error("Missing QA wallet");
+      wallet.__greenGoodsQaWalletSend = async (method, params) => {
+        if (method.toLowerCase() !== "eth_sendtransaction") return send(method, params);
+        const [tx] = params as [{ to: string; data: string }];
+        wallet.__qaExpiredWork = tx;
+        // Nobody answers this prompt. Only the controlled QA wallet supplies its short expiry.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        wallet.__greenGoodsQaWalletSend = send;
+        return {
+          ok: false,
+          code: -32000,
+          message: "Wallet request expired before it was confirmed.",
+        };
+      };
+    });
+    await app.getByRole("button", { name: "Upload Work", exact: true }).click();
+    await passUploadTerms(app, qa);
+    await expect(app.getByText(/wallet request expired/i).first()).toBeVisible({ timeout: 120000 });
+    const retry = app.getByRole("button", { name: "Submit Again", exact: true });
+    await expect(retry).toBeEnabled();
+    expect(qa.broadcasts).toHaveLength(0);
+    await expect(app.getByText(marker, { exact: true })).toBeVisible();
+    await expect(app.locator("audio").first()).toBeAttached();
+    const tx = await app.evaluate(
+      () => (window as unknown as { __qaExpiredWork: { to: string; data: Hex } }).__qaExpiredWork
+    );
+    expect(getAddress(tx.to)).toBe(eas);
+    const encoded = forGarden(tx.data, schemas.workSchemaUID);
+    expect(encoded).toBeDefined();
+    const [action, title, feedback, cid, photos] = decodeAbiParameters(workData, encoded!);
+    expect(title).toMatch(/learning reflection/i);
+    expect(feedback).toBe(marker);
+    expect(photos).toHaveLength(1);
+    const doc = await metadata(app, cid);
+    expect(doc).toMatchObject({
+      actionUID: Number(action),
+      feedback: marker,
+      timeSpentMinutes: 1,
+      location: { lat: 0, lng: 0 },
+    });
+    expect(Object.keys(doc.details).length).toBeGreaterThan(0);
+    expect(doc.audioNoteCids).toHaveLength(1);
+    // Matching calldata includes the immutable metadata CID for location, details and audio and the photo CID.
+    expired = tx.data;
+    await retry.click();
+    const result = await work(await landed(qa, 1));
+    expect(result.action).toBe(action);
+    expect(hashes("PWA-078", garden, b)).toHaveLength(1);
+    await expect(retry).toBeHidden({ timeout: 45000 });
   });
 });

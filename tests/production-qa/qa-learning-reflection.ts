@@ -26,7 +26,11 @@ export async function passUploadTerms(page: Page, qa: QaCase): Promise<void> {
   await expect(terms, "the terms dialog closes").toBeHidden({ timeout: 15_000 });
 }
 
-export async function prepareLearningReflection(app: Page, marker: string) {
+export async function prepareLearningReflection(
+  app: Page,
+  marker: string,
+  steps: { media?: () => Promise<void>; details?: () => Promise<void> } = {}
+) {
   await app.goto(new URL("/home/garden", app.url()).toString());
   await skipTermsNotice(app);
   await expect(
@@ -41,7 +45,9 @@ export async function prepareLearningReflection(app: Page, marker: string) {
     .first()
     .click({ timeout: 45_000 });
   // Media (optional for this action), then Details.
+  await steps.media?.();
   await app.getByRole("button", { name: /^details$/i }).click();
+  await steps.details?.();
   await app.getByLabel(/time spent/i).fill("1");
   await app.getByLabel(/key insights/i).click();
   await app.getByRole("option", { name: "1", exact: true }).click();
