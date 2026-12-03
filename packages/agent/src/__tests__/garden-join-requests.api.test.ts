@@ -476,6 +476,50 @@ describe("garden join request public API", () => {
     expect((await membershipMine.json()).request.id).toBe(membership.request.id);
   });
 
+  it("ADM-204 converges for two reviewers across lost responses and unavailable role receipts", async () => {
+    const { app, store, chainReader, setSteward } = createApp();
+    const secondReviewer = "0x4444444444444444444444444444444444444444";
+    const created = await submitSteward(app);
+    expect(created.ok).toBe(true);
+    const { id } = (await created.json()).request;
+    chainReader.canManage.mockImplementation(async (_garden, account) =>
+      [OPERATOR, secondReviewer].includes(account.toLowerCase())
+    );
+    const resolve = (reviewer: Address) =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/${id}/resolve`, {
+        method: "POST",
+        headers: headers(
+          proof("welcome", reviewer, { kind: "steward_access", requestId: id, expectedRevision: 0 })
+        ),
+        body: JSON.stringify({ action: "welcome", expectedRevision: 0 }),
+      });
+    expect((await resolve(APPLICANT)).status).toBe(403);
+    chainReader.isSteward.mockRejectedValueOnce(new Error("receipt reader unavailable"));
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "pending", revision: 0 });
+    const pending = await resolve(secondReviewer);
+    expect(pending.status).toBe(202);
+    expect(await pending.json()).toMatchObject({
+      pendingOnchainRole: true,
+      request: { state: "pending", revision: 0 },
+    });
+    setSteward(true);
+    // The first reviewer loses the resolution response after the store committed it.
+    const reconcile = store.reconcileWelcomed.bind(store);
+    vi.spyOn(store, "reconcileWelcomed").mockImplementationOnce(async (...args) => {
+      await reconcile(...args);
+      throw new Error("connection interrupted after persistence");
+    });
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    for (const response of await Promise.all([resolve(OPERATOR), resolve(secondReviewer)])) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        request: { id, state: "welcomed", revision: 1 },
+      });
+    }
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "welcomed", revision: 1 });
+  });
+
   it("keeps stewardship pending until the Operator or Owner role is confirmed", async () => {
     const { app, setMember, setSteward } = createApp();
     await submitSteward(app);
