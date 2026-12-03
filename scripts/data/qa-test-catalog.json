@@ -2931,8 +2931,35 @@
       "role": "gardener",
       "tags": ["work-submission", "commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App starts from a promise and then shows that promise’s actions.",
+      "replacedBy": ["PWA-158"]
+    },
+    {
+      "id": "PWA-158",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Work",
+      "scenario": "Log Work against an existing promise from its action list",
+      "preconditions": [
+        "A gardener contributing to an active promise with a requirement for a currently available action in the selected garden."
+      ],
+      "steps": [
+        "Start Work in the providing garden. Select the active promise and one of its required actions.",
+        "Review the pinned promise, action and notes. Upload the Work and observe the dependent link.",
+        "If scheduling the link fails, retry the link. Open the promise and read the linked Work."
+      ],
+      "expected": "The selected promise offers its required actions. Review preserves the selection. The queued link uses the submitted Work and selected requirement exactly once. A scheduling error offers Retry Link and a retry does not submit another Work.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["work-submission", "commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-080",
@@ -4040,8 +4067,33 @@
       "role": "gardener",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App presents the withdrawn state in the band and its reason separately in History.",
+      "replacedBy": ["PWA-156"]
+    },
+    {
+      "id": "PWA-156",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Withdraw an untaken promise and read its reason in the record",
+      "preconditions": ["An own offer or request that nobody has taken up yet"],
+      "steps": [
+        "Open your untaken promise and choose Withdraw This. Check the empty reason and the destructive confirmation.",
+        "Enter a reason and confirm. After the withdrawal lands, read the status and the recorded reason in History.",
+        "Check the live pool and open the promise from the drawer’s History."
+      ],
+      "expected": "The empty reason disables withdrawal. One withdrawal lands. The band shows the withdrawn state, History preserves the exact reason, and the promise leaves the live pool and remains in the drawer’s History.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-034",
@@ -4114,8 +4166,35 @@
       "role": "steward",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The confirmation sheet describes the work being confirmed and the detail supplies its title.",
+      "replacedBy": ["PWA-159"]
+    },
+    {
+      "id": "PWA-159",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Confirm the identified promise from its inbox and read the threshold and Kept state",
+      "preconditions": [
+        "A commitment ready for confirmation that the tester confirms: a steward of the garden when a garden is the confirming party, otherwise the counterparty or a named confirmer"
+      ],
+      "steps": [
+        "Open the exact promise from the applicable inbox tab. Verify its title on the detail page.",
+        "Open confirmation and read the review context, recorded evidence and current count against the threshold.",
+        "Confirm, read the saved and kept states, then return to the status band."
+      ],
+      "expected": "The detail identifies the promise. Confirmation gives the relevant confirmation context, evidence and vote count. One confirmation lands and reaching threshold marks that same promise Kept.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "steward",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-090",
@@ -4139,8 +4218,36 @@
       "role": "steward",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The disputed state and the recorded reason must be checked separately.",
+      "replacedBy": ["PWA-157"]
+    },
+    {
+      "id": "PWA-157",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Retry Not Yet and read both the disputed state and its recorded reason",
+      "preconditions": [
+        "A commitment ready for confirmation where the tester may dispute: its creator, counterparty, named confirmer, or a steward of its garden",
+        "A way to fail the send after it starts, for example rejecting the wallet prompt (Send is disabled while offline)"
+      ],
+      "steps": [
+        "Open the eligible promise and choose Not Yet from confirmation. Check the empty reason.",
+        "Type a reason, send it and reject the first wallet prompt. Read the retained note and the ready state.",
+        "Send again, reopen the disputed promise and read its recorded reason."
+      ],
+      "expected": "Only an eligible participant may say Not Yet. A rejected send retains the reason on the device and leaves the promise ready. One successful retry records the exact reason, the band shows the dispute, and the App shows the recorded reason when the promise is reopened.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "steward",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-091",
@@ -4165,8 +4272,36 @@
       "role": "gardener",
       "tags": ["commitments", "work", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Linking records a pending Work. Independent approval advances the approved count.",
+      "replacedBy": ["PWA-160"]
+    },
+    {
+      "id": "PWA-160",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Link matching Work once and advance progress on independent approval",
+      "preconditions": [
+        "Own pending unlinked Work in the required garden for an action on an accepted domain-impact promise.",
+        "An independent steward who can approve this Work."
+      ],
+      "steps": [
+        "Use Link Work on the active promise. Inspect the offered Work and select the requirement if several rows match.",
+        "Confirm with a double tap. Read the linked Work and the approved count.",
+        "As a different steward approve that Work, then reread the requirement."
+      ],
+      "expected": "Only own Work matching a requirement is offered. A single matching row is selected automatically. A double tap creates one link. The Work appears under that requirement, its status is pending, and approved progress advances only after an independent approval.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["commitments", "work", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-092",

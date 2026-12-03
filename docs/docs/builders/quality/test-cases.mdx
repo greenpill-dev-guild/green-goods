@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:80b890b11f4d0ba5c3dcef978a966954dbebb1bc5c0ab49a8d96befc86394dbf"
+source_digest: "sha256:9f0aafc8fdd804afb3e3b3dd527abb90bb7b6ebc1bd160048e2703979276d4af"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -368,15 +368,10 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-075` | Journey | Work | Your Work's Pending holds your own work, and To Review the queue you may review, each counted on its tab | Screenshots of Pending and To Review, and of a gardener's Your Work |
 | `PWA-077` | Transaction | Work | Submit work online through the four wizard steps | Recording of the wizard and the pending work |
 | `PWA-078` | Transaction | Work | Submit Again after the wallet request expires keeps the filled work | Screenshots of Submit Again and the single resulting work |
-| `PWA-079` | Transaction | Work | Link a work submission to a commitment requirement from the wizard | Screenshots of the selection and the linked work on the commitment |
 | `PWA-084` | Transaction | Commitments | Take up an open commitment | Screenshots before and after the take-up |
 | `PWA-085` | Transaction | Commitments | Ask to take up an approval-gated commitment and read the pending claim | Screenshot of the pending claim |
 | `PWA-086` | Transaction | Commitments | Steward accepts a claim request | Screenshots of the request and the accepted claim |
-| `PWA-087` | Transaction | Commitments | Withdraw an own commitment with a reason | Screenshot of the withdrawn band |
 | `PWA-088` | Transaction | Commitments | Send a commitment for confirmation after its evidence | Screenshot of the ready-for-confirmation band |
-| `PWA-089` | Transaction | Commitments | Confirm a commitment was kept from the confirm sheet | Screenshot of the kept sheet |
-| `PWA-090` | Transaction | Commitments | Not yet: dispute a commitment with a reason, keeping the sheet on failure | Screenshots of the failed and landed states |
-| `PWA-091` | Transaction | Commitments | Link existing work to a commitment requirement from the Link Work dialog | Screenshot of the linked work under the requirement |
 | `PWA-103` | Transaction | Commitments | Steward declines a claim request with a reason | Screenshots of the decline and the requester's view |
 | `PWA-118` | Transaction | Commitments | A threshold of two needs both named confirmers before it is kept | Screenshots of the count after the first confirmation and of the Kept band |
 | `PWA-124` | Transaction | Commitments | Take up a commitment minutes after joining the garden | Screenshots before and after the take-up |
@@ -389,6 +384,11 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-145` | Transaction | Identity | Sign after passkey recovery and keep account switching isolated | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-146` | Resilience | Identity | Recover from a directory outage or mismatched account without overwriting the saved account | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `PWA-147` | Journey | Home | Choose and switch the active garden while keeping visits separate | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `PWA-156` | Transaction | Commitments | Withdraw an untaken promise and read its reason in the record | Private run evidence for the promise, its status and its recorded outcome |
+| `PWA-157` | Transaction | Commitments | Retry Not Yet and read both the disputed state and its recorded reason | Private run evidence for the promise, its status and its recorded outcome |
+| `PWA-158` | Transaction | Work | Log Work against an existing promise from its action list | Private run evidence for the promise, its status and its recorded outcome |
+| `PWA-159` | Transaction | Commitments | Confirm the identified promise from its inbox and read the threshold and Kept state | Private run evidence for the promise, its status and its recorded outcome |
+| `PWA-160` | Transaction | Commitments | Link matching Work once and advance progress on independent approval | Private run evidence for the promise, its status and its recorded outcome |
 | `PWA-AND-001` | Journey | Install | [Android] Fresh Android install launches standalone | Screen recording |
 | `PWA-AND-002` | Resilience | Update | [Android] Existing Android install updates without split state | Screen recording |
 | `PWA-AND-004` | Transaction | Offline | Offline queue survives app close and reconnect | Screen recording plus queue/status screenshot |
@@ -870,8 +870,13 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PWA-062` | PWA · Claim and release an ENS name from the profile, online and offline | 2026-11-11 | Profile ENS claim and release controls were removed; existing name display remains supported. | None |
 | `PWA-068` | Green Goods App · Filter the garden list by scope and sort order, then reset | 2026-11-30 | Newest first is the default sort. Explore offers it and Name (A-Z). | `PWA-150` |
 | `PWA-074` | PWA · Resume one work draft into the wizard and delete another with confirmation | 2026-10-01 | Your Work now unifies drafts with other Pending items and exposes them through Editing, rather than a separate Draft tab; its row actions and counts need a current check. | `PWA-136` |
+| `PWA-079` | Green Goods App · Link a work submission to a commitment requirement from the wizard | 2026-12-02 | The App starts from a promise and then shows that promise’s actions. | `PWA-158` |
 | `PWA-082` | PWA · Compose and place a request, including the garden-work kind with action rows | 2026-09-21 | Split by kind: a garden-work request and a help-or-service request are two placements with different rules. | `PWA-108`, `PWA-109` |
 | `PWA-083` | PWA · Abandon a composer draft, then choose Resume Draft or Start Fresh | 2026-09-21 | Split by choice: Resume Draft and Start Fresh are two independent results. | `PWA-110`, `PWA-111` |
+| `PWA-087` | Green Goods App · Withdraw an own commitment with a reason | 2026-12-02 | The App presents the withdrawn state in the band and its reason separately in History. | `PWA-156` |
+| `PWA-089` | Green Goods App · Confirm a commitment was kept from the confirm sheet | 2026-12-02 | The confirmation sheet describes the work being confirmed and the detail supplies its title. | `PWA-159` |
+| `PWA-090` | Green Goods App · Not yet: dispute a commitment with a reason, keeping the sheet on failure | 2026-12-02 | The disputed state and the recorded reason must be checked separately. | `PWA-157` |
+| `PWA-091` | Green Goods App · Link existing work to a commitment requirement from the Link Work dialog | 2026-12-02 | Linking records a pending Work. Independent approval advances the approved count. | `PWA-160` |
 | `PWA-093` | PWA · Retry or discard a failed queued commitment act | 2026-09-21 | Split by act, and its setup no longer holds: a wallet reader's declined prompt now drops the act instead of leaving it to give up. Try Again and Discard are separate results for a passkey reader. | `PWA-112`, `PWA-113` |
 | `PWA-094` | Green Goods App · Steward notifications on the garden page list pending work and open it | 2026-11-30 | Home now opens the active garden’s waiting work from Needs Your Attention. | `PWA-151` |
 | `PWA-095` | PWA · ENS claim reminder toast fires once per address and routes to the profile | 2026-11-11 | The Home ENS claim-name reminder was removed; no replacement prompt is required. | None |

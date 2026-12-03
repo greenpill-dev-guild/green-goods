@@ -29,7 +29,11 @@ export async function passUploadTerms(page: Page, qa: QaCase): Promise<void> {
 export async function prepareLearningReflection(
   app: Page,
   marker: string,
-  steps: { media?: () => Promise<void>; details?: () => Promise<void> } = {}
+  steps: {
+    beforeAction?: () => Promise<void>;
+    media?: () => Promise<void>;
+    details?: () => Promise<void>;
+  } = {}
 ) {
   await app.goto(new URL("/home/garden", app.url()).toString());
   await skipTermsNotice(app);
@@ -37,6 +41,7 @@ export async function prepareLearningReflection(
     app.getByText(`Logging work in ${profile.gardenName}`),
     "the flow logs work in the test garden"
   ).toBeVisible({ timeout: 45_000 });
+  await steps.beforeAction?.();
   // Start: an action that asks for no media, so the work uploads only its own record.
   await app
     .getByRole("radio", { name: /learning reflection/i })

@@ -357,3 +357,278 @@ test.describe("Recovering the gardener's Work draft", () => {
     await expect(retry).toBeHidden({ timeout: 45000 });
   });
 });
+
+test.describe("Work selected from a garden promise", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-158 Submit Work from its promise and retry the dependent link without a second submission", async ({
+    qa,
+  }) => {
+    const caseId = "PWA-158",
+      { garden, b } = actors(),
+      f = await fixture(
+        caseId,
+        "Needs a dedicated current-job, accepted zero-reward local promise requiring Learning Reflection."
+      );
+    if (
+      f.row.state !== 3 ||
+      !(await read("isContributor", f.id, b)) ||
+      f.row.requirements.length !== 1
+    )
+      blocked(
+        "Needs the QA gardener contributing to an accepted local promise with one Learning Reflection requirement."
+      );
+    if (hashes(caseId, garden, b).length)
+      blocked("Needs a fresh job-owned promise without a prior Work submission for this case.");
+    const app = await appPage(qa),
+      marker = f.title + " selected action",
+      action = f.row.requirements[0].actionUID;
+    await prepareLearningReflection(app, marker, {
+      beforeAction: async () => {
+        const start = app.locator('[data-component="WorkStart"]');
+        if (
+          !(await start
+            .waitFor({ timeout: 10000 })
+            .then(() => true)
+            .catch(() => false))
+        )
+          blocked("This App release predates selecting a promise before its action.");
+        await expect(start.getByRole("button", { name: /log work on its own/i })).toBeVisible();
+        await start.getByRole("button").filter({ hasText: f.title }).click();
+        await expect(start).toHaveAttribute("data-screen", "promise");
+        await expect(start).toContainText(f.title);
+        await expect(start.getByRole("button", { name: /learning reflection/i })).toHaveCount(1);
+      },
+    });
+    await expect(app.getByText(f.title, { exact: true }).first()).toBeVisible();
+    // Fail just this active document's dependent link admission. The test releases the store before Retry Link.
+    await app.evaluate((id) => {
+      const real = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (value, key) {
+        const v = value as { kind?: string; payload?: { commitmentId?: string } };
+        if (
+          this.name === "jobs" &&
+          v?.kind === "workLink" &&
+          String(v.payload?.commitmentId) === id
+        ) {
+          throw new DOMException("QA link admission unavailable", "UnknownError");
+        }
+        return key === undefined ? real.call(this, value) : real.call(this, value, key);
+      };
+      (window as unknown as { __qaResumeLink: () => void }).__qaResumeLink = () => {
+        IDBObjectStore.prototype.add = real;
+      };
+    }, String(f.id));
+    const uidForLink: { value?: Hex } = {};
+    await qa.authorizeWrite(app, garden, {
+      requests: UPLOADS,
+      contracts: [eas, pooling],
+      acceptsCall: (call) => {
+        if (uidForLink.value) {
+          const { functionName, args } = decodeFunctionData({ abi, data: call });
+          return (
+            functionName === "linkWork" &&
+            args?.[0] === f.id &&
+            args[1] === uidForLink.value &&
+            args[2] === 0
+          );
+        }
+        const encoded = forGarden(call, schemas.workSchemaUID);
+        if (!encoded) return false;
+        const [actual, , note, uri] = decodeAbiParameters(workData, encoded);
+        return actual === action && note === marker && uri.length > 0;
+      },
+    });
+    await app.getByRole("button", { name: "Upload Work", exact: true }).click();
+    await passUploadTerms(app, qa);
+    const submission = await work(await landed(qa, 1));
+    expect(submission.action).toBe(action);
+    uidForLink.value = submission.uid;
+    const retry = app.getByRole("button", { name: "Retry Link", exact: true });
+    await expect(retry).toBeVisible({ timeout: 90000 });
+    await app.evaluate(() =>
+      (window as unknown as { __qaResumeLink: () => void }).__qaResumeLink()
+    );
+    await retry.click();
+    await expect(app.getByText(/link to the promise is queued/i).first()).toBeVisible({
+      timeout: 45000,
+    });
+    expect(await event(await landed(qa, 2), pooling, b, "WorkLinked")).toMatchObject({
+      commitmentId: f.id,
+      workUID: submission.uid,
+      requirementIndex: 0,
+    });
+    const uids = await read("getLinkedWorkUIDs", f.id);
+    expect(uids.filter((uid) => uid === submission.uid)).toHaveLength(1);
+    await detail(app, f);
+    await expect(
+      app.locator(
+        'button[aria-describedby="commitment-work-status-0-' + submission.uid.slice(2, 10) + '"]'
+      )
+    ).toBeVisible({ timeout: 90000 });
+  });
+});
+
+async function pendingLinkFixture() {
+  const { b, garden } = actors(),
+    f = await fixture(
+      "PWA-160",
+      "Needs an independent, accepted job-owned domain-impact promise with a matching PWA-078 Work and a QA contributor."
+    );
+  const receipt = hashes("PWA-078", garden, b);
+  if (!receipt.length) blocked("Needs the gardener's independent PWA-078 Work from this same job.");
+  expect(receipt).toHaveLength(1);
+  const { uid, action } = await work(receipt[0]),
+    row = await read("getCommitment", f.id);
+  if (row.commitmentType !== 0 || row.state !== 3 || !(await read("isContributor", f.id, b)))
+    blocked("Needs an accepted domain-impact promise with the submitting gardener on its roster.");
+  const indices = row.requirements.flatMap((r, i) =>
+    r.actionUID === action && r.approvedCount < r.requiredCount ? [i] : []
+  );
+  if (!indices.length)
+    blocked("Needs an outstanding requirement matching the job's PWA-078 Work action.");
+  return { f, uid, action, index: indices[0] };
+}
+
+test.describe("Work link before its independent review", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-160 Double tap links matching Work once and leaves approved progress unchanged", async ({
+    qa,
+  }) => {
+    const { f, uid, action, index } = await pendingLinkFixture(),
+      { garden, b } = actors();
+    if ((await read("workCommitmentOf", uid)) !== 0n)
+      blocked("Needs the PWA-078 Work still unlinked.");
+    const app = await appPage(qa);
+    await detail(app, f);
+    const progress = app.locator('[data-component="CommitmentProgress"]').getByRole("progressbar");
+    const baseline = f.row.requirements[index].approvedCount;
+    await app.getByRole("button", { name: "Link Work", exact: true }).click();
+    const sheet = app.getByRole("dialog", { name: "Link Work to This Promise" });
+    const choice = sheet.locator("#link-work-" + uid.toLowerCase());
+    await expect(choice).toBeVisible({ timeout: 90000 });
+    const all = await sheet
+      .locator('input[name="link-work"]')
+      .evaluateAll((nodes) => nodes.map((n) => n.id.replace("link-work-", "")));
+    for (const id of all) {
+      const row = await rpc.readContract({
+        address: eas,
+        abi: easRead,
+        functionName: "getAttestation",
+        args: [id as Hex],
+      });
+      expect(row).toMatchObject({
+        schema: schemas.workSchemaUID,
+        recipient: garden,
+        attester: b,
+        revocationTime: 0n,
+      });
+      expect(f.row.requirements.map((r) => r.actionUID)).toContain(
+        decodeAbiParameters(workData, row.data)[0]
+      );
+    }
+    await choice.check();
+    const link = sheet.getByRole("button", { name: "Link This Work", exact: true });
+    if (f.row.requirements.filter((r) => r.actionUID === action).length === 1) {
+      await expect(link).toBeEnabled();
+    } else {
+      await sheet.locator('input[name="link-requirement"][value="' + index + '"]').check();
+    }
+    expect(f.row.requirements[index].actionUID).toBe(action);
+    await qa.authorizeWrite(app, garden, {
+      requests: [],
+      contracts: [pooling],
+      acceptsCall: (call) => {
+        const { functionName, args } = decodeFunctionData({ abi, data: call });
+        return (
+          functionName === "linkWork" && args?.[0] === f.id && args[1] === uid && args[2] === index
+        );
+      },
+    });
+    await link.evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      (button as HTMLButtonElement).click();
+    });
+    expect(await event(await landed(qa, 1), pooling, b, "WorkLinked")).toMatchObject({
+      commitmentId: f.id,
+      workUID: uid,
+      contributor: b,
+      requirementIndex: index,
+    });
+    await detail(app, f);
+    const item = app.locator(
+      'button[aria-describedby="commitment-work-status-' + index + "-" + uid.slice(2, 10) + '"]'
+    );
+    await expect(item).toContainText(/pending|in review/i, { timeout: 90000 });
+    expect((await read("getLinkedWorkUIDs", f.id)).filter((w) => w === uid)).toHaveLength(1);
+    expect((await read("getCommitment", f.id)).requirements[index].approvedCount).toBe(baseline);
+    await expect(progress.nth(index)).toHaveAttribute("aria-valuenow", String(baseline));
+    expect(hashes("PWA-160", garden, b)).toHaveLength(1);
+  });
+});
+test.describe("Independent approval after the link", () => {
+  test.use({ identity: "steward", writes: true });
+  test("PWA-160 Independent approval changes the linked Work status and the requirement count", async ({
+    qa,
+  }) => {
+    const { f, uid, action, index } = await pendingLinkFixture(),
+      { garden, a, b } = actors();
+    const links = hashes("PWA-160", garden, b);
+    if (links.length !== 1)
+      blocked("Needs this job's gardener PWA-160 link before the independent review.");
+    expect(await event(links[0], pooling, b, "WorkLinked")).toMatchObject({
+      commitmentId: f.id,
+      workUID: uid,
+      requirementIndex: index,
+    });
+    if (!(await steward(garden, a)) || (await read("isContributor", f.id, a)))
+      blocked("Needs a QA steward who is independent of this promise's team.");
+    const baseline = f.row.requirements[index].approvedCount,
+      hub = await hubPage(qa, "/review/work/" + uid + "?gardenId=" + garden);
+    const panel = hub.getByRole("dialog").filter({ hasText: "Steward Review" }),
+      approve = panel.getByRole("button", { name: "Approve", exact: true });
+    if (
+      !(await approve
+        .waitFor({ timeout: 45000 })
+        .then(() => true)
+        .catch(() => false))
+    )
+      blocked("Needs this exact linked Work still pending steward approval.");
+    await panel.getByRole("radio", { name: /medium confidence/i }).click();
+    const note = f.title + " independent review";
+    await panel.locator("textarea").first().fill(note);
+    await qa.authorizeWrite(hub, garden, {
+      requests: [],
+      contracts: [eas],
+      acceptsCall: (call) => {
+        const data = forGarden(call, schemas.workApprovalSchemaUID);
+        if (!data) return false;
+        const [a, w, yes, text] = decodeAbiParameters(
+          parseAbiParameters("uint256,bytes32,bool,string,uint8,uint8,string"),
+          data
+        );
+        return a === action && w === uid && yes && text === note;
+      },
+    });
+    await approve.click();
+    const decision = await event(await landed(qa, 1), eas, a, "Attested");
+    expect(decision).toMatchObject({
+      attester: a,
+      recipient: garden,
+      schemaUID: schemas.workApprovalSchemaUID,
+    });
+    expect(await read("isApprovalCounted", decision.uid)).toBe(true);
+    expect((await read("getCommitment", f.id)).requirements[index].approvedCount).toBe(
+      baseline + 1
+    );
+    const app = await appPage(qa);
+    await detail(app, f);
+    await expect(
+      app.locator(
+        'button[aria-describedby="commitment-work-status-' + index + "-" + uid.slice(2, 10) + '"]'
+      )
+    ).toContainText(/approved/i, { timeout: 90000 });
+    await expect(
+      app.locator('[data-component="CommitmentProgress"]').getByRole("progressbar").nth(index)
+    ).toHaveAttribute("aria-valuenow", String(baseline + 1));
+  });
+});
