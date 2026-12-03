@@ -126,7 +126,6 @@ async function assessment(qa: QaCase, preview: boolean) {
       /^https:\/\/uploads\.pinata\.cloud\//,
     ],
     acceptsCall: (data) => {
-      if (qa.broadcasts.length) return false;
       const {
         args: [request],
       } = decodeFunctionData({ abi: easAbi, data });
