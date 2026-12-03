@@ -241,7 +241,9 @@ test.describe("Read-only confirmation discovery", () => {
     const hub = await hubPage(qa, "/review/confirm?gardenId=" + garden);
     const queue = hub.getByTestId("review-confirm-queue"),
       empty = hub.getByText("Nothing to confirm", { exact: true });
-    if (await hub.getByText("Page not found", { exact: true }).isVisible())
+    const missing = hub.getByRole("heading", { name: "Page not found", exact: true });
+    await expect(queue.or(empty).or(missing).first()).toBeVisible({ timeout: 45000 });
+    if (await missing.isVisible())
       blocked("This Hub release predates the confirmation review route.");
     await expect(queue.or(empty).first()).toBeVisible({ timeout: 45000 });
     if (await queue.isVisible()) await expect(queue.getByRole("listitem").first()).toBeVisible();
