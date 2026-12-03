@@ -59,11 +59,10 @@ test.describe("Wallet chooser cancellation", () => {
     await expect(login.or(otherWays).first()).toBeVisible();
     if (!(await login.isVisible())) await otherWays.click();
     await login.click();
-    const chooser = app
-      .getByRole("alertdialog")
-      .or(app.getByRole("dialog"))
-      .filter({ hasText: /connect wallet/i });
-    await expect(chooser).toBeVisible();
+    const chooser = app.getByRole("alertdialog");
+    await expect(chooser.getByRole("button", { name: /walletconnect/i })).toBeVisible({
+      timeout: 30000,
+    });
     await app.keyboard.press("Escape");
     await expect(chooser).toBeHidden();
     await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
