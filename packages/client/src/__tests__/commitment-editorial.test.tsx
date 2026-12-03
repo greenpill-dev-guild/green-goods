@@ -43,6 +43,11 @@ const mockUsePublicStats = vi.fn();
 const mockUsePublicImpactEvidence = vi.fn();
 const mockUseApp = vi.fn();
 
+vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useGardens: () => ({ data: [] }),
+}));
+
 vi.mock("@green-goods/shared/hooks/public/usePublicGardens", async (importOriginal) => {
   return {
     ...(await importOriginal()),
