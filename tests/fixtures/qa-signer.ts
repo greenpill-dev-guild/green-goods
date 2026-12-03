@@ -425,8 +425,15 @@ export class QaSigner {
       // The Hub permits 1% slippage. The scoped signer can only sign the zero-loss version.
       calldata = exact;
     }
-    if (this.acceptsCall && !(await this.acceptsCall(calldata ?? "0x"))) {
-      throw new SendRefused(4001, "The transaction differs from the case's approved operation");
+    if (this.acceptsCall) {
+      let accepted = false;
+      try {
+        accepted = await this.acceptsCall(calldata ?? "0x");
+      } catch {
+        // A predicate that cannot decode or verify the request refuses it.
+      }
+      if (!accepted)
+        throw new SendRefused(4001, "The transaction differs from the case's approved operation");
     }
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,

@@ -739,7 +739,11 @@ describe("state endpoint runs", () => {
         }));
         if (action === "close" || pinned) {
           expect(saved.status).toBe(409);
-          expect(await saved.json()).toMatchObject({ reason: "closed", openRuns: { production: "run-2" } });
+          const refusal = await saved.json();
+          expect(refusal.reason).toBe("closed");
+          expect(refusal.openRuns).toEqual(action === "close"
+            ? { production: "run-2" }
+            : { production: "run-2", beta: "run-3" });
           if (pinned) expect(store.json(runShardPath("run-3", ADDRESS)).entries).not.toHaveProperty("PWA-021");
         } else {
           expect(saved.status).toBe(200);
