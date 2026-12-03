@@ -1,4 +1,4 @@
-import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
+import { QA_WALLET_NAME, QA_WALLET_RDNS } from "../fixtures/qa-wallet";
 import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "gardener" });
@@ -85,8 +85,18 @@ test.describe("Wallet chooser cancellation", () => {
     await expect(chooser).toBeHidden();
     await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
     await expect(login).toBeEnabled();
-    await app.evaluate(() => Object.assign(window, { qaShareWallet: true }) && undefined);
-    await signInApp(app);
+    await app.evaluate(() => {
+      (window as Window & { qaShareWallet?: boolean }).qaShareWallet = true;
+    });
+    await login.click();
+    const session = app.getByTestId("authenticated-nav");
+    const wallet = app.getByText(QA_WALLET_NAME, { exact: true }).first();
+    await expect(
+      session.or(wallet).first(),
+      "Retry should reconnect or offer the announced browser wallet"
+    ).toBeVisible({ timeout: 30000 });
+    if (!(await session.isVisible())) await wallet.click();
+    await expect(session).toBeVisible({ timeout: 30000 });
     await expect(app.getByRole("link", { name: "Home", exact: true })).toBeVisible();
   });
 });
