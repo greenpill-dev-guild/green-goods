@@ -202,6 +202,7 @@ export const test = base.extend<
               chainId: profile.chainId,
               gardenAddress: profile.gardenAddress!,
               signerAddress: account.address,
+              signerRole: role,
               feeWei: "0",
             })
           );
@@ -214,6 +215,7 @@ export const test = base.extend<
         account,
         {
           caseId,
+          signerRole: role,
           machine: profile.machine,
           chainId: profile.chainId,
           ledgerDir,

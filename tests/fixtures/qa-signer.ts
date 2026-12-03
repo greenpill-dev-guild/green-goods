@@ -117,6 +117,7 @@ function chainById(chainId: number): Chain {
 
 /** Where a write case runs, and what it writes to. */
 export interface WriteTarget {
+  signerRole?: SignerRole;
   caseId: string;
   machine: string;
   chainId: number;
@@ -218,6 +219,7 @@ export class QaSigner {
       chainId: this.target.chainId,
       gardenAddress,
       signerAddress: this.account.address,
+      signerRole: this.target.signerRole,
       feeWei: feeWei.toString(),
     };
   }

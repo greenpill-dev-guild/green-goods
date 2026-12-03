@@ -61,7 +61,7 @@ export interface ApprovedCase {
   origin: string;
   chainId: number;
   gardenAddress: string;
-  signerRole: "gardener" | "steward";
+  signerRole: "gardener" | "steward" | "evaluator";
   signerAddress: string;
   maxBroadcasts: number;
   /** ADM-067 only. The approved vault must also match the live Octant registry. */
@@ -101,6 +101,7 @@ export interface Observed {
   chainId: number;
   gardenAddress: string;
   signerAddress: string;
+  signerRole?: ApprovedCase["signerRole"];
   /**
    * The wallet's fee estimate for the broadcast about to be signed, in wei ("0" when sponsored).
    * Without one the approved maximum cannot be checked, so the preflight refuses.
@@ -139,22 +140,23 @@ export function assertApprovalCurrent(approval: Approval, now = new Date()): voi
 
 /** Returns the approved case the observation matches, or throws the first refusal. */
 export function preflight(approval: Approval, observed: Observed, now = new Date()): ApprovedCase {
-  const rows = approval.cases.filter((c) => c.caseId === observed.caseId);
-  // One PWA-161 journey uses two independent identities. Both roles keep their own grant.
-  let approved = rows[0];
-  if (rows.length > 1) {
-    const matches = rows.filter((c) => same(c.signerAddress, observed.signerAddress));
-    if (observed.caseId !== "PWA-161" || matches.length !== 1)
-      throw new GuardRefusal(
-        "wrong-signer",
-        "The approval must name exactly one role grant for this signer"
-      );
-    approved = matches[0];
-  }
-  if (!approved) {
+  const entries = approval.cases.filter((c) => c.caseId === observed.caseId);
+  if (!entries.length) {
     throw new GuardRefusal("not-approved", `${observed.caseId} is not in approval ${approval.id}`);
   }
   assertApprovalCurrent(approval, now);
+  const matching = entries.filter(
+    (entry) =>
+      same(entry.signerAddress, observed.signerAddress) &&
+      (observed.signerRole === undefined || entry.signerRole === observed.signerRole)
+  );
+  if (matching.length !== 1) {
+    throw new GuardRefusal(
+      "wrong-signer",
+      "This case needs one unambiguous grant for the observed signer and role"
+    );
+  }
+  const [approved] = matching;
   if (approved.machine !== observed.machine || approved.origin !== observed.origin) {
     throw new GuardRefusal(
       "wrong-target",
@@ -169,9 +171,6 @@ export function preflight(approval: Approval, observed: Observed, now = new Date
   }
   if (!same(approved.gardenAddress, observed.gardenAddress)) {
     throw new GuardRefusal("wrong-garden", "the selected garden is not the approved garden");
-  }
-  if (!same(approved.signerAddress, observed.signerAddress)) {
-    throw new GuardRefusal("wrong-signer", `the wallet is not the approved ${approved.signerRole}`);
   }
   if (observed.feeWei === undefined || !/^\d+$/.test(observed.feeWei)) {
     throw new GuardRefusal(

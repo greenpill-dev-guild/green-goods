@@ -168,6 +168,7 @@ function batchFixture() {
     chainId: 42161,
     gardenAddress: garden,
     signerAddress: steward,
+    signerRole: "steward",
     feeWei: "0",
   });
   if (!scoped?.memberBatch || !scoped.memberBatch.restoreNewGardenerRoles)
