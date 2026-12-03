@@ -127,7 +127,7 @@ function ownRequest(
 }
 type Target = ReturnType<typeof ownRequest>;
 async function welcome(qa: QaCase, q: Queue, target: Target, kind: GardenJoinRequestKind) {
-  const { garden, steward } = membershipTarget();
+  const { garden } = membershipTarget();
   const { item, row } = target;
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(item.note!);
@@ -135,8 +135,6 @@ async function welcome(qa: QaCase, q: Queue, target: Target, kind: GardenJoinReq
   const role = kind === "steward_access" ? "isOperatorOf" : "isGardenerOf";
   if (await exactRole(person, role))
     blocked("Needs the QA requester's target hat unassigned at the start of this job.");
-  if (kind === "steward_access" && !(await exactRole(steward, "isOwnerOf")))
-    blocked("Needs an independent garden owner permitted to assign the Steward hat.");
   const url = collection() + "/" + item.id + "/resolve";
   const grant = encodeFunctionData({
     abi: hatsAbi,
@@ -282,7 +280,7 @@ async function requesterDialog(qa: QaCase) {
   await dialog.getByRole("textbox", { name: "Garden name or link" }).fill(garden);
   const option = dialog
     .getByRole("listitem")
-    .filter({ has: dialog.getByText(profile.gardenName!, { exact: true }) })
+    .filter({ has: page.getByText(profile.gardenName!, { exact: true }) })
     .getByRole("button");
   const unavailable = dialog.getByText(
     /No matching gardens|does not match a garden|already steward this garden/i
