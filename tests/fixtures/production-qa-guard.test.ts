@@ -65,6 +65,18 @@ describe("production QA preflight", () => {
     expect(preflight(approval, observed, now).caseId).toBe("PWA-077");
   });
 
+  it("selects the distinct requester or reviewer grant only for the joint introduction", () => {
+    const requester = { ...approval.cases[0], caseId: "PWA-161" };
+    const reviewer = { ...requester, signerRole: "steward" as const, signerAddress: GARDEN };
+    const scoped = { ...approval, cases: [reviewer, requester] };
+    const visit = { ...observed, caseId: "PWA-161" };
+    expect(preflight(scoped, visit, now)).toBe(requester);
+    expect(preflight(scoped, { ...visit, signerAddress: GARDEN }, now)).toBe(reviewer);
+    expect(() => preflight({ ...scoped, cases: [requester, requester] }, visit, now)).toThrow(
+      GuardRefusal
+    );
+  });
+
   it("refuses a case the approval does not name", () => {
     expect(refusal(() => preflight(approval, { ...observed, caseId: "PWA-137" }, now))).toBe(
       "not-approved"

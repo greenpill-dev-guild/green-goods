@@ -73,7 +73,7 @@ export interface ApprovedCase {
   /** Specific garden request signatures permitted for this QA case. */
   joinProofs?: {
     kind: "garden_membership" | "steward_access";
-    action: "list" | "read_self" | "create" | "welcome" | "decline";
+    action: "list" | "read_self" | "create" | "welcome" | "decline" | "withdraw";
   }[];
 }
 
@@ -137,7 +137,18 @@ export function assertApprovalCurrent(approval: Approval, now = new Date()): voi
 
 /** Returns the approved case the observation matches, or throws the first refusal. */
 export function preflight(approval: Approval, observed: Observed, now = new Date()): ApprovedCase {
-  const approved = approval.cases.find((c) => c.caseId === observed.caseId);
+  const rows = approval.cases.filter((c) => c.caseId === observed.caseId);
+  // One PWA-161 journey uses two independent identities. Both roles keep their own grant.
+  let approved = rows[0];
+  if (rows.length > 1) {
+    const matches = rows.filter((c) => same(c.signerAddress, observed.signerAddress));
+    if (observed.caseId !== "PWA-161" || matches.length !== 1)
+      throw new GuardRefusal(
+        "wrong-signer",
+        "The approval must name exactly one role grant for this signer"
+      );
+    approved = matches[0];
+  }
   if (!approved) {
     throw new GuardRefusal("not-approved", `${observed.caseId} is not in approval ${approval.id}`);
   }

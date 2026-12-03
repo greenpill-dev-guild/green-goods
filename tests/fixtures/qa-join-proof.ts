@@ -9,7 +9,7 @@ import type {
 export type JoinIntent = { kind: GardenJoinRequestKind } & (
   | { action: "list" | "read_self" }
   | { action: "create"; input: CreateGardenJoinRequestInput; cancel?: boolean }
-  | { action: "welcome"; id: string; revision: number }
+  | { action: "welcome" | "withdraw"; id: string; revision: number }
   | { action: "decline"; id: string; revision: number; reason: string }
 );
 
