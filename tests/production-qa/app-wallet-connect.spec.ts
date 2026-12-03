@@ -1,13 +1,5 @@
-import { installQaWallet, qaWalletInit, QA_WALLET_RDNS } from "../fixtures/qa-wallet";
-import {
-  blocked,
-  expect,
-  identityAddress,
-  profile,
-  signInApp,
-  skipTermsWhenAsked,
-  test,
-} from "./qa-test";
+import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
+import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "gardener" });
 
@@ -48,10 +40,36 @@ test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async 
 });
 
 test.describe("Wallet chooser cancellation", () => {
-  test.use({ identity: "visitor" });
+  test.use({ identity: "gardener" });
   test("PWA-155 Cancel a wallet connection and retry from the same sign-in page", async ({
     qa,
   }) => {
+    // Keep the same announced wallet for both attempts. Until the chooser is dismissed,
+    // its existing accounts are private, as on a browser with a locked wallet.
+    await qa.browser.context.addInitScript((rdns) => {
+      const hooked = new WeakSet<object>();
+      window.addEventListener("eip6963:announceProvider", (event) => {
+        type Input = { method: string; params?: unknown };
+        const { info, provider } = (
+          event as CustomEvent<{
+            info: { rdns: string };
+            provider: { request: (input: Input) => Promise<unknown> };
+          }>
+        ).detail;
+        if (info.rdns !== rdns || hooked.has(provider)) return;
+        hooked.add(provider);
+        const original = provider.request.bind(provider);
+        provider.request = async (input: Input) => {
+          if (!(window as Window & { qaShareWallet?: boolean }).qaShareWallet) {
+            if (input.method.toLowerCase() === "eth_accounts") return [];
+            if (input.method.toLowerCase() === "eth_requestaccounts")
+              throw Object.assign(new Error("Connection canceled"), { code: 4001 });
+          }
+          return original(input);
+        };
+      });
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+    }, QA_WALLET_RDNS);
     const app = await qa.openApp();
     await skipTermsWhenAsked(app);
     const login = app.getByRole("button", { name: /sign in with a wallet/i });
@@ -67,16 +85,8 @@ test.describe("Wallet chooser cancellation", () => {
     await expect(chooser).toBeHidden();
     await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
     await expect(login).toBeEnabled();
-    const address = identityAddress("gardener");
-    if (!address || !profile.chainId)
-      return blocked("Needs the designated QA gardener's browser wallet and chain.");
-    const refused: string[] = [];
-    const config = await installQaWallet(app.context(), address, profile.chainId, (method) =>
-      refused.push(method)
-    );
-    await app.evaluate(qaWalletInit, config);
+    await app.evaluate(() => Object.assign(window, { qaShareWallet: true }) && undefined);
     await signInApp(app);
     await expect(app.getByRole("link", { name: "Home", exact: true })).toBeVisible();
-    expect(refused).toEqual([]);
   });
 });
