@@ -76,9 +76,8 @@ async function timeline(page: Page, eventId: string, raised: boolean, reason: st
   expect(eventId).toMatch(/^42161-0x[0-9a-f]{64}-\d+$/);
   const list = page.getByRole("region", { name: "Timeline", exact: true });
   const row = list.locator('[data-event-id="' + eventId + '"]');
-  await expect(
-    row.getByText(raised ? "Under review by stewards" : "Review resolved", { exact: true })
-  ).toBeVisible({ timeout: 90000 });
+  await expect(row).toBeVisible({ timeout: 90000 });
+  await expect(row).toContainText(raised ? "Under review by stewards" : "Review resolved");
   await expect(row.getByText("Reason: " + reason, { exact: true })).toBeVisible({ timeout: 45000 });
 }
 
@@ -339,15 +338,30 @@ test("QA-HUB-DISPUTE-HISTORY Read an existing dispute reason in its own timeline
     { garden }
   );
   if (!pools.CommitmentPool.length) blocked("Needs a registered pool in the configured QA garden.");
-  const data = await query<{
-    CommitmentEvent: { id: string; commitmentId: string; eventType: string; data: string }[];
-  }>(
-    page,
-    endpoint,
-    "query($pools:[numeric!]!){CommitmentEvent(where:{chainId:{_eq:42161},poolId:{_in:$pools},eventType:{_in:[DISPUTED,DISPUTE_RESOLVED]},data:{_is_null:false}},order_by:[{timestamp:desc},{id:desc}],limit:1){id commitmentId eventType data}}",
-    { pools: pools.CommitmentPool.map((p) => p.poolId) }
-  );
-  const latest = data.CommitmentEvent[0];
+  // The audit row records only fields emitted on chain. A dispute carries a promise
+  // ID, so scope through the garden's commitments before looking up its history.
+  type Entry = { id: string; commitmentId: string; eventType: string; data: string };
+  const poolIds = pools.CommitmentPool.map((p) => p.poolId);
+  let after = "0";
+  let latest: Entry | undefined;
+  while (!latest) {
+    const { Commitment } = await query<{ Commitment: { commitmentId: string }[] }>(
+      page,
+      endpoint,
+      "query($pools:[numeric!]!,$after:numeric!){Commitment(where:{chainId:{_eq:42161},poolId:{_in:$pools},creationSeen:{_eq:true},commitmentId:{_gt:$after}},order_by:{commitmentId:asc},limit:100){commitmentId}}",
+      { pools: poolIds, after }
+    );
+    if (!Commitment.length) break;
+    const ids = Commitment.map((row) => String(row.commitmentId));
+    const data = await query<{ CommitmentEvent: Entry[] }>(
+      page,
+      endpoint,
+      "query($ids:[numeric!]!){CommitmentEvent(where:{chainId:{_eq:42161},commitmentId:{_in:$ids},eventType:{_in:[DISPUTED,DISPUTE_RESOLVED]},data:{_is_null:false}},order_by:[{timestamp:desc},{id:desc}],limit:1){id commitmentId eventType data}}",
+      { ids }
+    );
+    latest = data.CommitmentEvent[0];
+    after = ids[ids.length - 1];
+  }
   if (!latest)
     blocked("Needs a recorded dispute or resolution with a reason in the designated QA garden.");
   expect(latest.commitmentId).toMatch(/^\d+$/);

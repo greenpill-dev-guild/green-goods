@@ -1,5 +1,5 @@
-import { getAddress } from "viem";
-import { actors, event, hashes, pooling, read } from "./qa-request-journey";
+import { getAddress, type Address } from "viem";
+import { actors, event, hashes, pooling, read, steward } from "./qa-request-journey";
 import {
   appPage,
   currentRow,
@@ -61,18 +61,30 @@ async function confirmFromHub(qa: QaCase, id: "ADM-145" | "ADM-200") {
   });
   expect(await currentRow(f.id)).toMatchObject({ state: final ? 5 : 4, confirmationCount: next });
   await hub.reload();
-  if (final) {
-    await expect(
-      hub
-        .getByTestId("review-confirm-queue")
-        .or(hub.getByText("Nothing to confirm", { exact: true }))
-        .first()
-    ).toBeVisible({ timeout: 90000 });
-    await expect(row).toHaveCount(0);
-  } else
-    await expect(row).toContainText(next + " of " + f.row.confirmationThreshold + " confirmed", {
+  await expect(
+    hub
+      .getByTestId("review-confirm-queue")
+      .or(hub.getByText("Nothing to confirm", { exact: true }))
+      .first()
+  ).toBeVisible({ timeout: 90000 });
+  await expect(row).toHaveCount(0, { timeout: 90000 });
+  if (!final) {
+    // This signer no longer has an action in Review. The canonical receipt and current
+    // count above prove progress. The inspector shows that exact confirmation after reload.
+    await hub.goto(
+      new URL("/garden/pool/" + f.id + "?gardenId=" + f.garden, profile.hubOrigin).href
+    );
+    const panel = hub.locator('[data-component="CommitmentDialogPanel"]');
+    await expect(panel).toContainText(f.title, { timeout: 90000 });
+    await expect(panel).toHaveAttribute("data-state", "ready_for_confirmation");
+    const timeline = panel.getByRole("region", { name: "Timeline" });
+    const receipt = timeline.locator(
+      '[data-event-id^="42161-' + qa.broadcasts[0].toLowerCase() + '-"]'
+    );
+    await expect(receipt.getByText("Confirmation recorded", { exact: true })).toBeVisible({
       timeout: 90000,
     });
+  }
 }
 async function appConfirmation(qa: QaCase, prior: number) {
   const caseId = "PWA-118";
@@ -143,6 +155,29 @@ async function appConfirmation(qa: QaCase, prior: number) {
     final ? /kept/i : /confirm/i
   );
 }
+async function ordinaryObserver(f: PromiseFixture, caseId: "PWA-088" | "ADM-075", sender: Address) {
+  const account = identityAddress(caseId === "ADM-075" ? "evaluator" : "steward");
+  if (!account)
+    blocked("Needs a configured second QA account to read the ordinary confirmer's queue.");
+  const viewer = getAddress(account);
+  if (viewer === sender || (await read("isContributor", f.id, viewer)))
+    blocked(
+      "Needs a confirmer distinct from the submitting lead and outside the contributor team."
+    );
+  const named = await read("getConfirmers", f.id);
+  const gardenConfirms =
+    named.length === 0 && f.row.direction === 0 && f.row.counterpartyKind === 0;
+  const eligible = named.length
+    ? named.includes(viewer)
+    : gardenConfirms
+      ? viewer !== f.row.counterparty && (await steward(f.row.counterparty, viewer))
+      : viewer === (f.row.direction === 0 ? f.row.counterparty : f.row.creator);
+  if (!eligible)
+    blocked(
+      "Needs the second QA account to be a named ordinary confirmer or the eligible default confirmer for this promise."
+    );
+  return { gardenConfirms, confirmingGarden: gardenConfirms ? f.row.counterparty : f.garden };
+}
 async function send(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
   const f = await fixture(
     caseId,
@@ -152,6 +187,7 @@ async function send(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
   const sender = getAddress(identityAddress(qa.identity)!);
   if (f.row.leadProvider !== sender || !f.row.evidenceCount)
     blocked("Needs the signed-in lead provider and recorded evidence.");
+  await ordinaryObserver(f, caseId, sender);
   const hubMode = caseId === "ADM-075";
   const page = hubMode
     ? await hubPage(qa, "/garden/pool/" + f.id + "?gardenId=" + f.garden)
@@ -190,17 +226,19 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
     commitmentId: f.id,
   });
   eligible(f, 4, "Needs the submitted promise still awaiting confirmation.");
+  const { gardenConfirms, confirmingGarden } = await ordinaryObserver(f, caseId, signer);
   if (caseId === "ADM-075") {
-    const hub = await hubPage(qa, "/review/confirm?gardenId=" + f.garden);
-    await expect(hub.getByTestId("review-confirm-" + f.id)).toContainText(f.title, {
-      timeout: 90000,
-    });
-  } else
-    await inbox(
-      await appPage(qa),
-      f,
-      f.row.direction === 0 && f.row.counterpartyKind === 0 ? "To confirm" : "Live"
-    );
+    const hub = await hubPage(qa, "/review/confirm?gardenId=" + confirmingGarden);
+    const row = hub.getByTestId("review-confirm-" + f.id);
+    await expect(row).toContainText(f.title, { timeout: 90000 });
+    await expect(row.getByRole("button", { name: /^Confirm Kept/ })).toBeEnabled();
+  } else {
+    const app = await appPage(qa);
+    await inbox(app, f, gardenConfirms ? "To confirm" : "Live");
+    await expect(
+      app.getByRole("button", { name: /^Confirm (It Was Kept|the Work|Kept)/i })
+    ).toBeEnabled();
+  }
 }
 test.describe("Steward confirmation queue", () => {
   test.use({ identity: "steward", writes: true });
@@ -223,9 +261,12 @@ test.describe("Provider and second confirmer", () => {
     test.use({ identity: "evaluator", writes: true });
     test("PWA-118 Second named confirmer completes the same promise", async ({ qa }) =>
       appConfirmation(qa, 1));
-    test("ADM-075 Independent confirmer finds the submitted promise in the Hub", async ({ qa }) =>
-      queueAfterSend(qa, "ADM-075"));
   });
+});
+test.describe("Hub confirmation inbox after provider submission", () => {
+  test.use({ identity: "evaluator" });
+  test("ADM-075 Independent confirmer finds the submitted promise in the Hub", async ({ qa }) =>
+    queueAfterSend(qa, "ADM-075"));
 });
 test.describe("App confirmation inbox after provider submission", () => {
   test.use({ identity: "steward" });
