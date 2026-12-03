@@ -95,15 +95,22 @@ async function exerciseCycle(
     );
   if (!season && (pool.state !== 3 || !pool.openSeasonCycleId))
     return blocked("Needs an open Season in the designated QA garden for the relay Campaign.");
-  let expired = false;
-  if (!season) {
-    const selected = (await rpc.readContract({
+  const readSeason = () =>
+    rpc.readContract({
       ...contract,
       functionName: "getCycle",
       args: [pool.openSeasonCycleId],
-    })) as { poolId: bigint; cycleType: number; state: number; endTime: bigint };
+    }) as Promise<{
+      poolId: bigint;
+      cycleType: number;
+      state: number;
+      startTime: bigint;
+      endTime: bigint;
+    }>;
+  if (!season) {
+    const selected = await readSeason();
     expect(selected).toMatchObject({ poolId, cycleType: 0, state: 2 });
-    expired = selected.endTime < (await rpc.getBlock()).timestamp;
+    const expired = selected.endTime < (await rpc.getBlock()).timestamp;
     // Older Hub releases show chain state even after the end date.
     const standing = existing.getByText(expired ? /^(Ended|Open)$/ : /^Open$/);
     await expect(standing).toBeVisible({
@@ -179,13 +186,29 @@ async function exerciseCycle(
   });
   await expect(submit).toBeEnabled();
   if (mode === "preview") return;
-  if (caseId === "ADM-038" && expired)
-    blocked(
-      "Needs an open QA Season still within its dates for the relay Campaign. The existing Season has ended."
-    );
   const type = season ? 0 : 1,
     from = BigInt(dates.start),
     to = BigInt(dates.end);
+  const campaignFitsSeason = async () => {
+    const [[currentId, current], selected, { timestamp }] = await Promise.all([
+      readPool(),
+      readSeason(),
+      rpc.getBlock(),
+    ]);
+    return (
+      currentId === poolId &&
+      current.openSeasonCycleId === pool.openSeasonCycleId &&
+      selected.poolId === poolId &&
+      selected.cycleType === 0 &&
+      selected.state === 2 &&
+      selected.startTime <= timestamp &&
+      timestamp < selected.endTime &&
+      selected.startTime <= from &&
+      to <= selected.endTime
+    );
+  };
+  if (!season && !(await campaignFitsSeason()))
+    blocked("Needs a running QA Season that contains all the requested Campaign dates.");
   const seededId = async () => {
     const seedHash = qa.broadcasts[0];
     if (!seedHash || !isHash(seedHash))
@@ -219,6 +242,7 @@ async function exerciseCycle(
     acceptsCall: async (data) => {
       const i = nextIndex++;
       if (i !== qa.broadcasts.length || i >= count) return false;
+      if (!season && !(await campaignFitsSeason())) return false;
       if (i === 0) {
         const call = decodeFunctionData({ abi, data });
         const cid = call.args?.[4];
