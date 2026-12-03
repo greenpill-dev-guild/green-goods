@@ -23,7 +23,7 @@ import {
   profile,
   signInApp,
   signInHub,
-  skipTermsNotice,
+  skipTermsWhenAsked,
   test,
   type QaCase,
 } from "./qa-test";
@@ -74,9 +74,9 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
     blocked("Needs a Ready or Open pool in the steward's QA garden.");
   expect(getAddress(pool.garden)).toBe(garden);
   const hub = await qa.openHub();
+  await skipTermsWhenAsked(hub);
   await signInHub(hub);
   await hub.goto(new URL("/garden/pool?gardenId=" + garden, profile.hubOrigin).href);
-  await skipTermsNotice(hub);
   const cycles = hub.locator('[data-component="PoolCyclesCard"]');
   const reader = hub.locator('[data-component="GardenPoolReaderView"]');
   await expect(cycles.or(reader).first()).toBeVisible({ timeout: 45000 });
@@ -228,9 +228,9 @@ async function exerciseCycle(qa: QaCase, caseId: "ADM-038" | "ADM-057", mode: "p
   await expect(row).toContainText(name, { timeout: 60000 });
   await expect(row.getByText("Open", { exact: true })).toBeVisible();
   const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
   await signInApp(app);
   await app.goto(new URL("/home/" + garden, profile.appOrigin).href);
-  await skipTermsNotice(app);
   await app.getByTestId("garden-header").filter({ visible: true }).getByTestId("tab-pool").click();
   const card = app.locator('button[data-pressable="card"]').filter({ hasText: name });
   await expect(card.getByText(kind, { exact: true })).toBeVisible({ timeout: 60000 });
