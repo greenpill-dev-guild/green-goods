@@ -1,0 +1,160 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { type Page } from "@playwright/test";
+import {
+  createPublicClient,
+  encodeFunctionData,
+  getAddress,
+  http,
+  type Address,
+  type Hex,
+} from "viem";
+import { arbitrum } from "viem/chains";
+import { abi, actors, event, hashes, landed, pooling, read } from "./qa-request-journey";
+import {
+  blocked,
+  expect,
+  identityAddress,
+  profile,
+  signInApp,
+  signInHub,
+  skipTermsWhenAsked,
+  type QaCase,
+} from "./qa-test";
+
+const rpc = createPublicClient({ chain: arbitrum, transport: http() });
+export type PromiseRow = Awaited<ReturnType<typeof getPromise>>;
+// The full ABI also returns the immutable terms and confirmation counts.
+function getPromise(id: bigint) {
+  return rpc.readContract({
+    abi,
+    address: pooling,
+    functionName: "getCommitment",
+    args: [id],
+  }) as Promise<{
+    poolId: bigint;
+    state: number;
+    creator: Address;
+    leadProvider: Address;
+    counterparty: Address;
+    counterpartyKind: number;
+    direction: number;
+    claimType: number;
+    claimMode: number;
+    evidenceCount: number;
+    confirmationCount: number;
+    confirmationThreshold: number;
+    metadataCID: string;
+    consideration: { amount: bigint };
+    requirements: { actionUID: bigint; approvedCount: number; requiredCount: number }[];
+  }>;
+}
+export const currentRow = getPromise;
+type CaseFixture = { job: string; garden: string; creator: string; creationHash: Hex };
+export async function fixture(caseId: string, need: string, source?: "ADM-125" | "ADM-140") {
+  const { a, b, garden } = actors(),
+    job = process.env.GREEN_GOODS_QA_JOB;
+  if (!job) return blocked(need);
+  const tag = createHash("sha256").update(job).digest("hex").slice(0, 16);
+  // Alternative terminal branches need separate records. The private manifest
+  // names the originating receipt, never an arbitrary promise ID to mutate.
+  const file = process.env.GREEN_GOODS_QA_PROMISE_FIXTURES;
+  const designated: CaseFixture | undefined = file
+    ? JSON.parse(readFileSync(file, "utf8"))[caseId]
+    : undefined;
+  let hash: Hex, creator: Address, title: string;
+  if (designated) {
+    expect(designated.job).toBe(job);
+    expect(getAddress(designated.garden)).toBe(garden);
+    creator = getAddress(designated.creator);
+    expect([a, b]).toContain(creator);
+    expect(designated.creationHash).toMatch(/^0x[0-9a-f]{64}$/i);
+    hash = designated.creationHash;
+    title = "SYNTHETIC QA ONLY - " + caseId + " " + tag;
+  } else {
+    if (!source) return blocked(need);
+    const receipts = hashes(source, garden, a);
+    if (!receipts.length) return blocked(need);
+    expect(receipts).toHaveLength(1);
+    [hash] = receipts;
+    creator = a;
+    title = "SYNTHETIC QA ONLY - " + source + " " + tag;
+  }
+  const seed = await event(hash, pooling, creator, "CommitmentCreated");
+  expect(typeof seed.commitmentId).toBe("bigint");
+  const id = seed.commitmentId as bigint,
+    row = await getPromise(id);
+  expect(row.creator).toBe(creator);
+  expect(row.consideration.amount).toBe(0n);
+  expect(getAddress((await read("getPool", row.poolId)).garden)).toBe(garden);
+  expect(seed.poolId).toBe(row.poolId);
+  return { id, row, title, garden };
+}
+export type PromiseFixture = Awaited<ReturnType<typeof fixture>>;
+export async function appPage(qa: QaCase) {
+  const page = await qa.openApp();
+  await skipTermsWhenAsked(page);
+  await signInApp(page);
+  return page;
+}
+export async function detail(page: Page, f: PromiseFixture) {
+  await page.goto(new URL("/home/" + f.garden + "/commitments/" + f.id, profile.appOrigin).href);
+  await expect(page.getByRole("heading", { name: f.title, exact: true })).toBeVisible({
+    timeout: 90000,
+  });
+}
+export async function hubPage(qa: QaCase, path: string) {
+  const page = await qa.openHub("/");
+  await skipTermsWhenAsked(page);
+  await signInHub(page);
+  await page.goto(new URL(path, profile.hubOrigin).href);
+  return page;
+}
+export async function exact(
+  qa: QaCase,
+  page: Page,
+  f: PromiseFixture,
+  fn: string,
+  args: unknown[]
+) {
+  const data = encodeFunctionData({ abi, functionName: fn, args: [f.id, ...args] });
+  await qa.authorizeWrite(page, f.garden, {
+    contracts: [pooling],
+    requests: [],
+    acceptsCall: (call) => call === data,
+  });
+}
+export async function oneEvent(qa: QaCase, name: string, expected: Record<string, unknown>) {
+  const result = await event(
+    await landed(qa, 1),
+    pooling,
+    getAddress(identityAddress(qa.identity)!),
+    name
+  );
+  expect(result).toMatchObject(expected);
+}
+export async function metadata(page: Page, cid: string) {
+  const key = cid.replace(/^ipfs:\/\//, "");
+  if (!/^(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/.test(key))
+    throw new Error("Invalid immutable document CID");
+  const reply = await page.request.get("https://gateway.pinata.cloud/ipfs/" + key);
+  expect(reply.ok(), "the pinned document is readable").toBe(true);
+  return reply.json();
+}
+export async function inbox(page: Page, f: PromiseFixture, tab: "To confirm" | "Live" | "History") {
+  await page.goto(new URL("/home", profile.appOrigin).href);
+  await page.getByTestId("commitments-sheet-button").click();
+  const sheet = page.getByRole("dialog");
+  await sheet
+    .getByTestId(
+      "tab-" + ({ "To confirm": "to-confirm", Live: "live", History: "over-time" } as const)[tab]
+    )
+    .click();
+  const card = sheet.getByRole("button").filter({ hasText: f.title });
+  await expect(card.first()).toBeVisible({ timeout: 90000 });
+  await card.first().click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname.toLowerCase() === "/home/" + f.garden.toLowerCase() + "/commitments/" + f.id
+  );
+}
