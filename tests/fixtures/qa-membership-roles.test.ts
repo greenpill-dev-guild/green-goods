@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   hasCommitmentRole,
   requireCurrentGrant,
+  requireExistingProtocolHat,
   requireStewardSubroles,
 } from "../production-qa/qa-membership";
 
@@ -86,6 +87,25 @@ describe("membership role restoration", () => {
       ({ functionName, blockNumber }) => functionName === held && blockNumber === 9n
     );
     expect(await hasCommitmentRole(account, 9n)).toBe(true);
+  });
+  it("refuses a garden grant that would add a protocol-wide hat", async () => {
+    reader.readContract
+      .mockResolvedValueOnce(42n)
+      .mockResolvedValueOnce(account)
+      .mockResolvedValueOnce(false);
+    await expect(requireExistingProtocolHat(account)).rejects.toThrow(/protocol Gardener hat/);
+  });
+  it("accepts an existing protocol hat", async () => {
+    reader.readContract
+      .mockResolvedValueOnce(42n)
+      .mockResolvedValueOnce(account)
+      .mockResolvedValueOnce(true);
+    await expect(requireExistingProtocolHat(account)).resolves.toBeUndefined();
+  });
+  it("skips the ownership read when the protocol hat is disabled", async () => {
+    reader.readContract.mockResolvedValueOnce(0n);
+    await expect(requireExistingProtocolHat(account)).resolves.toBeUndefined();
+    expect(reader.readContract).toHaveBeenCalledTimes(1);
   });
   it("allows the clean join baseline when none of the six hats is held", async () => {
     reader.readContract.mockResolvedValue(false);

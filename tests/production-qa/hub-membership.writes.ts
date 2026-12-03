@@ -13,6 +13,7 @@ import {
   exactRole,
   hasCommitmentRole,
   requireCurrentGrant,
+  requireExistingProtocolHat,
   requireSoleGardenerReset,
   flags,
   hats,
@@ -197,6 +198,7 @@ test.describe("Add QA gardeners one entry at a time", () => {
         "Needs a managing steward holding an explicit Gardener hat as the existing-holder control."
       );
     for (const account of recipients) {
+      await requireExistingProtocolHat(account);
       if (
         (await exactRole(account, "isGardenerOf")) ||
         (await exactRole(account, "isOwnerOf")) ||
@@ -298,11 +300,16 @@ test.describe("Add QA gardeners one entry at a time", () => {
           address,
         ])
       );
-      const allowed = new Set(resets.keys());
       await qa.authorizeWrite(hub, garden, {
         contracts: [hats],
         requests: [],
-        acceptsCall: (data) => allowed.delete(data),
+        acceptsCall: async (data) => {
+          const account = resets.get(data);
+          if (!account) return false;
+          resets.delete(data);
+          await requireCurrentGrant(account, 0, receipt.transactionHash, receipt.blockNumber);
+          return true;
+        },
       });
       await hub.getByRole("button", { name: "Remove 2 Roles", exact: true }).click();
       await landed(qa, 3);
