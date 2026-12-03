@@ -1,0 +1,403 @@
+import { createHash } from "node:crypto";
+import { encodeFunctionData, getAddress, type Address } from "viem";
+import type { Locator, Page } from "@playwright/test";
+import type {
+  GardenJoinRequestKind,
+  GardenJoinRequestQueueItem,
+} from "../../packages/shared/src/public-contracts/join-requests";
+import {
+  appGarden,
+  exactRole,
+  flags,
+  gardenAbi,
+  hats,
+  hatsAbi,
+  hubMembers,
+  jobTxs,
+  landed,
+  membershipTarget,
+  rpc,
+} from "./qa-membership";
+import {
+  blocked,
+  connectHubWallet,
+  expect,
+  identityAddress,
+  profile,
+  skipTermsWhenAsked,
+  test,
+  type QaCase,
+} from "./qa-test";
+
+const service = "https://agent.greengoods.app";
+function collection() {
+  return service + "/public/gardens/" + membershipTarget().garden.toLowerCase() + "/join-requests";
+}
+function endpoint(url: string) {
+  return new RegExp("^" + url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$");
+}
+function noteFor(purpose: string) {
+  const job = process.env.GREEN_GOODS_QA_JOB;
+  if (!job) blocked("Needs the private QA job identifier for these disposable requests.");
+  return (
+    "Release QA " + purpose + " " + createHash("sha256").update(job).digest("hex").slice(0, 16)
+  );
+}
+async function serviceReady(page: Page, kind: GardenJoinRequestKind) {
+  const response = await page.request.get(service + "/public/features/garden-join-requests");
+  expect(response.ok()).toBe(true);
+  const state = await response.json();
+  expect(state.ok).toBe(true);
+  if (!state.enabled || !(state.supportedKinds ?? ["garden_membership"]).includes(kind))
+    blocked("Needs the deployed Agent request service enabled for " + kind + ".");
+}
+async function openQueue(qa: QaCase, kind: GardenJoinRequestKind, surface: "app" | "hub") {
+  if (!(await flags()).manager)
+    blocked("Needs a steward with manage rights in the designated QA garden.");
+  let page: Page, queue: Locator;
+  if (surface === "app") {
+    const { app, header } = await appGarden(qa);
+    page = app;
+    await header.getByTestId("tab-gardeners").click();
+    queue = app.getByRole("region", { name: "Asking to Join" });
+  } else {
+    page = await hubMembers(qa);
+    queue = page.getByTestId(
+      kind === "steward_access" ? "community-steward-requests" : "community-join-requests"
+    );
+  }
+  await serviceReady(page, kind);
+  const load = queue.getByRole("button", { name: /Check Who.s Asking/i });
+  await expect(load).toBeVisible({ timeout: 45000 });
+  const { garden } = membershipTarget();
+  await qa.authorizeWrite(page, garden, {
+    contracts: [],
+    requests: [],
+    joinProof: { kind, action: "list" },
+  });
+  const listed = page.waitForResponse(
+    (r) =>
+      r.request().method() === "GET" &&
+      r.url().split("?")[0] === collection() &&
+      new URL(r.url()).searchParams.get("state") === "pending" &&
+      (new URL(r.url()).searchParams.get("kind") ?? "garden_membership") === kind
+  );
+  await load.click();
+  const response = await listed;
+  expect(response.ok()).toBe(true);
+  const data = (await response.json()) as {
+    ok: boolean;
+    items: GardenJoinRequestQueueItem[];
+    nextCursor?: string;
+  };
+  expect(data.ok).toBe(true);
+  return { page, queue, items: data.items, surface };
+}
+type Queue = Awaited<ReturnType<typeof openQueue>>;
+function ownRequest(
+  { items, queue }: Queue,
+  kind: GardenJoinRequestKind,
+  account: Address,
+  purpose: string
+) {
+  const note = noteFor(purpose);
+  const matches = items.filter(
+    (r) =>
+      (r.kind ?? "garden_membership") === kind &&
+      r.state === "pending" &&
+      getAddress(r.accountAddress) === account &&
+      r.note === note
+  );
+  if (!matches.length)
+    blocked(
+      "Needs a pending " +
+        kind +
+        " request for the designated QA " +
+        purpose +
+        " account, labeled for this job, on the first queue page."
+    );
+  expect(matches).toHaveLength(1);
+  const item = matches[0];
+  expect(item.id).toMatch(/^[a-z0-9-]{1,128}$/i);
+  expect(item.revision).toBeGreaterThanOrEqual(0);
+  const row = queue
+    .getByRole("article")
+    .filter({ has: queue.page().getByText(note, { exact: true }) });
+  return { item, row };
+}
+type Target = ReturnType<typeof ownRequest>;
+async function welcome(qa: QaCase, q: Queue, target: Target, kind: GardenJoinRequestKind) {
+  const { garden, steward } = membershipTarget();
+  const { item, row } = target;
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(item.note!);
+  const person = getAddress(item.accountAddress);
+  const role = kind === "steward_access" ? "isOperatorOf" : "isGardenerOf";
+  if (await exactRole(person, role))
+    blocked("Needs the QA requester's target hat unassigned at the start of this job.");
+  if (kind === "steward_access" && !(await exactRole(steward, "isOwnerOf")))
+    blocked("Needs an independent garden owner permitted to assign the Steward hat.");
+  const url = collection() + "/" + item.id + "/resolve";
+  const grant = encodeFunctionData({
+    abi: hatsAbi,
+    functionName: "grantRole",
+    args: [garden, person, kind === "steward_access" ? 2 : 0],
+  });
+  await qa.authorizeWrite(q.page, garden, {
+    contracts: [hats],
+    requests: [endpoint(url)],
+    acceptsCall: (call) => call === grant,
+    joinProof: { kind, action: "welcome", id: item.id, revision: item.revision },
+  });
+  const resolves = q.page.waitForResponse(
+    (r) => r.url() === url && r.request().method() === "POST",
+    { timeout: 160000 }
+  );
+  await row
+    .getByRole("button", {
+      name: kind === "steward_access" ? "Approve Steward Access" : "Welcome",
+      exact: true,
+    })
+    .click();
+  const response = await resolves;
+  expect(response.ok()).toBe(true);
+  const outcome = await response.json();
+  const notice = q.queue.getByText(
+    kind === "steward_access" ? "Steward access was confirmed." : "The gardener was welcomed.",
+    { exact: true }
+  );
+  if (response.status() === 202) {
+    expect(outcome.request).toMatchObject({ id: item.id, state: "pending" });
+    await expect(notice).toHaveCount(0);
+    blocked(
+      "The Agent still reports the role grant pending. Reconcile its receipt and request before another attempt."
+    );
+  }
+  expect(outcome.request).toMatchObject({ id: item.id, state: "welcomed" });
+  await landed(qa, 1);
+  expect(await exactRole(person, role)).toBe(true);
+  await expect(notice).toBeVisible();
+  await expect(row).toHaveCount(0);
+}
+async function decline(qa: QaCase, q: Queue, target: Target) {
+  const { garden } = membershipTarget(),
+    { item, row } = target,
+    reason = noteFor("declined");
+  await row.getByRole("button", { name: "Decline", exact: true }).click();
+  const confirm = row.getByRole("button", { name: "Decline", exact: true });
+  await expect(confirm).toBeDisabled();
+  await row.getByRole("textbox", { name: "Reason for declining" }).fill(reason);
+  const url = collection() + "/" + item.id + "/resolve";
+  await qa.authorizeWrite(q.page, garden, {
+    contracts: [],
+    requests: [endpoint(url)],
+    joinProof: {
+      kind: "garden_membership",
+      action: "decline",
+      id: item.id,
+      revision: item.revision,
+      reason,
+    },
+  });
+  const resolved = q.page.waitForResponse(
+    (r) => r.url() === url && r.request().method() === "POST"
+  );
+  await confirm.click();
+  const response = await resolved;
+  expect(response.status()).toBe(200);
+  expect((await response.json()).request).toMatchObject({ id: item.id, state: "declined", reason });
+  await expect(q.queue.getByText("They were declined.", { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+}
+
+test.describe("Resolve the current job's QA requests", () => {
+  test.use({ identity: "steward", writes: true });
+  test("PWA-053 Welcome and decline two distinct QA join requests from Gardeners", async ({
+    qa,
+  }) => {
+    const q = await openQueue(qa, "garden_membership", "app"),
+      { gardener, garden } = membershipTarget();
+    const second = identityAddress("evaluator");
+    if (!second || getAddress(second) === gardener)
+      blocked("Needs two distinct QA requesters, the gardener and evaluator.");
+    const welcomed = ownRequest(q, "garden_membership", gardener, "app welcome");
+    const declined = ownRequest(q, "garden_membership", getAddress(second), "app decline");
+    await expect(declined.row).toBeVisible();
+    if (
+      await rpc.readContract({
+        address: garden,
+        abi: gardenAbi,
+        functionName: "isGardener",
+        args: [getAddress(second)],
+      })
+    )
+      blocked("Needs a QA decline requester who is not already a garden member.");
+    await welcome(qa, q, welcomed, "garden_membership");
+    await decline(qa, q, declined);
+    expect(qa.broadcasts).toHaveLength(1);
+  });
+  test("ADM-054 Welcome the QA membership request and verify the directory", async ({ qa }) => {
+    const q = await openQueue(qa, "garden_membership", "hub"),
+      { gardener } = membershipTarget();
+    const target = ownRequest(q, "garden_membership", gardener, "hub welcome");
+    await expect(target.row.getByRole("heading")).toHaveText(
+      target.item.displayName.replace(/\.greengoods\.eth$/i, "")
+    );
+    await welcome(qa, q, target, "garden_membership");
+    await q.page.reload();
+    await expect(
+      q.page
+        .getByRole("listitem")
+        .filter({ has: q.page.locator('a[href*="member=' + gardener + '" i]') })
+        .first()
+    ).toBeVisible({ timeout: 90000 });
+  });
+  test("ADM-202 Approve the linked QA steward request and confirm the Steward hat", async ({
+    qa,
+  }) => {
+    const q = await openQueue(qa, "steward_access", "hub");
+    await welcome(
+      qa,
+      q,
+      ownRequest(q, "steward_access", membershipTarget().gardener, "steward access"),
+      "steward_access"
+    );
+  });
+});
+
+async function requesterDialog(qa: QaCase) {
+  const { garden } = membershipTarget();
+  if ((await flags()).ownAccess)
+    blocked("Needs a QA requester without stewardship of the selected garden.");
+  const page = await qa.openHub("/");
+  await skipTermsWhenAsked(page);
+  await connectHubWallet(page);
+  const noAccess = page.getByTestId("canvas-no-garden-access");
+  await expect(noAccess.or(page.getByTestId("main-sheet")).first()).toBeVisible({ timeout: 45000 });
+  if (!(await noAccess.isVisible()))
+    blocked("Needs a QA requester without access to any Hub workspace.");
+  await serviceReady(page, "steward_access");
+  await noAccess.getByRole("button", { name: "Request Steward Access", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Request Steward Access", exact: true });
+  await dialog.getByRole("textbox", { name: "Garden name or link" }).fill(garden);
+  const option = dialog
+    .getByRole("listitem")
+    .filter({ has: dialog.getByText(profile.gardenName!, { exact: true }) })
+    .getByRole("button");
+  const unavailable = dialog.getByText(
+    /No matching gardens|does not match a garden|already steward this garden/i
+  );
+  await expect(option.or(unavailable).first()).toBeVisible({ timeout: 45000 });
+  if (!(await option.isVisible()))
+    blocked("Needs an explicitly scoped QA garden available in the steward access chooser.");
+  await option.click();
+  await expect(dialog.getByRole("heading", { name: "Review Your Request" })).toBeVisible();
+  return { page, dialog };
+}
+test.describe("Requester access", () => {
+  test.use({ identity: "gardener" });
+  test("QA-STEWARD-ENTRY Read the real no-access chooser and inspect the protected route", async ({
+    qa,
+  }) => {
+    const { page, dialog } = await requesterDialog(qa);
+    await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeEnabled();
+    await page.goto(
+      new URL("/community/members?gardenId=" + membershipTarget().garden, profile.hubOrigin).href
+    );
+    await expect(page.getByTestId("canvas-no-garden-access")).toBeVisible({ timeout: 45000 });
+    await expect(page.getByTestId("community-steward-requests")).toHaveCount(0);
+  });
+  test("ADM-054 Verify the requester sees their confirmed QA membership in the App", async ({
+    qa,
+  }) => {
+    const { steward, gardener } = membershipTarget();
+    if (!jobTxs("ADM-054", steward).length)
+      blocked("Needs this job's confirmed ADM-054 membership grant.");
+    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
+    const { header } = await appGarden(qa);
+    await expect(header.getByRole("button", { name: /^Join Garden$|^Ask to Join/i })).toHaveCount(
+      0
+    );
+  });
+  test("ADM-202 Verify the requester enters the Hub only with the confirmed Steward role", async ({
+    qa,
+  }) => {
+    const { steward, gardener } = membershipTarget();
+    if (!jobTxs("ADM-202", steward).length)
+      blocked("Needs this job's confirmed ADM-202 grant and the separate requester account.");
+    expect(await exactRole(gardener, "isOperatorOf")).toBe(true);
+    const page = await hubMembers(qa);
+    await expect(page.getByRole("link", { name: "Manage Roles", exact: true }).first()).toBeVisible(
+      { timeout: 60000 }
+    );
+    await expect(page.getByTestId("canvas-no-garden-access")).toHaveCount(0);
+  });
+});
+test.describe("Submit a QA steward access request", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("ADM-201 Cancel, submit and verify a pending request confers no Hub access", async ({
+    qa,
+  }) => {
+    const { page, dialog } = await requesterDialog(qa);
+    const { garden, gardener } = membershipTarget();
+    const kind = "steward_access";
+    const read = async () => {
+      await qa.authorizeWrite(page, garden, {
+        contracts: [],
+        requests: [],
+        joinProof: { kind, action: "read_self" },
+      });
+      const result = page.waitForResponse(
+        (r) =>
+          r.request().method() === "GET" && r.url() === collection() + "/me?kind=steward_access"
+      );
+      await dialog.getByRole("button", { name: "Check Status", exact: true }).click();
+      const response = await result;
+      expect(response.ok()).toBe(true);
+      return (await response.json()).request;
+    };
+    if (await read())
+      blocked("Needs a requester with no unexpired steward-access request for this QA garden.");
+    const note = noteFor("steward access");
+    const input = {
+      kind,
+      displayName: process.env.GREEN_GOODS_QA_REQUESTER_DISPLAY_NAME ?? gardener,
+      requestedVia: "admin_access",
+      note,
+    } as const;
+    await dialog.getByRole("textbox", { name: "Note (optional)" }).fill(note);
+    const send = dialog.getByRole("button", { name: "Send Request", exact: true });
+    await qa.authorizeWrite(page, garden, {
+      contracts: [],
+      requests: [],
+      joinProof: { kind, action: "create", input, cancel: true },
+    });
+    await send.click();
+    await expect.poll(() => qa.cancelledJoinProofs()).toBe(1);
+    await expect(send).toBeEnabled();
+    expect(await read()).toBeNull();
+    await qa.authorizeWrite(page, garden, {
+      contracts: [],
+      requests: [endpoint(collection())],
+      joinProof: { kind, action: "create", input },
+    });
+    const created = page.waitForResponse(
+      (r) => r.url() === collection() && r.request().method() === "POST"
+    );
+    await send.click();
+    const result = await created;
+    expect(result.ok()).toBe(true);
+    expect((await result.json()).request).toMatchObject({
+      state: "pending",
+      kind,
+      requestedVia: "admin_access",
+    });
+    await expect(dialog.getByText("Pending review", { exact: true })).toBeVisible();
+    await page.reload();
+    await page.goto(new URL("/community/members?gardenId=" + garden, profile.hubOrigin).href);
+    await expect(page.getByTestId("canvas-no-garden-access")).toBeVisible({ timeout: 45000 });
+    await expect(page.getByTestId("community-steward-requests")).toHaveCount(0);
+    expect((await flags()).ownAccess).toBe(false);
+    expect(qa.broadcasts).toHaveLength(0);
+  });
+});
