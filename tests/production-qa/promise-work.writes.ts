@@ -644,21 +644,22 @@ test.describe("Read-only inspection of the Work start screen", () => {
       url = new URL("/home/garden", profile.appOrigin).href;
     await app.goto(url);
     await skipTermsNotice(app);
-    await expect(app.getByText("Logging work in " + profile.gardenName)).toBeVisible({
-      timeout: 45000,
-    });
     const start = app.locator('[data-component="WorkStart"]');
-    const legacyAction = app
-      .getByRole("radio", { name: /Learning Reflection/i })
-      .or(app.getByRole("option", { name: /Learning Reflection/i }))
-      .or(app.getByRole("button", { name: /Learning Reflection/i }));
-    await expect(start.or(legacyAction).first()).toBeVisible({ timeout: 45000 });
-    if (!(await start.isVisible())) {
-      await expect(legacyAction.first()).toBeVisible();
+    const legacyPrompt = app.getByText("What type of work are you submitting?", { exact: true });
+    await expect(start.or(legacyPrompt).first()).toBeVisible({ timeout: 45000 });
+    if ((await legacyPrompt.isVisible()) && !(await start.isVisible())) {
+      // The old loading screen shares this prompt. Wait for a real card or an explicit empty state.
+      const oldContent = app
+        .getByTestId("action-card")
+        .or(app.getByText(/no actions have been configured|no active actions at this time/i));
+      await expect(oldContent.first()).toBeVisible({ timeout: 45000 });
       blocked(
         "This release shows the older action-first Work composer; it predates the promise-first path in PWA-158."
       );
     }
+    await expect(start.getByText("Logging work in " + profile.gardenName)).toBeVisible({
+      timeout: 45000,
+    });
     if ((await start.getAttribute("data-screen")) === "actions") {
       await expect(
         start.getByRole("radio").or(start.getByRole("option")).or(start.getByRole("button")).first()
