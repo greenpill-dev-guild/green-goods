@@ -74,7 +74,7 @@ export const SHARDS = {
     description:
       "Arbitrum <-> Celo settlement lane, Garden Safe ownership spike, and a fork-local Cookie Jar credit round trip",
     glob:
-      "test/fork/{CrossChainSettlementLane,CrossChainGardenSafeOwner,CreditTreasuryRoundTrip}.t.sol",
+      "test/fork/{CrossChainSettlementLane,TASContributorSettlement,CrossChainGardenSafeOwner,CreditTreasuryRoundTrip}.t.sol",
   },
   "hats-module-upgrade-arbitrum": {
     chain: "ARBITRUM",

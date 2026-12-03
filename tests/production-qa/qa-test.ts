@@ -130,11 +130,16 @@ export const test = base.extend<
   writes: [false, { option: true }],
   walletListing: [undefined, { option: true }],
 
-  qaKeys: [async ({}, use) => use(takeQaKeys()), { scope: "worker", auto: true }],
+  qaKeys: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
+    async ({}, provide) => provide(takeQaKeys()),
+    { scope: "worker", auto: true },
+  ],
 
   // Taken once per worker before any browser starts, so no browser inherits the secret.
   qaPasskey: [
-    async ({}, use) => {
+    // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
+    async ({}, provide) => {
       let given: QaPasskeyGiven;
       try {
         given = { passkey: takeQaPasskey() };
@@ -142,12 +147,12 @@ export const test = base.extend<
         // takeQaPasskey's messages name the missing or invalid field, never a value.
         given = { passkey: null, problem: error instanceof Error ? error.message : String(error) };
       }
-      await use(given);
+      await provide(given);
     },
     { scope: "worker", auto: true },
   ],
 
-  qa: async ({ identity, writes: writeCase, walletListing, qaKeys }, use, testInfo) => {
+  qa: async ({ identity, writes: writeCase, walletListing, qaKeys }, provide, testInfo) => {
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
@@ -362,7 +367,7 @@ export const test = base.extend<
           allowed = withdrawal ? [] : scope.requests;
         },
       };
-      await use(qa);
+      await provide(qa);
     } finally {
       // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
       await browser.close().catch(() => undefined);
