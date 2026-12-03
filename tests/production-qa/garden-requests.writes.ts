@@ -362,7 +362,7 @@ test.describe("Review the membership introduction", () => {
       membershipTarget().gardener,
       "introduction"
     );
-    expect(item).toMatchObject(expected);
+    expect(item).toMatchObject({ ...expected });
     await expect(row).toContainText(expected.note);
     await expect(row).toContainText(expected.displayName.replace(/\.greengoods\.eth$/i, ""));
     saveIntroduction("reviewed", expected);

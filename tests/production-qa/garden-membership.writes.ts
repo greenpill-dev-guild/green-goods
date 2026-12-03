@@ -6,7 +6,14 @@ import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json
 import { canonicalReceipt } from "./qa-receipt";
 import { deployedIndexer, query } from "./qa-indexer";
 import { rpc } from "./qa-membership";
-import { parseEventLogs, type Abi, type Address, encodeFunctionData, getAddress } from "viem";
+import {
+  parseAbi,
+  parseEventLogs,
+  type Abi,
+  type Address,
+  encodeFunctionData,
+  getAddress,
+} from "viem";
 import {
   blocked,
   expect,
@@ -270,7 +277,9 @@ test.describe("Take up immediately after joining", () => {
       const receipt = await landed(qa, count);
       expect(getAddress(receipt.from)).toBe(gardener);
       const events = parseEventLogs({
-        abi: commitmentAbi,
+        abi: parseAbi([
+          "event CommitmentAccepted(uint256 indexed commitmentId,address indexed claimant,address indexed counterparty,uint8 kind,address gardenContext,address leadProvider,address providerGarden,address payerGarden)",
+        ]),
         eventName: "CommitmentAccepted",
         logs: receipt.logs.filter((log) => getAddress(log.address) === commitmentModule),
       });
