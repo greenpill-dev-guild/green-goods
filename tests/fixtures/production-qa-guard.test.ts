@@ -65,6 +65,30 @@ describe("production QA preflight", () => {
     expect(preflight(approval, observed, now).caseId).toBe("PWA-077");
   });
 
+  it("matches each identity's independent grant and refuses ambiguous grants", () => {
+    const gardener = approval.cases[0];
+    const evaluator = {
+      ...gardener,
+      signerRole: "evaluator" as const,
+      signerAddress: "0x00000000000000000000000000000000000000ce",
+      maxBroadcasts: 1,
+    };
+    const pair = { ...approval, cases: [gardener, evaluator] };
+    const second = {
+      ...observed,
+      signerAddress: evaluator.signerAddress,
+      signerRole: "evaluator" as const,
+    };
+    expect(preflight(pair, second, now)).toBe(evaluator);
+    expect(preflight(pair, { ...observed, signerRole: "gardener" }, now)).toBe(gardener);
+    expect(refusal(() => preflight(pair, { ...second, signerRole: "steward" }, now))).toBe(
+      "wrong-signer"
+    );
+    expect(
+      refusal(() => preflight({ ...pair, cases: [...pair.cases, evaluator] }, second, now))
+    ).toBe("wrong-signer");
+  });
+
   it("refuses a case the approval does not name", () => {
     expect(refusal(() => preflight(approval, { ...observed, caseId: "PWA-137" }, now))).toBe(
       "not-approved"
