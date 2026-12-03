@@ -34,6 +34,7 @@ import {
 } from "../fixtures/qa-signer";
 import {
   installQaWallet,
+  type QaWalletConfig,
   isOpenfortSignIn,
   publicRpcUrl,
   QA_WALLET_NAME,
@@ -114,11 +115,17 @@ interface WriteScope {
 type QaKeys = ReturnType<typeof takeQaKeys>;
 
 export const test = base.extend<
-  { identity: Identity; writes: boolean; qa: QaCase },
+  {
+    identity: Identity;
+    writes: boolean;
+    walletListing?: Pick<QaWalletConfig["info"], "name" | "rdns">;
+    qa: QaCase;
+  },
   { qaPasskey: QaPasskeyGiven; qaKeys: QaKeys }
 >({
   identity: ["steward", { option: true }],
   writes: [false, { option: true }],
+  walletListing: [undefined, { option: true }],
 
   qaKeys: [
     // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
@@ -142,7 +149,7 @@ export const test = base.extend<
     { scope: "worker", auto: true },
   ],
 
-  qa: async ({ identity, writes: writeCase, qaKeys }, provide, testInfo) => {
+  qa: async ({ identity, writes: writeCase, walletListing, qaKeys }, provide, testInfo) => {
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
@@ -274,7 +281,8 @@ export const test = base.extend<
                 ],
                 onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
-            : undefined
+            : undefined,
+          walletListing
         );
       }
       await browser.context.route("**/*", async (route) => {
