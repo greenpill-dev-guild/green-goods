@@ -43,6 +43,7 @@ function getPromise(id: bigint) {
     evidenceCount: number;
     confirmationCount: number;
     confirmationThreshold: number;
+    protocolFallbackEnabled: boolean;
     metadataCID: string;
     consideration: { amount: bigint };
     requirements: { actionUID: bigint; approvedCount: number; requiredCount: number }[];

@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:568a6072eb0a85ef7515e1cadd16907fd9c051e9bfd7c92ca8e60df50e82e051"
+source_digest: "sha256:80b890b11f4d0ba5c3dcef978a966954dbebb1bc5c0ab49a8d96befc86394dbf"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -535,8 +535,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-084` | Transaction | Garden · Settlement | Prepare the garden payout on a garden-beneficiary plan | Screenshot of the disbursements table |
 | `ADM-106` | Transaction | Review · Hypercerts | Mint a hypercert from an assessment | Recording of the mint and a screenshot of the hypercert |
 | `ADM-109` | Transaction | Garden · Settlement | Prepare a contributor payout on a contributor-consideration plan | Screenshot of the disbursements table |
-| `ADM-110` | Transaction | Garden · Commitment | Confirm as garden fallback with a reason when ordinary confirmation is unreachable | Screenshots of the fallback dialog and the Kept state |
-| `ADM-111` | Transaction | Garden · Commitment | Confirm for the Green Goods team on a commitment that allows it | Screenshots of the team fallback dialog and the Kept state |
 | `ADM-113` | Transaction | Garden · Commitment | Resolve a dispute as Restore Previous State | Screenshots of the outcome choices and the restored state |
 | `ADM-114` | Transaction | Garden · Commitment | Resolve a dispute as Kept | Screenshot of the Kept state with its reason |
 | `ADM-115` | Transaction | Garden · Commitment | Resolve a dispute as Canceled | Screenshot of the Canceled state with its reason |
@@ -559,6 +557,8 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-206` | Transaction | Service vouchers | Manage issuer listing and reserve limits with the correct authority | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-207` | Resilience | Settlement | Recover stale ledgers and refuse changed routes, fees and limits before sending | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-208` | Transaction | Settlement | Keep Safe proposal, execution and acknowledgment separate through retry | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
+| `ADM-213` | Transaction | Garden · Commitment | Confirm as garden fallback with a reason when ordinary confirmation is unreachable | Screenshots of the fallback dialog and the Kept state |
+| `ADM-214` | Transaction | Garden · Commitment | Confirm for the Green Goods team on a commitment that allows it | Screenshots of the team fallback dialog and the Kept state |
 
 ### P1 (96) {#green-goods-hub-p1}
 
@@ -826,6 +826,8 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-085` | Admin Dashboard · Dispatch a disbursement, then retry or requeue a failed one | 2026-09-21 | Split by act: dispatch, retry, requeue, a rejected wallet prompt, and Read Again are five independent results. | `ADM-120`, `ADM-121`, `ADM-122`, `ADM-123`, `ADM-124` |
 | `ADM-098` | Green Goods Hub · Notifications sheet lists needs-attention and recent activity for the garden | 2026-11-30 | The Hub now lists changes since the last visit and remembers which ones this device has seen. | `ADM-210` |
 | `ADM-108` | Green Goods Hub · Mobile chrome: the action button and bottom navigation reach the same acts | 2026-11-30 | The mobile Profile page now has separate tabs for identity and settings. | `ADM-211` |
+| `ADM-110` | Green Goods Hub · Confirm as garden fallback with a reason when ordinary confirmation is unreachable | 2026-12-02 | The inspector records who confirmed by fallback and the verbatim reason in Facts. | `ADM-213` |
+| `ADM-111` | Green Goods Hub · Confirm for the Green Goods team on a commitment that allows it | 2026-12-02 | The inspector records who confirmed by fallback and the verbatim reason in Facts. | `ADM-214` |
 | `ADM-129` | Admin Dashboard · Seed several commitments in one sitting with Add Another Like This and Create All | 2026-10-01 | Creation signing depends on wallet capability: atomic bundles of up to ten promises or one prompt per promise; unconditional sequential prompt counts no longer describe this flow. | `ADM-190` |
 | `ADM-150` | Admin Dashboard · Seeding several shows where each commitment stands, and ends on how each one went | 2026-10-01 | Creation progress distinguishes atomic bundle requests from individual wallet prompts and reports current per-copy outcomes; the fixed two-prompt progress and transaction-row UI are superseded. | `ADM-191` |
 | `ADM-175` | Admin Dashboard · A running season blocks starting a second one with a recovery path | 2026-09-24 | The running-season state does not expose Start Season, so the described wizard cannot be opened. The reachable pool-card action state is checked by ADM-172. | `ADM-176` |

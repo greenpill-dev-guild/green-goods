@@ -8377,8 +8377,37 @@
       "role": "steward",
       "tags": ["commitment", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-readiness-catalog-2026-09-21",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The inspector records who confirmed by fallback and the verbatim reason in Facts.",
+      "replacedBy": ["ADM-213"]
+    },
+    {
+      "id": "ADM-213",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Commitment",
+      "scenario": "Confirm as garden fallback with a reason when ordinary confirmation is unreachable",
+      "preconditions": [
+        "Steward of the pool's garden who is not a contributor on the commitment",
+        "A commitment ready for confirmation whose ordinary confirmation is unreachable. With named confirmers: fewer of them remain eligible than the threshold, because the rest are active contributors. With nobody named: the asker of a Request, or the counterparty of an Offer, is an active contributor. A garden counterparty is always reachable, so the counterparty must be a person"
+      ],
+      "steps": [
+        "Open the commitment and read the confirm bar and the facts",
+        "Press Confirm as Garden Fallback… and press Confirm as Garden Fallback with an empty reason",
+        "Type or pick a reason and confirm",
+        "Reload the Kept promise and read Confirmed by and Fallback reason in Facts."
+      ],
+      "expected": "The inspector says ordinary confirmation is unreachable and offers Confirm as Garden Fallback…; the dialog says it uses this garden's steward authority and that every frozen team address is blocked; an empty reason is refused; the reason is recorded as written, with no pinned document; the confirmation is one transaction, the commitment reads Kept, and Facts names the garden steward fallback authority and gives the exact reason.",
+      "evidence": "Screenshots of the fallback dialog and the Kept state",
+      "role": "steward",
+      "tags": ["commitment", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-readiness-catalog-2026-09-21"
+      "source": "qa-fallback-review-2026-12-02"
     },
     {
       "id": "ADM-111",
@@ -8402,8 +8431,37 @@
       "role": "steward",
       "tags": ["commitment", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-readiness-catalog-2026-09-21",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The inspector records who confirmed by fallback and the verbatim reason in Facts.",
+      "replacedBy": ["ADM-214"]
+    },
+    {
+      "id": "ADM-214",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Commitment",
+      "scenario": "Confirm for the Green Goods team on a commitment that allows it",
+      "preconditions": [
+        "Protocol steward who is neither a steward of the pool's garden nor a contributor on the commitment. A steward of both is offered the garden fallback instead",
+        "A commitment created with the Green Goods team fallback on, ready for confirmation, whose ordinary confirmation is unreachable (the same setup as ADM-110)"
+      ],
+      "steps": [
+        "On /community/coordination find the commitment under Protocol Confirmations, press Confirm Kept… on its row to open it, and read the confirm bar",
+        "Press Confirm for Green Goods Team… and press Confirm for Green Goods Team with an empty reason",
+        "Type or pick a reason and confirm",
+        "Reload the Kept promise and read Confirmed by and Fallback reason in Facts."
+      ],
+      "expected": "Confirm for Green Goods Team… is offered because the commitment lets the team step in; the dialog says it uses the Green Goods protocol garden's authority and that module ownership alone grants nothing; an empty reason is refused; the reason is recorded as written, with no pinned document; the confirmation is one transaction, the commitment reads Kept, and Facts names the Green Goods team fallback authority and gives the exact reason.",
+      "evidence": "Screenshots of the team fallback dialog and the Kept state",
+      "role": "steward",
+      "tags": ["commitment", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-readiness-catalog-2026-09-21"
+      "source": "qa-fallback-review-2026-12-02"
     },
     {
       "id": "ADM-112",
