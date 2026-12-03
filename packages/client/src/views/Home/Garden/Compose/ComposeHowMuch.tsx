@@ -110,6 +110,8 @@ export function ComposeHowMuch({
           id="compose-label"
           type="text"
           value={unitLabel}
+          required
+          aria-required="true"
           maxLength={COMMITMENT_UNIT_LABEL_MAX_LENGTH}
           placeholder={formatMessage({
             id: isGardenWork

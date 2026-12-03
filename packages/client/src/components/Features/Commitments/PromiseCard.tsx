@@ -100,7 +100,7 @@ export function PromiseCard({
 
       <span className="flex h-4 min-w-0 items-center gap-2.5 type-meta text-text-sub-600">
         {units ? (
-          <span className="shrink-0" title={units}>
+          <span className="min-w-0 max-w-[45%] shrink-0 truncate" title={units}>
             {units}
           </span>
         ) : null}
