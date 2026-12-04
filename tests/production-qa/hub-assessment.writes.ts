@@ -77,6 +77,9 @@ async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: bo
       "Submit Assessment",
     ])
       await expect(article).toContainText(instruction);
+  }
+  // ADM-046 names a direct route. The baseline and guide start from the selected garden.
+  if (preview || starting) {
     const workspace = new URL("/hub", profile.hubOrigin);
     workspace.searchParams.set("gardenId", garden);
     await hub.goto(workspace.href);
