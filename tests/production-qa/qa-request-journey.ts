@@ -68,6 +68,7 @@ interface Reads {
     claimType: number;
     claimMode: number;
     targetUnits: bigint;
+    consideration: { rail: number; amount: bigint };
     requirements: Requirement[];
     confirmationThreshold: number;
     providerGarden: Address;
@@ -133,9 +134,9 @@ export async function event(hash: Hex, contract: Address, signer: Address, event
 }
 export async function request() {
   const { a } = actors();
-  const created = hashes("ADM-139", root, a);
+  const created = requestCreationHashes(a);
   if (!created.length)
-    return blocked("Needs ADM-139's confirmed institutional Request from this job.");
+    return blocked("Needs this job's confirmed ADM-139 or ADM-217 institutional Request.");
   expect(created).toHaveLength(1);
   const { commitmentId } = await event(created[0], pooling, a, "CommitmentCreated");
   expect(typeof commitmentId).toBe("bigint");
@@ -157,6 +158,9 @@ export async function request() {
   expect(cycle.poolId).toBe(row.poolId);
   if (cycle.state !== 2) blocked("The current job's protocol cycle must still be open.");
   return { id, row, requirement: row.requirements[0] };
+}
+export function requestCreationHashes(signer: Address) {
+  return [...hashes("ADM-139", root, signer), ...hashes("ADM-217", root, signer)];
 }
 export function provider(row: Awaited<ReturnType<typeof request>>["row"]) {
   const { garden, b } = actors();

@@ -22,6 +22,7 @@ import type {
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import {
   cycleFixture,
+  encodeCreationForRehearsal,
   poolFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import { poolConsoleControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
@@ -29,6 +30,12 @@ import { selectPoolConsoleModel } from "@green-goods/shared/modules/commitment-p
 import type { CommitmentCycleRecord } from "@green-goods/shared/modules/commitment-pooling/types-core";
 
 import { useState } from "react";
+import { CID } from "multiformats/cid";
+import * as raw from "multiformats/codecs/raw";
+import { sha256 } from "multiformats/hashes/sha2";
+import { createCommitmentCreationRequestKey } from "@green-goods/shared/commitment-pooling";
+import { acceptsCentRequest } from "../../../../../tests/fixtures/qa-cent-request";
+import { acceptsGardenRequest } from "../../../../../tests/fixtures/qa-request-call";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
@@ -605,6 +612,94 @@ describe("SeedCommitmentDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(dialog()).getByRole("button", { name: /^done$/i }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("ADM-217 encodes exactly one cent in G$ for the protocol garden Request", async () => {
+    const title = "SYNTHETIC QA ONLY: protocol Request offline";
+    mocks.console = consoleFor("PROTOCOL");
+    mocks.actions[0]!.title = "Learning Reflection";
+    mocks.settlementActive = true;
+    mocks.price = { status: "ready", price: SHOWN_PRICE, readAt: Date.now() };
+    renderSeed();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /garden work/i }));
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /the pool asks/i }));
+    fillWhat(title);
+    next();
+    fireEvent.click(await within(dialog()).findByRole("button", { name: /add action/i }));
+    fireEvent.change(within(dialog()).getByLabelText("Action"), { target: { value: "44" } });
+    fireEvent.change(within(dialog()).getByLabelText(/^amount/i), { target: { value: "1" } });
+    next();
+    await within(dialog()).findByTestId("seed-confirmers");
+    expect(within(dialog()).getByRole("radio", { name: /steward-reviewed/i })).toBeChecked();
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: /green goods team/i }));
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^yes/i }));
+    fireEvent.change(within(dialog()).getByLabelText(/^amount for each/i), {
+      target: { value: "0.01" },
+    });
+    const scrollBody = within(dialog())
+      .getByTestId("seed-confirmers")
+      .closest<HTMLElement>('[data-component="SheetBody"]')!;
+    scrollBody.scrollTop = 150;
+    next();
+    const review = await within(dialog()).findByTestId("seed-review");
+    expect(scrollBody.scrollTop).toBe(0);
+    expect(review.closest('[data-region="action-flow-body"]')).toHaveFocus();
+    expect(within(review).getByText("1 hour", { exact: true })).toBeVisible();
+    expect(dialog()).not.toHaveTextContent(/changes here can affect promises across gardens/i);
+    const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
+    const earliest = deadline();
+    create();
+    await waitFor(() => expect(mocks.built).toHaveLength(1));
+    const copy = mocks.built[0]!;
+    const terms = { poolId: 7n, cycleId: 12n, actionUID: 44n, title, price: CREATE_PRICE };
+    const due = { earliest, latest: deadline() };
+    const payload = {
+      ...copy,
+      creationRequestKey: createCommitmentCreationRequestKey({
+        chainId: 42161,
+        moduleAddress: CONFIRMER,
+        creator: VIEWER,
+        clientCommitmentId: copy.clientCommitmentId,
+      }),
+      metadataCID: CID.createV1(
+        raw.code,
+        await sha256.digest(new TextEncoder().encode(JSON.stringify(copy.metadata)))
+      ).toString(),
+    };
+    const metadata = async (cid: string) => (cid === payload.metadataCID ? payload.metadata : null);
+    const data = encodeCreationForRehearsal(payload);
+    // At $0.0001 per G$ the one cent entered buys 100 G$ at Create.
+    expect(payload.consideration.amount).toBe(100n * 10n ** 18n);
+    expect(await acceptsCentRequest(data, terms, due, metadata)).toBe(true);
+    expect(await acceptsCentRequest(data, { ...terms, price: SHOWN_PRICE }, due, metadata)).toBe(
+      false
+    );
+    expect(acceptsGardenRequest(data, 7n, 12n, 44n)).toBe(false);
+    for (const change of [
+      { claimType: 1 },
+      { cycleId: 13n },
+      { poolId: 8n },
+      { metadataCID: "different" },
+      { requirements: [{ actionUID: 0n, requiredCount: 1 }] },
+      { consideration: { ...payload.consideration, amount: 0n } },
+      { consideration: { ...payload.consideration, amount: payload.consideration.amount + 1n } },
+      { consideration: { ...payload.consideration, rail: 1 } },
+    ]) {
+      expect(
+        await acceptsCentRequest(
+          encodeCreationForRehearsal({ ...payload, ...change }),
+          terms,
+          due,
+          metadata
+        )
+      ).toBe(false);
+    }
+    expect(
+      await acceptsCentRequest(data, terms, due, async () => ({
+        ...payload.metadata,
+        rewardLegs: [{ token: "USDC", usdCents: "1" }],
+      }))
+    ).toBe(false);
   });
 
   it("gives every copy of a set the one deadline, the one group, and dollars in G$ at the price read for this Create", async () => {

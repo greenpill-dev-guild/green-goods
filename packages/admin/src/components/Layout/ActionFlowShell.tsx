@@ -25,6 +25,8 @@ export interface ActionFlowShellProps {
   steps?: ActionFlowStep[];
   /** 1-indexed current step (1..steps.length). */
   currentStep?: number;
+  /** Move focus to the top of the body when navigating between steps. */
+  focusBodyOnStepChange?: boolean;
   /**
    * Where the flow writes, for a flow with steps (PRD-1022 D11): at the foot of
    * the desktop step rail, and as one line under the stepper on narrow screens.
@@ -79,6 +81,7 @@ export function ActionFlowShell({
   context,
   steps,
   currentStep = 1,
+  focusBodyOnStepChange = false,
   target,
   onStepClick,
   complete = false,
@@ -94,14 +97,19 @@ export function ActionFlowShell({
   const hasSteps = Boolean(steps && steps.length > 0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const wasComplete = useRef(false);
+  const previousStep = useRef(currentStep);
   useLayoutEffect(() => {
-    if (complete && !wasComplete.current) {
+    if (
+      (focusBodyOnStepChange && currentStep !== previousStep.current) ||
+      (complete && !wasComplete.current)
+    ) {
       const scrollBody = bodyRef.current?.parentElement;
       if (scrollBody) scrollBody.scrollTop = 0;
       bodyRef.current?.focus({ preventScroll: true });
     }
     wasComplete.current = complete;
-  }, [complete]);
+    previousStep.current = currentStep;
+  }, [complete, currentStep, focusBodyOnStepChange]);
 
   return (
     <div

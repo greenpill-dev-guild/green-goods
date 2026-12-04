@@ -179,9 +179,12 @@ describe("broadcast claims", () => {
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
   });
 
-  it("allows one assessment per job even when the approval covers two broadcasts", () => {
+  it.each([
+    "ADM-046",
+    "ADM-217",
+  ])("allows one %s creation per job even when the approval covers two broadcasts", (caseId) => {
     dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
-    const approved = { ...approval.cases[0], caseId: "ADM-046", maxBroadcasts: 2 };
+    const approved = { ...approval.cases[0], caseId, maxBroadcasts: 2 };
     const first = claimBroadcast(dir, approval, approved, "assessment-a");
     expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
       "duplicate"

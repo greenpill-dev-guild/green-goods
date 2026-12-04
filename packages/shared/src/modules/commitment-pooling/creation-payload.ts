@@ -28,7 +28,7 @@ import {
 /** ICommitmentPoolingModule enum ordinals. */
 const DIRECTION = { OFFER: 0, REQUEST: 1 } as const;
 const COMMITMENT_TYPE = { DOMAIN_IMPACT: 0, SUPPORT_SERVICE: 1, SEASON_CAMPAIGN: 2 } as const;
-const CLAIM_TYPE_INDIVIDUAL = 1;
+const CLAIM_TYPE = { GARDEN: 0, INDIVIDUAL: 1 } as const;
 const CLAIM_MODE = { OPEN: 0, APPROVAL_GATED: 1 } as const;
 const CONTRIBUTOR_POLICY = { OPEN: 0, LEAD_MANAGED: 1 } as const;
 
@@ -78,6 +78,8 @@ export function buildCommitmentCreationPayload(input: {
   values: CommitmentComposerValues;
   clientCommitmentId: string;
   poolId: bigint;
+  /** The Hub knows whether this pool can accept a different garden as provider. */
+  protocolPool?: boolean;
   /**
    * Who is composing, as the calling surface knows them. It does not travel in
    * the payload: `CreationChecksLib.resolveCreator` takes the creator from
@@ -166,7 +168,13 @@ export function buildCommitmentCreationPayload(input: {
       : values.kind === "SEASON_CAMPAIGN"
         ? COMMITMENT_TYPE.SEASON_CAMPAIGN
         : COMMITMENT_TYPE.SUPPORT_SERVICE,
-    claimType: CLAIM_TYPE_INDIVIDUAL,
+    claimType:
+      input.protocolPool &&
+      isGardenWork &&
+      values.direction === "REQUEST" &&
+      values.claimMode === "APPROVAL_GATED"
+        ? CLAIM_TYPE.GARDEN
+        : CLAIM_TYPE.INDIVIDUAL,
     // Only an asker chooses who may take it up; an offer is open to be taken,
     // unless a steward is seeding it from the console.
     claimMode:

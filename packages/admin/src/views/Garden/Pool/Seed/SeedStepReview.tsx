@@ -3,6 +3,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { SeedTrayRow } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
 import type { CommitmentComposerValues } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import type { Action, Address } from "@green-goods/shared/types/domain";
 import { Fragment, type ReactNode } from "react";
@@ -77,10 +78,9 @@ export function SeedStepReview({
   queueUnavailable,
   now,
 }: SeedStepReviewProps) {
-  const { formatMessage, locale } = useIntl();
+  const intl = useIntl();
+  const { formatMessage, locale } = intl;
   const count = values.count ?? 1;
-  // Garden work's unit is set to hours, in the steward's language, when the kind is chosen.
-  const unit = values.unitLabel;
   const cycleLabel = cycleOptions.find((option) => option.value === values.cycleId)?.label ?? "—";
 
   const section = (
@@ -139,7 +139,7 @@ export function SeedStepReview({
           id: "hub.garden.pool.seed.direction.offer",
           defaultMessage: "The pool offers",
         });
-  const each = `${values.targetUnits} ${unit}`;
+  const each = formatCommitmentUnits(intl, values.targetUnits, values.unitLabel);
   const confirmers =
     values.confirmers.length === 0 ? (
       formatMessage({

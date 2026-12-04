@@ -1,3 +1,7 @@
+import { encodeFunctionData, type Abi } from "viem";
+import poolingAbi from "@green-goods/contracts/abis/ICommitmentPoolingModule.json";
+import { buildCommitmentContractCall } from "../../modules/job-queue/commitment-call-builder";
+import type { CommitmentCreationPayload } from "../../modules/commitment-pooling/job-types";
 import type { CommitmentsToConfirm } from "../../hooks/commitment-pooling/useCommitmentsToConfirm";
 import {
   DEMO_GARDEN,
@@ -29,6 +33,13 @@ export const availableCapability: OntologyChainCapability = {
   evidence: [],
   verified_at: "2026-08-23",
 };
+
+export function encodeCreationForRehearsal(payload: CommitmentCreationPayload) {
+  return encodeFunctionData({
+    abi: poolingAbi as Abi,
+    ...buildCommitmentContractCall("commitment", payload),
+  });
+}
 
 export function poolFixture(overrides: Partial<CommitmentPoolRecord> = {}): CommitmentPoolRecord {
   return pool({
