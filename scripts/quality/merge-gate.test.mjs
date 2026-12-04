@@ -110,6 +110,30 @@ test("only writers' visible markers naming the full head count", () => {
   for (const body of hidden) assert.deepEqual(markersFor([comment(body)], HEAD, canWrite), none, body);
 });
 
+test("standalone inline code markers go through writer lookup and count only for the current head", async () => {
+  const reviewed = `merge-gate: reviewed ${HEAD}`;
+  const fullGate = `merge-gate: full-gate ${HEAD}`;
+  const comment = (body, login = "writer") => ({ body, user: { login } });
+  const proof = comment(`Review and checks passed.\n\n\`${reviewed}\`\n\`${fullGate}\``);
+  const writers = await writersAmong([proof], async () => ({ permission: "write" }));
+  const canWrite = (login) => writers.has(login);
+  assert.deepEqual(markersFor([proof], HEAD, canWrite), { reviewed: true, fullGate: true });
+
+  const ignored = [
+    comment(`\`${reviewed}\``, "reader"),
+    comment(`\`merge-gate: reviewed ${OTHER}\``),
+    comment(`\`merge-gate: reviewed ${HEAD.slice(0, 39)}\``),
+    comment(`\`${reviewed}`),
+    comment(`See \`${reviewed}\``),
+    comment(`> \`${reviewed}\``),
+    comment(`\`\`\`\n\`${reviewed}\`\n\`\`\``),
+    comment(`<!--\n\`${reviewed}\`\n-->`),
+  ];
+  for (const input of ignored) {
+    assert.deepEqual(markersFor([input], HEAD, canWrite), { reviewed: false, fullGate: false }, input.body);
+  }
+});
+
 test("only accounts that can push write proof, and a failed access lookup fails the run", async () => {
   const marker = (login) => ({ body: `merge-gate: reviewed ${HEAD}`, user: { login } });
   const comments = [marker("maintainer"), marker("custom-writer"), marker("member-reads"), marker("custom-reader"), { body: "Thanks!", user: { login: "chatty" } }];
