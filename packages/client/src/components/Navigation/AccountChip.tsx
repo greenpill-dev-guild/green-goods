@@ -68,7 +68,10 @@ function SignedInAccount({
   };
 
   return (
-    <div data-component="AccountChip" className="flex flex-col items-end">
+    <div
+      data-component="AccountChip"
+      className="flex w-[var(--gg-icon-size-compact,2rem)] flex-col items-center"
+    >
       <IconButton
         emphasis="secondary"
         size="compact"
@@ -83,8 +86,8 @@ function SignedInAccount({
         aria-hidden="true"
         title={name}
         className={cn(
-          "truncate text-right text-[11px] font-medium leading-[12px] text-text-sub-600",
-          besideTracker ? "max-w-[calc((100vw-12rem)/2-1.75rem)] sm:max-w-36" : "max-w-36"
+          "w-max truncate text-center text-[11px] font-medium leading-[12px] text-text-sub-600",
+          besideTracker ? "max-w-[min(4rem,calc((100vw-12rem)/2-1.75rem))]" : "max-w-16"
         )}
       >
         {name}
