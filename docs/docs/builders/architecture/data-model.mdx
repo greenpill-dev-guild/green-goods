@@ -11,7 +11,7 @@ generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:7967408c87f519195c3177c36a59491f1d060f70fbef5f786c2e18cc639018da"
+source_digest: "sha256:7e7803448efb0a85e9c0b79d90315bba8fc14439a957916a1bd64298e7fbfa14"
 source_of_truth:
   - packages/indexer/schema.graphql
   - packages/shared/src/ontology/green-goods-ontology.json
@@ -72,7 +72,7 @@ flowchart LR
 | Attestation | An EAS (Ethereum Attestation Service) record. Used for Work submissions, Assessment outcomes, and other off-chain-verifiable claims. | admin, client, public, docs |
 | Hat | A Hats Protocol role token. Determines on-chain authority — steward hats can approve Work; gardener hats can submit Work; evaluator hats can attest. | admin, client, public, docs |
 | Season | A garden's main rhythm: a Season-type commitment cycle of the garden's pool, with a name, start and end dates, and the promises scoped to it. It stays a season at every stage, from planned to archived. A pool has at most one open Season at a time, and Campaigns may run beside it. It paces work and is never a countdown. | admin, client, agent, public, docs |
-| Need | A community-authored statement of a place-based problem paired with a desired outcome. A Need can gather signals, moderation, linked commitments, and verified funding attribution without becoming a commitment or payment itself. | community, admin, client, public, docs |
+| Need | A community-authored statement of a place-based problem paired with a desired outcome. A Need can gather signals, moderation, linked commitments, and verified funding attribution without becoming a commitment or payment itself. | admin, client, public, docs |
 
 ## Funding and recognition
 
@@ -177,8 +177,8 @@ flowchart LR
 | Commitment Provider Exposure | The current count of open commitments held by one accountable lead provider in one pool, derived only from self-describing register unit events. | admin, client, docs |
 | Commitment Unit Summary | Exact-label pool or cycle totals for expected, approved, fulfilled, and open commitment units; unlike label hashes are never combined. | admin, client, docs |
 | Commitment Series Cycle Summary | Current lifecycle counts for the instances of one commitment series within one cycle. | admin, client, docs |
-| Commitment | A module-native promise record (offer or request) with one accountable lead, an optional contributor roster, repeatable action requirements, direction-aware confirmation, unit accounting in a non-transferable register, and evidence/work linkage — deliberately not an EAS attestation. | admin, client, community, docs |
-| Commitment Contributor | A person on a commitment's roster whose approved Work or confirmed evidence can earn Hypercert recognition and a contributor payout; one roster member is the accountable lead. | admin, client, community, docs |
+| Commitment | A module-native promise record (offer or request) with one accountable lead, an optional contributor roster, repeatable action requirements, direction-aware confirmation, unit accounting in a non-transferable register, and evidence/work linkage — deliberately not an EAS attestation. | admin, client, docs |
+| Commitment Contributor | A person on a commitment's roster whose approved Work or confirmed evidence can earn Hypercert recognition and a contributor payout; one roster member is the accountable lead. | admin, client, docs |
 | Commitment Payout Plan | A garden-managed split of a fulfilled commitment's declared support into an explicit garden-retained amount and contributor child payouts. Its complete recognition vector is hash-bound, payment weights derive from amounts, and explicit finalization freezes it before dispatch. | admin, client, docs |
 
 ## Lifecycles
@@ -286,7 +286,7 @@ stateDiagram-v2
 
 ### commitment {#commitment}
 
-Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. A current local-garden steward/owner may use PoolFallback. When explicitly selected before acceptance and no ordinary/local confirmer is reachable, a current steward/owner of the registered Green Goods protocol garden may use ProtocolFallback. The authority paths are not time-based; module ownership alone grants neither fallback; every lead/contributor is excluded. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.
+Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. Fallback requires the ordinary threshold to be unreachable under the promise’s rules. A named group can fall below that threshold while a named confirmer is still eligible. An offer with a default garden recipient remains ordinarily reachable and can go to dispute if nobody eligible can confirm. For an allowed fallback, a local-garden steward/owner uses PoolFallback. A steward/owner of the registered protocol garden can use ProtocolFallback when explicitly enabled before acceptance. A caller with both roles uses PoolFallback. The lead and contributors are excluded from both confirmation paths. Waiting time and module ownership alone grant no fallback authority. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.
 
 ```mermaid
 stateDiagram-v2
@@ -314,7 +314,7 @@ stateDiagram-v2
   Active --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
   EvidenceSubmitted --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
   PartiallyApproved --> ReadyForConfirmation: automatic once every repeatable action requirement is met a…
-  ReadyForConfirmation --> Fulfilled: confirmFulfillment by named confirmer or direction-aware de…
+  ReadyForConfirmation --> Fulfilled: confirmFulfillment counts a named or direction-aware defaul…
   Fulfilled --> Reconciled: CycleClosed for the commitment's cycle
   Offered --> Cancelled: cancelCommitment(reasonCID)
   Requested --> Cancelled: cancelCommitment(reasonCID)
@@ -341,7 +341,7 @@ stateDiagram-v2
 | Active | EvidenceSubmitted | derived | any EvidenceAttached or WorkLinked event |
 | EvidenceSubmitted | PartiallyApproved | derived | ApprovedWorkCounted with some requirement counters below their required counts |
 | Accepted, Active, EvidenceSubmitted, PartiallyApproved | ReadyForConfirmation | on-chain | automatic once every repeatable action requirement is met and any declared assessment attached; submitForConfirmation for evidence-only types requires evidenceCount ≥ 1; steward markReadyForConfirmation with reason; every path requires an Open cycle when scoped or the immutable cycle-less 20/80 policy, pre-freeze totalVerifiedCredits > 0, and either a reachable ordinary named/default confirmer threshold or an explicitly selected registered protocol-garden fallback; local-garden authority is confirmation-time PoolFallback provenance only and does not independently satisfy Ready reachability; contributor roster and credit ledger freeze atomically before the ready event |
-| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment by named confirmer or direction-aware default, or confirmFulfillmentAsFallback with reason by current local-garden authority (PoolFallback) or explicitly selected registered protocol-garden authority (ProtocolFallback); local authority wins for dual-role callers; threshold N → CommitmentFulfilled with actor/path/reason; register converts units; every lead/contributor on the already-frozen roster is excluded from every confirmation path |
+| ReadyForConfirmation | Fulfilled | on-chain | confirmFulfillment counts a named or direction-aware default confirmer and fulfills at the ordinary threshold. When that threshold is unreachable, one confirmFulfillmentAsFallback call with a reason fulfills immediately and leaves the ordinary count unchanged. The fallback caller must have current local-garden authority (PoolFallback) or explicitly enabled registered protocol-garden authority (ProtocolFallback). Local authority takes precedence for dual-role callers. Every lead or contributor on the frozen roster is excluded from both paths. Fulfillment converts units in the registry and emits CommitmentFulfilled with the confirmer, path and reason. |
 | Fulfilled | Reconciled | derived | CycleClosed for the commitment's cycle (or PoolClosed when cycle-less) |
 | Offered, Requested, Accepted | Cancelled | on-chain | cancelCommitment(reasonCID) — creator or steward pre-acceptance, steward-only after; Accepted releases committed units |
 | Offered, Requested, Accepted, ReadyForConfirmation | Expired | on-chain | expireCommitment — permissionless once past dueDate (or cycle endTime); releases still-committed units |

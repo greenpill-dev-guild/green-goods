@@ -163,7 +163,7 @@ test("DOCS-032 Deployment environments, explorer URLs and CI workflow names matc
       },
       { url: chain.rpcUrls.default.http[0], address }
     );
-    if (response == null) unavailable.push(network.name);
+    if (response === null || response === undefined) unavailable.push(network.name);
     else
       expect.soft(response, network.name + " deployed runtime code").toMatch(/^0x[0-9a-f]{2,}$/i);
   }

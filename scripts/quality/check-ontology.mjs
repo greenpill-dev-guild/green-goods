@@ -10,7 +10,8 @@
 // arrival, stale generated artifact); 2 = infrastructure (missing/unparseable
 // sidecar, baseline, or anchor).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, globSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +20,7 @@ import {
   renderAgentManifest,
   renderMarketingClaimsMdx,
   renderOntologyMdx,
+  statusGlossaryLink,
 } from "./ontology-render.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -35,9 +37,8 @@ const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 
-// Product surfaces a term may appear on. `community` is carried verbatim from the
-// glossary pending the community-surface-token known issue.
-export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "community", "public", "docs"];
+// Community experiences use the product surface that hosts them.
+export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
 
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
@@ -700,12 +701,87 @@ export function collectProjectionFiles(projections) {
     }
   }
   for (const claim of projections.marketing_claims ?? []) {
-    for (const evidence of claim.evidence ?? []) files.add(evidence.file);
+    if (!Array.isArray(claim.evidence)) continue;
+    for (const evidence of claim.evidence) {
+      if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
+    }
   }
   return files;
 }
 
-export function checkProjectionIntegrity(ontology, projections, fileExists) {
+// Docs publish by their frontmatter slug, which can differ from the source filename.
+// This gate also runs on a clean Node checkout before any docs packages are installed.
+function publishedGuideRoutes(root) {
+  const docs = path.join(root, "docs/docs");
+  const routes = new Set();
+  for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
+    const source = readFileSync(path.join(docs, file), "utf8");
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
+    if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
+    const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
+    if (slug) routes.add(slug[2].replace(/\/$/, "") || "/");
+  }
+  return routes;
+}
+
+function isStatusEvidenceFile(root, file) {
+  if (typeof file !== "string" || !file.trim() || file !== file.trim() || /[\\\0]/.test(file)) return false;
+  if (path.isAbsolute(file) || file.split("/").some((part) => !part || part === "." || part === "..")) return false;
+  try {
+    const target = realpathSync(path.join(root, file));
+    return target.startsWith(realpathSync(root) + path.sep) && statSync(target).isFile();
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG"].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+function statusLinkTarget(link) {
+  if (typeof link !== "string" || !/^\/(?!\/)/.test(link) || /[\s?\\\0]/.test(link)) return null;
+  const [pathname, hash, ...extra] = link.split("#");
+  const route = pathname.replace(/\/$/, "") || "/";
+  if (extra.length || hash === "" || pathname.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(pathname)) return null;
+  try {
+    return { route, anchor: hash === undefined ? null : decodeURIComponent(hash) };
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+}
+
+// Components can emit IDs absent from the MDX source. Verify the links agents receive
+// against the built pages, including the glossary anchor on every status.
+export async function checkBuiltStatusLinks(terms, buildDir) {
+  const errors = [];
+  const documents = new Map();
+  for (const term of terms) {
+    if (term.status === undefined) continue;
+    for (const [kind, link] of [["guide", term.guide], ["glossary", statusGlossaryLink(term.id)]]) {
+      const target = statusLinkTarget(link);
+      if (!target) {
+        errors.push(`status ${term.id}: invalid ${kind} link`);
+        continue;
+      }
+      const { route, anchor } = target;
+      const htmlPath = path.join(buildDir, `${route === "/" ? "index" : route.slice(1)}.html`);
+      if (!statSync(htmlPath, { throwIfNoEntry: false })?.isFile()) {
+        errors.push(`status ${term.id}: ${kind} page ${route} is missing from the Docs build`);
+        continue;
+      }
+      if (anchor === null) continue;
+      if (!documents.has(route)) {
+        const { JSDOM } = await import("jsdom");
+        documents.set(route, JSDOM.fragment(readFileSync(htmlPath, "utf8")));
+      }
+      if (!documents.get(route).getElementById(anchor)) {
+        errors.push(`status ${term.id}: ${kind} fragment is missing from the rendered page: ${link}`);
+      }
+    }
+  }
+  return errors;
+}
+
+export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
   const errors = [];
   const entityRefs = new Set(ontology.entities.map((entity) => `entity:${entity.id}`));
   const personaRefs = new Set(ontology.personas.map((persona) => `persona:${persona.id}`));
@@ -734,6 +810,32 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
   unique("capabilities", projections.capabilities.map((item) => item.ref));
   unique("human concepts", projections.human_concepts.map((item) => item.ref));
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
+  const statusKeys = [];
+  const statusTerms = (projections.community_terms ?? []).filter((term) => term.status !== undefined);
+  const guides = statusTerms.length ? publishedGuideRoutes(root) : new Set();
+  for (const term of statusTerms) {
+    for (const field of ["meaning", "example"]) {
+      if (typeof term[field] !== "string" || !term[field].trim()) errors.push(`status ${term.id}: ${field} must be nonblank text`);
+    }
+    const target = statusLinkTarget(term.guide);
+    if (!target || !guides.has(target.route)) {
+      errors.push(`status ${term.id}: guide must link to a published docs route`);
+    }
+    if (!Array.isArray(term.source_of_truth) || !term.source_of_truth.length) {
+      errors.push(`status ${term.id}: source_of_truth must list at least one evidence file`);
+    } else {
+      for (const file of term.source_of_truth) {
+        if (!isStatusEvidenceFile(root, file)) errors.push(`status ${term.id}: source_of_truth must name an existing repository file: ${JSON.stringify(file)}`);
+      }
+    }
+    const { label, record } = term.status ?? {};
+    if (![label, record].every((value) => typeof value === "string" && value.trim() && value === value.trim())) {
+      errors.push(`status ${term.id}: supply a label and record without surrounding whitespace`);
+      continue;
+    }
+    statusKeys.push(JSON.stringify([label.toLowerCase(), record.toLowerCase()]));
+  }
+  unique("record statuses", statusKeys);
 
   const capabilityRefs = new Set(projections.capabilities.map((item) => item.ref));
   const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
@@ -822,7 +924,19 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
       errors.push(`marketing claim ${claim.id}: invalid maturity "${claim.maturity}"`);
     }
     if (!claim.safe_wording?.trim()) errors.push(`marketing claim ${claim.id}: safe_wording is required`);
-    if (!claim.evidence?.length) errors.push(`marketing claim ${claim.id}: evidence is required`);
+    if (!Array.isArray(claim.evidence) || !claim.evidence.length) {
+      errors.push(`marketing claim ${claim.id}: evidence is required`);
+    } else {
+      for (const [index, evidence] of claim.evidence.entries()) {
+        const entry = `marketing claim ${claim.id}: evidence entry ${index + 1}`;
+        if (typeof evidence?.file !== "string" || !evidence.file.trim()) {
+          errors.push(`${entry} needs a nonblank file path`);
+        }
+        if (typeof evidence?.note !== "string" || !evidence.note.trim()) {
+          errors.push(`${entry} (${evidence?.file ?? "no file"}) needs a nonblank note`);
+        }
+      }
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(claim.verified_at)) {
       errors.push(`marketing claim ${claim.id}: verified_at must be YYYY-MM-DD`);
     }
@@ -1861,7 +1975,42 @@ function checkGeneratedArtifacts(ontology, projections) {
 // CLI
 // ---------------------------------------------------------------------------
 
-function main() {
+function buildDocs(root) {
+  // Docusaurus compiles the generated MDX and data already on disk. Require
+  // those inputs to match their owners before trusting the IDs in a fresh build.
+  execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--check"], { cwd: root, stdio: "inherit" });
+  execFileSync("bun", ["run", "--cwd", "docs", "build"], { cwd: root, stdio: "inherit" });
+}
+
+export function generateOntologyArtifacts(root, ontology, projections, verifyDocs = buildDocs) {
+  const manifest = renderAgentManifest(ontology, projections);
+  const hasStatuses = projections.community_terms?.some((term) => term.status !== undefined);
+  const changedDocs = [];
+  try {
+    for (const [file, content] of [
+      [GENERATED_REFERENCE_PATH, renderOntologyMdx(ontology, projections)],
+      [GENERATED_CLAIMS_PATH, renderMarketingClaimsMdx(projections)],
+    ]) {
+      const target = path.join(root, file);
+      const previous = existsSync(target) ? readFileSync(target, "utf8") : null;
+      if (previous === content) continue;
+      writeFileSync(target, content);
+      changedDocs.push({ target, previous, content });
+    }
+    // Build with the proposed docs in place before exposing guide and glossary links.
+    if (hasStatuses) verifyDocs(root);
+    writeFileSync(path.join(root, AGENT_MANIFEST_PATH), manifest);
+  } catch (error) {
+    for (const { target, previous, content } of changedDocs) {
+      if (!existsSync(target) || readFileSync(target, "utf8") !== content) continue;
+      if (previous === null) unlinkSync(target);
+      else writeFileSync(target, previous);
+    }
+    throw error;
+  }
+}
+
+async function main() {
   const generateMode = process.argv.includes("--generate");
 
   const sidecarAbs = path.join(REPO_ROOT, SIDECAR_PATH);
@@ -1915,13 +2064,19 @@ function main() {
     process.exit(2);
   }
 
+  if (process.argv.includes("--built-guides")) {
+    const errors = await checkBuiltStatusLinks(projections.community_terms ?? [], path.join(REPO_ROOT, "docs/build/site"));
+    if (errors.length) {
+      console.error("Status link verification needs a current Docs build. Run bun run --cwd docs build.");
+      for (const error of errors) console.error(`- ${error}`);
+      process.exit(2);
+    }
+    console.log("All status guide and glossary links resolve in the built documentation.");
+    return;
+  }
+
   if (generateMode) {
-    const reference = renderOntologyMdx(ontology, projections);
-    const claims = renderMarketingClaimsMdx(projections);
-    const agent = renderAgentManifest(ontology, projections);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_REFERENCE_PATH), reference);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_CLAIMS_PATH), claims);
-    writeFileSync(path.join(REPO_ROOT, AGENT_MANIFEST_PATH), agent);
+    generateOntologyArtifacts(REPO_ROOT, ontology, projections);
     console.log("Generated 3 ontology projections (reference, claims, agent manifest).");
     return;
   }
@@ -1979,7 +2134,7 @@ function main() {
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isDirectRun) {
   try {
-    main();
+    await main();
   } catch (error) {
     console.error("check-ontology crashed:", error);
     process.exit(1);

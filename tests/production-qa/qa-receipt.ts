@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import {
   createPublicClient,
   http,
@@ -8,7 +9,11 @@ import {
 import { arbitrum, celo } from "viem/chains";
 import { blocked, expect } from "./qa-test";
 
-export async function canonicalReceipt(chain: Chain, hash: Hash) {
+export async function canonicalReceipt(
+  chain: Chain,
+  hash: Hash,
+  options: { waitForReader?: boolean } = {}
+) {
   // Historic Arbitrum receipts require an archive reader. The default sequencer
   // endpoint can return a legacy receipt decoding error for these blocks.
   const readers =
@@ -20,10 +25,18 @@ export async function canonicalReceipt(chain: Chain, hash: Hash) {
   for (const url of readers) {
     const client = createPublicClient({ chain, transport: http(url) });
     expect(await client.getChainId()).toBe(chain.id);
-    const receipt = await client.getTransactionReceipt({ hash }).catch((error) => {
-      if (error instanceof TransactionReceiptNotFoundError) return null;
-      throw error;
-    });
+    const readReceipt = () =>
+      client.getTransactionReceipt({ hash }).catch((error) => {
+        if (error instanceof TransactionReceiptNotFoundError) return null;
+        throw error;
+      });
+    let receipt = await readReceipt();
+    if (options.waitForReader) {
+      for (let retry = 0; !receipt && retry < 5; retry++) {
+        await delay(3_000);
+        receipt = await readReceipt();
+      }
+    }
     if (!receipt) continue;
     const block = await client.getBlock({ blockNumber: receipt.blockNumber });
     expect(receipt.transactionHash).toBe(hash);
