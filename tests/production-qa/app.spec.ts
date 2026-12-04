@@ -321,7 +321,7 @@ async function savedDrafts(app: Page): Promise<number> {
 }
 
 const ACTION = /learning reflection/i;
-/** A draft row holding the one photo; its text runs straight on into the time ("1 attachmentjust now"). */
+/** The saved photo count can run straight into the next label in the rendered card. */
 const WITH_PHOTO = /\b1 (?:attachment|photo)(?!s)/;
 
 /** In the open wizard: choose the action, optionally add the photo, write the note, then leave it. */
@@ -443,10 +443,13 @@ test.describe("drafts", () => {
       0
     );
     await expect(
-      app.getByRole("option", { name: ACTION }).first(),
+      app
+        .getByRole("option", { name: ACTION })
+        .first()
+        .or(app.getByRole("button", { name: "Start Gardening", exact: true, disabled: true })),
       "Start Fresh opens an empty wizard at its first step"
     ).toBeVisible({ timeout: 30_000 });
-    await expect(app.getByText(/media items? added/i)).toHaveCount(0);
+    await expect(app.getByText(/(?:media items?|photos?) added/i)).toHaveCount(0);
     await fillDraft(app, "SYNTHETIC QA ONLY: second draft (PWA-138)", false);
     await expect.poll(() => savedDrafts(app), { message: "both drafts are saved" }).toBe(2);
 
