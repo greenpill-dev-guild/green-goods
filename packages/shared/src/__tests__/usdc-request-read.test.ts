@@ -63,6 +63,10 @@ describe("readUsdcRequestReward", () => {
     const partial = await readUsdcRequestReward(input, rpc);
     expect(partial?.remaining).toBe(12_000_000n);
     expect(partial?.owed.map((row) => row.recipient)).toEqual([entries[0].contributor]);
+  });
+  it("requires reconciliation when an external payment overlaps an individual delivery", async () => {
+    const before = await readUsdcRequestReward(input, chain());
+    const paid = new Map([[before!.shares[1]!.shareId, payment.safe]]);
     const conflict = await readUsdcRequestReward(
       input,
       chain({ ...actual, considerationPaid: true }, undefined, paid)

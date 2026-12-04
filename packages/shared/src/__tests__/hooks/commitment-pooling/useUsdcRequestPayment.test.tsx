@@ -1,3 +1,4 @@
+// TEST-QUALITY: allow-small-test-file - This React selection test mocks the receipt reader and payment hook. The receipt and payment suites exercise those implementations directly.
 import { act, waitFor } from "@testing-library/react";
 import { zeroAddress } from "viem";
 import { expect, it, vi } from "vitest";
