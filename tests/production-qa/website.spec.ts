@@ -30,6 +30,52 @@ test("PUB-001 Public routes use website shell, not PWA shell", async ({ qa }) =>
   }
 });
 
+test("PUB-002 Mobile public navigation opens Gardens and Fund and returns through browser history", async ({
+  qa,
+}, info) => {
+  const page = await qa.openSite("/");
+  const origin = new URL(page.url()).origin;
+  const mobile = await page.context().newCDPSession(page);
+  await mobile.send("Emulation.setDeviceMetricsOverride", {
+    width: 375,
+    height: 812,
+    deviceScaleFactor: 2,
+    mobile: true,
+  });
+  await mobile.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.reload();
+  const menu = page.getByRole("button", { name: /^open menu$/i });
+  const drawer = page.getByRole("navigation", { name: "Mobile navigation" });
+  async function expectPublicPage(path: string) {
+    await expect(page).toHaveURL(new URL(path, origin).href);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(menu).toBeVisible();
+    await expect(page.getByTestId("authenticated-nav")).toHaveCount(0);
+  }
+  await expectPublicPage("/");
+  for (const [name, path] of [
+    ["Gardens", "/gardens"],
+    ["Fund", "/fund"],
+  ] as const) {
+    await menu.click();
+    const link = drawer.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", path);
+    if (path === "/gardens") {
+      await info.attach("mobile-public-menu", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await link.click();
+    await expect(drawer).toBeHidden();
+    await expectPublicPage(path);
+  }
+  for (const path of ["/gardens", "/"]) {
+    await page.goBack();
+    await expectPublicPage(path);
+  }
+});
+
 test("PUB-003 Gardens listing renders real data at volume with search", async ({ qa }) => {
   const page = await qa.openSite("/gardens");
   const cards = page.locator('main a[href^="/gardens/"]');
