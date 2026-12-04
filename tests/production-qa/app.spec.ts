@@ -463,7 +463,7 @@ test.describe("drafts", () => {
     await expect(rows.filter({ hasNotText: WITH_PHOTO }), "the new draft has no media").toHaveCount(
       1
     );
-    await first.getByRole("button").filter({ hasText: "Draft" }).click();
+    await first.locator('button[data-pressable="row"], button[data-pressable="card"]').click();
     await expectRestored(app, garden, "SYNTHETIC QA ONLY: first draft (PWA-138)");
   });
 
@@ -509,8 +509,7 @@ test.describe("drafts", () => {
     // Resume the draft with the photo: it opens at Review, with its garden, action, photo and note.
     await draftRows(sheet)
       .filter({ hasText: WITH_PHOTO })
-      .getByRole("button")
-      .filter({ hasText: "Draft" })
+      .locator('button[data-pressable="row"], button[data-pressable="card"]')
       .click();
     await expectRestored(app, garden, noteA);
     await leaveWizard(app);
