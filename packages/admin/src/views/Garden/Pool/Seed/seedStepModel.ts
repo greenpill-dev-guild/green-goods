@@ -13,13 +13,28 @@ import type { Action, Address } from "@green-goods/shared/types/domain";
 import { hasActionEnded } from "@green-goods/shared/utils/action/window";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import type { CommitmentCycleRecord } from "@green-goods/shared/modules/commitment-pooling/types-core";
-import { defineMessage } from "react-intl";
+import { defineMessage, defineMessages } from "react-intl";
 import type { ActionFlowStep } from "@/components/Layout/ActionFlowStepper";
 import type { SeedMember } from "./SeedConfirmerList";
 import { cycleName } from "../poolPresentation";
 
 export type StepId = "what" | "howMuch" | "proof" | "review";
 export const STEPS: StepId[] = ["what", "howMuch", "proof", "review"];
+
+export const seedClaimant = defineMessages({
+  label: {
+    id: "hub.garden.pool.seed.claimant",
+    defaultMessage: "Who can take it up?",
+  },
+  INDIVIDUAL: {
+    id: "hub.garden.pool.seed.claimant.individual",
+    defaultMessage: "An individual gardener",
+  },
+  GARDEN: {
+    id: "hub.garden.pool.seed.claimant.garden",
+    defaultMessage: "A garden",
+  },
+});
 
 export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> = {
   what: ["kind", "direction", "cycleId", "title", "note"],
@@ -29,6 +44,7 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
     "confirmationThreshold",
     "protocolFallbackEnabled",
     "claimMode",
+    "claimType",
     "considerationRail",
     "considerationSource",
     "considerationToken",

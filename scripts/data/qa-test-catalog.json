@@ -7929,7 +7929,7 @@
       "steps": [
         "Open the Green Goods protocol pool",
         "Seed a Request of the Garden work (impact) type with one action row the test garden can submit Work for",
-        "Keep claim mode on Steward-reviewed so a claimant must be accepted",
+        "Choose A garden as the claimant and keep claim mode on Steward-reviewed so the garden must be accepted",
         "Review and seed the Request, confirming in the wallet",
         "Wait for the Request to appear in the protocol pool"
       ],
@@ -7956,7 +7956,7 @@
       ],
       "steps": [
         "Select the reviewed cycle, Garden work and The pool asks. Set one promise for one hour with one Learning Reflection.",
-        "Select Steward-reviewed and ordinary creator confirmation. Turn off the team fallback. Enter 0.01 USD in G$ only.",
+        "Choose A garden as the claimant, Steward-reviewed and ordinary creator confirmation. Turn off the team fallback. Enter 0.01 USD in G$ only.",
         "Verify the decoded Garden claim, Celo settlement amount at the reviewed price and matching reward metadata before signing once.",
         "Record the original Request ID from the creation receipt and stop."
       ],

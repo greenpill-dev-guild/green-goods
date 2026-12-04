@@ -2,13 +2,17 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import type { Meta, StoryObj } from "@storybook/react";
 import type { QueryKey } from "@tanstack/react-query";
-import { expect, within } from "storybook/test";
-import { STORYBOOK_ADMIN_SHELL_SEEDS } from "../../../../../../shared/.storybook/adminFixtures";
+import { expect, waitFor, within } from "storybook/test";
+import {
+  STORYBOOK_ADMIN_ACTIONS,
+  STORYBOOK_ADMIN_SHELL_SEEDS,
+} from "../../../../../../shared/.storybook/adminFixtures";
 import {
   withAdminIdentity,
   withDataRouter,
   withSeededQueryClient,
 } from "../../../../../../shared/.storybook/decorators";
+import { daysAgo, daysFromNow } from "../../../../../../shared/.storybook/fixtures";
 import { POOL_STORY_SEEDS, STORY_GARDEN, storyPool } from "../poolStoryFixtures";
 import { SeedCommitmentDialog } from "./index";
 
@@ -67,6 +71,8 @@ export const What: Story = {
  * the pool itself is the protocol's, wherever the wizard was opened from.
  */
 export const ProtocolContext: Story = {
+  tags: ["storybook-ci"],
+  globals: { viewport: { value: "mobile" } },
   decorators: [
     withSeededQueryClient([
       ...SEED_STORY_SEEDS,
@@ -78,6 +84,46 @@ export const ProtocolContext: Story = {
         queryKeys.commitmentPooling.pool(DEFAULT_CHAIN_ID, 7n),
         { pool: storyPool({ poolType: "PROTOCOL" }), unitSummaries: [], providerExposures: [] },
       ],
+      [
+        queryKeys.actions.byChain(DEFAULT_CHAIN_ID),
+        [
+          {
+            ...STORYBOOK_ADMIN_ACTIONS[0],
+            id: `${DEFAULT_CHAIN_ID}-44`,
+            startTime: daysAgo(7) * 1_000,
+            endTime: daysFromNow(30) * 1_000,
+          },
+        ],
+      ],
     ]),
   ],
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const element = await page.findByRole("dialog", { name: "Seed Promises" });
+    const dialog = within(element);
+    const next = () => userEvent.click(dialog.getByRole("button", { name: "Next", exact: true }));
+
+    await userEvent.click(dialog.getByRole("radio", { name: /^garden work/i }));
+    await userEvent.click(dialog.getByRole("radio", { name: /^the pool asks/i }));
+    await userEvent.type(dialog.getByRole("textbox", { name: /^title/i }), "Canopy survey");
+    await next();
+    await userEvent.click(await dialog.findByRole("button", { name: "Add Action" }));
+    await userEvent.selectOptions(dialog.getByLabelText("Action", { exact: true }), "44");
+    await next();
+    await expect(dialog.getByRole("radio", { name: /^an individual gardener/i })).toBeChecked();
+    await userEvent.click(dialog.getByRole("radio", { name: /^a garden\b/i }));
+    await expect(dialog.getByRole("radio", { name: /^steward-reviewed/i })).toBeChecked();
+
+    const body = element.querySelector<HTMLElement>('[data-component="SheetBody"]')!;
+    body.scrollTop = body.scrollHeight;
+    await expect(body.scrollTop).toBeGreaterThan(0);
+    await next();
+    const review = within(await dialog.findByTestId("seed-review"));
+    await waitFor(() => expect(body.scrollTop).toBe(0));
+    await expect(review.getByText("1 hour", { exact: true })).toBeVisible();
+    await expect(review.getByText("A garden", { exact: true })).toBeVisible();
+    const text = element.innerText.replace(/\s+/g, " ");
+    await expect(text.match(/Writing to the Green Goods protocol pool/g)).toHaveLength(1);
+    await expect(text).not.toContain("Changes here can affect promises across gardens");
+  },
 };

@@ -153,6 +153,7 @@ async function seedRequest(
   if (cent) expect(actionUID).toBe(cent.actionUID);
   await action.selectOption(String(actionUID));
   await next.click();
+  await dialog.getByRole("radio", { name: /^a garden\b/i }).click();
   await dialog.getByRole("radio", { name: /steward-reviewed/i }).click();
   if (cent) {
     await dialog.getByRole("checkbox", { name: /green goods team/i }).uncheck();
@@ -167,6 +168,7 @@ async function seedRequest(
   await expect(review).toContainText(/learning reflection × 1/i);
   await expect(review).toContainText(/ordinary rule/i);
   await expect(review).toContainText(/steward-reviewed/i);
+  await expect(review.getByText("A garden", { exact: true })).toBeVisible();
   // The composer fixes its default 14-day deadline when Create builds the copy.
   const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
   const earliest = deadline();

@@ -358,6 +358,7 @@ export function SeedCommitmentDialog({
           errorOf={errorOf}
           members={members}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           settlementActive={settlementActive}
           usdcMatchAvailable={usdcMatchAvailable}
           price={price.state}
@@ -379,6 +380,7 @@ export function SeedCommitmentDialog({
           chainId={chainId}
           cycleOptions={cycleOptions}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           price={price.state}
           usdcMatchAvailable={usdcMatchAvailable}
           capacity={{ cap, room, full: capacity.full, over: capacity.over }}

@@ -631,6 +631,9 @@ describe("SeedCommitmentDialog", () => {
     next();
     await within(dialog()).findByTestId("seed-confirmers");
     expect(within(dialog()).getByRole("radio", { name: /steward-reviewed/i })).toBeChecked();
+    expect(within(dialog()).getByRole("radio", { name: /^an individual gardener/i })).toBeChecked();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^a garden\b/i }));
+    expect(within(dialog()).getByRole("radio", { name: /steward-reviewed/i })).toBeChecked();
     fireEvent.click(within(dialog()).getByRole("checkbox", { name: /green goods team/i }));
     fireEvent.click(within(dialog()).getByRole("radio", { name: /^yes/i }));
     fireEvent.change(within(dialog()).getByLabelText(/^amount for each/i), {
@@ -645,6 +648,7 @@ describe("SeedCommitmentDialog", () => {
     expect(scrollBody.scrollTop).toBe(0);
     expect(review.closest('[data-region="action-flow-body"]')).toHaveFocus();
     expect(within(review).getByText("1 hour", { exact: true })).toBeVisible();
+    expect(within(review).getByText("A garden", { exact: true })).toBeVisible();
     expect(dialog()).not.toHaveTextContent(/changes here can affect promises across gardens/i);
     const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
     const earliest = deadline();

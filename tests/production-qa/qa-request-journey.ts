@@ -1,5 +1,3 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import {
   createPublicClient,
   getAddress,
@@ -13,6 +11,7 @@ import {
 import { arbitrum } from "viem/chains";
 import poolAbi from "../../packages/contracts/abis/ICommitmentPoolingModule.json";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
+import { readBroadcastClaims } from "../fixtures/production-qa-guard";
 import { canonicalReceipt } from "./qa-receipt";
 import { blocked, expect, identityAddress, profile, type QaCase } from "./qa-test";
 
@@ -103,19 +102,11 @@ export function hashes(id: string, garden: Address, signer: Address): Hex[] {
   const job = process.env.GREEN_GOODS_QA_JOB,
     ledger = process.env.GREEN_GOODS_QA_LEDGER;
   if (!job || !ledger) return blocked("Needs Scout's current job and guarded broadcast ledger.");
-  const dir = join(ledger, id, [arbitrum.id, garden, signer].join("-").toLowerCase());
-  if (!existsSync(dir)) return [];
   const result: Hex[] = [];
-  for (const file of readdirSync(dir)
-    .filter((f) => /^claim-\d+\.json$/.test(f))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
-    const claim = JSON.parse(readFileSync(join(dir, file), "utf8"));
-    if (claim.jobId !== job) continue;
-    if (!claim.reconciled) blocked(id + " has an unresolved transaction in this job.");
-    if (claim.reconciled.nothingSent === true) continue;
-    const hash = claim.reconciled.hash;
-    expect(hash).toMatch(/^0x[0-9a-fA-F]{64}$/);
-    result.push(hash);
+  for (const { jobId, outcome } of readBroadcastClaims(ledger, id, arbitrum.id, garden, signer)) {
+    if (jobId !== job) continue;
+    if (!outcome) blocked(id + " has an unresolved transaction in this job.");
+    if ("hash" in outcome) result.push(outcome.hash as Hex);
   }
   return result;
 }

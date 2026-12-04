@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
   GuardRefusal,
   type Observed,
   preflight,
+  readBroadcastClaims,
   reconcileBroadcast,
 } from "./production-qa-guard";
 
@@ -179,12 +180,9 @@ describe("broadcast claims", () => {
     expect(refusal(() => claimBroadcast(dir, approval, approved, "j-2"))).toBe("duplicate");
   });
 
-  it.each([
-    "ADM-046",
-    "ADM-217",
-  ])("allows one %s creation per job even when the approval covers two broadcasts", (caseId) => {
+  it("allows one assessment per job even when the approval covers two broadcasts", () => {
     dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
-    const approved = { ...approval.cases[0], caseId, maxBroadcasts: 2 };
+    const approved = { ...approval.cases[0], caseId: "ADM-046", maxBroadcasts: 2 };
     const first = claimBroadcast(dir, approval, approved, "assessment-a");
     expect(refusal(() => claimBroadcast(dir, approval, approved, "assessment-a"))).toBe(
       "duplicate"
@@ -196,6 +194,49 @@ describe("broadcast claims", () => {
       "duplicate"
     );
     expect(claimBroadcast(dir, approval, approved, "assessment-b")).toMatch(/claim-3\.json$/);
+  });
+
+  it.each([
+    ["ADM-139", "ADM-217"],
+    ["ADM-217", "ADM-139"],
+  ])("reserves one Request across %s and %s for the same job", (firstId, secondId) => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const first = { ...approval.cases[0], caseId: firstId, maxBroadcasts: 1 };
+    const second = { ...first, caseId: secondId };
+    const claim = claimBroadcast(dir, approval, first, "request-job");
+    expect(refusal(() => claimBroadcast(dir, approval, second, "request-job"))).toBe("duplicate");
+    reconcileBroadcast(claim, { nothingSent: true });
+    const retry = claimBroadcast(dir, approval, second, "request-job");
+    reconcileBroadcast(retry, { hash: HASH });
+    expect(refusal(() => claimBroadcast(dir, approval, first, "request-job"))).toBe("duplicate");
+    expect(claimBroadcast(dir, approval, first, "next-job")).toMatch(/claim-3\.json$/);
+    expect(
+      readBroadcastClaims(dir, secondId, second.chainId, second.gardenAddress, second.signerAddress)
+    ).toEqual([{ jobId: "request-job", outcome: { hash: HASH } }]);
+  });
+
+  it("preserves the ADM-139 receipt in the legacy ledger and refuses a second Request", () => {
+    dir = mkdtempSync(join(tmpdir(), "qa-claims-"));
+    const paid = { ...approval.cases[0], caseId: "ADM-217" };
+    const { chainId, gardenAddress, signerAddress } = paid;
+    const legacy = join(
+      dir,
+      "ADM-139",
+      [chainId, gardenAddress, signerAddress].join("-").toLowerCase()
+    );
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(
+      join(legacy, "claim-1.json"),
+      JSON.stringify({
+        jobId: "request-job",
+        approvalId: approval.id,
+        reconciled: { hash: HASH },
+      })
+    );
+    expect(refusal(() => claimBroadcast(dir, approval, paid, "request-job"))).toBe("duplicate");
+    expect(readBroadcastClaims(dir, "ADM-139", chainId, gardenAddress, signerAddress)).toEqual([
+      { jobId: "request-job", outcome: { hash: HASH } },
+    ]);
   });
 
   it("stops at the approved number of broadcasts once earlier ones are reconciled", () => {

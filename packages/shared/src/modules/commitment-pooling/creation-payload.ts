@@ -78,7 +78,7 @@ export function buildCommitmentCreationPayload(input: {
   values: CommitmentComposerValues;
   clientCommitmentId: string;
   poolId: bigint;
-  /** The Hub knows whether this pool can accept a different garden as provider. */
+  /** The Hub knows whether this Request can be taken up by a garden. */
   protocolPool?: boolean;
   /**
    * Who is composing, as the calling surface knows them. It does not travel in
@@ -169,10 +169,7 @@ export function buildCommitmentCreationPayload(input: {
         ? COMMITMENT_TYPE.SEASON_CAMPAIGN
         : COMMITMENT_TYPE.SUPPORT_SERVICE,
     claimType:
-      input.protocolPool &&
-      isGardenWork &&
-      values.direction === "REQUEST" &&
-      values.claimMode === "APPROVAL_GATED"
+      input.protocolPool && values.direction === "REQUEST" && values.claimType === "GARDEN"
         ? CLAIM_TYPE.GARDEN
         : CLAIM_TYPE.INDIVIDUAL,
     // Only an asker chooses who may take it up; an offer is open to be taken,

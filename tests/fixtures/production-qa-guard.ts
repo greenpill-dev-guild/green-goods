@@ -6,6 +6,7 @@
 // replaced approval still sees an earlier attempt that was never reconciled.
 import {
   closeSync,
+  existsSync,
   fsyncSync,
   mkdirSync,
   openSync,
@@ -117,6 +118,7 @@ export interface Observed {
 export type Reconciliation = { hash: string } | { nothingSent: true };
 
 interface ClaimRecord {
+  caseId?: string;
   jobId: string;
   approvalId?: string;
   claimedAt?: string;
@@ -218,10 +220,70 @@ export function approvedSignature(
   return match;
 }
 
+const requestCreationCases = ["ADM-139", "ADM-217"];
+
+function broadcastTarget(chainId: number, garden: string, signer: string) {
+  return [chainId, garden, signer].join("-").toLowerCase();
+}
+
+function broadcastDirectory(ledgerDir: string, caseId: string, target: string) {
+  if (caseId === WITHDRAWAL_ID) return withdrawalLedger(ledgerDir);
+  return join(
+    ledgerDir,
+    requestCreationCases.includes(caseId) ? "protocol-request" : caseId,
+    target
+  );
+}
+
+const claimNumber = (name: string) => Number(name.match(/^claim-(\d+)\.json$/)?.[1] ?? 0);
+
+function claimFiles(dir: string) {
+  return existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => claimNumber(name) > 0)
+        .sort((left, right) => claimNumber(left) - claimNumber(right))
+    : [];
+}
+
+function readClaims(dir: string, files: string[], caseId?: string): ClaimRecord[] {
+  return files.map((name) => ({
+    caseId,
+    ...JSON.parse(readFileSync(join(dir, name), "utf8")),
+  }));
+}
+
+function legacyRequestClaims(ledgerDir: string, target: string, caseId: string) {
+  const dir = join(ledgerDir, caseId, target);
+  return readClaims(dir, claimFiles(dir), caseId);
+}
+
+/** Read the case's receipts, including claims made before the Request cases shared a ledger. */
+export function readBroadcastClaims(
+  ledgerDir: string,
+  caseId: string,
+  chainId: number,
+  garden: string,
+  signer: string
+) {
+  const target = broadcastTarget(chainId, garden, signer);
+  const dir = broadcastDirectory(ledgerDir, caseId, target);
+  const claims = readClaims(dir, claimFiles(dir));
+  const caseClaims = requestCreationCases.includes(caseId)
+    ? [
+        ...legacyRequestClaims(ledgerDir, target, caseId),
+        ...claims.filter((claim) => claim.caseId === caseId),
+      ]
+    : claims;
+  return caseClaims.map(({ jobId, reconciled }) => ({
+    jobId,
+    outcome: reconciliationOf(reconciled),
+  }));
+}
+
 /**
- * Claims the next broadcast for a case before signing. Each claim is a create-only file in the
- * write target's folder (case, chain, garden, signer), so two jobs racing for the same broadcast
- * cannot both win, and a replaced approval still sees the earlier claims. Before claiming:
+ * Claims the next broadcast before signing. Both protocol Request cases reserve in the same
+ * target folder so concurrent workers cannot claim two creations for the same job.
+ * Before claiming:
  * - any claim that is not reconciled (with a broadcast hash or as nothing sent) refuses the job,
  *   whichever approval made it;
  * - only claims reconciled with a hash, under this approval, use up its maxBroadcasts. A claim
@@ -233,43 +295,37 @@ export function claimBroadcast(
   approved: ApprovedCase,
   jobId: string
 ): string {
-  const target = [approved.chainId, approved.gardenAddress, approved.signerAddress]
-    .map((part) => String(part).toLowerCase())
-    .join("-");
-  // One withdrawal across jobs, approvals and signers in Scout's persistent production ledger.
-  const dir =
-    approved.caseId === WITHDRAWAL_ID
-      ? withdrawalLedger(ledgerDir)
-      : join(ledgerDir, approved.caseId, target);
+  const { caseId } = approved;
+  const target = broadcastTarget(approved.chainId, approved.gardenAddress, approved.signerAddress);
+  const dir = broadcastDirectory(ledgerDir, caseId, target);
   mkdirSync(dir, { recursive: true });
-  const claimNumber = (name: string) => Number(name.match(/^claim-(\d+)\.json$/)?.[1] ?? 0);
-  const claims = readdirSync(dir)
-    .filter((name) => claimNumber(name) > 0)
-    .sort((a, b) => claimNumber(a) - claimNumber(b));
+  const files = claimFiles(dir);
+  const requestCreation = requestCreationCases.includes(caseId);
+  const claims = readClaims(dir, files, caseId);
+  if (requestCreation) {
+    for (const legacyCase of requestCreationCases) {
+      claims.push(...legacyRequestClaims(ledgerDir, target, legacyCase));
+    }
+  }
   let used = 0;
-  for (const name of claims) {
-    const prior = JSON.parse(readFileSync(join(dir, name), "utf8")) as ClaimRecord;
+  for (const prior of claims) {
     const outcome = reconciliationOf(prior.reconciled);
     if (!outcome) {
       throw new GuardRefusal(
         "duplicate",
-        `${name} of ${approved.caseId} was claimed by job ${prior.jobId} and is not reconciled`
+        `${prior.caseId} was claimed by job ${prior.jobId} and is not reconciled`
       );
     }
     // Each case creates one record per job, even if the grant covers several jobs.
-    if (
-      ["ADM-046", "ADM-217"].includes(approved.caseId) &&
-      prior.jobId === jobId &&
-      "hash" in outcome
-    ) {
+    if ((caseId === "ADM-046" || requestCreation) && prior.jobId === jobId && "hash" in outcome) {
       throw new GuardRefusal(
         "duplicate",
-        `This job already broadcast its ${approved.caseId} creation`
+        `This job already broadcast its ${prior.caseId} creation`
       );
     }
     if (
       "hash" in outcome &&
-      (approved.caseId === WITHDRAWAL_ID || prior.approvalId === approval.id)
+      (caseId === WITHDRAWAL_ID || (prior.caseId === caseId && prior.approvalId === approval.id))
     )
       used++;
   }
@@ -279,7 +335,7 @@ export function claimBroadcast(
       `${approved.caseId} already sent its ${approved.maxBroadcasts} approved broadcast(s) under approval ${approval.id}`
     );
   }
-  const next = claims.length ? claimNumber(claims[claims.length - 1]) + 1 : 1;
+  const next = claimNumber(files.at(-1) ?? "") + 1;
   const claim = join(dir, `claim-${next}.json`);
   let fd: number;
   try {
@@ -296,6 +352,7 @@ export function claimBroadcast(
     throw error;
   }
   const record: ClaimRecord = {
+    ...(requestCreation ? { caseId } : {}),
     jobId,
     approvalId: approval.id,
     claimedAt: new Date().toISOString(),

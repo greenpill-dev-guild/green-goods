@@ -34,6 +34,7 @@ export interface ComposeAgainInput {
     | "unitLabel"
     | "targetUnits"
     | "claimMode"
+    | "claimType"
     | "contributorPolicy"
     | "protocolFallbackEnabled"
     | "confirmers"
@@ -76,10 +77,16 @@ function composerKind(input: ComposeAgainInput): ComposerKind {
   return "SERVICE";
 }
 
-/** The steward's extras: a named confirmer group, and one consideration rail. */
+/** The steward's extras: claimant type, a named confirmer group, and one consideration rail. */
 function stewardExtras(input: ComposeAgainInput): Partial<CommitmentComposerValues> {
   const { commitment } = input;
   const extras: Partial<CommitmentComposerValues> = {};
+  if (
+    commitment.direction === "REQUEST" &&
+    (commitment.claimType === "GARDEN" || commitment.claimType === "INDIVIDUAL")
+  ) {
+    extras.claimType = commitment.claimType;
+  }
   // Whoever makes this commitment cannot also confirm it, so copying them into
   // the group would leave a threshold the contract can never reach.
   const creator = input.creator;
