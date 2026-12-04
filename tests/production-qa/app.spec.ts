@@ -614,7 +614,24 @@ test.describe("passkey account", () => {
     const submitName = app.getByRole("button", { name: /^(continue|sign in with passkey)$/i });
     await app.getByLabel(/username or ens handle/i).fill(name);
     await submitName.click();
-    await expect(signedIn, "the QA passkey signs in").toBeVisible({ timeout: 60_000 });
+    const signInError = app
+      .getByRole("alert")
+      .filter({ hasText: /passkey|sign in was canceled|something went wrong/i });
+    await expect(
+      signedIn.or(signInError).first(),
+      "the directory sign-in returns a result"
+    ).toBeVisible({ timeout: 60_000 });
+    if (await signInError.isVisible()) {
+      if (/no passkey found for that username/i.test(await signInError.innerText())) {
+        blocked(
+          "The configured QA identity needs an existing passkey registration in this deployment's directory."
+        );
+      }
+      await expect(signInError, "the directory accepts the configured QA passkey").toBeHidden({
+        timeout: 5000,
+      });
+    }
+    await expect(signedIn, "the QA passkey signs in").toBeVisible();
     await app.goto(new URL("/home/garden", app.url()).toString());
     await fillDraft(app, "SYNTHETIC QA ONLY: unsent work (PWA-146)", false);
     await expect.poll(() => savedDrafts(app), { message: "the unsent work is saved" }).toBe(1);
