@@ -486,8 +486,21 @@ test.describe("drafts", () => {
 
     const sheet = await openYourWork(app);
     await sheet.getByTestId("tab-pending").click();
-    const all = await headerCount(sheet);
-    const others = all - (await draftRows(sheet).count());
+    const otherRows = sheet.locator('[data-component="PendingCard"]:not([data-kind="draft"])');
+    // Local drafts render before the account's indexed Work arrives.
+    await expect(draftRows(sheet)).toHaveCount(2);
+    try {
+      await otherRows.first().waitFor({ state: "visible", timeout: 45_000 });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "TimeoutError")) throw error;
+      if ((await headerCount(sheet)) !== 2) throw error;
+      blocked(
+        "Pending showed only the two local drafts. An existing non-draft Pending item is required."
+      );
+    }
+    const others = await otherRows.count();
+    const all = 2 + others;
+    await expect.poll(() => headerCount(sheet)).toBe(all);
     test
       .info()
       .annotations.push({ type: "pending", description: `${all} items, ${others} not drafts` });
@@ -538,12 +551,12 @@ test.describe("drafts", () => {
     ).toHaveCount(1);
     expect(await savedDrafts(app), "one draft remains on this device").toBe(1);
     await editing.getByRole("combobox", { name: "Pending work filter" }).selectOption("all");
-    expect(await headerCount(editing), "the other pending items are untouched").toBe(1 + others);
-    if (others === 0) {
-      blocked(
-        "Pending held no work other than drafts, so Editing could not be told apart from All"
-      );
-    }
+    await expect(otherRows, "the submitted items are still in Pending").toHaveCount(others, {
+      timeout: 45_000,
+    });
+    await expect
+      .poll(() => headerCount(editing), { message: "the other pending items are untouched" })
+      .toBe(1 + others);
   });
 });
 
