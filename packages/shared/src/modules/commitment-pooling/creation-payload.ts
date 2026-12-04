@@ -11,12 +11,14 @@
  * @module modules/commitment-pooling/creation-payload
  */
 
+import { arbitrum } from "viem/chains";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import { SETTLEMENT_ENABLED } from "../../config/app";
 import type { Address } from "../../types/domain";
 import { parseUsdCents, usdCentsToGoodDollarWei } from "../wallet/good-dollar-price";
 import { CONSIDERATION_RAIL_ORDINAL, type CommitmentCreationPayload } from "./job-types";
-import { rewardLegAmountMatchesDollars } from "./reward-legs";
+import { gardenRewardPayment } from "./reward-payer";
+import { parseUsdcRewardAmount, rewardLegAmountMatchesDollars } from "./reward-legs";
 import {
   buildCommitmentMetadata,
   COMMITMENT_REWARD_RECORD_VERSION,
@@ -76,6 +78,8 @@ function rewardRecordOf(
  */
 export function buildCommitmentCreationPayload(input: {
   values: CommitmentComposerValues;
+  /** Required for the USDC-only Request so its treasury is resolved on the selected chain. */
+  chainId?: number;
   clientCommitmentId: string;
   poolId: bigint;
   /** The Hub knows whether this Request can be taken up by a garden. */
@@ -133,14 +137,43 @@ export function buildCommitmentCreationPayload(input: {
     ...new Set(values.confirmers.map((address) => address.toLowerCase() as Address)),
   ];
   const rail = values.considerationRail;
-  const consideration = {
-    rail: CONSIDERATION_RAIL_ORDINAL[rail],
-    // Only the external rail carries its own source and token; Celo settlement
-    // derives both from the module and None carries nothing.
-    source: rail === "ARBITRUM_EXTERNAL" ? (values.considerationSource as Address) : ZERO_ADDRESS,
-    token: rail === "ARBITRUM_EXTERNAL" ? (values.considerationToken as Address) : ZERO_ADDRESS,
-    amount: rail === "NONE" ? 0n : BigInt(values.considerationAmount || "0"),
-  };
+  const usdcOnly = values.rewardUsdcAmount !== undefined;
+  let consideration: CommitmentCreationPayload["consideration"];
+  if (values.rewardUsdcAmount !== undefined) {
+    const payment =
+      input.chainId === arbitrum.id ? gardenRewardPayment(input.chainId, gardenAddress) : null;
+    const amount = parseUsdcRewardAmount(values.rewardUsdcAmount);
+    if (
+      !input.allowRequestReward ||
+      values.direction !== "REQUEST" ||
+      values.claimType === "GARDEN" ||
+      rail !== "ARBITRUM_EXTERNAL" ||
+      !payment ||
+      amount === null ||
+      values.rewardMatchedUsdc ||
+      values.considerationUsd !== undefined ||
+      input.rewardLegs?.length
+    ) {
+      throw new Error(
+        "USDC-only rewards require an individual Request, a supported garden Safe and a valid USDC amount"
+      );
+    }
+    consideration = {
+      rail: CONSIDERATION_RAIL_ORDINAL.ARBITRUM_EXTERNAL,
+      source: payment.safe,
+      token: payment.token,
+      amount,
+    };
+  } else {
+    consideration = {
+      rail: CONSIDERATION_RAIL_ORDINAL[rail],
+      // Only the external rail carries its own source and token; Celo settlement
+      // derives both from the module and None carries nothing.
+      source: rail === "ARBITRUM_EXTERNAL" ? (values.considerationSource as Address) : ZERO_ADDRESS,
+      token: rail === "ARBITRUM_EXTERNAL" ? (values.considerationToken as Address) : ZERO_ADDRESS,
+      amount: rail === "NONE" ? 0n : BigInt(values.considerationAmount || "0"),
+    };
+  }
   const reward = rewardRecordOf(values, input.goodDollarPrice);
   // A part paid from the steward's wallet is balanced 1:1 in dollars with the G$
   // part at the price read for this Create (PRD-1556): the G$ amount is exactly
@@ -202,6 +235,7 @@ export function buildCommitmentCreationPayload(input: {
       note: values.note,
       links: values.links.map((url) => ({ url })),
       ...(input.displayGroup ? { displayGroup: input.displayGroup } : {}),
+      ...(usdcOnly ? { rewardVersion: 2 } : {}),
       ...(reward ? { reward } : {}),
       ...(input.rewardLegs?.length ? { rewardLegs: input.rewardLegs } : {}),
     }),

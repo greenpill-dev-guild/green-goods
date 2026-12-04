@@ -238,6 +238,33 @@ describe("a G$ reward matched in USDC (PRD-1556)", () => {
     expect(rows[0]?.[1]).toBe("{amount}, paid in G$ once it's kept");
   });
 
+  it("reviews exact USDC, its Safe and each copy without a G$ conversion", () => {
+    const values = {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      rewardUsdcAmount: "20.000001",
+    } as const;
+    expect(needsGoodDollarPrice([values])).toBe(false);
+    expect(
+      rewardFacts({
+        values,
+        count: 2,
+        price: { status: "unavailable", reason: "stale" },
+        locale: "en",
+        formatMessage: createIntl({ locale: "en", messages: en }).formatMessage,
+        usdcMatchAvailable: true,
+        usdcSafe: ADDRESS,
+        chainId: 42161,
+      })
+    ).toEqual([
+      ["Each", "20.000001 USDC"],
+      ["Network", "Arbitrum One"],
+      ["Paying Safe", ADDRESS],
+      ["If all 2 are kept", "40.000002 USDC"],
+    ]);
+  });
+
   it("names both parts in the review, and counts both in the most it could total", () => {
     const intl = createIntl({ locale: "en", messages: en });
     const rows = rewardFacts({

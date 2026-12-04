@@ -15,6 +15,8 @@
  * @module modules/commitment-pooling/compose-again
  */
 
+import { formatUnits } from "viem";
+import { previewUsdcRequestTerms } from "./usdc-request-preview";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Address } from "../../types/domain";
 import { usdCentsText } from "../wallet/good-dollar-price";
@@ -43,7 +45,8 @@ export interface ComposeAgainInput {
     | "considerationSource"
     | "considerationToken"
     | "considerationAmount"
-  >;
+  > &
+    Partial<Pick<CommitmentReadModel, "chainId" | "payerGarden">>;
   /** The commitment's own words, or null when the document could not be read. */
   metadata: CommitmentMetadataV1 | null;
   /**
@@ -117,6 +120,17 @@ function stewardExtras(input: ComposeAgainInput): Partial<CommitmentComposerValu
     // A Celo settlement stores zero-address sentinels and the module supplies the
     // real Safe and token, so only an external rail carries its own.
     if (rail === "ARBITRUM_EXTERNAL") {
+      if (
+        input.metadata?.rewardVersion === 2 &&
+        commitment.chainId &&
+        commitment.claimType === "INDIVIDUAL"
+      ) {
+        const terms = previewUsdcRequestTerms({
+          rewardVersion: 2,
+          request: { ...commitment, chainId: commitment.chainId },
+        });
+        if (terms) extras.rewardUsdcAmount = formatUnits(terms.leg.amount, terms.leg.decimals);
+      }
       if (commitment.considerationSource)
         extras.considerationSource = commitment.considerationSource;
       if (commitment.considerationToken) extras.considerationToken = commitment.considerationToken;

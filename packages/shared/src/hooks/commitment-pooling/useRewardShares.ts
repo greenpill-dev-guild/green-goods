@@ -12,7 +12,7 @@
  * @module hooks/commitment-pooling/useRewardShares
  */
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import {
@@ -121,8 +121,27 @@ export function useRewardShares(
     token: Address | null;
   }
 ) {
-  const { chainId, commitmentId } = input;
-  const { payer, shares: states, queryKey, isReading, readFailed } = useRewardShareStates(input);
+  const state = useRewardShareStates(input);
+  return useRewardSharePayment({ ...input, ...state });
+}
+
+/** Approve or pay the selected, verified shares from the garden's Safe. */
+export function useRewardSharePayment(input: {
+  chainId: number;
+  commitmentId: bigint;
+  payer: Address | null;
+  garden: Address | null;
+  token: Address | null;
+  shares: RewardShareState[];
+  queryKey: QueryKey;
+  isReading: boolean;
+  readFailed: boolean;
+  selection?: {
+    ids: readonly string[];
+    verify: () => Promise<boolean>;
+  };
+}) {
+  const { chainId, commitmentId, payer, shares: states, queryKey, isReading, readFailed } = input;
   const queryClient = useQueryClient();
   const sender = useTransactionSender();
   const account = usePrimaryAddress();
@@ -136,7 +155,11 @@ export function useRewardShares(
     : [];
   // A share whose paid state hasn't answered is neither owed nor paid yet.
   const answered = part.length > 0 && part.every((share) => share.paidBy !== undefined);
-  const owed = answered ? rewardSharesOwed(part, safe) : [];
+  const selected = input.selection
+    ? part.filter((share) => input.selection?.ids.includes(share.shareId))
+    : part;
+  const owed = answered && !readFailed ? rewardSharesOwed(selected, safe) : [];
+  const independent = input.selection !== undefined;
   const owedIds = owed.map((share) => share.shareId).join(",");
   // Keyed on the reader too: the read says whether they wear the garden's steward hat.
   const paymentKey = commitmentPoolingKeys.rewardSafePayment(
@@ -156,7 +179,7 @@ export function useRewardShares(
         gate: reward?.gate as Address,
         signerHat: reward?.signerHat as bigint,
         viewer: account ?? null,
-        partShares: part,
+        partShares: selected,
         shown: owed,
       }),
     enabled: paymentEnabled,
@@ -174,9 +197,11 @@ export function useRewardShares(
   useEffect(() => {
     if (!stale) return;
     void queryClient.invalidateQueries({
-      queryKey: commitmentPoolingKeys.rewardShares(chainId, commitmentId, shareIds),
+      queryKey: independent
+        ? commitmentPoolingKeys.usdcRequestReward(chainId, commitmentId)
+        : commitmentPoolingKeys.rewardShares(chainId, commitmentId, shareIds),
     });
-  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient]);
+  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient, independent]);
 
   /**
    * The connected owner's step towards paying every share still owed in the part: their approval
@@ -186,6 +211,9 @@ export function useRewardShares(
   const payOwed = async (intent: "approve" | "pay"): Promise<RewardPayOutcome> => {
     if (!payer || !reward) return { status: "refused-before-asking", refusal: "no-shares" };
     if (!sender || !account) return { status: "refused-before-asking", refusal: "not-a-steward" };
+    if (readFailed || payment.isError || payment.data?.status !== "ready") {
+      return { status: "refused-before-asking", refusal: "unreadable" };
+    }
     setIsPaying(true);
     try {
       return await sendRewardSharePayment({
@@ -198,8 +226,10 @@ export function useRewardShares(
         signerHat: reward.signerHat,
         account,
         intent,
-        partShares: part,
+        partShares: selected,
         shown: owed,
+        verifySelection: input.selection?.verify,
+        expectedTransactionHash: payment.data.transaction.hash,
         onStep: setStep,
       });
     } finally {

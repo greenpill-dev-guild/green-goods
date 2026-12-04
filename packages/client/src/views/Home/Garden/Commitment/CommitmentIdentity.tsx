@@ -22,6 +22,7 @@ import {
   promiseRewardText,
   rewardsNeedPrice,
 } from "@/components/Features/Commitments";
+import { UsdcRequestReceipts } from "@/components/Features/Commitments/UsdcRequestReceipts";
 import { CommitmentPeople, confirmerOf } from "./CommitmentPeople";
 import { Provenance } from "./ConfirmOutcome";
 import type { StatusBand } from "./statusBand";
@@ -102,7 +103,9 @@ export function CommitmentIdentity({
   const { formatMessage } = intl;
   const headingId = useId();
   const promised = promiseRewardOf(commitment, metadata);
-  const rewards = rewardsBelow ? [] : [promised].filter((reward) => reward !== null);
+  const usdcRequest = metadata?.rewardVersion === 2 && promised !== null;
+  const rewards =
+    rewardsBelow && !usdcRequest ? [] : [promised].filter((reward) => reward !== null);
   // Today's G$ price is read only for a reward whose dollars can't be read from its record.
   const price = useGoodDollarPrice({ enabled: rewardsNeedPrice(rewards) });
   const payout = promisePayoutOf(commitment, { pastDue: band?.pastDue });
@@ -120,7 +123,13 @@ export function CommitmentIdentity({
       ? { ...promised, wei: 0n, centsAsSet: null }
       : undefined
     : onlyReward;
-  const rewardParts = partsReward?.others?.length ? (
+  const rewardParts = usdcRequest ? (
+    <UsdcRequestReceipts
+      commitment={commitment}
+      contributors={contributors}
+      rewardVersion={metadata.rewardVersion}
+    />
+  ) : partsReward?.others?.length ? (
     <PromiseRewardParts
       reward={partsReward}
       chainId={commitment.chainId}

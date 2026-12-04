@@ -46,6 +46,8 @@ const mockRetryAndSend = vi.fn();
 const mockDiscardJob = vi.fn();
 const mockJoinGarden = vi.fn();
 const mockUseServiceAccess = vi.fn();
+const mockUsdcRequestReward = vi.fn();
+const mockShareTransaction = vi.fn();
 const mockServiceMutation = vi.fn();
 const mockVoucherWallet = vi.fn();
 const mockIssuerApproval = vi.fn();
@@ -126,6 +128,10 @@ vi.mock("@green-goods/shared/modules/job-queue/default-instance", async (importO
 
 vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
+  useUsdcRequestReward: (...args: unknown[]) => mockUsdcRequestReward(...args),
+  useRewardShareTransaction: (input: { shareId: string | null }) => ({
+    data: mockShareTransaction(input.shareId),
+  }),
   useCommitmentReason: (...args: unknown[]) => mockReason(...args),
   useServiceAccess: (...args: unknown[]) => mockUseServiceAccess(...args),
   useServiceAccessMutation: () => ({ mutateAsync: mockServiceMutation, isPending: false }),
@@ -694,6 +700,69 @@ describe("GardenCommitment", () => {
     const promised = screen.getByRole("region", { name: "What was promised" });
     expect(within(promised).getByText("Reward")).toBeInTheDocument();
     expect(within(promised).getByText("$20.00, paid in G$ after it's kept")).toBeInTheDocument();
+  });
+
+  it("shows an independent USDC Request and its partly paid receipts on the promise page", () => {
+    const safe = "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8";
+    const token = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+    const request = detail({
+      commitment: {
+        direction: "REQUEST",
+        claimType: "INDIVIDUAL",
+        counterpartyKind: "INDIVIDUAL",
+        onchainState: "FULFILLED",
+        derivedState: "FULFILLED",
+        considerationPaid: false,
+        payerGarden: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+        considerationRail: "ARBITRUM_EXTERNAL",
+        considerationAmount: 20_000_000n,
+        considerationSource: safe,
+        considerationToken: token,
+      },
+    });
+    const leg = {
+      chainId: request.commitment.chainId,
+      rail: "garden-safe",
+      token,
+      symbol: "USDC",
+      decimals: 6,
+      amount: 20_000_000n,
+      usdCentsAsSet: null,
+    };
+    const payoutHash = `0x${"33".repeat(32)}`;
+    mockShareTransaction.mockImplementation((id) =>
+      id === `0x${"22".repeat(32)}` ? payoutHash : undefined
+    );
+    mockUsdcRequestReward.mockReturnValue({
+      reward: {
+        leg,
+        remaining: 12_000_000n,
+        needsReconciliation: false,
+        shares: [
+          { recipient: OTHER, amount: 12_000_000n, shareId: `0x${"11".repeat(32)}`, paidBy: null },
+          { recipient: HELPER, amount: 8_000_000n, shareId: `0x${"22".repeat(32)}`, paidBy: safe },
+        ],
+      },
+    });
+    mockUseController.mockReturnValue(
+      controller({ detail: request, metadata: { version: 1, title: "Survey", rewardVersion: 2 } })
+    );
+    render();
+    const promised = within(screen.getByRole("region", { name: "What was promised" }));
+    expect(promised.getByText("20 USDC")).toBeInTheDocument();
+    expect(promised.getByRole("link", { name: "View Transaction" }).getAttribute("href")).toMatch(
+      new RegExp("/tx/" + payoutHash + "$")
+    );
+    expect(promised.getByText("12 USDC on Arbitrum One, not paid yet")).toBeInTheDocument();
+    expect(promised.getByText("8 USDC on Arbitrum One, paid")).toBeInTheDocument();
+    expect(promised.getByText("Left to pay").closest("dt")?.nextElementSibling).toHaveTextContent(
+      "12 USDC"
+    );
+    expect(mockUsdcRequestReward).toHaveBeenCalledWith({
+      commitment: request.commitment,
+      contributors: request.contributors,
+      rewardVersion: 2,
+    });
   });
 
   it("makes required work the primary action while keeping optional proof available", () => {

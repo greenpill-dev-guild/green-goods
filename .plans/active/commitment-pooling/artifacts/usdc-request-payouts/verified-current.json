@@ -1,0 +1,47 @@
+{
+  "forkBlock": 530038800,
+  "readBlock": "530038836",
+  "requestId": "93",
+  "sourceSha256": {
+    "data-usdc-request.ts": "6eaf95be0edeeb836fea460e22e1a2394c7437ab96a9af5536321953036733ca",
+    "reward-pay-send.ts": "32ab2b98d1ff658332ccf811a2a366e25d6ac55dfe57b1d78d3e6ab6704059e1",
+    "usdc-request-preview.ts": "3627493d7eb60ee54849c68c5a6cd163f6d3c9faa363262f498118cff3e0d255",
+    "creation-payload.ts": "fae025da50e27d7563415bb6fa6d1a55a814029587e6bb4753ca61a6ff750616"
+  },
+  "reviewedShares": [
+    {
+      "amount": "8000000",
+      "shareId": "0x62344202ce618bbca9be47f7480d340b2a8cc3b9dc678c0c9584e1e32279544f",
+      "recipient": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "paidBy": "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8"
+    },
+    {
+      "amount": "12000000",
+      "shareId": "0x9eaa547f21d354d947869a4abefc4c85a331ec0b688cb31c076830b8d7a16410",
+      "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "paidBy": null
+    }
+  ],
+  "remaining": "12000000",
+  "next": {
+    "safeHash": "0xb88fb8eecf1d55379cb5fc61b9893a8e75da089d531a0378e80da28d26c58fbe",
+    "safeNonce": "1",
+    "approval": "12000000",
+    "items": [
+      {
+        "shareId": "0x9eaa547f21d354d947869a4abefc4c85a331ec0b688cb31c076830b8d7a16410",
+        "recipient": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "amount": "12000000"
+      }
+    ]
+  },
+  "stale8Read": {
+    "status": "refused",
+    "refusal": "already-paid"
+  },
+  "stale8Send": {
+    "status": "refused-before-asking",
+    "refusal": "already-paid"
+  },
+  "walletAsked": false
+}
