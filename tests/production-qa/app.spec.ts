@@ -170,7 +170,7 @@ async function openSwitcher(app: Page): Promise<{ sheet: Locator; gardens: Locat
   await gardenChip(app).click();
   const sheet = app.getByRole("dialog").filter({ hasText: "Your Gardens" });
   await expect(sheet, "the chip opens the garden switcher").toBeVisible({ timeout: 15_000 });
-  const rows = sheet.locator('button[data-pressable="row"]');
+  const rows = sheet.locator('button:is([data-pressable="row"], [data-pressable="card"])');
   return { sheet, gardens: rows.filter({ hasNotText: "Explore Gardens" }) };
 }
 
@@ -209,7 +209,7 @@ test.describe("member", () => {
       // Several gardens and none remembered: Home offers them under Your Gardens.
       await app
         .getByRole("region", { name: "Your Gardens" })
-        .locator('button[data-pressable="row"]')
+        .locator('button:is([data-pressable="row"], [data-pressable="card"])')
         .first()
         .click();
       await expect(gardenChip(app), "choosing a garden opens its journal").toBeVisible({
@@ -322,20 +322,40 @@ async function savedDrafts(app: Page): Promise<number> {
 
 const ACTION = /learning reflection/i;
 /** A draft row holding the one photo; its text runs straight on into the time ("1 attachmentjust now"). */
-const WITH_PHOTO = /\b1 attachment(?!s)/;
+const WITH_PHOTO = /\b1 (?:attachment|photo)(?!s)/;
 
 /** In the open wizard: choose the action, optionally add the photo, write the note, then leave it. */
-async function fillDraft(app: Page, note: string, withPhoto: boolean): Promise<void> {
-  await app.getByRole("option", { name: ACTION }).first().click({ timeout: 45_000 });
+async function fillDraft(app: Page, note: string, withPhoto: boolean): Promise<string> {
+  const currentGarden = app.getByTestId("submission-garden");
+  const chooseGarden = app.getByText("Select Your Garden", { exact: true });
+  await expect(currentGarden.or(chooseGarden)).toBeVisible({ timeout: 45_000 });
+  let garden: string;
+  if (await chooseGarden.isVisible()) {
+    if (!profile.gardenName) throw new Error("The QA profile must name the draft garden");
+    garden = profile.gardenName;
+    const agro = app.getByRole("button", { name: /agroforestry|^agro$/i });
+    if (await agro.isVisible()) await agro.click();
+    const choices = app.locator('button[data-pressable="card"]');
+    await choices.filter({ hasText: ACTION }).click();
+    await choices.filter({ has: app.getByText(garden, { exact: true }) }).click();
+    await app.getByRole("button", { name: "Start Gardening", exact: true }).click();
+  } else {
+    garden = (await currentGarden.innerText()).replace(/^Logging work in\s+/i, "").trim();
+    await app.getByRole("option", { name: ACTION }).first().click({ timeout: 45_000 });
+  }
   if (withPhoto) {
     await app.locator("#work-media-upload").setInputFiles(testPhoto());
-    await expect(app.getByText(/^1 media item added$/i), "the photo is added").toBeVisible({
+    await expect(
+      app.getByText(/^1 (?:media item|photo) added$/i),
+      "the photo is added"
+    ).toBeVisible({
       timeout: 30_000,
     });
   }
   await app.getByRole("button", { name: /^details$/i }).click();
   await app.locator("textarea").last().fill(note);
   await leaveWizard(app);
+  return garden;
 }
 
 /** Steps back out of Submit Work; leaving saves the draft on this device. */
@@ -383,7 +403,7 @@ async function noteDraftRows(sheet: Locator): Promise<void> {
 
 /** The count line above Pending's list ("2 drafts", "3 items"). */
 async function headerCount(sheet: Locator): Promise<number> {
-  const header = sheet.getByTestId("sheet-list-header");
+  const header = sheet.getByText(/^\d+ (?:drafts?|items?)$/i);
   await expect(header, "the list states its count").toBeVisible({ timeout: 30_000 });
   return Number((await header.innerText()).match(/\d+/)?.[0] ?? 0);
 }
@@ -406,10 +426,7 @@ test.describe("drafts", () => {
     await signInApp(app);
     // The precondition: one saved draft with a photo, a garden and an action.
     await app.goto(new URL("/home/garden", app.url()).toString());
-    const garden = (await app.getByTestId("submission-garden").innerText({ timeout: 45_000 }))
-      .replace(/^Logging work in\s+/i, "")
-      .trim();
-    await fillDraft(app, "SYNTHETIC QA ONLY: first draft (PWA-138)", true);
+    const garden = await fillDraft(app, "SYNTHETIC QA ONLY: first draft (PWA-138)", true);
     await expect.poll(() => savedDrafts(app), { message: "the first draft is saved" }).toBe(1);
 
     await app.reload();
@@ -440,10 +457,9 @@ test.describe("drafts", () => {
     await noteDraftRows(sheet);
     const first = rows.filter({ hasText: WITH_PHOTO });
     await expect(first, "the first draft keeps its photo").toHaveCount(1);
-    await expect(
-      rows.filter({ hasNotText: /attachment/ }),
-      "the new draft has no media"
-    ).toHaveCount(1);
+    await expect(rows.filter({ hasNotText: WITH_PHOTO }), "the new draft has no media").toHaveCount(
+      1
+    );
     await first.locator('button[data-pressable="row"]').first().click();
     await expectRestored(app, garden, "SYNTHETIC QA ONLY: first draft (PWA-138)");
   });
@@ -458,10 +474,7 @@ test.describe("drafts", () => {
     const noteA = "SYNTHETIC QA ONLY: draft with a photo (PWA-136)";
     const noteB = "SYNTHETIC QA ONLY: draft without a photo (PWA-136)";
     await app.goto(new URL("/home/garden", app.url()).toString());
-    const garden = (await app.getByTestId("submission-garden").innerText({ timeout: 45_000 }))
-      .replace(/^Logging work in\s+/i, "")
-      .trim();
-    await fillDraft(app, noteA, true);
+    const garden = await fillDraft(app, noteA, true);
     await expect.poll(() => savedDrafts(app), { message: "the first draft is saved" }).toBe(1);
     await app.reload();
     await (await openSubmitWorkCold(app)).getByRole("button", { name: "Start Fresh" }).click();
@@ -506,7 +519,9 @@ test.describe("drafts", () => {
     const confirm = app.getByTestId("confirm-dialog");
     await expect(confirm.getByText("Delete Draft?"), "Discard asks first").toBeVisible();
     await expect(
-      confirm.getByText(/permanently deletes your draft and its attachments from this device/i)
+      confirm.getByText(
+        /permanently deletes your draft and its attachments from this device|permanently delete your draft and all associated images/i
+      )
     ).toBeVisible();
     await confirm.getByRole("button", { name: "Cancel" }).click();
     await expect(confirm, "Cancel closes the question").toBeHidden();
