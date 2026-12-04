@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:7ea661df7f3ff09c6bf829db161d0537c31dec68f1f3a65403dfbfbdd817a133"
+source_digest: "sha256:19f548f602c58d7aa3c8b031a41cee32e4c5452b568ea469a3d6dead7c019094"
 source_of_truth:
   - package.json
   - packages/admin/vitest.config.ts
@@ -546,7 +546,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-140` | Transaction | Garden · Pool | Seed a commitment: 4-step wizard, named confirmers, review before sending | Screenshots of the rejected confirmer and the review |
 | `ADM-144` | Journey | Review · Confirm | Review → Confirm lists only what the garden in the header confirms, or what waits on you in its pool | Screenshots of Review → Confirm with each garden selected |
 | `ADM-145` | Transaction | Review · Confirm | Confirm Kept… reviews the commitment before confirming it | Screenshots of the review and of the commitment afterwards |
-| `ADM-157` | Journey | Garden · Pool | A declared G$ reward is typed and reviewed in G$ | Screenshots of the field and of the review |
 | `ADM-200` | Transaction | Review · Confirm | A promise waiting on your own confirmation is listed in Review → Confirm and confirmed there | Screenshots of the row and the tab count, the review, and the promise afterwards |
 | `ADM-201` | Journey | Steward access | Request steward access and remain unprivileged while pending | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
 | `ADM-202` | Transaction | Steward access | Resolve a steward request and verify confirmed Hub access | Private screenshots and observed state; include build, environment, role and case ID. Keep identities and transaction references in the private run. |
@@ -559,6 +558,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-213` | Transaction | Garden · Commitment | Confirm as garden fallback with a reason when ordinary confirmation is unreachable | Screenshots of the fallback dialog and the Kept state |
 | `ADM-214` | Transaction | Garden · Commitment | Confirm for the Green Goods team on a commitment that allows it | Screenshots of the team fallback dialog and the Kept state |
 | `ADM-215` | Transaction | Community · Members | Batch-add QA gardeners by staging one address or ENS name at a time | Screenshots of the staged list and the updated directory |
+| `ADM-216` | Journey | Garden · Pool | Enter a dollar reward per promise and review its estimated G$ amount | Reward field, validation, estimate and review before discard. |
 
 ### P1 (96) {#green-goods-hub-p1}
 
@@ -832,6 +832,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-111` | Green Goods Hub · Confirm for the Green Goods team on a commitment that allows it | 2026-12-02 | The inspector records who confirmed by fallback and the verbatim reason in Facts. | `ADM-214` |
 | `ADM-129` | Admin Dashboard · Seed several commitments in one sitting with Add Another Like This and Create All | 2026-10-01 | Creation signing depends on wallet capability: atomic bundles of up to ten promises or one prompt per promise; unconditional sequential prompt counts no longer describe this flow. | `ADM-190` |
 | `ADM-150` | Admin Dashboard · Seeding several shows where each commitment stands, and ends on how each one went | 2026-10-01 | Creation progress distinguishes atomic bundle requests from individual wallet prompts and reports current per-copy outcomes; the fixed two-prompt progress and transaction-row UI are superseded. | `ADM-191` |
+| `ADM-157` | Green Goods Hub · A declared G$ reward is typed and reviewed in G$ | 2026-12-03 | The Hub takes dollars per promise and estimates the G$ reward at the current rate. | `ADM-216` |
 | `ADM-175` | Admin Dashboard · A running season blocks starting a second one with a recovery path | 2026-09-24 | The running-season state does not expose Start Season, so the described wizard cannot be opened. The reachable pool-card action state is checked by ADM-172. | `ADM-176` |
 | `ADM-185` | Admin Dashboard · The floating action button shows its primary action's icon | 2026-10-04 | Its result changed: the button no longer borrows its first action's icon. It shows a plus in every workspace, so the gear on Garden and the Add Member icon on Community this case expected no longer appear. | `ADM-197` |
 | `DOCS-007` | Docs · Gardener guide walks true against the live PWA (joining, uploading work, offline sync, track status) | 2026-09-07 | Split into one row per gardener guide page so drift is tracked per page | `DOCS-014`, `DOCS-015`, `DOCS-016`, `DOCS-017` |
