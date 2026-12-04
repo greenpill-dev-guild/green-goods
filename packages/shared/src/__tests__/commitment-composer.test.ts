@@ -149,6 +149,25 @@ describe("commitment composer validation", () => {
 });
 
 describe("buildCommitmentCreationPayload", () => {
+  it.each([
+    [true, "REQUEST", "APPROVAL_GATED", "GARDEN", 0],
+    [true, "REQUEST", "OPEN", "GARDEN", 0],
+    [true, "REQUEST", "APPROVAL_GATED", "INDIVIDUAL", 1],
+    [true, "REQUEST", "APPROVAL_GATED", undefined, 1],
+    [false, "REQUEST", "APPROVAL_GATED", "GARDEN", 1],
+    [true, "OFFER", "APPROVAL_GATED", "GARDEN", 1],
+  ] as const)("maps protocol=%s, %s, %s, claimant=%s to claimant class %s", (protocolPool, direction, claimMode, claimType, expected) => {
+    const request = buildCommitmentCreationPayload({
+      values: { ...gardenWork, direction, claimMode, claimType },
+      clientCommitmentId: "steward-request",
+      poolId: 7n,
+      protocolPool,
+      creator: CREATOR,
+      gardenAddress: GARDEN,
+      nowSeconds: NOW,
+    });
+    expect(request.claimType).toBe(expected);
+  });
   it("rejects a rewarded Request from a restored member draft", () => {
     expect(() =>
       build({

@@ -169,7 +169,7 @@
       "steps": [
         "Open the Green Goods protocol pool",
         "Seed a Request of the Garden work (impact) type with one action row the test garden can submit Work for",
-        "Keep claim mode on Steward-reviewed so a claimant must be accepted",
+        "Choose A garden as the claimant and keep claim mode on Steward-reviewed so the garden must be accepted",
         "Review and seed the Request, confirming in the wallet",
         "Wait for the Request to appear in the protocol pool"
       ],

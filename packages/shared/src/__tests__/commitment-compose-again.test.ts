@@ -71,6 +71,20 @@ const requirements = [
 ];
 
 describe("composerValuesFromCommitment", () => {
+  it.each([
+    "INDIVIDUAL",
+    "GARDEN",
+  ] as const)("keeps the %s claimant on a steward copy", (claimType) => {
+    const input = { commitment: { ...gardenWork, claimType }, metadata: words, requirements };
+    expect(composerValuesFromCommitment({ ...input, composer: "steward" })).toMatchObject({
+      claimMode: "APPROVAL_GATED",
+      claimType,
+    });
+    expect(composerValuesFromCommitment({ ...input, composer: "member" })).not.toHaveProperty(
+      "claimType"
+    );
+  });
+
   it("carries a member's own answers into a composer that opens ready to place", () => {
     const values = composerValuesFromCommitment({
       composer: "member",

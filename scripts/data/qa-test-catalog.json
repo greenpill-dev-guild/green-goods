@@ -7929,7 +7929,7 @@
       "steps": [
         "Open the Green Goods protocol pool",
         "Seed a Request of the Garden work (impact) type with one action row the test garden can submit Work for",
-        "Keep claim mode on Steward-reviewed so a claimant must be accepted",
+        "Choose A garden as the claimant and keep claim mode on Steward-reviewed so the garden must be accepted",
         "Review and seed the Request, confirming in the wallet",
         "Wait for the Request to appear in the protocol pool"
       ],
@@ -7940,6 +7940,34 @@
       "requiresProduction": false,
       "status": "active",
       "source": "qa-readiness-catalog-2026-09-21"
+    },
+    {
+      "id": "ADM-217",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "transaction",
+      "area": "Garden · Pool",
+      "scenario": "Seed one steward-reviewed protocol garden Request with a one-cent G$ reward",
+      "preconditions": [
+        "Tester A is a protocol steward on the beta Hub with separate approval for this case",
+        "The open protocol cycle, active Learning Reflection action and G$ price at Create are reviewed for this job",
+        "The protocol garden has active settlement and the job has no prior Request"
+      ],
+      "steps": [
+        "Select the reviewed cycle, Garden work and The pool asks. Set one promise for one hour with one Learning Reflection.",
+        "Choose A garden as the claimant, Steward-reviewed and ordinary creator confirmation. Turn off the team fallback. Enter 0.01 USD in G$ only.",
+        "Verify the decoded Garden claim, Celo settlement amount at the reviewed price and matching reward metadata before signing once.",
+        "Record the original Request ID from the creation receipt and stop."
+      ],
+      "expected": "One Garden Request carries the exact one-cent G$ amount. A changed price, claimant, reward rail or extra reward leg blocks the signature.",
+      "evidence": "Creation receipt and matching Request terms, or the reason the signature was refused",
+      "role": "steward",
+      "tags": ["protocol-pool", "request", "tx"],
+      "requiresProduction": true,
+      "requiresProductionReason": "Only an approved beta Hub run can supply the creation receipt. Local rehearsal verifies the unsigned call.",
+      "status": "active",
+      "source": "protocol-request-earned-preview"
     },
     {
       "id": "ADM-161",

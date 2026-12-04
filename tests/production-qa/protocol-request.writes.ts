@@ -1,4 +1,6 @@
 import { acceptsGardenRequest } from "../fixtures/qa-request-call";
+import { acceptsCentRequest } from "../fixtures/qa-cent-request";
+import { usdCentsToGoodDollarWei } from "../../packages/shared/src/modules/wallet/good-dollar-price";
 import type { Page } from "@playwright/test";
 import {
   decodeAbiParameters,
@@ -22,6 +24,7 @@ import {
   provider,
   read,
   request,
+  requestCreationHashes,
   root,
   schemas,
   steward,
@@ -84,78 +87,127 @@ test.describe("Protocol Request creator", () => {
   test("ADM-139 Seed a steward-reviewed Garden work Request in the protocol pool", async ({
     qa,
   }) => {
-    const { a } = actors();
-    if (!(await steward(root, a)))
-      blocked("Tester A needs existing protocol steward or owner authority.");
-    if (hashes("ADM-139", root, a).length)
+    await seedRequest(qa);
+  });
+  test("ADM-217 Seed one Garden Request with one cent in G$", async ({ qa }) => {
+    if (profile.hubOrigin !== "https://beta.hub.greengoods.app")
+      blocked("This paid Request case is scoped to the beta Hub.");
+    const cycle = process.env.GREEN_GOODS_QA_REQUEST_CYCLE_ID ?? "";
+    const action = process.env.GREEN_GOODS_QA_REQUEST_ACTION_UID ?? "";
+    const price = process.env.GREEN_GOODS_QA_REQUEST_GOOD_DOLLAR_PRICE ?? "";
+    if (!/^[1-9]\d*$/.test(cycle) || !/^(0|[1-9]\d*)$/.test(action) || !/^[1-9]\d*$/.test(price))
       blocked(
-        "This job already seeded its Request. Use the original receipt for downstream cases."
+        "ADM-217 needs its reviewed cycle ID, Learning Reflection UID and G$ price in 18-decimal units."
       );
-    const poolId = await read("protocolPoolId");
-    const pool = await read("getPool", poolId);
-    expect(pool.garden).toBe(root);
-    if (pool.state !== 3) blocked("Needs an open protocol pool.");
-    const hub = await openHub(qa, "/garden/pool/seed?gardenId=" + root);
-    const dialog = hub.getByRole("dialog");
-    const cycle = dialog.getByLabel(/what does this promise tie to/i);
-    await expect(cycle).toBeVisible();
-    const cycles = await cycle
-      .locator("option:enabled")
-      .evaluateAll((nodes) =>
-        nodes.map((n) => (n as HTMLOptionElement).value).filter((v) => /^[1-9]\d*$/.test(v))
-      );
-    if (!cycles.length) blocked("Needs an open protocol cycle offered by the composer.");
-    const cycleId = BigInt(cycles[0]);
-    expect(await read("getCycle", cycleId)).toMatchObject({ poolId, state: 2 });
-    await cycle.selectOption(String(cycleId));
-    await dialog.getByRole("radio", { name: /garden work/i }).click();
-    await dialog.getByRole("radio", { name: /the pool asks/i }).click();
-    await dialog.getByLabel(/^title/i).fill(jobTitle());
-    const next = dialog.getByRole("button", { name: "Next", exact: true });
-    await next.click();
-    await expect(dialog.getByText("Counted in hours", { exact: true })).toBeVisible();
-    await dialog.getByLabel(/^amount/i).fill("1");
-    await dialog.getByRole("button", { name: "Add Action" }).click();
-    const action = dialog.getByLabel("Action", { exact: true });
-    const reflection = action
-      .locator("option:enabled")
-      .filter({ hasText: /^Learning Reflection$/i });
-    if (!(await reflection.count()))
-      blocked(
-        "Needs an active Learning Reflection action available in the protocol composer and the delivering garden."
-      );
-    await expect(reflection).toHaveCount(1);
-    const actionUID = BigInt((await reflection.getAttribute("value"))!);
-    await action.selectOption(String(actionUID));
-    await next.click();
-    await dialog.getByRole("radio", { name: /steward-reviewed/i }).click();
-    await next.click();
-    const review = dialog.getByTestId("seed-review");
-    await expect(review).toContainText(jobTitle());
-    await expect(review).toContainText(/garden work/i);
-    await expect(review).toContainText(/the pool asks/i);
-    await expect(review).toContainText(/learning reflection × 1/i);
-    await expect(review).toContainText(/ordinary rule/i);
-    await expect(review).toContainText(/steward-reviewed/i);
-    // The deployed composer has sent Individual here even for Garden work. Refuse the
-    // immutable wrong class before signing, even if the case has a valid grant.
-    await qa.authorizeWrite(hub, root, {
-      requests: UPLOADS,
-      contracts: [pooling],
-      acceptsCall: (data) => acceptsGardenRequest(data, poolId, cycleId, actionUID),
-    });
-    await dialog.getByRole("button", { name: /^create promise$/i }).click();
-    await landed(qa, 1);
-    const { id, requirement, row } = await request();
-    expect(row.cycleId).toBe(cycleId);
-    expect(row.state).toBe(2);
-    expect(requirement.actionUID).toBe(actionUID);
-    await hub.goto(new URL(hubPath(id), profile.hubOrigin).href);
-    await expect(hub.getByText(jobTitle(), { exact: true }).first()).toBeVisible({
-      timeout: 90_000,
+    await seedRequest(qa, {
+      cycleId: BigInt(cycle),
+      actionUID: BigInt(action),
+      price: BigInt(price),
     });
   });
 });
+
+async function seedRequest(
+  qa: QaCase,
+  cent?: { cycleId: bigint; actionUID: bigint; price: bigint }
+) {
+  const { a } = actors();
+  if (!(await steward(root, a)))
+    blocked("Tester A needs existing protocol steward or owner authority.");
+  if (requestCreationHashes(a).length)
+    blocked("This job already seeded its Request. Use the original receipt for downstream cases.");
+  const poolId = await read("protocolPoolId");
+  const pool = await read("getPool", poolId);
+  expect(pool.garden).toBe(root);
+  if (pool.state !== 3) blocked("Needs an open protocol pool.");
+  const hub = await openHub(qa, "/garden/pool/seed?gardenId=" + root);
+  const dialog = hub.getByRole("dialog");
+  const cycle = dialog.getByLabel(/what does this promise tie to/i);
+  await expect(cycle).toBeVisible();
+  const cycles = await cycle
+    .locator("option:enabled")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => (n as HTMLOptionElement).value).filter((v) => /^[1-9]\d*$/.test(v))
+    );
+  if (!cycles.length) blocked("Needs an open protocol cycle offered by the composer.");
+  const cycleId = cent?.cycleId ?? BigInt(cycles[0]);
+  expect(cycles).toContain(String(cycleId));
+  expect(await read("getCycle", cycleId)).toMatchObject({ poolId, state: 2 });
+  await cycle.selectOption(String(cycleId));
+  await dialog.getByRole("radio", { name: /garden work/i }).click();
+  await dialog.getByRole("radio", { name: /the pool asks/i }).click();
+  await dialog.getByLabel(/^title/i).fill(jobTitle());
+  const next = dialog.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await dialog.getByLabel(/^unit/i).fill("hours");
+  await dialog.getByLabel(/^amount/i).fill("1");
+  await dialog.getByRole("button", { name: "Add Action" }).click();
+  const action = dialog.getByLabel("Action", { exact: true });
+  const reflection = action.locator("option:enabled").filter({ hasText: /^Learning Reflection$/i });
+  if (!(await reflection.count()))
+    blocked(
+      "Needs an active Learning Reflection action available in the protocol composer and the delivering garden."
+    );
+  await expect(reflection).toHaveCount(1);
+  const actionUID = BigInt((await reflection.getAttribute("value"))!);
+  if (cent) expect(actionUID).toBe(cent.actionUID);
+  await action.selectOption(String(actionUID));
+  await next.click();
+  await dialog.getByRole("radio", { name: /^a garden\b/i }).click();
+  await dialog.getByRole("radio", { name: /steward-reviewed/i }).click();
+  if (cent) {
+    await dialog.getByRole("checkbox", { name: /green goods team/i }).uncheck();
+    await dialog.getByRole("radio", { name: /^yes/i }).click();
+    await dialog.getByLabel(/^amount for each/i).fill("0.01");
+  }
+  await next.click();
+  const review = dialog.getByTestId("seed-review");
+  await expect(review).toContainText(jobTitle());
+  await expect(review).toContainText(/garden work/i);
+  await expect(review).toContainText(/the pool asks/i);
+  await expect(review).toContainText(/learning reflection × 1/i);
+  await expect(review).toContainText(/ordinary rule/i);
+  await expect(review).toContainText(/steward-reviewed/i);
+  await expect(review.getByText("A garden", { exact: true })).toBeVisible();
+  // The composer fixes its default 14-day deadline when Create builds the copy.
+  const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
+  const earliest = deadline();
+  await qa.authorizeWrite(hub, root, {
+    requests: UPLOADS,
+    contracts: [pooling],
+    acceptsCall: (data) =>
+      cent
+        ? acceptsCentRequest(
+            data,
+            { ...cent, poolId, title: jobTitle() },
+            { earliest, latest: deadline() },
+            async (cid) => {
+              const response = await hub.request.get("https://gateway.pinata.cloud/ipfs/" + cid, {
+                timeout: 15000,
+                maxRedirects: 0,
+              });
+              if (!response.ok()) throw new Error("The Request metadata could not be verified.");
+              return response.json();
+            }
+          )
+        : acceptsGardenRequest(data, poolId, cycleId, actionUID),
+  });
+  await dialog.getByRole("button", { name: /^create promise$/i }).click();
+  await landed(qa, 1);
+  const { id, requirement, row } = await request();
+  expect(row.cycleId).toBe(cycleId);
+  expect(row.state).toBe(2);
+  if (cent)
+    expect(row.consideration).toMatchObject({
+      rail: 2,
+      amount: usdCentsToGoodDollarWei(1n, cent.price),
+    });
+  expect(requirement.actionUID).toBe(actionUID);
+  await hub.goto(new URL(hubPath(id), profile.hubOrigin).href);
+  await expect(hub.getByText(jobTitle(), { exact: true }).first()).toBeVisible({
+    timeout: 90_000,
+  });
+}
 test.describe("Delivering garden claimant", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-047 Ask to take up the protocol Request for the delivering garden", async ({ qa }) => {

@@ -171,7 +171,7 @@
       "steps": [
         "Abra o pool do protocolo Green Goods",
         "Crie uma Solicitação do tipo Trabalho de jardim (impacto) com uma linha de ação para a qual o jardim de teste possa enviar Trabalho",
-        "Mantenha o modo de reivindicação em Revisto por responsáveis para que quem a reivindicar precise ser aceito",
+        "Escolha Um jardim em Quem pode assumir este compromisso? e mantenha Revisado pelos responsáveis para que o jardim precise ser aceito",
         "Revise e crie a Solicitação, confirmando na wallet",
         "Espere a Solicitação aparecer no pool do protocolo"
       ],

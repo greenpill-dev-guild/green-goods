@@ -3,6 +3,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { SeedTrayRow } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
 import type { CommitmentComposerValues } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import type { Action, Address } from "@green-goods/shared/types/domain";
 import { Fragment, type ReactNode } from "react";
@@ -13,7 +14,7 @@ import { PersonName } from "@/components/PersonName";
 import { SeedTrayList } from "./SeedTrayList";
 import { dueDateAfter, formatDueDate, rewardFacts } from "./seedReward";
 import type { SeedStatusView } from "./seedStatus";
-import { actionUIDOf, type SeedCycleOption, type StepId } from "./seedStepModel";
+import { actionUIDOf, seedClaimant, type SeedCycleOption, type StepId } from "./seedStepModel";
 
 /** The pool's per-person room, as the review warns about it. */
 export interface SeedReviewCapacity {
@@ -40,6 +41,7 @@ export interface SeedStepReviewProps {
   cycleOptions: SeedCycleOption[];
   /** Without a registered protocol pool the Green Goods team fallback reads off. */
   protocolRegistered: boolean;
+  canChooseClaimant?: boolean;
   price: GoodDollarPriceState;
   /** Whether a USDC match can be declared here; one that can't is not shown as promised. */
   usdcMatchAvailable: boolean;
@@ -70,6 +72,7 @@ export function SeedStepReview({
   chainId,
   cycleOptions,
   protocolRegistered,
+  canChooseClaimant = false,
   price,
   usdcMatchAvailable,
   capacity,
@@ -77,10 +80,9 @@ export function SeedStepReview({
   queueUnavailable,
   now,
 }: SeedStepReviewProps) {
-  const { formatMessage, locale } = useIntl();
+  const intl = useIntl();
+  const { formatMessage, locale } = intl;
   const count = values.count ?? 1;
-  // The unit the steward named, for garden work as well as support.
-  const unit = values.unitLabel;
   const cycleLabel = cycleOptions.find((option) => option.value === values.cycleId)?.label ?? "—";
 
   const section = (
@@ -139,7 +141,7 @@ export function SeedStepReview({
           id: "hub.garden.pool.seed.direction.offer",
           defaultMessage: "The pool offers",
         });
-  const each = `${values.targetUnits} ${unit}`;
+  const each = formatCommitmentUnits(intl, values.targetUnits, values.unitLabel);
   const confirmers =
     values.confirmers.length === 0 ? (
       formatMessage({
@@ -298,6 +300,14 @@ export function SeedStepReview({
                     defaultMessage: "Off",
                   }),
             ],
+            ...(canChooseClaimant
+              ? [
+                  [
+                    formatMessage(seedClaimant.label),
+                    formatMessage(seedClaimant[values.claimType ?? "INDIVIDUAL"]),
+                  ] as [string, string],
+                ]
+              : []),
             [
               formatMessage({
                 id: "hub.garden.pool.seed.claimMode",
@@ -309,10 +319,15 @@ export function SeedStepReview({
                     defaultMessage:
                       "Steward-reviewed: whoever asks to take one up waits for your approval",
                   })
-                : formatMessage({
-                    id: "hub.garden.pool.seed.review.claimOpen",
-                    defaultMessage: "Open: anyone in the garden may take one",
-                  }),
+                : canChooseClaimant
+                  ? formatMessage({
+                      id: "hub.garden.pool.seed.claimMode.open",
+                      defaultMessage: "Open",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.seed.review.claimOpen",
+                      defaultMessage: "Open: anyone in the garden may take one",
+                    }),
             ],
           ]
         )}

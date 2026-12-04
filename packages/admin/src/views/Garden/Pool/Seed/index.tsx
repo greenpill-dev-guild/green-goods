@@ -19,7 +19,6 @@ import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/
 import { useComposeAgainValues } from "@green-goods/shared/hooks/commitment-pooling/useComposeAgainValues";
 import { useProtocolPool } from "@green-goods/shared/hooks/commitment-pooling/useProtocolPool";
 import { useSettlementAccount } from "@green-goods/shared/hooks/commitment-pooling/useSettlementQueries";
-import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import type { Address } from "@green-goods/shared/types/domain";
 import { msUntilActionWindowChange } from "@green-goods/shared/utils/action/window";
@@ -107,7 +106,6 @@ export function SeedCommitmentDialog({
   const jobs = useCommitmentJobs({ chainId, execution: "foreground" });
   const [stepIndex, setStepIndex] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const stepRef = useStepFocus<HTMLDivElement>(stepIndex);
 
   // The season and the protocol pool arrive with their queries, so these are
   // not all known on a cold load; useCommitmentComposerSession carries the late
@@ -156,6 +154,7 @@ export function SeedCommitmentDialog({
       values: { ...answers, considerationAmount: rewardAmountAtCreate(row, createPrice.current) },
       clientCommitmentId: copy.clientCommitmentId,
       poolId: pool.poolId,
+      protocolPool: protocolContext,
       creator: jobs.viewer,
       gardenAddress: garden,
       nowSeconds: Math.floor(Date.now() / 1000),
@@ -359,6 +358,7 @@ export function SeedCommitmentDialog({
           errorOf={errorOf}
           members={members}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           settlementActive={settlementActive}
           usdcMatchAvailable={usdcMatchAvailable}
           price={price.state}
@@ -380,6 +380,7 @@ export function SeedCommitmentDialog({
           chainId={chainId}
           cycleOptions={cycleOptions}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           price={price.state}
           usdcMatchAvailable={usdcMatchAvailable}
           capacity={{ cap, room, full: capacity.full, over: capacity.over }}
@@ -444,6 +445,8 @@ export function SeedCommitmentDialog({
           }
           steps={stepConfigs}
           currentStep={stepIndex + 1}
+          focusBodyOnStepChange
+          aria-label={stepConfigs[stepIndex]?.title}
           complete={finished}
           target={(placement) => (
             <GardenPoolTarget
@@ -465,9 +468,8 @@ export function SeedCommitmentDialog({
           }
           footer={footer}
         >
-          <div ref={stepRef} tabIndex={-1} className="space-y-4 outline-none">
-            {/* The protocol pool keeps its warning in the body: a change there reaches beyond one garden. */}
-            {protocolContext ? (
+          <div className="space-y-4">
+            {protocolContext && currentStep !== "review" ? (
               <GardenPoolTarget chainId={chainId} garden={garden} isProtocol />
             ) : null}
             <FlowStepHeader

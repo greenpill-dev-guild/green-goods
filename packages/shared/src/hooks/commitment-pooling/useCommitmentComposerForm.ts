@@ -153,8 +153,10 @@ export const commitmentComposerSchema = z
     dueInDays: z.number().int().positive("Give it an end"),
     /** Which season or campaign holds it. "0" is neither. Decimal, for the form's sake. */
     cycleId: z.string().regex(/^\d+$/, "Choose where it runs"),
-    /** Who can take it up. Only a request may ask stewards to review that. */
+    /** Whether a claimant needs the steward's approval. */
     claimMode: z.enum(["OPEN", "APPROVAL_GATED"]),
+    /** Protocol Requests can be taken up by an individual or on behalf of a garden. */
+    claimType: z.enum(["INDIVIDUAL", "GARDEN"]).optional(),
     /** The garden actions this needs, each with its approved count. Garden work only. */
     requirements: z.array(requirementSchema).max(MAX_COMMITMENT_REQUIREMENTS, "Too many rows"),
     openTeam: z.boolean(),

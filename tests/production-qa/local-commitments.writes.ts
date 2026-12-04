@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { encodeFunctionData, getAddress, parseEventLogs, type Address, type Hex } from "viem";
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
+import { hashes } from "./qa-request-journey";
 import { canonicalReceipt } from "./qa-receipt";
 import {
   abi,
@@ -17,21 +16,9 @@ import { blocked, expect, profile, signInApp, skipTermsNotice, test, type QaCase
 
 // Read the existing guard ledger. Only this job's confirmed creation can feed a take-up.
 function creationHash(seed: string, garden: Address, creator: Address): Hex | undefined {
-  const ledger = process.env.GREEN_GOODS_QA_LEDGER,
-    job = process.env.GREEN_GOODS_QA_JOB;
-  if (!ledger || !job) return blocked("Needs the guarded job and its environment ledger.");
-  const dir = join(ledger, seed, [42161, garden, creator].join("-").toLowerCase());
-  if (!existsSync(dir)) return;
-  const hashes: Hex[] = [];
-  for (const file of readdirSync(dir).filter((f) => /^claim-\d+\.json$/.test(f))) {
-    const claim = JSON.parse(readFileSync(join(dir, file), "utf8"));
-    if (claim.jobId !== job || claim.reconciled?.nothingSent === true) continue;
-    if (!claim.reconciled) blocked(seed + " has an unreconciled attempt.");
-    expect(claim.reconciled.hash).toMatch(/^0x[0-9a-f]{64}$/i);
-    hashes.push(claim.reconciled.hash);
-  }
-  expect(hashes.length).toBeLessThanOrEqual(1);
-  return hashes[0];
+  const confirmed = hashes(seed, garden, creator);
+  expect(confirmed.length).toBeLessThanOrEqual(1);
+  return confirmed[0];
 }
 async function creation(hash: Hex, creator: Address) {
   const receipt = await canonicalReceipt(arbitrum, hash);
