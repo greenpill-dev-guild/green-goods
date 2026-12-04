@@ -602,9 +602,18 @@ test.describe("passkey account", () => {
     const continueAs = app.getByTestId("login-button");
 
     // The remembered account, with unsent local work: sign in through the directory, save a draft, sign out.
-    await app.getByRole("button", { name: /^continue with passkey$/i }).click({ timeout: 45_000 });
+    const accountEntry = app.getByRole("button", {
+      name: /^(continue with passkey|already have an account\?)$/i,
+    });
+    await accountEntry.click({ timeout: 45_000 });
+    const host = new URL(app.url()).hostname;
+    const rp = qaPasskey.passkey.rpId;
+    if (host !== rp && !host.endsWith("." + rp)) {
+      blocked("Needs a QA recovery passkey registered for this App origin and its directory.");
+    }
+    const submitName = app.getByRole("button", { name: /^(continue|sign in with passkey)$/i });
     await app.getByLabel(/username or ens handle/i).fill(name);
-    await app.getByRole("button", { name: /^continue$/i }).click();
+    await submitName.click();
     await expect(signedIn, "the QA passkey signs in").toBeVisible({ timeout: 60_000 });
     await app.goto(new URL("/home/garden", app.url()).toString());
     await fillDraft(app, "SYNTHETIC QA ONLY: unsent work (PWA-146)", false);
@@ -648,9 +657,11 @@ test.describe("passkey account", () => {
         }),
       })
     );
-    await app.getByRole("button", { name: "Use Different Username" }).click();
+    await app
+      .getByRole("button", { name: /^(use different username|recover with username)$/i })
+      .click();
     await app.getByLabel(/username or ens handle/i).fill(`qa-absent-${Date.now()}`);
-    await app.getByRole("button", { name: /^continue$/i }).click();
+    await submitName.click();
     await expectUntouched("directory outage", /passkey recovery is temporarily unavailable/i);
     await app.unroute(DIRECTORY);
 
