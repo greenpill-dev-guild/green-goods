@@ -9,6 +9,7 @@
  */
 
 import "fake-indexeddb/auto";
+import { InternalRpcError } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -199,6 +200,58 @@ const creationIds = (calls: readonly ContractCall[]) =>
   calls.map((call) => (call.args[0] as { clientCommitmentId: string }).clientCommitmentId);
 
 describe("sending a set's creations", () => {
+  it.each([
+    false,
+    true,
+  ])("preserves a wallet refusal for Review (bundling: %s)", async (bundles) => {
+    const { chain, queue } = setUp();
+    const reason = "The wallet has no active session on Arbitrum.";
+    const sender = wallet(chain, {
+      bundles,
+      refuse: () =>
+        new Error("Execution reverted.\nURL: https://wallet.example/project-secret", {
+          cause: new Error(`${reason}\nRequest body: {"sender":"${STEWARD}"}`),
+        }),
+    });
+
+    const [copy] = await sendCreationCopies({
+      copies: setOf(1),
+      queue,
+      sender,
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(copy).toMatchObject({ status: "not-sent", miss: "refused", errorMessage: reason });
+    expect(chain.created.size).toBe(0);
+  });
+
+  it.each([
+    ["message", false],
+    ["originalError.message", true],
+  ] as const)("shows the wallet reason from RPC data.%s", async (field, bundles) => {
+    const { chain, queue } = setUp();
+    const reason = "Wallet session expired. Reconnect the wallet.";
+    const message = `${reason}\nRequest body: {"sender":"${STEWARD}"}`;
+    const data = field === "message" ? { message } : { originalError: { message } };
+    const providerError = Object.assign(new Error("Internal JSON-RPC error."), {
+      code: -32603,
+      data,
+    });
+    const sender = wallet(chain, { bundles, refuse: () => new InternalRpcError(providerError) });
+
+    const [copy] = await sendCreationCopies({
+      copies: setOf(1),
+      queue,
+      sender,
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(copy).toMatchObject({ status: "not-sent", errorMessage: reason });
+    expect(chain.created.size).toBe(0);
+  });
+
   it("asks once for a set of ten and creates ten separate commitments", async () => {
     const { chain, store, queue } = setUp();
     const sender = wallet(chain, { bundles: true });

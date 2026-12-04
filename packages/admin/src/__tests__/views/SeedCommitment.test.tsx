@@ -80,7 +80,7 @@ const mocks = vi.hoisted(() => ({
   /** Every copy the tray built, in order. */
   built: [] as BuiltCopy[],
   /** How the wallet answers the next Create. */
-  answer: "approve" as "approve" | "decline",
+  answer: "approve" as "approve" | "decline" | { errorMessage: string },
 }));
 
 // The stand-in tray: one row in the form plus the kept ones, each copy built
@@ -150,17 +150,22 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useSeedTray", async (importOrig
           return "blocked";
         }
         mocks.built.push(...built);
-        const declined = mocks.answer === "decline";
+        const failure =
+          mocks.answer === "decline"
+            ? { miss: "declined" as const }
+            : typeof mocks.answer === "object"
+              ? { miss: "refused" as const, errorMessage: mocks.answer.errorMessage }
+              : null;
         setCopies(
           built.map((copy) => ({
             clientCommitmentId: copy.clientCommitmentId,
-            status: declined ? "not-sent" : "created",
-            ...(declined ? { miss: "declined" as const } : {}),
+            status: failure ? "not-sent" : "created",
+            ...failure,
             txHash: null,
             jobId: null,
           }))
         );
-        return declined ? "left" : "sent";
+        return failure ? "left" : "sent";
       },
     };
     return tray;
@@ -881,6 +886,30 @@ describe("SeedCommitmentDialog", () => {
     );
     expect(within(dialog()).getByRole("button", { name: /^try again$/i })).toBeEnabled();
     expect(within(dialog()).getByRole("button", { name: /edit what/i })).toBeEnabled();
+  });
+
+  it("shows the wallet refusal on Review when creating a one-cent Request fails", async () => {
+    const reason = "The wallet has no active session on Arbitrum.";
+    mocks.answer = { errorMessage: reason };
+    mocks.settlementActive = true;
+    mocks.price = { status: "ready", price: SHOWN_PRICE, readAt: Date.now() };
+    renderSeed();
+    await toProof();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^yes/i }));
+    fireEvent.change(within(dialog()).getByLabelText(/^amount for each/i), {
+      target: { value: "0.01" },
+    });
+    next();
+    const review = await screen.findByTestId("seed-review");
+
+    create();
+
+    const status = within(review).getByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent(reason));
+    expect(status).toHaveTextContent("Nothing was created");
+    expect(review).toHaveTextContent("$0.01");
+    expect(mocks.built).toHaveLength(1);
+    expect(within(dialog()).getByRole("button", { name: /^try again$/i })).toBeEnabled();
   });
 
   it("adds another like this: back on the first step with the same answers, and Create counts both", async () => {

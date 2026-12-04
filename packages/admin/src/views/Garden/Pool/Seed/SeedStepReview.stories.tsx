@@ -35,13 +35,17 @@ const noop = () => undefined;
 type ReviewStoryArgs = Omit<SeedStepReviewProps, "status" | "editable"> & {
   phase: SeedStoryPhase;
   mode: CreationSendMode;
+  walletError?: string;
 };
 
 /** The review at one moment of a Create: only the status row changes. */
-function ReviewAt({ phase, mode, ...props }: ReviewStoryArgs) {
+function ReviewAt({ phase, mode, walletError, ...props }: ReviewStoryArgs) {
   const { formatMessage } = useIntl();
   const count = props.values.count ?? 1;
-  const copies = storySeedCopies(phase, count);
+  const progress = storySeedCopies(phase, count);
+  const copies = walletError
+    ? (progress?.map((copy) => ({ ...copy, errorMessage: walletError })) ?? null)
+    : progress;
   const status = seedStatusView({
     mode,
     isSending: storySeedSending(phase),
@@ -123,6 +127,28 @@ export const Ready: Story = {};
 export const Approving: Story = { args: { phase: "asking" } };
 
 export const Declined: Story = { args: { phase: "declined" } };
+
+export const WalletRefused: Story = {
+  args: {
+    phase: "refused",
+    walletError: "The wallet has no active session on Arbitrum.",
+    values: {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      kind: "GARDEN_WORK",
+      direction: "REQUEST",
+      cycleId: "12",
+      title: "Learning reflection",
+      count: 1,
+      unitLabel: "hours",
+      targetUnits: 1,
+      claimType: "GARDEN",
+      claimMode: "APPROVAL_GATED",
+      considerationRail: "CELO_SETTLEMENT",
+      considerationUsd: "0.01",
+    },
+    canChooseClaimant: true,
+  },
+};
 
 /** The bundle was past one signature's ceilings and never went out: Try Again asks once per promise. */
 export const PastCeilings: Story = { args: { phase: "overCeilings", mode: "one-by-one" } };
