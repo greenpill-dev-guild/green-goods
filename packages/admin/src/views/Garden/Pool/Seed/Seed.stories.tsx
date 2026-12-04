@@ -101,7 +101,7 @@ export const ProtocolContext: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const element = await page.findByRole("dialog", { name: "Seed Promises" });
     const dialog = within(element);
-    const next = () => userEvent.click(dialog.getByRole("button", { name: "Next", exact: true }));
+    const next = () => userEvent.click(dialog.getByRole("button", { name: /^Next$/ }));
 
     await userEvent.click(dialog.getByRole("radio", { name: /^garden work/i }));
     await userEvent.click(dialog.getByRole("radio", { name: /^the pool asks/i }));
