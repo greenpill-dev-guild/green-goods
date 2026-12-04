@@ -121,6 +121,7 @@ export const test = base.extend<
   {
     identity: Identity;
     writes: boolean;
+    webMcpBrave: boolean;
     walletListing?: Pick<QaWalletConfig["info"], "name" | "rdns">;
     qa: QaCase;
   },
@@ -129,6 +130,7 @@ export const test = base.extend<
   identity: ["steward", { option: true }],
   writes: [false, { option: true }],
   walletListing: [undefined, { option: true }],
+  webMcpBrave: [false, { option: true }],
 
   qaKeys: [
     // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
@@ -152,7 +154,11 @@ export const test = base.extend<
     { scope: "worker", auto: true },
   ],
 
-  qa: async ({ identity, writes: writeCase, walletListing, qaKeys }, provide, testInfo) => {
+  qa: async (
+    { identity, writes: writeCase, walletListing, webMcpBrave, qaKeys },
+    provide,
+    testInfo
+  ) => {
     const startedAt = new Date();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
@@ -247,8 +253,13 @@ export const test = base.extend<
     const signedIn: string[] = [];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
     let browser: QaBrowser;
+    const brave = webMcpBrave
+      ? process.env.GREEN_GOODS_BRAVE_BIN?.trim() ||
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+      : undefined;
+    if (brave && !existsSync(brave)) blocked("this case needs a Brave installation with WebMCP");
     try {
-      browser = await launchQaBrowser();
+      browser = await launchQaBrowser(process.env, brave);
     } catch (error) {
       // A case whose browser cannot start still leaves a receipt, so a setup failure is evidence too.
       writeReceipt(profile.evidenceDir, receiptName, {
