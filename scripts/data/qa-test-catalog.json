@@ -7826,8 +7826,35 @@
       "role": "steward",
       "tags": ["garden-pool", "commitment", "settlement"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-design-audit-wave-1-2026-09-23",
+      "retiredOn": "2026-12-03",
+      "retiredReason": "The Hub takes dollars per promise and estimates the G$ reward at the current rate.",
+      "replacedBy": ["ADM-216"]
+    },
+    {
+      "id": "ADM-216",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "journey",
+      "area": "Garden · Pool",
+      "scenario": "Enter a dollar reward per promise and review its estimated G$ amount",
+      "preconditions": [
+        "Managing steward of a garden with a pool taking standalone promises, an active settlement account and a current G$ price"
+      ],
+      "steps": [
+        "Start a standalone support request with one copy and open claiming. Open the reward question and choose Yes.",
+        "Enter 10.251 in Amount for each (USD) and check the validation. Replace it with 10.25 and read the G$ estimate.",
+        "Open Review, compare the dollar amount and estimated G$ per promise with the entry step, then discard the draft."
+      ],
+      "expected": "The field rejects fractions of a cent. Review shows $10.25 paid in G$ once the promise is kept, repeats the G$ estimate and explains when it becomes fixed. Discard closes the wizard without creating a promise or requesting a transaction.",
+      "evidence": "Reward field, validation, estimate and review before discard.",
+      "role": "steward",
+      "tags": ["garden-pool", "commitment", "settlement"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-design-audit-wave-1-2026-09-23"
+      "source": "qa-catalog-review-2026-12-03"
     },
     {
       "id": "ADM-158",

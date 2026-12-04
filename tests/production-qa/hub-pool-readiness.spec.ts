@@ -732,3 +732,65 @@ test("ADM-133 A full offer allowance blocks an offer while allowing a request", 
   await expect(create).toBeEnabled();
   await discard(hub, form);
 });
+
+test("ADM-216 Enter dollars per promise and review its estimated G$ reward before discarding", async ({
+  qa,
+}) => {
+  const hub = await openPool(qa);
+  const form = await openSeedComposer(hub);
+  await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
+  await form.getByRole("textbox", { name: /^title/i }).fill("QA dollar reward preview");
+  const next = form.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await form.getByLabel(/^unit/i).fill("visits");
+  await form.getByLabel(/^amount/i).fill("1");
+  await next.click();
+  await form.getByRole("radio", { name: /^open\b/i }).click();
+
+  const reward = form.getByTestId("seed-reward");
+  const yes = reward.getByRole("radio", { name: /^yes\b/i });
+  await expect(yes).toBeVisible();
+  try {
+    await expect(yes).toBeEnabled({ timeout: 10_000 });
+  } catch (error) {
+    if (
+      await reward
+        .getByText(/needs this garden.s settlement account to be active first/i)
+        .isVisible()
+    )
+      blocked("Needs an active settlement account in the steward's designated QA garden.");
+    throw error;
+  }
+  await yes.click();
+  const dollars = reward.getByLabel("Amount for each (USD)", { exact: true });
+  const unavailable = reward.getByText(
+    /reserve is paused|price is out of date|price can't be read/i
+  );
+  await expect
+    .poll(async () => (await dollars.isEnabled()) || (await unavailable.isVisible()), {
+      timeout: 30_000,
+    })
+    .toBe(true);
+  if (await unavailable.isVisible())
+    blocked("Needs a current GoodDollar price for this garden's reward preview.");
+  await dollars.fill("10.251");
+  await expect(
+    reward.getByText("Enter an amount in dollars above zero, like 5.00.", { exact: true })
+  ).toBeVisible();
+  await dollars.fill("10.25");
+  const estimate = reward.getByText(
+    /^About [\d,]+ G\$ at today's rate\. The G\$ amount is fixed when you create\.$/
+  );
+  await expect(estimate).toBeVisible();
+  const amount = (await estimate.innerText()).match(/^About ([\d,]+) G\$/)?.[1];
+  expect(Number(amount?.replaceAll(",", ""))).toBeGreaterThan(0);
+  await next.click();
+  const review = form.getByTestId("seed-review");
+  await expect(
+    review.getByText("$10.25, paid in G$ once it's kept", { exact: true })
+  ).toBeVisible();
+  await expect(
+    review.getByText("About " + amount + " G$ each, fixed when you create", { exact: true })
+  ).toBeVisible();
+  await discard(hub, form);
+});
