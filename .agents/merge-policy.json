@@ -89,6 +89,7 @@
         "packages/shared/src/hooks/commitment-pooling/useServiceIssuerDesk.ts",
         "packages/shared/src/hooks/commitment-pooling/useServiceIssuerOperations.ts",
         "packages/shared/src/hooks/commitment-pooling/useServiceOfferLines.ts",
+        "packages/shared/src/hooks/commitment-pooling/useUsdcRequestReward.ts",
         "packages/shared/src/hooks/commitment-pooling/useSettlement.ts",
         "packages/shared/src/hooks/commitment-pooling/useVoucherAwards.ts",
         "packages/shared/src/hooks/conviction/useAllocateHypercertSupport.ts",

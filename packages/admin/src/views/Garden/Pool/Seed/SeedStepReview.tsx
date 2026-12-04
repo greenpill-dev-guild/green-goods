@@ -45,6 +45,7 @@ export interface SeedStepReviewProps {
   price: GoodDollarPriceState;
   /** Whether a USDC match can be declared here; one that can't is not shown as promised. */
   usdcMatchAvailable: boolean;
+  usdcSafe?: Address;
   capacity: SeedReviewCapacity;
   submitError: string | null;
   /** The device queue could not be read; creating will still try. */
@@ -75,6 +76,7 @@ export function SeedStepReview({
   canChooseClaimant = false,
   price,
   usdcMatchAvailable,
+  usdcSafe,
   capacity,
   submitError,
   queueUnavailable,
@@ -165,7 +167,16 @@ export function SeedStepReview({
         )}
       </>
     );
-  const reward = rewardFacts({ values, count, price, locale, formatMessage, usdcMatchAvailable });
+  const reward = rewardFacts({
+    values,
+    count,
+    price,
+    locale,
+    formatMessage,
+    usdcMatchAvailable,
+    usdcSafe,
+    chainId,
+  });
 
   return (
     <div className="space-y-4" data-testid="seed-review">

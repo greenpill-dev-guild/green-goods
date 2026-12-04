@@ -29,6 +29,7 @@ export * from "./pool-setup";
 export * from "./proof-draft-repository";
 export * from "./reasons";
 export * from "./reward-legs";
+export { previewUsdcRequestTerms } from "./usdc-request-preview";
 export {
   gardenRewardPayment,
   rewardBeneficiarySafeMissing,

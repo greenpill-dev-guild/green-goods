@@ -1,3 +1,7 @@
+import { parseUsdcRewardAmount } from "@green-goods/shared/commitment-pooling";
+import { getChainName } from "@green-goods/shared/config/chains";
+import type { Address } from "@green-goods/shared/types/domain";
+import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
 /**
  * A seeding answer's reward as the steward reads it: dollars first, the G$
@@ -57,9 +61,17 @@ export function rewardAmountAtCreate(
  * Clear rewards that this seeding form cannot offer. The original promise is unchanged.
  */
 export function withoutUnavailableReward(
-  values: Partial<CommitmentComposerValues> | null
+  values: Partial<CommitmentComposerValues> | null,
+  usdcSafe?: Address
 ): Partial<CommitmentComposerValues> {
   if (!values) return {};
+  if (
+    values.considerationRail === "ARBITRUM_EXTERNAL" &&
+    values.rewardUsdcAmount !== undefined &&
+    usdcSafe &&
+    values.considerationSource?.toLowerCase() === usdcSafe.toLowerCase()
+  )
+    return values;
   if (
     values.considerationRail !== "ARBITRUM_EXTERNAL" &&
     (SETTLEMENT_ENABLED || values.considerationRail !== "CELO_SETTLEMENT")
@@ -73,6 +85,7 @@ export function withoutUnavailableReward(
     considerationSource: "",
     considerationToken: "",
     rewardMatchedUsdc: undefined,
+    rewardUsdcAmount: undefined,
   };
 }
 
@@ -148,8 +161,48 @@ export function rewardFacts(input: {
   formatMessage: FormatMessage;
   /** A USDC match reads as promised only where Create would declare it. */
   usdcMatchAvailable: boolean;
+  usdcSafe?: Address;
+  chainId?: number;
 }): Array<[string, string]> {
   const { values, count, price, locale, formatMessage } = input;
+  if (values.rewardUsdcAmount !== undefined) {
+    const amount = parseUsdcRewardAmount(values.rewardUsdcAmount);
+    if (amount === null || !input.usdcSafe || !input.chainId) return [];
+    const tokenAmount = (units: bigint) =>
+      formatMessage(
+        { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
+        { amount: formatTokenAmount(units, 6, 6, locale), symbol: "USDC" }
+      );
+    const facts: Array<[string, string]> = [
+      [
+        formatMessage({ id: "hub.garden.pool.seed.review.rewardEach", defaultMessage: "Each" }),
+        tokenAmount(amount),
+      ],
+      [
+        formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
+        getChainName(input.chainId),
+      ],
+      [
+        formatMessage({
+          id: "hub.garden.pool.safeShares.payingSafe",
+          defaultMessage: "Paying Safe",
+        }),
+        input.usdcSafe,
+      ],
+    ];
+    if (count > 1)
+      facts.push([
+        formatMessage(
+          {
+            id: "hub.garden.pool.seed.review.rewardAllKept",
+            defaultMessage: "If all {count} are kept",
+          },
+          { count }
+        ),
+        tokenAmount(amount * BigInt(count)),
+      ]);
+    return facts;
+  }
   if (values.considerationRail === "NONE") {
     return [
       [

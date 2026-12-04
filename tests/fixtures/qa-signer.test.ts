@@ -1,5 +1,5 @@
 import type { BrowserContext } from "@playwright/test";
-import { installQaWallet } from "./qa-wallet";
+import { answerSiwe, installQaWallet } from "./qa-wallet";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +27,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
 import { buildGardenJoinProofMessage } from "../../packages/shared/src/public-contracts/join-request-auth";
-import { answerSiwe } from "./qa-wallet";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
 const KEY = `0x${"11".repeat(32)}`;

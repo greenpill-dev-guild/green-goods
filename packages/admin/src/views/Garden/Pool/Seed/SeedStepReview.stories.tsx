@@ -3,6 +3,8 @@ import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/u
 import { COMMITMENT_COMPOSER_DEFAULTS } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Action } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
+import { expect, within } from "storybook/test";
+import { usdcOnlyTermsFixture } from "../../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import { useIntl } from "react-intl";
 import { STORYBOOK_ADMIN_ACTIONS } from "../../../../../../shared/.storybook/adminFixtures";
 import { STORY_JOAO, STORY_MARIA, STORY_PRICE_STATE } from "../poolStoryFixtures";
@@ -123,6 +125,30 @@ type Story = StoryObj<ReviewStoryArgs>;
 
 /** Ten separate promises, ready: one approval asks for all ten. */
 export const Ready: Story = {};
+
+export const ReviewUsdcOnlyRequest: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    values: {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      title: "Household water survey",
+      unitLabel: "survey",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      rewardUsdcAmount: "20.000001",
+    },
+    chainId: 42161,
+    usdcSafe: usdcOnlyTermsFixture().safe,
+    price: { status: "unavailable", reason: "stale" },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("20.000001 USDC")).toBeVisible();
+    await expect(canvas.getByText("Arbitrum One")).toBeVisible();
+    await expect(canvas.getByText(usdcOnlyTermsFixture().safe)).toBeVisible();
+    await expect(canvas.queryByText(/G\$/)).toBeNull();
+  },
+};
 
 export const Approving: Story = { args: { phase: "asking" } };
 

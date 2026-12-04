@@ -34,6 +34,31 @@ const onRail = (wei: bigint) =>
   ({ chainId: 42161, considerationRail: "CELO_SETTLEMENT", considerationAmount: wei }) as const;
 
 describe("promise rewards", () => {
+  it("shows the native USDC amount of a versioned individual Request without a dollar price", () => {
+    const request = {
+      chainId: 42161,
+      direction: "REQUEST",
+      claimType: "INDIVIDUAL",
+      payerGarden: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      considerationSource: "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8",
+      considerationToken: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      considerationAmount: 20_000_001n,
+    } as const;
+    const reward = promiseRewardOf(request, { rewardVersion: 2 });
+    expect(reward).not.toBeNull();
+    expect(
+      promiseRewardText({
+        intl,
+        rewards: reward ? [reward] : [],
+        price: NO_PRICE,
+        payout: "unstated",
+      })
+    ).toBe("20.000001 USDC");
+    expect(promiseRewardOf(request, null)).toBeNull();
+    expect(promiseRewardOf({ ...request, claimType: "GARDEN" }, { rewardVersion: 2 })).toBeNull();
+  });
+
   it("reads only a G$ reward with an amount", () => {
     expect(promiseRewardOf(onRail(SET_WEI), METADATA)).toEqual({
       wei: SET_WEI,

@@ -95,6 +95,8 @@ export interface CommitmentMetadataV1 {
   links?: CommitmentMetadataLink[];
   /** The set it was created in, when there was one. */
   displayGroup?: CommitmentDisplayGroup;
+  /** Uses the Request’s onchain USDC consideration as the complete reward. */
+  rewardVersion?: 2;
   /** The reward in the dollars it was set in, when it was set in dollars. */
   reward?: CommitmentRewardRecord;
   /** The reward's parts paid from the steward's wallet, beside any G$ part. */
@@ -288,6 +290,7 @@ export function buildCommitmentMetadata(input: {
   note?: string;
   links?: CommitmentMetadataLink[];
   displayGroup?: CommitmentDisplayGroup;
+  rewardVersion?: 2;
   reward?: CommitmentRewardRecord;
   rewardLegs?: CommitmentRewardLegRecord[];
 }): CommitmentMetadataV1 {
@@ -305,6 +308,7 @@ export function buildCommitmentMetadata(input: {
   if (input.rewardLegs?.length && !rewardLegs) throw new Error("Those reward legs are not valid");
   return {
     version: COMMITMENT_METADATA_VERSION,
+    ...(input.rewardVersion === 2 ? { rewardVersion: 2 as const } : {}),
     title,
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),
@@ -344,6 +348,7 @@ export function parseCommitmentMetadata(raw: unknown): CommitmentMetadataV1 | nu
       : COMMITMENT_METADATA_VERSION;
   return {
     version,
+    ...(record.rewardVersion === 2 ? { rewardVersion: 2 as const } : {}),
     title,
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),

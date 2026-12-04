@@ -291,13 +291,13 @@ test.describe("Recovering the gardener's Work draft", () => {
       },
     });
     await expect(app.locator("audio").first()).toBeAttached();
-    let expired: Hex | undefined;
+    const expired: { calldata?: Hex } = {};
     await qa.authorizeWrite(app, garden, {
       requests: UPLOADS,
       contracts: [eas],
       acceptsCall: (call) => {
         // A send can only retry the exact reviewed request that expired before reaching the signer.
-        return expired !== undefined && call === expired;
+        return expired.calldata !== undefined && call === expired.calldata;
       },
     });
     await app.evaluate(() => {
@@ -349,7 +349,7 @@ test.describe("Recovering the gardener's Work draft", () => {
     expect(Object.keys(doc.details).length).toBeGreaterThan(0);
     expect(doc.audioNoteCids).toHaveLength(1);
     // Matching calldata includes the immutable metadata CID for location, details and audio and the photo CID.
-    expired = tx.data;
+    expired.calldata = tx.data;
     await retry.click();
     const result = await work(await landed(qa, 1));
     expect(result.action).toBe(action);

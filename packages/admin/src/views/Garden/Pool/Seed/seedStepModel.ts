@@ -50,6 +50,7 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
     "considerationToken",
     "considerationAmount",
     "considerationUsd",
+    "rewardUsdcAmount",
   ],
   review: [],
 };
@@ -220,6 +221,15 @@ const SEED_ERROR_MESSAGES = {
     id: "hub.garden.pool.seed.error.countTooMany",
     defaultMessage: "Create {max, number} promises or fewer at once.",
     values: { max: MAX_COMMITMENT_SET_SIZE },
+  },
+  rewardUsdcAmount: {
+    id: "hub.garden.pool.seed.error.rewardUsdcAmount",
+    defaultMessage: "Enter a positive USDC amount with up to six decimal places, like 20.000001.",
+  },
+  usdcRequestOnly: {
+    id: "hub.garden.pool.seed.error.usdcRequestOnly",
+    defaultMessage:
+      "Choose an individual Request in a garden with a configured USDC Safe, or choose another reward.",
   },
   considerationUsd: {
     id: "hub.garden.pool.seed.error.considerationUsd",

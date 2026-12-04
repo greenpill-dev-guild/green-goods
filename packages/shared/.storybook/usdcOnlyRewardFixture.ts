@@ -28,9 +28,10 @@ function requestTerms() {
 
 /** Seed review can show the amount per Request before anyone takes it up. */
 export function usdcOnlyTermsFixture() {
-  const preview = previewUsdcRequestTerms({ rewardVersion: 2, request: requestTerms() });
+  const request = requestTerms();
+  const preview = previewUsdcRequestTerms({ rewardVersion: 2, request });
   if (!preview) throw new Error("The fixture needs valid USDC terms.");
-  return preview;
+  return { ...preview, request };
 }
 
 export type UsdcReceiptScenario = "unpaid" | "partly-paid" | "receipts-disagree";

@@ -276,7 +276,14 @@ describe("paying reward shares from the garden's Safe", () => {
       sendContractCall,
       supportsSponsorship: read.sponsored ?? false,
     } as unknown as TransactionSender;
-    const pay = (intent: "approve" | "pay", account: Address = OWNER) =>
+    const pay = (
+      intent: "approve" | "pay",
+      account: Address = OWNER,
+      selection?: Pick<
+        Parameters<typeof sendRewardSharePayment>[0],
+        "partShares" | "shown" | "verifySelection" | "expectedTransactionHash"
+      >
+    ) =>
       sendRewardSharePayment({
         sender,
         chain,
@@ -289,6 +296,7 @@ describe("paying reward shares from the garden's Safe", () => {
         intent,
         partShares: shares,
         shown: shares,
+        ...selection,
       });
     const sync = (account: Address = OWNER) =>
       sendRewardSafeSync({
@@ -302,6 +310,29 @@ describe("paying reward shares from the garden's Safe", () => {
       });
     return { chain, sendContractCall, pay, sync };
   }
+
+  it("checks the reviewed proposal and verified selection before asking for even one share", async () => {
+    const { pay, sendContractCall } = setup({ threshold: 1n });
+    const eight = shares.filter((share) => share.amount === 8_000_000n);
+    const selection = {
+      partShares: eight,
+      shown: eight,
+      verifySelection: async () => true,
+      expectedTransactionHash: HASH,
+    };
+    expect(
+      await pay("pay", OWNER, { ...selection, verifySelection: async () => false })
+    ).toMatchObject({ status: "refused-before-asking" });
+    expect(
+      await pay("pay", OWNER, { ...selection, expectedTransactionHash: "0xdead" })
+    ).toMatchObject({ refusal: "approvals-changed" });
+    expect(sendContractCall).not.toHaveBeenCalled();
+    expect(await pay("pay", OWNER, selection)).toMatchObject({
+      status: "paid",
+      shareIds: eight.map(rewardPayerShareId),
+    });
+    expect(sendContractCall).toHaveBeenCalledOnce();
+  });
 
   /** The two calls MultiSendCallOnly runs, read back from its packed bytes. */
   function multiSendCalls(data: Hex) {

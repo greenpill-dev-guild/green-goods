@@ -2,6 +2,7 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
 import { Alert } from "@green-goods/shared/components/Alert";
 import type { CommitmentComposerValues } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
+import type { Address } from "@green-goods/shared/types/domain";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { useIntl } from "react-intl";
@@ -27,6 +28,7 @@ export interface SeedStepProofProps {
   settlementActive: boolean;
   /** Whether a G$ reward can be matched in USDC on this chain (PRD-1556). */
   usdcMatchAvailable: boolean;
+  usdcSafe?: Address;
   price: GoodDollarPriceState;
 }
 
@@ -46,6 +48,7 @@ export function SeedStepProof({
   canChooseClaimant = false,
   settlementActive,
   usdcMatchAvailable,
+  usdcSafe,
   price,
 }: SeedStepProofProps) {
   const { formatMessage } = useIntl();
@@ -201,7 +204,9 @@ export function SeedStepProof({
         )}
       />
 
-      {SETTLEMENT_ENABLED ? (
+      {SETTLEMENT_ENABLED ||
+      (usdcSafe && values.direction === "REQUEST" && values.claimType !== "GARDEN") ||
+      values.rewardUsdcAmount !== undefined ? (
         <SeedRewardSection
           form={form}
           values={values}
@@ -209,6 +214,8 @@ export function SeedStepProof({
           errorOf={errorOf}
           settlementActive={settlementActive}
           usdcMatchAvailable={usdcMatchAvailable}
+          usdcSafe={usdcSafe}
+          goodDollarEnabled={SETTLEMENT_ENABLED}
           price={price}
           count={count}
         />

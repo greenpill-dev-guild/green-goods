@@ -5,7 +5,6 @@ import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import pooling from "../../packages/contracts/abis/ICommitmentPoolingModule.json";
 import { canonicalReceipt } from "./qa-receipt";
 import { deployedIndexer, query } from "./qa-indexer";
-import { rpc } from "./qa-membership";
 import {
   parseAbi,
   parseEventLogs,
@@ -33,6 +32,7 @@ import {
   landed,
   membershipTarget,
   jobTxs,
+  rpc,
 } from "./qa-membership";
 test.describe("Membership fixtures", () => {
   test.use({ identity: "gardener" });

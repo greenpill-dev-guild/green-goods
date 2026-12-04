@@ -27,6 +27,7 @@ import {
   COMMITMENT_UNIT_LABEL_MAX_LENGTH,
 } from "../../modules/commitment-pooling/metadata";
 import { MAX_LINKED_WORKS_PER_COMMITMENT } from "../../modules/commitment-pooling/acts";
+import { parseUsdcRewardAmount } from "../../modules/commitment-pooling/reward-legs";
 import { parseUsdCents } from "../../modules/wallet/good-dollar-price";
 
 /**
@@ -109,6 +110,8 @@ export const COMMITMENT_COMPOSER_ERROR_IDS = {
   countAtLeastOne: "hub.garden.pool.seed.error.countAtLeastOne",
   countTooMany: "hub.garden.pool.seed.error.countTooMany",
   considerationUsd: "hub.garden.pool.seed.error.considerationUsd",
+  rewardUsdcAmount: "hub.garden.pool.seed.error.rewardUsdcAmount",
+  usdcRequestOnly: "hub.garden.pool.seed.error.usdcRequestOnly",
 } as const;
 
 /** Static English; the view renders its own translated messages. */
@@ -188,6 +191,8 @@ export const commitmentComposerSchema = z
      * garden's Safe once it's kept (seeding only, PRD-1556). Absent is G$ only.
      */
     rewardMatchedUsdc: z.boolean().optional(),
+    /** Exact token units for an individual USDC-only Request, before conversion to base units. */
+    rewardUsdcAmount: z.string().trim().optional(),
   })
   .superRefine((values, context) => {
     if (values.kind === "GARDEN_WORK") {
@@ -227,6 +232,26 @@ export const commitmentComposerSchema = z
         path: ["confirmationThreshold"],
         message: COMMITMENT_COMPOSER_ERROR_IDS.thresholdAboveGroup,
       });
+    }
+    if (values.rewardUsdcAmount !== undefined) {
+      if (
+        values.considerationRail !== "ARBITRUM_EXTERNAL" ||
+        values.direction !== "REQUEST" ||
+        values.claimType === "GARDEN"
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["rewardUsdcAmount"],
+          message: COMMITMENT_COMPOSER_ERROR_IDS.usdcRequestOnly,
+        });
+      } else if (parseUsdcRewardAmount(values.rewardUsdcAmount) === null) {
+        context.addIssue({
+          code: "custom",
+          path: ["rewardUsdcAmount"],
+          message: COMMITMENT_COMPOSER_ERROR_IDS.rewardUsdcAmount,
+        });
+      }
+      return;
     }
     if (values.considerationRail === "ARBITRUM_EXTERNAL") {
       if (!addressSchema.safeParse(values.considerationSource).success) {
