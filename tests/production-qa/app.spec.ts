@@ -352,7 +352,11 @@ async function leaveWizard(app: Page): Promise<void> {
  * photo shows from this device (a blob: image, never an upload).
  */
 async function expectRestored(app: Page, garden: string, note: string): Promise<void> {
-  await expect(app, "the draft resumes").toHaveURL(/\/home\/garden\?draftId=/, { timeout: 30_000 });
+  // The wizard consumes draftId when it restores the saved Work. The assertions below identify the draft.
+  await expect(app, "the draft opens in the Work wizard").toHaveURL(
+    (url) => url.pathname === "/home/garden",
+    { timeout: 30_000 }
+  );
   await expect(app.getByText(note), "its note is restored").toBeVisible({ timeout: 30_000 });
   await expect(app.getByText(garden).first(), "its garden is restored").toBeVisible();
   await expect(app.getByText(ACTION).first(), "its action is restored").toBeVisible();
