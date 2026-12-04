@@ -12,20 +12,19 @@ test("QA-DEPARTURE-PREVIEW PWA-139 check departure warnings and dismiss without 
   await skipTermsWhenAsked(app);
   await signInApp(app);
   await app.getByRole("link", { name: "Profile", exact: true }).click();
-  const gardens = app
-    .locator("section")
-    .filter({ has: app.getByRole("heading", { name: "My gardens", exact: true }) })
-    .last();
-  const garden = gardens.getByRole("button", { name: profile.gardenName, exact: true });
-  const noGardens = gardens.getByText("No gardens yet", { exact: true });
+  await expect(app.getByRole("heading", { name: "My gardens", exact: true })).toBeVisible();
+  const garden = app
+    .getByRole("listitem")
+    .filter({ has: app.getByText(profile.gardenName, { exact: true }) });
+  const noGardens = app.getByText("No gardens yet", { exact: true });
   await expect(garden.or(noGardens)).toBeVisible({ timeout: 45000 });
   if (await noGardens.isVisible())
     blocked("The QA gardener needs an existing membership in the designated garden.");
-  const leave = gardens.getByRole("button", {
+  const leave = garden.getByRole("button", {
     name: "Leave Garden: " + profile.gardenName,
     exact: true,
   });
-  await expect(leave).toBeVisible();
+  await expect(leave, "The deployed membership card offers Leave Garden").toBeVisible();
   for (const [width, dismiss] of [
     [375, "Cancel"],
     [1280, "Escape"],
@@ -38,6 +37,12 @@ test("QA-DEPARTURE-PREVIEW PWA-139 check departure warnings and dismiss without 
       exact: true,
     });
     await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute("data-component", "PwaSheet");
+    await expect
+      .poll(() =>
+        sheet.evaluate((node) => Math.abs(node.getBoundingClientRect().bottom - window.innerHeight))
+      )
+      .toBeLessThanOrEqual(2);
     for (const key of ["effects", "queue", "obligations", "rejoin"] as const)
       await expect(sheet).toContainText(en[`app.garden.leave.${key}`]);
     const submit = sheet.getByRole("button", { name: "Leave Garden", exact: true });
