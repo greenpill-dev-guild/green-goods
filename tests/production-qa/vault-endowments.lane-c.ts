@@ -67,7 +67,9 @@ test("PUB-037 Review the campaign wallet's ETH shortfall and three-step wrap pla
   await expect(page.getByRole("button", { name: "Connect Wallet", exact: true })).toBeEnabled();
   await signInApp(await qa.openApp());
   await page.reload();
+  await expect(browse.or(cards.first()).first()).toBeVisible({ timeout: 45_000 });
   if (await browse.isVisible()) await browse.click();
+  await expect(endow).toBeVisible({ timeout: 30_000 });
   await endow.click();
   await amount.fill("0.01");
   const wrap = page.getByRole("button", { name: /^Wrap ETH \(1\/3\)$/i });
