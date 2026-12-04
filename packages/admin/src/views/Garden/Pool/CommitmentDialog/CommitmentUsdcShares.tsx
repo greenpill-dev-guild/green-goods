@@ -1,6 +1,5 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
-import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import {
   promiseRewardLegsOf,
@@ -17,7 +16,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
-import { shortAddress } from "../poolFundingPresentation";
+import { CommitmentUsdcReceiptList } from "./CommitmentUsdcReceiptList";
 import { toastRewardPayOutcome, toastRewardSyncOutcome } from "./usdcShareToasts";
 
 export interface CommitmentUsdcSharesProps {
@@ -91,32 +90,6 @@ export function CommitmentUsdcShares({
     );
   const owedTotal = owed.reduce((sum, share) => sum + share.amount, 0n);
   const allPaid = shares.length > 0 && shares.every((share) => Boolean(share.paidBy));
-  const shareValue = (share: RewardShareState) => {
-    const amount = amountText(share.amount);
-    if (share.paidBy) {
-      return same(share.paidBy, safe)
-        ? formatMessage(
-            {
-              id: "hub.garden.pool.safeShares.sharePaidByGarden",
-              defaultMessage: "{amount}, paid by the garden",
-            },
-            { amount }
-          )
-        : formatMessage(
-            { id: "hub.garden.pool.safeShares.sharePaid", defaultMessage: "{amount}, paid" },
-            { amount }
-          );
-    }
-    return share.paidBy === undefined
-      ? formatMessage(
-          { id: "hub.garden.pool.safeShares.shareChecking", defaultMessage: "{amount}, checking" },
-          { amount }
-        )
-      : formatMessage(
-          { id: "hub.garden.pool.safeShares.shareOwed", defaultMessage: "{amount}, not paid yet" },
-          { amount }
-        );
-  };
   const title = formatMessage(
     { id: "hub.garden.pool.safeShares.title", defaultMessage: "{symbol} from the Garden's Safe" },
     { symbol }
@@ -232,17 +205,13 @@ export function CommitmentUsdcShares({
       ) : null}
 
       {payerAvailable && shares.length > 0 ? (
-        <FactList>
-          {shares.map((share) => (
-            <FactRow
-              key={share.shareId}
-              label={
-                <span title={share.recipient}>{shortAddress(share.recipient as Address)}</span>
-              }
-              value={readFailed ? amountText(share.amount) : shareValue(share)}
-            />
-          ))}
-        </FactList>
+        <CommitmentUsdcReceiptList
+          shares={shares}
+          safe={safe}
+          symbol={symbol}
+          decimals={decimals}
+          readFailed={readFailed}
+        />
       ) : null}
 
       {canOffer ? (
