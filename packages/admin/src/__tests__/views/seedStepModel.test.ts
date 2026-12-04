@@ -82,8 +82,8 @@ describe("seedStepModel", () => {
     expect(buildSeedStepConfigs(formatMessage).map((step) => step.id)).toEqual(STEPS);
   });
 
-  it("asks garden work for no unit, since it is counted in hours, and every other kind for one", () => {
-    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).not.toContain("unitLabel");
+  it("asks every kind, garden work included, for the unit it counts", () => {
+    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("unitLabel");
     expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("targetUnits");
     expect(stepFieldsFor("howMuch", "SERVICE")).toContain("unitLabel");
     expect(stepFieldsFor("howMuch", "SEASON_CAMPAIGN")).toContain("unitLabel");

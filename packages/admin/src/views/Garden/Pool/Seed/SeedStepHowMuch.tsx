@@ -146,57 +146,50 @@ export function SeedStepHowMuch({
             defaultMessage: "Each promise asks for",
           })}
         </AdminCardTitle>
-        {isGardenWork ? (
-          <p className="type-body text-text-sub">
-            {formatMessage({
-              id: "hub.garden.pool.seed.countedInHours",
-              defaultMessage: "Counted in hours",
+        <div className="space-y-2">
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={suggestionsFor(unitLabelText)}
+          >
+            {COMMITMENT_UNIT_CHOICES.map((unit) => {
+              // The chip stores the words it shows, as the member composer's does.
+              const label = formatMessage({
+                id: `app.compose.unit.${unit}`,
+                defaultMessage: unit,
+              });
+              return (
+                <AdminFilterChip
+                  key={unit}
+                  label={label}
+                  selected={values.unitLabel === label}
+                  onToggle={() => set("unitLabel", label)}
+                  disabled={busy}
+                />
+              );
             })}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label={suggestionsFor(unitLabelText)}
-            >
-              {COMMITMENT_UNIT_CHOICES.map((unit) => {
-                // The chip stores the words it shows, as the member composer's does.
-                const label = formatMessage({
-                  id: `app.compose.unit.${unit}`,
-                  defaultMessage: unit,
-                });
-                return (
-                  <AdminFilterChip
-                    key={unit}
-                    label={label}
-                    selected={values.unitLabel === label}
-                    onToggle={() => set("unitLabel", label)}
-                    disabled={busy}
-                  />
-                );
-              })}
-            </div>
-            <AdminTextField
-              label={unitLabelText}
-              value={values.unitLabel}
-              onChange={(event) => set("unitLabel", event.target.value)}
-              error={errorOf("unitLabel")}
-              helperText={formatMessage({
-                id: "hub.garden.pool.seed.unitHint",
-                defaultMessage: "What each promise counts.",
-              })}
-              placeholder={formatMessage({
-                id: "hub.garden.pool.seed.unitPlaceholder",
-                defaultMessage: "rides",
-              })}
-              disabled={busy}
-              required
-              showCount
-              inputProps={{ maxLength: COMMITMENT_UNIT_LABEL_MAX_LENGTH }}
-            />
           </div>
-        )}
+          <AdminTextField
+            label={unitLabelText}
+            value={values.unitLabel}
+            onChange={(event) => set("unitLabel", event.target.value)}
+            error={errorOf("unitLabel")}
+            helperText={formatMessage({
+              id: "hub.garden.pool.seed.unitHint",
+              defaultMessage: "What each promise counts.",
+            })}
+            placeholder={formatMessage({
+              id: isGardenWork
+                ? "hub.garden.pool.seed.unitPlaceholderWork"
+                : "hub.garden.pool.seed.unitPlaceholder",
+              defaultMessage: isGardenWork ? "buckets" : "rides",
+            })}
+            disabled={busy}
+            required
+            showCount
+            inputProps={{ maxLength: COMMITMENT_UNIT_LABEL_MAX_LENGTH }}
+          />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <div

@@ -261,6 +261,20 @@ describe("WorkStart", () => {
     expect(start.logWorkOnItsOwn).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the garden's unit on a work-log promise that also counts progress", () => {
+    const owed = {
+      ...promise([4], false),
+      title: "Weekly waste collection",
+      unitLabel: "buckets",
+      targetUnits: 25n,
+    };
+    const start = startStep({ screen: { kind: "promises" }, promises: [owed] });
+    const { container } = renderStart({ start });
+    const card = container.querySelector('[data-component="PromiseCard"]') as HTMLElement;
+    expect(within(card).getByText("25 buckets")).toBeVisible();
+    expect(within(card).getByText("5 of 8 approved")).toBeVisible();
+  });
+
   it("lists the garden's Open asks after the member's promises, saying how many prompts one takes", () => {
     const owed = promise([1], false);
     const ask: StartPromise = {

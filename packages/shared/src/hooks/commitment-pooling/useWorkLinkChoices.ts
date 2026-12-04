@@ -79,6 +79,8 @@ export function workablePromiseOf(
             dueDate: commitment.dueDate,
             direction: commitment.direction,
             returnTo,
+            targetUnits: commitment.targetUnits,
+            unitLabel: commitment.unitLabel ?? null,
           })
         )
       : [],

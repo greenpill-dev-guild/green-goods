@@ -315,10 +315,20 @@ describe("useSubmissionFlowController", () => {
     const linked = renderWork(
       workController({
         activeTab: "Media",
-        linkIntent: { commitmentTitle: "Trees", direction: "REQUEST" },
+        linkIntent: {
+          commitmentTitle: "Trees",
+          direction: "REQUEST",
+          unitLabel: "buckets",
+          targetUnits: 25n,
+        },
       })
     );
-    expect(linked.result.current.promise.pinned).toEqual({ title: "Trees", direction: "REQUEST" });
+    expect(linked.result.current.promise.pinned).toEqual({
+      title: "Trees",
+      direction: "REQUEST",
+      unitLabel: "buckets",
+      targetUnits: 25n,
+    });
     expect(linked.result.current.promise.open).toBe(false);
     act(() => linked.result.current.promise.show());
     expect(linked.result.current.promise.open).toBe(true);
@@ -330,6 +340,8 @@ describe("useSubmissionFlowController", () => {
     expect(evidence.result.current.promise.pinned).toEqual({
       title: "Restore the tool shed",
       direction: "REQUEST",
+      unitLabel: "hours",
+      targetUnits: 3n,
     });
     const unread = renderEvidence(evidenceController({ commitment: null }));
     expect(unread.result.current.promise.pinned).toBeNull();
