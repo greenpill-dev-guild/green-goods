@@ -1,13 +1,17 @@
-import { FactList } from "@green-goods/shared/components/Cards/FactRow";
+import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import type { CommitmentMetadataV1 } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
+import { getChain } from "@green-goods/shared/utils/blockchain/contracts";
+import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import { expect, within } from "storybook/test";
+import { usdcOnlyRewardFixture } from "../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import {
+  PromiseRewardPartFact,
   PromiseRewardParts,
   PromiseRewardRow,
   promisePayoutOf,
@@ -159,5 +163,60 @@ export const PartCantBeShown: Story = {
         "$20.00, paid in G$ after it's kept. Part of this reward can't be shown here"
       )
     ).toBeVisible();
+  },
+};
+
+/** Both gardeners' receipt rows together, using the same frozen split as the Hub. */
+function UsdcOnlyReward({ eightPaid }: { eightPaid: boolean }) {
+  const { formatMessage, locale } = useIntl();
+  const { leg, shares, remaining } = usdcOnlyRewardFixture(eightPaid);
+  const tokenAmount = (amount: bigint) =>
+    formatMessage(
+      { id: "app.commitment.reward.tokenAmount" },
+      { amount: formatTokenAmount(amount, leg.decimals, leg.decimals, locale), symbol: leg.symbol }
+    );
+  const network = getChain(leg.chainId)?.name ?? String(leg.chainId);
+  return (
+    <FactList>
+      <PromiseRewardRow text={tokenAmount(leg.amount)} />
+      {shares.map((share) => (
+        <PromiseRewardPartFact
+          key={share.shareId}
+          recipient={share.recipient}
+          leg={leg}
+          amount={share.amount}
+          network={network}
+          state={share.paidBy === undefined ? "unknown" : share.paidBy ? "paid" : "notPaidYet"}
+        />
+      ))}
+      <FactRow
+        label={formatMessage({ id: "app.commitment.reward.remaining" })}
+        value={tokenAmount(remaining)}
+      />
+    </FactList>
+  );
+}
+
+export const UsdcOnlySplit: Story = {
+  render: () => <UsdcOnlyReward eightPaid={false} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText("20 USDC")).toHaveLength(2);
+    await expect(canvas.getByText("12 USDC on Arbitrum One, not paid yet")).toBeVisible();
+    await expect(canvas.getByText("8 USDC on Arbitrum One, not paid yet")).toBeVisible();
+  },
+};
+
+export const UsdcOnlyPartlyPaid: Story = {
+  render: () => <UsdcOnlyReward eightPaid />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("20 USDC")).toBeVisible();
+    await expect(canvas.getByText("12 USDC on Arbitrum One, not paid yet")).toBeVisible();
+    await expect(canvas.getByText("8 USDC on Arbitrum One, paid")).toBeVisible();
+    await expect(
+      canvas.getByText("Left to pay").closest("dt")?.nextElementSibling
+    ).toHaveTextContent("12 USDC");
+    await expect(canvas.queryByRole("button")).toBeNull();
   },
 };

@@ -17,6 +17,7 @@ import {
 } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import { formatUsdCents } from "@green-goods/shared/utils/blockchain/price-feeds";
 import type { Address } from "@green-goods/shared/types/domain";
+import { truncateAddress } from "@green-goods/shared/utils/blockchain/address";
 import { getBlockExplorer } from "@green-goods/shared/utils/blockchain/chain-registry";
 import { getChain } from "@green-goods/shared/utils/blockchain/contracts";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
@@ -334,8 +335,6 @@ function RewardPartRow({
   /** The reads behind the state haven't answered, or failed. */
   unknown: boolean;
 }) {
-  const intl = useIntl();
-  const { formatMessage, locale } = intl;
   const ofLeg = shares.filter((share) => share.token.toLowerCase() === leg.token.toLowerCase());
   const own = viewer
     ? ofLeg.find((share) => share.recipient.toLowerCase() === viewer.toLowerCase())
@@ -356,24 +355,63 @@ function RewardPartRow({
         : paid
           ? "paid"
           : "notPaidYet";
-  const amount = formatMessage(
+  return (
+    <PromiseRewardPartFact
+      leg={leg}
+      amount={own?.amount ?? leg.amount}
+      network={network}
+      state={state}
+      transactionHash={transaction.data ?? undefined}
+    />
+  );
+}
+
+/** A reward receipt row, given the delivery state and any observed transaction. */
+export function PromiseRewardPartFact({
+  leg,
+  amount,
+  network,
+  state,
+  recipient,
+  transactionHash,
+}: {
+  leg: RewardLeg;
+  amount: bigint;
+  network: string;
+  state: keyof typeof PART_MESSAGE_ID;
+  recipient?: Address;
+  transactionHash?: `0x${string}`;
+}) {
+  const { formatMessage, locale } = useIntl();
+  const tokenAmount = formatMessage(
     { id: "app.commitment.reward.tokenAmount" },
     {
-      amount: formatTokenAmount(own?.amount ?? leg.amount, leg.decimals, 2, locale),
+      amount: formatTokenAmount(
+        amount,
+        leg.decimals,
+        leg.usdCentsAsSet === null ? leg.decimals : 2,
+        locale
+      ),
       symbol: leg.symbol,
     }
   );
   return (
     <FactRow
       data-component="PromiseRewardPart"
-      icon={<RiCoinsLine />}
-      label={formatMessage({ id: "app.commitment.reward.part.label" }, { symbol: leg.symbol })}
-      value={formatMessage({ id: PART_MESSAGE_ID[state] }, { amount, network })}
+      icon={recipient ? undefined : <RiCoinsLine />}
+      label={
+        recipient ? (
+          <span title={recipient}>{truncateAddress(recipient)}</span>
+        ) : (
+          formatMessage({ id: "app.commitment.reward.part.label" }, { symbol: leg.symbol })
+        )
+      }
+      value={formatMessage({ id: PART_MESSAGE_ID[state] }, { amount: tokenAmount, network })}
       action={
-        transaction.data ? (
+        transactionHash ? (
           <a
             className="type-label text-primary-base underline"
-            href={`${getBlockExplorer(leg.chainId)}/tx/${transaction.data}`}
+            href={`${getBlockExplorer(leg.chainId)}/tx/${transactionHash}`}
             target="_blank"
             rel="noreferrer"
           >

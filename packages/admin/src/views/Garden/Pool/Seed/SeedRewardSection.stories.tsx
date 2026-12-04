@@ -4,6 +4,8 @@ import {
 } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
+import { usdcOnlyTermsFixture } from "../../../../../../shared/.storybook/usdcOnlyRewardFixture";
+import { CommitmentUsdcReceiptList } from "../CommitmentDialog/CommitmentUsdcReceiptList";
 import { STORY_PRICE_STATE } from "../poolStoryFixtures";
 import { SeedRewardSection, type SeedRewardSectionProps } from "./SeedRewardSection";
 
@@ -48,6 +50,32 @@ export default meta;
 type Story = StoryObj<typeof SeedRewardSection>;
 
 export const NoReward: Story = {};
+
+/** Review the Request's declared terms before anyone has earned a share. */
+export const UsdcOnlyRequestTerms: Story = {
+  tags: ["storybook-ci"],
+  render: () => {
+    const { leg, safe } = usdcOnlyTermsFixture();
+    return (
+      <CommitmentUsdcReceiptList
+        summary={leg}
+        safe={safe}
+        symbol={leg.symbol}
+        decimals={leg.decimals}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("20 USDC")).toBeVisible();
+    await expect(canvas.getByText("Arbitrum One")).toBeVisible();
+    await expect(canvas.getByText("Paying Safe")).toBeVisible();
+    await expect(canvas.queryByText("Left to pay")).toBeNull();
+    await expect(canvas.queryByText(/G\$|not paid yet|paid by the garden/)).toBeNull();
+    await expect(canvas.queryByRole("button")).toBeNull();
+    await expect(canvas.queryByRole("textbox")).toBeNull();
+  },
+};
 
 /**
  * $5.00 for each of ten: about 38,866 G$ each, up to $50.00 if all are kept. Where the
