@@ -1,7 +1,8 @@
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
+import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import { useOptionalAuthContext } from "@green-goods/shared/providers/Auth";
-import { formatAddress, signedInAccountLabel } from "@green-goods/shared/utils/app/text";
+import { chosenPasskeyUsername, formatAddress } from "@green-goods/shared/utils/app/text";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiLogoutBoxRLine, RiUserLine } from "@remixicon/react";
 import { useState } from "react";
@@ -39,7 +40,7 @@ function SignedInAccount({
   signOut,
   besideTracker,
 }: {
-  authMode: Parameters<typeof signedInAccountLabel>[0];
+  authMode: Parameters<typeof chosenPasskeyUsername>[0];
   userName: string | null;
   signOut: () => Promise<void>;
   besideTracker: boolean;
@@ -47,12 +48,16 @@ function SignedInAccount({
   const intl = useIntl();
   const navigate = useNavigate();
   const primaryAddress = usePrimaryAddress();
+  const { display: emailAccountLabel } = useAddressDisplayName(
+    authMode === "openfort" ? primaryAddress : null
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const name =
-    signedInAccountLabel(authMode, userName) ??
-    (primaryAddress ? formatAddress(primaryAddress, { variant: "card" }) : null);
+    emailAccountLabel ||
+    (chosenPasskeyUsername(authMode, userName) ??
+      (primaryAddress ? formatAddress(primaryAddress, { variant: "card" }) : null));
   if (!name) return null;
 
   const leave = async () => {

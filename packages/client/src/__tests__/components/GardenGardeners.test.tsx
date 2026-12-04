@@ -233,6 +233,20 @@ describe("GardenGardeners", () => {
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
+  it("uses the member's address as their label when their only name is an email", async () => {
+    const user = userEvent.setup();
+    const email = "fixture@example.invalid";
+    renderWithProviders(
+      <TestIntl>
+        <GardenGardeners members={[{ ...members[0], username: email, email }]} />
+      </TestIntl>
+    );
+
+    await user.click(screen.getByRole("button", { name: /^0x/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^0x/ });
+    expect(within(dialog).getByRole("button", { name: "Copy Email" })).toBeVisible();
+  });
+
   it("offers the member's Green Goods name first among what the sheet copies", async () => {
     vi.mocked(copyToClipboard).mockResolvedValue(true);
     vi.mocked(useGreenGoodsEnsName).mockImplementation(
@@ -244,16 +258,16 @@ describe("GardenGardeners", () => {
     const user = userEvent.setup();
     renderWithProviders(
       <TestIntl>
-        <GardenGardeners members={[members[0]]} />
+        <GardenGardeners members={[{ ...members[0], email: "fixture@example.invalid" }]} />
       </TestIntl>
     );
 
     await user.click(screen.getByRole("button", { name: /river/i }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "river" });
     const copies = within(dialog)
       .getAllByRole("button", { name: /^Copy / })
       .map((button) => button.getAttribute("aria-label"));
-    expect(copies).toEqual(["Copy Name", "Copy Address"]);
+    expect(copies).toEqual(["Copy Name", "Copy Address", "Copy Email"]);
     await user.click(within(dialog).getByRole("button", { name: "Copy Name" }));
     expect(copyToClipboard).toHaveBeenCalledWith("river.greengoods.eth");
   });
