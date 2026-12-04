@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Grove C0b synthetic storage fixture",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6/F3xDEhn0sH8w1eFC040Hd/ZYOa/hAeu5MKs8mM9bz3+MaVtqBRh63ruV1V3Ki165kAdBABIifFNm3VWr8jmBYgWNP5XUP06b9Tb7uX/jJ1bDIWaCck4pT8goaSUhhkhL4cu9asG+Ge6HZ2v1xNKYOt2Pa9BpyUUhGPNGkXCdFvp3oxMScNGyshLbu73wwDDsIdgxGlgJZQ06cw6fAKCYYglhsGw5nxJJDlE0Jl4Q+TrqQsP2JkBYQSNx3k4Y555j7Q1HWObzdWkxTaEr2eDwgbj1ZWksvl+hqdJZWgHU4m84fEgxlJ+YTFASWt8p4eVe0rnswnN+QhWftb5PqVQIDAQAB",
+  "options_page": "index.html"
+}
