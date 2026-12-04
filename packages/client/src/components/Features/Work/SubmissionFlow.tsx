@@ -73,6 +73,7 @@ export function SubmissionFlow({
         <FormProgress
           currentStep={flow.progress}
           steps={flow.stageLabelIds.map((id) => formatMessage({ id }))}
+          className="[@media(max-width:320px)]:auto-cols-[minmax(0,2.75rem)]"
         />
       </TopNav>
       <form
