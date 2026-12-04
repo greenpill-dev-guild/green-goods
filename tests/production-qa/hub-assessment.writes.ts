@@ -66,7 +66,24 @@ async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: bo
       blocked("Needs a registered QA pool managed by the assessment steward.");
     await expect(cycles).not.toContainText(/\bassessment\b/i);
   }
-  await hub.goto(url.href);
+  if (preview && !starting) {
+    const guide = await qa.browser.context.newPage();
+    await guide.goto("https://docs.greengoods.app/community/evaluator-guide/making-an-assessment");
+    const article = guide.locator("article");
+    for (const instruction of [
+      "Create Assessment",
+      "Challenge & Goals",
+      "Actions & Reporting Period",
+      "Submit Assessment",
+    ])
+      await expect(article).toContainText(instruction);
+    const workspace = new URL("/hub", profile.hubOrigin);
+    workspace.searchParams.set("gardenId", garden);
+    await hub.goto(workspace.href);
+    await hub.getByRole("button", { name: "Create Assessment", exact: true }).first().click();
+  } else {
+    await hub.goto(url.href);
+  }
   const form = hub.getByRole("dialog", { name: "Create Assessment", exact: true });
   const oldRoute = hub.getByText("Page not found", { exact: true });
   await expect(form.or(oldRoute).first()).toBeVisible({ timeout: 45000 });
@@ -124,7 +141,10 @@ async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: bo
   await expect(review).toContainText("Records this assessment on-chain");
   const submit = form.getByRole("button", { name: "Submit Assessment", exact: true });
   await expect(submit).toBeEnabled();
-  if (preview) return;
+  if (preview) {
+    expect(qa.writes).toHaveLength(0);
+    return;
+  }
 
   const ledger = process.env.GREEN_GOODS_QA_LEDGER;
   if (!ledger || !process.env.GREEN_GOODS_QA_JOB)
@@ -222,7 +242,7 @@ async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: bo
     });
 }
 test.use({ identity: "steward" });
-test("QA-ASSESSMENT-FORM A steward can review the complete assessment before signing", async ({
+test("QA-ASSESSMENT-FORM DOCS-020 follow the published Hub entry to an unsigned assessment review", async ({
   qa,
 }) => assessment(qa, "ADM-046", true));
 test("QA-STARTING-ASSESSMENT Review baseline context without changing cycle setup", async ({
