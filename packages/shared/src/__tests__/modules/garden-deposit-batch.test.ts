@@ -240,6 +240,44 @@ describe("sendDepositBatch", () => {
     ).toEqual(["approve", "approve", "deposit"]);
   });
 
+  it("PUB-015 retries only the DAI deposit after both allowance changes land and the deposit is declined", async () => {
+    const { send, sender, chain, logs, account, vault, asset } = setup(CONFIRMED, 40n);
+    const submit = vi.mocked(sender.sendContractCall);
+    const original = submit.getMockImplementation()!;
+    let declined = false;
+    let allowance = 40n;
+    chain.allowance.mockImplementation(async () => allowance);
+    submit.mockImplementation(async (call, options) => {
+      if (call.functionName === "deposit" && !declined) {
+        declined = true;
+        throw new Error("User rejected the request");
+      }
+      if (call.functionName === "approve") {
+        allowance = BigInt(String(call.args?.[1]));
+        logs.push(approvalLog(asset, account, vault, allowance));
+      } else {
+        logs.push(vaultDepositLog(vault, account, account, 100n));
+      }
+      return original(call, options);
+    });
+    await expect(send(100n, false)).resolves.toMatchObject({ status: "declined" });
+    expect(submit.mock.calls.map(([call]) => call.functionName)).toEqual([
+      "approve",
+      "approve",
+      "deposit",
+    ]);
+    expect(allowance).toBe(100n);
+    expect(submit.mock.calls.slice(0, 2).map(([call]) => call.args)).toEqual([
+      [vault, 0n],
+      [vault, 100n],
+    ]);
+    await expect(send(100n, false)).resolves.toEqual({
+      status: "deposited",
+      transactionHash: hash,
+    });
+    expect(submit.mock.calls.slice(3).map(([call]) => call.functionName)).toEqual(["deposit"]);
+  });
+
   it("sends one request per step on a plain wallet", async () => {
     const { send, sender, logs, account, vault, asset } = setup(CONFIRMED);
     logs.push(

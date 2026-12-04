@@ -1315,7 +1315,7 @@ describe("VaultsPage", () => {
     expect(sharedHookMocks.octantVaultWalletEndowMutate).not.toHaveBeenCalled();
   });
 
-  it("shows wallet ETH and WETH balances and wraps ETH before WETH deposit", async () => {
+  it("PUB-037 walks wrap, approval and deposit to the campaign transaction receipt", async () => {
     const user = userEvent.setup();
     sharedHookMocks.authMode = "wallet";
     sharedHookMocks.primaryAddress = VALID_RECEIVER_ADDRESS;
@@ -1366,7 +1366,29 @@ describe("VaultsPage", () => {
     );
     await waitFor(() => expect(sharedHookMocks.walletBalancesRefetch).toHaveBeenCalledTimes(1));
 
+    let confirmDeposit: (() => void) | undefined;
+    const receipt = "0x" + "fc".repeat(32);
+    sharedHookMocks.octantVaultWalletEndowMutate.mockImplementationOnce(
+      (_params: unknown, options: { onSuccess: (hash: string) => void }) => {
+        sharedHookMocks.octantVaultWalletEndowOptions?.onLifecycleStep?.("deposit");
+        confirmDeposit = () => options.onSuccess(receipt);
+      }
+    );
     await user.click(screen.getByRole("button", { name: "Approve vault access (2/3)" }));
+    expectBusyAction("Confirm endowment (3/3)");
+    expect(screen.queryByText("Endowment submitted")).not.toBeInTheDocument();
+    expect(confirmDeposit).toBeDefined();
+    act(() => confirmDeposit!());
+    expect(await screen.findByTestId("vault-wallet-endow-success")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Transaction" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(receipt)
+    );
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByTestId("vault-manage-positions-entry"));
+    expect(await screen.findByTestId("vault-manage-positions-panel")).toBeVisible();
+    expect(sharedHookMocks.wrapEthToWethMutate).toHaveBeenCalledTimes(1);
+    expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledTimes(1);
 
     expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledWith(
       expect.objectContaining({
