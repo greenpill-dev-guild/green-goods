@@ -18,7 +18,7 @@ export interface PromiseCardProps {
   status: { label: string; tone: ItemRowTone };
   /** Approvals so far of all its requirements ask for; null for a promise that counts none. */
   progress: { approved: number; required: number } | null;
-  /** What it promises, for a promise that counts no approvals ("6 hours"). */
+  /** What it promises, in the garden's unit ("25 buckets"). Shown with progress too. */
   units?: string | null;
   due: ItemRowDetail | null;
   /** What it needs: its actions, then Evidence. Two show and the rest fold into +N. */
@@ -99,6 +99,11 @@ export function PromiseCard({
       </span>
 
       <span className="flex h-4 min-w-0 items-center gap-2.5 type-meta text-text-sub-600">
+        {units ? (
+          <span className="min-w-0 max-w-[45%] shrink-0 truncate" title={units}>
+            {units}
+          </span>
+        ) : null}
         {progress ? (
           <>
             <span
@@ -120,10 +125,6 @@ export function PromiseCard({
               )}
             </span>
           </>
-        ) : units ? (
-          <span className="min-w-0 truncate" title={units}>
-            {units}
-          </span>
         ) : null}
         {when ? (
           <time className="ms-auto shrink-0" dateTime={when.dateTime} title={when.title}>

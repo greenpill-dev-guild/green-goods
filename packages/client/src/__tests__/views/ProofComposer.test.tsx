@@ -251,7 +251,9 @@ describe("ProofComposer", () => {
     controller = { ...controller, note: "", contents: { ...controller.contents, words: false } };
     const { unmount } = render();
     expect(screen.getByRole("status")).toHaveTextContent("Nothing added yet");
-    expect(screen.getByRole("button", { name: /Proof for Prune the north beds/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    ).toBeVisible();
     unmount();
 
     const file = new File(["jpeg-bytes"], "beds.jpg", { type: "image/jpeg" });
@@ -445,7 +447,9 @@ describe("ProofComposer", () => {
     const user = userEvent.setup();
     render();
     await user.click(forward("Details"));
-    await user.click(screen.getByRole("button", { name: /Proof for Prune the north beds/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    );
 
     const sheet = await screen.findByRole("dialog", { name: "Prune the north beds" });
     expect(sheet).toBeInTheDocument();

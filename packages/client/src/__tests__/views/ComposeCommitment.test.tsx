@@ -255,7 +255,7 @@ describe("ComposeCommitment", () => {
     expect(screen.getByText("Back on the pool")).toBeInTheDocument();
   });
 
-  it("offers the two kinds as equal cards, and garden work is counted in hours", async () => {
+  it("offers the two kinds as equal cards, and garden work asks for its unit", async () => {
     const user = userEvent.setup();
     render("offer");
 
@@ -266,8 +266,9 @@ describe("ComposeCommitment", () => {
     await user.type(screen.getByLabelText("Name it"), "Prune the north beds");
     await user.click(next());
 
-    expect(screen.getByText("How many hours?")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "sessions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How much?" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("buckets")).toHaveValue("hours");
+    expect(screen.getByRole("button", { name: "sessions" })).toBeInTheDocument();
     expect(screen.getByText("What has to be approved")).toBeInTheDocument();
   });
 
@@ -300,6 +301,9 @@ describe("ComposeCommitment", () => {
     await user.click(next());
     await user.click(screen.getByRole("button", { name: /Prune/ }));
     await user.click(screen.getByRole("button", { name: /Water/ }));
+    const unit = screen.getByPlaceholderText("buckets");
+    await user.clear(unit);
+    await user.type(unit, "buckets");
     // Water is action UID 0: a real action, never a sentinel.
     const rows = screen.getByRole("list", { name: "Chosen actions" });
     await user.click(within(rows).getAllByRole("button", { name: "× 4" })[1]!);
@@ -316,7 +320,7 @@ describe("ComposeCommitment", () => {
       };
     };
     expect(call.payload.commitmentType).toBe(0);
-    expect(call.payload.unitLabel).toBe("hours");
+    expect(call.payload.unitLabel).toBe("buckets");
     expect(call.payload.requirements).toEqual([
       { actionUID: 44n, requiredCount: 1 },
       { actionUID: 0n, requiredCount: 4 },

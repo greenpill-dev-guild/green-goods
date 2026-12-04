@@ -55,17 +55,15 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
 };
 
 /**
- * The fields a step checks before the wizard moves on. Garden work is counted
- * in hours, set when the kind is chosen, so its How Much step asks no unit.
+ * The fields a step checks before the wizard moves on. Every kind names the
+ * unit it counts, garden work included, so a steward can say buckets rather
+ * than leaving the promise as a generic count.
  */
 export function stepFieldsFor(
   step: StepId,
-  kind: CommitmentComposerValues["kind"]
+  _kind: CommitmentComposerValues["kind"]
 ): Array<keyof CommitmentComposerValues> {
-  const fields = STEP_FIELDS[step];
-  return step === "howMuch" && kind === "GARDEN_WORK"
-    ? fields.filter((field) => field !== "unitLabel")
-    : fields;
+  return STEP_FIELDS[step];
 }
 
 /** Why creating is off, the first reason first, or null when it may go ahead. */

@@ -107,6 +107,9 @@ export const ProtocolContext: Story = {
     await userEvent.click(dialog.getByRole("radio", { name: /^the pool asks/i }));
     await userEvent.type(dialog.getByRole("textbox", { name: /^title/i }), "Canopy survey");
     await next();
+    const unit = await dialog.findByRole("textbox", { name: /^unit/i });
+    await userEvent.clear(unit);
+    await userEvent.type(unit, "hours");
     await userEvent.click(await dialog.findByRole("button", { name: "Add Action" }));
     await userEvent.selectOptions(dialog.getByLabelText("Action", { exact: true }), "44");
     await next();

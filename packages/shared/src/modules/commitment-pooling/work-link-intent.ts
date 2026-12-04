@@ -26,6 +26,12 @@ export interface WorkLinkChoice extends WorkLinkIntent {
   requiredCount?: number;
   dueDate?: bigint | null;
   direction?: CommitmentReadModel["direction"];
+  /**
+   * What the promise counts, shown while the work is logged and reviewed.
+   * Display only: the link's identity does not include it, and a draft does not keep it.
+   */
+  targetUnits?: bigint;
+  unitLabel?: string | null;
 }
 
 /**

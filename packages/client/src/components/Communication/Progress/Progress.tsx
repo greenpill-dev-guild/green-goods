@@ -5,6 +5,7 @@ import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
 
 interface FormProgressProps {
   currentStep: number;
+  className?: string;
   /** Each step's name, shown under its marker. */
   steps: string[];
   /**
@@ -20,15 +21,18 @@ interface FormProgressProps {
  * under it, joined by lines that fill as steps complete. Submit Work, proof and
  * compose share it, so every flow names its steps (D6).
  *
- * Compact 48px columns keep all four names centred on a 320px phone while
- * leaving the back button its own tap area (DL-132). Connectors span the marker gaps.
+ * Compact columns keep the names centred while leaving the back button its own
+ * tap area (DL-132). Connectors span the marker gaps.
  */
-export const FormProgress = ({ currentStep, steps, waiting }: FormProgressProps) => {
+export const FormProgress = ({ currentStep, steps, waiting, className }: FormProgressProps) => {
   const { formatMessage } = useIntl();
   return (
     <ol
       aria-label={formatMessage({ id: "app.form.progress.label" })}
-      className="grid w-full auto-cols-[minmax(0,3rem)] grid-flow-col justify-center"
+      className={cn(
+        "grid w-full auto-cols-[minmax(0,3rem)] grid-flow-col justify-center",
+        className
+      )}
     >
       {steps.map((step, index) => {
         const isCurrentStep = currentStep === index + 1;

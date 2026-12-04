@@ -139,7 +139,7 @@ async function seedRequest(
   await dialog.getByLabel(/^title/i).fill(jobTitle());
   const next = dialog.getByRole("button", { name: "Next", exact: true });
   await next.click();
-  await expect(dialog.getByText("Counted in hours", { exact: true })).toBeVisible();
+  await dialog.getByLabel(/^unit/i).fill("hours");
   await dialog.getByLabel(/^amount/i).fill("1");
   await dialog.getByRole("button", { name: "Add Action" }).click();
   const action = dialog.getByLabel("Action", { exact: true });

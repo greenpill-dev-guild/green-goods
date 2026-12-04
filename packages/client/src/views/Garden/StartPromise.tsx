@@ -77,7 +77,7 @@ export function StartPromise({
           total: card.progress.required,
         }
       )
-    : card.units;
+    : null;
   // The panel keeps one line (decision 30), so its due date leaves the year to the card.
   const due = promise.dueDate
     ? intl.formatMessage(
@@ -98,7 +98,7 @@ export function StartPromise({
       <FormInfo
         fit="line"
         title={promise.title}
-        info={[progress, due].filter(Boolean).join(" · ")}
+        info={[card.units, progress, due].filter(Boolean).join(" · ")}
         Icon={RiHandHeartFill}
       />
       {gardenLine}

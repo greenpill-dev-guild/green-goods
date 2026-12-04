@@ -72,10 +72,6 @@ export function SeedStepWhat({
               columns={2}
               onChange={(kind) => {
                 field.onChange(kind);
-                // Garden work is counted in hours; the actions are what is approved.
-                if (kind === "GARDEN_WORK") {
-                  form.setValue("unitLabel", "hours", { shouldDirty: true, shouldValidate: true });
-                }
               }}
               options={[
                 {
