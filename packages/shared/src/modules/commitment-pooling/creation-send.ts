@@ -34,8 +34,13 @@
  */
 
 import type { Address } from "../../types/domain";
-import { classifyTxError } from "../../utils/errors/tx-error-classifier";
+import { extractErrorMessage } from "../../utils/errors/extract-message";
+import {
+  classifyTxError,
+  isMeaningfulTxErrorMessage,
+} from "../../utils/errors/tx-error-classifier";
 import { logger } from "../app/logger";
+import { redactSentryString } from "../app/sentry-redaction";
 import type { JobQueueHandle, JobSendPhase, ProcessJobResult } from "../job-queue/ports";
 import type { AtomicBatchAction } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
@@ -160,6 +165,35 @@ function missOfBundle(outcome: BundleOutcome, error: unknown): SeedCopyMiss {
   return missOfSend(error);
 }
 
+/** Prefer the wallet's reason to the wrapping RPC error, without displaying its request dump. */
+function walletErrorMessage(error: unknown): string | undefined {
+  let reason: string | undefined;
+  for (let depth = 0; error !== null && error !== undefined && depth < 5; depth++) {
+    const wrapped =
+      typeof error === "object"
+        ? (error as { cause?: unknown; details?: unknown; shortMessage?: unknown })
+        : null;
+    const text =
+      typeof wrapped?.details === "string" && wrapped.details
+        ? wrapped.details
+        : typeof wrapped?.shortMessage === "string"
+          ? wrapped.shortMessage
+          : extractErrorMessage(error);
+    const line = redactSentryString(
+      text
+        .replace(/0x[\da-f]{41,}/gi, "[REDACTED]")
+        .replace(/https?:\/\/[^\s"'<>]+/gi, "[REDACTED]")
+    )
+      .trim()
+      .split(/\r?\n/, 1)[0]
+      ?.trim()
+      .slice(0, 240);
+    if (isMeaningfulTxErrorMessage(line)) reason = line;
+    error = wrapped?.cause;
+  }
+  return reason;
+}
+
 /**
  * The sender one copy's own sends go through, keeping how they ended: the error
  * itself, since the queue keeps only its message and a passkey's closed prompt
@@ -216,12 +250,21 @@ export async function sendCreationCopies(input: CreationSendInput): Promise<Seed
       });
     }
   };
-  const ended = (id: string, result: ProcessJobResult, miss: () => SeedCopyMiss) => {
+  const ended = (
+    id: string,
+    result: ProcessJobResult,
+    miss: () => SeedCopyMiss,
+    walletError?: unknown
+  ) => {
     if (result.success) tell(id, { status: "created", txHash: result.txHash ?? null });
     else if (result.skipped) tell(id, { status: "later", txHash: result.txHash ?? null });
     // One the queue refused before sending (a closed action, an ended season) never went out.
-    else
-      tell(id, { status: "not-sent", miss: creationRefusalOf(result.error) ? "refused" : miss() });
+    else {
+      const reason = creationRefusalOf(result.error) ? "refused" : miss();
+      const errorMessage =
+        reason === "refused" || reason === "failed" ? walletErrorMessage(walletError) : undefined;
+      tell(id, { status: "not-sent", miss: reason, ...(errorMessage ? { errorMessage } : {}) });
+    }
   };
 
   // A copy tried before keeps its job, and the retry is that same job: a second
@@ -291,8 +334,12 @@ export async function sendCreationCopies(input: CreationSendInput): Promise<Seed
           });
           ended(id, { ...second, txHash: second.txHash ?? first.txHash }, () => "failed");
         } else {
-          ended(id, first, () =>
-            bundle.sentBy(jobId) ? missOfBundle(outcome, first.error) : missOfSend(first.error)
+          const bundled = bundle.sentBy(jobId);
+          ended(
+            id,
+            first,
+            () => (bundled ? missOfBundle(outcome, first.error) : missOfSend(first.error)),
+            bundled && "error" in outcome ? outcome.error : undefined
           );
         }
       }
@@ -317,8 +364,11 @@ export async function sendCreationCopies(input: CreationSendInput): Promise<Seed
       };
       const first = await queue.processJob(jobId, context);
       const result = submitted(first) ? await queue.processJob(jobId, context) : first;
-      ended(id, { ...result, txHash: result.txHash ?? first.txHash }, () =>
-        missOfSend(watch.error ?? result.error, !watch.crossed)
+      ended(
+        id,
+        { ...result, txHash: result.txHash ?? first.txHash },
+        () => missOfSend(watch.error ?? result.error, !watch.crossed),
+        watch.error
       );
     }
   }

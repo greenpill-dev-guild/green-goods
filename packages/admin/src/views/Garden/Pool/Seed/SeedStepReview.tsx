@@ -173,7 +173,7 @@ export function SeedStepReview({
         tone={status.tone}
         busy={status.busy}
         title={status.title}
-        description={status.description}
+        description={[status.errorMessage, status.description].filter(Boolean).join(" ")}
         progress={status.progress}
       />
       <SeedTrayList
