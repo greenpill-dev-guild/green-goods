@@ -21,6 +21,7 @@ const request = {
   considerationSource: "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8",
   considerationToken: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
   considerationAmount: 20_000_000n,
+  considerationPaid: false,
 } as const;
 const entries = [
   { contributor: first, recognitionWeightBps: 6_000 },
@@ -94,6 +95,40 @@ describe("USDC-only Request preview", () => {
     expect(previewUsdcRequest({ ...preview, paidBy: () => undefined })).toMatchObject({
       remaining: null,
       owed: [],
+    });
+  });
+
+  it("withholds a single share when external payment is recorded without a matching receipt", () => {
+    const single = [{ contributor: first, recognitionWeightBps: 10_000 }];
+    const input = {
+      ...preview,
+      request: { ...request, considerationPaid: true },
+      entries: single,
+      validatedRecognitionHash: hashRecognitionSnapshot({ ...request, entries: single }),
+    };
+    expect(previewUsdcRequest(input)).toMatchObject({
+      shares: [{ amount: 20_000_000n, paidBy: undefined }],
+      owed: [],
+      remaining: null,
+      needsReconciliation: true,
+    });
+    expect(
+      previewUsdcRequest({ ...input, paidBy: () => request.considerationSource })
+    ).toMatchObject({
+      shares: [{ paidBy: request.considerationSource }],
+      owed: [],
+      remaining: 0n,
+      needsReconciliation: false,
+    });
+  });
+
+  it("withholds an unpaid balance when the external payment flag is unavailable", () => {
+    expect(
+      previewUsdcRequest({ ...preview, request: { ...request, considerationPaid: undefined } })
+    ).toMatchObject({
+      owed: [],
+      remaining: null,
+      needsReconciliation: false,
     });
   });
 

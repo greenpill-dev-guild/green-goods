@@ -33,8 +33,10 @@ export function usdcOnlyTermsFixture() {
   return preview;
 }
 
+export type UsdcReceiptScenario = "unpaid" | "partly-paid" | "receipts-disagree";
+
 /** A fictional kept Request and recorded reads, using the pilot's checked-in route. */
-export function usdcOnlyRewardFixture(eightPaid: boolean) {
+export function usdcOnlyRewardFixture(scenario: UsdcReceiptScenario) {
   const request = requestTerms();
   const { chainId } = request;
   const commitmentId = 19n;
@@ -58,13 +60,13 @@ export function usdcOnlyRewardFixture(eightPaid: boolean) {
       commitmentId,
       counterpartyKind: "INDIVIDUAL",
       onchainState: "FULFILLED",
+      considerationPaid: scenario === "receipts-disagree",
     },
     entries,
     validatedRecognitionHash: hashRecognitionSnapshot({ chainId, commitmentId, entries }),
-    paidBy: (id) => (eightPaid && id === recordedShare ? request.considerationSource : zeroAddress),
+    paidBy: (id) =>
+      scenario !== "unpaid" && id === recordedShare ? request.considerationSource : zeroAddress,
   });
-  if (!preview || preview.remaining === null) {
-    throw new Error("The fixture must have a known split and receipts.");
-  }
-  return { ...preview, remaining: preview.remaining };
+  if (!preview) throw new Error("The fixture must have a validated reward split.");
+  return preview;
 }

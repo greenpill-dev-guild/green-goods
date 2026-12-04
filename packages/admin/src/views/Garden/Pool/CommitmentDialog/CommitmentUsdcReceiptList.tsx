@@ -12,7 +12,10 @@ interface ReceiptListProps {
   symbol: string;
   decimals: number;
   readFailed?: boolean;
-  summary?: Pick<RewardLeg, "chainId" | "amount"> & { remaining?: bigint };
+  summary?: Pick<RewardLeg, "chainId" | "amount"> & {
+    remaining?: bigint | null;
+    needsReconciliation?: boolean;
+  };
 }
 
 /** The declared reward and, once the split is fixed, its recipient receipts. */
@@ -30,6 +33,11 @@ export function CommitmentUsdcReceiptList({
       { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
       { amount: formatTokenAmount(amount, decimals, summary ? decimals : 2, locale), symbol }
     );
+  const remainingText = summary?.needsReconciliation
+    ? formatMessage({ id: "app.commitment.reward.receiptsDisagree" })
+    : typeof summary?.remaining === "bigint"
+      ? amountText(summary.remaining)
+      : null;
   const shareValue = (share: RewardShareState) => {
     const amount = amountText(share.amount);
     if (share.paidBy) {
@@ -45,6 +53,15 @@ export function CommitmentUsdcReceiptList({
             { id: "hub.garden.pool.safeShares.sharePaid", defaultMessage: "{amount}, paid" },
             { amount }
           );
+    }
+    if (summary?.needsReconciliation && share.paidBy === undefined) {
+      return formatMessage(
+        {
+          id: "hub.garden.pool.safeShares.receiptUnconfirmed",
+          defaultMessage: "{amount}, receipt unconfirmed",
+        },
+        { amount }
+      );
     }
     return share.paidBy === undefined
       ? formatMessage(
@@ -90,13 +107,13 @@ export function CommitmentUsdcReceiptList({
           value={readFailed ? amountText(share.amount) : shareValue(share)}
         />
       ))}
-      {summary?.remaining !== undefined ? (
+      {remainingText !== null ? (
         <FactRow
           label={formatMessage({
             id: "app.commitment.reward.remaining",
             defaultMessage: "Left to pay",
           })}
-          value={amountText(summary.remaining)}
+          value={remainingText}
         />
       ) : null}
     </FactList>

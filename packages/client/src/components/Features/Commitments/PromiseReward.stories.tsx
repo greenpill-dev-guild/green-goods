@@ -9,7 +9,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import { expect, within } from "storybook/test";
-import { usdcOnlyRewardFixture } from "../../../../../shared/.storybook/usdcOnlyRewardFixture";
+import {
+  type UsdcReceiptScenario,
+  usdcOnlyRewardFixture,
+} from "../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import {
   PromiseRewardPartFact,
   PromiseRewardParts,
@@ -167,15 +170,20 @@ export const PartCantBeShown: Story = {
 };
 
 /** Both gardeners' receipt rows together, using the same frozen split as the Hub. */
-function UsdcOnlyReward({ eightPaid }: { eightPaid: boolean }) {
+function UsdcOnlyReward({ scenario }: { scenario: UsdcReceiptScenario }) {
   const { formatMessage, locale } = useIntl();
-  const { leg, shares, remaining } = usdcOnlyRewardFixture(eightPaid);
+  const { leg, shares, remaining, needsReconciliation } = usdcOnlyRewardFixture(scenario);
   const tokenAmount = (amount: bigint) =>
     formatMessage(
       { id: "app.commitment.reward.tokenAmount" },
       { amount: formatTokenAmount(amount, leg.decimals, leg.decimals, locale), symbol: leg.symbol }
     );
   const network = getChain(leg.chainId)?.name ?? String(leg.chainId);
+  const remainingText = needsReconciliation
+    ? formatMessage({ id: "app.commitment.reward.receiptsDisagree" })
+    : remaining !== null
+      ? tokenAmount(remaining)
+      : null;
   return (
     <FactList>
       <PromiseRewardRow text={tokenAmount(leg.amount)} />
@@ -189,16 +197,18 @@ function UsdcOnlyReward({ eightPaid }: { eightPaid: boolean }) {
           state={share.paidBy === undefined ? "unknown" : share.paidBy ? "paid" : "notPaidYet"}
         />
       ))}
-      <FactRow
-        label={formatMessage({ id: "app.commitment.reward.remaining" })}
-        value={tokenAmount(remaining)}
-      />
+      {remainingText !== null ? (
+        <FactRow
+          label={formatMessage({ id: "app.commitment.reward.remaining" })}
+          value={remainingText}
+        />
+      ) : null}
     </FactList>
   );
 }
 
 export const UsdcOnlySplit: Story = {
-  render: () => <UsdcOnlyReward eightPaid={false} />,
+  render: () => <UsdcOnlyReward scenario="unpaid" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText("20 USDC")).toHaveLength(2);
@@ -208,7 +218,7 @@ export const UsdcOnlySplit: Story = {
 };
 
 export const UsdcOnlyPartlyPaid: Story = {
-  render: () => <UsdcOnlyReward eightPaid />,
+  render: () => <UsdcOnlyReward scenario="partly-paid" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("20 USDC")).toBeVisible();
@@ -217,6 +227,23 @@ export const UsdcOnlyPartlyPaid: Story = {
     await expect(
       canvas.getByText("Left to pay").closest("dt")?.nextElementSibling
     ).toHaveTextContent("12 USDC");
+    await expect(canvas.queryByRole("button")).toBeNull();
+  },
+};
+
+export const UsdcOnlyReceiptsDisagree: Story = {
+  render: () => <UsdcOnlyReward scenario="receipts-disagree" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("20 USDC")).toBeVisible();
+    await expect(canvas.getByText("8 USDC on Arbitrum One, paid")).toBeVisible();
+    await expect(canvas.getByText("12 USDC on Arbitrum One")).toBeVisible();
+    await expect(
+      canvas.getByText("Left to pay").closest("dt")?.nextElementSibling
+    ).toHaveTextContent(
+      "Unknown. The promise is marked paid, but some shares have no confirmed receipt."
+    );
+    await expect(canvas.queryByText(/not paid yet/)).toBeNull();
     await expect(canvas.queryByRole("button")).toBeNull();
   },
 };

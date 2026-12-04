@@ -71,7 +71,9 @@ export function previewUsdcRequestTerms({ rewardVersion, request }: UsdcRequestT
  */
 export function previewUsdcRequest(
   input: UsdcRequestTerms & {
-    request: Pick<CommitmentReadModel, "commitmentId" | "onchainState" | "counterpartyKind">;
+    request: Pick<CommitmentReadModel, "commitmentId" | "onchainState" | "counterpartyKind"> & {
+      considerationPaid: CommitmentReadModel["considerationPaid"];
+    };
     entries: readonly RecognitionEntryInput[];
     validatedRecognitionHash: Hex | null;
     paidBy: (shareId: Hex) => Address | undefined;
@@ -112,13 +114,17 @@ export function previewUsdcRequest(
     return null;
   }
 
+  // An empty payer receipt proves a share is owed only when the promise also rules
+  // out an external payment. A whole-promise record cannot identify individual payees.
+  const withoutReceipt = request.considerationPaid === false ? null : undefined;
   const shares = split.map((share) => {
     const shareId = rewardPayerShareId(share);
     const by = input.paidBy(shareId);
-    return { ...share, shareId, paidBy: by === zeroAddress ? null : by };
+    return { ...share, shareId, paidBy: by === zeroAddress ? withoutReceipt : by };
   });
-  const allRead = shares.every((share) => share.paidBy !== undefined);
-  const owed = allRead ? rewardSharesOwed(shares, safe) : [];
-  const remaining = allRead ? owed.reduce((sum, share) => sum + share.amount, 0n) : null;
-  return { leg, shares, owed, remaining, safe };
+  const allSharesResolved = shares.every((share) => share.paidBy !== undefined);
+  const owed = allSharesResolved ? rewardSharesOwed(shares, safe) : [];
+  const remaining = allSharesResolved ? owed.reduce((sum, share) => sum + share.amount, 0n) : null;
+  const needsReconciliation = request.considerationPaid === true && !allSharesResolved;
+  return { leg, shares, owed, remaining, safe, needsReconciliation };
 }
