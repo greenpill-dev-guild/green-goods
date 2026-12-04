@@ -165,20 +165,36 @@ function missOfBundle(outcome: BundleOutcome, error: unknown): SeedCopyMiss {
   return missOfSend(error);
 }
 
+/** A provider can put its reason in the RPC data while its message stays generic. */
+function rpcDataMessage(data: unknown): string | undefined {
+  if (!data || typeof data !== "object") return undefined;
+  const { originalError, message } = data as {
+    originalError?: { message?: unknown };
+    message?: unknown;
+  };
+  return [originalError?.message, message].find(
+    (candidate): candidate is string =>
+      typeof candidate === "string" && isMeaningfulTxErrorMessage(candidate)
+  );
+}
+
 /** Prefer the wallet's reason to the wrapping RPC error, without displaying its request dump. */
 function walletErrorMessage(error: unknown): string | undefined {
   let reason: string | undefined;
+  let rpcReason: string | undefined;
   for (let depth = 0; error !== null && error !== undefined && depth < 5; depth++) {
     const wrapped =
       typeof error === "object"
-        ? (error as { cause?: unknown; details?: unknown; shortMessage?: unknown })
+        ? (error as { cause?: unknown; data?: unknown; details?: unknown; shortMessage?: unknown })
         : null;
+    const rpcMessage = rpcDataMessage(wrapped?.data);
     const text =
-      typeof wrapped?.details === "string" && wrapped.details
+      rpcMessage ??
+      (typeof wrapped?.details === "string" && wrapped.details
         ? wrapped.details
         : typeof wrapped?.shortMessage === "string"
           ? wrapped.shortMessage
-          : extractErrorMessage(error);
+          : extractErrorMessage(error));
     const line = redactSentryString(
       text
         .replace(/0x[\da-f]{41,}/gi, "[REDACTED]")
@@ -188,10 +204,13 @@ function walletErrorMessage(error: unknown): string | undefined {
       .split(/\r?\n/, 1)[0]
       ?.trim()
       .slice(0, 240);
-    if (isMeaningfulTxErrorMessage(line)) reason = line;
+    if (isMeaningfulTxErrorMessage(line)) {
+      if (rpcMessage) rpcReason = line;
+      else reason = line;
+    }
     error = wrapped?.cause;
   }
-  return reason;
+  return rpcReason ?? reason;
 }
 
 /**

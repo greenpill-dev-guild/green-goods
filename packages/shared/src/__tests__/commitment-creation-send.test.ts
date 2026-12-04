@@ -9,6 +9,7 @@
  */
 
 import "fake-indexeddb/auto";
+import { InternalRpcError } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -222,6 +223,32 @@ describe("sending a set's creations", () => {
     });
 
     expect(copy).toMatchObject({ status: "not-sent", miss: "refused", errorMessage: reason });
+    expect(chain.created.size).toBe(0);
+  });
+
+  it.each([
+    ["message", false],
+    ["originalError.message", true],
+  ] as const)("shows the wallet reason from RPC data.%s", async (field, bundles) => {
+    const { chain, queue } = setUp();
+    const reason = "Wallet session expired. Reconnect the wallet.";
+    const message = `${reason}\nRequest body: {"sender":"${STEWARD}"}`;
+    const data = field === "message" ? { message } : { originalError: { message } };
+    const providerError = Object.assign(new Error("Internal JSON-RPC error."), {
+      code: -32603,
+      data,
+    });
+    const sender = wallet(chain, { bundles, refuse: () => new InternalRpcError(providerError) });
+
+    const [copy] = await sendCreationCopies({
+      copies: setOf(1),
+      queue,
+      sender,
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(copy).toMatchObject({ status: "not-sent", errorMessage: reason });
     expect(chain.created.size).toBe(0);
   });
 
