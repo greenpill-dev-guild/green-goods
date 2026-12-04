@@ -170,7 +170,7 @@ async function openSwitcher(app: Page): Promise<{ sheet: Locator; gardens: Locat
   await gardenChip(app).click();
   const sheet = app.getByRole("dialog").filter({ hasText: "Your Gardens" });
   await expect(sheet, "the chip opens the garden switcher").toBeVisible({ timeout: 15_000 });
-  const rows = sheet.locator('button:is([data-pressable="row"], [data-pressable="card"])');
+  const rows = sheet.locator('button[data-pressable="row"]');
   return { sheet, gardens: rows.filter({ hasNotText: "Explore Gardens" }) };
 }
 
@@ -209,7 +209,7 @@ test.describe("member", () => {
       // Several gardens and none remembered: Home offers them under Your Gardens.
       await app
         .getByRole("region", { name: "Your Gardens" })
-        .locator('button:is([data-pressable="row"], [data-pressable="card"])')
+        .locator('button[data-pressable="row"]')
         .first()
         .click();
       await expect(gardenChip(app), "choosing a garden opens its journal").toBeVisible({
@@ -460,7 +460,7 @@ test.describe("drafts", () => {
     await expect(rows.filter({ hasNotText: WITH_PHOTO }), "the new draft has no media").toHaveCount(
       1
     );
-    await first.locator('button[data-pressable="row"]').first().click();
+    await first.getByRole("button").filter({ hasText: "Draft" }).click();
     await expectRestored(app, garden, "SYNTHETIC QA ONLY: first draft (PWA-138)");
   });
 
@@ -506,8 +506,8 @@ test.describe("drafts", () => {
     // Resume the draft with the photo: it opens at Review, with its garden, action, photo and note.
     await draftRows(sheet)
       .filter({ hasText: WITH_PHOTO })
-      .locator('button[data-pressable="row"]')
-      .first()
+      .getByRole("button")
+      .filter({ hasText: "Draft" })
       .click();
     await expectRestored(app, garden, noteA);
     await leaveWizard(app);
