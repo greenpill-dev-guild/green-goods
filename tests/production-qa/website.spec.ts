@@ -35,10 +35,11 @@ test("PUB-002 Mobile public navigation opens Gardens and Fund and returns throug
 }, info) => {
   const page = await qa.openSite("/");
   const origin = new URL(page.url()).origin;
+  const viewport = { width: 375, height: 812 };
+  await page.setViewportSize(viewport);
   const mobile = await page.context().newCDPSession(page);
   await mobile.send("Emulation.setDeviceMetricsOverride", {
-    width: 375,
-    height: 812,
+    ...viewport,
     deviceScaleFactor: 2,
     mobile: true,
   });
@@ -84,10 +85,7 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
   });
   const all = await cards.count();
   if (all < 2) blocked("Needs two public gardens so the search can narrow the listing.");
-  const count = page
-    .getByRole("main")
-    .getByRole("status")
-    .filter({ hasText: /garden|match/i });
+  const count = page.locator('#archive p[role="status"][aria-live="polite"]');
   await expect(count).toHaveText(all + " gardens");
   const covers = cards.locator("img");
   if (!(await covers.count()))
