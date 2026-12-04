@@ -144,7 +144,7 @@ for (const width of [375, 1440]) {
     const pageOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
-    expect(pageOverflow, "horizontal page overflow in pixels").toBeLessThanOrEqual(1);
+    expect.soft(pageOverflow, "horizontal page overflow in pixels").toBeLessThanOrEqual(1);
     const problems = await article.locator("table, pre, svg.flowchart").evaluateAll((blocks) => {
       const errors: string[] = [];
       for (const block of blocks) {
