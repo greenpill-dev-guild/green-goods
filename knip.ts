@@ -20,6 +20,8 @@ const config: KnipConfig = {
         "tests/production-qa/*.writes.ts",
         "tests/production-qa/playwright.lane-c.config.ts",
         "tests/production-qa/*.lane-c.ts",
+        "tests/production-qa/playwright.controlled.config.ts",
+        "tests/production-qa/*.controlled.ts",
         "tests/production-qa/playwright.withdrawal.config.ts",
         "tests/production-qa/vault.withdrawal.ts",
       ],

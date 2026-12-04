@@ -172,6 +172,54 @@ describe("retrospective voucher awards", () => {
     expect(f.chain.reconcile).toHaveBeenCalledOnce();
   });
 
+  it("ROLL-003 exposes one recipient credit only after the submitted Safe award is reconciled", async () => {
+    const f = fixture();
+    const received = () =>
+      f.service.request(
+        {
+          version: 1,
+          chainId: 100,
+          actor: recipient,
+          issuedAt: now,
+          audience: "https://greengoods.app",
+          command: { action: "received" },
+          signature: "0x1234",
+        },
+        "https://greengoods.app"
+      );
+    const prepared = await f.request({ action: "prepare", award: input });
+    expect(prepared.record).toMatchObject({
+      award: input,
+      state: "awaiting_authorization",
+      transactionHash: null,
+    });
+    expect((await received()).records).toEqual([]);
+    const reconcile = {
+      action: "reconcile",
+      reserve,
+      awardId: input.awardId,
+      transactionHash: hash,
+    };
+    f.chain.reconcile.mockResolvedValueOnce({ status: "submitted", transactionHash: hash });
+    expect((await f.request(reconcile)).record).toMatchObject({
+      state: "submitted",
+      transactionHash: hash,
+    });
+    expect((await received()).records).toEqual([]);
+    // The confirmed response was lost. A fresh read and retry must return the original record.
+    await f.request(reconcile);
+    const reread = await f.request({ action: "read", reserve, awardId: input.awardId });
+    expect(reread.record).toMatchObject({
+      award: input,
+      state: "confirmed",
+      transactionHash: hash,
+    });
+    expect((await f.request(reconcile)).record).toEqual(reread.record);
+    expect((await received()).records).toEqual([reread.record]);
+    expect(f.chain.prepare).toHaveBeenCalledTimes(1);
+    expect(f.chain.reconcile).toHaveBeenCalledTimes(2);
+  });
+
   it("returns only the authenticated recipient's confirmed award receipts", async () => {
     const f = fixture();
     await f.request({ action: "prepare", award: input });

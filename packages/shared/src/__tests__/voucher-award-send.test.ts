@@ -140,6 +140,21 @@ describe("award send and recovery", () => {
     expect(f.sender.signTypedData).not.toHaveBeenCalled();
     expect(f.batches.execute).not.toHaveBeenCalled();
   });
+  it("refuses an underfunded reserve and recovers with the unchanged award", async () => {
+    const f = fixture();
+    let balance = BigInt(f.record.award.amount) - 1n;
+    rpc.readContract.mockImplementation(async ({ functionName }) =>
+      functionName === "balanceOf" ? balance : functionName === "nonce" ? 7n : 1n
+    );
+    await expect(sendVoucherAward(f.input)).rejects.toThrow("nonce or reserve changed");
+    expect(f.sender.signTypedData).not.toHaveBeenCalled();
+    expect(f.batches.execute).not.toHaveBeenCalled();
+    balance += 1n;
+    const { record } = await sendVoucherAward(f.input);
+    expect(record.award).toEqual(f.record.award);
+    expect(record.state).toBe("confirmed");
+    expect(f.batches.execute).toHaveBeenCalledOnce();
+  });
   it("keeps an unknown submission unresolved and never creates a recovery submission", async () => {
     const f = fixture();
     const unresolved = { ...f.operation, status: "unresolved" as const, receipts: [] };

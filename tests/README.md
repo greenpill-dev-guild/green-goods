@@ -169,6 +169,18 @@ Admin smoke mocks are separate and are not covered by this contract.
 Client startup warms the PWA login graph before the first test's interaction budget, matching
 the existing Admin boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
 
+## Controlled release rehearsals
+
+From the repository root, run the Agent API, issuer, voucher award and Hats jar cases by catalog ID.
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts
+```
+
+Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopback API and disposable SQLite data. Record these results as controlled evidence. Live results come from the corresponding environment's suite.
+
+For ROLL-005 through ROLL-007, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
+
 ## Further reading
 
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md)
