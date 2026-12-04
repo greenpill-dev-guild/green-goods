@@ -401,6 +401,38 @@ contract HatsCookieJarModuleTest is Test {
         assertEq(factory.jarFor(garden, weth, GENERATION), address(0), "the WETH jar is rolled back with the pair");
     }
 
+    /// @dev ROLL-007 adapter boundary. Retry the same reviewed pair after the second asset failed.
+    function testHatsCookieJarModule_retriesRolledBackPairAndKeepsLegacyHistory() public {
+        address[] memory history = module.getGardenJars(legacyGarden);
+        assertEq(history.length, 2);
+        vm.prank(owner);
+        module.unlistOlderGardenJars(_gardens(legacyGarden));
+
+        (IHatsJarFactory.Config memory first, IHatsJarFactory.Config memory second) = _pair(legacyGarden);
+        address firstJar = computeCreateAddress(address(factory), vm.getNonce(address(factory)));
+        factory.misbehaveFor(dai, HatsJarFactoryMock.Fault.RepeatedJar);
+        _expectRefusal(first, second, GENERATION, _invalidJar(firstJar), "second asset refused");
+        assertEq(firstJar.code.length, 0, "first deployment rolled back");
+        assertEq(module.getGardenJars(legacyGarden).length, 0, "no partial registration");
+        assertEq(factory.jarFor(legacyGarden, weth, GENERATION), address(0));
+        assertEq(factory.jarFor(legacyGarden, dai, GENERATION), address(0));
+
+        factory.misbehaveFor(dai, HatsJarFactoryMock.Fault.None);
+        vm.prank(owner);
+        (address nextWeth, address nextDai) = module.provisionHatsJarPair(first, second, GENERATION);
+        assertEq(nextWeth, firstJar, "same factory nonce after rollback");
+        assertEq(factory.jarFor(legacyGarden, weth, GENERATION), nextWeth);
+        assertEq(factory.jarFor(legacyGarden, dai, GENERATION), nextDai);
+        assertEq(module.getGardenJar(legacyGarden, weth), nextWeth);
+        assertEq(module.getGardenJar(legacyGarden, dai), nextDai);
+        assertEq(LegacyJarStub(history[0]).CURRENCY(), weth);
+        assertEq(LegacyJarStub(history[1]).CURRENCY(), dai);
+        vm.expectRevert(abi.encodeWithSelector(HatsCookieJarModule.ActiveHatsJar.selector, nextWeth));
+        vm.prank(owner);
+        module.unlistOlderGardenJars(_gardens(legacyGarden));
+        assertEq(module.getGardenJars(legacyGarden).length, 2);
+    }
+
     function testHatsCookieJarModule_deployRevertsWhenFactoryIsNotTheReviewedOne() public {
         address noFactory = makeAddr("no factory");
         HatsJarFactoryMock otherFamily = new HatsJarFactoryMock(keccak256("ANOTHER_FACTORY"), 1, hats, address(module));
