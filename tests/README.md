@@ -179,7 +179,9 @@ bun --no-env-file run playwright test --config tests/production-qa/playwright.co
 
 Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopback API and disposable SQLite data. Record these results as controlled evidence. Live results come from the corresponding environment's suite.
 
-For ROLL-005 through ROLL-007, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
+For the deployed ROLL-005 and ROLL-006 unsigned checks, set `GREEN_GOODS_QA_HATS_REVIEW_BLOCK` to the reviewed Arbitrum block. Set `TAS_HATS_RPC_URL` to an Arbitrum archive endpoint that retains state at that block and supports `eth_simulateV1`. The tests use the public Arbitrum endpoint by default. Unavailable historical state or simulation support leaves the case Blocked. ROLL-006 also needs the separate owner address in `GREEN_GOODS_QA_HATS_OWNER`.
+
+For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
 
 ## Further reading
 

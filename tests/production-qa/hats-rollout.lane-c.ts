@@ -1,4 +1,10 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import {
+  BaseError,
+  BlockNotFoundError,
+  MethodNotFoundRpcError,
+  MethodNotSupportedRpcError,
   createPublicClient,
   decodeErrorResult,
   encodeAbiParameters,
@@ -12,10 +18,15 @@ import {
 } from "viem";
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
-import { getCampaignCookieJarPayoutAsset } from "../../packages/shared/src/utils/cookie-jar-campaign";
 import { blocked, expect, identityAddress, profile, test } from "./qa-test";
 
-const rpc = createPublicClient({ chain: arbitrum, transport: http() });
+// The root QA runner has no Shared dependency. Resolve its public subpath in the workspace that owns it.
+const requireShared = createRequire(resolve(__dirname, "../../packages/shared/package.json"));
+const { getCampaignCookieJarPayoutAsset } = requireShared(
+  "@green-goods/shared/utils/cookie-jar-campaign"
+);
+
+const rpc = createPublicClient({ chain: arbitrum, transport: http(process.env.TAS_HATS_RPC_URL) });
 const abi = parseAbi([
   "function getGardenJar(address garden,address asset) view returns(address)",
   "function hatsJarFactory() view returns(address)",
@@ -56,6 +67,7 @@ async function reviewedJar() {
       "Needs the reviewed Arbitrum rollout block, designated garden and separate QA steward and gardener."
     );
   if (!/^[1-9]\d*$/.test(pin)) throw new Error("Invalid reviewed jar block");
+  expect(await rpc.getChainId(), "the reviewed archive is on Arbitrum").toBe(arbitrum.id);
   const blockNumber = BigInt(pin);
   const garden = getAddress(profile.gardenAddress);
   const asset = getAddress(getCampaignCookieJarPayoutAsset(arbitrum.id, "weth")!.address!);
@@ -98,7 +110,35 @@ async function reviewedJar() {
   return { block, target, operator, member, policy, call: { to: jar, abi } as const };
 }
 
-test("ROLL-005 Simulate the steward and gardener operational limit boundaries at the reviewed block", async () => {
+function archiveFailure(error: unknown): never {
+  if (!(error instanceof BaseError)) throw error;
+  const historyMissing = error.walk(
+    (cause) =>
+      cause instanceof BlockNotFoundError ||
+      (cause instanceof BaseError &&
+        /missing trie node|historical state.*(?:not available|unavailable)|state (?:is |has been )?pruned|header not found/i.test(
+          cause.details || cause.shortMessage
+        ))
+  );
+  if (historyMissing)
+    blocked(
+      "Needs an Arbitrum archive RPC retaining state at the reviewed Hats rollout block (TAS_HATS_RPC_URL)."
+    );
+  if (
+    /eth_simulateV1/i.test(error.message) &&
+    error.walk(
+      (cause) =>
+        cause instanceof MethodNotFoundRpcError || cause instanceof MethodNotSupportedRpcError
+    )
+  )
+    blocked(
+      "Needs an Arbitrum archive RPC supporting eth_simulateV1 for this unsigned Hats rehearsal (TAS_HATS_RPC_URL)."
+    );
+  // A viem error can contain the private RPC URL. Keep the failure and its class.
+  throw new Error("Arbitrum RPC failed during the unsigned Hats rehearsal (" + error.name + ").");
+}
+
+async function simulateLimits() {
   const { block, call, operator, member, policy } = await reviewedJar();
   const [ceiling, cooldown] = policy;
   expect(ceiling).toBeGreaterThan(0n);
@@ -135,9 +175,9 @@ test("ROLL-005 Simulate the steward and gardener operational limit boundaries at
   blocked(
     "Unsigned operational limits verified. Daily spend, role revocation and legacy comparison require the isolated garden jar policy rehearsal."
   );
-});
+}
 
-test("ROLL-006 Simulate replacement policy, notice period and separate pause authority", async () => {
+async function simulatePolicy() {
   const { block, target, call, operator, member, policy } = await reviewedJar();
   const address = process.env.GREEN_GOODS_QA_HATS_OWNER;
   if (!address)
@@ -238,4 +278,10 @@ test("ROLL-006 Simulate replacement policy, notice period and separate pause aut
   blocked(
     "Unsigned policy succession and pause verified. Fixed-destination recovery requires the isolated jar recovery rehearsal."
   );
-});
+}
+
+test("ROLL-005 Simulate the steward and gardener operational limit boundaries at the reviewed block", () =>
+  simulateLimits().catch(archiveFailure));
+
+test("ROLL-006 Simulate replacement policy, notice period and separate pause authority", () =>
+  simulatePolicy().catch(archiveFailure));
