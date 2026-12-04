@@ -228,7 +228,7 @@ The 25 [prototype decisions](prototype.md#decisions) stay as dated history. Wher
 | O8 | What limits code updates to the Green Goods app, which is served from the web, before sensitive records are admitted? | The owner, before any sensitive pilot: no sensitive record is admitted until this is answered. D20 accepts the publisher as trusted |
 | O9 | Which Hub connection design: the content-script relay below, or the WebMCP tool of prototype decisions 18 to 21? | The owner, when the Hub lane is scoped |
 | O10 | When are the five Linear milestones, which still mirror A0 to A4, reconciled with this sequence? | The owner. No tracker change is authorized by this revision |
-| O11 | Three outside claims in [sharing research](sharing-research.md) were not re-checked on 14 November: the Linked Web Storage draft date, the ATProto Spaces update, and Certified's EOA-only link schema | Whoever scopes the lane that depends on each |
+| O11 | The [3 December Spaces review](sharing-research.md#3-december-2026-atproto-spaces-public-beta) covers the public beta and its host-visibility limits. The Linked Web Storage draft date and Certified's EOA-only link schema still need checking. | Whoever scopes the lane that depends on each |
 | O12 | Will an extension that asks for access to all sites pass store review for the pilot, and is the block list enough? | The owner, at listing time, with evidence from E27 |
 | O13 | Can a small local model judge relevance and assess items well enough, and fast enough, to keep up with ordinary browsing? | Experiment: E27 and E28 |
 | O14 | Resolved 14 November by D40: record now, settle when connected. Still to design: the intention's format, and who may confirm each kind when a device connects | Design in F7 / E38 |
