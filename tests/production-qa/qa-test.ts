@@ -23,6 +23,7 @@ import { easHandler } from "../fixtures/qa-injection-eas";
 import { QA_SCENARIOS } from "./qa-scenarios";
 import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
+import { HUB_GARDEN_SCENARIOS } from "./qa-scenarios-hub-garden";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -96,7 +97,7 @@ const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "b
 
 /** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
 const SCENARIOS: Record<string, ScenarioBuilder> = {};
-for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
+for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS, HUB_GARDEN_SCENARIOS])
   for (const [caseId, build] of Object.entries(registry)) {
     if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
     SCENARIOS[caseId] = build;
