@@ -208,6 +208,7 @@ import { useWorkMutation } from "../../hooks/work/useWorkMutation";
 import {
   trackWorkSubmissionFailed,
   trackWorkSubmissionOffline,
+  trackWorkSubmissionStarted,
   trackWorkSubmissionSuccess,
   trackWorkWalletRequestExpired,
   trackWorkWalletRequestStarted,
@@ -659,6 +660,42 @@ describe("hooks/work/useWorkMutation", () => {
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ authMode: "wallet", wasOffline: false })
     );
+  });
+
+  it("ends a Submit with the action and garden its press was for, after the flow changed action", async () => {
+    let finish!: (hash: `0x${string}`) => void;
+    vi.mocked(submitWorkDirectly).mockReturnValueOnce(
+      new Promise<`0x${string}`>((resolve) => {
+        finish = resolve;
+      })
+    );
+    const { result, rerender } = renderHook(
+      ({ actionUID }) => useWorkMutation({ ...defaultOptions, actionUID }),
+      { initialProps: { actionUID: 1 }, wrapper: createWrapper() }
+    );
+    let submitting!: Promise<unknown>;
+    act(() => {
+      submitting = result.current.mutateAsync({ draft: createMockWorkDraft(), images: [] });
+    });
+    await waitFor(() => expect(submitWorkDirectly).toHaveBeenCalled());
+    rerender({ actionUID: 2 });
+    await act(async () => {
+      finish(MOCK_TX_HASH);
+      await submitting;
+    });
+
+    // One attempt id joins the start and its ending (PRD-1601); the ending keeps the press's
+    // action and garden (PRD-1508).
+    const [started] = vi.mocked(trackWorkSubmissionStarted).mock.calls[0]!;
+    expect(started).toMatchObject({ actionUID: 1, gardenAddress: MOCK_ADDRESSES.garden });
+    expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attemptId: started.attemptId,
+        actionUID: 1,
+        gardenAddress: MOCK_ADDRESSES.garden,
+      })
+    );
+    expect(started.attemptId).toEqual(expect.any(String));
   });
 
   it("keeps a Submit's success when its record cannot be made", async () => {

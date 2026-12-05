@@ -87,6 +87,7 @@ export const ANALYTICS_EVENTS = {
   WORK_SUBMISSION_FAILED: "work_submission_failed",
   WORK_SUBMISSION_CANCELLED: "work_submission_cancelled",
   WORK_SUBMISSION_OFFLINE: "work_submission_offline",
+  WORK_SUBMISSION_STOPPED: "work_submission_stopped",
   WORK_WALLET_REQUEST_STARTED: "work_wallet_request_started",
   WORK_WALLET_REQUEST_EXPIRED: "work_wallet_request_expired",
   WORK_WALLET_REQUEST_FAILED: "work_wallet_request_failed",
@@ -227,7 +228,18 @@ type WorkSubmissionPhase =
   | "success"
   | "unknown";
 
-type WorkTrackingSafeMetadata = {
+/**
+ * One press of an act (PRD-1601): every event of that press carries its `attempt_id`, an automatic
+ * retry keeps it, and a press after an ending gets a new one whose start names the press before
+ * in `retry_of_attempt_id`.
+ */
+type AttemptMetadata = {
+  attemptId?: string;
+};
+
+type WorkTrackingSafeMetadata = AttemptMetadata & {
+  /** The garden the Submit started for: a public contract address. */
+  gardenAddress?: Address;
   workSubmissionJourneyId?: string;
   authMode: AuthMode;
   chainId?: number;
@@ -237,36 +249,30 @@ type WorkTrackingSafeMetadata = {
   parsedErrorFamily?: string;
 };
 
-export const trackWorkSubmissionStarted = createTracker<{
-  gardenAddress?: string;
-  actionUID?: number;
-  actionTitle?: string;
-  authMode: AuthMode;
-  imageCount?: number;
-  workSubmissionJourneyId?: string;
-  chainId?: number;
-  submissionPhase?: WorkSubmissionPhase;
-}>(ANALYTICS_EVENTS.WORK_SUBMISSION_STARTED, workSubmissionTrackerOptions);
+export const trackWorkSubmissionStarted = createTracker<
+  WorkTrackingSafeMetadata & { actionTitle?: string; retryOfAttemptId?: string }
+>(ANALYTICS_EVENTS.WORK_SUBMISSION_STARTED, workSubmissionTrackerOptions);
 
 /** A Submit whose send is on record but not confirmed yet: no success or failure (PRD-1495). */
 export const trackWorkSubmissionQueued = createTracker<
   WorkTrackingSafeMetadata & { status: "awaiting-confirmation"; reason?: "connection-unconfirmed" }
 >(ANALYTICS_EVENTS.WORK_SUBMISSION_QUEUED, workSubmissionTrackerOptions);
 
-export const trackWorkSubmissionSuccess = createTracker<{
-  gardenAddress?: string;
-  actionUID?: number;
-  txHash?: string;
-  authMode: AuthMode;
-  wasOffline: boolean;
-  workSubmissionJourneyId?: string;
-  chainId?: number;
-  submissionPhase?: WorkSubmissionPhase;
-}>(ANALYTICS_EVENTS.WORK_SUBMISSION_SUCCESS, workSubmissionTrackerOptions);
+export const trackWorkSubmissionSuccess = createTracker<
+  WorkTrackingSafeMetadata & { txHash?: string; wasOffline: boolean }
+>(ANALYTICS_EVENTS.WORK_SUBMISSION_SUCCESS, workSubmissionTrackerOptions);
 
 export const trackWorkSubmissionFailed = createTracker<
-  WorkTrackingSafeMetadata & { gardenAddress?: Address; error: string }
+  WorkTrackingSafeMetadata & { error: string }
 >(ANALYTICS_EVENTS.WORK_SUBMISSION_FAILED, workSubmissionTrackerOptions);
+
+/**
+ * A Submit a step before admission stopped, such as a promise take-up that did not go: nothing was
+ * admitted or sent, and that step's own records say why. Not a failure of the Submit (PRD-1508).
+ */
+export const trackWorkSubmissionStopped = createTracker<
+  WorkTrackingSafeMetadata & { reason: "before_admission" }
+>(ANALYTICS_EVENTS.WORK_SUBMISSION_STOPPED, workSubmissionTrackerOptions);
 
 /** A Submit declined at the Terms or the wallet's signature: never a failure (PRD-1561). */
 export const trackWorkSubmissionCancelled = createTracker<
@@ -295,35 +301,45 @@ export const trackWorkSubmissionOffline = createTracker<
 
 // WORK APPROVAL TRACKING
 
-export const trackWorkApprovalStarted = createTracker<{
-  workUID: string;
-  gardenAddress: string;
-  approved: boolean;
-  authMode: AuthMode;
-}>(ANALYTICS_EVENTS.WORK_APPROVAL_STARTED);
+export const trackWorkApprovalStarted = createTracker<
+  AttemptMetadata & {
+    workUID: string;
+    gardenAddress: string;
+    approved: boolean;
+    authMode: AuthMode;
+    retryOfAttemptId?: string;
+  }
+>(ANALYTICS_EVENTS.WORK_APPROVAL_STARTED);
 
-export const trackWorkApprovalSuccess = createTracker<{
-  workUID: string;
-  gardenAddress: string;
-  txHash: string;
-  authMode: AuthMode;
-}>(ANALYTICS_EVENTS.WORK_APPROVAL_SUCCESS);
+export const trackWorkApprovalSuccess = createTracker<
+  AttemptMetadata & {
+    workUID: string;
+    gardenAddress: string;
+    txHash: string;
+    authMode: AuthMode;
+  }
+>(ANALYTICS_EVENTS.WORK_APPROVAL_SUCCESS);
 
-export const trackWorkRejectionSuccess = createTracker<{
-  workUID: string;
-  gardenAddress: string;
-  txHash: string;
-  authMode: AuthMode;
-}>(ANALYTICS_EVENTS.WORK_REJECTION_SUCCESS);
+export const trackWorkRejectionSuccess = createTracker<
+  AttemptMetadata & {
+    workUID: string;
+    gardenAddress: string;
+    txHash: string;
+    authMode: AuthMode;
+  }
+>(ANALYTICS_EVENTS.WORK_REJECTION_SUCCESS);
 
-export const trackWorkApprovalFailed = createTracker<{
-  workUID: string;
-  gardenAddress: string;
-  error: string;
-  authMode: AuthMode;
-}>(ANALYTICS_EVENTS.WORK_APPROVAL_FAILED);
+export const trackWorkApprovalFailed = createTracker<
+  AttemptMetadata & {
+    workUID: string;
+    gardenAddress: string;
+    error: string;
+    authMode: AuthMode;
+  }
+>(ANALYTICS_EVENTS.WORK_APPROVAL_FAILED);
 
 export const trackWorkApprovalLifecycle = createTracker<{
+  attemptId?: string;
   approved: boolean;
   authMode: AuthMode;
   stage: "handoff" | "broadcast" | "confirmed" | "indexing" | "completed" | "cancelled";
