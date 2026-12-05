@@ -66,6 +66,8 @@ export interface PoolFundingExecution {
   status: string;
   createdAt: number;
   acknowledgmentSent: boolean;
+  /** The Celo transaction that ran the command; null when the index row didn't carry it. */
+  txHash?: `0x${string}` | null;
 }
 
 export type PoolFundingDisbursementState =
@@ -298,6 +300,7 @@ export {
 } from "./pool-funding-calculations";
 export {
   selectExceededTransferLimit,
+  selectPaymentTransferBlock,
   selectQueuedTransferBlock,
   selectTransferBlock,
   selectTransferLimitsRead,

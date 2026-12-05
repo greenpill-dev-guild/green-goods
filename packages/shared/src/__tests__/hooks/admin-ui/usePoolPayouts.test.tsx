@@ -1,0 +1,171 @@
+/** @vitest-environment happy-dom */
+
+import { act, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { usePoolPayouts } from "../../../hooks/admin-ui/pool/usePoolPayouts";
+import type { PoolFundingSnapshot } from "../../../modules/commitment-pooling/pool-funding";
+import type { Address } from "../../../types/domain";
+import {
+  commitmentDetailFixture,
+  commitmentFixture,
+  contributorFixture,
+} from "../../test-utils/commitment-pooling-fixtures";
+import { renderHookWithProviders } from "../../test-utils/render-helpers";
+
+const GARDEN = "0xf401f34378384713222d1d21f63359cc4e8a858a" as Address;
+const MARIA = "0x1111111111111111111111111111111111111111" as Address;
+const G = 10n ** 18n;
+
+const mocks = vi.hoisted(() => ({
+  support: "supported" as "supported" | "unsupported" | undefined,
+  authMode: "wallet" as "wallet" | "passkey",
+  mutateAsync: vi.fn(),
+}));
+
+vi.mock("../../../hooks/commitment-pooling/useSettlement", () => ({
+  useSettlementPaymentsSupport: () => mocks.support,
+  useSettlementMutation: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+}));
+vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
+  useTransactionSender: () => ({ authMode: mocks.authMode }),
+}));
+vi.mock("../../../modules/commitment-pooling/data-commitments", () => ({
+  getCommitmentDetail: async (_chainId: number, commitmentId: bigint) =>
+    commitmentDetailFixture({
+      contributors: [
+        contributorFixture({ commitmentId, contributor: MARIA, recognitionWeightBps: 10_000 }),
+      ],
+    }),
+}));
+
+const safe = {
+  balance: { value: 100_000n * G, blockNumber: 1n, blockTimestamp: 1, readAt: 1 },
+  limits: {
+    maxTransferAmount: 1_000n * G,
+    periodAllowanceRemaining: 100_000n * G,
+    rolesAllowanceRemaining: 100_000n * G,
+  },
+  disbursements: [],
+  executions: [],
+  settlementUnavailableReasons: [],
+} as unknown as PoolFundingSnapshot;
+
+function kept(count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    commitmentFixture({
+      commitmentId: BigInt(index + 1),
+      onchainState: "FULFILLED",
+      state: "FULFILLED",
+      direction: "OFFER",
+      counterpartyKind: "INDIVIDUAL",
+      considerationRail: "CELO_SETTLEMENT",
+      considerationAmount: 160n * G,
+      payerGarden: GARDEN,
+    })
+  );
+}
+
+function render(count: number) {
+  const funding = {
+    snapshot: safe,
+    isError: false,
+    refetch: async () => ({ data: safe, isError: false }),
+  };
+  const commitments = kept(count);
+  return renderHookWithProviders(() =>
+    usePoolPayouts({ chainId: 42161, garden: GARDEN, commitments, funding })
+  );
+}
+
+describe("usePoolPayouts (PRD-1647)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.support = "supported";
+    mocks.authMode = "wallet";
+    let call = 0;
+    mocks.mutateAsync.mockImplementation(async () => ({
+      hash: `0x${(++call).toString(16).padStart(64, "0")}`,
+      sponsored: false,
+    }));
+  });
+
+  it("pays twenty promises from a wallet in two signatures, one call each", async () => {
+    const { result } = render(20);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    expect(result.current.perCall).toBe(10);
+
+    await act(async () => {
+      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
+    const first = mocks.mutateAsync.mock.calls[0]?.[0];
+    expect(first.action).toBe("payCommitments");
+    expect(first.payments).toHaveLength(10);
+    expect(first.payments[0].recognitionEntries).toEqual([
+      { contributor: MARIA, recognitionWeightBps: 10_000 },
+    ]);
+    expect(result.current.run?.done).toBe(true);
+    expect(result.current.run?.calls.map((call) => call.status)).toEqual(["sent", "sent"]);
+    // What this visit sent leaves the list before the index catches up.
+    expect(result.current.candidates).toEqual([]);
+  });
+
+  it("sends a passkey's payouts in smaller sponsored calls", async () => {
+    mocks.authMode = "passkey";
+    const { result } = render(12);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    expect(result.current.sponsored).toBe(true);
+    await act(async () => {
+      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+    });
+    expect(mocks.mutateAsync.mock.calls.map((call) => call[0].payments.length)).toEqual([5, 5, 2]);
+  });
+
+  it("stops at the first failed signature and keeps the rest waiting", async () => {
+    mocks.mutateAsync
+      .mockResolvedValueOnce({ hash: `0x${"1".padStart(64, "0")}`, sponsored: false })
+      .mockRejectedValueOnce(new Error("User rejected the request"));
+    const { result } = render(25);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    await act(async () => {
+      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(result.current.run?.calls.map((call) => call.status)).toEqual([
+      "sent",
+      "failed",
+      "waiting",
+    ]);
+    expect(result.current.candidates).toHaveLength(15);
+  });
+
+  it("counts what earlier calls in the run sent against the Safe's allowance", async () => {
+    // 160 G$ per promise: the first call of ten (1,600) fits a 2,000 allowance, the second doesn't.
+    const tight = {
+      ...safe,
+      limits: { ...safe.limits, periodAllowanceRemaining: 2_000n * G },
+    } as PoolFundingSnapshot;
+    const funding = {
+      snapshot: tight,
+      isError: false,
+      refetch: async () => ({ data: tight, isError: false }),
+    };
+    const commitments = kept(20);
+    const { result } = renderHookWithProviders(() =>
+      usePoolPayouts({ chainId: 42161, garden: GARDEN, commitments, funding })
+    );
+    await waitFor(() => expect(result.current.available).toBe(true));
+    await act(async () => {
+      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(result.current.run?.calls.map((call) => call.status)).toEqual(["sent", "failed"]);
+  });
+
+  it("offers nothing until the deployed module takes one-call payments", async () => {
+    mocks.support = "unsupported";
+    const { result } = render(3);
+    expect(result.current.available).toBe(false);
+  });
+});

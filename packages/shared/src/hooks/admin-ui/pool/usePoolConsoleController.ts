@@ -52,6 +52,7 @@ import { useCommitmentReason } from "../../commitment-pooling/useCommitmentReaso
 import { usePoolCharter } from "../../commitment-pooling/usePoolCharter";
 import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimRequests";
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
+import { usePoolPayouts } from "./usePoolPayouts";
 import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
 import { useClaimDecisions, useClaimDecisionVisit } from "./useClaimDecisions";
@@ -410,6 +411,14 @@ export function usePoolConsoleController(input: {
     ]
   );
 
+  // Kept promises this garden still owes a G$ payout, to pay some or all together (PRD-1647).
+  const payouts = usePoolPayouts({
+    chainId,
+    garden,
+    commitments: commitmentsQuery.commitments,
+    funding: fundingView,
+  });
+
   const refetch = useCallback(
     () =>
       Promise.all([
@@ -425,9 +434,17 @@ export function usePoolConsoleController(input: {
   const isLoading =
     poolsQuery.isLoading ||
     (hasPool && (cyclesQuery.isLoading || commitmentsQuery.isLoading || claimsQuery.isLoading));
-  const isError =
+  const readFailed =
     poolsQuery.isError ||
     (hasPool && (cyclesQuery.isError || commitmentsQuery.isError || claimsQuery.isError));
+  // A failed refetch keeps the last good data beside its error, and the console refetches on its
+  // own: a pool already read stays on screen with a refresh note (PRD-1648). Only a read with
+  // nothing to show is an error.
+  const unread = (query: { isError: boolean; data: unknown }) =>
+    query.isError && query.data === undefined;
+  const isError =
+    unread(poolsQuery) ||
+    (hasPool && (unread(cyclesQuery) || unread(commitmentsQuery) || unread(claimsQuery)));
 
   return {
     chainId,
@@ -452,6 +469,7 @@ export function usePoolConsoleController(input: {
     finishingGroupId: finishing.sendingGroupId,
     queueUnavailable: queue.isUnavailable,
     funding: fundingView,
+    payouts,
     acts,
     claimPhase: (commitmentId: bigint, claimant: Address) =>
       claimDecisions.phaseOf(claimActKey(commitmentId, claimant)),
@@ -464,6 +482,10 @@ export function usePoolConsoleController(input: {
     isActing: poolMutation.isPending || commitmentMutation.isPending,
     isLoading,
     isError,
+    /** A refresh failed while an earlier read is still on screen. */
+    refreshFailed: readFailed && !isError,
+    /** When the pool on screen was read, in milliseconds since the epoch. */
+    readAt: poolsQuery.dataUpdatedAt,
     refetch,
   };
 }

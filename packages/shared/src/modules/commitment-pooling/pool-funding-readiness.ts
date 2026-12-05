@@ -342,6 +342,50 @@ export function selectQueuedTransferBlock(
 }
 
 /**
+ * Why payouts of `amounts` out of this Safe can't be sent as one payment yet, before any of them is
+ * queued; null when a whole read says they all fit. Each payout is its own transfer against the
+ * per-transfer cap, while together they draw down the period allowance, the Roles allowance and the
+ * balance. Nothing is queued yet, so there is no fee quote: an amount within that fee of a limit
+ * fits here, as it does for `selectExceededTransferLimit`.
+ */
+export function selectPaymentTransferBlock(
+  funding: TransferFundingRead & {
+    snapshot: Pick<
+      PoolFundingSnapshot,
+      "balance" | "limits" | "settlementUnavailableReasons"
+    > | null;
+  },
+  amounts: readonly bigint[]
+): PoolFundingTransferBlock | null {
+  const { snapshot } = funding;
+  if (!snapshot || funding.isError) return "limits_unread";
+  const refusal = SAFE_WIDE_REFUSALS.find((reason) =>
+    snapshot.settlementUnavailableReasons.includes(reason)
+  );
+  if (refusal) return refusal;
+  if (!selectTransferLimitsRead(funding)) return "limits_unread";
+  const unread = SAFE_WIDE_UNREAD.find((reason) =>
+    snapshot.settlementUnavailableReasons.includes(reason)
+  );
+  if (unread) return unread;
+  const largest = amounts.reduce((max, amount) => (amount > max ? amount : max), 0n);
+  const total = amounts.reduce((sum, amount) => sum + amount, 0n);
+  const { limits, balance } = snapshot;
+  const maxima: [PoolFundingTransferLimit, bigint | null, bigint][] = [
+    ["transfer_cap", limits.maxTransferAmount, largest],
+    ["period_allowance", limits.periodAllowanceRemaining, total],
+    ["roles_allowance", limits.rolesAllowanceRemaining, total],
+    ["balance", balance?.value ?? null, total],
+  ];
+  let exceeded: { limit: PoolFundingTransferLimit; max: bigint } | null = null;
+  for (const [limit, max, needed] of maxima) {
+    if (max === null || needed <= max) continue;
+    if (!exceeded || max < exceeded.max) exceeded = { limit, max };
+  }
+  return exceeded?.limit ?? null;
+}
+
+/**
  * Whether the executor a recorded command goes to is paused; null when the read
  * couldn't show that executor or its pause flag, which holds the resend.
  */

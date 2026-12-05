@@ -61,6 +61,15 @@ export const ENABLED_BATCHES: readonly BatchListing[] = [
     chainId: 42161,
   },
   { action: "proof-and-send", rail: "passkey", profile: "kernel-0.3.3", chainId: 42161 },
+  // A kept commitment's G$ payout is one `payCommitments` call that batches inside the contract
+  // (PRD-1647): a passkey sends it sponsored under its ceilings; a wallet sends the call directly.
+  {
+    action: "settlement-payouts",
+    rail: "passkey",
+    profile: "kernel-0.3.1-legacy",
+    chainId: 42161,
+  },
+  { action: "settlement-payouts", rail: "passkey", profile: "kernel-0.3.3", chainId: 42161 },
   {
     action: "vault-deposit",
     rail: "passkey",

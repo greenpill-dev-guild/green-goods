@@ -21,6 +21,7 @@ const MARIA = "0x1111111111111111111111111111111111111111" as Address;
 const JOAO = "0x2222222222222222222222222222222222222222" as Address;
 const VIEWER = "0x04d60647836bca09c37b379550038bdaafd82503" as Address;
 const G = 10n ** 18n;
+const KEY = `0x${"ab".repeat(32)}` as `0x${string}`;
 
 const available = { status: "available", capability: availableCapability } as const;
 
@@ -78,6 +79,8 @@ function disbursement(
     cancelledFromState: null,
     dispatchedAt: null,
     acknowledgmentPending: false,
+    executionKey: null,
+    commandMessageId: null,
     ...overrides,
   };
 }
@@ -104,6 +107,7 @@ function input(overrides: Partial<SettlementWorkflowInput> = {}): SettlementWork
     isActing: false,
     proposalPending: false,
     transferBlock: () => null,
+    celoExecution: () => null,
     now: 1_756_000_000,
     ...overrides,
   };
@@ -233,31 +237,46 @@ describe("protocol → garden Safe sequence", () => {
       cancel: true,
     });
 
-    const dispatched = selectSettlementWorkflow(
-      input({
-        plan: prepared,
-        disbursements: [
-          disbursement({
-            state: "DISPATCHED",
-            dispatchedAt: 1_755_999_900,
-            acknowledgmentPending: true,
-          }),
-        ],
-      })
-    );
+    const sent = disbursement({
+      state: "DISPATCHED",
+      dispatchedAt: 1_755_999_900,
+      acknowledgmentPending: true,
+      executionKey: KEY,
+    });
+    const dispatched = selectSettlementWorkflow(input({ plan: prepared, disbursements: [sent] }));
     expect(step(dispatched, "dispatch").status).toBe("done");
+    // Waiting on Celo is in flight, never blocked.
+    expect(step(dispatched, "acknowledgement").status).toBe("pending");
     expect(dispatched.currentStep).toBe("acknowledgement");
     expect(dispatched.nextAction).toBeNull();
-    expect(dispatched.disbursements[0]?.display).toBe("acknowledgement-pending");
-    expect(dispatched.disbursements[0]?.actions.retry).toBe(true);
+    expect(dispatched.disbursements[0]?.display).toBe("in-transit");
+    // Resend waits: the first send may still land.
+    expect(dispatched.disbursements[0]?.actions.retry).toBe(false);
+    expect(dispatched.disbursements[0]?.resendReason).toBe("in-flight");
+
+    const paidOnCelo = selectSettlementWorkflow(
+      input({
+        plan: prepared,
+        disbursements: [sent],
+        celoExecution: () => ({
+          status: "SUCCESS",
+          executedAt: 1_755_999_950,
+          txHash: null,
+          acknowledgmentSent: true,
+        }),
+      })
+    );
+    expect(paidOnCelo.disbursements[0]?.display).toBe("executed-confirming");
+    expect(paidOnCelo.disbursements[0]?.resendReason).toBe("celo-ran");
 
     const delayed = selectSettlementWorkflow(
       input({
         plan: prepared,
-        disbursements: [disbursement({ state: "DISPATCHED", dispatchedAt: 1_755_990_000 })],
+        disbursements: [disbursement({ ...sent, dispatchedAt: 1_755_990_000 })],
       })
     );
     expect(delayed.disbursements[0]?.display).toBe("delivery-delayed");
+    expect(delayed.disbursements[0]?.actions.retry).toBe(false);
 
     const confirmed = selectSettlementWorkflow(
       input({
@@ -464,7 +483,10 @@ describe("authority and connection gates", () => {
   it("offers nothing while a Safe proposal is out, so it can't be proposed twice", () => {
     const creating = selectSettlementWorkflow(input({ proposalPending: true }));
     expect(creating.nextAction).toBeNull();
-    expect(creating.blockers).toEqual(["proposal-pending"]);
+    // A proposal out is pending on the Safe, not blocked.
+    expect(creating.blockers).toEqual([]);
+    expect(step(creating, "create-plan").status).toBe("pending");
+    expect(creating.inFlight).toBe(true);
 
     const prepared = plan({
       finalized: true,
@@ -518,10 +540,13 @@ describe("authority and connection gates", () => {
     expect(paused.blockers).toEqual(["executor_paused"]);
     expect(paused.disbursements[0]?.actions.dispatch).toBe(false);
 
-    // A resend spends the fee too, and says why it is held to a reader who could send it.
+    // A resend spends the fee too, and says why it is held to a reader who could send it, once
+    // Celo has had no record of the payout for longer than delivery takes.
     const dispatchedInput = input({
       plan: prepared,
-      disbursements: [disbursement({ state: "DISPATCHED", dispatchedAt: 1_755_999_000 })],
+      disbursements: [
+        disbursement({ state: "DISPATCHED", dispatchedAt: 1_755_980_000, executionKey: KEY }),
+      ],
       transferBlock: () => "fee_policy_breach",
     });
     const dispatched = selectSettlementWorkflow(dispatchedInput);
@@ -562,7 +587,7 @@ describe("authority and connection gates", () => {
     ).not.toBe(settlementProgressKey(queued));
   });
 
-  it("names a disconnected wallet, an offline device, an in-flight act and an unread chain", () => {
+  it("names a disconnected wallet, an offline device and a failed read; in flight is pending", () => {
     expect(
       selectSettlementWorkflow(
         input({
@@ -576,10 +601,12 @@ describe("authority and connection gates", () => {
       ).blockers
     ).toEqual(["wallet-disconnected", "missing-payer-steward"]);
     expect(selectSettlementWorkflow(input({ isOnline: false })).blockers).toEqual(["offline"]);
-    expect(selectSettlementWorkflow(input({ isActing: true })).blockers).toEqual(["acting"]);
-    expect(selectSettlementWorkflow(input({ chainRead: "pending" })).blockers).toEqual([
-      "chain-read-pending",
-    ]);
+    const acting = selectSettlementWorkflow(input({ isActing: true }));
+    expect(acting.blockers).toEqual([]);
+    expect(step(acting, "create-plan").status).toBe("pending");
+    const reading = selectSettlementWorkflow(input({ chainRead: "pending" }));
+    expect(reading.blockers).toEqual([]);
+    expect(step(reading, "create-plan").status).toBe("pending");
     expect(selectSettlementWorkflow(input({ chainRead: "failed" })).blockers).toEqual([
       "chain-read-failed",
     ]);
