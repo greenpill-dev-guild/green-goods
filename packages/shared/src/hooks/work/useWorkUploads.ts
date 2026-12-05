@@ -90,8 +90,8 @@ type UploadTapRequest = { scope: "all" | "garden" | "selected"; jobIds?: readonl
 
 /** A tap after an earlier one on the same items is its retry (PRD-1601). */
 const tapOnItems = createAttemptLinker();
-/** Each tap's attempt, for its upload. */
-const tapAttempts = new WeakMap<UploadTapRequest, string>();
+/** Each tap's attempt and the account that tapped, for its upload. */
+const tapAttempts = new WeakMap<UploadTapRequest, { attemptId: string; account: string | null }>();
 
 function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
   const statuses = new Map<string, QueuedUploadStatus>();
@@ -194,9 +194,16 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
         import("../../modules/work/upload-queued-work"),
         import("../../modules/work/upload-queued-work-defaults"),
       ]);
+      const tap = tapAttempts.get(request);
+      const ports = await createDefaultUploadQueuedWorkPorts();
+      const { recordItem } = ports;
+      // Like the tap's ending, its items are recorded only under the account that tapped.
+      ports.recordItem = (job, record) => {
+        if (getTelemetryAccount() === tap?.account) recordItem?.(job, record);
+      };
       return uploadQueuedWork(
-        { userAddress, chainId, sender, jobIds, attemptId: tapAttempts.get(request) },
-        await createDefaultUploadQueuedWorkPorts()
+        { userAddress, chainId, sender, jobIds, attemptId: tap?.attemptId },
+        ports
       );
     },
     // Each tap leaves its start before anything is signed, and its end, even one that sent
@@ -204,15 +211,16 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
     // A record never decides the upload: both callbacks run inside the mutation.
     onMutate: (request) => {
       // A tap retries an earlier one only for the same account and the same items.
-      const items = request.scope === "selected" ? (request.jobIds ?? []).join() : request.scope;
-      const press = tapOnItems(`${getTelemetryAccount()}:${items}`);
-      tapAttempts.set(request, press.attemptId);
+      const account = getTelemetryAccount();
+      const items = [...(request.jobIds ?? summary.scopedJobIds)].sort().join();
+      const press = tapOnItems(`${account}:${request.scope}:${items}`);
+      tapAttempts.set(request, { attemptId: press.attemptId, account });
       const tap = {
         ...press,
         scope: request.scope,
         authMode: sender?.authMode,
         // Its ending is recorded only under the account that tapped (PRD-1508).
-        account: getTelemetryAccount(),
+        account,
         startedAt: Date.now(),
       };
       recordBestEffort(() =>

@@ -329,7 +329,7 @@ describe("useWorkUploads", () => {
         jobIds: undefined,
         attemptId: expect.any(String),
       },
-      { ports: true }
+      expect.objectContaining({ ports: true })
     );
     expect(mocks.toast.success).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Uploaded 2 items", message: "Saved to the garden record." })
@@ -356,7 +356,7 @@ describe("useWorkUploads", () => {
     // The upload re-reads each job's readiness itself; it is handed this garden's jobs only.
     expect(mocks.uploadQueuedWork).toHaveBeenCalledWith(
       expect.objectContaining({ jobIds: [workHere.id, reviewHere.id, preparingHere.id] }),
-      { ports: true }
+      expect.objectContaining({ ports: true })
     );
     // The tap says it was a garden's, and counts what it could send: the ready items there,
     // not the one still preparing (PRD-1508).
@@ -384,6 +384,49 @@ describe("useWorkUploads", () => {
     expect(ends.map((event) => event.attemptId)).toEqual(handed);
     expect(handed[1]).not.toBe(handed[0]);
     expect(starts[1]).toMatchObject({ retryOfAttemptId: handed[0] });
+  });
+
+  it("counts a tap on another garden's items as its own attempt, not a retry", async () => {
+    const ready = { preparation: { status: "ready", checkedAt: CHECKED } };
+    const here = queued("work", ready, { gardenAddress: "0xhere" });
+    const there = queued("work", ready, { gardenAddress: "0xthere" });
+    mocks.jobs = [here, there];
+    mocks.uploadQueuedWork.mockResolvedValue({ status: "declined", sent: 0, flagged: 0 });
+    for (const garden of ["0xhere", "0xthere"]) {
+      const inScope = (gardens: readonly (string | null | undefined)[]) => gardens.includes(garden);
+      const { result } = renderHookWithProviders(() => useWorkUploads({ inScope }));
+      await waitFor(() => expect(result.current.readyCount).toBe(1));
+      await act(async () => {
+        await result.current.upload();
+      });
+    }
+
+    const starts = analytics.started.mock.calls.map(([event]) => event);
+    expect(starts).toHaveLength(2);
+    expect(starts[1]).not.toHaveProperty("retryOfAttemptId");
+  });
+
+  it("records the items a tap tried only under the account that tapped", async () => {
+    const recordItem = vi.fn();
+    mocks.createPorts.mockResolvedValueOnce({ ports: true, recordItem } as never);
+    mocks.uploadQueuedWork.mockImplementationOnce(async (_input, ports) => {
+      const job = queued("work", {});
+      ports.recordItem(job, {});
+      void setTelemetryAccount("0x2222222222222222222222222222222222222222");
+      ports.recordItem(job, { ending: "sent" });
+      return { status: "uploaded", sent: 1, flagged: 0 };
+    });
+    void setTelemetryAccount("0x1111111111111111111111111111111111111111");
+    try {
+      const { result } = renderHookWithProviders(() => useWorkUploads());
+      await act(async () => {
+        await result.current.upload();
+      });
+
+      expect(recordItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), {});
+    } finally {
+      void setTelemetryAccount(null);
+    }
   });
 
   it("records a tap's ending only under the account that tapped (PRD-1508)", async () => {

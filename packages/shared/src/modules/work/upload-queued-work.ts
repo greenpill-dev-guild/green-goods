@@ -30,8 +30,8 @@ import { logger } from "../app/logger";
 import type { QueuedUploadItemEnding } from "../job-queue/job-analytics";
 import type { JobSendPhase, ProcessJobContext, ProcessJobResult } from "../job-queue/ports";
 import { sendCheckpointOf, writeSendCheckpoint } from "../job-queue/queue-policy";
-import { takeUpOf } from "../job-queue/take-up-hold";
 import { holdingSends } from "../job-queue/send-guards";
+import { takeUpOf } from "../job-queue/take-up-hold";
 import type { saveUnderClaim, WorkClaim } from "../job-queue/work-claims";
 import { reportingSendStages } from "../transactions/send-stage";
 import {
@@ -41,11 +41,12 @@ import {
 } from "../transactions/types";
 import { sendWithCheckpoint } from "./send-with-checkpoint";
 import { SimulationRejected } from "./simulation-rejected";
+import { createUploadItemRecords } from "./upload-item-records";
 import { UploadItemAlreadyDone, UploadItemUnchecked } from "./upload-item-refusals";
+import { UploadPolicyRequiredError } from "./upload-policy";
 import { isUploadJob, queuedUploadStatus, type UploadPreparation } from "./upload-state";
 import { UnpublishablePhotoError } from "./work-attachments";
 import { forgetWorkBroadcast } from "./work-confirmation";
-import { UploadPolicyRequiredError } from "./upload-policy";
 
 /**
  * Items per call. Placeholders until scripts/simulate-upload-all.ts is run against
@@ -181,10 +182,7 @@ export async function uploadQueuedWork(
   };
   const checkedAt = () => new Date(ports.now()).toISOString();
 
-  /** Each item the tap tried leaves its start, then how it ended (PRD-1508). */
-  const recordItems = (items: readonly ChunkItem[], ending?: QueuedUploadItemEnding) => {
-    for (const { job } of items) ports.recordItem?.(job, { attemptId: input.attemptId, ending });
-  };
+  const itemRecords = createUploadItemRecords(ports.recordItem, input.attemptId);
 
   const flag = (item: ChunkItem, reason: string) =>
     flagItem(item.claim, item.job.id, { status: "blocked", reason, checkedAt: checkedAt() });
@@ -199,6 +197,7 @@ export async function uploadQueuedWork(
       } catch (error) {
         if (!(error instanceof SimulationRejected && error.definitive)) throw error;
         await flag(item, error.reason);
+        itemRecords.ended([item], "flagged");
       }
     }
     return accepted;
@@ -321,6 +320,11 @@ export async function uploadQueuedWork(
             });
             continue;
           }
+          if (
+            error instanceof UploadPolicyRequiredError ||
+            error instanceof UnpublishablePhotoError
+          )
+            itemRecords.tried([{ job }], "flagged");
           if (error instanceof UploadPolicyRequiredError) {
             await flagItem(claim, id, {
               status: "blocked",
@@ -355,29 +359,27 @@ export async function uploadQueuedWork(
         }
       }
       if (items.length === 0) return {};
-      recordItems(items);
+      itemRecords.started(items);
 
       try {
         await ports.simulate(callOf(items), chainId, input.userAddress);
       } catch (error) {
         if (!(error instanceof SimulationRejected && error.definitive)) {
-          recordItems(items, "failed");
+          itemRecords.ended(items, "failed");
           return { stop: "failed", error };
         }
         let accepted: ChunkItem[];
         try {
           accepted = await flagRefused(items);
         } catch (isolationError) {
-          recordItems(items, "failed");
+          itemRecords.ended(items, "failed");
           return { stop: "failed", error: isolationError };
         }
         // The whole call is refused but no single item is: nothing is sent blind.
         if (accepted.length === items.length) {
-          recordItems(items, "failed");
+          itemRecords.ended(items, "failed");
           return { stop: "failed", error };
         }
-        const refused = items.filter((item) => !accepted.includes(item));
-        recordItems(refused, "flagged");
         items = accepted;
         if (items.length === 0) return {};
       }
@@ -401,7 +403,7 @@ export async function uploadQueuedWork(
         now: ports.now,
       }).catch((error: unknown) => {
         if (stageReported) tellStage(jobs, null);
-        recordItems(items, "failed");
+        itemRecords.ended(items, "failed");
         throw error;
       });
       // A sent call's items keep saying confirming until the queue finishes each one, below.
@@ -410,10 +412,10 @@ export async function uploadQueuedWork(
         case "sent":
           sent += items.length;
           confirmedItems = items;
-          recordItems(items, "sent");
+          itemRecords.ended(items, "sent");
           return {};
         case "may-have-sent":
-          recordItems(items, "unconfirmed");
+          itemRecords.ended(items, "unconfirmed");
           if (result.error instanceof ReceiptWaitLimitError)
             recordReceiptWaitLimit(items, result.error.limitMs);
           // Its receipt did not come: keep the nonce the transaction used while
@@ -421,10 +423,10 @@ export async function uploadQueuedWork(
           await keepTransactionNonce(items);
           return { stop: "send-unconfirmed" };
         case "not-sent":
-          recordItems(items, result.cancelled ? "declined" : "failed");
+          itemRecords.ended(items, result.cancelled ? "declined" : "failed");
           return result.cancelled ? { stop: "declined" } : { stop: "failed", error: result.error };
         case "reverted": {
-          recordItems(items, "reverted");
+          itemRecords.ended(items, "reverted");
           // Nothing landed: one call carries every item, so the chain took all or none.
           await recordAll(items, () => undefined);
           for (const { job } of items) forgetWorkBroadcast(job.id);

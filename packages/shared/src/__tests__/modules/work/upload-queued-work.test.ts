@@ -469,6 +469,38 @@ describe("Upload all", () => {
     expect(store.get(first.id)?.meta?.preparation).toMatchObject({ status: "ready" });
   });
 
+  it("gives each item one ending: one flagged before a failed check keeps its flag", async () => {
+    const recordItem = vi.fn();
+    const [ended, unknown] = [work(), work()];
+    const feedbackOf = (job: Job) =>
+      Buffer.from((job.payload as WorkJobPayload).feedback).toString("hex");
+    const { ports } = harness([ended, unknown], {
+      recordItem,
+      simulate: vi.fn(async (call: ContractCall) => {
+        const args = JSON.stringify(call.args, (_key, value) =>
+          typeof value === "bigint" ? value.toString() : value
+        );
+        if (
+          call.functionName === "multiAttest" &&
+          args.includes(feedbackOf(unknown)) &&
+          args.includes(feedbackOf(ended))
+        )
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        if (args.includes(feedbackOf(ended)))
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        throw new Error("rpc unavailable");
+      }),
+    });
+
+    await upload(ports, createMockTransactionSender());
+
+    const endings = recordItem.mock.calls.filter(([, record]) => record.ending);
+    expect(endings.map(([job, record]) => [job.id, record.ending])).toEqual([
+      [ended.id, "flagged"],
+      [unknown.id, "failed"],
+    ]);
+  });
+
   it("records a declined tap's items as declined, not as lost", async () => {
     const recordItem = vi.fn();
     const [first, second] = [work(), work()];
