@@ -203,9 +203,9 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
     // nothing: a page suspended mid-prompt still shows that someone tried (PRD-1495).
     // A record never decides the upload: both callbacks run inside the mutation.
     onMutate: (request) => {
-      const press = tapOnItems(
-        request.scope === "selected" ? (request.jobIds ?? []).join() : request.scope
-      );
+      // A tap retries an earlier one only for the same account and the same items.
+      const items = request.scope === "selected" ? (request.jobIds ?? []).join() : request.scope;
+      const press = tapOnItems(`${getTelemetryAccount()}:${items}`);
       tapAttempts.set(request, press.attemptId);
       const tap = {
         ...press,
