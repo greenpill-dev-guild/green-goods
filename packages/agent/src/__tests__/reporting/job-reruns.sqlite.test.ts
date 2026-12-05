@@ -46,6 +46,7 @@ const RERUN = {
   reconcile_grant: "reads",
   purge_private_content: "cleanup",
   retention_sweep: "cleanup",
+  report_stuck_count: "reads",
 } as const satisfies Record<JobKind, "reads" | "checkpointed" | "exact_bytes" | "cleanup">;
 
 let harness: Harness;

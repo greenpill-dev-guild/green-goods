@@ -1,5 +1,6 @@
 import { readControl } from "./controls";
 import type { OperationRecord } from "./operations";
+import { recordReportStage } from "./report-records";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -130,6 +131,7 @@ export function reserveAttempt(
       now,
     });
   if (moved.changes !== 1) return "conflict";
+  recordReportStage(op, "sending", "prepared");
   const id = core.ids.id();
   try {
     core.db

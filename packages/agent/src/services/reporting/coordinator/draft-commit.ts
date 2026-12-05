@@ -26,6 +26,7 @@ import {
   type QuestionProfile,
   questionProfileFor,
 } from "../questions";
+import { recordReportStage } from "../report-records";
 import type { ReportingCore } from "../runtime";
 
 /** Thrown inside a commit transaction to roll it back when another writer changed the draft. */
@@ -124,14 +125,21 @@ export function commitContentChange(
  */
 function supersedeConfirmedWork(core: Parameters<typeof commitDraft>[0], draftId: string): void {
   invalidateConfirmation(core, { draftId });
-  core.db
+  const superseded = core.db
     .query(
       `UPDATE execution_operations SET state = 'cancelled', failure_code = 'superseded', version = version + 1, updated_at = $now
        WHERE draft_id = $draft AND state IN ('created','preparing','preparation_failed','prepared')
          AND NOT EXISTS (SELECT 1 FROM execution_attempts a WHERE a.operation_id = execution_operations.id
-           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))`
+           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))
+       RETURNING id, kind, garden_address AS gardenAddress`
     )
-    .run({ draft: draftId, now: core.clock.now() });
+    .all({ draft: draftId, now: core.clock.now() }) as Array<{
+    id: string;
+    kind: string;
+    gardenAddress: string;
+  }>;
+  // A newer revision replaced it; the stage it left is not read, so it is recorded as unknown.
+  for (const operation of superseded) recordReportStage(operation, "cancelled", null, "superseded");
   core.db
     .query(
       "UPDATE continuation_requests SET state = 'revoked' WHERE resource_id = $draft AND state = 'open'"

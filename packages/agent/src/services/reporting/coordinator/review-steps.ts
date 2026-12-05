@@ -9,11 +9,12 @@ import {
 import type { Confidence } from "@green-goods/shared/types/domain";
 import { awaitingSafeSigners, chainCheckStopped } from "../check-notices";
 import { invalidateConfirmation, recordConfirmation } from "../confirmations";
-import { forgetGoal, rememberGoal } from "../dialogue-goal";
 import type { ReportingCopyKey } from "../copy";
+import { forgetGoal, rememberGoal } from "../dialogue-goal";
 import { enqueueJob } from "../jobs";
 import { operationForSubject } from "../operations";
 import { closeConversationPrompt, resolvePrompt } from "../prompts";
+import { recordReportStage } from "../report-records";
 import { commitReview, type ReviewRecord, reviewState } from "../reviews";
 import { decisionLinkIsLatest, reviewLinkLapsed, sendReviewSigningLink } from "../signing-links";
 import { accountLink } from "./account-link";
@@ -381,14 +382,21 @@ function cancelReview(writer: TurnWriter, review: ReviewRecord): void {
 function supersedeReviewOperation(writer: TurnWriter, reviewId: string): void {
   const { core } = writer;
   invalidateConfirmation(core, { reviewIntentId: reviewId });
-  core.db
+  const superseded = core.db
     .query(
       `UPDATE execution_operations SET state = 'cancelled', failure_code = 'superseded', version = version + 1, updated_at = $now
        WHERE review_intent_id = $review AND state IN ('created','preparing','preparation_failed','prepared')
          AND NOT EXISTS (SELECT 1 FROM execution_attempts a WHERE a.operation_id = execution_operations.id
-           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))`
+           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))
+       RETURNING id, kind, garden_address AS gardenAddress`
     )
-    .run({ review: reviewId, now: core.clock.now() });
+    .all({ review: reviewId, now: core.clock.now() }) as Array<{
+    id: string;
+    kind: string;
+    gardenAddress: string;
+  }>;
+  // A newer revision replaced it; the stage it left is not read, so it is recorded as unknown.
+  for (const operation of superseded) recordReportStage(operation, "cancelled", null, "superseded");
   core.db
     .query(
       "UPDATE continuation_requests SET state = 'revoked' WHERE resource_kind = 'review' AND resource_id = $review AND state = 'open'"
