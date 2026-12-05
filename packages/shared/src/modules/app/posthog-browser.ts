@@ -201,10 +201,21 @@ export function initializePostHog(apiKey: string): void {
   });
 
   registerTelemetrySink({
-    // An event recorded earlier is a crash report, and the page showing a crash screen is about
-    // to be reloaded: it goes out at once instead of waiting in the batch.
+    // An event recorded earlier keeps its own time and id. A crash report also goes out at once
+    // instead of waiting in the batch, since the page showing a crash screen is about to reload;
+    // events held until this transport connected wait in the batch like any other.
     capture: (event, properties, timing) =>
-      posthog.capture(event, properties, timing ? { ...timing, send_instantly: true } : undefined),
+      posthog.capture(
+        event,
+        properties,
+        timing
+          ? {
+              timestamp: timing.timestamp,
+              uuid: timing.uuid,
+              ...(timing.sendInstantly ? { send_instantly: true } : {}),
+            }
+          : undefined
+      ),
     captureException: (error, properties) => posthog.captureException(error, properties),
     identify: (distinctId, properties) => posthog.identify(distinctId, properties),
     reset: () => posthog.reset(),

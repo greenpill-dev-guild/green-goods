@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type SinkModule = typeof import("../../../modules/app/telemetry-sink");
+
+// Each test starts from a page where no transport has connected yet.
+async function freshPage(): Promise<SinkModule> {
+  vi.resetModules();
+  return import("../../../modules/app/telemetry-sink");
+}
+
+function transport() {
+  const calls: unknown[][] = [];
+  return {
+    calls,
+    sink: {
+      capture: vi.fn((...args: unknown[]) => calls.push(["capture", ...args])),
+      identify: vi.fn((...args: unknown[]) => calls.push(["identify", ...args])),
+      register: vi.fn((...args: unknown[]) => calls.push(["register", ...args])),
+      reset: vi.fn(() => calls.push(["reset"])),
+      isReady: () => true,
+    },
+  };
+}
+
+describe("events from before the transport connects", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("are handed over when it connects, in order, each with the time it happened", async () => {
+    const { getTelemetrySink, isTelemetryReady, registerTelemetrySink } = await freshPage();
+    const early = getTelemetrySink();
+    early.capture("app_lifecycle_app_start", { surface: "client" });
+    vi.setSystemTime(new Date("2026-12-05T10:00:02Z"));
+    early.register?.({ app_version: "2.1.0" });
+    early.identify?.("0xabc", { auth_mode: "passkey" });
+    early.capture("auth_login_success", { auth_mode: "passkey" });
+    expect(isTelemetryReady()).toBe(false);
+
+    vi.setSystemTime(new Date("2026-12-05T10:00:09Z"));
+    const { calls, sink } = transport();
+    registerTelemetrySink(sink);
+
+    expect(calls).toEqual([
+      [
+        "capture",
+        "app_lifecycle_app_start",
+        { surface: "client" },
+        { timestamp: new Date("2026-12-05T10:00:00Z"), uuid: expect.any(String) },
+      ],
+      ["register", { app_version: "2.1.0" }],
+      ["identify", "0xabc", { auth_mode: "passkey" }],
+      [
+        "capture",
+        "auth_login_success",
+        { auth_mode: "passkey" },
+        { timestamp: new Date("2026-12-05T10:00:02Z"), uuid: expect.any(String) },
+      ],
+    ]);
+    // Neither is marked urgent: they wait in the batch like any other event.
+    expect(calls[0]?.[3]).not.toHaveProperty("sendInstantly");
+  });
+
+  it("are handed over once, not again to a transport that connects later", async () => {
+    const { getTelemetrySink, registerTelemetrySink } = await freshPage();
+    getTelemetrySink().capture("work_submission_started", {});
+
+    const first = transport();
+    registerTelemetrySink(first.sink)();
+    const second = transport();
+    registerTelemetrySink(second.sink);
+
+    expect(first.calls).toHaveLength(1);
+    expect(second.calls).toEqual([]);
+  });
+
+  it("stop being held past the limit, keep the identity, and say how many were lost", async () => {
+    const { getTelemetrySink, registerTelemetrySink } = await freshPage();
+    const early = getTelemetrySink();
+    for (let i = 0; i < 205; i += 1) early.capture("storage_estimate", { i });
+    early.identify?.("0xabc");
+
+    const { calls, sink } = transport();
+    registerTelemetrySink(sink);
+
+    const events = calls.filter(([kind]) => kind === "capture").map(([, event]) => event);
+    expect(events.filter((event) => event === "storage_estimate")).toHaveLength(200);
+    expect(calls).toContainEqual(["identify", "0xabc", undefined]);
+    expect(calls.at(-1)).toEqual([
+      "capture",
+      "telemetry_events_dropped",
+      { dropped_count: 5, held_limit: 200 },
+    ]);
+  });
+
+  it("keeps handing over the rest when the transport refuses one", async () => {
+    const { getTelemetrySink, registerTelemetrySink } = await freshPage();
+    getTelemetrySink().capture("first", {});
+    getTelemetrySink().capture("second", {});
+
+    const delivered: string[] = [];
+    registerTelemetrySink({
+      capture: (event) => {
+        if (event === "first") throw new Error("quota");
+        delivered.push(event);
+      },
+    });
+
+    expect(delivered).toEqual(["second"]);
+  });
+});

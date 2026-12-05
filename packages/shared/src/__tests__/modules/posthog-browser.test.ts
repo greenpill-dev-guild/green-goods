@@ -297,6 +297,23 @@ describe("initializePostHog", () => {
       expect.objectContaining({ source: "RouteErrorBoundary:unknown" })
     );
   });
+
+  it("sends an event tracked before the transport connected in the batch, at its own time", async () => {
+    // A page where analytics has not loaded yet.
+    vi.resetModules();
+    const { track } = await import("../../modules/app/posthog");
+    const browser = await import("../../modules/app/posthog-browser");
+
+    track("garden_viewed", { garden_address: "0x1" });
+    expect(posthogMock.capture).not.toHaveBeenCalled();
+    browser.initializePostHog("project-key-held-events");
+
+    expect(posthogMock.capture).toHaveBeenCalledWith(
+      "garden_viewed",
+      expect.objectContaining({ garden_address: "0x1" }),
+      { timestamp: expect.any(Date), uuid: expect.any(String) }
+    );
+  });
 });
 
 describe("protectReportingCeremonies", () => {
