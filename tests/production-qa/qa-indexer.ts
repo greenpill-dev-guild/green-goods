@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { activeInjection } from "../fixtures/qa-injection";
 
 export async function deployedIndexer(page: Page) {
   const endpoint = () =>
@@ -26,9 +27,16 @@ export async function query<T>(
   document: string,
   variables: Record<string, string | string[]>
 ): Promise<T> {
-  const response = await page.request.post(endpoint, { data: { query: document, variables } });
-  expect(response.ok()).toBe(true);
-  const result = await response.json();
+  const post = async (body: { query: string; variables: Record<string, unknown> }) => {
+    const response = await page.request.post(endpoint, { data: body });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  // A case running with injected state (GREEN_GOODS_QA_INJECT=1) reads what its page reads.
+  const injection = activeInjection();
+  const result = injection
+    ? await injection.answer(endpoint, document, variables, post)
+    : await post({ query: document, variables });
   expect(result.errors).toBeUndefined();
-  return result.data;
+  return result.data as T;
 }

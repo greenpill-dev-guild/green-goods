@@ -1,0 +1,666 @@
+// Injected QA state for the deployed read suites. A case that is Blocked only because the live
+// indexer holds no record in the state it needs can run with GREEN_GOODS_QA_INJECT=1: its scenario
+// changes named fields on real records (an overlay) or adds complete records (a virtual row), and
+// every indexer query the page sends, the App's and the test's alike, answers as if the indexer
+// held that state. The deployed build, the chain reads and every other record stay real.
+//
+// The rewrite keeps the query's meaning. Conditions on an overlaid field are taken out of the
+// request and checked here against the changed value; ordering, distinct_on, offset and limit are
+// applied again after rows are added or removed. A query shape this module cannot answer
+// faithfully (an aggregate over a changed entity, a relation filter on a changed field, a nested
+// selection on a virtual row) throws, so the route fails instead of returning a wrong answer.
+import type { BrowserContext, Route } from "@playwright/test";
+import {
+  type ArgumentNode,
+  type DocumentNode,
+  type FieldNode,
+  Kind,
+  type ObjectFieldNode,
+  type OperationDefinitionNode,
+  parse,
+  print,
+  type ValueNode,
+  valueFromASTUntyped,
+  visit,
+} from "graphql";
+
+type Row = Record<string, unknown>;
+type Where = Record<string, unknown>;
+
+/** Real records whose named fields read differently, matched by their key fields. */
+export interface Overlay {
+  entity: string;
+  key: Record<string, string | number | boolean>;
+  set: Row;
+}
+
+/**
+ * A record the indexer does not hold. A clone copies a real record (found by `from`) with the
+ * fields in `set` changed, so it carries every field any query selects; a plain `row` must name
+ * every field itself.
+ */
+export type VirtualRow =
+  | { entity: string; row: Row }
+  | { entity: string; from: Record<string, string | number | boolean>; set: Row };
+
+export interface Scenario {
+  /** One sentence for the receipt and the report: what the run pretends the indexer holds. */
+  summary: string;
+  overlays?: Overlay[];
+  rows?: VirtualRow[];
+  /** IPFS documents by CID, answered on any gateway URL that names the CID. */
+  documents?: Record<string, unknown>;
+}
+
+export class InjectionUnsupported extends Error {}
+
+const OPERATORS = new Set([
+  "_eq",
+  "_neq",
+  "_in",
+  "_nin",
+  "_gt",
+  "_gte",
+  "_lt",
+  "_lte",
+  "_is_null",
+  "_contains",
+  "_contained_in",
+  "_ilike",
+  "_like",
+]);
+
+function unsupported(message: string): never {
+  throw new InjectionUnsupported(`Injected state cannot answer this query faithfully: ${message}`);
+}
+
+function isInteger(value: unknown): value is string | number | bigint {
+  return (
+    typeof value === "bigint" ||
+    (typeof value === "number" && Number.isInteger(value)) ||
+    (typeof value === "string" && /^-?\d+$/.test(value))
+  );
+}
+
+function compare(a: unknown, b: unknown): number {
+  if (isInteger(a) && isInteger(b)) {
+    const x = BigInt(a);
+    const y = BigInt(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  const x = String(a);
+  const y = String(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+function same(a: unknown, b: unknown): boolean {
+  if (a === null || a === undefined || b === null || b === undefined) return a == b;
+  if (Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+  return compare(a, b) === 0;
+}
+
+/** Hasura's comparison operators on scalar fields, evaluated against one row. */
+export function matchesWhere(row: Row, where: Where | undefined): boolean {
+  if (!where) return true;
+  return Object.entries(where).every(([field, condition]) => {
+    if (field === "_and") return (condition as Where[]).every((part) => matchesWhere(row, part));
+    if (field === "_or") return (condition as Where[]).some((part) => matchesWhere(row, part));
+    if (field === "_not") return !matchesWhere(row, condition as Where);
+    if (!condition || typeof condition !== "object") unsupported(`condition on ${field}`);
+    return Object.entries(condition as Where).every(([operator, expected]) => {
+      if (!OPERATORS.has(operator)) unsupported(`relation or operator ${field}.${operator}`);
+      if (!(field in row)) unsupported(`the row has no ${field} to compare`);
+      const actual = row[field];
+      switch (operator) {
+        case "_eq":
+          return same(actual, expected);
+        case "_neq":
+          return !same(actual, expected);
+        case "_in":
+          return (expected as unknown[]).some((value) => same(actual, value));
+        case "_nin":
+          return !(expected as unknown[]).some((value) => same(actual, value));
+        case "_is_null":
+          return (actual === null || actual === undefined) === expected;
+        case "_like":
+        case "_ilike": {
+          const pattern = String(expected)
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/%/g, ".*")
+            .replace(/_/g, ".");
+          return new RegExp(`^${pattern}$`, operator === "_ilike" ? "is" : "s").test(
+            String(actual)
+          );
+        }
+        case "_contains":
+        case "_contained_in": {
+          // Array columns: every element of the smaller side appears in the larger one.
+          const list = (value: unknown) => (Array.isArray(value) ? value : [value]);
+          const [inner, outer] =
+            operator === "_contains"
+              ? [list(expected), list(actual)]
+              : [list(actual), list(expected)];
+          return inner.every((item) => outer.some((other) => same(item, other)));
+        }
+        default: {
+          if (actual === null || actual === undefined) return false;
+          const order = compare(actual, expected);
+          return operator === "_gt"
+            ? order > 0
+            : operator === "_gte"
+              ? order >= 0
+              : operator === "_lt"
+                ? order < 0
+                : order <= 0;
+        }
+      }
+    });
+  });
+}
+
+/** Every top-level and boolean-nested field name a where clause reads. */
+function fieldsOf(where: Where | undefined, into = new Set<string>()): Set<string> {
+  for (const [field, condition] of Object.entries(where ?? {})) {
+    if (field === "_and" || field === "_or")
+      for (const part of condition as Where[]) fieldsOf(part, into);
+    else if (field === "_not") fieldsOf(condition as Where, into);
+    else into.add(field);
+  }
+  return into;
+}
+
+/**
+ * Splits a where clause into the part the indexer still evaluates, kept as the original syntax so
+ * enums and variables survive, and the part evaluated here because it reads a changed field. Only
+ * conjunctions are split; a boolean branch that reads a changed field moves here whole.
+ */
+function splitWhere(
+  node: ValueNode,
+  variables: Record<string, unknown>,
+  changed: Set<string>
+): { server?: ValueNode; local: Where[] } {
+  if (node.kind !== Kind.OBJECT) {
+    const value = valueFromASTUntyped(node, variables) as Where;
+    return [...fieldsOf(value)].some((f) => changed.has(f))
+      ? { local: [value] }
+      : { server: node, local: [] };
+  }
+  const kept: ObjectFieldNode[] = [];
+  const local: Where[] = [];
+  for (const field of node.fields) {
+    const name = field.name.value;
+    if (name === "_and" && field.value.kind === Kind.LIST) {
+      const parts = field.value.values.map((part) => splitWhere(part, variables, changed));
+      const serverParts = parts.map((p) => p.server).filter((p): p is ValueNode => !!p);
+      if (serverParts.length)
+        kept.push({ ...field, value: { kind: Kind.LIST, values: serverParts } });
+      for (const p of parts) local.push(...p.local);
+      continue;
+    }
+    const value = valueFromASTUntyped(field.value, variables);
+    const reads =
+      name === "_or" || name === "_not" || name === "_and"
+        ? fieldsOf({ [name]: value } as Where)
+        : new Set([name]);
+    if ([...reads].some((read) => changed.has(read))) local.push({ [name]: value } as Where);
+    else kept.push(field);
+  }
+  return { server: kept.length ? { kind: Kind.OBJECT, fields: kept } : undefined, local };
+}
+
+type OrderBy = Array<[string, "asc" | "desc"]>;
+
+function orderOf(value: unknown): OrderBy {
+  const items = Array.isArray(value) ? value : value ? [value] : [];
+  return items.flatMap((item) =>
+    Object.entries(item as Row).map(([field, direction]) => {
+      if (typeof direction !== "string") unsupported(`ordering by relation ${field}`);
+      return [field, direction.startsWith("desc") ? "desc" : "asc"] as [string, "asc" | "desc"];
+    })
+  );
+}
+
+function sortRows(rows: Row[], order: OrderBy): Row[] {
+  if (!order.length) return rows;
+  return [...rows].sort((a, b) => {
+    for (const [field, direction] of order) {
+      const result = compare(a[field], b[field]);
+      if (result) return direction === "desc" ? -result : result;
+    }
+    return 0;
+  });
+}
+
+function argument(field: FieldNode, name: string): ArgumentNode | undefined {
+  return field.arguments?.find((a) => a.name.value === name);
+}
+
+interface FieldPlan {
+  key: string;
+  entity: string;
+  where: Where | undefined;
+  local: Where | undefined;
+  order: OrderBy;
+  distinct: string[];
+  offset: number;
+  limit: number | undefined;
+  added: string[];
+  selection: FieldNode[];
+  overlays: Overlay[];
+  rows: VirtualRow[];
+}
+
+export interface Plan {
+  document: DocumentNode;
+  variables: Record<string, unknown>;
+  apply(data: Record<string, unknown>): Record<string, unknown>;
+}
+
+function scalarSelection(field: FieldNode): FieldNode[] {
+  return (field.selectionSet?.selections ?? []).filter(
+    (s): s is FieldNode => s.kind === Kind.FIELD
+  );
+}
+
+/** Plans one query against the scenario, or returns undefined when the query reads no changed entity. */
+export function planQuery(
+  query: string,
+  variables: Record<string, unknown>,
+  scenario: Scenario
+): Plan | undefined {
+  const document = parse(query);
+  const operation = document.definitions.find(
+    (d): d is OperationDefinitionNode => d.kind === Kind.OPERATION_DEFINITION
+  );
+  if (!operation || operation.operation !== "query") return undefined;
+  const overlays = scenario.overlays ?? [];
+  const virtual = scenario.rows ?? [];
+  const touched = new Set([...overlays.map((o) => o.entity), ...virtual.map((r) => r.entity)]);
+  const plans: FieldPlan[] = [];
+  const cloneFields: FieldNode[] = [];
+  const cloneAliases = new Map<VirtualRow, string>();
+  const selections = operation.selectionSet.selections.map((selection) => {
+    if (selection.kind !== Kind.FIELD) unsupported("top-level fragments");
+    const name = selection.name.value;
+    const base = name.replace(/_(aggregate|by_pk)$/, "");
+    if (!touched.has(base)) return selection;
+    if (name !== base) unsupported(`${name} over a changed entity`);
+    const entityOverlays = overlays.filter((o) => o.entity === name);
+    const entityRows = virtual.filter((r) => r.entity === name);
+    const changed = new Set(entityOverlays.flatMap((o) => Object.keys(o.set)));
+    const whereArg = argument(selection, "where");
+    const where = whereArg ? (valueFromASTUntyped(whereArg.value, variables) as Where) : undefined;
+    const split = whereArg
+      ? splitWhere(whereArg.value, variables, changed)
+      : { local: [] as Where[] };
+    const server = split.server;
+    const local: Where | undefined = split.local.length ? { _and: split.local } : undefined;
+    const order = orderOf(
+      argument(selection, "order_by") &&
+        valueFromASTUntyped(argument(selection, "order_by")!.value, variables)
+    );
+    const distinctArg = argument(selection, "distinct_on");
+    const distinctValue = distinctArg && valueFromASTUntyped(distinctArg.value, variables);
+    const distinct = (
+      Array.isArray(distinctValue) ? distinctValue : distinctValue ? [distinctValue] : []
+    ).map(String);
+    const offsetArg = argument(selection, "offset");
+    const limitArg = argument(selection, "limit");
+    const offset = offsetArg ? Number(valueFromASTUntyped(offsetArg.value, variables)) : 0;
+    const limit = limitArg ? Number(valueFromASTUntyped(limitArg.value, variables)) : undefined;
+    const fields = scalarSelection(selection);
+    const selected = new Set(fields.map((f) => f.name.value));
+    const needed = new Set<string>([
+      ...(entityRows.length && where ? fieldsOf(where) : []),
+      ...entityRows.flatMap((r) => ("from" in r ? Object.keys(r.set) : [])),
+      ...entityOverlays.flatMap((o) => Object.keys(o.key)),
+      ...(local ? fieldsOf(local) : []),
+      ...order.map(([field]) => field),
+      ...distinct,
+    ]);
+    const added = [...needed].filter((field) => !selected.has(field));
+    for (const field of fields)
+      if (field.alias && needed.has(field.alias.value) && field.alias.value !== field.name.value)
+        unsupported(`alias ${field.alias.value} hides a field the rewrite reads`);
+    const args = (selection.arguments ?? []).filter(
+      (a) => !["where", "limit", "offset"].includes(a.name.value)
+    );
+    if (server)
+      args.push({ kind: Kind.ARGUMENT, name: { kind: Kind.NAME, value: "where" }, value: server });
+    const clones = entityRows.flatMap((r) => ("from" in r ? [r] : []));
+    for (const clone of clones) {
+      const alias = `qaClone${cloneFields.length}`;
+      cloneFields.push({
+        kind: Kind.FIELD,
+        alias: { kind: Kind.NAME, value: alias },
+        name: { kind: Kind.NAME, value: name },
+        arguments: [
+          {
+            kind: Kind.ARGUMENT,
+            name: { kind: Kind.NAME, value: "where" },
+            value: {
+              kind: Kind.OBJECT,
+              fields: Object.entries(clone.from).map(([field, value]) => ({
+                kind: Kind.OBJECT_FIELD,
+                name: { kind: Kind.NAME, value: field },
+                value: {
+                  kind: Kind.OBJECT,
+                  fields: [
+                    {
+                      kind: Kind.OBJECT_FIELD,
+                      name: { kind: Kind.NAME, value: "_eq" },
+                      value: literal(value),
+                    },
+                  ],
+                },
+              })),
+            },
+          },
+        ],
+        selectionSet: {
+          kind: Kind.SELECTION_SET,
+          selections: [
+            ...(selection.selectionSet?.selections ?? []),
+            ...[...needed]
+              .filter((field) => !selected.has(field))
+              .map(
+                (field): FieldNode => ({
+                  kind: Kind.FIELD,
+                  name: { kind: Kind.NAME, value: field },
+                })
+              ),
+          ],
+        },
+      });
+      cloneAliases.set(clone, alias);
+    }
+    plans.push({
+      key: selection.alias?.value ?? name,
+      entity: name,
+      where,
+      local,
+      order,
+      distinct,
+      offset,
+      limit,
+      added,
+      selection: fields,
+      overlays: entityOverlays,
+      rows: entityRows,
+    });
+    return {
+      ...selection,
+      arguments: args,
+      selectionSet: {
+        kind: Kind.SELECTION_SET,
+        selections: [
+          ...(selection.selectionSet?.selections ?? []),
+          ...added.map(
+            (field): FieldNode => ({ kind: Kind.FIELD, name: { kind: Kind.NAME, value: field } })
+          ),
+        ],
+      },
+    } as FieldNode;
+  });
+  if (!plans.length) return undefined;
+  const draft: OperationDefinitionNode = {
+    ...operation,
+    selectionSet: { ...operation.selectionSet, selections: [...selections, ...cloneFields] },
+  };
+  // A variable read only by a condition now checked here is no longer sent, or the indexer rejects
+  // the operation for declaring a variable it never uses.
+  const used = new Set<string>();
+  visit(draft.selectionSet, {
+    Variable: (node) => {
+      used.add(node.name.value);
+    },
+  });
+  const rewritten: DocumentNode = {
+    ...document,
+    definitions: document.definitions.map((d) =>
+      d === operation
+        ? {
+            ...draft,
+            variableDefinitions: operation.variableDefinitions?.filter((v) =>
+              used.has(v.variable.name.value)
+            ),
+          }
+        : d
+    ),
+  };
+  return {
+    document: rewritten,
+    variables: Object.fromEntries(Object.entries(variables).filter(([name]) => used.has(name))),
+    apply(data) {
+      const out = { ...data };
+      for (const plan of plans) {
+        const real = (out[plan.key] as Row[] | null) ?? [];
+        let rows = real.map((row) => {
+          const overlay = plan.overlays.find((o) =>
+            Object.entries(o.key).every(([field, value]) => same(row[field], value))
+          );
+          return overlay ? { ...row, ...pick(overlay.set, row) } : row;
+        });
+        if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
+        for (const virtual of plan.rows) {
+          let row: Row;
+          if ("from" in virtual) {
+            const template = (data[cloneAliases.get(virtual)!] as Row[] | null)?.[0];
+            if (!template) unsupported(`no real ${plan.entity} matches the clone source`);
+            row = { ...template, ...virtual.set };
+          } else row = virtual.row;
+          if (!matchesWhere(row, plan.where)) continue;
+          const projected: Row = {};
+          for (const field of plan.selection) {
+            const key = field.alias?.value ?? field.name.value;
+            // A clone's template already answers nested selections; a plain row cannot.
+            if (field.selectionSet && !("from" in virtual))
+              unsupported(`nested ${field.name.value} on a virtual ${plan.entity}`);
+            const value = key in row ? row[key] : row[field.name.value];
+            if (value === undefined)
+              unsupported(`virtual ${plan.entity} lacks ${field.name.value}`);
+            projected[key] = value;
+          }
+          for (const field of plan.added) projected[field] = row[field];
+          rows.push(projected);
+        }
+        rows = sortRows(rows, plan.order);
+        if (plan.distinct.length) {
+          const seen = new Set<string>();
+          rows = rows.filter((row) => {
+            const id = JSON.stringify(plan.distinct.map((field) => row[field]));
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
+        }
+        rows = rows.slice(
+          plan.offset,
+          plan.limit === undefined ? undefined : plan.offset + plan.limit
+        );
+        out[plan.key] = rows.map((row) => {
+          const copy = { ...row };
+          for (const field of plan.added) delete copy[field];
+          return copy;
+        });
+      }
+      for (const alias of cloneAliases.values()) delete out[alias];
+      return out;
+    },
+  };
+}
+
+function literal(value: string | number | boolean): ValueNode {
+  if (typeof value === "boolean") return { kind: Kind.BOOLEAN, value };
+  if (typeof value === "number") return { kind: Kind.INT, value: String(value) };
+  return { kind: Kind.STRING, value };
+}
+
+/** The overlay's values for the fields a row actually carries, under their selected names. */
+function pick(set: Row, row: Row): Row {
+  return Object.fromEntries(Object.entries(set).filter(([field]) => field in row));
+}
+
+/** The CIDs a scenario answers for, matched anywhere in a gateway URL. */
+export function documentFor(scenario: Scenario, url: string): unknown | undefined {
+  for (const [cid, document] of Object.entries(scenario.documents ?? {}))
+    if (url.includes(cid)) return document;
+  return undefined;
+}
+
+export interface ScenarioContext {
+  chainId: number;
+  garden: string;
+  signers: Partial<Record<"steward" | "gardener" | "evaluator", string>>;
+  /** Reads the real indexer, without the scenario. */
+  query<T>(document: string, variables: Record<string, unknown>): Promise<T>;
+  /** Reads a public URL, such as a gateway document; undefined when it does not answer with JSON. */
+  json(url: string): Promise<unknown | undefined>;
+}
+
+export type ScenarioBuilder = (context: ScenarioContext) => Promise<Scenario>;
+
+/** What the receipt and report say about a run with injected state. */
+export interface Injection {
+  summary?: string;
+  error?: string;
+  queries: number;
+  /** Answers a query the test sends itself, outside the browser, with the scenario applied. */
+  answer(
+    endpoint: string,
+    query: string,
+    variables: Record<string, unknown>,
+    post: (body: {
+      query: string;
+      variables: Record<string, unknown>;
+    }) => Promise<{ data?: Record<string, unknown>; errors?: unknown[] }>
+  ): Promise<{ data?: Record<string, unknown>; errors?: unknown[] }>;
+}
+
+let active: Injection | undefined;
+
+/** The current case's injection, for test helpers that read the indexer without the browser. */
+export function activeInjection(): Injection | undefined {
+  return active;
+}
+
+const INDEXER = /\/v1\/graphql(?:\?|$)/;
+
+/**
+ * Answers the page's indexer queries with the scenario applied. The scenario is built on the first
+ * indexer request, from the endpoint that page actually uses, so the same code serves beta and
+ * production. A query the scenario cannot answer faithfully gets a GraphQL error, never a guess.
+ */
+export async function installInjection(
+  context: BrowserContext,
+  build: ScenarioBuilder,
+  base: Omit<ScenarioContext, "query" | "json">
+): Promise<Injection> {
+  const injection: Injection = {
+    queries: 0,
+    async answer(endpoint, query, variables, post) {
+      let scenario: Scenario;
+      try {
+        scenario = await scenarioFor(endpoint);
+      } catch (error) {
+        injection.error ??= error instanceof Error ? error.message : String(error);
+        return post({ query, variables });
+      }
+      const plan = planQuery(query, variables, scenario);
+      if (!plan) return post({ query, variables });
+      injection.queries++;
+      const result = await post({ query: print(plan.document), variables: plan.variables });
+      if (result.errors?.length || !result.data) return result;
+      return { ...result, data: plan.apply(result.data) };
+    },
+  };
+  active = injection;
+  context.on("close", () => {
+    if (active === injection) active = undefined;
+  });
+  let ready: Promise<Scenario> | undefined;
+  const scenarioFor = (endpoint: string) => {
+    ready ??= build({
+      ...base,
+      query: async (document, variables) => {
+        const response = await context.request.post(endpoint, {
+          data: { query: document, variables },
+        });
+        const result = await response.json();
+        if (!response.ok() || result.errors?.length)
+          throw new Error(
+            `The scenario's indexer read failed: ${JSON.stringify(result.errors ?? response.status())}`
+          );
+        return result.data;
+      },
+      json: async (url) => {
+        const response = await context.request.get(url, { timeout: 15_000 }).catch(() => undefined);
+        if (!response?.ok()) return undefined;
+        return response.json().catch(() => undefined);
+      },
+    }).then((scenario) => {
+      injection.summary = scenario.summary;
+      return scenario;
+    });
+    return ready;
+  };
+  const fail = (route: Route, error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    injection.error ??= message;
+    return route.fulfill({ status: 200, json: { errors: [{ message }] } });
+  };
+  await context.route(INDEXER, async (route) => {
+    const request = route.request();
+    const body = request.method() === "POST" ? request.postDataJSON() : undefined;
+    if (!body || Array.isArray(body) || typeof body.query !== "string") return route.fallback();
+    let scenario: Scenario;
+    try {
+      scenario = await scenarioFor(request.url());
+    } catch (error) {
+      // The page keeps reading real data; the fixture fails the case on injection.error.
+      injection.error ??= error instanceof Error ? error.message : String(error);
+      return route.fallback();
+    }
+    let plan: Plan | undefined;
+    try {
+      plan = planQuery(body.query, body.variables ?? {}, scenario);
+    } catch (error) {
+      return fail(route, error);
+    }
+    if (!plan) return route.fallback();
+    injection.queries++;
+    let response: Awaited<ReturnType<Route["fetch"]>>;
+    let result: { data?: Record<string, unknown>; errors?: unknown[] };
+    try {
+      response = await route.fetch({
+        postData: JSON.stringify({
+          ...body,
+          query: print(plan.document),
+          variables: plan.variables,
+        }),
+      });
+      result = (await response.json()) as typeof result;
+    } catch {
+      // The page navigated or closed while this query was in flight; nobody reads the answer.
+      return route.abort().catch(() => undefined);
+    }
+    if (result.errors?.length || !result.data) return route.fulfill({ response, json: result });
+    try {
+      return route.fulfill({ response, json: { ...result, data: plan.apply(result.data) } });
+    } catch (error) {
+      return fail(route, error);
+    }
+  });
+  await context.route(
+    (url) => /\/ipfs\//.test(url.pathname) || /\.ipfs\./.test(url.hostname),
+    async (route) => {
+      const scenario = ready && (await ready.catch(() => undefined));
+      const document = scenario && documentFor(scenario, route.request().url());
+      if (document === undefined) return route.fallback();
+      return route.fulfill({ status: 200, json: document });
+    }
+  );
+  return injection;
+}
+
+export { print };

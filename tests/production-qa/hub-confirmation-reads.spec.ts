@@ -136,7 +136,10 @@ test("ADM-136 A steward on a ready promise's team cannot confirm it", async ({ q
       name: /^Confirm (?:Kept|as Garden Fallback|for Green Goods Team)/i,
     })
   ).toHaveCount(0);
-  await expect(drawer.getByText(/provider (?:cannot|can.t) confirm/i).first()).toBeVisible();
+  // Facts names the provider and says they cannot confirm ("Provider 0x02...c2f, cannot confirm").
+  await expect(drawer.getByRole("region", { name: "Facts" })).toContainText(
+    /Provider.*(?:cannot|can.t) confirm/i
+  );
 });
 
 const disputes = [
