@@ -414,6 +414,28 @@ describe("PWA durable submission boundary", () => {
     await jobQueueDB.deleteJob((await links())[0].id);
   });
 
+  it("keeps the Submit's attempt on the job it admits and on the direct send (PRD-1601)", async () => {
+    const { command, ports, send } = fixture();
+    command.attemptId = "submit-attempt-1";
+    // Read while the send runs: the queue lets the job go once the send is done.
+    let admittedMeta: unknown;
+    ports.direct.submitWork = vi.fn(async (input: SubmitWorkCommand, onProgress) => {
+      const [job] = (await jobQueueDB.getJobs({ userAddress: command.userAddress! })).filter(
+        (queued) => (queued.payload as WorkJobPayload).clientWorkId === command.clientWorkId
+      );
+      admittedMeta = job?.meta;
+      return send(input, onProgress);
+    });
+
+    await submitWork(command, ports);
+
+    expect(admittedMeta).toMatchObject({ attemptId: "submit-attempt-1" });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptId: "submit-attempt-1" }),
+      undefined
+    );
+  });
+
   it("queues wallet work for a promise this account is still taking up, and sends none of it", async () => {
     const { command, ports, send } = fixture();
     command.chainId = 42161;

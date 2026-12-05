@@ -142,6 +142,12 @@ export function validatePublicUploadSignRequest(
       source: normalizeOptionalUploadString(candidate.source, 80),
       category: candidate.category,
       gardenAddress: candidate.gardenAddress,
+      ...(isUploadAttemptId(candidate.attemptId) ? { attemptId: candidate.attemptId } : {}),
     },
   };
+}
+
+/** An attempt id is a UUID or the App's fallback id: letters, digits, `-` and `_`. */
+function isUploadAttemptId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(value);
 }

@@ -100,6 +100,8 @@ export interface EncodeWorkDataOptions {
   onFileProgress?: (progress: { completed: number; total: number; fileIndex: number }) => void;
   /** Batch ID for correlating upload events with submission errors */
   uploadBatchId?: string;
+  /** The Submit attempt the uploads belong to, sent with each signing request (PRD-1601). */
+  attemptId?: string;
   /** Domain for v2 metadata; null (unknown domain) falls back to legacy v1 metadata rather than fabricating a domain */
   domain?: Domain | null;
   /** Action slug for v2 metadata */
@@ -237,6 +239,7 @@ export async function encodeWorkData(
         source: "encodeWorkData",
         gardenAddress: options.gardenAddress,
         authMode: options.authMode,
+        attemptId: options.attemptId,
       }).then((result) => {
         completedFiles++;
         options.onFileProgress?.({
@@ -333,6 +336,7 @@ export async function encodeWorkData(
           source: "encodeWorkData:audio",
           gardenAddress: options.gardenAddress,
           authMode: options.authMode,
+          attemptId: options.attemptId,
         }).then((result) => result.cid)
     );
 
@@ -393,6 +397,7 @@ export async function encodeWorkData(
             source: "encodeWorkData",
             gardenAddress: options.gardenAddress,
             authMode: options.authMode,
+            attemptId: options.attemptId,
             metadataType,
           });
     checkpoint.metadata = { contentHash: metadataHash, cid: metadata.cid };

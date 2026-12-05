@@ -208,6 +208,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
           onAdmitted: () => {
             origin.admitted = true;
           },
+          attemptId: origin.attempt.attemptId,
           authMode,
           gardenAddress,
           actionUID,

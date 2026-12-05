@@ -422,7 +422,7 @@ describe("upload signing API", () => {
       (await sign(validRequest(), jsonHeaders({ origin: "https://evil.example" }))).status
     ).toBe(403);
     expect((await sign(validRequest({ mimeType: "text/html" }))).status).toBe(400);
-    expect((await sign(validRequest())).status).toBe(200);
+    expect((await sign(validRequest({ attemptId: "attempt-from-app" }))).status).toBe(200);
     // Malformed and valid requests spend the caller's quota before they are recorded, so a flood
     // past it records nothing.
     expect((await sign(validRequest({ size: -1 }))).status).toBe(429);
@@ -453,6 +453,8 @@ describe("upload signing API", () => {
           reason: undefined,
           category: "file_upload",
           mime_type: "image/png",
+          // The App's attempt the upload belongs to (PRD-1601).
+          attempt_id: "attempt-from-app",
           schema_version: 1,
           is_test_garden: true,
         },

@@ -200,7 +200,7 @@ address, amount or email.
 |---|---|
 | `funding_intent_started` | A funding intent was created: a card checkout, or a Card Endow proof the visitor's own wallet already settled. `attempt_id` is the intent's id, so an automatic retry with the same client request id shares it, and a new press gets a new one. |
 | `funding_intent_ended` | The intent's status first settled. `outcome` is `confirmed` (`funded` or `funded_late`), `failed` (`failed` or `refunded`) or `cancelled` (`expired`: an abandoned checkout, never a technical failure). `funding_status` and `failure_code` give the detail. A provider that funds an intent after it expired records a second ending with `funding_status: funded_late`; count the latest ending per `attempt_id`. |
-| `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. It carries no attempt id yet: joining it to the App's upload attempt waits for uploads to carry one. |
+| `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. `attempt_id` is the App's Submit attempt the upload belongs to, from App builds made in December 2026 on (PRD-1601): a work's photos, audio and metadata uploaded during the Submit, or later by the queue's preparation or its automatic retries, all name the Submit's press. Other uploads, and older builds, send none. |
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
 `destination_type`, `source_route` and `chain_id`. Their `is_test_garden` is `unknown` today: the
@@ -222,7 +222,7 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
 | Upload all and Upload now | `queued_upload_started`, `queued_upload_finished`, and `queued_upload_item_started`, `queued_upload_item_ended` for each item a batched tap tried. | Yes: each tap is one attempt, and the items of a batched tap carry its `attempt_id` (an embedded wallet's do not) |
-| `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
+| `upload_signing_*` | `upload_sign_ended` (Agent). | Yes for a work's uploads: the Submit's `attempt_id`, which the queued job keeps, so it joins `work_submission_*` |
 | `card_funding_*` | `funding_intent_started`, `funding_intent_ended` (Agent). | Yes: the intent's id |
 | Any other act that signs or sends | `send_act_started`, `send_act_ended`. | Yes |
 
@@ -241,8 +241,7 @@ Rules every new lifecycle event follows:
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids on the queue's own job events and on media
-uploads (the upload's id passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
+an anonymous id reconciled at sign-in; attempt ids on the queue's own job events; funding events by garden address; and `sentry_event_id` on
 unhandled errors.
 
 ---

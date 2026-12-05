@@ -12,27 +12,27 @@
  */
 
 import type { Hex } from "viem";
-import { getEASConfig, type EASConfig } from "../../config/blockchain";
+import { type EASConfig, getEASConfig } from "../../config/blockchain";
 import type { Job, WorkJobPayload } from "../../types/job-queue";
 import { buildWorkAttestContractCall } from "../../utils/eas/transaction-builder";
 import type { TransactionSender } from "../transactions/types";
 import { createEasLandedLookup } from "../work/eas-landed-lookup";
 import { buildQueuedWorkDraft, resolveQueuedWorkTitle } from "../work/queued-work-draft";
 import { sendWithCheckpoint } from "../work/send-with-checkpoint";
-import { settleStrandedWorkIntent, type StrandedWorkLookup } from "../work/stranded-intent";
+import { type StrandedWorkLookup, settleStrandedWorkIntent } from "../work/stranded-intent";
 import { PendingHeicConversionError } from "../work/work-attachments";
 import {
   AwaitingWorkConfirmation,
   forgetWorkBroadcast,
-  reconcileWorkTransaction,
   readConfirmedWork,
+  reconcileWorkTransaction,
   retainedWorkBroadcast,
   retainedWorkBroadcastReference,
   WorkTransactionReverted,
 } from "../work/work-confirmation";
 import { jobQueueDB } from "./db";
 import { convertQueuedHeicMedia } from "./job-media-conversion";
-import { sendCheckpointOf, writeSendCheckpoint } from "./queue-policy";
+import { attemptIdOf, sendCheckpointOf, writeSendCheckpoint } from "./queue-policy";
 import { createSendChainReads, type SendChainReads } from "./send-chain-reads";
 import {
   holdingSend,
@@ -186,6 +186,7 @@ export async function executeWorkJob(
     },
     gardenAddress: payload.gardenAddress,
     authMode: sender.authMode === "embedded" ? "passkey" : sender.authMode,
+    attemptId: attemptIdOf(job),
   });
 
   // Build and send attestation via TransactionSender

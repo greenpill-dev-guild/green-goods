@@ -67,6 +67,22 @@ describe("public upload-signing contract validation", () => {
     }
   });
 
+  it("keeps the App's attempt id, and drops one that is not an id without refusing the upload", () => {
+    const kept = validatePublicUploadSignRequest(
+      { ...validBody(), attemptId: "5f0c2e1a-9b7d-4c3e-8a21-0d6f4b9e7c10" },
+      config
+    );
+    expect(kept).toMatchObject({
+      ok: true,
+      request: { attemptId: "5f0c2e1a-9b7d-4c3e-8a21-0d6f4b9e7c10" },
+    });
+    for (const attemptId of ["", "short", "has spaces in it", 42, "x".repeat(65)]) {
+      const dropped = validatePublicUploadSignRequest({ ...validBody(), attemptId }, config);
+      expect(dropped.ok).toBe(true);
+      expect(dropped.ok && dropped.request).not.toHaveProperty("attemptId");
+    }
+  });
+
   it("drops optional source values that are empty or too long", () => {
     expect(validatePublicUploadSignRequest(validBody({ source: "   " }), config)).toMatchObject({
       ok: true,
