@@ -87,6 +87,11 @@ async function setup(qa: QaCase) {
 
 const now = () => Math.floor(Date.now() / 1000);
 
+/** Records the promise a case acts on, so a write scope can name it exactly. */
+function writeTarget(id: bigint | string, what = "promise") {
+  test.info().annotations.push({ type: "write target", description: `${what} #${id}` });
+}
+
 async function expireNow(qa: QaCase, mode: Mode) {
   const { garden, hub, promises } = await setup(qa);
   // The oldest past-due live promise, so the case acts on the same one until it is expired.
@@ -110,6 +115,7 @@ async function expireNow(qa: QaCase, mode: Mode) {
   const confirm = dialog.getByRole("button", { name: "Expire Now", exact: true });
   await expect(confirm).toBeEnabled();
   const id = BigInt(target.commitmentId);
+  writeTarget(id);
   if (mode === "preview") {
     await dialog.getByRole("button", { name: "Keep It Live", exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -150,6 +156,7 @@ async function markReady(qa: QaCase, mode: Mode) {
     return blocked(
       "Needs an accepted promise a steward can mark ready: verified credit above zero and a reachable confirmer in an open pool and cycle. None of the designated pool's accepted promises qualifies."
     );
+  writeTarget(found.id);
   await found.button.click();
   const dialog = hub.getByRole("dialog", { name: "Mark Ready with Override" });
   await expect(dialog).toContainText(
@@ -207,6 +214,7 @@ async function attachAssessment(qa: QaCase, mode: Mode) {
     return blocked(
       "Known gate: no composer can create a promise that requires an assessment, so Attach Assessment… is never offered. Only a direct contract call could make the fixture."
     );
+  writeTarget(found.id);
   await found.button.click();
   const dialog = hub.getByRole("dialog", { name: "Attach an Assessment" });
   await expect(dialog).toContainText(
@@ -251,6 +259,7 @@ async function cancelPromise(qa: QaCase, mode: Mode) {
     panel.getByRole("button", { name: /^Cancel Promise(?:…|\.\.\.)$/ })
   );
   if (!found) return blocked("Needs a past-due live promise a steward can cancel in the QA pool.");
+  writeTarget(found.id);
   await found.button.click();
   const dialog = hub.getByRole("dialog", { name: "Cancel This Promise" });
   await expect(dialog).toContainText(
@@ -310,6 +319,7 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
     );
   const recovery = found.panel.getByRole("region", { name: "Recovery" });
   await expect(recovery).toContainText(/approved links? (?:is|are) waiting to count\./);
+  writeTarget(found.id);
   await found.button.click();
   const dialog = hub.getByRole("alertdialog", { name: "Count Approved Linked Work" });
   await expect(dialog).toContainText(
@@ -397,6 +407,7 @@ async function sendForConfirmation(qa: QaCase, mode: Mode) {
           encodeFunctionData({ abi, functionName: "submitForConfirmation", args: [found.id] }) &&
         (await stateOf(found.id)) === 3,
     });
+  writeTarget(found.id);
   await found.button.click();
   expect(poolingCall(await sends.waitForAsk()).functionName).toBe("submitForConfirmation");
   await expect(line).toHaveText(CONFIRM_IN_WALLET);
@@ -446,6 +457,10 @@ async function editGroupReward(qa: QaCase, mode: Mode) {
       .last();
     const edit = hub.getByRole("button", { name: "Edit Reward", exact: true });
     if ((await edit.count()) && (await edit.isEnabled())) {
+      writeTarget(
+        (await pairs.nth(i).getAttribute("data-testid"))!.replace("pool-group-", ""),
+        "group"
+      );
       await edit.click();
       dialog = hub.getByRole("dialog", { name: "Edit Reward" });
       break;
