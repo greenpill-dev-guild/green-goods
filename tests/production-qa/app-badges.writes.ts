@@ -37,6 +37,7 @@ async function openClaimable(app: Page) {
   const name = (await tile.getAttribute("aria-label")) ?? (await tile.innerText());
   const title = (Object.keys(BADGES) as BadgeTitle[]).find((badge) => name.includes(badge));
   if (!title) throw new Error(`The claimable tile names no known badge: ${name}`);
+  test.info().annotations.push({ type: "badge", description: `${title} (${BADGES[title]})` });
   await tile.click();
   const dialog = app.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
