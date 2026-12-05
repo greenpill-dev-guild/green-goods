@@ -33,7 +33,7 @@ import {
   parseAbiParameters,
   toHex,
 } from "viem";
-import { InjectionUnsupported, type RequestHandler } from "./qa-injection";
+import type { RequestHandler } from "./qa-injection";
 
 type Scalar = string | number | boolean | null;
 
@@ -63,14 +63,14 @@ type FieldName = keyof typeof FIELDS;
 const FIELD_NAMES = Object.keys(FIELDS) as FieldName[];
 
 /** A decoded schema value, given the way a scenario writes it. Integers may be decimal strings. */
-export type DecodedInput = string | number | boolean | readonly string[];
+type DecodedInput = string | number | boolean | readonly string[];
 
 /**
  * What a scenario changes on one attestation. The identity fields (`id`, `schemaId`) and the raw
  * encodings (`data`, `decodedDataJson`) are not set directly: decoded values change through
  * `decoded`, which rewrites both encodings from the attestation's own schema.
  */
-export interface AttestationChange {
+interface AttestationChange {
   attester?: string;
   recipient?: string;
   /** Seconds. Setting one of `time` and `timeCreated` sets the other too, as EAS records them. */
@@ -107,8 +107,11 @@ export interface ResolvedEas {
   records: AttestationRecord[];
 }
 
+/** A read whose answer would not be what EAS would return for the injected state. */
+class EasInjectionUnsupported extends Error {}
+
 function unsupported(message: string): never {
-  throw new InjectionUnsupported(
+  throw new EasInjectionUnsupported(
     `Injected EAS state cannot answer this query faithfully: ${message}`
   );
 }
@@ -264,7 +267,7 @@ function withDecoded(
 const FIXED = new Set(["id", "schemaId", "data", "decodedDataJson"]);
 
 /** A record with `change` applied, every value checked against the field's type. */
-export function applyChange(record: AttestationRecord, change: AttestationChange = {}) {
+function applyChange(record: AttestationRecord, change: AttestationChange = {}) {
   let next: AttestationRecord = { ...record };
   for (const [field, value] of Object.entries(change)) {
     if (field === "decoded" || value === undefined) continue;
@@ -522,7 +525,7 @@ function argumentNode(name: string, value: ArgumentNode["value"]): ArgumentNode 
   return { kind: Kind.ARGUMENT, name: { kind: Kind.NAME, value: name }, value };
 }
 
-export interface EasPlan {
+interface EasPlan {
   query: string;
   variables: Record<string, unknown>;
   apply(data: Record<string, unknown>): Record<string, unknown>;
