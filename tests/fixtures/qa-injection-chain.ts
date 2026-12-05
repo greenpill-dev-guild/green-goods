@@ -22,7 +22,7 @@ import {
   multicall3Abi,
   toFunctionSelector,
 } from "viem";
-import { InjectionUnsupported, type RequestHandler } from "./qa-injection";
+import type { RequestHandler } from "./qa-injection";
 
 /** One contract read the scenario answers. */
 export interface ChainRead {
@@ -78,8 +78,10 @@ const AGGREGATE3 = toFunctionSelector(
   getAbiItem({ abi: multicall3Abi, name: "aggregate3" }) as AbiFunction
 );
 
+class ChainReadUnsupported extends Error {}
+
 function unsupported(message: string): never {
-  throw new InjectionUnsupported(`Injected chain state cannot answer this read: ${message}`);
+  throw new ChainReadUnsupported(`Injected chain state cannot answer this read: ${message}`);
 }
 
 interface PreparedRead {
@@ -298,7 +300,7 @@ function finishReply(reply: unknown, plan: Exclude<CallPlan, undefined>): unknow
 }
 
 /** What to send the node for one JSON-RPC body, and how to turn its reply into the page's. */
-export interface RpcPlan {
+interface RpcPlan {
   /** The body for the node, or undefined when every read is answered here. */
   forward?: unknown;
   finish(reply: unknown): unknown;

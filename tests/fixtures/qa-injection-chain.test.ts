@@ -18,8 +18,8 @@ import {
   prepareChainReads,
   RPC_HOSTS,
 } from "./qa-injection-chain";
-import { InjectionUnsupported } from "./qa-injection";
 
+const UNSUPPORTED = /^Injected chain state cannot answer this read/;
 const USDC = "0xaf88d065e77c8cc2239327c5edb3a432268e5831";
 const DAI = "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1";
 const MODULE = "0x15c8f6cf25aba2161cc04719b4c4a93c4146935d";
@@ -209,8 +209,7 @@ describe("planRpc", () => {
       },
       ethCall(1, MULTICALL, hidden),
     ];
-    for (const body of refused)
-      expect(() => planRpc(body, 42161, reads)).toThrow(InjectionUnsupported);
+    for (const body of refused) expect(() => planRpc(body, 42161, reads)).toThrow(UNSUPPORTED);
 
     // A changed field on a read that reverted on the real chain has nothing to change.
     const plan = planRpc(
@@ -223,9 +222,7 @@ describe("planRpc", () => {
       functionName: "aggregate3",
       result: [{ success: false, returnData: "0x" }],
     });
-    expect(() => plan.finish({ jsonrpc: "2.0", id: 2, result: reverted })).toThrow(
-      InjectionUnsupported
-    );
+    expect(() => plan.finish({ jsonrpc: "2.0", id: 2, result: reverted })).toThrow(UNSUPPORTED);
     expect(() =>
       prepareChainReads({
         chainId: 42161,

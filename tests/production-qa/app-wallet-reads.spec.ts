@@ -139,9 +139,9 @@ test("PWA-072 Search, paste and ENS identify recipients before the Send review",
   await expect(person.first().or(rejected)).toBeVisible({ timeout: 30_000 });
   if (await rejected.isVisible())
     blocked("Needs a reachable ENS resolver for the public vitalik.eth example.");
+  // Choosing someone moves straight on to the amount, under a Sending To line that carries
+  // their address.
   await person.first().click();
-  await expect(continueButton).toBeEnabled();
-  await continueButton.click();
   const selection = sheet.locator('[title^="0x"]').filter({ visible: true });
   await expect(selection.first()).toHaveAttribute("title", /^0x[0-9a-f]{40}$/i);
   await sheet.getByRole("button", { name: "Back", exact: true }).click();
@@ -155,7 +155,6 @@ test("PWA-072 Search, paste and ENS identify recipients before the Send review",
   await expect(input).toHaveValue(address);
   await expect(person.first()).toBeVisible();
   await person.first().click();
-  await continueButton.click();
   await expect(selection.first()).toHaveAttribute("title", new RegExp("^" + address + "$", "i"));
   await sheet.getByRole("textbox", { name: "How much", exact: true }).fill("0.01");
   const review = sheet.getByRole("button", { name: "Review", exact: true });

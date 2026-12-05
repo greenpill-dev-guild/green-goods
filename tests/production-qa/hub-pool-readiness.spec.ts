@@ -392,7 +392,8 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
   );
   await Promise.all([restored, retry.click()]);
   await expect(failing).toBeHidden();
-  await expect(plan).toHaveText(expectedPlan);
+  // innerText, as the plan was read before: the label and value sit on separate lines.
+  await expect.poll(() => plan.innerText()).toBe(expectedPlan);
   await expect.poll(displays).toEqual(expectedRows);
   expect(await hub.evaluate(() => performance.timeOrigin)).toBe(before);
 });
