@@ -114,6 +114,11 @@ for (const role of ["gardener", "steward"] as const) {
         await desired.click();
         await app.getByRole("button", { name: "Details", exact: true }).click();
         await app.locator("textarea").last().fill(draft);
+        // The App writes the draft 500 ms after typing stops and says "Saving…" to screen readers
+        // until it has; Home lists the draft only once it is written.
+        const saving = app.getByRole("status").filter({ hasText: /^Saving…$/ });
+        await expect(saving).toHaveCount(1);
+        await expect(saving).toHaveCount(0, { timeout: 15_000 });
         await app.goto(home.href);
         await expect(pending.getByText(/Learning Reflection/).first()).toBeVisible({
           timeout: 30_000,
