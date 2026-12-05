@@ -119,7 +119,8 @@ test("PWA-072 Search, paste and ENS identify recipients before the Send review",
   await rows.nth(funded).click();
   const input = sheet.getByRole("textbox", { name: "Search people, paste address or ENS" });
   const continueButton = sheet.getByRole("button", { name: "Continue", exact: true });
-  const person = sheet.locator('button[data-component="ItemRow"]:visible');
+  // Every recipient is a shared person row, which opens as one button.
+  const person = sheet.locator("button.gg-item-row:visible");
   const invalid = sheet.getByText("That doesn't look like a valid address or name.", {
     exact: true,
   });
