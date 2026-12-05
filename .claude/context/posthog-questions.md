@@ -228,6 +228,19 @@ Rules every new lifecycle event follows:
   offline queue in the browser, so a crash captured offline can carry an id Sentry never received.
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
+**Events from before PostHog connects.** The App and the Hub connect PostHog once the page has
+loaded and gone idle. Since PRD-1508, what is tracked before then (events, the sign-in identity and
+the build's registered properties) is held in memory, in order, and handed over when it connects;
+each event keeps the time it happened, the page it happened on and, where the browser can make
+one, an id, so its `timestamp` and `$current_url` are not the delivery's. They are delivered past
+posthog-js's own burst limit, which would drop part of a backlog silently; PostHog's server limits
+still apply. Before
+this, those calls were dropped: about three in four first-screen events over the 30 days to
+2026-11-15, and the identity of a session restored before PostHog connected. A page holds at most
+200 events; past that it sends one `telemetry_events_dropped` with `dropped_count` and `held_limit`
+when PostHog connects. A page closed before PostHog connects still loses what it held, except a
+crash report, which the device keeps.
+
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
 an anonymous id reconciled at sign-in; attempt ids with `retry_of_attempt_id` on work submission,
 work review and uploads (the upload's id passed to the Agent's signing request); funding events by
