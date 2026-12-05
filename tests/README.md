@@ -183,7 +183,7 @@ For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_
 
 ## Injected state for deployed reads
 
-A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its receipt notes that no scenario applied.
+A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its test report notes that no scenario applied.
 
 ```sh
 GREEN_GOODS_QA_INJECT=1 bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts --grep 'ADM-141'

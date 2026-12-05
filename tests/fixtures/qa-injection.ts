@@ -307,7 +307,7 @@ function scalarSelection(field: FieldNode): FieldNode[] {
  */
 export function planQuery(
   query: string,
-  variables: Record<string, unknown>,
+  supplied: Record<string, unknown>,
   scenario: Scenario,
   operationName?: string | null
 ): Plan | undefined {
@@ -321,6 +321,13 @@ export function planQuery(
       ? operations[0]
       : unsupported("a document with several operations and no operationName");
   if (!operation || operation.operation !== "query") return undefined;
+  // An omitted variable takes its declared default, as the indexer would read it.
+  const variables = { ...supplied };
+  for (const definition of operation.variableDefinitions ?? []) {
+    const name = definition.variable.name.value;
+    if (!(name in variables) && definition.defaultValue)
+      variables[name] = valueFromASTUntyped(definition.defaultValue);
+  }
   const overlays = scenario.overlays ?? [];
   const virtual = scenario.rows ?? [];
   const touched = new Set([...overlays.map((o) => o.entity), ...virtual.map((r) => r.entity)]);

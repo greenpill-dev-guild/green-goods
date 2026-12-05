@@ -196,6 +196,21 @@ describe("planQuery", () => {
     expect(data.Commitment).toEqual([{ commitmentId: "3" }, { commitmentId: "7" }]);
   });
 
+  it("reads an omitted variable's declared default", () => {
+    const plan = planQuery(
+      "query Q($take: Int = 1) { Commitment(where: {state: {_eq: EXPIRED}}, limit: $take) { commitmentId } }",
+      {},
+      ended
+    )!;
+    const data = plan.apply({
+      Commitment: [
+        { commitmentId: "3", chainId: 42161, state: "EXPIRED" },
+        { commitmentId: "7", chainId: 42161, state: "OPEN" },
+      ],
+    });
+    expect(data.Commitment).toEqual([{ commitmentId: "3" }]);
+  });
+
   it("applies distinct_on after the change, so an older row can win its group", () => {
     const plan = planQuery(
       `query Q {
