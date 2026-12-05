@@ -79,6 +79,7 @@ import en from "../../../i18n/en.json";
 import { connectivityStore } from "../../../stores/connectivity";
 import { appCodeRecovery } from "../../../modules/app/cache-recovery";
 import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
+import { setTelemetryAccount } from "../../../modules/app/telemetry-context";
 
 const CHECKED = "2026-09-17T10:00:00.000Z";
 const WORK_UID = `0x${"AB".repeat(32)}`;
@@ -326,6 +327,7 @@ describe("useWorkUploads", () => {
         chainId: 42161,
         sender: mocks.sender,
         jobIds: undefined,
+        attemptId: expect.any(String),
       },
       { ports: true }
     );
@@ -356,6 +358,60 @@ describe("useWorkUploads", () => {
       expect.objectContaining({ jobIds: [workHere.id, reviewHere.id, preparingHere.id] }),
       { ports: true }
     );
+    // The tap says it was a garden's, and counts what it could send: the ready items there,
+    // not the one still preparing (PRD-1508).
+    expect(analytics.started).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scope: "garden", itemCount: 2 })
+    );
+  });
+
+  it("joins each tap's records on one attempt, hands it to the upload, and names a repeated tap's retry", async () => {
+    mocks.jobs = [queued("work", { preparation: { status: "ready", checkedAt: CHECKED } })];
+    mocks.uploadQueuedWork.mockResolvedValue({ status: "declined", sent: 0, flagged: 0 });
+    const { result } = renderHookWithProviders(() => useWorkUploads());
+    await waitFor(() => expect(result.current.readyCount).toBe(1));
+
+    for (let tap = 0; tap < 2; tap += 1) {
+      await act(async () => {
+        await result.current.upload();
+      });
+    }
+
+    const starts = analytics.started.mock.calls.map(([event]) => event);
+    const ends = analytics.finished.mock.calls.map(([event]) => event);
+    const handed = mocks.uploadQueuedWork.mock.calls.map(([input]) => input.attemptId);
+    expect(handed).toEqual(starts.map((event) => event.attemptId));
+    expect(ends.map((event) => event.attemptId)).toEqual(handed);
+    expect(handed[1]).not.toBe(handed[0]);
+    expect(starts[1]).toMatchObject({ retryOfAttemptId: handed[0] });
+  });
+
+  it("records a tap's ending only under the account that tapped (PRD-1508)", async () => {
+    let finish!: (outcome: unknown) => void;
+    mocks.uploadQueuedWork.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    void setTelemetryAccount("0x1111111111111111111111111111111111111111");
+    try {
+      const { result } = renderHookWithProviders(() => useWorkUploads());
+      let uploading!: Promise<unknown>;
+      act(() => {
+        uploading = result.current.upload();
+      });
+      await waitFor(() => expect(mocks.uploadQueuedWork).toHaveBeenCalled());
+      void setTelemetryAccount("0x2222222222222222222222222222222222222222");
+      await act(async () => {
+        finish({ status: "uploaded", sent: 1, flagged: 0 });
+        await uploading;
+      });
+
+      expect(analytics.started).toHaveBeenCalledOnce();
+      expect(analytics.finished).not.toHaveBeenCalled();
+    } finally {
+      void setTelemetryAccount(null);
+    }
   });
 
   it("reports an upload that stopped unexpectedly instead of swallowing it", async () => {
