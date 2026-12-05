@@ -3,6 +3,7 @@ import { GraphQLClient, type RequestDocument } from "graphql-request";
 
 import { getEasGraphqlUrl, getIndexerUrl } from "../../config/blockchain";
 import { type Dependency, reportDependencyFailure } from "../app/dependency-failures";
+import { trackGraphQLError } from "../app/error-tracking";
 import { connectivityStore } from "../../stores/connectivity";
 import { withCombinedAbortSignal } from "../../utils/abort-signals";
 
@@ -65,6 +66,35 @@ export function withTimeout<T>(
   });
 }
 
+// A service that answers a read with these is struggling, not refusing our query.
+const STRUGGLING_STATUSES = new Set([408, 429]);
+const STRUGGLING_MESSAGE =
+  /timed? ?out|timeout|connection pool|too many (connections|requests)|unavailable/i;
+
+/**
+ * Whether a read failed because the service did (no answer, a timeout, an overloaded or broken
+ * server) rather than because it rejected our query. A rejected query (a field the schema lacks,
+ * a variable of the wrong type) is our bug and stays an app error.
+ */
+function isDependencyFailure(error: unknown): boolean {
+  if (error instanceof TimeoutError) return true;
+  const response = (error as { response?: { status?: unknown; errors?: unknown } } | null)
+    ?.response;
+  // No answer at all: the request never got through (a failed fetch, a dropped connection).
+  if (!response || typeof response !== "object") return true;
+  const status = typeof response.status === "number" ? response.status : 0;
+  if (status >= 500 || STRUGGLING_STATUSES.has(status)) return true;
+  // Some services answer an overload with 200 and an error, such as the EAS index's
+  // connection-pool timeouts of November 2026.
+  const errors = Array.isArray(response.errors) ? response.errors : [];
+  return (
+    errors.length > 0 &&
+    errors.every((entry) =>
+      STRUGGLING_MESSAGE.test(String((entry as { message?: unknown })?.message))
+    )
+  );
+}
+
 export interface GraphQLReader {
   query<TData, TVariables extends Record<string, unknown> = Record<string, unknown>>(
     document: TypedDocumentNode<TData, TVariables> | RequestDocument,
@@ -84,7 +114,7 @@ export class GQLClient implements GraphQLReader {
   constructor(
     private readonly url: string,
     /** Which outside service this client reads, for reporting its failures. */
-    private readonly dependency: Dependency = "indexer"
+    private readonly dependency: Dependency
   ) {
     this.client = new GraphQLClient(url, {
       headers: {
@@ -131,16 +161,27 @@ export class GQLClient implements GraphQLReader {
       // A device that changes networks breaks requests to every service; only a
       // failure on a connection that stayed steady for the whole request is a
       // failure of this one.
-      // A failed outside read is a dependency failure, not an app error: report it once per
-      // session and endpoint, not on every retry (PRD-594).
       void connectivityStore.failedOnSteadyConnection(startedAt).then((steady) => {
         if (!steady) return;
-        reportDependencyFailure({
-          dependency: this.dependency,
-          url: this.url,
-          operationName,
-          error: normalizedError,
-          timeoutMs: error instanceof TimeoutError ? error.timeoutMs : undefined,
+        // The service's own trouble is a dependency failure, reported once per endpoint rather
+        // than on every retry (PRD-594). A query it rejected is our bug: an app error, as before.
+        if (isDependencyFailure(error)) {
+          reportDependencyFailure({
+            dependency: this.dependency,
+            url: this.url,
+            operationName,
+            error: normalizedError,
+            timeoutMs: error instanceof TimeoutError ? error.timeoutMs : undefined,
+          });
+          return;
+        }
+        trackGraphQLError(normalizedError, {
+          source: "GQLClient.query",
+          userAction: operationName
+            ? `executing ${operationName} query`
+            : "executing GraphQL query",
+          recoverable: true,
+          metadata: { operation_name: operationName, is_timeout: false, is_offline: false },
         });
       });
 

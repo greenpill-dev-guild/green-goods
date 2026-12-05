@@ -8,7 +8,7 @@ const INDEXER = "https://indexer.hyperindex.xyz/abc123/v1/graphql";
 const EAS = "https://arbitrum.easscan.org/graphql";
 
 // dependency_failed goes out only from a production build, decided when the module loads.
-async function load() {
+async function load({ connected = true } = {}) {
   vi.resetModules();
   vi.stubEnv("DEV", false);
   const { registerTelemetrySink } = await import("../../../modules/app/telemetry-sink");
@@ -20,10 +20,12 @@ async function load() {
 
   const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
   const filed: Array<{ error: Error; context: ExternalErrorReporterContext }> = [];
-  const unregisterSink = registerTelemetrySink({
-    capture: (event, properties) => tracked.push({ event, properties }),
-    isReady: () => true,
-  });
+  const sink = {
+    capture: (event: string, properties: Record<string, unknown>) =>
+      tracked.push({ event, properties }),
+    isReady: () => connected,
+  };
+  const unregisterSink = registerTelemetrySink(sink);
   const unregisterReporter = registerExternalErrorReporter((error, context) => {
     filed.push({ error, context });
   });
@@ -32,6 +34,9 @@ async function load() {
     getBreadcrumbs,
     tracked,
     filed,
+    connect: () => {
+      connected = true;
+    },
     stop: () => {
       unregisterSink();
       unregisterReporter();
@@ -44,9 +49,12 @@ const timeout = () =>
 
 describe("failed outside reads", () => {
   beforeEach(() => sessionStorage.clear());
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
 
-  it("reports an endpoint's first failure once, as a warning grouped by endpoint", async () => {
+  it("reports an endpoint's first failure once, as a warning grouped by service and host", async () => {
     const t = await load();
     try {
       t.reportDependencyFailure({
@@ -69,24 +77,21 @@ describe("failed outside reads", () => {
     expect(t.tracked.map(({ event }) => event)).toEqual(["dependency_failed"]);
     expect(t.tracked[0]?.properties).toMatchObject({
       dependency: "indexer",
-      endpoint: "indexer.hyperindex.xyz/abc123/v1/graphql",
+      endpoint: "indexer.hyperindex.xyz",
       operation_name: "getGardens",
       is_timeout: true,
       timeout_ms: 12_000,
       error_type: "TimeoutError",
-      error_fingerprint: "dependency::indexer::indexer.hyperindex.xyz/abc123/v1/graphql",
+      error_fingerprint: "dependency::indexer::indexer.hyperindex.xyz",
     });
     expect(t.filed).toHaveLength(1);
     expect(t.filed[0]?.context).toMatchObject({
       severity: "warning",
       category: "dependency",
-      fingerprint: "dependency::indexer::indexer.hyperindex.xyz/abc123/v1/graphql",
+      fingerprint: "dependency::indexer::indexer.hyperindex.xyz",
     });
-    // The later failure is not lost: an app error that follows carries it.
-    expect(t.getBreadcrumbs().map((crumb) => crumb.data?.operation_name)).toEqual([
-      "getGardens",
-      "getGardeners",
-    ]);
+    // One breadcrumb per endpoint, so an outage does not push out what the person did.
+    expect(t.getBreadcrumbs().map((crumb) => crumb.action)).toEqual(["dependency_failed"]);
   });
 
   it("reports each endpoint on its own", async () => {
@@ -104,40 +109,65 @@ describe("failed outside reads", () => {
     }
 
     expect(t.tracked.map(({ properties }) => properties.endpoint)).toEqual([
-      "indexer.hyperindex.xyz/abc123/v1/graphql",
-      "arbitrum.easscan.org/graphql",
+      "indexer.hyperindex.xyz",
+      "arbitrum.easscan.org",
     ]);
     expect(t.tracked[1]?.properties).toMatchObject({ dependency: "eas", is_timeout: false });
   });
 
-  it("stays quiet about an endpoint already reported in this session after a reload", async () => {
+  it("stays quiet about an endpoint after a reload, and reports it again half an hour later", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
     const first = await load();
     first.reportDependencyFailure({ dependency: "eas", url: EAS, error: timeout() });
     first.stop();
 
+    vi.setSystemTime(new Date("2026-12-05T10:20:00Z"));
     const reloaded = await load();
+    reloaded.reportDependencyFailure({ dependency: "eas", url: EAS, error: timeout() });
+    vi.setSystemTime(new Date("2026-12-05T10:31:00Z"));
     reloaded.reportDependencyFailure({ dependency: "eas", url: EAS, error: timeout() });
     reloaded.stop();
 
     expect(first.tracked).toHaveLength(1);
-    expect(reloaded.tracked).toHaveLength(0);
-    expect(reloaded.filed).toHaveLength(0);
+    expect(reloaded.tracked).toHaveLength(1);
+    expect(reloaded.filed).toHaveLength(1);
   });
 
-  it("reports only the endpoint's host and path", async () => {
+  it("reports again once telemetry connects if the first report came before it", async () => {
+    const t = await load({ connected: false });
+    try {
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.connect();
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+    } finally {
+      t.stop();
+    }
+
+    // One from before (the transport may not have taken it) and one after.
+    expect(t.filed).toHaveLength(2);
+  });
+
+  it("reports only the host: a path or query can carry an API key", async () => {
     const t = await load();
     try {
       t.reportDependencyFailure({
-        dependency: "indexer",
-        url: "https://user:pass@indexer.example/v1/graphql?apikey=secret",
+        dependency: "gardens-subgraph",
+        url: "https://user:pass@gateway.thegraph.com/api/secret-key/subgraphs/id/abc?apikey=secret",
         error: new TypeError("Failed to fetch"),
       });
     } finally {
       t.stop();
     }
 
-    const serialized = JSON.stringify([t.tracked, t.filed.map(({ context }) => context)]);
-    expect(t.tracked[0]?.properties.endpoint).toBe("indexer.example/v1/graphql");
+    const serialized = JSON.stringify([
+      t.tracked,
+      t.filed.map(({ context }) => context),
+      t.getBreadcrumbs(),
+    ]);
+    expect(t.tracked[0]?.properties.endpoint).toBe("gateway.thegraph.com");
     expect(serialized).not.toContain("secret");
     expect(serialized).not.toContain("pass@");
   });
