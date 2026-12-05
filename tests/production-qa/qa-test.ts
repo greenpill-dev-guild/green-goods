@@ -366,6 +366,11 @@ export const test = base.extend<
           },
           [easHandler, chainHandler]
         );
+      } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
+        testInfo.annotations.push({
+          type: "injected state",
+          description: "no scenario for this case, so it read the deployed indexer as it is",
+        });
       }
       // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
       // the QA browser opens.
@@ -429,13 +434,19 @@ export const test = base.extend<
           type: "injected state",
           description: injection.error
             ? `scenario failed: ${injection.error}`
-            : `${injection.summary ?? "scenario not reached"} (${injection.queries} queries answered)`,
+            : `${injection.summary ?? "scenario not reached"} (${injection.pageAnswers} answers to the page, ${injection.queries} in all)`,
         });
       }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
+      // A pass with injected state needs the page itself to have read the changed records.
+      const unproven =
+        injection !== undefined &&
+        !blockedNote &&
+        testInfo.status === "passed" &&
+        injection.pageAnswers === 0;
       const verdict =
-        refused.length || injection?.error
+        refused.length || injection?.error || unproven
           ? "fail"
           : blockedNote
             ? "blocked"
@@ -471,12 +482,15 @@ export const test = base.extend<
           blockedReason: refused.length ? undefined : blockedNote,
           failure: refused.length
             ? `requests refused as writes: ${refused.join("; ")}`
-            : testInfo.error?.message?.split("\n")[0],
+            : unproven
+              ? "the page received no injected state"
+              : testInfo.error?.message?.split("\n")[0],
         });
       } finally {
         expect(refused, "no request would have written").toEqual([]);
         // A run that could not apply its scenario, or answered a query with an error, proves nothing.
         expect(injection?.error, "the injected state applied to every query").toBeUndefined();
+        expect(unproven, "the page received injected state").toBe(false);
       }
     }
   },
