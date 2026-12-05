@@ -4,6 +4,8 @@ import { useIntl } from "react-intl";
 import { toastService } from "../../components/toast";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { logger } from "../../modules/app/logger";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
+import { getTelemetryAccount } from "../../modules/app/telemetry-context";
 import { appCodeRecovery } from "../../modules/app/cache-recovery";
 import { jobQueueDB } from "../../modules/job-queue/db";
 import { jobQueue } from "../../modules/job-queue/default-instance";
@@ -82,6 +84,14 @@ export interface WorkUploads {
 
 /** Whether a garden-scoped list shows an item naming these gardens (`useActiveGarden`). */
 type GardenScopeFilter = (gardens: readonly (string | null | undefined)[]) => boolean;
+
+/** One tap: every item, a garden's items, or the ones picked. */
+type UploadTapRequest = { scope: "all" | "garden" | "selected"; jobIds?: readonly string[] };
+
+/** A tap after an earlier one on the same items is its retry (PRD-1601). */
+const tapOnItems = createAttemptLinker();
+/** Each tap's attempt and the account that tapped, for its upload. */
+const tapAttempts = new WeakMap<UploadTapRequest, { attemptId: string; account: string | null }>();
 
 function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
   const statuses = new Map<string, QueuedUploadStatus>();
@@ -164,7 +174,8 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
   }, []);
 
   const mutation = useMutation({
-    mutationFn: async (jobIds?: readonly string[]): Promise<UploadOutcome | undefined> => {
+    mutationFn: async (request: UploadTapRequest): Promise<UploadOutcome | undefined> => {
+      const { jobIds } = request;
       if (!userAddress || !sender) {
         toastService.info({
           id: "work-uploads",
@@ -183,33 +194,52 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
         import("../../modules/work/upload-queued-work"),
         import("../../modules/work/upload-queued-work-defaults"),
       ]);
+      const tap = tapAttempts.get(request);
+      const ports = await createDefaultUploadQueuedWorkPorts();
+      const { recordItem } = ports;
+      // Like the tap's ending, its items are recorded only under the account that tapped.
+      ports.recordItem = (job, record) => {
+        if (getTelemetryAccount() === tap?.account) recordItem?.(job, record);
+      };
       return uploadQueuedWork(
-        { userAddress, chainId, sender, jobIds },
-        await createDefaultUploadQueuedWorkPorts()
+        { userAddress, chainId, sender, jobIds, attemptId: tap?.attemptId },
+        ports
       );
     },
     // Each tap leaves its start before anything is signed, and its end, even one that sent
     // nothing: a page suspended mid-prompt still shows that someone tried (PRD-1495).
     // A record never decides the upload: both callbacks run inside the mutation.
-    onMutate: (jobIds) => {
+    onMutate: (request) => {
+      // A tap retries an earlier one only for the same account and the same items.
+      const account = getTelemetryAccount();
+      const items = [...(request.jobIds ?? summary.scopedJobIds)].sort().join();
+      const press = tapOnItems(`${account}:${request.scope}:${items}`);
+      tapAttempts.set(request, { attemptId: press.attemptId, account });
       const tap = {
-        scope: jobIds ? ("selected" as const) : ("all" as const),
+        ...press,
+        scope: request.scope,
         authMode: sender?.authMode,
+        // Its ending is recorded only under the account that tapped (PRD-1508).
+        account,
         startedAt: Date.now(),
       };
       recordBestEffort(() =>
         trackQueuedUploadStarted({
+          ...press,
           scope: tap.scope,
-          itemCount: jobIds?.length ?? summary.readyCount,
+          // What the person could send: the ready items in scope, not every item listed.
+          itemCount:
+            request.scope === "selected" ? (request.jobIds?.length ?? 0) : summary.readyCount,
           authMode: tap.authMode,
         })
       );
       return tap;
     },
-    onSettled: (outcome, error, _jobIds, tap) => {
-      if (!tap) return;
+    onSettled: (outcome, error, _request, tap) => {
+      if (!tap || getTelemetryAccount() !== tap.account) return;
       recordBestEffort(() =>
         trackQueuedUploadFinished({
+          attemptId: tap.attemptId,
           scope: tap.scope,
           authMode: tap.authMode,
           durationMs: Date.now() - tap.startedAt,
@@ -281,8 +311,11 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
       return "working";
     },
     // The upload reads each job's readiness again; scoped, it is handed this list's jobs only.
-    upload: () => mutation.mutateAsync(inScope ? summary.scopedJobIds : undefined),
-    uploadOne: (jobId) => mutation.mutateAsync([jobId]),
+    upload: () =>
+      mutation.mutateAsync(
+        inScope ? { scope: "garden", jobIds: summary.scopedJobIds } : { scope: "all" }
+      ),
+    uploadOne: (jobId) => mutation.mutateAsync({ scope: "selected", jobIds: [jobId] }),
     retryOne: async (jobId) => {
       await jobQueue.retryJob(jobId);
       scheduleUploadPreparation();

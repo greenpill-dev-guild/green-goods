@@ -116,8 +116,9 @@ What each event about uploading work means, so a question counts the ending it i
 records `work_submission_started` and then one ending. The queue records `offline_job_*` events for
 each try its processor runs, such as the send when the App opens or a passkey Submit's send. A
 batched Upload all or Upload now sends its items in one call outside the processor: the tap is
-recorded (`queued_upload_started`, `queued_upload_finished`), and a job gets its own event only where
-the processor runs, such as `offline_job_processed` when the queue settles an item that was sent. A
+recorded (`queued_upload_started`, `queued_upload_finished`), and so is each item it tried
+(`queued_upload_item_*`); the processor's own events follow, such as `offline_job_processed` when the
+queue settles an item that was sent. A
 wallet Submit also sends outside the processor, and records `offline_job_processed` when its work
 lands.
 
@@ -136,7 +137,9 @@ lands.
 | `offline_job_processed` | A queued job reached the chain. |
 | `offline_job_failed` | A try failed and will be retried; `offline_job_permanently_failed` when it will not be. |
 | `offline_job_discarded` | A job left the queue unsent because it was thrown away. `reason` is `discarded` for the job a discard was called on (a person's tap, or the app rolling back an act that didn't go) or `with-another` for one that went with it; `attempts` and `parsed_error_family` say after what. Recorded from builds after 2026-11-21 (PRD-1478). |
-| `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). |
+| `offline_job_awaiting_index` | A queued send went out and reached the chain, and the indexer has not shown its record yet (PRD-1508). Before, it was `offline_job_skipped` with `reason: pending_materialization`, which reads as nothing sent. |
+| `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). `scope` is `all`, `garden` (a garden's list) or `selected`; `item_count` is how many items in scope were ready to send, or for `selected` how many were picked. Both carry the tap's `attempt_id`; the start of the same account's tap on the same set of items again names the one before in `retry_of_attempt_id`. The ending is recorded only while the account that tapped is still signed in. |
+| `queued_upload_item_started`, `queued_upload_item_ended` | Each item a batched tap tried, under the tap's `attempt_id`, before anything is signed, then its `ending`: `sent`, `flagged` (the chain would refuse it), `declined`, `failed`, `unconfirmed` (it went out and its receipt has not come) or `reverted`. Only `job_kind` names the item, each item gets one ending, and both are recorded only under the account that tapped (PRD-1508). An item the queue finds already done elsewhere is settled by the queue's own events, so a tap's `sent` can exceed its items' `sent` endings. An embedded wallet's tap sends one item at a time through the queue, which records `offline_job_*` without the tap's id. |
 
 Every Submit event, the wallet request events included, carries `attempt_id`, one per press, and
 `garden_address`, the garden the press was for; `work_submission_started` also carries
@@ -218,6 +221,7 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes for a single decision: `attempt_id` per press, kept by a wallet decision resumed after a reload; the same account's second press on the same work names the press before in `retry_of_attempt_id`. Not yet on batch review or on the queue's own job events |
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
+| Upload all and Upload now | `queued_upload_started`, `queued_upload_finished`, and `queued_upload_item_started`, `queued_upload_item_ended` for each item a batched tap tried. | Yes: each tap is one attempt, and the items of a batched tap carry its `attempt_id` (an embedded wallet's do not) |
 | `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
 | `card_funding_*` | `funding_intent_started`, `funding_intent_ended` (Agent). | Yes: the intent's id |
 | Any other act that signs or sends | `send_act_started`, `send_act_ended`. | Yes |
@@ -237,8 +241,8 @@ Rules every new lifecycle event follows:
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids on uploads and the queue's jobs (the upload's id
-passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
+an anonymous id reconciled at sign-in; attempt ids on the queue's own job events and on media
+uploads (the upload's id passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
 unhandled errors.
 
 ---
