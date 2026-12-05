@@ -89,6 +89,8 @@ export interface InitAgentAnalyticsOptions {
 export interface AgentEventSubject {
   account?: string | null;
   garden?: string | null;
+  /** A Card Endow campaign's slug, which names no garden address (PRD-1601). */
+  campaign?: string | null;
 }
 
 interface AgentSegmentationRecords {
@@ -115,13 +117,16 @@ function campaignSlug(value: string | null | undefined): string | null {
   return CAMPAIGN_SLUG.test(slug) ? slug : null;
 }
 
+/**
+ * The test campaigns, or null when unset or when any entry is not a slug: like the address lists,
+ * a list that cannot all be read is treated as unset, so its own test traffic is never counted as
+ * real.
+ */
 function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
-  if (!value?.trim()) return null;
-  const slugs = value
-    .split(",")
-    .map(campaignSlug)
-    .filter((slug): slug is string => slug !== null);
-  return slugs.length > 0 ? new Set(slugs) : null;
+  const entries = value?.split(",").filter((entry) => entry.trim() !== "") ?? [];
+  if (entries.length === 0) return null;
+  const slugs = entries.map(campaignSlug);
+  return slugs.every((slug) => slug !== null) ? new Set(slugs as string[]) : null;
 }
 
 let client: AgentAnalyticsClient | null = null;
@@ -139,7 +144,7 @@ function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentati
     // A Card Endow funding names its campaign by slug where other events name a garden.
     is_test_garden: normalizeTelemetryAddress(subject.garden)
       ? classifyTestTraffic(records.testGardens, normalizeTelemetryAddress(subject.garden))
-      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.garden)),
+      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.campaign)),
   };
 }
 
@@ -254,13 +259,13 @@ type FundingIntentAnalyticsProperties = {
 export function trackFundingIntentEvent(
   event: "funding_intent_started" | "funding_intent_ended",
   properties: FundingIntentAnalyticsProperties,
-  garden: string
+  subject: AgentEventSubject
 ): Promise<void> {
   return trackAgentEvent(
     event,
     RUNTIME_DISTINCT_ID,
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
-    { garden }
+    subject
   );
 }
 

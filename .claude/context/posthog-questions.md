@@ -89,7 +89,9 @@ Every App, Hub and Agent event says whether it came from one of our test account
 `is_test_account` and `is_test_garden` are `true`, `false` or `unknown` (PRD-1560). A question that
 counts people or their work leaves test traffic out with
 `AND coalesce(toString(properties.is_test_account), 'unknown') != 'true'`, and the same for
-`is_test_garden` where it reads a garden. The flags stay `unknown` until the deployments list the
+`is_test_garden` where it reads a garden. The canonical blocks below do not carry it yet: add it
+to a question's block, with a version note, when that block is next revised, rather than to a run
+of it. The flags stay `unknown` until the deployments list the
 test accounts, gardens and campaigns (`TELEMETRY_TEST_ACCOUNTS`, `TELEMETRY_TEST_GARDENS`,
 `TELEMETRY_TEST_CAMPAIGNS`), so check a window's `unknown` share before trusting a split.
 

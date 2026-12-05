@@ -102,6 +102,8 @@ describe("funding intent attempts (PRD-1561)", () => {
     await store.create({ ...intent, id: "fi_real", gardenId: "community-garden" });
     await store.create({ ...intent, id: "fi_fund", gardenId: GARDEN });
 
+    await store.create({ ...intent, id: "fi_donate", fundingIntent: "donate", gardenId: "a-slug" });
+
     expect(
       mockPostHog.capture.mock.calls.map(([{ properties }]) => [
         properties.attempt_id,
@@ -112,7 +114,25 @@ describe("funding intent attempts (PRD-1561)", () => {
       ["fi_real", false],
       // A garden named by its address is still placed against the test gardens.
       ["fi_fund", true],
+      // Only Card Endow names a campaign; another funding's non-address garden stays unplaced.
+      ["fi_donate", "unknown"],
     ]);
+  });
+
+  it("treats a test campaign list with any unreadable entry as unset, never as real traffic", async () => {
+    resetAgentAnalyticsForTests();
+    initAgentAnalytics({
+      apiKey: "phc_agent_test",
+      enabled: true,
+      testCampaigns: "QA Endow, attempt-garden",
+    });
+    const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
+
+    await store.create(intent);
+
+    expect(mockPostHog.capture.mock.calls[0]?.[0].properties).toMatchObject({
+      is_test_garden: "unknown",
+    });
   });
 
   it("records one ending when two deliveries settle the same intent together", async () => {

@@ -218,11 +218,11 @@ export function useMarketplaceApprovals(): UseMarketplaceApprovalsResult {
       if (!scope || !store().begin(scope)) return "held";
       try {
         await sender.assertOwnership?.(steward, chainId);
-        // The press's read failed: the act records that ending.
-        if (read && "error" in read) throw read.error;
-        // The press read the approvals once, before this run; only a press with no steward has no
-        // read, and it stopped above.
-        const { txs } = read as Extract<ApprovalRead, { txs: unknown }>;
+        // The press read the approvals once, before this run; only a press with no steward or
+        // sender has no read, and it stopped above. A read that failed is the act's ending.
+        if (!read) throw new Error("The approvals were not read");
+        if ("error" in read) throw read.error;
+        const { txs } = read;
         const sends = (
           [
             ["exchangeApproved", txs.grantExchange],
