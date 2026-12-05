@@ -159,7 +159,8 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
       "Needs a commitment act that gave up on this device; a fresh browser holds none (run with injected state)."
     );
 
-  // A live promise on the gardener's own list, as the drawer shows it.
+  // A live promise on the gardener's own list, as the drawer shows it. The scenario supplies one,
+  // so an empty drawer here is a failure, not a missing fixture.
   const openDrawer = async () => {
     await app.goto(home);
     await app.getByRole("button", { name: /^(Open Promises|Promises, )/ }).click();
@@ -167,20 +168,13 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   await openDrawer();
   // The drawer's own rows; Home lists promises of its own underneath.
   const rows = app.getByRole("dialog").locator('[data-component="CommitmentRow"]');
-  const listed = await rows
-    .first()
-    .waitFor({ state: "visible", timeout: 30_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!listed) blocked("Needs a live promise on the QA gardener's list to carry the act.");
-  // A row names its promise once the promise's words have loaded; until then it shows its units.
-  await app.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
-  const title = (await rows.first().innerText()).split("\n")[0].trim();
+  await expect(rows.first(), "the drawer lists the gardener's live promise").toBeVisible({
+    timeout: 30_000,
+  });
   await rows.first().click();
   await expect(app).toHaveURL(/\/home\/0x[0-9a-f]{40}\/commitments\/\d+$/i);
   const [, garden, commitmentId] =
     new URL(app.url()).pathname.match(/^\/home\/(0x[0-9a-fA-F]{40})\/commitments\/(\d+)$/) ?? [];
-  const detail = app.url();
 
   const act = gaveUpSubmit({
     account: gardener,
@@ -191,16 +185,21 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   await seedDevice(app, [act], `a Submit for Confirmation on promise ${commitmentId} that gave up`);
   await forgetQueueReading(app);
 
-  // The drawer marks the promise's row before the act is discarded.
+  // The drawer marks exactly one promise, and it opens the promise the act belongs to: the row is
+  // found by its mark and checked by its id, not by its title, which loads after its units.
   await openDrawer();
-  const row = rows.filter({ hasText: title }).first();
-  await expect(row, "the drawer marks the promise whose act gave up").toHaveAttribute(
-    "data-pending",
-    "sendFailed",
-    { timeout: 30_000 }
+  await expect(rows.first(), "the drawer has loaded").toBeVisible({ timeout: 30_000 });
+  const marked = app
+    .getByRole("dialog")
+    .locator('[data-component="CommitmentRow"][data-pending="sendFailed"]');
+  await expect(marked, "the drawer marks the promise whose act gave up").toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await marked.click();
+  await expect(app, "the marked row is that promise").toHaveURL(
+    new RegExp(`/commitments/${commitmentId}$`)
   );
 
-  await app.goto(detail);
   const alert = app.getByRole("alert").filter({ hasText: "The send gave up" });
   await expect(alert, "the promise shows the act that gave up").toBeVisible({ timeout: 30_000 });
   await expect(
@@ -211,9 +210,6 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   expect(await onDevice(app, act), "the queue no longer holds the act").toBe(false);
 
   await openDrawer();
-  await expect(row, "the promise is listed again").toBeVisible({ timeout: 30_000 });
-  await expect(row, "the drawer's failure mark clears").not.toHaveAttribute(
-    "data-pending",
-    "sendFailed"
-  );
+  await expect(rows.first(), "the drawer has loaded again").toBeVisible({ timeout: 30_000 });
+  await expect(marked, "the drawer's failure mark clears").toHaveCount(0);
 });

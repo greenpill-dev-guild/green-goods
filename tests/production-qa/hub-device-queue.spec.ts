@@ -53,34 +53,43 @@ test("ADM-128 Discard removes a queued creation that was never sent", async ({ q
       "Needs a creation queued on this device and never sent; a fresh browser holds none (run with injected state)."
     );
 
-  const title = "QA queued creation";
-  const creation = queuedCreation({
-    account: steward,
-    chainId,
-    garden,
-    poolId: BigInt(poolId),
-    title,
-    unitLabel: "visits",
-  });
-  await seedDevice(hub, [creation], `"${title}", an Offer queued for the QA pool and never sent`);
+  // Two unsent creations: one to discard, and one kept, whose row after the reload shows the queue
+  // has been read again, so the discarded one's absence is not just an unread list.
+  const queued = (title: string) =>
+    queuedCreation({
+      account: steward,
+      chainId,
+      garden,
+      poolId: BigInt(poolId),
+      title,
+      unitLabel: "visits",
+    });
+  const discarded = queued("QA queued creation to discard");
+  const kept = queued("QA queued creation to keep");
+  await seedDevice(hub, [discarded, kept], "two Offers queued for the QA pool and never sent");
   await forgetQueueReading(hub);
   await hub.reload();
-  const row = card
-    .getByTestId("pool-queued")
-    .locator('[data-component="PoolQueuedRow"]')
-    .filter({ hasText: title });
+  const queuedRow = (title: string) =>
+    card
+      .getByTestId("pool-queued")
+      .locator('[data-component="PoolQueuedRow"]')
+      .filter({ hasText: title });
+  const row = queuedRow("QA queued creation to discard");
+  const keptRow = queuedRow("QA queued creation to keep");
   await expect(row, "the queued creation is listed").toBeVisible({ timeout: 45_000 });
+  await expect(keptRow).toBeVisible();
   await expect(row).toHaveAttribute("data-pending", "notSent");
   await expect(row.getByText("Not sent", { exact: true })).toBeVisible();
 
   await row.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(row, "Discard removes the row at once").toHaveCount(0);
-  expect(await onDevice(hub, creation), "the queue no longer holds the creation").toBe(false);
+  await expect(keptRow, "only that row goes").toBeVisible();
+  expect(await onDevice(hub, discarded), "the queue no longer holds the creation").toBe(false);
+  expect(await onDevice(hub, kept), "the queue still holds the other").toBe(true);
 
   await hub.reload();
-  await expect(seed, "the pool tab has loaded again").toBeVisible({ timeout: 45_000 });
-  await expect(
-    hub.locator('[data-component="PoolQueuedRow"]').filter({ hasText: title }),
-    "the creation does not return after a reload"
-  ).toHaveCount(0);
+  await expect(keptRow, "the queue has been read again after the reload").toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(row, "the discarded creation does not return after a reload").toHaveCount(0);
 });
