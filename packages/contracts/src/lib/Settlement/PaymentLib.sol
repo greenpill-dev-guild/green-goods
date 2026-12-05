@@ -261,10 +261,6 @@ library SettlementPaymentLib {
         ) revert ISettlementModule.NotSettlementSteward(msg.sender, garden);
     }
 
-    // ---------------------------------------------------------------------
-    // The module's storage, from the slots it handed over
-    // ---------------------------------------------------------------------
-
     function _plans(Context memory context) private pure returns (SettlementPlanLib.State storage plans) {
         uint256 slot = context.planStateSlot;
         // solhint-disable-next-line no-inline-assembly

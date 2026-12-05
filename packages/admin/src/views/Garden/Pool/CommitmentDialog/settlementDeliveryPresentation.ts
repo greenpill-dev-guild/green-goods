@@ -55,7 +55,7 @@ const FAILURE_REASONS: Record<number, Message> = {
   },
 };
 
-export function failureReason(code: number | null, intl: IntlShape): string {
+function failureReason(code: number | null, intl: IntlShape): string {
   const message = code === null ? undefined : FAILURE_REASONS[code];
   return intl.formatMessage(
     message ?? {

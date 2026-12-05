@@ -38,16 +38,16 @@ import {
   useSettlementPaymentsSupport,
 } from "../../commitment-pooling/useSettlement";
 
-export type PoolPayoutCallStatus = "waiting" | "signing" | "sent" | "failed";
+type PoolPayoutCallStatus = "waiting" | "signing" | "sent" | "failed";
 
-export interface PoolPayoutCall {
+interface PoolPayoutCall {
   commitmentIds: bigint[];
   status: PoolPayoutCallStatus;
   hash?: Hex;
   error?: unknown;
 }
 
-export interface PoolPayoutRun {
+interface PoolPayoutRun {
   calls: PoolPayoutCall[];
   /** Every call went out. */
   done: boolean;
