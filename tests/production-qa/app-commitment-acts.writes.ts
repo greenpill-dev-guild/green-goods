@@ -235,10 +235,9 @@ async function aboveStatusBand(app: Page) {
 }
 
 /**
- * Takes up a promise whose send the wallet refuses before sending anything (not a rejection by the
- * person), so the App parks the take-up: the row names the act and why it waits, and offers to send
- * it or, since nothing was sent, to discard it. (A wallet failure that does not say whether it sent,
- * such as -32603, parks it as "May already be sent" instead, with no Discard.)
+ * Takes up a promise whose wallet answers with a failure that does not say whether anything went
+ * out (-32603). The App parks the take-up above the status band as possibly sent: it names the act
+ * and why it waits, offers Check Again, and no Discard while it may be on its way.
  */
 async function parkTakeUp(
   app: Page,
@@ -253,19 +252,57 @@ async function parkTakeUp(
     to: moduleAddress,
     data: expected,
     value: 0n,
-    answer: "refuse",
+    answer: "fail",
   });
   await closeReview(review);
   const parked = parkedTakeUp(app);
   await expect(parked.notice, "the parked take-up").toBeVisible({ timeout: 45_000 });
   await expect(parked.notice).toContainText("Taking up this promise");
-  await expect(parked.notice).toContainText("Saved on this phone, not sent");
-  await expect(parked.body).toHaveAttribute("data-in-flight", "false");
+  await expect(parked.notice).toContainText("May already be sent");
+  await expect(parked.body).toHaveAttribute("data-reason", "awaiting-confirmation");
   expect(await aboveStatusBand(app), "the row sits above the status band").toBe(true);
-  await expect(parked.send).toBeEnabled();
-  await expect(parked.discard, "Discard, since nothing was sent").toBeEnabled();
+  await expect(parked.check).toBeEnabled();
+  await expect(parked.discard, "no Discard while it may be on its way").toHaveCount(0);
   await expect(actButton(app, target.act), "no second act while one waits").toHaveCount(0);
   await untouched(ctx, target.id);
+  return parked;
+}
+
+/**
+ * Looks at a parked take-up every five and a half minutes, pressing Check Again, until the App
+ * reopens it as never sent (Send take-up and Discard). It must hold through the 30-minute chain
+ * clock window and the first look after it. The page reloads for each look, so its prompts are
+ * rejected unless the caller plans otherwise afterwards.
+ */
+async function waitForReopen(app: Page, asked: number) {
+  const looks: { at: number; outcome: "held" | "reopened" }[] = [];
+  for (;;) {
+    await app.reload();
+    await planAnswers(app, []);
+    const parked = parkedTakeUp(app);
+    await expect(parked.body).toBeVisible({ timeout: 60_000 });
+    const at = Date.now() - asked;
+    if (await parked.send.isVisible().catch(() => false)) {
+      looks.push({ at, outcome: "reopened" });
+      break;
+    }
+    await expect(parked.discard).toHaveCount(0);
+    await parked.check.click();
+    looks.push({ at, outcome: "held" });
+    if (at > 50 * 60_000) break;
+    await app.waitForTimeout(5.5 * 60_000);
+  }
+  test.info().annotations.push({
+    type: "looks",
+    description: looks.map((l) => `${Math.round(l.at / 60_000)} min: ${l.outcome}`).join(", "),
+  });
+  const windowMs = 30 * 60_000;
+  expect(looks.filter((l) => l.at < windowMs).every((l) => l.outcome === "held")).toBe(true);
+  expect(looks.some((l) => l.at >= windowMs && l.outcome === "held")).toBe(true);
+  expect(looks.at(-1)?.outcome, "a later look reopens it as never sent").toBe("reopened");
+  const parked = parkedTakeUp(app);
+  await expect(parked.notice).toContainText("Signature canceled. Nothing was sent");
+  await expect(parked.discard, "Discard, now that nothing was sent").toBeEnabled();
   return parked;
 }
 
@@ -312,33 +349,28 @@ test.describe("Act previews", () => {
 test.describe("Queue previews", () => {
   test.use({ identity: "gardener" });
 
-  test("QA-PARKED-TAKEUP Park a failed take-up, send it to a rejected prompt, then discard it", async ({
+  test("QA-PARKED-TAKEUP Park a take-up whose wallet answer is unknown and check it waits as possibly sent", async ({
     qa,
   }) => {
     const ctx = await memberContext();
-    const app = await openWatchedApp(qa, ["refuse"]);
+    const app = await openWatchedApp(qa, ["fail"]);
     const target = await openRequestForTakeUp(app, ctx);
     const { id } = target;
     const expected = call("claimCommitment", [id, 1, ctx.garden]);
     await openPromise(app, ctx, id);
     const parked = await parkTakeUp(app, ctx, target, expected, 1);
-    // Send asks the wallet again for the same call; rejected, the act stays parked as not sent.
-    await parked.send.click();
-    const sends = await expectPrompts(app, 2);
-    expect(sends[1]).toEqual({ to: moduleAddress, data: expected, value: 0n, answer: "reject" });
-    await expect(parked.notice).toContainText("Signature canceled. Nothing was sent", {
-      timeout: 45_000,
-    });
-    await expect(parked.body).toHaveAttribute("data-reason", "send-intent-expired");
-    await expect(parked.discard).toBeEnabled();
-    // Discard removes it, and the act bar returns.
-    await parked.discard.click();
-    await expect(parked.body).toHaveCount(0, { timeout: 45_000 });
-    await expect(actButton(app, target.act)).toBeEnabled({ timeout: 45_000 });
-    await nothingLeftWaiting(app);
+    // Check Again looks for it without asking the wallet again, and it stays held.
+    await parked.check.click();
+    await expect(parked.notice).toContainText("May already be sent", { timeout: 45_000 });
+    await expect(parked.discard).toHaveCount(0);
+    expect(await promptedSends(app), "Check Again asks the wallet nothing").toHaveLength(1);
+    // After a reload it still says the same.
     await app.reload();
-    await expect(actButton(app, target.act)).toBeEnabled({ timeout: 90_000 });
-    await expect(parkedTakeUp(app).body).toHaveCount(0);
+    await planAnswers(app, []);
+    await expect(parkedTakeUp(app).notice).toContainText("May already be sent", {
+      timeout: 90_000,
+    });
+    await expect(parkedTakeUp(app).discard).toHaveCount(0);
     await untouched(ctx, id);
     expect(qa.broadcasts).toEqual([]);
   });
@@ -430,9 +462,10 @@ test.describe("Queued acts on a promise", () => {
   test("PWA-125 A parked act says why it waits and can be sent or dropped from the commitment", async ({
     qa,
   }) => {
+    // Two parked take-ups, each reopened after the 30-minute chain-clock window.
+    test.setTimeout(110 * 60_000);
     const ctx = await memberContext();
-    // Two refused sends park the take-up twice; the third, from Send take-up, goes to the signer.
-    const app = await openWatchedApp(qa, ["refuse", "refuse", "pass"]);
+    const app = await openWatchedApp(qa, ["fail"]);
     const target = await openRequestForTakeUp(app, ctx);
     const { id } = target;
     const expected = call("claimCommitment", [id, 1, ctx.garden]);
@@ -442,21 +475,33 @@ test.describe("Queued acts on a promise", () => {
       acceptsCall: (data) => data === expected,
     });
     await openPromise(app, ctx, id);
-    // A parked act whose transaction was never sent: Discard removes it and the bar returns.
-    const first = await parkTakeUp(app, ctx, target, expected, 1);
-    await first.discard.click();
-    await expect(first.body).toHaveCount(0, { timeout: 45_000 });
-    await expect(actButton(app, target.act)).toBeEnabled({ timeout: 45_000 });
-    // Parked again, then sent: the wallet is asked once and the row clears when it lands.
-    const second = await parkTakeUp(app, ctx, target, expected, 2);
-    await second.send.click();
-    const sends = await expectPrompts(app, 3);
-    expect(sends[2]).toEqual({ to: moduleAddress, data: expected, value: 0n, answer: "pass" });
+    // A parked act whose transaction was never sent: Send asks the wallet, Discard removes it.
+    await parkTakeUp(app, ctx, target, expected, 1);
+    let parked = await waitForReopen(app, Date.now());
+    await parked.send.click();
+    const [asked] = await expectPrompts(app, 1);
+    expect(asked).toEqual({ to: moduleAddress, data: expected, value: 0n, answer: "reject" });
+    await expect(parked.notice).toContainText("Signature canceled. Nothing was sent", {
+      timeout: 45_000,
+    });
+    await parked.discard.click();
+    await expect(parked.body).toHaveCount(0, { timeout: 45_000 });
+    await expect(actButton(app, target.act), "the act bar returns").toBeEnabled({
+      timeout: 45_000,
+    });
+    // Another parked act: Send take-up asks the wallet once, and the row clears when it lands.
+    await planAnswers(app, ["fail"]);
+    await parkTakeUp(app, ctx, target, expected, 2);
+    parked = await waitForReopen(app, Date.now());
+    await planAnswers(app, ["pass"]);
+    await parked.send.click();
+    const [sent] = await expectPrompts(app, 1);
+    expect(sent).toEqual({ to: moduleAddress, data: expected, value: 0n, answer: "pass" });
     await expect
       .poll(() => qa.broadcasts.length, { message: "the take-up was sent", timeout: 180_000 })
       .toBe(1);
     await qa.confirmBroadcasts();
-    await expect(second.body).toHaveCount(0, { timeout: 120_000 });
+    await expect(parked.body).toHaveCount(0, { timeout: 120_000 });
     await taken(app, ctx, target);
     expect(qa.broadcasts).toHaveLength(1);
   });

@@ -4,7 +4,6 @@
 // send from a plan:
 // - "reject": error 4001, as a person rejecting the prompt. The QA wallet never sees the send.
 // - "fail": error -32603, a wallet failure that does not say whether anything went out.
-// - "refuse": error -32602, the wallet refusing the request before sending anything.
 // - "hold": the prompt stays open until the test answers it with "pass" or "reject".
 // - "pass": straight to the QA wallet (in a write case, the QA signer and its guard).
 // A send past the plan is rejected, so a read-only preview signs nothing and records the unsigned
@@ -15,7 +14,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { getAddress, type Address, type Hex } from "viem";
 import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
 
-export type PromptAnswer = "reject" | "fail" | "refuse" | "hold" | "pass";
+export type PromptAnswer = "reject" | "fail" | "hold" | "pass";
 
 /** A send the App asked the wallet for, as the page passed it, and how the page answered. */
 interface PromptedSend {
@@ -69,7 +68,6 @@ export async function watchWalletPrompts(
           state.sends.push({ to: tx.to, data: tx.data, value: tx.value, answer });
           if (answer === "reject") throw error(4001, "User rejected the request.");
           if (answer === "fail") throw error(-32603, "Internal JSON-RPC error.");
-          if (answer === "refuse") throw error(-32602, "The wallet refused the request.");
           if (answer === "hold" && (await gate) === "reject")
             throw error(4001, "User rejected the request.");
           return original(args);
