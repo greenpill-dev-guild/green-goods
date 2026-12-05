@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { STORY_NOW } from "../poolStoryActors";
 import {
+  STORY_BENEFICIARY_SAFE,
   storyCommitmentSettlement,
   storySettlementDisbursement,
   storySettlementPlan,
@@ -71,26 +73,65 @@ export const QueuedForDispatch: Story = {
   },
 };
 
-export const AwaitingAcknowledgement: Story = {
+const SENT_KEY = `0x${"ab".repeat(32)}` as const;
+const SENT_MESSAGE = `0x${"ef".repeat(32)}` as const;
+const sentPlan = () =>
+  storySettlementPlan({
+    finalized: true,
+    status: "PENDING",
+    beneficiaryDisbursementId: 40n,
+    preparedPayoutCount: 1,
+  });
+const sentPayout = (secondsAgo: number) =>
+  storySettlementDisbursement({
+    state: "DISPATCHED",
+    attempt: 1,
+    dispatchedAt: Number(STORY_NOW) - secondsAgo,
+    acknowledgmentPending: true,
+    executionKey: SENT_KEY,
+    commandMessageId: SENT_MESSAGE,
+  });
+
+/** PRD-1648: sent five minutes ago and on its way. Processing, never "Blocked", and no Resend. */
+export const InTransitToCelo: Story = {
   args: {
     settlement: storyCommitmentSettlement({
-      chain: {
-        payoutPlanId: 7n,
-        plan: storySettlementPlan({
-          finalized: true,
-          status: "PENDING",
-          beneficiaryDisbursementId: 40n,
-          preparedPayoutCount: 1,
-        }),
-        disbursements: [
-          storySettlementDisbursement({
-            state: "DISPATCHED",
-            attempt: 1,
-            dispatchedAt: 1_756_000_000,
-            acknowledgmentPending: true,
-          }),
-        ],
-      },
+      chain: { payoutPlanId: 7n, plan: sentPlan(), disbursements: [sentPayout(300)] },
+    }),
+  },
+};
+
+/** Celo paid it; the confirmation is on its way back. Links to the CCIP message and Celo. */
+export const PaidOnCeloConfirming: Story = {
+  args: {
+    settlement: storyCommitmentSettlement({
+      chain: { payoutPlanId: 7n, plan: sentPlan(), disbursements: [sentPayout(1_800)] },
+      celoExecution: () => ({
+        status: "SUCCESS",
+        executedAt: Number(STORY_NOW) - 900,
+        txHash: `0x${"12".repeat(32)}`,
+        acknowledgmentSent: true,
+      }),
+    }),
+  },
+};
+
+/** Celo has had no record for hours: Resend shows, with why it can't pay twice. */
+export const StuckResendOffered: Story = {
+  args: {
+    settlement: storyCommitmentSettlement({
+      chain: { payoutPlanId: 7n, plan: sentPlan(), disbursements: [sentPayout(4 * 60 * 60)] },
+    }),
+  },
+};
+
+/** PRD-1647: once the module takes one-call payments, the whole payout is one Pay. */
+export const PayInOneCall: Story = {
+  args: {
+    settlement: storyCommitmentSettlement({
+      payInOneCall: true,
+      paymentLines: [{ recipient: STORY_BENEFICIARY_SAFE, amount: 250n * 10n ** 18n }],
+      paymentFee: { sponsored: false, wei: 120_000_000_000_000n, unavailable: false },
     }),
   },
 };

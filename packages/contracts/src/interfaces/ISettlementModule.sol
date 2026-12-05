@@ -171,6 +171,19 @@ interface ISettlementModule {
         uint256 amount;
     }
 
+    /// @notice One kept commitment to pay in `payCommitments`.
+    /// @dev The recognition vector and hash are read only when the commitment has no payout plan yet.
+    ///      An empty `payouts` keeps the recorded split; a non-empty one replaces it before finalization,
+    ///      with `gardenRetainedAmount` and `reasonCID` as `setContributorPayouts` takes them.
+    struct CommitmentPayment {
+        uint256 commitmentId;
+        RecognitionEntry[] recognitionEntries;
+        bytes32 recognitionSnapshotHash;
+        ContributorPayoutInput[] payouts;
+        uint256 gardenRetainedAmount;
+        string reasonCID;
+    }
+
     struct PaymentSnapshotEntry {
         address contributor;
         address recipient;
@@ -442,6 +455,7 @@ interface ISettlementModule {
         uint256 declaredAmount, uint256 retainedAmount, uint256 contributorTotal, uint256 beneficiaryAmount
     );
     error BatchSizeOutOfBounds(uint256 supplied, uint256 maximum);
+    error NoCommitmentPayments();
     error DuplicateBatchEntry(uint256 disbursementId);
     error DuplicateBatchRecipient(address recipient);
     error BatchEntryMismatch(uint256 disbursementId);
@@ -541,6 +555,8 @@ interface ISettlementModule {
     function createBatch(uint256[] calldata disbursementIds) external returns (uint256 batchId);
     function dispatchDisbursement(uint256 disbursementId) external returns (bytes32 messageId);
     function dispatchBatch(uint256 batchId) external returns (bytes32 messageId);
+    /// @notice Carries each kept commitment from its payout plan to dispatch in one steward call.
+    function payCommitments(CommitmentPayment[] calldata payments) external;
     function retryCommand(uint256 disbursementId) external returns (bytes32 messageId);
     function retryBatchCommand(uint256 batchId) external returns (bytes32 messageId);
     function requeue(uint256 disbursementId) external;

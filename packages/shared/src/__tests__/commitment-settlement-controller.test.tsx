@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   pinReason: vi.fn(),
   fundingSnapshot: null as PoolFundingSnapshot | null,
   fundingRefetch: vi.fn(),
+  paymentsSupport: undefined as "supported" | "unsupported" | undefined,
 }));
 
 vi.mock("../modules/commitment-pooling/data-settlement-chain", () => ({
@@ -44,6 +45,8 @@ vi.mock("../modules/commitment-pooling/data-settlement-chain", () => ({
 }));
 vi.mock("../hooks/commitment-pooling/useSettlement", () => ({
   useSettlementMutation: () => ({ mutateAsync: mocks.mutateAsync, isPending: mocks.isPending }),
+  useSettlementPaymentsSupport: () => mocks.paymentsSupport,
+  useSettlementPaymentFee: () => ({ sponsored: false, wei: null, unavailable: false }),
   useSettlementOperationsCapabilities: () => ({
     canQueueFunding: false,
     canDispatchOrRetry: mocks.canDispatchOrRetry,
@@ -131,6 +134,7 @@ function chainState(
 describe("useCommitmentSettlementController", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.paymentsSupport = undefined;
     mocks.roles = ["steward"];
     mocks.canDispatchOrRetry = true;
     mocks.canRequeueOrCancel = true;
@@ -182,6 +186,8 @@ describe("useCommitmentSettlementController", () => {
           cancelledFromState: null,
           dispatchedAt: null,
           acknowledgmentPending: false,
+          executionKey: null,
+          commandMessageId: null,
         },
       ],
     });
@@ -205,6 +211,77 @@ describe("useCommitmentSettlementController", () => {
       executions: [],
       settlementUnavailableReasons: [],
     }) as unknown as PoolFundingSnapshot;
+
+  it("pays the whole payout in one call once the module takes it (PRD-1647)", async () => {
+    mocks.paymentsSupport = "supported";
+    mocks.fundingSnapshot = payerSafe(500n * G);
+    mocks.readChain.mockResolvedValue(chainState());
+    const commitment = beneficiaryCommitment();
+    const { result } = renderHookWithProviders(() =>
+      useCommitmentSettlementController({ chainId: 42161, commitment, detail: null })
+    );
+    await waitFor(() => expect(result.current.workflow.nextAction).toEqual({ kind: "pay" }));
+    expect(result.current.payInOneCall).toBe(true);
+    expect(result.current.workflow.steps.map((step) => step.id)).toEqual([
+      "pay",
+      "acknowledgement",
+    ]);
+    expect(result.current.paymentLines).toEqual([{ recipient: PROVIDER_SAFE, amount: 250n * G }]);
+
+    await act(async () => {
+      await result.current.acts.pay();
+    });
+    // One signature and one transaction, whatever the plan's state was.
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({
+      action: "payCommitments",
+      payments: [
+        {
+          commitmentId: 9n,
+          recognitionEntries: [],
+          recognitionSnapshotHash: ZERO_HASH,
+          payouts: [],
+          gardenRetainedAmount: 0n,
+          reasonCID: "",
+        },
+      ],
+    });
+    expect(result.current.lastAct).toMatchObject({ kind: "pay", phase: "confirmed" });
+  });
+
+  it("keeps the step-by-step sequence until the deployed module answers", async () => {
+    mocks.paymentsSupport = undefined;
+    mocks.readChain.mockResolvedValue(chainState());
+    const commitment = beneficiaryCommitment();
+    const { result } = renderHookWithProviders(() =>
+      useCommitmentSettlementController({ chainId: 42161, commitment, detail: null })
+    );
+    await waitFor(() =>
+      expect(result.current.workflow.nextAction).toEqual({ kind: "create-plan" })
+    );
+    expect(result.current.payInOneCall).toBeNull();
+  });
+
+  it("won't spend a fee on a payment the paying Safe can't be shown to send", async () => {
+    mocks.paymentsSupport = "supported";
+    mocks.fundingSnapshot = null;
+    mocks.readChain.mockResolvedValue(chainState());
+    const commitment = beneficiaryCommitment();
+    const { result } = renderHookWithProviders(() =>
+      useCommitmentSettlementController({ chainId: 42161, commitment, detail: null })
+    );
+    // While the first read runs the step is pending, not blocked; then the unread Safe holds it.
+    await waitFor(() => expect(result.current.chainRead).toBe("ready"));
+    expect(result.current.workflow.currentStep).toBe("pay");
+    expect(result.current.workflow.blockers).toEqual(["funding-unread"]);
+    expect(result.current.workflow.nextAction).toBeNull();
+
+    await act(async () => {
+      await expect(result.current.acts.pay()).rejects.toThrow(/limits_unread/);
+    });
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+    expect(result.current.lastAct).toMatchObject({ kind: "pay", phase: "failed" });
+  });
 
   it("holds a queued payout until the paying Safe's limits and the transfer's fee are read", async () => {
     mocks.readChain.mockResolvedValue(queuedPayout());
@@ -335,7 +412,9 @@ describe("useCommitmentSettlementController", () => {
     // Never "confirmed": nothing has run, and the same step can't be proposed twice.
     expect(result.current.lastAct).toMatchObject({ kind: "create-plan", phase: "proposed" });
     expect(result.current.workflow.nextAction).toBeNull();
-    expect(result.current.workflow.blockers).toEqual(["proposal-pending"]);
+    // Waiting on the Safe is pending, never "Blocked".
+    expect(result.current.workflow.blockers).toEqual([]);
+    expect(result.current.workflow.inFlight).toBe(true);
 
     mocks.readChain.mockResolvedValue(
       chainState({

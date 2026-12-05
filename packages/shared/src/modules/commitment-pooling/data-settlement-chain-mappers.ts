@@ -213,5 +213,13 @@ export function mapDisbursement(
       cancelledFrom === "QUEUED" || cancelledFrom === "FAILED" ? cancelledFrom : null,
     dispatchedAt: dispatchedAt === 0 ? null : dispatchedAt,
     acknowledgmentPending,
+    executionKey: nonZeroHash(record.executionKey),
+    commandMessageId: nonZeroHash(record.commandMessageId),
   };
+}
+
+/** A bytes32 the module wrote, or null while it still holds zero. */
+function nonZeroHash(value: unknown): `0x${string}` | null {
+  if (typeof value !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(value)) return null;
+  return /^0x0{64}$/.test(value) ? null : (value.toLowerCase() as `0x${string}`);
 }

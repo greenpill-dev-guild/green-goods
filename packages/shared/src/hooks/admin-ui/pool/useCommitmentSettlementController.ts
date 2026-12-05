@@ -1,12 +1,14 @@
 /**
  * useCommitmentSettlementController Hook
  *
- * The G$ payout for one fulfilled, priced commitment, run through the
- * settlement module's own sequence: create the payout plan, finalize it,
- * prepare the child disbursement, dispatch it, wait for the Celo
- * acknowledgement. The controller reads the chain before and after every
- * step, so a steward who refreshes mid-way resumes from what the module
- * holds, and a plan the module already recorded is never created twice.
+ * The G$ payout for one fulfilled, priced commitment. Once the deployed
+ * module takes it, the payout is one call (`payCommitments`): it creates the
+ * plan, finalizes it, prepares every payout and dispatches them (PRD-1647).
+ * Before then it runs the module's own sequence: create the payout plan,
+ * finalize it, prepare the child disbursement, dispatch it. Either way the
+ * controller reads the chain before and after every send, so a steward who
+ * refreshes mid-way resumes from what the module holds, and a plan or a send
+ * the module already recorded is never made twice.
  *
  * Authority follows the contract: the payer garden's stewards and owners run
  * the plan (PlanLib `_requireSteward`); the executor garden's stewards and
@@ -28,15 +30,22 @@ import type {
 import { STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
 import { readCommitmentSettlementChainState } from "../../../modules/commitment-pooling/data-settlement-chain";
-import { selectQueuedTransferBlock } from "../../../modules/commitment-pooling/pool-funding";
-import { pinCommitmentReason } from "../../../modules/commitment-pooling/reasons";
 import {
-  hashRecognitionSnapshot,
-  type RecognitionEntryInput,
-} from "../../../modules/commitment-pooling/settlement";
+  selectPaymentTransferBlock,
+  selectQueuedTransferBlock,
+} from "../../../modules/commitment-pooling/pool-funding";
+import { pinCommitmentReason } from "../../../modules/commitment-pooling/reasons";
+import { hashRecognitionSnapshot } from "../../../modules/commitment-pooling/settlement";
+import { selectRecognitionEntries } from "../../../modules/commitment-pooling/settlement-bulk";
+import {
+  buildCommitmentPayment,
+  readSettlementMessageTxs,
+  selectPaymentLines,
+} from "../../../modules/commitment-pooling/settlement-payments";
 import {
   selectSettlementEligibility,
   selectSettlementWorkflow,
+  type SettlementCeloExecution,
   settlementProgressKey,
 } from "../../../modules/commitment-pooling/settlement-workflow";
 import { isPoolSteward } from "../../../modules/commitment-pooling/steward-selectors";
@@ -57,25 +66,13 @@ import {
   type SettlementMutationInput,
   useSettlementMutation,
   useSettlementOperationsCapabilities,
+  useSettlementPaymentFee,
+  useSettlementPaymentsSupport,
 } from "../../commitment-pooling/useSettlement";
 import { useGardenRoles } from "../../roles/useGardenRoles";
 
 const ZERO_HASH = `0x${"0".repeat(64)}` as HexString;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
-
-/**
- * The active roster with its indexed recognition weights, in ascending
- * contributor order — the order the module persists and validates.
- */
-function selectRecognitionEntries(detail: CommitmentDetail | null): RecognitionEntryInput[] {
-  return (detail?.contributors ?? [])
-    .filter((row) => row.active && row.recognitionWeightBps !== null)
-    .map((row) => ({
-      contributor: row.contributor.toLowerCase() as Address,
-      recognitionWeightBps: row.recognitionWeightBps as number,
-    }))
-    .sort((left, right) => (left.contributor < right.contributor ? -1 : 1));
-}
 
 export function useCommitmentSettlementController(input: {
   chainId: number;
@@ -117,6 +114,21 @@ export function useCommitmentSettlementController(input: {
     { enabled: eligibility.eligible && payerGarden !== null }
   );
   const mutation = useSettlementMutation({ chainId });
+  const support = useSettlementPaymentsSupport(chainId);
+  const payInOneCall = support === undefined ? null : support === "supported";
+  const messageIds = useMemo(
+    () =>
+      (chain?.disbursements ?? []).flatMap((row) =>
+        row.commandMessageId ? [row.commandMessageId] : []
+      ),
+    [chain]
+  );
+  const messageTxQuery = useQuery({
+    queryKey: commitmentPoolingKeys.settlementMessageTxs(chainId, messageIds.join(",")),
+    queryFn: () => readSettlementMessageTxs(chainId, messageIds),
+    enabled: messageIds.length > 0,
+    staleTime: STALE_TIME_MEDIUM,
+  });
   const [lastAct, setLastAct] = useState<SettlementActStatus | null>(null);
   // Where the chain stood when a Safe took a step as a proposal. The step stays
   // closed while the chain still reads the same, so it can't be proposed twice.
@@ -190,6 +202,45 @@ export function useCommitmentSettlementController(input: {
 
   const acts = useMemo<CommitmentSettlementActs>(
     () => ({
+      pay: async () => {
+        // The chain and the Safe's limits are read again first: the panel's reads can be 30
+        // seconds old, and a payment spends the CCIP fee before Celo can refuse it.
+        setLastAct({ kind: "pay", phase: "signing" });
+        const [freshChain, fresh] = await Promise.all([
+          chainQuery.refetch(),
+          fundingQuery.refetch(),
+        ]);
+        const latest = freshChain.isError ? null : (freshChain.data ?? null);
+        const kindNow = latest?.kind ?? eligibility.kind;
+        const amounts = selectPaymentLines({
+          chain: latest,
+          kind: kindNow,
+          declaredAmount: latest?.plan?.declaredAmount ?? commitment?.considerationAmount ?? null,
+          recognitionEntries,
+        }).map((line) => line.amount);
+        const block = latest
+          ? selectPaymentTransferBlock(
+              { snapshot: fresh.data ?? null, isError: fresh.isError, hasStaleBalance: false },
+              amounts
+            )
+          : "limits_unread";
+        if (block) {
+          const error = new Error(`The paying Safe can't send this payout: ${block}`);
+          setLastAct({ kind: "pay", phase: "failed", error });
+          throw error;
+        }
+        return run("pay", {
+          action: "payCommitments",
+          payments: [
+            buildCommitmentPayment({
+              chainId,
+              commitmentId,
+              kind: kindNow ?? "CONTRIBUTOR_CONSIDERATION",
+              recognitionEntries,
+            }),
+          ],
+        });
+      },
       createPlan: async () => {
         // The parent pointer is read fresh right before the call: a plan the
         // module already holds is resumed, never recreated.
@@ -232,8 +283,15 @@ export function useCommitmentSettlementController(input: {
       },
       dispatch: (disbursementId: bigint) =>
         run("dispatch", { action: "dispatchDisbursement", disbursementId }, disbursementId),
-      retry: (disbursementId: bigint) =>
-        run("retry", { action: "retryCommand", disbursementId }, disbursementId),
+      retry: (disbursementId: bigint) => {
+        // A batched payout's command is the batch's: the module resends the whole batch.
+        const batchId = chain?.disbursements.find(
+          (row) => row.disbursementId === disbursementId
+        )?.batchId;
+        return batchId
+          ? run("retry", { action: "retryBatchCommand", batchId }, disbursementId)
+          : run("retry", { action: "retryCommand", disbursementId }, disbursementId);
+      },
       requeue: (disbursementId: bigint) => run("requeue", { action: "requeue", disbursementId }),
       cancel: async (disbursementId: bigint, reason: string) => {
         const reasonCID = await pinCommitmentReason({
@@ -248,8 +306,10 @@ export function useCommitmentSettlementController(input: {
       chain,
       chainId,
       chainQuery,
+      commitment?.considerationAmount,
       commitmentId,
       eligibility.kind,
+      fundingQuery,
       payerGarden,
       recognitionEntries,
       run,
@@ -258,6 +318,29 @@ export function useCommitmentSettlementController(input: {
 
   const kind = chain?.kind ?? eligibility.kind;
   const isPayerSteward = isPoolSteward(payerRoles.roles);
+  const paymentLines = selectPaymentLines({
+    chain,
+    kind: kind ?? null,
+    declaredAmount: chain?.plan?.declaredAmount ?? commitment?.considerationAmount ?? null,
+    recognitionEntries,
+  });
+  const paymentAmounts = paymentLines.map((line) => line.amount);
+  // Celo's index, through the paying Safe's funding read: undefined when that read can't say.
+  const celoExecution = (executionKey: HexString): SettlementCeloExecution | null | undefined => {
+    if (!fundingQuery.snapshot || fundingQuery.isError) return undefined;
+    const key = executionKey.toLowerCase();
+    const row = fundingQuery.snapshot.executions.find(
+      (entry) => entry.executionKey.toLowerCase() === key
+    );
+    return row
+      ? {
+          status: row.status,
+          executedAt: row.createdAt,
+          txHash: row.txHash ?? null,
+          acknowledgmentSent: row.acknowledgmentSent,
+        }
+      : null;
+  };
   const chainRead: CommitmentSettlementController["chainRead"] = !eligibility.eligible
     ? "ready"
     : chainQuery.isError
@@ -287,6 +370,27 @@ export function useCommitmentSettlementController(input: {
     isActing,
     proposalPending,
     transferBlock: (disbursement) => selectQueuedTransferBlock(fundingQuery, disbursement),
+    celoExecution,
+    payInOneCall: payInOneCall === true,
+    paymentBlock:
+      payInOneCall && paymentAmounts.length > 0
+        ? selectPaymentTransferBlock(fundingQuery, paymentAmounts)
+        : null,
+  });
+
+  // The steward's own Arbitrum gas for the payment, shown before they confirm it.
+  const paymentFee = useSettlementPaymentFee({
+    chainId,
+    account: viewer,
+    payment:
+      workflow.nextAction?.kind === "pay"
+        ? buildCommitmentPayment({
+            chainId,
+            commitmentId,
+            kind: kind ?? "CONTRIBUTOR_CONSIDERATION",
+            recognitionEntries,
+          })
+        : null,
   });
 
   const funding = useMemo(
@@ -343,6 +447,11 @@ export function useCommitmentSettlementController(input: {
       resolved: !payerRoles.isLoading && !capabilities.isLoading,
     },
     acts,
+    payInOneCall,
+    paymentLines,
+    paymentFee,
+    messageTx: (messageId: HexString) =>
+      messageTxQuery.data?.find((row) => row.messageId === messageId.toLowerCase())?.txHash ?? null,
     // Once the chain moves, the proposal or the send ran: the read says so, never the wallet.
     lastAct:
       (lastAct?.phase === "proposed" || lastAct?.phase === "still-confirming") && !proposalPending

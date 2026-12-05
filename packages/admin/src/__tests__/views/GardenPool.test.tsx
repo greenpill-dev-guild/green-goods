@@ -399,6 +399,56 @@ describe("GardenPoolTab (W7)", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps a read pool on screen with a refresh note when a refresh fails (PRD-1648)", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ refreshFailed: true, readAt: 1_771_800_000_000, refetch });
+    renderTab();
+    expect(screen.queryByText(/couldn.t load this pool/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("pool-refresh-alert")).toHaveTextContent(
+      /Couldn.t refresh this pool/
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read Again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("pays ticked kept promises together after one review (PRD-1647)", async () => {
+    const pay = vi.fn(async () => ({ calls: [], done: true }));
+    mocks.controller = controller({
+      payouts: {
+        available: true,
+        candidates: [
+          {
+            commitmentId: 41n,
+            metadataCID: null,
+            kind: "CONTRIBUTOR_CONSIDERATION",
+            amount: 160n * 10n ** 18n,
+          },
+          {
+            commitmentId: 42n,
+            metadataCID: null,
+            kind: "CONTRIBUTOR_CONSIDERATION",
+            amount: 160n * 10n ** 18n,
+          },
+        ],
+        perCall: 10,
+        sponsored: false,
+        run: null,
+        isPaying: false,
+        pay,
+      },
+    });
+    renderTab();
+    const card = screen.getByTestId("pool-payouts");
+    expect(within(card).getByText(/2 kept promises wait/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByLabelText("Select all"));
+    fireEvent.click(within(card).getByRole("button", { name: "Pay 2 Promises…" }));
+    const review = await screen.findByTestId("pool-payouts-review");
+    expect(within(review).getByText("Paid by Green Goods")).toBeInTheDocument();
+    expect(screen.getByText(/One signature/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send Payouts" }));
+    await waitFor(() => expect(pay).toHaveBeenCalledWith([41n, 42n]));
+  });
+
   it("says when the garden has no pool registered, without offering setup", () => {
     mocks.controller = controller({ pool: null, poolId: undefined, cycles: [], commitments: [] });
     renderTab();
