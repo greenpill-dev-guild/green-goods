@@ -205,7 +205,7 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 
 | Plan lifecycle | Current events | `attempt_id` today |
 |---|---|---|
-| `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
+| `sign_in_*` | `sign_in_started` at a passkey or wallet press, then one ending: `sign_in_succeeded` when the application session begins (never just a wallet connecting), `sign_in_failed`, or `sign_in_cancelled` (a declined wallet or passkey, or a chooser closed). A press that creates an account is one sign-in with `is_new_account: true`. A wallet's failures inside its chooser are not endings: the press ends when the chooser closes unconnected, with `reason` its last failure, and a session within five minutes after that records a late `sign_in_succeeded` with `late: true`, so read the latest ending per attempt. A session restored without a press records none. They go under the device's anonymous id, which the session's identify joins to the person. The older `auth_passkey_*`, `auth_wallet_connect_*` and `auth_login_success` events continue; an email (Openfort) sign-in records none yet. | Yes: `attempt_id` per press, `retry_of_attempt_id` on the start of a press after one that did not get in, `schema_version: 1` (from builds made in December 2026) |
 | `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`. | `work_submission_journey_id`, which an explicit retry in the same flow shares |
 | `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | None yet |
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
@@ -228,8 +228,7 @@ Rules every new lifecycle event follows:
   offline queue in the browser, so a crash captured offline can carry an id Sentry never received.
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
-Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids with `retry_of_attempt_id` on work submission,
+Still to come, tracked on the follow-up to PRD-1561: attempt ids with `retry_of_attempt_id` on work submission,
 work review and uploads (the upload's id passed to the Agent's signing request); funding events by
 garden address; and `sentry_event_id` on unhandled errors.
 

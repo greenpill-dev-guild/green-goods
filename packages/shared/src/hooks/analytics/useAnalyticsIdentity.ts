@@ -16,6 +16,7 @@
  * ```
  */
 
+import { completeSignIn } from "../../modules/app/signInAttempts";
 import type { AuthMode } from "../../types/auth";
 import { useEffect, useRef } from "react";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
@@ -100,6 +101,8 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
           auth_mode: current.authMode,
           app,
         });
+        // The session is the sign-in's success; a restored session made no press and records none.
+        completeSignIn();
       }
     }
 

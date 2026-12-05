@@ -1660,6 +1660,12 @@ describe("AuthProvider wallet login bridge", () => {
           expect.objectContaining({ reason: "connect_error", wallet: "rabby", platform: "qrcode" }),
         ]);
         expect(mocks.mockGetAppKit).not.toHaveBeenCalled();
+        // One sign-in press, still open: failures inside the chooser are not its ending (PRD-1601).
+        expect(recorded("sign_in_started")).toEqual([
+          expect.objectContaining({ method: "wallet", attempt_id: expect.any(String) }),
+        ]);
+        expect(recorded("sign_in_failed")).toEqual([]);
+        expect(recorded("sign_in_cancelled")).toEqual([]);
       } finally {
         vi.useRealTimers();
       }

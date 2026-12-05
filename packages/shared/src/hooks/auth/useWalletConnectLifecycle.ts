@@ -1,3 +1,4 @@
+import { beginSignIn, endSignInWithout, noteSignInFailure } from "../../modules/app/signInAttempts";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { getAppKit } from "../../config/appkit";
@@ -14,6 +15,17 @@ import { logger } from "../../modules/app/logger";
 import type { WalletConnectFailure } from "../../types/auth";
 import type { AuthActor } from "../../workflows/authActor";
 import { WalletModalContext } from "./useWalletModalOpen";
+
+/**
+ * The chooser closed without a connection: the sign-in press ended. Its last failure in the
+ * chooser says why, and a declined wallet or a plain close is the person's choice, not a failure.
+ */
+function endWalletSignIn(lastFailure: string | undefined): void {
+  const cancelled = !lastFailure || lastFailure === "rejected" || lastFailure === "cancelled";
+  endSignInWithout("wallet", cancelled ? "cancelled" : "failed", {
+    reason: lastFailure ?? "cancelled",
+  });
+}
 
 /**
  * Time on screen a phone wallet gets to answer once it is chosen, counted afresh
@@ -114,6 +126,8 @@ export function useWalletConnectLifecycle(
       if (attempt.choice?.reported) return;
       if (attempt.choice) attempt.choice.reported = true;
       trackAuthWalletConnectFailed(failureRecord(attempt, reason));
+      // The chooser stays open: the person can still pick a wallet and get in.
+      noteSignInFailure("wallet", reason);
     };
     const timeOut = () => {
       timer = null;
@@ -233,6 +247,7 @@ export function useWalletConnectLifecycle(
       setAttemptStartedAt(startedAt);
       setFailure(null);
       trackAuthWalletConnectStarted();
+      beginSignIn("wallet");
       return;
     }
     if (!wasOpen || walletModalOpen) return;
@@ -245,8 +260,11 @@ export function useWalletConnectLifecycle(
     const attempt = attemptRef.current;
     if (!attempt) return;
     if (isConnected) trackAuthWalletConnectSuccess(successRecord(attempt));
-    else if (!attempt.choice?.reported)
-      trackAuthWalletConnectFailed(failureRecord(attempt, "cancelled"));
+    else {
+      if (!attempt.choice?.reported)
+        trackAuthWalletConnectFailed(failureRecord(attempt, "cancelled"));
+      endWalletSignIn(attempt.choice?.reported ? undefined : "cancelled");
+    }
     end();
   }, [actor, walletModalOpen, isConnected, unauthenticated, end]);
 
