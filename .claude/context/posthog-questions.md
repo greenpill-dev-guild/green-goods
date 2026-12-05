@@ -127,7 +127,8 @@ lands.
 | `work_submission_success` | The Submit's work reached the chain. |
 | `work_submission_offline` | The Submit only saved the work to the queue to send later. `reason`: `offline`, `connection-unconfirmed`, or `not-sent` (online, but the queue keeps it). |
 | `work_submission_queued` | The Submit's send is on record but not confirmed yet (`status: awaiting-confirmation`). |
-| `work_submission_failed` | The Submit failed. Before PRD-1561, `parsed_error_family: UserRejected` marked a cancel, a declined Terms prompt included. |
+| `work_submission_failed` | The Submit failed. Before PRD-1561, `parsed_error_family: UserRejected` marked a cancel, a declined Terms prompt included. Before PRD-1508, a `parsed_error_family` of StoppedBeforeAdmission marked a Submit a step before admission stopped. |
+| `work_submission_stopped` | A step before admission, such as a promise take-up that did not go, stopped the Submit: nothing was admitted or sent, and that step's own records say why (`reason: before_admission`). Neither a failure of the Submit nor a cancel (PRD-1508). |
 | `work_submission_cancelled` | The person stopped the Submit: `reason` is `terms_declined`, `signature_declined`, or `flow_left` (they accepted the Terms, then moved to another draft or flow before admission; a change of account records nothing) (PRD-1561). Never a technical failure. |
 | `offline_job_started` | The queue starts a try: a send, or the check of a send already on record (`confirming`). `explicit` when a person's tap asked for it. |
 | `offline_job_skipped` | A started try ended with nothing sent and no answer, or a tap the queue could not act on. `reason` is a code such as `awaiting-confirmation`, `offline` or `wallet-reconnect-required`. |
@@ -136,6 +137,13 @@ lands.
 | `offline_job_failed` | A try failed and will be retried; `offline_job_permanently_failed` when it will not be. |
 | `offline_job_discarded` | A job left the queue unsent because it was thrown away. `reason` is `discarded` for the job a discard was called on (a person's tap, or the app rolling back an act that didn't go) or `with-another` for one that went with it; `attempts` and `parsed_error_family` say after what. Recorded from builds after 2026-11-21 (PRD-1478). |
 | `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). |
+
+Every Submit event, the wallet request events included, carries `attempt_id`, one per press, and
+`garden_address`, the garden the press was for; `work_submission_started` also carries
+`retry_of_attempt_id` when the same account pressed Submit for the same garden and action earlier
+in the journey (PRD-1601). An ending keeps the action and garden its press was for, and is recorded
+only while the account that pressed is still the one signed in (PRD-1508). Builds made before
+December 2026 carry no attempt id, and those from September to November 2026 no garden either.
 
 Builds made after 2026-11-15 record `work_submission_offline`, `work_submission_queued`,
 `offline_job_started`, `offline_job_skipped` and the `queued_upload_*` events. Before that, a
@@ -206,8 +214,8 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | Plan lifecycle | Current events | `attempt_id` today |
 |---|---|---|
 | `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
-| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`. | `work_submission_journey_id`, which an explicit retry in the same flow shares |
-| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | None yet |
+| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`, `work_submission_stopped` (a step before admission stopped it; neither failed nor cancelled). | Yes: `attempt_id` per press; the start of the same account's press again for the same garden and action in the journey names the press before in `retry_of_attempt_id`. `work_submission_journey_id` still groups a flow's presses |
+| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes for a single decision: `attempt_id` per press, kept by a wallet decision resumed after a reload; the same account's second press on the same work names the press before in `retry_of_attempt_id`. Not yet on batch review or on the queue's own job events |
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
 | `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
@@ -229,9 +237,9 @@ Rules every new lifecycle event follows:
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids with `retry_of_attempt_id` on work submission,
-work review and uploads (the upload's id passed to the Agent's signing request); funding events by
-garden address; and `sentry_event_id` on unhandled errors.
+an anonymous id reconciled at sign-in; attempt ids on uploads and the queue's jobs (the upload's id
+passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
+unhandled errors.
 
 ---
 
@@ -656,7 +664,7 @@ Public-safe-default. Aggregates only — never names a single user.
 - **Bind variables**: none.
 - **Output schema**:
   - `garden_address`, `garden_name`, `active_members_7d`, `work_submitted_7d`, `work_approved_7d` — public
-- **Required emit-side events**: `work_submission_success`, `work_submission_offline`, `work_approval_success`, `garden_join_success`, `garden_auto_join_success`. Joins and approvals carry `garden_address`; Submit events have not carried it since September 2026, so this question and `gardens.dormant` cannot count a garden's submitted work until they carry it again.
+- **Required emit-side events**: `work_submission_success`, `work_submission_offline`, `work_approval_success`, `garden_join_success`, `garden_auto_join_success`. Joins, approvals and, from builds made in December 2026 (PRD-1508), Submit endings carry `garden_address`. Submit events from September to November 2026 did not, so this question and `gardens.dormant` undercount a garden's submitted work in windows that reach back into those months.
 - **Used by**: `growth-pulse` (App project, id 163591).
 
 ### `gardens.dormant`
@@ -749,8 +757,9 @@ Public-safe-default. Aggregates only — never names a single user.
 - **Default privacy**: public-safe
 - **What it answers**: per-step failure rate for the conversion-killing events (`*_failed` paired with `*_success`), **excluding user cancellations**. Surfaces product breakages that vanish from a success-only funnel.
 - **v1.3.0 (2026-08-10) — cancellations are not failures.** A user declining a wallet or passkey prompt was previously counted as a conversion kill. This inflated every step and produced at least one false anomaly (PRD-717: a reported 66.7% `garden_join` failure was 5 aborts out of 8 "failures", from 2 people retrying). The query now classifies each attempt as `success` / `cancelled` / `failed`, reports `cancelled_count` alongside rather than dropping it, and emits `failing_persons` so consumers can require a real cohort before filing. **Treat the pre-v1.3.0 baselines as inflated** — the old entry quoted `garden_join` ~75%, `work_submission` ~70%, `auth_passkey_register` ~27% from 2026-05-09.
-- **v1.4.0 (2026-11-15): work saved for later is still a success.** A Submit that only saves the work to the queue now records `work_submission_offline` instead of `work_submission_success` with `was_offline: true`. It counts as the Submit step's success here, as it did before. `work_submission_failed` now also records two endings it did not before: a declined Terms prompt (`UserRejected`, so cancelled) and a Submit stopped before admission, such as a promise take-up that did not go (`StoppedBeforeAdmission`, so failed). See Work events above.
+- **v1.4.0 (2026-11-15): work saved for later is still a success.** A Submit that only saves the work to the queue now records `work_submission_offline` instead of `work_submission_success` with `was_offline: true`. It counts as the Submit step's success here, as it did before. `work_submission_failed` now also records two endings it did not before: a declined Terms prompt (`UserRejected`, so cancelled) and a Submit stopped before admission, such as a promise take-up that did not go (StoppedBeforeAdmission, so failed). See Work events above.
 - **v1.5.0 (2026-11-19): a declined Submit has its own event.** A Submit the person declined, the Terms or the wallet's signature, records `work_submission_cancelled` instead of `work_submission_failed` with `parsed_error_family: UserRejected` (PRD-1561). The query reads both, so its cancelled count holds across the change.
+- **v1.6.0 (2026-12-05): a Submit stopped before admission is not a failure.** A Submit that a step before admission stopped, such as a promise take-up that did not go, records `work_submission_stopped` instead of `work_submission_failed` with a `parsed_error_family` of StoppedBeforeAdmission (PRD-1508). Nothing was admitted or sent, and the step that stopped it records its own outcome, so the query counts both forms in `cancelled_count`, outside `failure_pct`, like a cancellation. Before this version they counted as failures.
 - **HogQL**:
   ```sql
   SELECT
@@ -785,7 +794,9 @@ Public-safe-default. Aggregates only — never names a single user.
         -- Work saved for later was the Submit step's success before it got its own event.
         event LIKE '%_success' OR event = 'work_submission_offline', 'success',
         event LIKE '%_cancelled'
-          OR properties.parsed_error_family = 'UserRejected'
+          -- A Submit stopped before admission sent nothing; it is kept apart like a cancel.
+          OR event = 'work_submission_stopped'
+          OR properties.parsed_error_family IN ('UserRejected', 'StoppedBeforeAdmission')
           OR properties.reason = 'cancelled'
           OR match(
                lower(coalesce(toString(properties.error), '')),
@@ -799,7 +810,7 @@ Public-safe-default. Aggregates only — never names a single user.
       AND event IN (
         'garden_join_success', 'garden_join_failed', 'garden_join_cancelled',
         'work_submission_success', 'work_submission_offline', 'work_submission_failed',
-        'work_submission_cancelled',
+        'work_submission_cancelled', 'work_submission_stopped',
         'work_approval_success', 'work_approval_failed',
         'auth_passkey_register_success', 'auth_passkey_register_failed'
       )

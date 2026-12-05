@@ -205,9 +205,11 @@ vi.mock("../../utils/errors/contract-errors", () => ({
 import { toastService, walletProgressToasts, workToasts } from "../../components/toast";
 import { worksKeys } from "../../config/query-keys/work";
 import { useWorkMutation } from "../../hooks/work/useWorkMutation";
+import { setTelemetryAccount } from "../../modules/app/telemetry-context";
 import {
   trackWorkSubmissionFailed,
   trackWorkSubmissionOffline,
+  trackWorkSubmissionStarted,
   trackWorkSubmissionSuccess,
   trackWorkWalletRequestExpired,
   trackWorkWalletRequestStarted,
@@ -661,6 +663,42 @@ describe("hooks/work/useWorkMutation", () => {
     );
   });
 
+  it("ends a Submit with the action and garden its press was for, after the flow changed action", async () => {
+    let finish!: (hash: `0x${string}`) => void;
+    vi.mocked(submitWorkDirectly).mockReturnValueOnce(
+      new Promise<`0x${string}`>((resolve) => {
+        finish = resolve;
+      })
+    );
+    const { result, rerender } = renderHook(
+      ({ actionUID }) => useWorkMutation({ ...defaultOptions, actionUID }),
+      { initialProps: { actionUID: 1 }, wrapper: createWrapper() }
+    );
+    let submitting!: Promise<unknown>;
+    act(() => {
+      submitting = result.current.mutateAsync({ draft: createMockWorkDraft(), images: [] });
+    });
+    await waitFor(() => expect(submitWorkDirectly).toHaveBeenCalled());
+    rerender({ actionUID: 2 });
+    await act(async () => {
+      finish(MOCK_TX_HASH);
+      await submitting;
+    });
+
+    // One attempt id joins the start and its ending (PRD-1601); the ending keeps the press's
+    // action and garden (PRD-1508).
+    const [started] = vi.mocked(trackWorkSubmissionStarted).mock.calls[0]!;
+    expect(started).toMatchObject({ actionUID: 1, gardenAddress: MOCK_ADDRESSES.garden });
+    expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attemptId: started.attemptId,
+        actionUID: 1,
+        gardenAddress: MOCK_ADDRESSES.garden,
+      })
+    );
+    expect(started.attemptId).toEqual(expect.any(String));
+  });
+
   it("keeps a Submit's success when its record cannot be made", async () => {
     // The record runs inside the mutation's callbacks, where a throw would turn success into failure.
     vi.mocked(trackWorkSubmissionSuccess).mockImplementationOnce(() => {
@@ -681,6 +719,41 @@ describe("hooks/work/useWorkMutation", () => {
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledOnce();
     expect(onSuccess).toHaveBeenCalledWith(MOCK_TX_HASH);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("records nothing and shows nothing when a Submit fails after another account signed in", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(submitWorkDirectly).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const onError = vi.fn();
+    void setTelemetryAccount(MOCK_ADDRESSES.user);
+    try {
+      const { result } = renderHook(() => useWorkMutation({ ...defaultOptions, onError }), {
+        wrapper: createWrapper(),
+      });
+      let submitting!: Promise<unknown>;
+      act(() => {
+        submitting = result.current.mutateAsync({ draft: createMockWorkDraft(), images: [] });
+      });
+      await waitFor(() => expect(submitWorkDirectly).toHaveBeenCalled());
+      // The submitting screen still holds the old session; the person signed in is someone else.
+      void setTelemetryAccount(MOCK_ADDRESSES.garden);
+      await act(async () => {
+        const rejected = expect(submitting).rejects.toThrow("execution reverted");
+        fail(new Error("execution reverted"));
+        await rejected;
+      });
+
+      expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+      expect(walletProgressToasts.error).not.toHaveBeenCalled();
+      expect(toastService.error).not.toHaveBeenCalled();
+    } finally {
+      void setTelemetryAccount(null);
+    }
   });
 
   it("records a Submit that failed after the person left the flow, without telling them", async () => {

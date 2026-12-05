@@ -1,6 +1,7 @@
 import { createIntl, createIntlCache } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  beginWorkSubmissionAttempt,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
   recordWorkSubmissionStart,
@@ -18,6 +19,8 @@ import {
   trackWorkSubmissionFailed,
   trackWorkSubmissionOffline,
   trackWorkSubmissionQueued,
+  trackWorkSubmissionStarted,
+  trackWorkSubmissionStopped,
   trackWorkSubmissionSuccess,
 } from "../../../modules/app/analytics-events";
 import { connectivityStore } from "../../../stores/connectivity";
@@ -36,15 +39,17 @@ vi.mock("../../../modules/app/analytics-events", () => ({
   trackWorkSubmissionOffline: vi.fn(),
   trackWorkSubmissionQueued: vi.fn(),
   trackWorkSubmissionStarted: vi.fn(),
+  trackWorkSubmissionStopped: vi.fn(),
   trackWorkSubmissionSuccess: vi.fn(),
   trackWorkWalletRequestExpired: vi.fn(),
   trackWorkWalletRequestFailed: vi.fn(),
 }));
-// Who the analytics transport names now: a test changes it to stand for an account switch.
-const analyticsPerson = vi.hoisted(() => ({ current: "person-a" }));
-vi.mock("../../../modules/app/posthog", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../modules/app/posthog")>()),
-  getDistinctId: () => analyticsPerson.current,
+// The account signed in now, whether or not analytics has connected: a test changes it to stand
+// for an account switch.
+const signedIn = vi.hoisted(() => ({ account: "0xaaaa" as string | null }));
+vi.mock("../../../modules/app/telemetry-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../modules/app/telemetry-context")>()),
+  getTelemetryAccount: () => signedIn.account,
 }));
 
 const context = {
@@ -63,6 +68,7 @@ const context = {
     },
     createIntlCache()
   ),
+  attemptId: "attempt-1",
   authMode: "passkey" as const,
   actionUID: 1,
   gardenAddress: "0x2222222222222222222222222222222222222222" as const,
@@ -175,17 +181,72 @@ describe("showWorkSubmissionFailure", () => {
 });
 
 // PRD-1495: every Submit ends on record, whoever is still looking at it.
-describe("recording a Submit's ending", () => {
-  beforeEach(() => vi.clearAllMocks());
-  const options = { authMode: "passkey" as const, actionUID: 1 };
-  const journey = { journeyId: "test-journey" };
+const GARDEN = "0x2222222222222222222222222222222222222222" as const;
 
-  it("records a failure nobody is watching any more, and shows nothing", () => {
-    recordWorkSubmissionFailure(new Error("Unknown send outcome"), options, journey, {
+function press(journeyId = "test-journey", actionUID = 1) {
+  return beginWorkSubmissionAttempt({
+    journeyId,
+    authMode: "passkey",
+    actionUID,
+    gardenAddress: GARDEN,
+  });
+}
+
+describe("a Submit's attempt", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    signedIn.account = "0xaaaa";
+  });
+
+  it("gets one id per press, and a press after it in the journey names it as its retry", () => {
+    const first = press("journey-retry");
+    const second = press("journey-retry");
+    const elsewhere = press("journey-other");
+
+    expect(second.attemptId).not.toBe(first.attemptId);
+    expect(first.retryOfAttemptId).toBeUndefined();
+    expect(second.retryOfAttemptId).toBe(first.attemptId);
+    expect(elsewhere.retryOfAttemptId).toBeUndefined();
+
+    // The Hub keeps one journey for a whole visit: another action there is a new Submit, and
+    // another account's press is never a retry of this one.
+    expect(press("journey-retry", 2).retryOfAttemptId).toBeUndefined();
+    signedIn.account = "0xbbbb";
+    expect(press("journey-retry").retryOfAttemptId).toBeUndefined();
+
+    recordWorkSubmissionStart(second, { imageCount: 2 });
+    expect(trackWorkSubmissionStarted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attemptId: second.attemptId,
+        retryOfAttemptId: first.attemptId,
+        gardenAddress: GARDEN,
+        actionUID: 1,
+        imageCount: 2,
+      })
+    );
+  });
+});
+
+describe("recording a Submit's ending", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    signedIn.account = "0xaaaa";
+  });
+  const options = { allowOfflineQueue: true };
+
+  it("records a failure nobody is watching any more, with what its press was for, and shows nothing", () => {
+    const attempt = press();
+    recordWorkSubmissionFailure(new Error("Unknown send outcome"), options, attempt, {
       images: [new File(["x"], "photo.jpg")],
     });
     expect(trackWorkSubmissionFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ imageCount: 1, workSubmissionJourneyId: "test-journey" })
+      expect.objectContaining({
+        attemptId: attempt.attemptId,
+        actionUID: 1,
+        gardenAddress: GARDEN,
+        imageCount: 1,
+        workSubmissionJourneyId: "test-journey",
+      })
     );
     expect(trackContractError).toHaveBeenCalled();
     expect(toastService.error).not.toHaveBeenCalled();
@@ -196,14 +257,15 @@ describe("recording a Submit's ending", () => {
     const broken = () => {
       throw new Error("record failed");
     };
+    const attempt = press();
     // Each throw is set just before its call, so a failure here cannot leak into the next test.
     vi.mocked(trackWorkSubmissionCancelled).mockImplementationOnce(broken);
     const terms = new UploadPolicyCancelledError();
     expect(() =>
-      recordWorkSubmissionFailure(terms, options, journey, { images: [] })
+      recordWorkSubmissionFailure(terms, options, attempt, { images: [] })
     ).not.toThrow();
     vi.mocked(trackWorkSubmissionSuccess).mockImplementationOnce(broken);
-    expect(() => recordWorkSubmissionOutcome(journey, "0xsent", options)).not.toThrow();
+    expect(() => recordWorkSubmissionOutcome(attempt, undefined, "0xsent")).not.toThrow();
     expect(trackWorkSubmissionCancelled).toHaveBeenCalledOnce();
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledOnce();
   });
@@ -216,7 +278,7 @@ describe("recording a Submit's ending", () => {
       "flow_left",
     ],
   ])("records %s as a Submit the person cancelled, not a failure", (_case, stopped, reason) => {
-    recordWorkSubmissionFailure(stopped, options, journey, { images: [] });
+    recordWorkSubmissionFailure(stopped, options, press(), { images: [] });
     expect(trackWorkSubmissionCancelled).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ reason, submissionPhase: "review" })
     );
@@ -224,53 +286,39 @@ describe("recording a Submit's ending", () => {
     expect(trackContractError).not.toHaveBeenCalled();
   });
 
-  it("records a stop before admission, such as a take-up that did not go, apart from a declined Terms prompt", () => {
+  it("records a stop before admission, such as a take-up that did not go, as stopped: not a failure or a cancel", () => {
     const stopped = new UploadPolicyCancelledError("before-admission");
-    recordWorkSubmissionFailure(stopped, options, journey, { images: [] });
-    expect(trackWorkSubmissionFailed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        error: "StoppedBeforeAdmission",
-        parsedErrorFamily: "StoppedBeforeAdmission",
-        submissionPhase: "review",
-      })
+    recordWorkSubmissionFailure(stopped, options, press(), { images: [] });
+    expect(trackWorkSubmissionStopped).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: "before_admission", submissionPhase: "review" })
     );
+    expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
+    expect(trackWorkSubmissionCancelled).not.toHaveBeenCalled();
   });
 
-  it("records a Submit's ending only under the analytics person its start was", () => {
+  it("records a Submit's ending only under the account its press was made under, analytics connected or not", () => {
     const sent = {
       kind: "direct",
       txHash: `0x${"ef".repeat(32)}`,
       sponsored: false,
       clientWorkId: "work-2",
     } as const;
-    const start = (journeyId: string) =>
-      recordWorkSubmissionStart({ authMode: "passkey", workSubmissionJourneyId: journeyId });
-    try {
-      // The account changed while the Submit was still out: its ending is not recorded at all.
-      analyticsPerson.current = "person-a";
-      start("switched");
-      analyticsPerson.current = "person-b";
-      recordWorkSubmissionOutcome({ journeyId: "switched", outcome: sent }, sent.txHash, options);
-      recordWorkSubmissionFailure(
-        new Error("late"),
-        options,
-        { journeyId: "switched" },
-        { images: [] }
-      );
-      expect(trackWorkSubmissionSuccess).not.toHaveBeenCalled();
-      expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
 
-      // Same person, or a start made before analytics connected: the ending is recorded.
-      start("same");
-      recordWorkSubmissionOutcome({ journeyId: "same", outcome: sent }, sent.txHash, options);
-      analyticsPerson.current = "not-initialized";
-      start("early");
-      analyticsPerson.current = "person-b";
-      recordWorkSubmissionOutcome({ journeyId: "early", outcome: sent }, sent.txHash, options);
-      expect(trackWorkSubmissionSuccess).toHaveBeenCalledTimes(2);
-    } finally {
-      analyticsPerson.current = "person-a";
-    }
+    // The account changed while the Submit was still out: its ending is not recorded at all.
+    const switched = press("switched");
+    signedIn.account = "0xbbbb";
+    recordWorkSubmissionOutcome(switched, sent, sent.txHash);
+    recordWorkSubmissionFailure(new Error("late"), options, switched, { images: [] });
+    expect(trackWorkSubmissionSuccess).not.toHaveBeenCalled();
+    expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
+
+    // The same account: recorded. The check reads the account signed in, not analytics'
+    // own id, so a press made before analytics connected is held to it too.
+    const same = press("same");
+    recordWorkSubmissionOutcome(same, sent, sent.txHash);
+    expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ attemptId: same.attemptId })
+    );
   });
 
   it("records a send whose check has not answered as awaiting confirmation, never as a success", () => {
@@ -282,7 +330,7 @@ describe("recording a Submit's ending", () => {
       jobId: "job-1",
       clientWorkId: "work-1",
     } as const;
-    recordWorkSubmissionOutcome({ ...journey, outcome: awaiting }, awaiting.txHash, options);
+    recordWorkSubmissionOutcome(press(), awaiting, awaiting.txHash);
     expect(trackWorkSubmissionQueued).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ status: "awaiting-confirmation", reason: "connection-unconfirmed" })
     );
@@ -297,14 +345,15 @@ describe("recording a Submit's ending", () => {
       jobId: "job-1",
       clientWorkId: "work-1",
     } as const;
+    const attempt = press();
     const online = vi.spyOn(connectivityStore, "getSnapshot");
     try {
       online.mockReturnValue(false);
-      recordWorkSubmissionOutcome({ ...journey, outcome: queued }, queued.txHash, options);
+      recordWorkSubmissionOutcome(attempt, queued, queued.txHash);
       online.mockReturnValue(true);
-      recordWorkSubmissionOutcome({ ...journey, outcome: queued }, queued.txHash, options);
+      recordWorkSubmissionOutcome(attempt, queued, queued.txHash);
       const unconfirmed = { ...queued, reason: "connection-unconfirmed" } as const;
-      recordWorkSubmissionOutcome({ ...journey, outcome: unconfirmed }, queued.txHash, options);
+      recordWorkSubmissionOutcome(attempt, unconfirmed, queued.txHash);
     } finally {
       online.mockRestore();
     }
@@ -320,7 +369,7 @@ describe("recording a Submit's ending", () => {
       sponsored: false,
       clientWorkId: "work-1",
     } as const;
-    recordWorkSubmissionOutcome({ ...journey, outcome: sent }, sent.txHash, options);
+    recordWorkSubmissionOutcome(attempt, sent, sent.txHash);
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ wasOffline: false, submissionPhase: "success" })
     );
