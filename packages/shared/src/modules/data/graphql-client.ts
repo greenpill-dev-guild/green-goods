@@ -2,7 +2,7 @@ import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import { GraphQLClient, type RequestDocument } from "graphql-request";
 
 import { getEasGraphqlUrl, getIndexerUrl } from "../../config/blockchain";
-import { trackGraphQLError } from "../app/error-tracking";
+import { type Dependency, reportDependencyFailure } from "../app/dependency-failures";
 import { connectivityStore } from "../../stores/connectivity";
 import { withCombinedAbortSignal } from "../../utils/abort-signals";
 
@@ -81,7 +81,11 @@ export interface GraphQLReader {
 export class GQLClient implements GraphQLReader {
   private client: GraphQLClient;
 
-  constructor(url: string) {
+  constructor(
+    private readonly url: string,
+    /** Which outside service this client reads, for reporting its failures. */
+    private readonly dependency: Dependency = "indexer"
+  ) {
     this.client = new GraphQLClient(url, {
       headers: {
         "Content-Type": "application/json",
@@ -127,20 +131,16 @@ export class GQLClient implements GraphQLReader {
       // A device that changes networks breaks requests to every service; only a
       // failure on a connection that stayed steady for the whole request is a
       // failure of this one.
+      // A failed outside read is a dependency failure, not an app error: report it once per
+      // session and endpoint, not on every retry (PRD-594).
       void connectivityStore.failedOnSteadyConnection(startedAt).then((steady) => {
         if (!steady) return;
-        trackGraphQLError(normalizedError, {
-          source: "GQLClient.query",
-          userAction: operationName
-            ? `executing ${operationName} query`
-            : "executing GraphQL query",
-          recoverable: true,
-          metadata: {
-            operation_name: operationName,
-            is_timeout: error instanceof TimeoutError,
-            timeout_ms: error instanceof TimeoutError ? error.timeoutMs : undefined,
-            is_offline: false,
-          },
+        reportDependencyFailure({
+          dependency: this.dependency,
+          url: this.url,
+          operationName,
+          error: normalizedError,
+          timeoutMs: error instanceof TimeoutError ? error.timeoutMs : undefined,
         });
       });
 
@@ -165,19 +165,33 @@ export class GQLClient implements GraphQLReader {
   }
 }
 
+/**
+ * The same reader, with every query stopped when `signal` is: a read whose page has closed stops
+ * instead of running out its timeout, and a stopped read is not reported. Pass the `signal` React
+ * Query hands a query function.
+ */
+export function cancellableReader(reader: GraphQLReader, signal?: AbortSignal): GraphQLReader {
+  if (!signal) return reader;
+  return {
+    query(document, variables, operationName, querySignal) {
+      return reader.query(document, variables, operationName, querySignal ?? signal);
+    },
+  };
+}
+
 /** Creates a chain-specific GraphQL client for EAS GraphQL API */
 export function createEasClient(chainId?: number | string): GQLClient {
-  return new GQLClient(getEasGraphqlUrl(chainId));
+  return new GQLClient(getEasGraphqlUrl(chainId), "eas");
 }
 
 /** Creates a GraphQL client for the Green Goods indexer */
 export function createIndexerClient(url: string): GQLClient {
-  return new GQLClient(url);
+  return new GQLClient(url, "indexer");
 }
 
 /** Creates a GraphQL client for the Green Goods indexer using environment config */
 function createGreenGoodsIndexerClient(env: ViteEnv, isDev: boolean): GQLClient {
-  return new GQLClient(getIndexerUrl(env, isDev));
+  return new GQLClient(getIndexerUrl(env, isDev), "indexer");
 }
 
 /** Singleton Green Goods indexer client */

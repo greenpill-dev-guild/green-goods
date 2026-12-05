@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
-  trackGraphQLError: vi.fn(),
+  reportDependencyFailure: vi.fn(),
   failedOnSteadyConnection: vi.fn(),
   steady: true,
 }));
@@ -15,8 +15,8 @@ vi.mock("graphql-request", () => ({
   },
 }));
 
-vi.mock("../../modules/app/error-tracking", () => ({
-  trackGraphQLError: mocks.trackGraphQLError,
+vi.mock("../../modules/app/dependency-failures", () => ({
+  reportDependencyFailure: mocks.reportDependencyFailure,
 }));
 
 vi.mock("../../stores/connectivity", () => ({
@@ -25,7 +25,7 @@ vi.mock("../../stores/connectivity", () => ({
   },
 }));
 
-import { GQLClient } from "../../modules/data/graphql-client";
+import { cancellableReader, createEasClient, GQLClient } from "../../modules/data/graphql-client";
 
 describe("GraphQL error telemetry connectivity", () => {
   beforeEach(() => {
@@ -46,7 +46,53 @@ describe("GraphQL error telemetry connectivity", () => {
     );
 
     expect(result).toMatchObject({ error: { message: "network unavailable" } });
-    await vi.waitFor(() => expect(mocks.trackGraphQLError).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(mocks.reportDependencyFailure).toHaveBeenCalledTimes(1));
+    expect(mocks.reportDependencyFailure).toHaveBeenCalledWith({
+      dependency: "indexer",
+      url: "https://example.test/graphql",
+      operationName: "Test",
+      error: expect.objectContaining({ message: "network unavailable" }),
+      timeoutMs: undefined,
+    });
+  });
+
+  it("names the EAS index as the dependency of an EAS read", async () => {
+    await createEasClient(42161).query("query Test { value }", {}, "getWorks");
+
+    await vi.waitFor(() =>
+      expect(mocks.reportDependencyFailure).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dependency: "eas",
+          url: "https://arbitrum.easscan.org/graphql",
+          operationName: "getWorks",
+        })
+      )
+    );
+  });
+
+  it("does not report a read its caller cancelled", async () => {
+    const controller = new AbortController();
+    mocks.request.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          controller.signal.addEventListener("abort", () => reject(controller.signal.reason), {
+            once: true,
+          });
+        })
+    );
+
+    const result = new GQLClient("https://example.test/graphql").query(
+      "query Test { value }",
+      {},
+      "Test",
+      controller.signal
+    );
+    controller.abort(new DOMException("left the page", "AbortError"));
+
+    await expect(result).resolves.toMatchObject({ error: expect.any(Error) });
+    await Promise.resolve();
+    expect(mocks.failedOnSteadyConnection).not.toHaveBeenCalled();
+    expect(mocks.reportDependencyFailure).not.toHaveBeenCalled();
   });
 
   it("does not report a query failure that a network change caused", async () => {
@@ -60,7 +106,27 @@ describe("GraphQL error telemetry connectivity", () => {
 
     expect(result).toMatchObject({ error: { message: "network unavailable" } });
     await Promise.resolve();
-    expect(mocks.trackGraphQLError).not.toHaveBeenCalled();
+    expect(mocks.reportDependencyFailure).not.toHaveBeenCalled();
+  });
+
+  it("stops a wrapped reader's read with the signal of the page that asked for it", async () => {
+    const controller = new AbortController();
+    mocks.request.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        })
+    );
+
+    const result = cancellableReader(
+      new GQLClient("https://example.test/graphql"),
+      controller.signal
+    ).query("query Test { value }", {}, "getGardens");
+    controller.abort(new DOMException("left the page", "AbortError"));
+
+    await expect(result).resolves.toMatchObject({ error: expect.any(Error) });
+    await Promise.resolve();
+    expect(mocks.reportDependencyFailure).not.toHaveBeenCalled();
   });
 
   it("classifies a failure from the moment its request started", async () => {
