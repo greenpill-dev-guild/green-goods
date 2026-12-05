@@ -293,6 +293,8 @@ export interface Plan {
   document: DocumentNode;
   variables: Record<string, unknown>;
   apply(data: Record<string, unknown>): Record<string, unknown>;
+  /** Whether the scenario changes this answer from what the live records alone would give. */
+  changes(data: Record<string, unknown>): boolean;
 }
 
 function scalarSelection(field: FieldNode): FieldNode[] {
@@ -307,7 +309,7 @@ function scalarSelection(field: FieldNode): FieldNode[] {
  */
 export function planQuery(
   query: string,
-  variables: Record<string, unknown>,
+  supplied: Record<string, unknown>,
   scenario: Scenario,
   operationName?: string | null
 ): Plan | undefined {
@@ -321,6 +323,13 @@ export function planQuery(
       ? operations[0]
       : unsupported("a document with several operations and no operationName");
   if (!operation || operation.operation !== "query") return undefined;
+  // An omitted variable takes its declared default, as the indexer would read it.
+  const variables = { ...supplied };
+  for (const definition of operation.variableDefinitions ?? []) {
+    const name = definition.variable.name.value;
+    if (!(name in variables) && definition.defaultValue)
+      variables[name] = valueFromASTUntyped(definition.defaultValue);
+  }
   const overlays = scenario.overlays ?? [];
   const virtual = scenario.rows ?? [];
   const touched = new Set([...overlays.map((o) => o.entity), ...virtual.map((r) => r.entity)]);
@@ -494,65 +503,69 @@ export function planQuery(
         : d
     ),
   };
+  /** The answer with the scenario applied, or as the live records alone would give it. */
+  function answer(data: Record<string, unknown>, withScenario: boolean) {
+    const out = { ...data };
+    for (const plan of plans) {
+      const real = (out[plan.key] as Row[] | null) ?? [];
+      let rows = real.map((row) => {
+        const overlay =
+          withScenario &&
+          plan.overlays.find((o) =>
+            Object.entries(o.key).every(([field, value]) => same(row[field], value))
+          );
+        return overlay ? { ...row, ...pick(overlay.set, row) } : row;
+      });
+      if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
+      for (const virtual of withScenario ? plan.rows : []) {
+        let row: Row;
+        if ("from" in virtual) {
+          const template = (data[plan.clones.get(virtual)!] as Row[] | null)?.[0];
+          if (!template) unsupported(`no real ${plan.entity} matches the clone source`);
+          row = { ...template, ...virtual.set };
+        } else row = virtual.row;
+        if (!matchesWhere(row, plan.where)) continue;
+        const projected: Row = {};
+        for (const field of plan.selection) {
+          const key = field.alias?.value ?? field.name.value;
+          // A clone's template already answers nested selections; a plain row cannot.
+          if (field.selectionSet && !("from" in virtual))
+            unsupported(`nested ${field.name.value} on a virtual ${plan.entity}`);
+          const value = key in row ? row[key] : row[field.name.value];
+          if (value === undefined) unsupported(`virtual ${plan.entity} lacks ${field.name.value}`);
+          projected[key] = value;
+        }
+        for (const field of plan.added) projected[field] = row[field];
+        rows.push(projected);
+      }
+      rows = sortRows(rows, plan.order);
+      if (plan.distinct.length) {
+        const seen = new Set<string>();
+        rows = rows.filter((row) => {
+          const id = JSON.stringify(plan.distinct.map((field) => row[field]));
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+      }
+      rows = rows.slice(
+        plan.offset,
+        plan.limit === undefined ? undefined : plan.offset + plan.limit
+      );
+      out[plan.key] = rows.map((row) => {
+        const copy = { ...row };
+        for (const field of plan.added) delete copy[field];
+        return copy;
+      });
+    }
+    for (const plan of plans) for (const alias of plan.clones.values()) delete out[alias];
+    return out;
+  }
   return {
     document: rewritten,
     variables: Object.fromEntries(Object.entries(variables).filter(([name]) => used.has(name))),
-    apply(data) {
-      const out = { ...data };
-      for (const plan of plans) {
-        const real = (out[plan.key] as Row[] | null) ?? [];
-        let rows = real.map((row) => {
-          const overlay = plan.overlays.find((o) =>
-            Object.entries(o.key).every(([field, value]) => same(row[field], value))
-          );
-          return overlay ? { ...row, ...pick(overlay.set, row) } : row;
-        });
-        if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
-        for (const virtual of plan.rows) {
-          let row: Row;
-          if ("from" in virtual) {
-            const template = (data[plan.clones.get(virtual)!] as Row[] | null)?.[0];
-            if (!template) unsupported(`no real ${plan.entity} matches the clone source`);
-            row = { ...template, ...virtual.set };
-          } else row = virtual.row;
-          if (!matchesWhere(row, plan.where)) continue;
-          const projected: Row = {};
-          for (const field of plan.selection) {
-            const key = field.alias?.value ?? field.name.value;
-            // A clone's template already answers nested selections; a plain row cannot.
-            if (field.selectionSet && !("from" in virtual))
-              unsupported(`nested ${field.name.value} on a virtual ${plan.entity}`);
-            const value = key in row ? row[key] : row[field.name.value];
-            if (value === undefined)
-              unsupported(`virtual ${plan.entity} lacks ${field.name.value}`);
-            projected[key] = value;
-          }
-          for (const field of plan.added) projected[field] = row[field];
-          rows.push(projected);
-        }
-        rows = sortRows(rows, plan.order);
-        if (plan.distinct.length) {
-          const seen = new Set<string>();
-          rows = rows.filter((row) => {
-            const id = JSON.stringify(plan.distinct.map((field) => row[field]));
-            if (seen.has(id)) return false;
-            seen.add(id);
-            return true;
-          });
-        }
-        rows = rows.slice(
-          plan.offset,
-          plan.limit === undefined ? undefined : plan.offset + plan.limit
-        );
-        out[plan.key] = rows.map((row) => {
-          const copy = { ...row };
-          for (const field of plan.added) delete copy[field];
-          return copy;
-        });
-      }
-      for (const plan of plans) for (const alias of plan.clones.values()) delete out[alias];
-      return out;
-    },
+    apply: (data) => answer(data, true),
+    changes: (data) => JSON.stringify(answer(data, true)) !== JSON.stringify(answer(data, false)),
   };
 }
 
@@ -762,13 +775,16 @@ export async function installInjection(
       return route.fulfill({ response, json: result });
     }
     let data: Record<string, unknown>;
+    let changed: boolean;
     try {
       data = plan.apply(result.data);
+      changed = plan.changes(result.data);
     } catch (error) {
       return fail(route, error);
     }
     await route.fulfill({ response, json: { ...result, data } });
-    injection.pageAnswers++;
+    // Only an answer the scenario changed shows the page injected state.
+    if (changed) injection.pageAnswers++;
   });
   await context.route(
     (url) => /\/ipfs\//.test(url.pathname) || /\.ipfs\./.test(url.hostname),
