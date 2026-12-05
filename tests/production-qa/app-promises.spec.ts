@@ -813,7 +813,11 @@ for (const scenario of [
       await expect(links.nth(i)).toContainText(link.url);
     await next.click();
     await expect(app.getByRole("heading", { name: "Before you place this" })).toBeVisible();
-    await expect(app.getByText(words.title, { exact: true }).first()).toBeVisible();
+    // The review lists the restored title under "What you're promising" as "<title> · <category>".
+    const title = words.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(
+      app.getByRole("definition").filter({ hasText: new RegExp(`^${title}(?: · |$)`) })
+    ).toBeVisible();
     await openHistory(app, pool);
     await expect(source.first()).toBeVisible({ timeout: 30000 });
   });
