@@ -40,6 +40,7 @@ import { hapticError, hapticSuccess } from "../../utils/app/haptics";
 import { DEBUG_ENABLED, debugLog } from "../../utils/debug";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
+import { getTelemetryAccount } from "../../modules/app/telemetry-context";
 import { classifyTxError, isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
@@ -327,7 +328,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       // steward's own, which the form would otherwise read as the work being decided already.
       if (stillDecidable && !stillDecidable()) throw new DecisionWithdrawnError();
       // One id per press; a press after an earlier one on the same work is its retry (PRD-1601).
-      const press = pressOnWork(draft.workUID);
+      const press = pressOnWork(`${getTelemetryAccount()}:${draft.workUID}`);
       const { attemptId } = press;
       reviewAttempts.set(variables, attemptId);
       trackWorkApprovalStarted({

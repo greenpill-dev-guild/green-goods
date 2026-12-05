@@ -2,11 +2,13 @@ import { connectivityStore } from "../../stores/connectivity";
 import { useIntl } from "react-intl";
 import {
   beginWorkSubmissionAttempt,
+  pressedByCurrentAccount,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
   recordWorkSubmissionStart,
   showWorkStillConfirming,
   showWorkSubmissionFailure,
+  workSubmissionRecord,
 } from "./workSubmissionFeedback";
 import { createDraftUploadPersistence } from "../../modules/work/draft-upload";
 import { WorkTransactionReverted } from "../../modules/work/work-confirmation";
@@ -228,11 +230,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
             ) {
               walletRequestStartedJourneyRef.current = workSubmissionJourneyId;
               trackWorkWalletRequestStarted({
-                attemptId: origin.attempt.attemptId,
-                workSubmissionJourneyId,
-                authMode,
-                chainId,
-                actionUID,
+                ...workSubmissionRecord(origin.attempt),
                 imageCount: images.length,
                 submissionPhase: "wallet_request",
               });
@@ -435,7 +433,8 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
     onError: (error: unknown, variables, context) => {
       const origin = origins.current.get(variables);
-      if (!origin || !ownsSession(origin)) return;
+      // A screen left before another account signed in still holds the old session (PRD-1508).
+      if (!origin || !ownsSession(origin) || !pressedByCurrentAccount(origin.attempt)) return;
       // The ending is recorded even when the person has left the flow (PRD-1495).
       if (!ownsFlow(origin))
         return recordWorkSubmissionFailure(error, options, origin.attempt, variables);

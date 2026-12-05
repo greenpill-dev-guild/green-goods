@@ -205,6 +205,7 @@ vi.mock("../../utils/errors/contract-errors", () => ({
 import { toastService, walletProgressToasts, workToasts } from "../../components/toast";
 import { worksKeys } from "../../config/query-keys/work";
 import { useWorkMutation } from "../../hooks/work/useWorkMutation";
+import { setTelemetryAccount } from "../../modules/app/telemetry-context";
 import {
   trackWorkSubmissionFailed,
   trackWorkSubmissionOffline,
@@ -718,6 +719,41 @@ describe("hooks/work/useWorkMutation", () => {
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledOnce();
     expect(onSuccess).toHaveBeenCalledWith(MOCK_TX_HASH);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("records nothing and shows nothing when a Submit fails after another account signed in", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(submitWorkDirectly).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const onError = vi.fn();
+    void setTelemetryAccount(MOCK_ADDRESSES.user);
+    try {
+      const { result } = renderHook(() => useWorkMutation({ ...defaultOptions, onError }), {
+        wrapper: createWrapper(),
+      });
+      let submitting!: Promise<unknown>;
+      act(() => {
+        submitting = result.current.mutateAsync({ draft: createMockWorkDraft(), images: [] });
+      });
+      await waitFor(() => expect(submitWorkDirectly).toHaveBeenCalled());
+      // The submitting screen still holds the old session; the person signed in is someone else.
+      void setTelemetryAccount(MOCK_ADDRESSES.garden);
+      await act(async () => {
+        const rejected = expect(submitting).rejects.toThrow("execution reverted");
+        fail(new Error("execution reverted"));
+        await rejected;
+      });
+
+      expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+      expect(walletProgressToasts.error).not.toHaveBeenCalled();
+      expect(toastService.error).not.toHaveBeenCalled();
+    } finally {
+      void setTelemetryAccount(null);
+    }
   });
 
   it("records a Submit that failed after the person left the flow, without telling them", async () => {

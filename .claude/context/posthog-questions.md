@@ -138,11 +138,12 @@ lands.
 | `offline_job_discarded` | A job left the queue unsent because it was thrown away. `reason` is `discarded` for the job a discard was called on (a person's tap, or the app rolling back an act that didn't go) or `with-another` for one that went with it; `attempts` and `parsed_error_family` say after what. Recorded from builds after 2026-11-21 (PRD-1478). |
 | `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). |
 
-Every Submit event carries `attempt_id`, one per press, and `garden_address`, the garden the press
-was for; `work_submission_started` also carries `retry_of_attempt_id` when an earlier press in the
-same journey came before it (PRD-1601). An ending keeps the action and garden its press was for,
-and is recorded only while the account that pressed is still the one signed in (PRD-1508). Builds
-made before 2026-12 carry neither id nor garden.
+Every Submit event, the wallet request events included, carries `attempt_id`, one per press, and
+`garden_address`, the garden the press was for; `work_submission_started` also carries
+`retry_of_attempt_id` when the same account pressed Submit for the same garden and action earlier
+in the journey (PRD-1601). An ending keeps the action and garden its press was for, and is recorded
+only while the account that pressed is still the one signed in (PRD-1508). Builds made before
+December 2026 carry no attempt id, and those from September to November 2026 no garden either.
 
 Builds made after 2026-11-15 record `work_submission_offline`, `work_submission_queued`,
 `offline_job_started`, `offline_job_skipped` and the `queued_upload_*` events. Before that, a
@@ -213,8 +214,8 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | Plan lifecycle | Current events | `attempt_id` today |
 |---|---|---|
 | `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
-| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`, `work_submission_stopped` (a step before admission stopped it; neither failed nor cancelled). | Yes: `attempt_id` per press; the start of an explicit retry in the same journey names the press before in `retry_of_attempt_id`. `work_submission_journey_id` still groups a flow's presses |
-| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes: `attempt_id` per press, kept by a wallet decision resumed after a reload; the start of a second press on the same work names the press before in `retry_of_attempt_id` |
+| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`, `work_submission_stopped` (a step before admission stopped it; neither failed nor cancelled). | Yes: `attempt_id` per press; the start of the same account's press again for the same garden and action in the journey names the press before in `retry_of_attempt_id`. `work_submission_journey_id` still groups a flow's presses |
+| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes for a single decision: `attempt_id` per press, kept by a wallet decision resumed after a reload; the same account's second press on the same work names the press before in `retry_of_attempt_id`. Not yet on batch review or on the queue's own job events |
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
 | `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |

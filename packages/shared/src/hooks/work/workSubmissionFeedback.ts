@@ -63,17 +63,22 @@ export interface WorkSubmissionAttempt {
   account: string | null;
 }
 
-const pressInJourney = createAttemptLinker();
+const pressOnSameWork = createAttemptLinker();
 
-/** Starts a Submit attempt: one id per press, naming the press before it in the journey. */
+/**
+ * Starts a Submit attempt: one id per press. A press is a retry of the one before it only for the
+ * same account, journey, garden and action: the Hub keeps one journey for a whole visit.
+ */
 export function beginWorkSubmissionAttempt(
   press: Omit<WorkSubmissionAttempt, "attemptId" | "retryOfAttemptId" | "account">
 ): WorkSubmissionAttempt {
-  return { ...press, ...pressInJourney(press.journeyId), account: getTelemetryAccount() };
+  const account = getTelemetryAccount();
+  const target = [account, press.journeyId, press.gardenAddress?.toLowerCase(), press.actionUID];
+  return { ...press, ...pressOnSameWork(target.join(":")), account };
 }
 
 /** The properties every record of the attempt carries. */
-function attemptRecord(attempt: WorkSubmissionAttempt) {
+export function workSubmissionRecord(attempt: WorkSubmissionAttempt) {
   return {
     attemptId: attempt.attemptId,
     actionUID: attempt.actionUID ?? 0,
@@ -168,6 +173,7 @@ function recordFailure(error: unknown, record: FailureRecord) {
   if (authMode === "wallet" && parsed.name === "WalletRequestExpired") {
     trackWorkWalletRequestExpired({
       attemptId,
+      ...(record.gardenAddress ? { gardenAddress: record.gardenAddress } : {}),
       workSubmissionJourneyId,
       authMode,
       chainId,
@@ -179,6 +185,7 @@ function recordFailure(error: unknown, record: FailureRecord) {
   } else if (authMode === "wallet" && phase === "transaction") {
     trackWorkWalletRequestFailed({
       attemptId,
+      ...(record.gardenAddress ? { gardenAddress: record.gardenAddress } : {}),
       workSubmissionJourneyId,
       authMode,
       chainId,
@@ -234,7 +241,7 @@ export function recordWorkSubmissionStart(
 ): void {
   recordBestEffort(() => {
     trackWorkSubmissionStarted({
-      ...attemptRecord(attempt),
+      ...workSubmissionRecord(attempt),
       ...(attempt.retryOfAttemptId ? { retryOfAttemptId: attempt.retryOfAttemptId } : {}),
       imageCount: press.imageCount,
       submissionPhase: "review",
@@ -243,7 +250,7 @@ export function recordWorkSubmissionStart(
 }
 
 /** False once a different account signed in after the attempt started. */
-function underStartingAccount(attempt: WorkSubmissionAttempt): boolean {
+export function pressedByCurrentAccount(attempt: WorkSubmissionAttempt): boolean {
   return getTelemetryAccount() === attempt.account;
 }
 
@@ -259,7 +266,7 @@ export function recordWorkSubmissionFailure(
 ): void {
   // Called from the mutation's own callbacks: a record that fails must not change the Submit.
   recordBestEffort(() => {
-    if (!underStartingAccount(attempt)) return;
+    if (!pressedByCurrentAccount(attempt)) return;
     recordFailure(error, {
       authMode: attempt.authMode,
       actionUID: attempt.actionUID,
@@ -286,8 +293,8 @@ export function recordWorkSubmissionOutcome(
 ): void {
   // Called from the mutation's own callbacks: a record that fails must not change the Submit.
   recordBestEffort(() => {
-    if (!underStartingAccount(attempt)) return;
-    const submission = attemptRecord(attempt);
+    if (!pressedByCurrentAccount(attempt)) return;
+    const submission = workSubmissionRecord(attempt);
     if (outcome?.kind === "awaiting-confirmation") {
       trackWorkSubmissionQueued({
         ...submission,

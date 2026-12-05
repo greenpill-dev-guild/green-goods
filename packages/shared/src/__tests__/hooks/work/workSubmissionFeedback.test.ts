@@ -183,17 +183,20 @@ describe("showWorkSubmissionFailure", () => {
 // PRD-1495: every Submit ends on record, whoever is still looking at it.
 const GARDEN = "0x2222222222222222222222222222222222222222" as const;
 
-function press(journeyId = "test-journey") {
+function press(journeyId = "test-journey", actionUID = 1) {
   return beginWorkSubmissionAttempt({
     journeyId,
     authMode: "passkey",
-    actionUID: 1,
+    actionUID,
     gardenAddress: GARDEN,
   });
 }
 
 describe("a Submit's attempt", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    signedIn.account = "0xaaaa";
+  });
 
   it("gets one id per press, and a press after it in the journey names it as its retry", () => {
     const first = press("journey-retry");
@@ -204,6 +207,12 @@ describe("a Submit's attempt", () => {
     expect(first.retryOfAttemptId).toBeUndefined();
     expect(second.retryOfAttemptId).toBe(first.attemptId);
     expect(elsewhere.retryOfAttemptId).toBeUndefined();
+
+    // The Hub keeps one journey for a whole visit: another action there is a new Submit, and
+    // another account's press is never a retry of this one.
+    expect(press("journey-retry", 2).retryOfAttemptId).toBeUndefined();
+    signedIn.account = "0xbbbb";
+    expect(press("journey-retry").retryOfAttemptId).toBeUndefined();
 
     recordWorkSubmissionStart(second, { imageCount: 2 });
     expect(trackWorkSubmissionStarted).toHaveBeenCalledExactlyOnceWith(
