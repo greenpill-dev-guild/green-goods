@@ -64,7 +64,7 @@
         "integration": ["packages/shared/src/__tests__/providers/WorkProvider.test.tsx"]
       },
       "reviewedAt": "2026-12-05",
-      "evidenceFingerprint": "sha256:c3df38aa16650e5ed14b38dbc5548f70a6505a2f14a6fb2b7b581c579f9b9cbb"
+      "evidenceFingerprint": "sha256:ff1b59d9c624bb335901ee8bb938901d44954831ba55aa8a4dc38b474a752519"
     },
     {
       "id": "shared-commitment-pooling-public",
