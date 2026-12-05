@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { createCommitmentCreationRequestKey } from "../../packages/shared/src/modules/commitment-pooling/job-identity";
 import type {
@@ -290,26 +290,64 @@ export async function rememberActiveGarden(
     : input.description;
 }
 
+/** The text every saved reading of the commitment queue carries in its cache key. */
+const QUEUE_READING = '"commitment-pooling","queue"';
+
 /**
- * Runs `check`, and if the page has not shown the seeded state yet, brings the tab back into focus
- * once and runs it again. The App and the Hub keep their last queue reading across a reload and
- * re-read the queue on a queue event or when the tab regains focus; rows written outside the app
- * raise no event. The receipt notes when the second look was needed.
+ * Drops the app's saved reading of the commitment queue, so its next load reads the queue itself.
+ * The App and the Hub restore their last reading on load and keep it until a queue event
+ * (`useCommitmentQueueState`, staleTime Infinity), and rows written from outside raise none. Only
+ * that reading goes, from IndexedDB and from any copy in localStorage, as on a device whose reading
+ * cache was cleared; the queue and every other reading stay. Returns how many entries went.
  */
-export async function untilShown(page: Page, check: () => Promise<void>): Promise<void> {
-  try {
-    await check();
-  } catch {
-    test.info().annotations.push({
-      type: "note",
-      description: "the page showed the seeded queue only after the tab regained focus",
-    });
-    await page.evaluate(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new Event("focus"));
-    });
-    await check();
-  }
+export async function forgetQueueReading(page: Page): Promise<number> {
+  const removed = await page.evaluate(async (marker) => {
+    let count = 0;
+    for (const key of Object.keys(localStorage))
+      if (key.includes(marker)) {
+        localStorage.removeItem(key);
+        count++;
+      }
+    for (const { name } of await indexedDB.databases()) {
+      if (!name) continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        for (const storeName of Array.from(db.objectStoreNames)) {
+          const transaction = db.transaction(storeName, "readwrite");
+          const store = transaction.objectStore(storeName);
+          const done = new Promise<void>((resolve, reject) => {
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+          });
+          const cursor = store.openKeyCursor();
+          cursor.onsuccess = () => {
+            const at = cursor.result;
+            if (!at) return;
+            if (typeof at.primaryKey === "string" && at.primaryKey.includes(marker)) {
+              store.delete(at.primaryKey);
+              count++;
+            }
+            at.continue();
+          };
+          await done;
+        }
+      } finally {
+        db.close();
+      }
+    }
+    return count;
+  }, QUEUE_READING);
+  const injection = activeInjection();
+  if (injection && removed)
+    injection.device = `${injection.device ?? ""}; the saved queue reading cleared`.replace(
+      /^; /,
+      ""
+    );
+  return removed;
 }
 
 /** Removes seeded rows the app left in place, between a case's variants. */

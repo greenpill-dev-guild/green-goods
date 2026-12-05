@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
 import {
+  forgetQueueReading,
   gaveUpSubmit,
   onDevice,
   queuedWork,
   rememberActiveGarden,
   removeDevice,
   seedDevice,
-  untilShown,
 } from "../fixtures/qa-injection-device";
 import { query } from "./qa-indexer";
 import { MEMBER_GARDENS, memberGardens } from "./qa-scenarios-device";
@@ -48,16 +48,16 @@ async function signedInHome(qa: QaCase): Promise<{ app: Page; home: string; inde
 const chip = (page: Page) => page.locator('[data-component="GardenChip"]');
 
 /**
- * Home in a new tab: the arrival toast fires once per tab, and the sign-in tab already had its turn.
- * The tab is ready once the header names the active garden.
+ * Home as a fresh tab opens it. The arrival toast fires once per tab session, and a new tab shares
+ * the device's storage but starts with empty sessionStorage, so this tab's session storage is
+ * cleared before Home loads. (The installed App opens no second window for the same page.)
  */
-async function freshHome(qa: QaCase, home: string, gardenName: string): Promise<Page> {
-  const tab = await qa.openApp();
-  await tab.goto(home);
-  await expect(chip(tab), "Home opens in the QA garden").toContainText(gardenName, {
+async function freshHome(app: Page, home: string, gardenName: string): Promise<void> {
+  await app.evaluate(() => sessionStorage.clear());
+  await app.goto(home);
+  await expect(chip(app), "Home opens in the QA garden").toContainText(gardenName, {
     timeout: 45_000,
   });
-  return tab;
 }
 
 /** The toast shows 700 ms after Home settles; waiting well past that proves none is coming. */
@@ -100,25 +100,24 @@ test("PWA-069 Arrival toast names the uploads still on this phone and its action
   // 1. Work queued in the active garden: Review opens Your Work on Pending, once per tab.
   const here = queuedWork({ account: gardener, chainId, garden, title: "QA queued work (active)" });
   await seedDevice(app, [here], "work queued in the QA garden");
-  const first = await freshHome(qa, home, gardenName);
-  await expect(first.getByText("Work is waiting to sync", { exact: true })).toBeVisible({
+  await freshHome(app, home, gardenName);
+  await expect(app.getByText("Work is waiting to sync", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
   await expect(
-    first.getByText("Some of your work hasn't uploaded yet.", { exact: true })
+    app.getByText("Some of your work hasn't uploaded yet.", { exact: true })
   ).toBeVisible();
-  await first.getByRole("button", { name: "Review", exact: true }).click();
-  const yourWork = first.getByRole("dialog", { name: "Your Work" });
+  await app.getByRole("button", { name: "Review", exact: true }).click();
+  const yourWork = app.getByRole("dialog", { name: "Your Work" });
   await expect(yourWork, "Review opens Your Work").toBeVisible();
   await expect(
     yourWork.getByRole("group", { name: "Work sections" }).getByRole("button", { name: "Pending" }),
     "Your Work opens on Pending"
   ).toHaveAttribute("aria-current", "true");
-  await first.goto(home);
-  await expect(chip(first)).toContainText(gardenName, { timeout: 45_000 });
-  await noArrivalToast(first, "a reload in the same tab shows no second toast");
+  await app.goto(home);
+  await expect(chip(app)).toContainText(gardenName, { timeout: 45_000 });
+  await noArrivalToast(app, "a reload in the same tab shows no second toast");
   await removeDevice(app, [here]);
-  await first.close();
 
   // 2. Work queued only in another of the gardener's gardens: the toast names it, and See Your
   // Gardens opens the switcher without switching.
@@ -129,28 +128,27 @@ test("PWA-069 Arrival toast names the uploads still on this phone and its action
     title: "QA queued work (other garden)",
   });
   await seedDevice(app, [there], `work queued only in ${other.name}`);
-  const second = await freshHome(qa, home, gardenName);
-  await expect(second.getByText("Work is waiting to sync", { exact: true })).toBeVisible({
+  await freshHome(app, home, gardenName);
+  await expect(app.getByText("Work is waiting to sync", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
   await expect(
-    second.getByText(`Some of your work in ${other.name} hasn't uploaded yet.`, { exact: true })
+    app.getByText(`Some of your work in ${other.name} hasn't uploaded yet.`, { exact: true })
   ).toBeVisible();
-  await second.getByRole("button", { name: "See Your Gardens", exact: true }).click();
+  await app.getByRole("button", { name: "See Your Gardens", exact: true }).click();
   await expect(
-    second.getByRole("dialog", { name: "Your Gardens" }),
+    app.getByRole("dialog", { name: "Your Gardens" }),
     "See Your Gardens opens the switcher"
   ).toBeVisible();
-  await expect(chip(second), "nothing switched").toContainText(gardenName);
+  await expect(chip(app), "nothing switched").toContainText(gardenName);
   await removeDevice(app, [there]);
-  await second.close();
 
   // 3. Nothing queued: no toast, and none after a reload.
-  const third = await freshHome(qa, home, gardenName);
-  await noArrivalToast(third, "nothing queued shows no toast");
-  await third.reload();
-  await expect(chip(third)).toContainText(gardenName, { timeout: 45_000 });
-  await noArrivalToast(third, "nothing queued shows no toast after a reload");
+  await freshHome(app, home, gardenName);
+  await noArrivalToast(app, "nothing queued shows no toast");
+  await app.reload();
+  await expect(chip(app)).toContainText(gardenName, { timeout: 45_000 });
+  await noArrivalToast(app, "nothing queued shows no toast after a reload");
 });
 
 test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => {
@@ -191,23 +189,20 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
     commitmentId: BigInt(commitmentId),
   });
   await seedDevice(app, [act], `a Submit for Confirmation on promise ${commitmentId} that gave up`);
+  await forgetQueueReading(app);
 
   // The drawer marks the promise's row before the act is discarded.
   await openDrawer();
   const row = rows.filter({ hasText: title }).first();
-  await untilShown(app, () =>
-    expect(row, "the drawer marks the promise whose act gave up").toHaveAttribute(
-      "data-pending",
-      "sendFailed",
-      { timeout: 15_000 }
-    )
+  await expect(row, "the drawer marks the promise whose act gave up").toHaveAttribute(
+    "data-pending",
+    "sendFailed",
+    { timeout: 30_000 }
   );
 
   await app.goto(detail);
   const alert = app.getByRole("alert").filter({ hasText: "The send gave up" });
-  await untilShown(app, () =>
-    expect(alert, "the promise shows the act that gave up").toBeVisible({ timeout: 15_000 })
-  );
+  await expect(alert, "the promise shows the act that gave up").toBeVisible({ timeout: 30_000 });
   await expect(
     alert.getByText("It stopped after several tries. Nothing else is affected.", { exact: true })
   ).toBeVisible();

@@ -1,5 +1,10 @@
 import { activeInjection } from "../fixtures/qa-injection";
-import { onDevice, queuedCreation, seedDevice, untilShown } from "../fixtures/qa-injection-device";
+import {
+  forgetQueueReading,
+  onDevice,
+  queuedCreation,
+  seedDevice,
+} from "../fixtures/qa-injection-device";
 import {
   blocked,
   expect,
@@ -58,14 +63,13 @@ test("ADM-128 Discard removes a queued creation that was never sent", async ({ q
     unitLabel: "visits",
   });
   await seedDevice(hub, [creation], `"${title}", an Offer queued for the QA pool and never sent`);
+  await forgetQueueReading(hub);
   await hub.reload();
   const row = card
     .getByTestId("pool-queued")
     .locator('[data-component="PoolQueuedRow"]')
     .filter({ hasText: title });
-  await untilShown(hub, () =>
-    expect(row, "the queued creation is listed").toBeVisible({ timeout: 20_000 })
-  );
+  await expect(row, "the queued creation is listed").toBeVisible({ timeout: 45_000 });
   await expect(row).toHaveAttribute("data-pending", "notSent");
   await expect(row.getByText("Not sent", { exact: true })).toBeVisible();
 
