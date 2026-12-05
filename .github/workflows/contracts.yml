@@ -149,8 +149,11 @@ jobs:
           SOLIDITY_TEST_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: bun run check --only solidity-test-names
 
+      - name: Check Solidity tests for cached block values
+        run: node scripts/contracts/check-cheatcode-block-reads.mjs
+
       - name: Run Solidity guardrail tests
-        run: node --test scripts/contracts/check-solidity-test-names.test.mjs scripts/contracts/check-solhint-baseline.test.mjs scripts/contracts/coverage-policy.test.mjs
+        run: node --test scripts/contracts/check-solidity-test-names.test.mjs scripts/contracts/check-cheatcode-block-reads.test.mjs scripts/contracts/check-solhint-baseline.test.mjs scripts/contracts/coverage-policy.test.mjs
 
       - name: Run contract lint
         working-directory: packages/contracts
