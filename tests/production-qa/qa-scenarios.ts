@@ -69,19 +69,26 @@ function account(ctx: ScenarioContext, role: "steward" | "gardener"): string {
   return address.toLowerCase();
 }
 
-/** Whether the gateways the App test reads serve this promise's saved answers. */
-async function answersResolve(ctx: ScenarioContext, raw: string | null): Promise<boolean> {
+/**
+ * This promise's saved answers as a gateway serves them, under their CID, or undefined when none
+ * does. The scenario hands the verified document to the App and the test, so neither depends on a
+ * gateway answering a second time.
+ */
+async function savedAnswers(
+  ctx: ScenarioContext,
+  raw: string | null
+): Promise<Record<string, unknown> | undefined> {
   const cid = raw?.replace(/^ipfs:\/\//, "");
-  if (!cid) return false;
+  if (!cid) return undefined;
   for (const base of [
     "https://greengoods.mypinata.cloud",
     "https://gateway.pinata.cloud",
     "https://ipfs.io",
   ]) {
     const document = (await ctx.json(`${base}/ipfs/${cid}`)) as { title?: unknown } | undefined;
-    if (typeof document?.title === "string" && document.title.trim()) return true;
+    if (typeof document?.title === "string" && document.title.trim()) return { [cid]: document };
   }
-  return false;
+  return undefined;
 }
 
 /**
@@ -101,7 +108,8 @@ function endedOwnPromise(direction: "OFFER" | "REQUEST"): ScenarioBuilder {
           Number(a.creator?.toLowerCase() === gardener)
       );
     for (const row of candidates) {
-      if (!(await answersResolve(ctx, row.metadataCID))) continue;
+      const documents = await savedAnswers(ctx, row.metadataCID);
+      if (!documents) continue;
       const own = row.creator?.toLowerCase() === gardener;
       return {
         summary: `${direction === "OFFER" ? "Offer" : "Request"} ${row.commitmentId}${own ? ", the QA gardener's own," : " reads as the QA gardener's and"} reads as lapsed (EXPIRED).`,
@@ -112,6 +120,7 @@ function endedOwnPromise(direction: "OFFER" | "REQUEST"): ScenarioBuilder {
             set: own ? { state: "EXPIRED" } : { creator: gardener, state: "EXPIRED" },
           },
         ],
+        documents,
       };
     }
     throw new Error(

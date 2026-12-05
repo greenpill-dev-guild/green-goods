@@ -28,7 +28,7 @@ type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
 
 /** Real records whose named fields read differently, matched by their key fields. */
-export interface Overlay {
+interface Overlay {
   entity: string;
   key: Record<string, string | number | boolean>;
   set: Row;
@@ -39,7 +39,7 @@ export interface Overlay {
  * fields in `set` changed, so it carries every field any query selects; a plain `row` must name
  * every field itself.
  */
-export type VirtualRow =
+type VirtualRow =
   | { entity: string; row: Row }
   | { entity: string; from: Record<string, string | number | boolean>; set: Row };
 
@@ -71,7 +71,7 @@ export interface RequestHandler {
   answer(route: Route, part: unknown): Promise<boolean>;
 }
 
-export class InjectionUnsupported extends Error {}
+class InjectionUnsupported extends Error {}
 
 const OPERATORS = new Set([
   "_eq",
@@ -227,24 +227,42 @@ function splitWhere(
   return { server: kept.length ? { kind: Kind.OBJECT, fields: kept } : undefined, local };
 }
 
-type OrderBy = Array<[string, "asc" | "desc"]>;
+interface OrderTerm {
+  field: string;
+  descending: boolean;
+  nullsFirst: boolean;
+}
 
-function orderOf(value: unknown): OrderBy {
+/** Hasura's order_by, with Postgres's default null placement: last ascending, first descending. */
+function orderOf(value: unknown): OrderTerm[] {
   const items = Array.isArray(value) ? value : value ? [value] : [];
   return items.flatMap((item) =>
     Object.entries(item as Row).map(([field, direction]) => {
       if (typeof direction !== "string") unsupported(`ordering by relation ${field}`);
-      return [field, direction.startsWith("desc") ? "desc" : "asc"] as [string, "asc" | "desc"];
+      const descending = direction.startsWith("desc");
+      const nullsFirst = direction.endsWith("_nulls_first")
+        ? true
+        : direction.endsWith("_nulls_last")
+          ? false
+          : descending;
+      return { field, descending, nullsFirst };
     })
   );
 }
 
-function sortRows(rows: Row[], order: OrderBy): Row[] {
+function sortRows(rows: Row[], order: OrderTerm[]): Row[] {
   if (!order.length) return rows;
+  const missing = (value: unknown) => value === null || value === undefined;
   return [...rows].sort((a, b) => {
-    for (const [field, direction] of order) {
-      const result = compare(a[field], b[field]);
-      if (result) return direction === "desc" ? -result : result;
+    for (const { field, descending, nullsFirst } of order) {
+      const x = a[field];
+      const y = b[field];
+      if (missing(x) || missing(y)) {
+        if (missing(x) && missing(y)) continue;
+        return missing(x) === nullsFirst ? -1 : 1;
+      }
+      const result = compare(x, y);
+      if (result) return descending ? -result : result;
     }
     return 0;
   });
@@ -259,7 +277,7 @@ interface FieldPlan {
   entity: string;
   where: Where | undefined;
   local: Where | undefined;
-  order: OrderBy;
+  order: OrderTerm[];
   distinct: string[];
   offset: number;
   limit: number | undefined;
@@ -267,12 +285,16 @@ interface FieldPlan {
   selection: FieldNode[];
   overlays: Overlay[];
   rows: VirtualRow[];
+  /** The helper field each clone's template is read from, for this selection alone. */
+  clones: Map<VirtualRow, string>;
 }
 
 export interface Plan {
   document: DocumentNode;
   variables: Record<string, unknown>;
   apply(data: Record<string, unknown>): Record<string, unknown>;
+  /** Whether the scenario changes this answer from what the live records alone would give. */
+  changes(data: Record<string, unknown>): boolean;
 }
 
 function scalarSelection(field: FieldNode): FieldNode[] {
@@ -281,23 +303,38 @@ function scalarSelection(field: FieldNode): FieldNode[] {
   );
 }
 
-/** Plans one query against the scenario, or returns undefined when the query reads no changed entity. */
+/**
+ * Plans the operation a request runs (the one `operationName` names, or the document's only one)
+ * against the scenario, or returns undefined when it reads no changed entity.
+ */
 export function planQuery(
   query: string,
-  variables: Record<string, unknown>,
-  scenario: Scenario
+  supplied: Record<string, unknown>,
+  scenario: Scenario,
+  operationName?: string | null
 ): Plan | undefined {
   const document = parse(query);
-  const operation = document.definitions.find(
+  const operations = document.definitions.filter(
     (d): d is OperationDefinitionNode => d.kind === Kind.OPERATION_DEFINITION
   );
+  const operation = operationName
+    ? operations.find((d) => d.name?.value === operationName)
+    : operations.length === 1
+      ? operations[0]
+      : unsupported("a document with several operations and no operationName");
   if (!operation || operation.operation !== "query") return undefined;
+  // An omitted variable takes its declared default, as the indexer would read it.
+  const variables = { ...supplied };
+  for (const definition of operation.variableDefinitions ?? []) {
+    const name = definition.variable.name.value;
+    if (!(name in variables) && definition.defaultValue)
+      variables[name] = valueFromASTUntyped(definition.defaultValue);
+  }
   const overlays = scenario.overlays ?? [];
   const virtual = scenario.rows ?? [];
   const touched = new Set([...overlays.map((o) => o.entity), ...virtual.map((r) => r.entity)]);
   const plans: FieldPlan[] = [];
   const cloneFields: FieldNode[] = [];
-  const cloneAliases = new Map<VirtualRow, string>();
   const selections = operation.selectionSet.selections.map((selection) => {
     if (selection.kind !== Kind.FIELD) unsupported("top-level fragments");
     const name = selection.name.value;
@@ -323,31 +360,49 @@ export function planQuery(
     const distinct = (
       Array.isArray(distinctValue) ? distinctValue : distinctValue ? [distinctValue] : []
     ).map(String);
-    const offsetArg = argument(selection, "offset");
-    const limitArg = argument(selection, "limit");
-    const offset = offsetArg ? Number(valueFromASTUntyped(offsetArg.value, variables)) : 0;
-    const limit = limitArg ? Number(valueFromASTUntyped(limitArg.value, variables)) : undefined;
+    // An unsupplied variable leaves the argument out, as the indexer reads it.
+    const count = (name: string) => {
+      const arg = argument(selection, name);
+      const value = arg && valueFromASTUntyped(arg.value, variables);
+      return value === undefined || value === null ? undefined : Number(value);
+    };
+    const offset = count("offset") ?? 0;
+    const limit = count("limit");
     const fields = scalarSelection(selection);
-    const selected = new Set(fields.map((f) => f.name.value));
+    // A field selected under another name is not the raw field a filter or overlay reads.
+    const selected = new Set(
+      fields.filter((f) => !f.alias || f.alias.value === f.name.value).map((f) => f.name.value)
+    );
+    const rewrites = new Set([
+      ...changed,
+      ...entityRows.flatMap((r) => ("from" in r ? Object.keys(r.set) : [])),
+    ]);
+    for (const field of fields)
+      if (field.alias && field.alias.value !== field.name.value && rewrites.has(field.name.value))
+        unsupported(
+          `${field.name.value} selected as ${field.alias.value}, a field the scenario changes`
+        );
     const needed = new Set<string>([
       ...(entityRows.length && where ? fieldsOf(where) : []),
       ...entityRows.flatMap((r) => ("from" in r ? Object.keys(r.set) : [])),
       ...entityOverlays.flatMap((o) => Object.keys(o.key)),
       ...(local ? fieldsOf(local) : []),
-      ...order.map(([field]) => field),
+      ...order.map((term) => term.field),
       ...distinct,
     ]);
     const added = [...needed].filter((field) => !selected.has(field));
     for (const field of fields)
       if (field.alias && needed.has(field.alias.value) && field.alias.value !== field.name.value)
         unsupported(`alias ${field.alias.value} hides a field the rewrite reads`);
+    // Distinct, offset and limit pick rows by the changed values, so they run here after the change.
     const args = (selection.arguments ?? []).filter(
-      (a) => !["where", "limit", "offset"].includes(a.name.value)
+      (a) => !["where", "limit", "offset", "distinct_on"].includes(a.name.value)
     );
     if (server)
       args.push({ kind: Kind.ARGUMENT, name: { kind: Kind.NAME, value: "where" }, value: server });
-    const clones = entityRows.flatMap((r) => ("from" in r ? [r] : []));
-    for (const clone of clones) {
+    const clones = new Map<VirtualRow, string>();
+    for (const clone of entityRows.filter((r) => "from" in r)) {
+      if (!("from" in clone)) continue;
       const alias = `qaClone${cloneFields.length}`;
       cloneFields.push({
         kind: Kind.FIELD,
@@ -391,7 +446,7 @@ export function planQuery(
           ],
         },
       });
-      cloneAliases.set(clone, alias);
+      clones.set(clone, alias);
     }
     plans.push({
       key: selection.alias?.value ?? name,
@@ -406,6 +461,7 @@ export function planQuery(
       selection: fields,
       overlays: entityOverlays,
       rows: entityRows,
+      clones,
     });
     return {
       ...selection,
@@ -447,65 +503,69 @@ export function planQuery(
         : d
     ),
   };
+  /** The answer with the scenario applied, or as the live records alone would give it. */
+  function answer(data: Record<string, unknown>, withScenario: boolean) {
+    const out = { ...data };
+    for (const plan of plans) {
+      const real = (out[plan.key] as Row[] | null) ?? [];
+      let rows = real.map((row) => {
+        const overlay =
+          withScenario &&
+          plan.overlays.find((o) =>
+            Object.entries(o.key).every(([field, value]) => same(row[field], value))
+          );
+        return overlay ? { ...row, ...pick(overlay.set, row) } : row;
+      });
+      if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
+      for (const virtual of withScenario ? plan.rows : []) {
+        let row: Row;
+        if ("from" in virtual) {
+          const template = (data[plan.clones.get(virtual)!] as Row[] | null)?.[0];
+          if (!template) unsupported(`no real ${plan.entity} matches the clone source`);
+          row = { ...template, ...virtual.set };
+        } else row = virtual.row;
+        if (!matchesWhere(row, plan.where)) continue;
+        const projected: Row = {};
+        for (const field of plan.selection) {
+          const key = field.alias?.value ?? field.name.value;
+          // A clone's template already answers nested selections; a plain row cannot.
+          if (field.selectionSet && !("from" in virtual))
+            unsupported(`nested ${field.name.value} on a virtual ${plan.entity}`);
+          const value = key in row ? row[key] : row[field.name.value];
+          if (value === undefined) unsupported(`virtual ${plan.entity} lacks ${field.name.value}`);
+          projected[key] = value;
+        }
+        for (const field of plan.added) projected[field] = row[field];
+        rows.push(projected);
+      }
+      rows = sortRows(rows, plan.order);
+      if (plan.distinct.length) {
+        const seen = new Set<string>();
+        rows = rows.filter((row) => {
+          const id = JSON.stringify(plan.distinct.map((field) => row[field]));
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+      }
+      rows = rows.slice(
+        plan.offset,
+        plan.limit === undefined ? undefined : plan.offset + plan.limit
+      );
+      out[plan.key] = rows.map((row) => {
+        const copy = { ...row };
+        for (const field of plan.added) delete copy[field];
+        return copy;
+      });
+    }
+    for (const plan of plans) for (const alias of plan.clones.values()) delete out[alias];
+    return out;
+  }
   return {
     document: rewritten,
     variables: Object.fromEntries(Object.entries(variables).filter(([name]) => used.has(name))),
-    apply(data) {
-      const out = { ...data };
-      for (const plan of plans) {
-        const real = (out[plan.key] as Row[] | null) ?? [];
-        let rows = real.map((row) => {
-          const overlay = plan.overlays.find((o) =>
-            Object.entries(o.key).every(([field, value]) => same(row[field], value))
-          );
-          return overlay ? { ...row, ...pick(overlay.set, row) } : row;
-        });
-        if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
-        for (const virtual of plan.rows) {
-          let row: Row;
-          if ("from" in virtual) {
-            const template = (data[cloneAliases.get(virtual)!] as Row[] | null)?.[0];
-            if (!template) unsupported(`no real ${plan.entity} matches the clone source`);
-            row = { ...template, ...virtual.set };
-          } else row = virtual.row;
-          if (!matchesWhere(row, plan.where)) continue;
-          const projected: Row = {};
-          for (const field of plan.selection) {
-            const key = field.alias?.value ?? field.name.value;
-            // A clone's template already answers nested selections; a plain row cannot.
-            if (field.selectionSet && !("from" in virtual))
-              unsupported(`nested ${field.name.value} on a virtual ${plan.entity}`);
-            const value = key in row ? row[key] : row[field.name.value];
-            if (value === undefined)
-              unsupported(`virtual ${plan.entity} lacks ${field.name.value}`);
-            projected[key] = value;
-          }
-          for (const field of plan.added) projected[field] = row[field];
-          rows.push(projected);
-        }
-        rows = sortRows(rows, plan.order);
-        if (plan.distinct.length) {
-          const seen = new Set<string>();
-          rows = rows.filter((row) => {
-            const id = JSON.stringify(plan.distinct.map((field) => row[field]));
-            if (seen.has(id)) return false;
-            seen.add(id);
-            return true;
-          });
-        }
-        rows = rows.slice(
-          plan.offset,
-          plan.limit === undefined ? undefined : plan.offset + plan.limit
-        );
-        out[plan.key] = rows.map((row) => {
-          const copy = { ...row };
-          for (const field of plan.added) delete copy[field];
-          return copy;
-        });
-      }
-      for (const alias of cloneAliases.values()) delete out[alias];
-      return out;
-    },
+    apply: (data) => answer(data, true),
+    changes: (data) => JSON.stringify(answer(data, true)) !== JSON.stringify(answer(data, false)),
   };
 }
 
@@ -521,7 +581,7 @@ function pick(set: Row, row: Row): Row {
 }
 
 /** The CIDs a scenario answers for, matched anywhere in a gateway URL. */
-export function documentFor(scenario: Scenario, url: string): unknown | undefined {
+function documentFor(scenario: Scenario, url: string): unknown | undefined {
   for (const [cid, document] of Object.entries(scenario.documents ?? {}))
     if (url.includes(cid)) return document;
   return undefined;
@@ -543,7 +603,12 @@ export type ScenarioBuilder = (context: ScenarioContext) => Promise<Scenario>;
 export interface Injection {
   summary?: string;
   error?: string;
+  /** Requests answered with the scenario applied, the page's and the test's own. */
   queries: number;
+  /** Of those, the answers the page itself received: an injected pass needs at least one. */
+  pageAnswers: number;
+  /** An IPFS document the scenario supplies, for test helpers that fetch outside the browser. */
+  document(cid: string): unknown | undefined;
   /** Answers a query the test sends itself, outside the browser, with the scenario applied. */
   answer(
     endpoint: string,
@@ -594,23 +659,35 @@ export async function installInjection(
   const indexerEndpoint = new Promise<string>((resolve) => {
     foundEndpoint = resolve;
   });
+  let built: Scenario | undefined;
   const injection: Injection = {
     queries: 0,
+    pageAnswers: 0,
+    document: (cid) => (built ? documentFor(built, cid) : undefined),
     async answer(endpoint, query, variables, post) {
       foundEndpoint(endpoint);
       let scenario: Scenario;
       try {
         scenario = await scenarioFor();
       } catch (error) {
-        injection.error ??= error instanceof Error ? error.message : String(error);
+        injection.error ??= messageOf(error);
         return post({ query, variables });
       }
-      const plan = planQuery(query, variables, scenario);
-      if (!plan) return post({ query, variables });
-      injection.queries++;
-      const result = await post({ query: print(plan.document), variables: plan.variables });
-      if (result.errors?.length || !result.data) return result;
-      return { ...result, data: plan.apply(result.data) };
+      try {
+        const plan = planQuery(query, variables, scenario);
+        if (!plan) return post({ query, variables });
+        injection.queries++;
+        const result = await post({ query: print(plan.document), variables: plan.variables });
+        if (result.errors?.length || !result.data)
+          throw new Error(
+            `The indexer refused a rewritten query: ${JSON.stringify(result.errors)}`
+          );
+        return { ...result, data: plan.apply(result.data) };
+      } catch (error) {
+        // Recorded first, so the receipt names the cause even when the test catches the rejection.
+        injection.error ??= messageOf(error);
+        throw error;
+      }
     },
   };
   active = injection;
@@ -644,12 +721,13 @@ export async function installInjection(
       },
     }).then((scenario) => {
       injection.summary = scenario.summary;
+      built = scenario;
       return scenario;
     });
     return ready;
   };
   const fail = (route: Route, error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = messageOf(error);
     injection.error ??= message;
     return route.fulfill({ status: 200, json: { errors: [{ message }] } });
   };
@@ -663,12 +741,12 @@ export async function installInjection(
       scenario = await scenarioFor();
     } catch (error) {
       // The page keeps reading real data; the fixture fails the case on injection.error.
-      injection.error ??= error instanceof Error ? error.message : String(error);
+      injection.error ??= messageOf(error);
       return route.fallback();
     }
     let plan: Plan | undefined;
     try {
-      plan = planQuery(body.query, body.variables ?? {}, scenario);
+      plan = planQuery(body.query, body.variables ?? {}, scenario, body.operationName);
     } catch (error) {
       return fail(route, error);
     }
@@ -685,16 +763,28 @@ export async function installInjection(
         }),
       });
       result = (await response.json()) as typeof result;
-    } catch {
-      // The page navigated or closed while this query was in flight; nobody reads the answer.
+    } catch (error) {
+      // A page that navigated or closed mid-query reads no answer; any other failure is the
+      // indexer's answer to the rewritten query, and fails the case.
+      if (!/disposed|closed|detached|cancel/i.test(messageOf(error)))
+        injection.error ??= `A rewritten indexer query failed: ${messageOf(error)}`;
       return route.abort().catch(() => undefined);
     }
-    if (result.errors?.length || !result.data) return route.fulfill({ response, json: result });
+    if (result.errors?.length || !result.data) {
+      injection.error ??= `The indexer refused a rewritten query: ${JSON.stringify(result.errors)}`;
+      return route.fulfill({ response, json: result });
+    }
+    let data: Record<string, unknown>;
+    let changed: boolean;
     try {
-      return route.fulfill({ response, json: { ...result, data: plan.apply(result.data) } });
+      data = plan.apply(result.data);
+      changed = plan.changes(result.data);
     } catch (error) {
       return fail(route, error);
     }
+    await route.fulfill({ response, json: { ...result, data } });
+    // Only an answer the scenario changed shows the page injected state.
+    if (changed) injection.pageAnswers++;
   });
   await context.route(
     (url) => /\/ipfs\//.test(url.pathname) || /\.ipfs\./.test(url.hostname),
@@ -721,6 +811,7 @@ export async function installInjection(
         try {
           if (!(await handler.answer(route, part))) return route.fallback();
           injection.queries++;
+          injection.pageAnswers++;
         } catch (error) {
           injection.error ??= `${handler.name}: ${messageOf(error)}`;
           return route.abort("failed").catch(() => undefined);
@@ -729,5 +820,3 @@ export async function installInjection(
     );
   return injection;
 }
-
-export { print };
