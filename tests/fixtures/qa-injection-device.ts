@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { type Page, test } from "@playwright/test";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { createCommitmentCreationRequestKey } from "../../packages/shared/src/modules/commitment-pooling/job-identity";
 import type {
@@ -288,6 +288,28 @@ export async function rememberActiveGarden(
   injection.device = injection.device
     ? `${injection.device}; ${input.description}`
     : input.description;
+}
+
+/**
+ * Runs `check`, and if the page has not shown the seeded state yet, brings the tab back into focus
+ * once and runs it again. The App and the Hub keep their last queue reading across a reload and
+ * re-read the queue on a queue event or when the tab regains focus; rows written outside the app
+ * raise no event. The receipt notes when the second look was needed.
+ */
+export async function untilShown(page: Page, check: () => Promise<void>): Promise<void> {
+  try {
+    await check();
+  } catch {
+    test.info().annotations.push({
+      type: "note",
+      description: "the page showed the seeded queue only after the tab regained focus",
+    });
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await check();
+  }
 }
 
 /** Removes seeded rows the app left in place, between a case's variants. */

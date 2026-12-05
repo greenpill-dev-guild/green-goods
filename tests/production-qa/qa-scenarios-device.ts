@@ -2,6 +2,7 @@
 // creation, an act that gave up. The case's spec writes those rows into the page's own storage with
 // tests/fixtures/qa-injection-device.ts once the app has opened it; the scenario here only says what
 // the indexer reads, which is as it is unless the case also needs a membership the QA accounts lack.
+// PWA-113 also needs a live promise on the gardener's list, so its scenario is in qa-scenarios.ts.
 import { isGardenHiddenEverywhere } from "../../packages/shared/src/config/garden-visibility";
 import type { ScenarioBuilder } from "../fixtures/qa-injection";
 
@@ -45,7 +46,6 @@ const asItIs: ScenarioBuilder = async () => ({ summary: "The indexer reads as it
 
 export const DEVICE_SCENARIOS: Record<string, ScenarioBuilder> = {
   "ADM-128": asItIs,
-  "PWA-113": asItIs,
   // "Queued only in another of your gardens" needs a second garden. When the QA gardener holds a
   // role in only the QA garden, they read as a gardener of the newest other visible garden too.
   "PWA-069": async (ctx) => {

@@ -256,11 +256,38 @@ const stewardAtOfferLimit: ScenarioBuilder = async (ctx) => {
 const notEnded = (row: Commitment) =>
   !["FULFILLED", "RECONCILED", "CANCELLED", "EXPIRED"].includes(row.state);
 
+/**
+ * PWA-113: a live promise on the QA gardener's own list, to carry the act that gave up, which the
+ * case writes to the device. The gardener's own live promise is used when one exists; otherwise a
+ * live QA promise with saved answers reads as the gardener's, as its creator.
+ */
+const ownLivePromise: ScenarioBuilder = async (ctx) => {
+  const gardener = account(ctx, "gardener");
+  const pool = await qaPool(ctx);
+  const { rows } = await poolCommitments(ctx, pool);
+  const live = rows.filter(notEnded);
+  const own = live.find((row) => row.creator?.toLowerCase() === gardener);
+  if (own) return { summary: `Promise ${own.commitmentId}, the QA gardener's own, is live` };
+  for (const row of live.filter((candidate) => candidate.metadataCID)) {
+    const documents = await savedAnswers(ctx, row.metadataCID);
+    if (!documents) continue;
+    return {
+      summary: `Live promise ${row.commitmentId} reads as the QA gardener's own, as its creator`,
+      overlays: [
+        { entity: "Commitment", key: key(ctx, row.commitmentId), set: { creator: gardener } },
+      ],
+      documents,
+    };
+  }
+  throw new Error("No live QA promise has saved answers a gateway serves.");
+};
+
 export const QA_SCENARIOS: Record<string, ScenarioBuilder> = {
   "PUB-058": canceledCycle,
   "ADM-133": stewardAtOfferLimit,
   "PWA-115": endedOwnPromise("OFFER"),
   "PWA-116": endedOwnPromise("REQUEST"),
+  "PWA-113": ownLivePromise,
   "ADM-112": stewardPromise(
     "a request the QA steward asked, off its roster, waits for an ordinary confirmation",
     (row, steward, mine) =>

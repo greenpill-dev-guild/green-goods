@@ -7,8 +7,9 @@ import {
   rememberActiveGarden,
   removeDevice,
   seedDevice,
+  untilShown,
 } from "../fixtures/qa-injection-device";
-import { deployedIndexer, query } from "./qa-indexer";
+import { query } from "./qa-indexer";
 import { MEMBER_GARDENS, memberGardens } from "./qa-scenarios-device";
 import { blocked, expect, identityAddress, profile, type QaCase, signInApp, test } from "./qa-test";
 
@@ -28,12 +29,20 @@ function settings() {
   return { garden, chainId, gardener, gardenName: profile.gardenName };
 }
 
-async function signedInHome(qa: QaCase): Promise<{ app: Page; home: string }> {
+async function signedInHome(qa: QaCase): Promise<{ app: Page; home: string; indexer: string }> {
   const app = await qa.openApp();
+  // The indexer endpoint the App queries, from its own requests.
+  const indexers: string[] = [];
+  app.on("request", (request) => {
+    if (/\/v1\/graphql(?:\?|$)/.test(request.url())) indexers.push(request.url());
+  });
   await signInApp(app);
   const home = new URL("/home", app.url()).href;
   await app.goto(home);
-  return { app, home };
+  await expect
+    .poll(() => indexers.length, { message: "the App's indexer", timeout: 30_000 })
+    .toBeGreaterThan(0);
+  return { app, home, indexer: indexers[0] };
 }
 
 const chip = (page: Page) => page.locator('[data-component="GardenChip"]');
@@ -57,42 +66,20 @@ async function noArrivalToast(tab: Page, reason: string): Promise<void> {
   await expect(tab.getByText("Work is waiting to sync", { exact: true }), reason).toHaveCount(0);
 }
 
-/**
- * The App re-reads its queue on a queue event or when the tab regains focus, and a reload restores
- * its last reading first. Rows written outside the App raise no event, so if the change has not
- * shown, the tab regains focus once, as when the person comes back to it, and the receipt says so.
- */
-async function shows(page: Page, check: () => Promise<void>): Promise<void> {
-  try {
-    await check();
-  } catch {
-    test.info().annotations.push({
-      type: "note",
-      description: "the App showed the seeded queue only after the tab regained focus",
-    });
-    await page.evaluate(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new Event("focus"));
-    });
-    await check();
-  }
-}
-
 test("PWA-069 Arrival toast names the uploads still on this phone and its action lands", async ({
   qa,
 }) => {
   const { garden, chainId, gardener, gardenName } = settings();
-  const { app, home } = await signedInHome(qa);
+  const { app, home, indexer } = await signedInHome(qa);
   if (!activeInjection())
     blocked(
       "Needs work queued on this device, in the active garden and in another of the gardener's gardens; a fresh browser holds none (run with injected state)."
     );
 
   // The second garden, read as the page reads it (the scenario may add the gardener to one).
-  const endpoint = await deployedIndexer(app);
   const { Garden } = await query<{ Garden: Parameters<typeof memberGardens>[0] }>(
     app,
-    endpoint,
+    indexer,
     MEMBER_GARDENS,
     { chainId }
   );
@@ -180,7 +167,8 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
     await app.getByRole("button", { name: /^(Open Promises|Promises, )/ }).click();
   };
   await openDrawer();
-  const rows = app.locator('[data-component="CommitmentRow"]');
+  // The drawer's own rows; Home lists promises of its own underneath.
+  const rows = app.getByRole("dialog").locator('[data-component="CommitmentRow"]');
   const listed = await rows
     .first()
     .waitFor({ state: "visible", timeout: 30_000 })
@@ -207,7 +195,7 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   // The drawer marks the promise's row before the act is discarded.
   await openDrawer();
   const row = rows.filter({ hasText: title }).first();
-  await shows(app, () =>
+  await untilShown(app, () =>
     expect(row, "the drawer marks the promise whose act gave up").toHaveAttribute(
       "data-pending",
       "sendFailed",
@@ -217,7 +205,7 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
 
   await app.goto(detail);
   const alert = app.getByRole("alert").filter({ hasText: "The send gave up" });
-  await shows(app, () =>
+  await untilShown(app, () =>
     expect(alert, "the promise shows the act that gave up").toBeVisible({ timeout: 15_000 })
   );
   await expect(
