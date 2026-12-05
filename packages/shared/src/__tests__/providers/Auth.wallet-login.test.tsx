@@ -10,6 +10,7 @@ import { createActor, fromPromise } from "xstate";
 
 import { WalletModalContext } from "../../hooks/auth/useWalletModalOpen";
 import type { WalletConnectEvent } from "../../modules/app/authWalletConnectAnalytics";
+import { forgetSignInAttempts } from "../../modules/app/signInAttempts";
 import { registerTelemetrySink } from "../../modules/app/telemetry-sink";
 import { createSmartAccountClientResolver } from "../../modules/auth/smartAccountClientResolver";
 import {
@@ -1628,6 +1629,8 @@ describe("AuthProvider wallet login bridge", () => {
       appKit = createFakeAppKit();
       mocks.mockGetAppKit.mockReturnValue(appKit);
       captured = [];
+      // Each test is a fresh page for the sign-in family: no press from an earlier test waits.
+      forgetSignInAttempts();
       unregisterSink = registerTelemetrySink({
         capture: (event, properties) => captured.push({ event, properties }),
         isReady: () => true,
@@ -1666,6 +1669,42 @@ describe("AuthProvider wallet login bridge", () => {
         ]);
         expect(recorded("sign_in_failed")).toEqual([]);
         expect(recorded("sign_in_cancelled")).toEqual([]);
+
+        // Closing the chooser ends the press with its last failure, not as a cancel.
+        act(() => view.modal.close());
+        expect(recorded("sign_in_failed")).toEqual([
+          expect.objectContaining({
+            method: "wallet",
+            reason: "connect_error",
+            attempt_id: recorded("sign_in_started")[0]!.attempt_id,
+          }),
+        ]);
+        expect(recorded("sign_in_cancelled")).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("starts a wallet press in the providers chooser only when a wallet is picked", async () => {
+      vi.useFakeTimers();
+      try {
+        const view = renderOpenfortAuth();
+        await settle();
+        // Opened for other ways in, such as an email code, and closed: no wallet sign-in.
+        act(() => view.modal.openProviders());
+        act(() => view.modal.close());
+        expect(recorded("sign_in_started")).toEqual([]);
+        expect(recorded("sign_in_cancelled")).toEqual([]);
+
+        act(() => view.modal.openProviders());
+        view.modal.emit({ type: "selected", wallet: "rabby", platform: "desktop" });
+        act(() => view.modal.close());
+        expect(recorded("sign_in_started")).toEqual([
+          expect.objectContaining({ method: "wallet" }),
+        ]);
+        expect(recorded("sign_in_cancelled")).toEqual([
+          expect.objectContaining({ method: "wallet", reason: "cancelled" }),
+        ]);
       } finally {
         vi.useRealTimers();
       }

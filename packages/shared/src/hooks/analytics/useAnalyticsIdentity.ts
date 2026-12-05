@@ -16,7 +16,11 @@
  * ```
  */
 
-import { completeSignIn } from "../../modules/app/signInAttempts";
+import {
+  completeSignIn,
+  forgetSignInAttempts,
+  type SignInMethod,
+} from "../../modules/app/signInAttempts";
 import type { AuthMode } from "../../types/auth";
 import { useEffect, useRef } from "react";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
@@ -24,6 +28,11 @@ import { identifyWithProperties, reset, track } from "../../modules/app/posthog"
 import { identifyTelemetryAccount } from "../../modules/app/telemetry-account";
 import { useAuth } from "../auth/useAuth";
 import { useUser } from "../auth/useUser";
+
+/** The sign-in family covers passkeys and wallets; an email or embedded session is another way in. */
+function signInMethodOf(authMode: AuthMode): SignInMethod | null {
+  return authMode === "passkey" || authMode === "wallet" ? authMode : null;
+}
 
 export interface UseAnalyticsIdentityOptions {
   /** App identifier for segmentation */
@@ -102,7 +111,7 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
           app,
         });
         // The session is the sign-in's success; a restored session made no press and records none.
-        completeSignIn();
+        completeSignIn(signInMethodOf(current.authMode));
       }
     }
 
@@ -115,6 +124,7 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
 
       // Reset PostHog identity
       reset();
+      forgetSignInAttempts();
       void identifyTelemetryAccount(null);
     }
 

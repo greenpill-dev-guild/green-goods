@@ -33,7 +33,7 @@ describe("one sign-in per press (PRD-1601)", () => {
   it("succeeds only when the session begins, on one attempt id", async () => {
     const { signIn, events } = await freshPage();
     signIn.beginSignIn("passkey");
-    signIn.completeSignIn();
+    signIn.completeSignIn("passkey");
 
     expect(summary(events)).toEqual([
       ["sign_in_started", "passkey", null],
@@ -49,7 +49,7 @@ describe("one sign-in per press (PRD-1601)", () => {
     signIn.markSignInNewAccount("passkey");
     // A registration's failure inside a sign-in press does not end it; the press's own ending does.
     signIn.endSignInWithout("passkey", "failed", { reason: "x", fromRegistration: true });
-    signIn.completeSignIn();
+    signIn.completeSignIn("passkey");
 
     expect(summary(events)).toEqual([
       ["sign_in_started", "passkey", null],
@@ -87,20 +87,60 @@ describe("one sign-in per press (PRD-1601)", () => {
 
   it("records nothing for a session restored without a press", async () => {
     const { signIn, events } = await freshPage();
-    signIn.completeSignIn();
+    signIn.completeSignIn("wallet");
     expect(events).toEqual([]);
   });
 
-  it("ends a wallet press when the chooser closes, naming its last failure", async () => {
+  it("never credits a press with a session of another method", async () => {
     const { signIn, events } = await freshPage();
     signIn.beginSignIn("wallet");
-    signIn.noteSignInFailure("wallet", "connect_error");
-    signIn.endSignInWithout("wallet", "failed");
+    // An email code signs the person in while the wallet press is still waiting.
+    signIn.completeSignIn(null);
 
-    expect(events.at(-1)).toEqual([
-      "sign_in_failed",
-      expect.objectContaining({ method: "wallet", reason: "connect_error" }),
+    expect(events.map(([event, properties]) => [event, properties.reason ?? null])).toEqual([
+      ["sign_in_started", null],
+      ["sign_in_cancelled", "another_way"],
     ]);
+  });
+
+  it("gives a wallet press a late success only from a wallet session", async () => {
+    const { signIn, events } = await freshPage();
+    signIn.beginSignIn("wallet");
+    signIn.endSignInWithout("wallet", "cancelled", { reason: "cancelled" });
+    signIn.completeSignIn(null);
+    signIn.completeSignIn("passkey");
+
+    expect(events.map(([event]) => event)).toEqual(["sign_in_started", "sign_in_cancelled"]);
+  });
+
+  it("ends a press left waiting when the next one starts", async () => {
+    const { signIn, events } = await freshPage();
+    // A wallet connected but no session followed, so the press never ended in its chooser.
+    signIn.beginSignIn("wallet");
+    signIn.beginSignIn("passkey");
+
+    expect(events.map(([event, properties]) => [event, properties.reason ?? null])).toEqual([
+      ["sign_in_started", null],
+      ["sign_in_cancelled", "pressed_again"],
+      ["sign_in_started", null],
+    ]);
+    expect(events[2]![1].retry_of_attempt_id).toBe(events[0]![1].attempt_id);
+  });
+
+  it("names no retry across a session or a sign-out", async () => {
+    const { signIn, events } = await freshPage();
+    signIn.beginSignIn("passkey");
+    signIn.endSignInWithout("passkey", "failed", { reason: "unknown" });
+    signIn.completeSignIn(null);
+    signIn.beginSignIn("passkey");
+    signIn.endSignInWithout("passkey", "failed", { reason: "unknown" });
+    signIn.forgetSignInAttempts();
+    signIn.beginSignIn("passkey");
+
+    const starts = events.filter(([event]) => event === "sign_in_started");
+    expect(starts).toHaveLength(3);
+    for (const [, properties] of starts)
+      expect(properties).not.toHaveProperty("retry_of_attempt_id");
   });
 
   it("records a wallet's late success, and none once the press is long over", async () => {
@@ -108,7 +148,7 @@ describe("one sign-in per press (PRD-1601)", () => {
     signIn.beginSignIn("wallet");
     signIn.endSignInWithout("wallet", "failed", { reason: "timeout" });
     vi.advanceTimersByTime(60_000);
-    signIn.completeSignIn();
+    signIn.completeSignIn("wallet");
     expect(events.at(-1)).toEqual([
       "sign_in_succeeded",
       expect.objectContaining({ attempt_id: events[0]![1].attempt_id, late: true }),
@@ -118,7 +158,7 @@ describe("one sign-in per press (PRD-1601)", () => {
     signIn.endSignInWithout("wallet", "failed", { reason: "timeout" });
     vi.advanceTimersByTime(6 * 60_000);
     const before = events.length;
-    signIn.completeSignIn();
+    signIn.completeSignIn("wallet");
     expect(events).toHaveLength(before);
   });
 });
