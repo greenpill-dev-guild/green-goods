@@ -2,7 +2,7 @@
 // A new test file with three cases or fewer needs a stated reason (testing.md § Test budget): add
 // cases to the file that already covers the subject, and open a new file only for a new subject or
 // a different environment.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -123,4 +123,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) main();
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

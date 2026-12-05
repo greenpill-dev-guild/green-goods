@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   statSync,
   writeFileSync,
@@ -14,7 +15,7 @@ import {
 import { createConnection } from "node:net";
 import { availableParallelism, cpus, loadavg } from "node:os";
 import { delimiter, dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import {
   SUBMODULE_RECOVERY_COMMAND,
@@ -1277,7 +1278,7 @@ async function main() {
 }
 
 const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+  process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   reexecUnderSystemNodeIfNeeded({
     scriptPath: fileURLToPath(import.meta.url),

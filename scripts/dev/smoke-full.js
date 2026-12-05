@@ -18,7 +18,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
 
 if (isMain) reexecUnderSystemNodeIfNeeded({
   scriptPath: __filename,

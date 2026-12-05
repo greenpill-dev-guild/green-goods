@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -76,7 +76,7 @@ export function auditStagedModules(root) {
 }
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const findings = auditStagedModules(projectRoot);
   if (findings.length > 0) {
     console.error(`check-staged-modules: ${findings.length} violation(s)`);

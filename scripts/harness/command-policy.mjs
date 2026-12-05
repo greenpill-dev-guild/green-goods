@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Local guardrails for ordinary shell commands, not a shell interpreter or security sandbox.
-import { readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync, realpathSync } from "node:fs";
+import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
 
 function scanCommands(source) {
   const commands = [];
@@ -351,4 +351,4 @@ function main() {
   if (partial) console.error("Command policy: shell syntax only partially inspected; normal permissions still apply.");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

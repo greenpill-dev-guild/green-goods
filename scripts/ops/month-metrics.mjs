@@ -11,7 +11,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -424,7 +424,7 @@ if (process.env.NODE_TEST_CONTEXT) {
   });
 }
 
-if (!process.env.NODE_TEST_CONTEXT && process.argv[1] && resolve(process.argv[1]) === SCRIPT_PATH) {
+if (!process.env.NODE_TEST_CONTEXT && process.argv[1] && realpathSync(process.argv[1]) === realpathSync(SCRIPT_PATH)) {
   try {
     main();
   } catch (error) {

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { createCommandRunner, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
@@ -212,4 +216,15 @@ test('qualified reports reject missing, skipped, failed, stale and retried scena
   const retried = structuredClone(passed);
   retried.suites[0].specs[0].tests[0].results[0].retry = 1;
   assert.throws(() => assertQualifiedReport(retried, 'passkey', 0), /incomplete/);
+});
+
+test('a check script reached through a symlinked path still runs its main', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedRoot = path.join(linkDir, 'repo');
+  symlinkSync(REPO_ROOT, linkedRoot, 'dir');
+  const script = path.join(linkedRoot, 'scripts/contracts/check-solidity-test-names.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: REPO_ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^check-solidity-test-names: /m);
 });

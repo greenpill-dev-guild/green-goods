@@ -3,7 +3,7 @@
 // fixture, fake and Testing Library, so each test file that imports it loads all of them; measured
 // over the 55 files that did, leaf imports cut their summed import time by 27–29%. Admin and Client
 // keep `@green-goods/shared/testing`, and the barrel's own tests inside test-utils/ may import it.
-import { globSync, readFileSync } from "node:fs";
+import { globSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,4 +51,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) main();
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

@@ -2,8 +2,9 @@
 
 import { spawn } from "node:child_process";
 import { availableParallelism, totalmem } from "node:os";
+import { realpathSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { resolveVitestMaxWorkers } from "../lib/dev-shared.js";
@@ -331,7 +332,7 @@ export async function executePackageCommand(plan, {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [pkg, action, ...args] = process.argv.slice(2);
     const plan = resolvePackageCommand(pkg, action, args);

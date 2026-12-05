@@ -89,7 +89,7 @@ export function filterCommentHits(input, pattern, root = process.cwd()) {
   }).join("\n");
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     if (process.argv.length !== 3) throw new Error("Usage: filter-comment-hits.mjs <grep-expression>");
     const chunks = [];

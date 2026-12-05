@@ -5,6 +5,7 @@
 // carries an isolation marker) would leak into every later file in its worker, and a file listed by
 // two projects would run twice.
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,4 +69,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) main();
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

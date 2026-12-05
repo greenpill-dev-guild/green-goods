@@ -1021,4 +1021,4 @@ async function main() {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) await main();
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(scriptPath)) await main();
