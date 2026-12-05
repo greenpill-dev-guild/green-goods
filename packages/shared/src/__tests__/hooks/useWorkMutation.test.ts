@@ -697,6 +697,10 @@ describe("hooks/work/useWorkMutation", () => {
       })
     );
     expect(started.attemptId).toEqual(expect.any(String));
+    // The send's uploads name the same press on their signing requests.
+    expect(vi.mocked(submitWorkDirectly).mock.calls[0]?.[6]).toMatchObject({
+      attemptId: started.attemptId,
+    });
   });
 
   it("keeps a Submit's success when its record cannot be made", async () => {
