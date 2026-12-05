@@ -82,8 +82,8 @@
         "conformance": ["packages/shared/src/__tests__/commitment-pooling-read-repository.test.ts"],
         "integration": ["packages/shared/src/__tests__/commitment-pooling-hooks.test.tsx"]
       },
-      "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:c5251a7d95206f33e0bfd6dca49bc7729c8710e9324ecf4406262589c685d10c"
+      "reviewedAt": "2026-12-05",
+      "evidenceFingerprint": "sha256:9345f575a489b20dae2dc7011f2252b682dc44213dfb95ab0c6e6c037516f4fc"
     }
   ]
 }
