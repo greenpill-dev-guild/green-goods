@@ -19,6 +19,7 @@ import {
   poolingCall,
   UPLOAD_REQUESTS,
 } from "./qa-hub-acts";
+import { passUploadTerms } from "./qa-learning-reflection";
 import { blocked, expect, test, type QaCase } from "./qa-test";
 
 type Mode = "preview" | "write";
@@ -150,6 +151,7 @@ async function declineThenSend(qa: QaCase, mode: Mode) {
   const sends = await holdSends(hub);
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, [title], 1));
   await create.click();
+  await passUploadTerms(hub, qa);
   expect(poolingCall(await sends.waitForAsk(1)).functionName).toBe("createCommitment");
   await sends.decline();
   const status = dialog.getByTestId("seed-review").getByRole("status").first();
@@ -222,6 +224,7 @@ async function sendQueued(qa: QaCase, mode: Mode) {
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, [title], 1));
   const sends = await holdSends(hub);
   await send.click();
+  await passUploadTerms(hub, qa);
   expect(poolingCall(await sends.waitForAsk(1)).functionName).toBe("createCommitment");
   await sends.release();
   await expect(row).toHaveCount(0, { timeout: 180_000 });
@@ -237,6 +240,7 @@ async function sendQueuedStatus(qa: QaCase, mode: Mode) {
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, [title], 1));
   const sends = await holdSends(hub);
   await send.click();
+  await passUploadTerms(hub, qa);
   await sends.waitForAsk(1);
   await expect(line).toHaveText(CONFIRM_IN_WALLET);
   await expect(row.getByRole("button", { name: "Discard", exact: true })).toBeDisabled();
@@ -272,6 +276,7 @@ async function batchSitting(qa: QaCase, mode: Mode, through: "ADM-131" | "ADM-13
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, titles, max));
   const sends = await holdSends(hub);
   await create.click();
+  await passUploadTerms(hub, qa);
   await sends.waitForAsk(1);
   await sends.decline();
   await sends.waitForAsk(2);
@@ -318,6 +323,7 @@ async function twoPromises(qa: QaCase, mode: Mode, caseId: "ADM-190" | "ADM-191"
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, titles, 2));
   const sends = await holdSends(hub);
   await create.click();
+  await passUploadTerms(hub, qa);
   await sends.waitForAsk(1);
   await expect(dialog.getByText(/1 of 2/).first()).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveCount(0);
