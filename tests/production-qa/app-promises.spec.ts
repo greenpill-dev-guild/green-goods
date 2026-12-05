@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { activeInjection } from "../fixtures/qa-injection";
 import {
   blocked,
   expect,
@@ -646,8 +647,17 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
   const cid = raw.replace(/^ipfs:\/\//, "");
   if (!/^[A-Za-z0-9]+$/.test(cid))
     throw new Error("The source promise needs a valid metadata CID.");
+  const recorded = (metadata: EarlierWords) => {
+    if (typeof metadata.title !== "string" || !metadata.title.trim())
+      throw new Error("The source has no recorded title.");
+    return metadata;
+  };
+  // With injected state, the document the scenario verified and serves to the App.
+  const supplied = activeInjection()?.document(cid);
+  if (supplied) return recorded(supplied as EarlierWords);
   // The App's own gateway first: it serves the project's pinned documents, where the public ones
-  // rate-limit or time out from the QA runner.
+  // rate-limit or time out from the QA runner. A gateway's error page is skipped like a refusal.
+  const tried: string[] = [];
   for (const base of [
     "https://greengoods.mypinata.cloud",
     "https://gateway.pinata.cloud",
@@ -656,13 +666,13 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
     const response = await app.request
       .get(base + "/ipfs/" + cid, { timeout: 15000 })
       .catch(() => undefined);
-    if (!response?.ok()) continue;
-    const metadata = await response.json();
-    if (typeof metadata.title !== "string" || !metadata.title.trim())
-      throw new Error("The source has no recorded title.");
-    return metadata;
+    const metadata = response?.ok()
+      ? ((await response.json().catch(() => undefined)) as EarlierWords | undefined)
+      : undefined;
+    if (metadata) return recorded(metadata);
+    tried.push(`${new URL(base).hostname} ${response ? response.status() : "unreachable"}`);
   }
-  throw new Error("No gateway returned the recorded promise metadata.");
+  throw new Error(`No gateway returned the recorded promise metadata (${tried.join(", ")}).`);
 }
 
 async function openHistory(app: Page, garden: Pool) {
@@ -707,14 +717,15 @@ for (const scenario of [
         (item) =>
           item.creator.toLowerCase() === viewer &&
           item.direction === scenario.direction &&
-          finalStates.has(item.state)
+          finalStates.has(item.state) &&
+          item.metadataCID
       )
       .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)))[0];
     if (!sourceRecord)
       blocked(
         "Needs an ended " +
           scenario.direction.toLowerCase() +
-          " made by the QA gardener in the member pool."
+          " with saved composer answers, made by the QA gardener in the member pool."
       );
     const data = await records<{
       Commitment: EarlierPromise[];
