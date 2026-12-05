@@ -42,8 +42,8 @@
           "packages/shared/src/__tests__/hooks/auth/useIdentityChangeReset.test.ts"
         ]
       },
-      "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:b5c977205ed5a155f2862b81c2f63ea33540be0b745a8bcdb052e71d1c94bf73"
+      "reviewedAt": "2026-12-05",
+      "evidenceFingerprint": "sha256:8f860908d6ba8ab1033e73f54d3587beabc423043c2fca77c91626f3d3bff120"
     },
     {
       "id": "shared-work-provider-command",
