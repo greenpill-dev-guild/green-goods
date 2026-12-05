@@ -247,8 +247,9 @@ export function useAgentReportingPermissions(options: { reader?: PermissionReade
     page: "permissions",
     stage: state.stage,
     error: state.error,
-    // Reading the account's permissions, or waiting for a sent revoke to show; not the wallet.
-    waiting: state.stage === "inspecting" || state.stage === "submitted",
+    // Reading the account's permissions. Not the wallet prompt, and not a sent revoke, which
+    // waits for the person to check again.
+    waiting: state.stage === "inspecting",
   });
 
   return {

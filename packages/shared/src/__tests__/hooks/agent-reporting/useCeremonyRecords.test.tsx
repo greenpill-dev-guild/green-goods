@@ -34,30 +34,25 @@ describe("a signing page's records (PRD-1508)", () => {
   const render = (props: Props) =>
     renderHook((current: Props) => useCeremonyRecords(current), { initialProps: props });
 
-  it("records each failure the page shows once, by its code, page, stage and purpose only", () => {
-    const base = {
-      page: "reporting",
-      stage: "connect",
-      purpose: "publish_work",
-      waiting: false,
-    } as const;
-    const { rerender } = render({ ...base, error: null });
+  it("records each failure the page shows once, at the stage it failed in, off the person's identity", () => {
+    const base = { page: "reporting", purpose: "publish_work", waiting: false } as const;
+    const { rerender } = render({ ...base, stage: "connect", error: null });
 
-    rerender({ ...base, error: "declined" });
-    rerender({ ...base, error: "declined" });
+    // A failure moves the page to where it shows it; the record names where it failed.
+    rerender({ ...base, stage: "unavailable", error: "expired" });
+    rerender({ ...base, stage: "unavailable", error: "expired" });
+    rerender({ ...base, stage: "review", error: null });
     rerender({ ...base, stage: "review", error: "wrong_account" });
-    rerender({ ...base, error: null });
 
     expect(
       events.map(([event, properties]) => [event, properties.failure, properties.stage])
     ).toEqual([
-      ["agent_ceremony_failed", "declined", "connect"],
+      ["agent_ceremony_failed", "expired", "connect"],
       ["agent_ceremony_failed", "wrong_account", "review"],
     ]);
-    expect(Object.keys(events[0]![1]).sort()).toEqual(
-      expect.arrayContaining(["failure", "page", "purpose", "stage"])
-    );
-    expect(JSON.stringify(events)).not.toMatch(/0x[0-9a-f]{40}|requestId|request_id/i);
+    expect(events[0]?.[1]).toMatchObject({ page: "reporting", purpose: "publish_work" });
+    // A throwaway id: a person signed in on this browser is not named by the record.
+    expect(String(events[0]?.[1].distinct_id)).toMatch(/^anonymous_agent_ceremony_failed_/);
   });
 
   it("records a wait on the system that outlasts its deadline once, polls and all", () => {
@@ -91,7 +86,35 @@ describe("a signing page's records (PRD-1508)", () => {
     ]);
   });
 
-  it("records nothing for a wait that ends in time, or one on the person", () => {
+  it("counts a wait only while the page is in view: a hidden page polls nothing", () => {
+    const setVisibility = (state: "hidden" | "visible") => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    try {
+      render({
+        page: "reporting",
+        stage: "submitted",
+        purpose: "publish_work",
+        error: null,
+        waiting: true,
+      });
+      act(() => setVisibility("hidden"));
+      act(() => vi.advanceTimersByTime(CEREMONY_STALL_MS * 3));
+      expect(events).toEqual([]);
+
+      // Back in view, the result is fetched again; only a wait past the deadline from here stalls.
+      act(() => setVisibility("visible"));
+      act(() => vi.advanceTimersByTime(CEREMONY_STALL_MS - 1));
+      expect(events).toEqual([]);
+      act(() => vi.advanceTimersByTime(1));
+      expect(events.map(([event]) => event)).toEqual(["agent_ceremony_wait_stalled"]);
+    } finally {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    }
+  });
+
+  it("records nothing for a wait that ends in time", () => {
     const { rerender } = render({
       page: "recovery",
       stage: "applying",

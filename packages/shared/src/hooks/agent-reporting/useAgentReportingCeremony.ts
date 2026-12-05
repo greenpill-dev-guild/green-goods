@@ -458,7 +458,9 @@ export function useAgentReportingCeremony(
     page: "reporting",
     stage: state.stage,
     purpose: state.purpose,
-    error: state.error,
+    // A publish that did not go lands on its own stage with no typed failure: that is the failure.
+    error:
+      state.error ?? (state.stage === "not_sent" || state.stage === "failed" ? state.stage : null),
     // A pairing waits on the person sending its code in the chat, not on the system.
     waiting: shouldPollCeremony(state) && state.stage !== "pairing",
   });
