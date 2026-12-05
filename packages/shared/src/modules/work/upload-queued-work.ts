@@ -99,10 +99,7 @@ export interface UploadQueuedWorkPorts {
     kind: string,
     context: { limitMs: number; explicit: boolean; authMode: string }
   ): void;
-  /**
-   * Records an item the tap tried, under the tap's attempt: with no ending when it is about to
-   * go into a call, then how it ended (PRD-1508). Must not throw.
-   */
+  /** Records an item the tap tried under its attempt: no ending before the call, then one. */
   recordItem?(job: Job, record: { attemptId?: string; ending?: QueuedUploadItemEnding }): void;
 }
 
@@ -379,10 +376,8 @@ export async function uploadQueuedWork(
           recordItems(items, "failed");
           return { stop: "failed", error };
         }
-        recordItems(
-          items.filter((item) => !accepted.includes(item)),
-          "flagged"
-        );
+        const refused = items.filter((item) => !accepted.includes(item));
+        recordItems(refused, "flagged");
         items = accepted;
         if (items.length === 0) return {};
       }
