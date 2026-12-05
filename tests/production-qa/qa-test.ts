@@ -17,6 +17,12 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
+import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
+import { chainHandler } from "../fixtures/qa-injection-chain";
+import { easHandler } from "../fixtures/qa-injection-eas";
+import { QA_SCENARIOS } from "./qa-scenarios";
+import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
+import { EAS_SCENARIOS } from "./qa-scenarios-eas";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -87,6 +93,14 @@ export function identityAddress(identity: Identity): string | undefined {
 
 /** beta or production, from the App origin the run targets. */
 const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
+
+/** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
+const SCENARIOS: Record<string, ScenarioBuilder> = {};
+for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
+  for (const [caseId, build] of Object.entries(registry)) {
+    if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
+    SCENARIOS[caseId] = build;
+  }
 
 /**
  * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
@@ -188,6 +202,7 @@ export const test = base.extend<
 
     // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
     let writePage: { page: Page; gardenAddress: string } | undefined;
+    let injection: Injection | undefined;
     let signer: QaSigner | undefined;
     if (writeCase) {
       const role = identity as SignerRole;
@@ -331,6 +346,32 @@ export const test = base.extend<
         }
         return route.continue();
       });
+      // GREEN_GOODS_QA_INJECT=1 runs a read case against the state its scenario describes (see
+      // qa-scenarios.ts); without it every case reads the deployed indexer as it is.
+      const scenario = process.env.GREEN_GOODS_QA_INJECT === "1" ? SCENARIOS[caseId] : undefined;
+      if (scenario && !writeCase) {
+        if (!profile.chainId || !profile.gardenAddress)
+          throw new Error("Injected state needs the profile's chainId and gardenAddress");
+        injection = await installInjection(
+          browser.context,
+          scenario,
+          {
+            chainId: profile.chainId,
+            garden: profile.gardenAddress,
+            signers: {
+              steward: identityAddress("steward"),
+              gardener: identityAddress("gardener"),
+              evaluator: identityAddress("evaluator"),
+            },
+          },
+          [easHandler, chainHandler]
+        );
+      } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
+        testInfo.annotations.push({
+          type: "injected state",
+          description: "no scenario for this case, so it read the deployed indexer as it is",
+        });
+      }
       // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
       // the QA browser opens.
       const tab = async (origin: string, path = "/") => {
@@ -388,15 +429,30 @@ export const test = base.extend<
           description: signInRequests.join(", "),
         });
       }
+      if (injection) {
+        testInfo.annotations.push({
+          type: "injected state",
+          description: injection.error
+            ? `scenario failed: ${injection.error}`
+            : `${injection.summary ?? "scenario not reached"} (${injection.pageAnswers} answers to the page, ${injection.queries} in all)`,
+        });
+      }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
-      const verdict = refused.length
-        ? "fail"
-        : blockedNote
-          ? "blocked"
-          : testInfo.status === "passed"
-            ? "pass"
-            : "fail";
+      // A pass with injected state needs the page itself to have read the changed records.
+      const unproven =
+        injection !== undefined &&
+        !blockedNote &&
+        testInfo.status === "passed" &&
+        injection.pageAnswers === 0;
+      const verdict =
+        refused.length || injection?.error || unproven
+          ? "fail"
+          : blockedNote
+            ? "blocked"
+            : testInfo.status === "passed"
+              ? "pass"
+              : "fail";
       try {
         writeReceipt(profile.evidenceDir, receiptName, {
           kind: caseId,
@@ -412,6 +468,7 @@ export const test = base.extend<
           deployedBuild: await readDeployedRelease(profile.appOrigin),
           analyticsKeptLocal: keptLocal,
           refusedWrites: refused,
+          ...(injection ? { injectedState: injection } : {}),
           ...(writeCase
             ? {
                 allowedWrites,
@@ -425,10 +482,15 @@ export const test = base.extend<
           blockedReason: refused.length ? undefined : blockedNote,
           failure: refused.length
             ? `requests refused as writes: ${refused.join("; ")}`
-            : testInfo.error?.message?.split("\n")[0],
+            : unproven
+              ? "the page received no injected state"
+              : testInfo.error?.message?.split("\n")[0],
         });
       } finally {
         expect(refused, "no request would have written").toEqual([]);
+        // A run that could not apply its scenario, or answered a query with an error, proves nothing.
+        expect(injection?.error, "the injected state applied to every query").toBeUndefined();
+        expect(unproven, "the page received injected state").toBe(false);
       }
     }
   },

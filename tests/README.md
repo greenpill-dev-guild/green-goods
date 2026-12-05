@@ -181,6 +181,16 @@ Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopba
 
 For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
 
+## Injected state for deployed reads
+
+A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its test report notes that no scenario applied.
+
+```sh
+GREEN_GOODS_QA_INJECT=1 bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts --grep 'ADM-141'
+```
+
+The case's scenario in `tests/production-qa/qa-scenarios.ts` changes named fields on real QA records, or copies a real record with a new key. Scenarios whose missing state lives in EAS attestations or contract reads go in `qa-scenarios-eas.ts` or `qa-scenarios-chain.ts`, and the matching handler in `tests/fixtures/qa-injection-eas.ts` or `qa-injection-chain.ts` answers those requests from the scenario's `extensions`. Both handlers let every request through until they are built. `tests/fixtures/qa-injection.ts` applies it to every indexer query the page and the test send. Each query's filters, ordering and limit are re-applied, so the answer is the one the indexer would give if it held that state. The deployed build, chain reads and all other records stay real. A query the injector cannot answer faithfully, or a scenario it cannot build, fails the case rather than guessing. The receipt carries `injectedState`, and a pass needs the page itself to have received injected answers. Record the verdict as proof of the build's behaviour on that state, separately from the live-data verdict. Write cases never use injected state.
+
 ## Deployed Hats rollout checks
 
 Set `GREEN_GOODS_QA_CONFIG` to the absolute path of the private beta or production QA profile for the environment you want to check. Use its designated garden, steward and gardener. Run the following command from the repository root.
