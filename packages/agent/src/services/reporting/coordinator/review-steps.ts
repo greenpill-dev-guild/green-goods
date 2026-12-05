@@ -396,7 +396,8 @@ function supersedeReviewOperation(writer: TurnWriter, reviewId: string): void {
     gardenAddress: string;
   }>;
   // A newer revision replaced it; the stage it left is not read, so it is recorded as unknown.
-  for (const operation of superseded) recordReportStage(operation, "cancelled", null, "superseded");
+  for (const operation of superseded)
+    recordReportStage(core, operation, "cancelled", null, "superseded");
   core.db
     .query(
       "UPDATE continuation_requests SET state = 'revoked' WHERE resource_kind = 'review' AND resource_id = $review AND state = 'open'"

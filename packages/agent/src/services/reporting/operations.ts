@@ -177,6 +177,7 @@ export function upsertOperation(
         now,
       });
     recordReportStage(
+      core,
       { id: existing.id, kind, gardenAddress: input.gardenAddress },
       "preparing",
       existing.state
@@ -206,7 +207,7 @@ export function upsertOperation(
       mode: input.mode,
       now,
     });
-  recordReportStage({ id, kind, gardenAddress: input.gardenAddress }, "preparing", null);
+  recordReportStage(core, { id, kind, gardenAddress: input.gardenAddress }, "preparing", null);
   return operationById(core, id) as OperationRecord;
 }
 
@@ -231,7 +232,7 @@ export function freezeEnvelope(
         digest: envelope.payloadDigest,
         now: core.clock.now(),
       }).changes === 1;
-  if (frozen) recordReportStage(operation, "prepared", "preparing");
+  if (frozen) recordReportStage(core, operation, "prepared", "preparing");
   return frozen;
 }
 
@@ -274,6 +275,7 @@ export function setOperationState(
     });
   if (before)
     recordReportStage(
+      core,
       { id: operationId, kind: before.kind, gardenAddress: before.garden_address },
       state,
       before.state,

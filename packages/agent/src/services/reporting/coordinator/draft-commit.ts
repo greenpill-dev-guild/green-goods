@@ -139,7 +139,8 @@ function supersedeConfirmedWork(core: Parameters<typeof commitDraft>[0], draftId
     gardenAddress: string;
   }>;
   // A newer revision replaced it; the stage it left is not read, so it is recorded as unknown.
-  for (const operation of superseded) recordReportStage(operation, "cancelled", null, "superseded");
+  for (const operation of superseded)
+    recordReportStage(core, operation, "cancelled", null, "superseded");
   core.db
     .query(
       "UPDATE continuation_requests SET state = 'revoked' WHERE resource_id = $draft AND state = 'open'"

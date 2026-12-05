@@ -46,7 +46,8 @@ const RERUN = {
   reconcile_grant: "reads",
   purge_private_content: "cleanup",
   retention_sweep: "cleanup",
-  report_stuck_count: "reads",
+  // Its one effect, the count's event, carries its slot, so a repeated count can be dropped.
+  report_stuck_count: "checkpointed",
 } as const satisfies Record<JobKind, "reads" | "checkpointed" | "exact_bytes" | "cleanup">;
 
 let harness: Harness;

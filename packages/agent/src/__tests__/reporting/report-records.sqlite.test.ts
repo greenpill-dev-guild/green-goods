@@ -9,8 +9,13 @@ vi.mock("posthog-node", () => ({
 }));
 
 import { initAgentAnalytics, resetAgentAnalyticsForTests } from "../../services/analytics";
+import { inTransaction } from "../../services/reporting/database";
 import { type ClaimedJob, enqueueJob } from "../../services/reporting/jobs";
-import { countStuckReports, REPORT_STUCK_AFTER_MS } from "../../services/reporting/report-records";
+import {
+  countStuckReports,
+  recordReportStage,
+  REPORT_STUCK_AFTER_MS,
+} from "../../services/reporting/report-records";
 import {
   adaAccount,
   confirmLinkAndPublish,
@@ -65,6 +70,29 @@ describe("a report's records (PRD-1508)", () => {
     const sent = JSON.stringify(stages).toLowerCase();
     expect(sent).not.toContain("baobab");
     expect(sent).not.toContain(adaAccount.address.toLowerCase());
+    // The operation id is published as the work's client id: the records carry a keyed id instead.
+    const operationId = view.operation?.operationId ?? "";
+    expect(sent).not.toContain(operationId.toLowerCase());
+    expect(new Set(stages.map((stage) => stage.operation_id)).size).toBe(1);
+  });
+
+  it("records nothing for a write that rolls back", () => {
+    expect(() =>
+      inTransaction(harness.core.db, () => {
+        recordReportStage(
+          harness.core,
+          { id: "op-rolled-back", kind: "work" },
+          "sending",
+          "prepared"
+        );
+        throw new Error("budget refused");
+      })
+    ).toThrow("budget refused");
+    inTransaction(harness.core.db, () => {
+      recordReportStage(harness.core, { id: "op-kept", kind: "work" }, "sending", "prepared");
+    });
+
+    expect(recorded("report_stage_changed")).toHaveLength(1);
   });
 
   it("counts reports stuck in a stage they should pass, and records a count of zero too", async () => {
@@ -80,11 +108,19 @@ describe("a report's records (PRD-1508)", () => {
     await reserve(browser, view, envelope);
     harness.clock.advance(REPORT_STUCK_AFTER_MS + 1);
     // Counted at this moment: a drain would also run the watch that settles a stale send.
-    await countStuckReports(harness.core, {} as ClaimedJob);
+    await countStuckReports(harness.core, { payload: {} } as unknown as ClaimedJob);
 
     expect(recorded("reports_stuck_counted").at(-1)).toMatchObject({
       stuck_total: 1,
       stuck_work_sending: 1,
+    });
+
+    // A report its gardener gave up on is abandoned, not stuck.
+    harness.core.db.run("UPDATE work_drafts SET lifecycle = 'cancelled'");
+    await countStuckReports(harness.core, { payload: { slot: 7 } } as unknown as ClaimedJob);
+    expect(recorded("reports_stuck_counted").at(-1)).toMatchObject({
+      stuck_total: 0,
+      count_slot: 7,
     });
   });
 

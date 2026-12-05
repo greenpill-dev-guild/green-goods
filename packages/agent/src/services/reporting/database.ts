@@ -57,6 +57,30 @@ function addColumnOnce(db: Database, table: string, column: string, definition: 
 }
 
 /** Runs synchronous work in one IMMEDIATE transaction; nested calls become savepoints. */
+const afterCommit = new WeakMap<Database, Array<() => void>>();
+
+/**
+ * Runs `effect` once the transaction in progress commits, or now when none is: a record sent from
+ * inside a write must not describe a write that then rolls back. Effects of a rolled-back
+ * transaction are dropped.
+ */
+export function afterTransaction(db: Database, effect: () => void): void {
+  if (!db.inTransaction) return effect();
+  const pending = afterCommit.get(db) ?? [];
+  pending.push(effect);
+  afterCommit.set(db, pending);
+}
+
 export function inTransaction<T>(db: Database, work: () => T): T {
-  return db.transaction(work).immediate();
+  // A nested call is a savepoint inside the outer transaction, whose commit runs the effects.
+  if (db.inTransaction) return db.transaction(work).immediate();
+  try {
+    const result = db.transaction(work).immediate();
+    const pending = afterCommit.get(db) ?? [];
+    afterCommit.delete(db);
+    for (const effect of pending) effect();
+    return result;
+  } finally {
+    afterCommit.delete(db);
+  }
 }

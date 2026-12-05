@@ -131,7 +131,7 @@ export function reserveAttempt(
       now,
     });
   if (moved.changes !== 1) return "conflict";
-  recordReportStage(op, "sending", "prepared");
+  recordReportStage(core, op, "sending", "prepared");
   const id = core.ids.id();
   try {
     core.db
