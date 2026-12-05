@@ -146,6 +146,23 @@ export function newAttemptId(): string {
 }
 
 /**
+ * Mints an attempt per press. A press after an earlier one on the same thing (a Submit's journey,
+ * a reviewed work) is an explicit retry and names the press before in `retryOfAttemptId`.
+ */
+export function createAttemptLinker(): (key: string) => {
+  attemptId: string;
+  retryOfAttemptId?: string;
+} {
+  const lastAttempt = new Map<string, string>();
+  return (key) => {
+    const attemptId = newAttemptId();
+    const retryOfAttemptId = lastAttempt.get(key);
+    lastAttempt.set(key, attemptId);
+    return retryOfAttemptId ? { attemptId, retryOfAttemptId } : { attemptId };
+  };
+}
+
+/**
  * Viem's own timeouts already read as unconfirmed. A sender's own receipt limit
  * says the same, and so does a wallet whose answer the person stopped waiting
  * for (PRD-1551): the wallet may still send it.

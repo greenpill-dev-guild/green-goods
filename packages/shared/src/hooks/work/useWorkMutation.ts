@@ -475,7 +475,6 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         }
       }
 
-      // What this press was for, even if the flow has moved on since (PRD-1508).
       showWorkSubmissionFailure(error, {
         allowOfflineQueue,
         intl,

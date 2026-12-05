@@ -20,7 +20,7 @@ import {
   trackWorkWalletRequestExpired,
   trackWorkWalletRequestFailed,
 } from "../../modules/app/analytics-events";
-import { newAttemptId } from "../../modules/app/sendActAnalytics";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
 import { getTelemetryAccount } from "../../modules/app/telemetry-context";
 import type { Address } from "../../types/domain";
 import { connectivityStore } from "../../stores/connectivity";
@@ -63,22 +63,13 @@ export interface WorkSubmissionAttempt {
   account: string | null;
 }
 
-/** The last press of each journey, so the next press there is recorded as its retry. */
-const lastAttemptOfJourney = new Map<string, string>();
+const pressInJourney = createAttemptLinker();
 
 /** Starts a Submit attempt: one id per press, naming the press before it in the journey. */
 export function beginWorkSubmissionAttempt(
   press: Omit<WorkSubmissionAttempt, "attemptId" | "retryOfAttemptId" | "account">
 ): WorkSubmissionAttempt {
-  const attemptId = newAttemptId();
-  const retryOfAttemptId = lastAttemptOfJourney.get(press.journeyId);
-  lastAttemptOfJourney.set(press.journeyId, attemptId);
-  return {
-    ...press,
-    attemptId,
-    ...(retryOfAttemptId ? { retryOfAttemptId } : {}),
-    account: getTelemetryAccount(),
-  };
+  return { ...press, ...pressInJourney(press.journeyId), account: getTelemetryAccount() };
 }
 
 /** The properties every record of the attempt carries. */

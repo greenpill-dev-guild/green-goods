@@ -228,14 +228,8 @@ type WorkSubmissionPhase =
   | "success"
   | "unknown";
 
-/**
- * One press of an act (PRD-1601): every event of that press carries its `attempt_id`, an automatic
- * retry keeps it, and a press after an ending gets a new one whose start names the press before
- * in `retry_of_attempt_id`.
- */
-type AttemptMetadata = {
-  attemptId?: string;
-};
+/** One press of an act (PRD-1601); a retry's start names the press before it. */
+type AttemptMetadata = { attemptId?: string };
 
 type WorkTrackingSafeMetadata = AttemptMetadata & {
   /** The garden the Submit started for: a public contract address. */
@@ -301,42 +295,27 @@ export const trackWorkSubmissionOffline = createTracker<
 
 // WORK APPROVAL TRACKING
 
+type WorkReviewTracking = AttemptMetadata & {
+  workUID: string;
+  gardenAddress: string;
+  authMode: AuthMode;
+};
+
 export const trackWorkApprovalStarted = createTracker<
-  AttemptMetadata & {
-    workUID: string;
-    gardenAddress: string;
-    approved: boolean;
-    authMode: AuthMode;
-    retryOfAttemptId?: string;
-  }
+  WorkReviewTracking & { approved: boolean; retryOfAttemptId?: string }
 >(ANALYTICS_EVENTS.WORK_APPROVAL_STARTED);
 
-export const trackWorkApprovalSuccess = createTracker<
-  AttemptMetadata & {
-    workUID: string;
-    gardenAddress: string;
-    txHash: string;
-    authMode: AuthMode;
-  }
->(ANALYTICS_EVENTS.WORK_APPROVAL_SUCCESS);
+export const trackWorkApprovalSuccess = createTracker<WorkReviewTracking & { txHash: string }>(
+  ANALYTICS_EVENTS.WORK_APPROVAL_SUCCESS
+);
 
-export const trackWorkRejectionSuccess = createTracker<
-  AttemptMetadata & {
-    workUID: string;
-    gardenAddress: string;
-    txHash: string;
-    authMode: AuthMode;
-  }
->(ANALYTICS_EVENTS.WORK_REJECTION_SUCCESS);
+export const trackWorkRejectionSuccess = createTracker<WorkReviewTracking & { txHash: string }>(
+  ANALYTICS_EVENTS.WORK_REJECTION_SUCCESS
+);
 
-export const trackWorkApprovalFailed = createTracker<
-  AttemptMetadata & {
-    workUID: string;
-    gardenAddress: string;
-    error: string;
-    authMode: AuthMode;
-  }
->(ANALYTICS_EVENTS.WORK_APPROVAL_FAILED);
+export const trackWorkApprovalFailed = createTracker<WorkReviewTracking & { error: string }>(
+  ANALYTICS_EVENTS.WORK_APPROVAL_FAILED
+);
 
 export const trackWorkApprovalLifecycle = createTracker<{
   attemptId?: string;

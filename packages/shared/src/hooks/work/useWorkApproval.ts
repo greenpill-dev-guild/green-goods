@@ -39,7 +39,7 @@ import type { Work, WorkApprovalDraft } from "../../types/domain";
 import { hapticError, hapticSuccess } from "../../utils/app/haptics";
 import { DEBUG_ENABLED, debugLog } from "../../utils/debug";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
-import { newAttemptId } from "../../modules/app/sendActAnalytics";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
 import { classifyTxError, isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
@@ -85,10 +85,17 @@ export { type ReviewBatch, useReviewBatch } from "./useReviewBatch";
 
 const PENDING_AUTO_CLEAR_MS = LOCAL_OVERLAY_GRACE_MS;
 
-/** The last review press of each work on this page, so the next press there is its retry. */
-const lastReviewAttempt = new Map<string, string>();
+const pressOnWork = createAttemptLinker();
 /** Each press's attempt id, for its endings. */
 const reviewAttempts = new WeakMap<UseWorkApprovalParams, string>();
+
+/** A decision that reached the chain: an approval or a rejection. */
+function trackDecisionSent(
+  approved: boolean,
+  event: Parameters<typeof trackWorkApprovalSuccess>[0]
+) {
+  (approved ? trackWorkApprovalSuccess : trackWorkRejectionSuccess)(event);
+}
 type PendingWork = OverlayWork;
 interface WorkDecisionCacheSnapshot {
   work: Work;
@@ -247,23 +254,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       recordDecision(approval, approval.txHash, false);
       decisionCacheRef.current = null;
       hapticSuccess();
-      if (approval.approved) {
-        trackWorkApprovalSuccess({
-          attemptId: approval.attemptId,
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          attemptId: approval.attemptId,
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      }
+      trackDecisionSent(approval.approved, {
+        attemptId: approval.attemptId,
+        workUID: approval.workUID,
+        gardenAddress: approval.gardenId,
+        txHash: approval.txHash,
+        authMode,
+      });
       toastService.success({
         id: "approval-submit",
         title: approval.approved ? "Approval submitted" : "Decision submitted",
@@ -330,13 +327,11 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       // steward's own, which the form would otherwise read as the work being decided already.
       if (stillDecidable && !stillDecidable()) throw new DecisionWithdrawnError();
       // One id per press; a press after an earlier one on the same work is its retry (PRD-1601).
-      const attemptId = newAttemptId();
-      const retryOfAttemptId = lastReviewAttempt.get(draft.workUID);
-      lastReviewAttempt.set(draft.workUID, attemptId);
+      const press = pressOnWork(draft.workUID);
+      const { attemptId } = press;
       reviewAttempts.set(variables, attemptId);
       trackWorkApprovalStarted({
-        attemptId,
-        ...(retryOfAttemptId ? { retryOfAttemptId } : {}),
+        ...press,
         workUID: draft.workUID,
         gardenAddress: work.gardenAddress,
         approved: draft.approved,
@@ -441,23 +436,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       }
 
       hapticSuccess();
-      if (completion.approved) {
-        trackWorkApprovalSuccess({
-          attemptId: completion.attemptId,
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          attemptId: completion.attemptId,
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      }
+      trackDecisionSent(completion.approved, {
+        attemptId: completion.attemptId,
+        workUID: completion.workUID,
+        gardenAddress: completion.gardenId,
+        txHash: result.hash,
+        authMode,
+      });
       recordDecision(completion, result.hash, isOfflineHash, isOfflineHash);
       // The decision waits on this device for Upload all: nothing sends it on its own.
       if (isOfflineHash) approvalToasts.savedOffline(completion.approved);
