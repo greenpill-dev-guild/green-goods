@@ -81,6 +81,8 @@ export interface InitAgentAnalyticsOptions {
   /** Comma-separated test account and garden addresses, from the deployment's secrets. */
   testAccounts?: string;
   testGardens?: string;
+  /** Comma-separated slugs of test Card Endow campaigns, which name no garden (PRD-1601). */
+  testCampaigns?: string;
 }
 
 /** The account and garden an event is about, placed against the test records and never sent. */
@@ -94,6 +96,7 @@ interface AgentSegmentationRecords {
   release: string;
   testAccounts: ReadonlySet<string> | null;
   testGardens: ReadonlySet<string> | null;
+  testCampaigns: ReadonlySet<string> | null;
 }
 
 const UNSEGMENTED: AgentSegmentationRecords = {
@@ -101,7 +104,25 @@ const UNSEGMENTED: AgentSegmentationRecords = {
   release: TELEMETRY_UNKNOWN,
   testAccounts: null,
   testGardens: null,
+  testCampaigns: null,
 };
+
+const CAMPAIGN_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A campaign slug as the records keep it, or null for anything else. */
+function campaignSlug(value: string | null | undefined): string | null {
+  const slug = value?.trim().toLowerCase() ?? "";
+  return CAMPAIGN_SLUG.test(slug) ? slug : null;
+}
+
+function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
+  if (!value?.trim()) return null;
+  const slugs = value
+    .split(",")
+    .map(campaignSlug)
+    .filter((slug): slug is string => slug !== null);
+  return slugs.length > 0 ? new Set(slugs) : null;
+}
 
 let client: AgentAnalyticsClient | null = null;
 let records: AgentSegmentationRecords = UNSEGMENTED;
@@ -115,10 +136,10 @@ function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentati
       records.testAccounts,
       normalizeTelemetryAddress(subject.account)
     ),
-    is_test_garden: classifyTestTraffic(
-      records.testGardens,
-      normalizeTelemetryAddress(subject.garden)
-    ),
+    // A Card Endow funding names its campaign by slug where other events name a garden.
+    is_test_garden: normalizeTelemetryAddress(subject.garden)
+      ? classifyTestTraffic(records.testGardens, normalizeTelemetryAddress(subject.garden))
+      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.garden)),
   };
 }
 
@@ -129,12 +150,14 @@ export function initAgentAnalytics({
   release,
   testAccounts,
   testGardens,
+  testCampaigns,
 }: InitAgentAnalyticsOptions): void {
   records = {
     environment: environment?.trim() || TELEMETRY_UNKNOWN,
     release: release?.trim() || TELEMETRY_UNKNOWN,
     testAccounts: parseTestTrafficAddresses(testAccounts),
     testGardens: parseTestTrafficAddresses(testGardens),
+    testCampaigns: parseTestCampaigns(testCampaigns),
   };
   const trimmedKey = apiKey?.trim();
   if (!enabled || !trimmedKey) {

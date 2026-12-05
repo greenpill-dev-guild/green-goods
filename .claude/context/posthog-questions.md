@@ -83,6 +83,16 @@ Each question has:
 
 Reviewing an agent workflow: any HogQL block must match a HogQL block in this file verbatim.
 
+## Test traffic
+
+Every App, Hub and Agent event says whether it came from one of our test accounts or gardens:
+`is_test_account` and `is_test_garden` are `true`, `false` or `unknown` (PRD-1560). A question that
+counts people or their work leaves test traffic out with
+`AND coalesce(toString(properties.is_test_account), 'unknown') != 'true'`, and the same for
+`is_test_garden` where it reads a garden. The flags stay `unknown` until the deployments list the
+test accounts, gardens and campaigns (`TELEMETRY_TEST_ACCOUNTS`, `TELEMETRY_TEST_GARDENS`,
+`TELEMETRY_TEST_CAMPAIGNS`), so check a window's `unknown` share before trusting a split.
+
 ## Privacy boundary
 
 > ⚠️ **Hard boundary — non-negotiable.** Applies to every question below and every consumer (routine, skill, agent), on every shared surface (Linear body, Discord, PR, doc). A question's `public-safe` default never overrides this table. When unsure, treat a field as private.
@@ -171,10 +181,11 @@ Events from before that change have none of these. Read App acts in the App proj
 | `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. |
 
 The events carry no address, hash, amount, or text a person typed. A question that counts failed
-sends reads `outcome = 'failed'` only: a `confirming` send may still land. A join refused because
-the person is already a member ends `failed` with `parsed_error_family: AlreadyGardener`. Two
-`failed` endings sent nothing and are not failed sends, so leave them out of a failure count: an
-act refused because an earlier send of the same thing still holds it (`HeldByAnotherSend`; the
+sends reads `outcome = 'failed'` only: a `confirming` send may still land. Three `failed` endings
+are not failed sends, so leave them out of a failure count: a join refused because the person is
+already a member (`AlreadyGardener`, which also records `garden_join_already_member`; the root
+garden's automatic join records only the act), an act refused because an earlier send of the same
+thing still holds it (`HeldByAnotherSend`; the
 earlier send keeps its own record), and a batched save the wallet cannot batch (`NotBatchable`;
 its changes then go out one write at a time, each recorded as its own act). Only builds that
 carry PRD-1553 record these events.
@@ -192,9 +203,10 @@ address, amount or email.
 | `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. It carries no attempt id yet: joining it to the App's upload attempt waits for uploads to carry one. |
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
-`destination_type`, `source_route` and `chain_id`. Their `is_test_garden` is `unknown` today: the
-funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
-the test garden records.
+`destination_type`, `source_route` and `chain_id`. A Card Endow funding keys its garden by the
+campaign's slug, not an address, so its `is_test_garden` is placed against the Agent's
+`TELEMETRY_TEST_CAMPAIGNS` slugs instead (PRD-1601); a funding named by a garden address is placed
+against the test gardens as before. Unset, both say `unknown`.
 
 ## Event contract
 
@@ -208,7 +220,7 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
 | `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`. | `work_submission_journey_id`, which an explicit retry in the same flow shares |
 | `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | None yet |
-| `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
+| `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act. An already-member press ends that act `failed` with `AlreadyGardener`; its `garden_join_already_member` takes precedence, and it is not a failed join |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
 | `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
 | `card_funding_*` | `funding_intent_started`, `funding_intent_ended` (Agent). | Yes: the intent's id |
