@@ -43,6 +43,7 @@ import {
 } from "./ceremony-stage";
 import { type CommunityOffer, readCommunityOffer } from "./community-offer";
 import { useCeremonyAccount } from "./useCeremonyAccount";
+import { useCeremonyRecords } from "./useCeremonyRecords";
 import { sendGardenJoin } from "../../modules/agent-reporting/garden-join";
 import type { Address } from "../../types/domain";
 import { useReportingBrowser } from "./useReportingBrowser";
@@ -451,6 +452,17 @@ export function useAgentReportingCeremony(
     sender,
     stateRef,
     update,
+  });
+
+  useCeremonyRecords({
+    page: "reporting",
+    stage: state.stage,
+    purpose: state.purpose,
+    // A publish that did not go lands on its own stage with no typed failure: that is the failure.
+    error:
+      state.error ?? (state.stage === "not_sent" || state.stage === "failed" ? state.stage : null),
+    // A pairing waits on the person sending its code in the chat, not on the system.
+    waiting: shouldPollCeremony(state) && state.stage !== "pairing",
   });
 
   return {
