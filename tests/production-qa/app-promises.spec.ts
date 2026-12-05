@@ -712,7 +712,7 @@ for (const scenario of [
     const viewer = identityAddress("gardener");
     if (!viewer) throw new Error("The gardener must be configured.");
     const { Commitment: items } = await poolRecords(app, endpoint, pool);
-    const sourceRecord = items
+    const ended = items
       .filter(
         (item) =>
           item.creator.toLowerCase() === viewer &&
@@ -720,7 +720,12 @@ for (const scenario of [
           finalStates.has(item.state) &&
           item.metadataCID
       )
-      .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)))[0];
+      .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)));
+    // With injected state, the promise the scenario changed: the one whose saved answers it supplies.
+    const injected = activeInjection();
+    const sourceRecord = injected
+      ? ended.find((item) => injected.document(item.metadataCID ?? "") !== undefined)
+      : ended[0];
     if (!sourceRecord)
       blocked(
         "Needs an ended " +

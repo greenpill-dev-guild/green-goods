@@ -313,6 +313,7 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
     .filter({ has: hub.getByText("Kept", { exact: true }) })
     .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!));
   let fixture: string | undefined;
+  let readAt = 0;
   const payoutPlanOfCommitment = toFunctionSelector("payoutPlanOfCommitment(uint256)").slice(2);
   const callFor = (id: string) =>
     payoutPlanOfCommitment +
@@ -340,6 +341,7 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
         blocked("Needs a working settlement RPC for the existing fulfilled promise.");
       if (ready && (await rows.count()) > 0) {
         fixture = id;
+        readAt = Date.now();
         break;
       }
     }
@@ -369,9 +371,12 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
     interrupted++;
     await route.abort("internetdisconnected");
   };
+  // The Hub keeps its reading cache across documents, and the plan read stays fresh for 30
+  // seconds, so a reload before then shows the kept answer without asking the chain. Once it is
+  // stale, the fresh document's read is the one interrupted.
+  await hub.waitForTimeout(Math.max(0, readAt + 31_000 - Date.now()));
   await hub.route("**/*", failRead);
   try {
-    // A fresh document clears the cached success before we interrupt the read.
     await hub.goto(poolUrl);
     await confirmed.click();
     await open(selected);
@@ -387,7 +392,8 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
   );
   await Promise.all([restored, retry.click()]);
   await expect(failing).toBeHidden();
-  await expect(plan).toHaveText(expectedPlan);
+  // innerText, as the plan was read before: the label and value sit on separate lines.
+  await expect.poll(() => plan.innerText()).toBe(expectedPlan);
   await expect.poll(displays).toEqual(expectedRows);
   expect(await hub.evaluate(() => performance.timeOrigin)).toBe(before);
 });
