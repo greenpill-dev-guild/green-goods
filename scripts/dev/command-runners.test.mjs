@@ -228,3 +228,13 @@ test('a check script reached through a symlinked path still runs its main', (t) 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^check-solidity-test-names: /m);
 });
+
+test('the Bash floor hook still blocks bun test when reached through a symlink', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-hook-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedHook = path.join(linkDir, 'command-policy.mjs');
+  symlinkSync(path.join(REPO_ROOT, 'scripts/harness/command-policy.mjs'), linkedHook);
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'bun test' } });
+  const result = spawnSync(process.execPath, [linkedHook, 'claude'], { cwd: REPO_ROOT, input, encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+});
