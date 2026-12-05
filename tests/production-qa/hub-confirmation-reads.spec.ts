@@ -137,9 +137,12 @@ test("ADM-136 A steward on a ready promise's team cannot confirm it", async ({ q
     })
   ).toHaveCount(0);
   // Facts names the provider and says they cannot confirm ("Provider 0x02...c2f, cannot confirm").
-  await expect(drawer.getByRole("region", { name: "Facts" })).toContainText(
-    /Provider.*(?:cannot|can.t) confirm/i
-  );
+  const provider = drawer
+    .getByRole("region", { name: "Facts" })
+    .getByRole("term")
+    .filter({ hasText: /^Provider$/ })
+    .locator("xpath=following-sibling::dd[1]");
+  await expect(provider).toContainText(/(?:cannot|can.t) confirm/i);
 });
 
 const disputes = [
