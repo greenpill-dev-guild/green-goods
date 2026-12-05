@@ -81,12 +81,16 @@ export interface InitAgentAnalyticsOptions {
   /** Comma-separated test account and garden addresses, from the deployment's secrets. */
   testAccounts?: string;
   testGardens?: string;
+  /** Comma-separated slugs of test Card Endow campaigns, which name no garden (PRD-1601). */
+  testCampaigns?: string;
 }
 
 /** The account and garden an event is about, placed against the test records and never sent. */
 export interface AgentEventSubject {
   account?: string | null;
   garden?: string | null;
+  /** A Card Endow campaign's slug, which names no garden address (PRD-1601). */
+  campaign?: string | null;
 }
 
 interface AgentSegmentationRecords {
@@ -94,6 +98,7 @@ interface AgentSegmentationRecords {
   release: string;
   testAccounts: ReadonlySet<string> | null;
   testGardens: ReadonlySet<string> | null;
+  testCampaigns: ReadonlySet<string> | null;
 }
 
 const UNSEGMENTED: AgentSegmentationRecords = {
@@ -101,7 +106,28 @@ const UNSEGMENTED: AgentSegmentationRecords = {
   release: TELEMETRY_UNKNOWN,
   testAccounts: null,
   testGardens: null,
+  testCampaigns: null,
 };
+
+const CAMPAIGN_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A campaign slug as the records keep it, or null for anything else. */
+function campaignSlug(value: string | null | undefined): string | null {
+  const slug = value?.trim().toLowerCase() ?? "";
+  return CAMPAIGN_SLUG.test(slug) ? slug : null;
+}
+
+/**
+ * The test campaigns, or null when unset or when any entry is not a slug: like the address lists,
+ * a list that cannot all be read is treated as unset, so its own test traffic is never counted as
+ * real.
+ */
+function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
+  const entries = value?.split(",").filter((entry) => entry.trim() !== "") ?? [];
+  if (entries.length === 0) return null;
+  const slugs = entries.map(campaignSlug);
+  return slugs.every((slug) => slug !== null) ? new Set(slugs as string[]) : null;
+}
 
 let client: AgentAnalyticsClient | null = null;
 let records: AgentSegmentationRecords = UNSEGMENTED;
@@ -115,10 +141,10 @@ function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentati
       records.testAccounts,
       normalizeTelemetryAddress(subject.account)
     ),
-    is_test_garden: classifyTestTraffic(
-      records.testGardens,
-      normalizeTelemetryAddress(subject.garden)
-    ),
+    // A Card Endow funding names its campaign by slug where other events name a garden.
+    is_test_garden: normalizeTelemetryAddress(subject.garden)
+      ? classifyTestTraffic(records.testGardens, normalizeTelemetryAddress(subject.garden))
+      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.campaign)),
   };
 }
 
@@ -129,12 +155,14 @@ export function initAgentAnalytics({
   release,
   testAccounts,
   testGardens,
+  testCampaigns,
 }: InitAgentAnalyticsOptions): void {
   records = {
     environment: environment?.trim() || TELEMETRY_UNKNOWN,
     release: release?.trim() || TELEMETRY_UNKNOWN,
     testAccounts: parseTestTrafficAddresses(testAccounts),
     testGardens: parseTestTrafficAddresses(testGardens),
+    testCampaigns: parseTestCampaigns(testCampaigns),
   };
   const trimmedKey = apiKey?.trim();
   if (!enabled || !trimmedKey) {
@@ -231,13 +259,13 @@ type FundingIntentAnalyticsProperties = {
 export function trackFundingIntentEvent(
   event: "funding_intent_started" | "funding_intent_ended",
   properties: FundingIntentAnalyticsProperties,
-  garden: string
+  subject: AgentEventSubject
 ): Promise<void> {
   return trackAgentEvent(
     event,
     RUNTIME_DISTINCT_ID,
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
-    { garden }
+    subject
   );
 }
 

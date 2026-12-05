@@ -83,7 +83,54 @@ describe("funding intent attempts (PRD-1561)", () => {
       source_route: "/vaults",
       chain_id: 11155111,
       app_surface: "agent",
-      // A slug cannot be placed against the test garden records, which hold addresses.
+      // No test campaigns are configured here, so a slug cannot be placed.
+      is_test_garden: "unknown",
+    });
+  });
+
+  it("places a Card Endow funding against the test campaigns by its slug (PRD-1601)", async () => {
+    resetAgentAnalyticsForTests();
+    initAgentAnalytics({
+      apiKey: "phc_agent_test",
+      enabled: true,
+      testGardens: GARDEN,
+      testCampaigns: " Attempt-Garden , other-test-campaign",
+    });
+    const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
+
+    await store.create(intent);
+    await store.create({ ...intent, id: "fi_real", gardenId: "community-garden" });
+    await store.create({ ...intent, id: "fi_fund", gardenId: GARDEN });
+
+    await store.create({ ...intent, id: "fi_donate", fundingIntent: "donate", gardenId: "a-slug" });
+
+    expect(
+      mockPostHog.capture.mock.calls.map(([{ properties }]) => [
+        properties.attempt_id,
+        properties.is_test_garden,
+      ])
+    ).toEqual([
+      ["fi_attempt", true],
+      ["fi_real", false],
+      // A garden named by its address is still placed against the test gardens.
+      ["fi_fund", true],
+      // Only Card Endow names a campaign; another funding's non-address garden stays unplaced.
+      ["fi_donate", "unknown"],
+    ]);
+  });
+
+  it("treats a test campaign list with any unreadable entry as unset, never as real traffic", async () => {
+    resetAgentAnalyticsForTests();
+    initAgentAnalytics({
+      apiKey: "phc_agent_test",
+      enabled: true,
+      testCampaigns: "QA Endow, attempt-garden",
+    });
+    const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
+
+    await store.create(intent);
+
+    expect(mockPostHog.capture.mock.calls[0]?.[0].properties).toMatchObject({
       is_test_garden: "unknown",
     });
   });

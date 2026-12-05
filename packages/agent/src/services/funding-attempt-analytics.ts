@@ -1,5 +1,9 @@
 import type { FundingIntentStatus } from "@green-goods/shared/public-contracts";
-import { type FundingAttemptOutcome, trackFundingIntentEvent } from "./analytics";
+import {
+  type AgentEventSubject,
+  type FundingAttemptOutcome,
+  trackFundingIntentEvent,
+} from "./analytics";
 import type { FundingIntentRecord, FundingIntentStore } from "./funding-intents";
 
 /**
@@ -13,6 +17,16 @@ const FUNDING_ENDINGS: Partial<Record<FundingIntentStatus, FundingAttemptOutcome
   refunded: "failed",
   expired: "cancelled",
 };
+
+/**
+ * What a funding is about: a garden by address, or for Card Endow the campaign it names by slug,
+ * placed against the test campaigns (PRD-1601). Any other garden name stays unplaced.
+ */
+function fundingSubject(record: FundingIntentRecord): AgentEventSubject {
+  return record.fundingIntent === "endow"
+    ? { garden: record.gardenId, campaign: record.gardenId }
+    : { garden: record.gardenId };
+}
 
 function fundingAttemptProperties(record: FundingIntentRecord) {
   return {
@@ -62,7 +76,7 @@ export function withFundingAttemptAnalytics(store: FundingIntentStore): FundingI
         funding_status: record.status,
         failure_code: record.failureCode,
       },
-      record.gardenId
+      fundingSubject(record)
     );
   }
 
@@ -78,7 +92,7 @@ export function withFundingAttemptAnalytics(store: FundingIntentStore): FundingI
         await trackFundingIntentEvent(
           "funding_intent_started",
           fundingAttemptProperties(created),
-          created.gardenId
+          fundingSubject(created)
         );
         await recordEnding(undefined, created);
         return created;

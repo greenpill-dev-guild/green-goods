@@ -135,6 +135,7 @@ import {
   usePendingJoinsVersion,
 } from "../../hooks/garden/useJoinGarden";
 import {
+  trackGardenJoinAlreadyMember,
   trackGardenJoinCancelled,
   trackGardenJoinFailed,
   trackGardenJoinStarted,
@@ -142,6 +143,7 @@ import {
 } from "../../modules/app/analytics-events";
 import { trackContractError } from "../../modules/app/error-tracking";
 import { registerTelemetrySink } from "../../modules/app/telemetry-sink";
+import { captureSendActs } from "../test-utils/send-acts";
 import { gardensKeys } from "../../config/query-keys/garden";
 import { useActiveGardenStore } from "../../stores/useActiveGardenStore";
 import {
@@ -317,13 +319,22 @@ describe("hooks/garden/useJoinGarden", () => {
       const { result } = renderHookWithProviders(() => useJoinGarden(), { queryClient });
 
       let txHash: string | undefined;
-      await act(async () => {
-        txHash = await result.current.joinGarden(MOCK_ADDRESSES.garden);
+      const { sent } = await captureSendActs(async () => {
+        await act(async () => {
+          txHash = await result.current.joinGarden(MOCK_ADDRESSES.garden);
+        });
       });
 
       // Should return "already-member" for AlreadyGardener errors
       expect(txHash).toBe("already-member");
       expect(result.current.error).toBeNull();
+      // Its ending joins the press's send act on one attempt id.
+      expect(trackGardenJoinAlreadyMember).toHaveBeenCalledExactlyOnceWith({
+        gardenAddress: MOCK_ADDRESSES.garden,
+        attemptId: expect.any(String),
+      });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinAlreadyMember).mock.calls[0]!;
+      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
     });
 
     describe("the active garden (DL-147)", () => {
@@ -434,10 +445,12 @@ describe("hooks/garden/useJoinGarden", () => {
     it("records a declined prompt as cancelled, not a conversion failure", async () => {
       const { result } = renderWithRejection(new Error("User rejected the request."));
 
-      await act(async () => {
-        await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
-          "User rejected the request."
-        );
+      const { sent } = await captureSendActs(async () => {
+        await act(async () => {
+          await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
+            "User rejected the request."
+          );
+        });
       });
 
       expect(trackGardenJoinCancelled).toHaveBeenCalledWith({
@@ -445,6 +458,8 @@ describe("hooks/garden/useJoinGarden", () => {
         authMode: "passkey",
         attemptId: expect.any(String),
       });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinCancelled).mock.calls[0]!;
+      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
       // The funnel event drives `failures.conversion-kill`; an abort is not a kill.
       expect(trackGardenJoinFailed).not.toHaveBeenCalled();
       // Nor is a user changing their mind an exception worth dashboarding.
@@ -459,11 +474,15 @@ describe("hooks/garden/useJoinGarden", () => {
         new Error(`An unknown RPC error occurred.\n\nRequest Arguments:\n  from: ${signerAddress}`)
       );
 
-      await act(async () => {
-        await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
-          "An unknown RPC error occurred."
-        );
+      const { sent } = await captureSendActs(async () => {
+        await act(async () => {
+          await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
+            "An unknown RPC error occurred."
+          );
+        });
       });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinFailed).mock.calls[0]!;
+      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
 
       expect(trackGardenJoinFailed).toHaveBeenCalledWith({
         gardenAddress: MOCK_ADDRESSES.garden,
