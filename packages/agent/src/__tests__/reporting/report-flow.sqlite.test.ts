@@ -392,8 +392,9 @@ describe("linking an account before reporting", () => {
     const welcome = await started();
     expect(welcome[1]).toBe(OFFER);
     expect(await harness.press(ADA, "Connect account")).toEqual([CONNECT_LINK, PAIR_HINT]);
+    // With nothing under way, the reply says what to do next.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.`,
+      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.\nNow tell me what you worked on, in your own words, and send photos if you have them.`,
     ]);
 
     // The account's only garden is taken without a question, and so is that garden's one activity.
@@ -556,8 +557,10 @@ describe("linking an account before reporting", () => {
     );
     // A plain CONNECT replaces the link that was limited to the named account.
     await harness.say(ADA, "CONNECT");
+    // An account that can report nowhere is shown how to join a garden instead of asked for work.
     expect(await pairAda()).toEqual([
       `Your account ${ada} is now linked.\nI don't see it in a garden yet. A garden you just joined can take a few minutes to show here.`,
+      `Your account ${ada} can report to the gardens it's in. To add one, ask a steward of that garden to add this account. It can take a few minutes to show here once they do.`,
     ]);
   });
 });

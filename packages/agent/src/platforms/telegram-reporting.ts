@@ -22,6 +22,7 @@ import { parseCommand } from "../services/reporting/coordinator/commands";
 import { acceptChannelEvent } from "../services/reporting/inbox";
 import type { ReportingCore } from "../services/reporting/runtime";
 import type {
+  ChatMenu,
   InboundMediaFetcher,
   InboundMediaReference,
   InboundMessageEvent,
@@ -48,7 +49,7 @@ type ReportingButton = InlineKeyboardButton | { text: string; copy_text: { text:
  * runtime's own AbortSignal, which is what this passes.
  */
 type ApiSignal = NonNullable<Parameters<Telegram["callApi"]>[2]>["signal"];
-const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as unknown as ApiSignal;
+export const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as unknown as ApiSignal;
 
 /**
  * A bot's realm is its numeric ID, the part of the token before the colon. The ID stays the same
@@ -170,9 +171,15 @@ function mediaOf(message: Message): InboundMediaReference | null {
  * person's own and no stale labels sit under the message box. Once the next question is sent, the
  * one it replaced loses its choices; a link, a copy button or records on it stay.
  */
-export function createTelegramTransport(telegram: Telegram): OutboundTransport {
+export function createTelegramTransport(
+  telegram: Telegram,
+  drawMenu?: (chatId: string, menu: ChatMenu) => Promise<void>
+): OutboundTransport {
   return {
     async send(request) {
+      // The chat's menu changes with the reply that changed it, such as the answer to LANGUAGE.
+      if (request.message.menu && drawMenu)
+        await drawMenu(request.externalChatId, request.message.menu);
       const { body, keyboard } = layout(request.message);
       const parts = splitText(body);
       try {

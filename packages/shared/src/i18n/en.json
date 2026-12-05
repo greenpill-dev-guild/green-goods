@@ -6779,6 +6779,7 @@
   "public.reporting.notSent.body": "It was declined, so nothing was published. Try again from your chat.",
   "public.reporting.notSent.title": "Nothing was sent",
   "public.reporting.pairing.body": "Send this code alone in your chat to link this account.",
+  "public.reporting.pairing.copy": "Copy Code",
   "public.reporting.pairing.title": "Send This Code",
   "public.reporting.permissions.body": "Check and remove your account's permissions here.",
   "public.reporting.permissions.title": "Reporting Permissions",

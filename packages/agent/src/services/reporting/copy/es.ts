@@ -41,9 +41,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "consent.deleted":
     "Se están eliminando tus borradores y archivos sin publicar. Los reportes publicados siguen públicos en la cadena e IPFS y no se pueden borrar. Soporte: {support}",
   help: "Reportes de Green Goods:\n• Describe tu trabajo y envía fotos para iniciar un reporte.\n• NEW inicia un reporte nuevo, STATUS muestra dónde vas, CANCEL cancela el reporte actual.\n• GARDEN cambia el jardín de tu reporte, y JOIN muestra cómo unirte a otro jardín.\n• Responsables: envíen REVIEW para ver trabajos pendientes de revisión.\n• CONNECT, o la dirección de tu cuenta sola, vincula tu cuenta de Green Goods: abre el enlace de verificación que te envío y envía aquí solo el código de seis dígitos. RECOVER vuelve a conectar una cuenta si pierdes acceso al chat.\n• ACCOUNT muestra qué cuenta usa este chat, DISCONNECT la desvincula y SWITCH vincula otra.\n• LANGUAGE te deja elegir inglés, español o portugués.\n• STOP detiene el procesamiento, DELETE borra los datos no publicados.{menu}\nSoporte: {support}",
-  "menu.commands": "\n• Toca Menú, junto a donde escribes, para ver estos comandos.",
-  "menu.account":
-    " Los comandos de cuenta también están en el Menú: /account, /connect, /switch y /disconnect.",
+  "menu.commands": "\n• Toca Menú, junto a donde escribes, para ver los comandos principales.",
+  "menu.account": " Para ver más tarde la cuenta de este chat, toca /account en el Menú.",
   "language.ask": "¿En qué idioma quieres que te escriba?{how}",
   "language.askWords": " Envía LANG EN (English), LANG ES (Español) o LANG PT (Português).",
   "language.en": "English",
@@ -237,7 +236,10 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "link.pairHint": "Cuando la página muestre un código, envía aquí solo los seis dígitos.",
   "link.otherAccountHint":
     "La página se abre con la cuenta que tu navegador usó por última vez. Para vincular otra, toca «Usa otra cuenta» allí.",
-  "link.paired": "Tu cuenta {account} ya está vinculada.{gardens}",
+  "link.paired": "Tu cuenta {account} ya está vinculada.{gardens}{next}",
+  "link.nextReport":
+    "\nAhora cuéntame en tus palabras qué trabajo hiciste y envía fotos si tienes.",
+  "link.nextReview": " Para ver los trabajos pendientes de revisión, envía REVIEW.",
   "link.gardens": "\nTus jardines: {gardens}.",
   "link.gardensMore": "{gardens} y {count} más",
   "link.gardensUnknown": "\nNo puedo cargar tus jardines en este momento.",

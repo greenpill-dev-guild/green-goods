@@ -35,6 +35,11 @@ export interface GardenDirectory {
    */
   membershipsOf(account: Address): GardenMemberships;
   /**
+   * Whether the last good read lists this account as an operator of a listed garden. It decides
+   * only whether the chat points a steward to REVIEW; a review reads the role from the chain.
+   */
+  isSteward(account: Address): boolean;
+  /**
    * Reloads the list once it is older than `maxAgeMs`, or than the directory's own lifetime when
    * that is left out. A failure keeps the previous list and rejects. A failed read is then left
    * alone for `retryAfterMs`, or for the directory's own wait when that is left out, so a turn

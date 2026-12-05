@@ -20,6 +20,7 @@ import {
   createVoiceProcessor,
   registerSlashCommands,
 } from "./platforms/telegram";
+import { registerTelegramProfile } from "./platforms/telegram-profile";
 import { createTelegramReporting, telegramRealm } from "./platforms/telegram-reporting";
 import { initAI, isAIModelLoaded } from "./services/ai";
 import {
@@ -200,6 +201,8 @@ async function main(): Promise<void> {
     await registerSlashCommands(bot, Boolean(telegramReporting)).catch((err) => {
       logger.warn({ err }, "Failed to register slash commands; continuing");
     });
+    // The intro text describes reporting, so the legacy bot leaves the profile as it is.
+    if (telegramReporting) await registerTelegramProfile(bot.telegram);
   }
 
   // Start HTTP server in both modes (health + API endpoints always available)

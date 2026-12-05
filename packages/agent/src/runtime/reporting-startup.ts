@@ -1,6 +1,7 @@
 import { Telegram } from "telegraf";
 import type { Chain } from "viem";
 import type { TrustedProxyConfig } from "../api/public-protection";
+import { createChatMenus } from "../platforms/telegram-commands";
 import {
   createTelegramMediaFetcher,
   createTelegramTransport,
@@ -38,7 +39,7 @@ const CHANNEL_ADAPTERS: Partial<Record<ReportingChannel, ChannelConnector>> = {
     if (!token || !realm) return null;
     const telegram = new Telegram(token);
     return {
-      transport: createTelegramTransport(telegram),
+      transport: createTelegramTransport(telegram, createChatMenus(telegram)),
       mediaFetcher: createTelegramMediaFetcher(telegram, realm),
     };
   },

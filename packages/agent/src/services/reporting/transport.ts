@@ -71,6 +71,17 @@ export interface OutboundMessage {
   records?: OutboundLink[];
   /** A value the reader may want to paste elsewhere, such as their account address. */
   copy?: { label: string; text: string };
+  /**
+   * The command menu this chat should show, for a channel that keeps one per chat. Every reply
+   * carries it; the channel redraws the menu only when it changes, and one without menus ignores it.
+   */
+  menu?: ChatMenu;
+}
+
+/** A chat's command menu: in the chat's language, with the steward's commands for a steward. */
+export interface ChatMenu {
+  locale: string;
+  steward: boolean;
 }
 
 export interface OutboundRequest {
