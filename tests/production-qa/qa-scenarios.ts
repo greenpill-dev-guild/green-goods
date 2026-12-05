@@ -69,11 +69,15 @@ function account(ctx: ScenarioContext, role: "steward" | "gardener"): string {
   return address.toLowerCase();
 }
 
-/** Whether the public gateways the App test reads serve this promise's saved answers. */
+/** Whether the gateways the App test reads serve this promise's saved answers. */
 async function answersResolve(ctx: ScenarioContext, raw: string | null): Promise<boolean> {
   const cid = raw?.replace(/^ipfs:\/\//, "");
   if (!cid) return false;
-  for (const base of ["https://gateway.pinata.cloud", "https://ipfs.io"]) {
+  for (const base of [
+    "https://greengoods.mypinata.cloud",
+    "https://gateway.pinata.cloud",
+    "https://ipfs.io",
+  ]) {
     const document = (await ctx.json(`${base}/ipfs/${cid}`)) as { title?: unknown } | undefined;
     if (typeof document?.title === "string" && document.title.trim()) return true;
   }
@@ -111,7 +115,7 @@ function endedOwnPromise(direction: "OFFER" | "REQUEST"): ScenarioBuilder {
       };
     }
     throw new Error(
-      `No ${direction.toLowerCase()} in the QA pool has saved answers the public gateways serve.`
+      `No ${direction.toLowerCase()} in the QA pool has saved answers a gateway serves.`
     );
   };
 }

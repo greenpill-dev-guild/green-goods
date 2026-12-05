@@ -50,6 +50,25 @@ export interface Scenario {
   rows?: VirtualRow[];
   /** IPFS documents by CID, answered on any gateway URL that names the CID. */
   documents?: Record<string, unknown>;
+  /** State for the request handlers outside the indexer, keyed by handler name. */
+  extensions?: Record<string, unknown>;
+}
+
+/**
+ * Answers one kind of request outside the indexer, such as EAS attestations or contract reads,
+ * from its own part of the scenario (`Scenario.extensions[name]`). Each kind lives in its own
+ * module, so a new kind adds a handler without changing this one.
+ */
+export interface RequestHandler {
+  /** The key of this handler's part in `Scenario.extensions`. */
+  name: string;
+  /** The requests this handler may answer, decided from the URL before the scenario exists. */
+  matches(url: URL): boolean;
+  /**
+   * Answers the request from the scenario's part for this handler. Resolves false to let the
+   * request through unchanged. Throws when it cannot answer faithfully; the case then fails.
+   */
+  answer(route: Route, part: unknown): Promise<boolean>;
 }
 
 export class InjectionUnsupported extends Error {}
@@ -546,22 +565,42 @@ export function activeInjection(): Injection | undefined {
 
 const INDEXER = /\/v1\/graphql(?:\?|$)/;
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Rejects with `message` when `promise` has not settled within `ms`. */
+function within<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expiry = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, expiry]).finally(() => clearTimeout(timer));
+}
+
 /**
- * Answers the page's indexer queries with the scenario applied. The scenario is built on the first
- * indexer request, from the endpoint that page actually uses, so the same code serves beta and
- * production. A query the scenario cannot answer faithfully gets a GraphQL error, never a guess.
+ * Answers the page's indexer queries, and the requests each handler claims, with the scenario
+ * applied. The scenario is built on the first request that needs it. Its indexer reads use the
+ * endpoint the page itself sends queries to, so the same code serves beta and production. A query
+ * the scenario cannot answer faithfully gets an error, never a guess.
  */
 export async function installInjection(
   context: BrowserContext,
   build: ScenarioBuilder,
-  base: Omit<ScenarioContext, "query" | "json">
+  base: Omit<ScenarioContext, "query" | "json">,
+  handlers: RequestHandler[] = []
 ): Promise<Injection> {
+  let foundEndpoint: (url: string) => void = () => undefined;
+  const indexerEndpoint = new Promise<string>((resolve) => {
+    foundEndpoint = resolve;
+  });
   const injection: Injection = {
     queries: 0,
     async answer(endpoint, query, variables, post) {
+      foundEndpoint(endpoint);
       let scenario: Scenario;
       try {
-        scenario = await scenarioFor(endpoint);
+        scenario = await scenarioFor();
       } catch (error) {
         injection.error ??= error instanceof Error ? error.message : String(error);
         return post({ query, variables });
@@ -579,10 +618,15 @@ export async function installInjection(
     if (active === injection) active = undefined;
   });
   let ready: Promise<Scenario> | undefined;
-  const scenarioFor = (endpoint: string) => {
+  const scenarioFor = () => {
     ready ??= build({
       ...base,
       query: async (document, variables) => {
+        const endpoint = await within(
+          indexerEndpoint,
+          30_000,
+          "The page sent no indexer query, so the scenario could not read the indexer."
+        );
         const response = await context.request.post(endpoint, {
           data: { query: document, variables },
         });
@@ -613,9 +657,10 @@ export async function installInjection(
     const request = route.request();
     const body = request.method() === "POST" ? request.postDataJSON() : undefined;
     if (!body || Array.isArray(body) || typeof body.query !== "string") return route.fallback();
+    foundEndpoint(request.url());
     let scenario: Scenario;
     try {
-      scenario = await scenarioFor(request.url());
+      scenario = await scenarioFor();
     } catch (error) {
       // The page keeps reading real data; the fixture fails the case on injection.error.
       injection.error ??= error instanceof Error ? error.message : String(error);
@@ -660,6 +705,28 @@ export async function installInjection(
       return route.fulfill({ status: 200, json: document });
     }
   );
+  for (const handler of handlers)
+    await context.route(
+      (url) => handler.matches(url),
+      async (route) => {
+        let scenario: Scenario;
+        try {
+          scenario = await scenarioFor();
+        } catch (error) {
+          injection.error ??= messageOf(error);
+          return route.fallback();
+        }
+        const part = scenario.extensions?.[handler.name];
+        if (part === undefined) return route.fallback();
+        try {
+          if (!(await handler.answer(route, part))) return route.fallback();
+          injection.queries++;
+        } catch (error) {
+          injection.error ??= `${handler.name}: ${messageOf(error)}`;
+          return route.abort("failed").catch(() => undefined);
+        }
+      }
+    );
   return injection;
 }
 

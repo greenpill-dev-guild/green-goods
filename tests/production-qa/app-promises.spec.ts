@@ -646,7 +646,13 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
   const cid = raw.replace(/^ipfs:\/\//, "");
   if (!/^[A-Za-z0-9]+$/.test(cid))
     throw new Error("The source promise needs a valid metadata CID.");
-  for (const base of ["https://gateway.pinata.cloud", "https://ipfs.io"]) {
+  // The App's own gateway first: it serves the project's pinned documents, where the public ones
+  // rate-limit or time out from the QA runner.
+  for (const base of [
+    "https://greengoods.mypinata.cloud",
+    "https://gateway.pinata.cloud",
+    "https://ipfs.io",
+  ]) {
     const response = await app.request
       .get(base + "/ipfs/" + cid, { timeout: 15000 })
       .catch(() => undefined);
@@ -656,7 +662,7 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
       throw new Error("The source has no recorded title.");
     return metadata;
   }
-  throw new Error("Neither public gateway returned the recorded promise metadata.");
+  throw new Error("No gateway returned the recorded promise metadata.");
 }
 
 async function openHistory(app: Page, garden: Pool) {

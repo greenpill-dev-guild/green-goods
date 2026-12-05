@@ -17,8 +17,12 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
-import { type Injection, installInjection } from "../fixtures/qa-injection";
+import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
+import { chainHandler } from "../fixtures/qa-injection-chain";
+import { easHandler } from "../fixtures/qa-injection-eas";
 import { QA_SCENARIOS } from "./qa-scenarios";
+import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
+import { EAS_SCENARIOS } from "./qa-scenarios-eas";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -89,6 +93,14 @@ export function identityAddress(identity: Identity): string | undefined {
 
 /** beta or production, from the App origin the run targets. */
 const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
+
+/** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
+const SCENARIOS: Record<string, ScenarioBuilder> = {};
+for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
+  for (const [caseId, build] of Object.entries(registry)) {
+    if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
+    SCENARIOS[caseId] = build;
+  }
 
 /**
  * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
@@ -336,19 +348,24 @@ export const test = base.extend<
       });
       // GREEN_GOODS_QA_INJECT=1 runs a read case against the state its scenario describes (see
       // qa-scenarios.ts); without it every case reads the deployed indexer as it is.
-      const scenario = process.env.GREEN_GOODS_QA_INJECT === "1" ? QA_SCENARIOS[caseId] : undefined;
+      const scenario = process.env.GREEN_GOODS_QA_INJECT === "1" ? SCENARIOS[caseId] : undefined;
       if (scenario && !writeCase) {
         if (!profile.chainId || !profile.gardenAddress)
           throw new Error("Injected state needs the profile's chainId and gardenAddress");
-        injection = await installInjection(browser.context, scenario, {
-          chainId: profile.chainId,
-          garden: profile.gardenAddress,
-          signers: {
-            steward: identityAddress("steward"),
-            gardener: identityAddress("gardener"),
-            evaluator: identityAddress("evaluator"),
+        injection = await installInjection(
+          browser.context,
+          scenario,
+          {
+            chainId: profile.chainId,
+            garden: profile.gardenAddress,
+            signers: {
+              steward: identityAddress("steward"),
+              gardener: identityAddress("gardener"),
+              evaluator: identityAddress("evaluator"),
+            },
           },
-        });
+          [easHandler, chainHandler]
+        );
       }
       // The website and the Hub are desktop surfaces in the catalog; the installed App keeps the phone-sized window
       // the QA browser opens.
