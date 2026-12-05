@@ -97,8 +97,9 @@ for (const role of ["gardener", "steward"] as const) {
         );
         await returnHome(app, promises);
         await about.getByRole("button", { name: /^Insights/ }).click();
+        // The sheet names its garden under the title, as "In <garden>" (app.common.inGarden).
         await expect(
-          app.getByRole("dialog").getByText(profile.gardenName, { exact: true })
+          app.getByRole("dialog").getByText("In " + profile.gardenName, { exact: true })
         ).toBeVisible();
         await app.keyboard.press("Escape");
         await expect(app.getByRole("dialog")).toBeHidden();
