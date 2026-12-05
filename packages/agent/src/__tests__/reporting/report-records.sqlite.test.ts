@@ -9,8 +9,8 @@ vi.mock("posthog-node", () => ({
 }));
 
 import { initAgentAnalytics, resetAgentAnalyticsForTests } from "../../services/analytics";
-import { enqueueJob } from "../../services/reporting/jobs";
-import { REPORT_STUCK_AFTER_MS } from "../../services/reporting/report-records";
+import { type ClaimedJob, enqueueJob } from "../../services/reporting/jobs";
+import { countStuckReports, REPORT_STUCK_AFTER_MS } from "../../services/reporting/report-records";
 import {
   adaAccount,
   confirmLinkAndPublish,
@@ -74,14 +74,27 @@ describe("a report's records (PRD-1508)", () => {
       expect.objectContaining({ stuck_total: 0, stuck_after_ms: REPORT_STUCK_AFTER_MS }),
     ]);
 
-    // A report that reached the signing page and was never signed sits in a passing stage.
+    // A send reserved and never answered sits in a stage it should pass.
+    await confirmLinkAndPublish(harness);
+    const { browser, view, envelope } = await openSigningPage(harness);
+    await reserve(browser, view, envelope);
+    harness.clock.advance(REPORT_STUCK_AFTER_MS + 1);
+    // Counted at this moment: a drain would also run the watch that settles a stale send.
+    await countStuckReports(harness.core, {} as ClaimedJob);
+
+    expect(recorded("reports_stuck_counted").at(-1)).toMatchObject({
+      stuck_total: 1,
+      stuck_work_sending: 1,
+    });
+  });
+
+  it("does not count a report waiting on its owner's signature as stuck", async () => {
     await confirmLinkAndPublish(harness);
     await openSigningPage(harness);
     harness.clock.advance(REPORT_STUCK_AFTER_MS + 1);
-    enqueueJob(harness.core, { kind: "report_stuck_count", subjectId: "reports", dedupeKey: "b" });
+    enqueueJob(harness.core, { kind: "report_stuck_count", subjectId: "reports", dedupeKey: "p" });
     await harness.drain();
 
-    const [, later] = recorded("reports_stuck_counted");
-    expect(later?.stuck_total).toBeGreaterThan(0);
+    expect(recorded("reports_stuck_counted").at(-1)).toMatchObject({ stuck_total: 0 });
   });
 });

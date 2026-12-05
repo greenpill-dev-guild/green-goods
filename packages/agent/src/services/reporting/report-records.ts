@@ -11,8 +11,11 @@ import { type ClaimedJob, enqueueJob } from "./jobs";
 import type { ReportingCore } from "./runtime";
 import type { JobOutcome } from "./worker";
 
-/** A stage a report should leave on its own; one that stays longer is stuck. */
-const PASSING_STAGES = ["created", "preparing", "prepared", "sending", "reconciling"] as const;
+/**
+ * A stage a report should leave on its own; one that stays longer is stuck. A prepared report
+ * waits on its owner's signature unless the Agent signs it (delegated), so only then is it stuck.
+ */
+const PASSING_STAGES = ["created", "preparing", "sending", "reconciling"] as const;
 
 /** How long a report may sit in a passing stage before it counts as stuck. */
 export const REPORT_STUCK_AFTER_MS = 30 * 60 * 1000;
@@ -48,7 +51,8 @@ export async function countStuckReports(
   const rows = core.db
     .query(
       `SELECT kind || ':' || state AS key, count(*) AS n FROM execution_operations
-       WHERE state IN (${PASSING_STAGES.map((stage) => `'${stage}'`).join(",")})
+       WHERE (state IN (${PASSING_STAGES.map((stage) => `'${stage}'`).join(",")})
+              OR (state = 'prepared' AND authorization_mode = 'delegated'))
          AND updated_at <= $before
        GROUP BY kind, state`
     )
