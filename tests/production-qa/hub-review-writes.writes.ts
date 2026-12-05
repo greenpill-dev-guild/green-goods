@@ -204,10 +204,24 @@ async function rejectWork(qa: QaCase, mode: Mode) {
 
 // ADM-198 ----------------------------------------------------------------------------------
 
-async function stageApproval(open: Locator) {
+const STAGED_NOTE = "It goes out when you send your batch from Review.";
+
+/**
+ * Stages an approval. The detail can close itself once the review is staged; then the staged
+ * row is opened again to read its note.
+ */
+async function stageApproval(hub: Page, open: Locator) {
   await open.getByRole("radio", { name: /^medium confidence$/i }).click();
   await open.getByRole("button", { name: "Add to Batch", exact: true }).click();
-  await expect(open.getByText("It goes out when you send your batch from Review.")).toBeVisible();
+  const note = detail(hub).getByText(STAGED_NOTE);
+  const shown = await note
+    .waitFor({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) return;
+  await closeDetail(hub);
+  await staged(hub, "To approve").first().click();
+  await expect(note).toBeVisible({ timeout: 15_000 });
 }
 
 async function batchReviews(qa: QaCase, mode: Mode) {
@@ -219,7 +233,7 @@ async function batchReviews(qa: QaCase, mode: Mode) {
     const add = open.getByRole("button", { name: "Add to Batch", exact: true });
     if (!(await add.count()))
       return blocked("Add to Batch is not offered on this release for the QA wallet's rail.");
-    await stageApproval(open);
+    await stageApproval(hub, open);
     await closeDetail(hub);
     await expect(staged(hub, "To approve").first()).toBeVisible({ timeout: 15_000 });
     await expect(bar).toContainText("1 approval");
@@ -248,7 +262,7 @@ async function batchReviews(qa: QaCase, mode: Mode) {
     if (!open)
       return blocked("Needs three pending submissions from this job (PWA-077 three times).");
     stagedPaths.push(new URL(hub.url()).pathname);
-    if (decision === "approve") await stageApproval(open);
+    if (decision === "approve") await stageApproval(hub, open);
     else {
       await open.locator('[data-action="reject"]').click();
       const dialog = hub.getByRole("dialog", { name: "Reject Work" });
