@@ -196,6 +196,18 @@ Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow
 funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
 the test garden records.
 
+## Signing page events
+
+The App's signing pages, where a person links an account, publishes or reviews a report, grants
+or revokes the Agent's permissions, or recovers a link, record what went wrong there (PRD-1508).
+Read them in the App project. They name the page, its stage, the purpose and a failure code, and
+never the request, its link, the account or what is signed.
+
+| Event | Meaning |
+|---|---|
+| `agent_ceremony_failed` | The page showed a failure, recorded once when it appears. `page` is `reporting`, `recovery` or `permissions`; `failure` is the page's code, such as `expired` (the link no longer works), `declined`, `wrong_account`, `not_yours`, `offline`, `outcome_unknown`, `wrong_code` or `unknown` (which also records `error_tracked` with the error). |
+| `agent_ceremony_wait_stalled` | A wait on the system, not on the person, lasted past two minutes in one stage: a sent report or grant whose result has not come, a recovery being applied, or a revoke waiting to show. Recorded once per stage, with `waited_ms`. A pairing that waits for the person's code in the chat is not a stall. |
+
 ## Event contract
 
 The Observability Implementation Plan names a lifecycle for each workflow: `<workflow>_started`,
