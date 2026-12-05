@@ -290,7 +290,13 @@ describe("initializePostHog", () => {
       "error_tracked",
       expect.objectContaining({ source: "RouteErrorBoundary:unknown" }),
       // Sent at once: the page that shows a crash screen is usually reloaded next.
-      { timestamp: expect.any(Date), uuid: expect.any(String), send_instantly: true }
+      // Past posthog-js's own burst limit too, which would drop it silently after a held backlog.
+      {
+        timestamp: expect.any(Date),
+        uuid: expect.any(String),
+        skip_client_rate_limiting: true,
+        send_instantly: true,
+      }
     );
     expect(posthogMock.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ message: "Garden screen failed" }),
@@ -311,7 +317,7 @@ describe("initializePostHog", () => {
     expect(posthogMock.capture).toHaveBeenCalledWith(
       "garden_viewed",
       expect.objectContaining({ garden_address: "0x1" }),
-      { timestamp: expect.any(Date), uuid: expect.any(String) }
+      { timestamp: expect.any(Date), uuid: expect.any(String), skip_client_rate_limiting: true }
     );
   });
 });

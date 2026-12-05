@@ -1,6 +1,17 @@
+/** @vitest-environment happy-dom */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type SinkModule = typeof import("../../../modules/app/telemetry-sink");
+
+/** Moves the test page to another route; the repo setup replaces Location with a plain value. */
+function visit(path: string) {
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    writable: true,
+    value: new URL(path, "http://localhost:3000"),
+  });
+}
 
 // Each test starts from a page where no transport has connected yet.
 async function freshPage(): Promise<SinkModule> {
@@ -32,7 +43,10 @@ describe("events from before the transport connects", () => {
   it("are handed over when it connects, in order, each with the time it happened", async () => {
     const { getTelemetrySink, isTelemetryReady, registerTelemetrySink } = await freshPage();
     const early = getTelemetrySink();
+    visit("/gardens");
     early.capture("app_lifecycle_app_start", { surface: "client" });
+    // The person moves on before analytics connects: the event keeps the page it happened on.
+    visit("/home");
     vi.setSystemTime(new Date("2026-12-05T10:00:02Z"));
     early.register?.({ app_version: "2.1.0" });
     early.identify?.("0xabc", { auth_mode: "passkey" });
@@ -47,7 +61,11 @@ describe("events from before the transport connects", () => {
       [
         "capture",
         "app_lifecycle_app_start",
-        { surface: "client" },
+        {
+          surface: "client",
+          $current_url: expect.stringMatching(/\/gardens$/),
+          $pathname: "/gardens",
+        },
         { timestamp: new Date("2026-12-05T10:00:00Z"), uuid: expect.any(String) },
       ],
       ["register", { app_version: "2.1.0" }],
@@ -55,7 +73,7 @@ describe("events from before the transport connects", () => {
       [
         "capture",
         "auth_login_success",
-        { auth_mode: "passkey" },
+        { auth_mode: "passkey", $current_url: expect.any(String), $pathname: "/home" },
         { timestamp: new Date("2026-12-05T10:00:02Z"), uuid: expect.any(String) },
       ],
     ]);
@@ -92,6 +110,7 @@ describe("events from before the transport connects", () => {
       "capture",
       "telemetry_events_dropped",
       { dropped_count: 5, held_limit: 200 },
+      { timestamp: expect.any(Date), uuid: expect.any(String) },
     ]);
   });
 

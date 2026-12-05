@@ -76,13 +76,23 @@ function hold(call: HeldCall): void {
   held.push(call);
 }
 
+/** The page an event happened on: the transport would otherwise stamp the page it is sent from. */
+function pageOf(properties: Record<string, unknown>): Record<string, unknown> {
+  if (typeof window === "undefined" || "$current_url" in properties) return properties;
+  return {
+    ...properties,
+    $current_url: window.location.href,
+    $pathname: window.location.pathname,
+  };
+}
+
 const holdingTelemetrySink: TelemetrySink = {
   capture(event, properties, timing) {
     if (IS_DEBUG && !IS_DEV) logger.info(`[PostHog] Not ready, holding ${event}`);
     hold({
       kind: "capture",
       event,
-      properties,
+      properties: pageOf(properties),
       timing: timing ?? { timestamp: new Date(), uuid: newEventId() },
     });
   },
@@ -121,10 +131,11 @@ function deliverHeld(sink: TelemetrySink): void {
   }
   if (dropped === 0) return;
   try {
-    sink.capture("telemetry_events_dropped", {
-      dropped_count: dropped,
-      held_limit: MAX_HELD_EVENTS,
-    });
+    sink.capture(
+      "telemetry_events_dropped",
+      { dropped_count: dropped, held_limit: MAX_HELD_EVENTS },
+      { timestamp: new Date(), uuid: newEventId() }
+    );
   } catch {
     // Best effort, as above.
   }

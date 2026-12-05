@@ -201,9 +201,10 @@ export function initializePostHog(apiKey: string): void {
   });
 
   registerTelemetrySink({
-    // An event recorded earlier keeps its own time and id. A crash report also goes out at once
-    // instead of waiting in the batch, since the page showing a crash screen is about to reload;
-    // events held until this transport connected wait in the batch like any other.
+    // An event recorded earlier keeps its own time and id. Such events arrive together (up to
+    // the held limit, then the kept crash reports), so they pass posthog-js's own burst limit of
+    // 100, which would drop them silently. A crash report also goes out at once instead of
+    // waiting in the batch, since the page showing a crash screen is about to reload.
     capture: (event, properties, timing) =>
       posthog.capture(
         event,
@@ -212,6 +213,7 @@ export function initializePostHog(apiKey: string): void {
           ? {
               timestamp: timing.timestamp,
               uuid: timing.uuid,
+              skip_client_rate_limiting: true,
               ...(timing.sendInstantly ? { send_instantly: true } : {}),
             }
           : undefined
