@@ -738,6 +738,26 @@ describe("PWA durable submission boundary", () => {
     expect(execute).toHaveBeenCalledOnce();
   });
 
+  it("names the press that sends held work on its uploads, not the press that admitted it (PRD-1601)", async () => {
+    let failNext = true;
+    const named: unknown[] = [];
+    const execute = vi.fn(async (_jobId: string, job: Job): Promise<JobExecution> => {
+      named.push(job.meta?.attemptId);
+      if (!failNext) return { status: "complete", txHash: hash };
+      failNext = false;
+      await jobQueueDB.updateJob(job);
+      throw new Error("Network request failed");
+    });
+    const { command, ports } = adminQueueSubmit("passkey", execute);
+
+    command.attemptId = "first-press";
+    await expect(submitWork(command, ports)).rejects.toThrow();
+    command.attemptId = "second-press";
+    await submitWork(command, ports);
+
+    expect(named).toEqual(["first-press", "second-press"]);
+  });
+
   it("queues a submission instead of sending while the connection is unconfirmed", async () => {
     const { command, ports, send } = fixture();
     ports.connectivity = { isOnline: () => true, confirm: async () => false };
