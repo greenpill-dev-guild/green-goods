@@ -79,6 +79,8 @@ test("ADM-189 An action that closes mid-seed keeps its rows from being created, 
   await expect(title).toBeVisible();
   await title.fill(first);
   await next.click();
+  // The Unit starts empty and must be named before How Much lets the row on.
+  await form.getByLabel(/^unit/i).fill("hours");
   await form.getByLabel(/^amount/i).fill("1");
   await form.getByRole("button", { name: "Add Action" }).click();
   await expect(
