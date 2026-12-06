@@ -36,6 +36,7 @@ import type {
   ServiceBookingInput,
   ServiceBookingView,
   ServiceProfile,
+  ServiceSplit,
 } from "./serviceBookingTypes";
 
 /**
@@ -217,6 +218,32 @@ export function bookingNeedsYouOf(
 }
 
 /** Everything the promise page draws for one voucher offer or booking. */
+
+/**
+ * The service a release pays for: in proportion to the booking, and never zero for a release,
+ * since the final split refuses a release with no delivered unit.
+ */
+function deliveredFor(release: bigint, units: bigint, serviceUnits: bigint): bigint {
+  const proportional = units > 0n ? (serviceUnits * release) / units : 0n;
+  return release > 0n && proportional === 0n ? 1n : proportional;
+}
+
+/**
+ * The split with the holder's own return (PRD-1670): anything from nothing up to the issuer's
+ * ceiling comes back, the rest is released, and the service it pays for follows.
+ */
+export function splitWithRefund(split: ServiceSplit, refund: bigint): ServiceSplit {
+  const units = split.release + split.refund;
+  const back = refund < 0n ? 0n : refund > split.ceiling ? split.ceiling : refund;
+  const release = units - back;
+  return {
+    ...split,
+    refund: back,
+    release,
+    delivered: deliveredFor(release, units, split.serviceUnits),
+  };
+}
+
 export function serviceBookingView(
   input: ServiceBookingInput,
   intl: Pick<IntlShape, "formatMessage" | "formatDate" | "locale">
@@ -253,14 +280,9 @@ export function serviceBookingView(
         ? units
         : 0n;
   const release = final ? final.allocation.releaseVoucherUnits : units - refund;
-  // Whatever is released pays for some service, so a partial one-unit delivery counts as one,
-  // never zero: the final split refuses a release with no delivered unit.
-  const proportional = units > 0n ? (serviceUnits * release) / units : 0n;
   const delivered = final
     ? final.allocation.approvedDeliveredServiceUnits
-    : release > 0n && proportional === 0n
-      ? 1n
-      : proportional;
+    : deliveredFor(release, units, serviceUnits);
   const reported =
     final !== null ||
     stage === "returnProposed" ||
@@ -406,7 +428,14 @@ export function serviceBookingView(
     issuerPaused,
     split:
       stage === "readyToClose" || stage === "returnProposed"
-        ? { delivered, release, refund }
+        ? {
+            delivered,
+            release,
+            refund,
+            ceiling: ceiling < units ? ceiling : units,
+            serviceUnits,
+            decimals: asset?.decimals ?? 0,
+          }
         : null,
     confirm: bookingConfirm(ctx),
     words: {

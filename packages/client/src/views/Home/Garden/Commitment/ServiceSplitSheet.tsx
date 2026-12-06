@@ -2,11 +2,25 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { SheetHeading } from "@green-goods/shared/components/Dialog/SheetHeading";
+import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
+import { FormField } from "@green-goods/shared/components/Form/FormFieldWrapper";
+import type { useVoucherVisitReport } from "@green-goods/shared/commitment-pooling";
 import { useEffect, useId, useState } from "react";
 import { useIntl } from "react-intl";
+import { formatUnits, parseUnits } from "viem";
 import { FormProgress } from "@/components/Communication";
-import { formatVoucherMessage } from "./serviceBooking";
-import type { ServiceBookingView } from "./serviceBookingTypes";
+import { formatVoucherMessage, splitWithRefund } from "./serviceBooking";
+import type { ServiceBookingView, ServiceSplit } from "./serviceBookingTypes";
+
+type VisitReport = NonNullable<ReturnType<typeof useVoucherVisitReport>["report"]>;
+
+/** The holder's return as typed, in vouchers: a plain decimal within the token's places. */
+function typedRefund(text: string, decimals: number): bigint | null {
+  const entry = text.trim();
+  const [, fraction = ""] = entry.split(".");
+  if (!/^\d+(\.\d+)?$/.test(entry) || fraction.length > decimals) return null;
+  return parseUnits(entry, decimals);
+}
 import { detailed } from "./ServiceRedeemSheet";
 
 export interface ServiceSplitSheetProps {
@@ -18,8 +32,11 @@ export interface ServiceSplitSheetProps {
   /** The confirm also says the promise was kept, after the split and its transfer (DL-192). */
   confirms: boolean;
   isPending: boolean;
-  onApprove: () => void;
+  /** Approves the split as the holder leaves it: the proposal, or the return they changed. */
+  onApprove: (split: ServiceSplit) => void;
   onReport: (() => void) | null;
+  /** The steward's report of a hub day, shown before the split it starts from (PRD-1670). */
+  report?: VisitReport | null;
 }
 
 /**
@@ -40,17 +57,32 @@ export function ServiceSplitSheet({
   isPending,
   onApprove,
   onReport,
+  report = null,
 }: ServiceSplitSheetProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
   const checkboxId = useId();
+  const refundId = useId();
   const w = view.words;
-  const split = view.split;
+  const proposed = view.split;
+  // The split starts from the proposal (everything released for a full day, the issuer's return
+  // for one cut short), and the holder may bring back anything up to the issuer's ceiling.
+  const [refundText, setRefundText] = useState<string | null>(null);
+  const typed = proposed && refundText !== null ? typedRefund(refundText, proposed.decimals) : null;
+  const refundValid =
+    refundText === null || (typed !== null && proposed !== null && typed <= proposed.ceiling);
+  const split =
+    proposed && refundText !== null && typed !== null && refundValid
+      ? splitWithRefund(proposed, typed)
+      : proposed;
   // The box affirms one split's figures: a new proposal or a reopened sheet asks again.
   const figures = split ? `${split.delivered}:${split.release}:${split.refund}` : null;
   const [receivedFor, setReceivedFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!open) setReceivedFor(null);
+    if (!open) {
+      setReceivedFor(null);
+      setRefundText(null);
+    }
   }, [open]);
   if (!split) return null;
   const received = receivedFor === figures;
@@ -105,8 +137,8 @@ export function ServiceSplitSheet({
             !confirms ? "rd.sh.approve" : plain ? "rd.sh.visitConfirm" : "rd.sh.visitConfirmSplit"
           ),
           loading: isPending,
-          disabled: !plain && delivered && !received,
-          onClick: onApprove,
+          disabled: (!plain && delivered && !received) || !refundValid,
+          onClick: () => onApprove(split),
         },
         secondary: onReport
           ? { label: t("rd.a.report"), disabled: isPending, onClick: onReport }
@@ -122,6 +154,31 @@ export function ServiceSplitSheet({
           />
         ) : null}
         {question ? <SheetHeading>{question}</SheetHeading> : null}
+        {report ? (
+          <FactList frame="inset" data-component="ServiceVisitReport">
+            <FactRow
+              label={t("rd.vr.day")}
+              value={intl.formatDate(new Date(`${report.visitedOn}T12:00:00`), {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              })}
+            />
+            <FactRow
+              label={t("rd.vr.attendance")}
+              value={t(report.checkedIn ? "rd.vr.checkedIn" : "rd.vr.noCheckIn")}
+            />
+            <FactRow
+              label={t("rd.vr.hours")}
+              value={t("rd.vr.hoursV", { used: report.usableHours, of: report.ofHours })}
+            />
+            <FactRow
+              label={t("rd.vr.photos")}
+              value={t("rd.vr.photosV", { count: report.photos })}
+            />
+            {report.note ? <FactRow label={t("rd.vr.note")} value={report.note} /> : null}
+          </FactList>
+        ) : null}
         {plain ? null : (
           <div
             className="flex h-8 overflow-hidden rounded-[var(--radius-md)] border border-stroke-soft-200 text-xs font-bold"
@@ -183,6 +240,30 @@ export function ServiceSplitSheet({
             />
           )}
         </FactList>
+        {proposed && proposed.ceiling > 0n ? (
+          <FormField
+            label={t("rd.sh.toYou")}
+            htmlFor={refundId}
+            hint={t("rd.sh.refundHint", { most: w.count(proposed.ceiling) })}
+            error={
+              refundValid
+                ? undefined
+                : t("rd.sh.refundInvalid", { most: w.count(proposed.ceiling) })
+            }
+          >
+            <TextInput
+              id={refundId}
+              value={refundText ?? formatUnits(proposed.refund, proposed.decimals)}
+              inputMode="decimal"
+              disabled={isPending}
+              aria-describedby={`${refundId}-helper-text`}
+              onChange={(event) => {
+                setRefundText(event.target.value);
+                setReceivedFor(null);
+              }}
+            />
+          </FormField>
+        ) : null}
         {!plain && delivered ? (
           <label
             htmlFor={checkboxId}

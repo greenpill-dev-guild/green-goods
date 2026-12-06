@@ -420,7 +420,7 @@ describe("voucher booking on the promise page", () => {
       detail: "Anyone can retry this transfer. It can only send the same 6 to you.",
     });
     expect(failed.split).toBeNull();
-    expect(view("access", "returnProposed").split).toEqual({
+    expect(view("access", "returnProposed").split).toMatchObject({
       delivered: 12n,
       release: vouchers(4),
       refund: vouchers(6),
@@ -525,7 +525,7 @@ describe("voucher booking on the promise page", () => {
       },
       intl
     );
-    expect(booking?.split).toEqual({
+    expect(booking?.split).toMatchObject({
       delivered: 1n,
       release: vouchers(0.5),
       refund: vouchers(0.5),

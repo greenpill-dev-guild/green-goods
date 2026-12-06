@@ -160,6 +160,7 @@ export {
 } from "./useSettlement";
 
 export { useVoucherAwards } from "./useVoucherAwards";
+export { useVoucherVisitReport } from "./useVoucherVisitReport";
 export { useServiceIssuerDesk } from "./useServiceIssuerDesk";
 export type {
   ServiceIssuerDeskRecord,
