@@ -26,6 +26,7 @@ import { QA_SCENARIOS } from "./qa-scenarios";
 import { APP_POOLS_SCENARIOS } from "./qa-scenarios-app-pools";
 import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
 import { DEVICE_SCENARIOS } from "./qa-scenarios-device";
+import { DOCS_MEMBERSHIP_SCENARIOS } from "./qa-scenarios-docs-membership";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
 import { FUNDS_SCENARIOS } from "./qa-scenarios-funds";
 import { HUB_GARDEN_SCENARIOS } from "./qa-scenarios-hub-garden";
@@ -117,6 +118,7 @@ for (const registry of [
   FUNDS_SCENARIOS,
   HUB_GARDEN_SCENARIOS,
   APP_POOLS_SCENARIOS,
+  DOCS_MEMBERSHIP_SCENARIOS,
 ])
   for (const [caseId, build] of Object.entries(registry)) {
     if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
