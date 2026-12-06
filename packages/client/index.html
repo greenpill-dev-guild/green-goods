@@ -1704,9 +1704,13 @@
           var nav = document.getElementById("boot-hero-nav");
           var cta = document.getElementById("boot-hero-cta");
           if (header && nav && cta) {
+            // Build the links before clearing the bars, so copy that cannot be read leaves them.
+            var links = header.nav.map(function (item) {
+              return label("boot-hero-nav-link", item.label);
+            });
             nav.textContent = "";
-            header.nav.forEach(function (item) {
-              nav.appendChild(label("boot-hero-nav-link", item.label));
+            links.forEach(function (link) {
+              nav.appendChild(link);
             });
             nav.setAttribute("data-hero-copy", "");
             var install = label("boot-hero-button", header.cta);
@@ -1905,6 +1909,18 @@
             if (isRecovery && !heroDrawn) websiteRecovery.setAttribute("role", "alert");
           }
           if (heroDrawn) {
+            // The drawn hero is a picture of the page while it loads, hidden from assistive
+            // technology. On a slow load its text and the notice become the page: the
+            // skeleton is exposed and only its decorative header stays hidden.
+            var heroHeader = websiteSkeleton && websiteSkeleton.querySelector(".boot-editorial-header");
+            if (websiteSkeleton) {
+              if (isRecovery) websiteSkeleton.removeAttribute("aria-hidden");
+              else websiteSkeleton.setAttribute("aria-hidden", "true");
+            }
+            if (heroHeader) {
+              if (isRecovery) heroHeader.setAttribute("aria-hidden", "true");
+              else heroHeader.removeAttribute("aria-hidden");
+            }
             var heroActions = document.getElementById("boot-hero-actions");
             var heroRecovery = document.getElementById("boot-hero-recovery");
             var heroRecoveryText = document.getElementById("boot-hero-recovery-text");

@@ -585,6 +585,23 @@ describe("presentation-specific boot fallback", () => {
     expect(notice).toHaveAttribute("role", "alert");
     expect(notice).toHaveTextContent("This page is taking longer than expected.");
     expect(notice.querySelector("button")).toHaveTextContent("Reload");
+    // The notice, its Reload and the hero's text reach assistive technology; the header's
+    // inert links stay hidden.
+    expect(notice.closest('[aria-hidden="true"]')).toBeNull();
+    expect(document.getElementById("boot-hero-title")?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(
+      document.getElementById("boot-hero-nav")?.closest('[aria-hidden="true"]')
+    ).not.toBeNull();
+  });
+
+  it("keeps the hero on a slow load that a failed script triggers", () => {
+    runController("website", { heroCopy: buildBootHeroCopy(CATALOGUES, false), bootPath: "/" });
+
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("chunk failed") }));
+
+    expect(document.getElementById("boot-hero-title")).toHaveTextContent("intentions to");
+    expect(document.getElementById("boot-hero-recovery")).not.toHaveAttribute("hidden");
+    expect(document.getElementById("boot-website-recovery")).toHaveAttribute("hidden");
   });
 
   it("keeps the bars and their delay for a page whose hero is not fixed copy", () => {
@@ -601,7 +618,13 @@ describe("presentation-specific boot fallback", () => {
   });
 
   it("keeps the bars when the written copy cannot be read", () => {
-    const { fallback } = runController("website", { heroCopy: { pages: null }, bootPath: "/" });
+    // A title that is not a list of lines throws while drawing; the bars stay.
+    const { fallback } = runController("website", {
+      heroCopy: {
+        pages: { "/": { image: "images/x.webp", copy: { en: { title: "x", lede: "y" } } } },
+      },
+      bootPath: "/",
+    });
 
     expect(fallback).toHaveAttribute("hidden");
     vi.advanceTimersByTime(200);
