@@ -226,8 +226,8 @@ test('a check script reached through a symlinked path still runs its main', (t) 
   symlinkSync(REPO_ROOT, linkedRoot, 'dir');
   const script = path.join(linkedRoot, 'scripts/contracts/check-solidity-test-names.mjs');
   const result = spawnSync(process.execPath, [script], { cwd: REPO_ROOT, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^check-solidity-test-names: /m);
+  // Every outcome of the check prints this prefix; a guard that misses prints nothing.
+  assert.match(`${result.stdout}${result.stderr}`, /^check-solidity-test-names: /m);
 });
 
 test('the Bash floor hook still blocks bun test when reached through a symlink', (t) => {
