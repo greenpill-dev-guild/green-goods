@@ -10,8 +10,8 @@ import type { GraphQLReader } from "../modules/data/graphql-client";
 import type { ServiceChainRead } from "../modules/commitment-pooling/service-access-chain";
 import { SERVICE_LIVE_ROUTES } from "../modules/commitment-pooling/service-access-live-config";
 import type { VoucherIssuerReserve } from "../modules/commitment-pooling/voucher-console";
+import { parseVoucherReservePolicy } from "../modules/commitment-pooling/voucher-reserve-policy";
 import {
-  parseVoucherReservePolicy,
   prepareVoucherAllowanceTransaction,
   readLiveVoucherReserve,
   VoucherAllowanceRefused,
