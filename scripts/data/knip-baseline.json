@@ -592,7 +592,6 @@
         "VoucherAskSetup",
         "VoucherBookingService",
         "VoucherBookingStage",
-        "VoucherReturnBasis",
         "VoucherTermsVersion",
         "VoucherVisitReport"
       ],

@@ -14,7 +14,6 @@ import { logger } from "../app/logger";
 import type { GraphQLReader } from "../data/graphql-client";
 import { serviceAddress, serviceTuple, serviceUint } from "./service-access-chain-values";
 import type { ServiceChainRead } from "./service-access-chain";
-import { commitmentDocumentStore } from "./document-store";
 import { parseCommitmentMetadata } from "./metadata";
 import type { VoucherIssuerReserve } from "./voucher-console";
 
@@ -23,7 +22,12 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const decimal = (value: unknown) =>
   typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) ? BigInt(value) : null;
 
+/**
+ * A promise's title from its metadata. The document store loads only when a reward waits: it
+ * binds the IPFS gateway as it loads, which the reserve read needs only for this one line.
+ */
 export async function defaultReadTitle(metadataCID: string): Promise<string | null> {
+  const { commitmentDocumentStore } = await import("./document-store");
   return (
     parseCommitmentMetadata(await commitmentDocumentStore.readJson(metadataCID))?.title ?? null
   );
