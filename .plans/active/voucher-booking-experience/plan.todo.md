@@ -33,7 +33,7 @@
 | E | Accept and Start; one Confirm Your Visit sheet | orchestrator | after C and D |
 | F | Offer and Request wording sweep | orchestrator | last |
 | G | Protocol scoping note (RESR-119), folded into B: `.plans/backlog/cosmo-local-credit-interop/research/voucher-booking-protocol-changes-2026-11-19.md` | orchestrator | written |
-| H | Live Report Visit and Your Reserve: visit read, a write recording the visit as evidence, reserve read (critical tier) | orchestrator | after E |
+| H | Live Report Visit and Your Reserve: visit read, a write recording the visit as evidence, reserve read (critical tier). Design note (PRD-1600): `research/report-visit-and-reserve-2026-12-05.md` | orchestrator | ruled 5 Dec 2026; build filed as PRD-1668 to PRD-1672 |
 
 ## Coordination
 
