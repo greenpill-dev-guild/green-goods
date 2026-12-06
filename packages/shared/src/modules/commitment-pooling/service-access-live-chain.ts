@@ -98,15 +98,16 @@ export async function hydrateLiveVoucherSnapshot(
       "finalSequence",
       "finalAllocation",
     ]);
+    const [allowance, balance] = await Promise.all([
+      call(100, asset.token, erc20Abi, "allowance", [a.holder, a.destinationEscrow]),
+      call(100, asset.token, erc20Abi, "balanceOf", [a.holder]),
+    ]);
+    row.holderFunds = { allowance: uint(allowance), balance: uint(balance) };
     const result = mapVoucherSetupResult(execution.result, row.setupId, row.authorizationHash, a);
     if (!result) {
       row.destination = null;
       continue;
     }
-    const [allowance, balance] = await Promise.all([
-      call(100, asset.token, erc20Abi, "allowance", [a.holder, a.destinationEscrow]),
-      call(100, asset.token, erc20Abi, "balanceOf", [a.holder]),
-    ]);
     const finalRaw = tuple(execution.finalAllocation, [
       "decisionId",
       "activationDecisionId",

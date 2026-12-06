@@ -189,6 +189,15 @@ describe("voucher booking on the promise page", () => {
         setupId: setup.setupId,
       });
       expect(selectServiceAccessAction(snapshot, agreeStep(snapshot)!).allowed).toBe(true);
+      // PRD-1599: a first voucher booking also asks for the capped allowance, before its send.
+      const first = structuredClone(snapshot);
+      const firstSetup = first.voucherSetups.find((v) => v.setupId === setup.setupId)!;
+      firstSetup.destination = null;
+      firstSetup.availableActions = ["approveVoucherAllowance", "dispatchVoucherSetupCommand"];
+      expect(agreeStep(first)).toMatchObject({
+        action: "approveVoucherAllowance",
+        setupId: setup.setupId,
+      });
     }
   });
   it("waits for a dispatched activation without offering it for signing again", () => {

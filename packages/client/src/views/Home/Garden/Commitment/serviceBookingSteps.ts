@@ -272,6 +272,7 @@ export function bookingTracker(ctx: BookingContext): BookingTracker | null {
     case "waitingApproval":
       return waits(2, approver);
     case "readyToDeposit":
+    case "allowanceShort":
       return yours(2);
     // The deposit's confirmation and the acceptance are one wait to the reader.
     case "confirmingDeposit":
