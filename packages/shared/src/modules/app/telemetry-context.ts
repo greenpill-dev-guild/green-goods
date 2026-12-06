@@ -62,6 +62,11 @@ export function getTelemetryAccount(): string | null {
   return signedInAccount;
 }
 
+/** How many times sign-in or sign-out has placed the account, so a press can tell one happened. */
+export function getTelemetryAccountGeneration(): number {
+  return accountGeneration;
+}
+
 /** SHA-256, hex, of an address already in its normalized spelling. */
 async function digest(normalized: string): Promise<string | null> {
   if (typeof crypto === "undefined" || !crypto.subtle) return null;
