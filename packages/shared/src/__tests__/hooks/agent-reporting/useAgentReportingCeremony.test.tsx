@@ -8,6 +8,7 @@ import { readCeremony, writeCeremony } from "../../../hooks/agent-reporting/cere
 import { resumeGrantInstallation } from "../../../hooks/agent-reporting/useGrantInstallation";
 import type { ContractCall, TransactionSender } from "../../../modules/transactions/types";
 import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
+import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
 import { ACCOUNT, FakeAgent, OTHER_ACCOUNT, TX_HASH, workEnvelope } from "./fake-agent";
 
@@ -577,16 +578,66 @@ describe("reporting ceremony page", () => {
     expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
   });
 
-  it("reports a declined wallet prompt as not sent", async () => {
-    wallet("decline");
-    const { result } = render();
-    await reachReview(result);
-    await act(() => result.current.publish());
-    expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
-      kind: "rejected_before_send",
-      reason: "user_rejected",
+  it("reports a declined wallet prompt as not sent, and records it (PRD-1508)", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
     });
-    expect(result.current.stage).toBe("not_sent");
+    try {
+      wallet("decline");
+      const { result } = render();
+      await reachReview(result);
+      await act(() => result.current.publish());
+      expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
+        kind: "rejected_before_send",
+        reason: "user_rejected",
+      });
+      expect(result.current.stage).toBe("not_sent");
+      // The page's main act did not go: recorded by the stage it landed on, with what it was for.
+      expect(failures).toEqual([
+        expect.objectContaining({
+          page: "reporting",
+          failure: "not_sent",
+          purpose: "publish_work",
+        }),
+      ]);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("records a publish that did not go once when it happens, not again when the page reopens on it", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
+    });
+    try {
+      // The page opens while the Agent still prepares the report, and its check sees it fail.
+      agent.operation = { ...agent.operation, state: "preparing" };
+      const opened = render();
+      await act(() => opened.result.current.start());
+      await act(() => opened.result.current.prove());
+      await waitFor(() => expect(opened.result.current.stage).toBe("loading"));
+      agent.operation = { ...agent.operation, state: "failed", failureCode: "preparation_failed" };
+      await waitFor(() => expect(opened.result.current.stage).toBe("failed"));
+      expect(failures).toEqual([expect.objectContaining({ failure: "failed", stage: "loading" })]);
+      opened.unmount();
+
+      // Reopened later, the page lands on the same failure: nothing new happened here.
+      const reopened = render();
+      await act(() => reopened.result.current.start());
+      await act(() => reopened.result.current.prove());
+      await waitFor(() => expect(reopened.result.current.stage).toBe("failed"));
+      expect(failures).toHaveLength(1);
+    } finally {
+      unregister();
+    }
   });
 
   it("refuses an envelope that no longer matches its own digest before reserving anything", async () => {

@@ -127,7 +127,8 @@ lands.
 | `work_submission_success` | The Submit's work reached the chain. |
 | `work_submission_offline` | The Submit only saved the work to the queue to send later. `reason`: `offline`, `connection-unconfirmed`, or `not-sent` (online, but the queue keeps it). |
 | `work_submission_queued` | The Submit's send is on record but not confirmed yet (`status: awaiting-confirmation`). |
-| `work_submission_failed` | The Submit failed. Before PRD-1561, `parsed_error_family: UserRejected` marked a cancel, a declined Terms prompt included. |
+| `work_submission_failed` | The Submit failed. Before PRD-1561, `parsed_error_family: UserRejected` marked a cancel, a declined Terms prompt included. Before PRD-1508, a `parsed_error_family` of StoppedBeforeAdmission marked a Submit a step before admission stopped. |
+| `work_submission_stopped` | A step before admission, such as a promise take-up that did not go, stopped the Submit: nothing was admitted or sent, and that step's own records say why (`reason: before_admission`). Neither a failure of the Submit nor a cancel (PRD-1508). |
 | `work_submission_cancelled` | The person stopped the Submit: `reason` is `terms_declined`, `signature_declined`, or `flow_left` (they accepted the Terms, then moved to another draft or flow before admission; a change of account records nothing) (PRD-1561). Never a technical failure. |
 | `offline_job_started` | The queue starts a try: a send, or the check of a send already on record (`confirming`). `explicit` when a person's tap asked for it. |
 | `offline_job_skipped` | A started try ended with nothing sent and no answer, or a tap the queue could not act on. `reason` is a code such as `awaiting-confirmation`, `offline` or `wallet-reconnect-required`. |
@@ -136,6 +137,13 @@ lands.
 | `offline_job_failed` | A try failed and will be retried; `offline_job_permanently_failed` when it will not be. |
 | `offline_job_discarded` | A job left the queue unsent because it was thrown away. `reason` is `discarded` for the job a discard was called on (a person's tap, or the app rolling back an act that didn't go) or `with-another` for one that went with it; `attempts` and `parsed_error_family` say after what. Recorded from builds after 2026-11-21 (PRD-1478). |
 | `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). |
+
+Every Submit event, the wallet request events included, carries `attempt_id`, one per press, and
+`garden_address`, the garden the press was for; `work_submission_started` also carries
+`retry_of_attempt_id` when the same account pressed Submit for the same garden and action earlier
+in the journey (PRD-1601). An ending keeps the action and garden its press was for, and is recorded
+only while the account that pressed is still the one signed in (PRD-1508). Builds made before
+December 2026 carry no attempt id, and those from September to November 2026 no garden either.
 
 Builds made after 2026-11-15 record `work_submission_offline`, `work_submission_queued`,
 `offline_job_started`, `offline_job_skipped` and the `queued_upload_*` events. Before that, a
@@ -199,6 +207,20 @@ Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow
 funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
 the test garden records.
 
+## Signing page events
+
+The App's signing pages, where a person links an account, publishes or reviews a report, grants
+or revokes the Agent's permissions, or recovers a link, record what went wrong there (PRD-1508).
+Read them in the App project. They name the page, its stage, the purpose and a failure code, and
+never the request, its link, the account or what is signed.
+
+| Event | Meaning |
+|---|---|
+| `agent_ceremony_failed` | The page showed a failure, recorded once when it appears, with the `stage` it was in when it failed. `page` is `reporting`, `recovery` or `permissions`; `failure` is the page's code, such as `expired` (the link no longer works), `declined`, `wrong_account`, `not_yours`, `offline`, `outcome_unknown`, `wrong_code` or `unknown`, or for a report or decision that did not go, `not_sent` or `failed`, recorded when the page saw it go wrong, never when it opens or reloads on an old one. On the reporting page an `unknown` failure also records `error_tracked` with the error. A failure repeated without being cleared, such as a second wrong recovery code, is recorded once. |
+| `agent_ceremony_wait_stalled` | A wait on the system, not on the person, lasted past two minutes in one stage while the page was in view: a sent report or grant whose result has not come, a recovery being applied, or permissions being read. Recorded once per stage, with `waited_ms`, the time since the wait began; time with the page hidden pauses the two minutes but counts in `waited_ms`. A pairing that waits for the person's code in the chat, a Safe proposal waiting on its other signers, a wallet prompt, and a sent revoke waiting for the person to check again are not stalls. |
+
+Both are recorded with a throwaway identity, so a person signed in on the same browser is not named.
+
 ## Event contract
 
 The Observability Implementation Plan names a lifecycle for each workflow: `<workflow>_started`,
@@ -209,8 +231,8 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 | Plan lifecycle | Current events | `attempt_id` today |
 |---|---|---|
 | `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
-| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`. | `work_submission_journey_id`, which an explicit retry in the same flow shares |
-| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | None yet |
+| `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`, `work_submission_stopped` (a step before admission stopped it; neither failed nor cancelled). | Yes: `attempt_id` per press; the start of the same account's press again for the same garden and action in the journey names the press before in `retry_of_attempt_id`. `work_submission_journey_id` still groups a flow's presses |
+| `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes for a single decision: `attempt_id` per press, kept by a wallet decision resumed after a reload; the same account's second press on the same work names the press before in `retry_of_attempt_id`. Not yet on batch review or on the queue's own job events |
 | `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
 | `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
@@ -245,9 +267,9 @@ when PostHog connects. A page closed before PostHog connects still loses what it
 crash report, which the device keeps.
 
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids with `retry_of_attempt_id` on work submission,
-work review and uploads (the upload's id passed to the Agent's signing request); funding events by
-garden address; and `sentry_event_id` on unhandled errors.
+an anonymous id reconciled at sign-in; attempt ids on uploads and the queue's jobs (the upload's id
+passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
+unhandled errors.
 
 ---
 
@@ -256,6 +278,25 @@ garden address; and `sentry_event_id` on unhandled errors.
 Private-default. These questions support QA triage, error investigation and release health.
 
 **Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
+
+**Failed outside reads.** Since PRD-594, a read that failed because an outside service did (the
+public EAS index, the hosted indexer, the Gardens subgraph or the Hypercerts API timed out, could
+not be reached, or answered with a 5xx, 408, 429 or an overload error) is no longer an
+`error_tracked` event. The App and the Hub send `dependency_failed` at warning level instead, at
+most once per tab and endpoint every half hour, and only for a failure on a steady connection.
+PostHog and Sentry keep that limit apart, since either can start first: a failure Sentry was not
+yet running to take still reaches it later. A request that failed before it was sent, such as one
+whose variables cannot be written as JSON, is not a dependency failure. A
+query the service rejected, such as a field its schema lacks, is our bug and stays an
+`error_tracked` event with category `graphql`. The properties are `dependency` (`eas`, `indexer`,
+`gardens-subgraph` or `hypercerts`), `endpoint` (the host only, since a path can carry an API key),
+`operation_name`, `is_timeout`, `timeout_ms`, `error_type`, `error_message` (its first 200
+characters, redacted) and `error_fingerprint` (`dependency::<dependency>::<endpoint>`). So the
+error questions above stop counting outside outages: before the change these reads were 1,024 of
+2,413 `error_tracked` events on App over the 90 days to 2026-11-14. Count the sessions an outage
+reached with a distinct count of `$session_id` on `dependency_failed`, not its events. The query
+functions behind the reads that time out most (gardens, gardeners, works, assessments and garden
+hypercerts) stop a read whose page closed, and a stopped read sends nothing.
 
 **Error hash.** Each matching question hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
 
@@ -672,7 +713,7 @@ Public-safe-default. Aggregates only — never names a single user.
 - **Bind variables**: none.
 - **Output schema**:
   - `garden_address`, `garden_name`, `active_members_7d`, `work_submitted_7d`, `work_approved_7d` — public
-- **Required emit-side events**: `work_submission_success`, `work_submission_offline`, `work_approval_success`, `garden_join_success`, `garden_auto_join_success`. Joins and approvals carry `garden_address`; Submit events have not carried it since September 2026, so this question and `gardens.dormant` cannot count a garden's submitted work until they carry it again.
+- **Required emit-side events**: `work_submission_success`, `work_submission_offline`, `work_approval_success`, `garden_join_success`, `garden_auto_join_success`. Joins, approvals and, from builds made in December 2026 (PRD-1508), Submit endings carry `garden_address`. Submit events from September to November 2026 did not, so this question and `gardens.dormant` undercount a garden's submitted work in windows that reach back into those months.
 - **Used by**: `growth-pulse` (App project, id 163591).
 
 ### `gardens.dormant`
@@ -765,8 +806,9 @@ Public-safe-default. Aggregates only — never names a single user.
 - **Default privacy**: public-safe
 - **What it answers**: per-step failure rate for the conversion-killing events (`*_failed` paired with `*_success`), **excluding user cancellations**. Surfaces product breakages that vanish from a success-only funnel.
 - **v1.3.0 (2026-08-10) — cancellations are not failures.** A user declining a wallet or passkey prompt was previously counted as a conversion kill. This inflated every step and produced at least one false anomaly (PRD-717: a reported 66.7% `garden_join` failure was 5 aborts out of 8 "failures", from 2 people retrying). The query now classifies each attempt as `success` / `cancelled` / `failed`, reports `cancelled_count` alongside rather than dropping it, and emits `failing_persons` so consumers can require a real cohort before filing. **Treat the pre-v1.3.0 baselines as inflated** — the old entry quoted `garden_join` ~75%, `work_submission` ~70%, `auth_passkey_register` ~27% from 2026-05-09.
-- **v1.4.0 (2026-11-15): work saved for later is still a success.** A Submit that only saves the work to the queue now records `work_submission_offline` instead of `work_submission_success` with `was_offline: true`. It counts as the Submit step's success here, as it did before. `work_submission_failed` now also records two endings it did not before: a declined Terms prompt (`UserRejected`, so cancelled) and a Submit stopped before admission, such as a promise take-up that did not go (`StoppedBeforeAdmission`, so failed). See Work events above.
+- **v1.4.0 (2026-11-15): work saved for later is still a success.** A Submit that only saves the work to the queue now records `work_submission_offline` instead of `work_submission_success` with `was_offline: true`. It counts as the Submit step's success here, as it did before. `work_submission_failed` now also records two endings it did not before: a declined Terms prompt (`UserRejected`, so cancelled) and a Submit stopped before admission, such as a promise take-up that did not go (StoppedBeforeAdmission, so failed). See Work events above.
 - **v1.5.0 (2026-11-19): a declined Submit has its own event.** A Submit the person declined, the Terms or the wallet's signature, records `work_submission_cancelled` instead of `work_submission_failed` with `parsed_error_family: UserRejected` (PRD-1561). The query reads both, so its cancelled count holds across the change.
+- **v1.6.0 (2026-12-05): a Submit stopped before admission is not a failure.** A Submit that a step before admission stopped, such as a promise take-up that did not go, records `work_submission_stopped` instead of `work_submission_failed` with a `parsed_error_family` of StoppedBeforeAdmission (PRD-1508). Nothing was admitted or sent, and the step that stopped it records its own outcome, so the query counts both forms in `cancelled_count`, outside `failure_pct`, like a cancellation. Before this version they counted as failures.
 - **HogQL**:
   ```sql
   SELECT
@@ -801,7 +843,9 @@ Public-safe-default. Aggregates only — never names a single user.
         -- Work saved for later was the Submit step's success before it got its own event.
         event LIKE '%_success' OR event = 'work_submission_offline', 'success',
         event LIKE '%_cancelled'
-          OR properties.parsed_error_family = 'UserRejected'
+          -- A Submit stopped before admission sent nothing; it is kept apart like a cancel.
+          OR event = 'work_submission_stopped'
+          OR properties.parsed_error_family IN ('UserRejected', 'StoppedBeforeAdmission')
           OR properties.reason = 'cancelled'
           OR match(
                lower(coalesce(toString(properties.error), '')),
@@ -815,7 +859,7 @@ Public-safe-default. Aggregates only — never names a single user.
       AND event IN (
         'garden_join_success', 'garden_join_failed', 'garden_join_cancelled',
         'work_submission_success', 'work_submission_offline', 'work_submission_failed',
-        'work_submission_cancelled',
+        'work_submission_cancelled', 'work_submission_stopped',
         'work_approval_success', 'work_approval_failed',
         'auth_passkey_register_success', 'auth_passkey_register_failed'
       )

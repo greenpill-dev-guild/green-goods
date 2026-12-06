@@ -13,6 +13,7 @@ import { useMemo } from "react";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { withoutHiddenGardens } from "../../config/garden-visibility";
 import { getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { DEFAULT_RETRY_COUNT, STALE_TIME_SLOW } from "../../config/query-keys/constants";
 import { gardensKeys } from "../../config/query-keys/garden";
 import { useGardenPermissions } from "../garden/useGardenPermissions";
@@ -27,7 +28,7 @@ export function useReviewerGardenIds(): UseReviewerGardenIdsResult {
   const { canManageGarden } = useGardenPermissions();
   const { data: gardens = [], isLoading } = useQuery({
     queryKey: gardensKeys.byChain(DEFAULT_CHAIN_ID),
-    queryFn: () => getGardens(),
+    queryFn: ({ signal }) => getGardens(cancellableReader(greenGoodsIndexer, signal)),
     // The list useGardens reads; a restored copy can hold a garden hidden since.
     select: withoutHiddenGardens,
     staleTime: STALE_TIME_SLOW,

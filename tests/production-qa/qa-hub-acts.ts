@@ -235,3 +235,39 @@ export async function openInspector(hub: Page, garden: Address, id: string | big
 
 /** The decline fixture PWA-085 and PWA-103 keep open; no Hub case may change it. */
 export const DECLINE_FIXTURE = /SYNTHETIC QA ONLY - decline claim/;
+
+/**
+ * Sends one exact call through the QA wallet from a fresh Hub tab, as a wallet's owner can from
+ * the wallet itself, and returns once it has landed. A write case's signer and guard decide it as
+ * they decide any send. For fixture steps whose exact value the Hub cannot enter, such as putting
+ * back a garden's earlier banner link. One send at a time: the next starts after this one landed.
+ */
+export async function sendFromWallet(qa: QaCase, to: Address, data: Hex) {
+  const tab = await qa.openHub("/");
+  const before = qa.broadcasts.length;
+  try {
+    await tab.evaluate(
+      async ({ rdns, to, data }) => {
+        type Provider = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
+        let provider: Provider | undefined;
+        const listener = (event: Event) => {
+          const detail = (event as CustomEvent).detail as
+            | { info?: { rdns?: string }; provider?: Provider }
+            | undefined;
+          if (detail?.info?.rdns === rdns) provider = detail.provider;
+        };
+        window.addEventListener("eip6963:announceProvider", listener);
+        window.dispatchEvent(new Event("eip6963:requestProvider"));
+        window.removeEventListener("eip6963:announceProvider", listener);
+        if (!provider) throw new Error("The QA wallet is not in this tab");
+        const [from] = (await provider.request({ method: "eth_accounts" })) as string[];
+        return provider.request({ method: "eth_sendTransaction", params: [{ from, to, data }] });
+      },
+      { rdns: QA_WALLET_RDNS, to, data }
+    );
+    expect(qa.broadcasts, "the call was sent once").toHaveLength(before + 1);
+    await qa.confirmBroadcasts();
+  } finally {
+    await tab.close();
+  }
+}
