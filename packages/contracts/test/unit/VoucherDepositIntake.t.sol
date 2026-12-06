@@ -92,7 +92,10 @@ contract VoucherDepositIntakeTest is VoucherServiceDestinationFixture {
     function testDepositIntake_unlimitedAllowanceIsRefusedAndStaysRetryable() public {
         _cap(type(uint256).max);
         bytes32 setup = _authorize(1, BUYER);
-        assertEq(escrow.getSetupExecution(setup).failureReason, abi.encodeWithSelector(Transfers.UnlimitedVoucherAllowance.selector));
+        assertEq(
+            escrow.getSetupExecution(setup).failureReason,
+            abi.encodeWithSelector(Transfers.UnlimitedVoucherAllowance.selector)
+        );
         assertEq(token.balanceOf(address(escrow)), 0);
     }
 
@@ -118,7 +121,10 @@ contract VoucherDepositIntakeTest is VoucherServiceDestinationFixture {
         escrow.pause();
         bytes32 setup = _authorize(1, BUYER);
         assertEq(uint8(escrow.getSetupExecution(setup).pendingAction), uint8(Codec.SetupAction.Deposit));
-        assertEq(escrow.getSetupExecution(setup).failureReason, abi.encodeWithSelector(GnosisVoucherEscrow.ExecutionPaused.selector));
+        assertEq(
+            escrow.getSetupExecution(setup).failureReason,
+            abi.encodeWithSelector(GnosisVoucherEscrow.ExecutionPaused.selector)
+        );
         vm.prank(COMMUNITY);
         escrow.unpause();
         escrow.retrySetupAction(setup);
