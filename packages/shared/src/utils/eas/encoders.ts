@@ -100,6 +100,7 @@ export interface EncodeWorkDataOptions {
   onFileProgress?: (progress: { completed: number; total: number; fileIndex: number }) => void;
   /** Batch ID for correlating upload events with submission errors */
   uploadBatchId?: string;
+  attemptId?: string; // The Submit's press, named on each upload's signing request (PRD-1601)
   /** Domain for v2 metadata; null (unknown domain) falls back to legacy v1 metadata rather than fabricating a domain */
   domain?: Domain | null;
   /** Action slug for v2 metadata */
@@ -116,6 +117,8 @@ export async function encodeWorkData(
   options: EncodeWorkDataOptions = {}
 ) {
   assertWorkUploadConsent(data.uploadConsent, options.uploaderAddress);
+  const { gardenAddress, authMode, attemptId } = options;
+  const uploadTracking = { gardenAddress, authMode, attemptId };
   const checkpoint = options.checkpoint ?? { submittedAt: new Date().toISOString(), files: {} };
   let checkpointWrite: Promise<void> = Promise.resolve();
   const persistCheckpoint = () => {
@@ -235,8 +238,7 @@ export async function encodeWorkData(
         fileIndex: index,
         totalFiles: totalFiles,
         source: "encodeWorkData",
-        gardenAddress: options.gardenAddress,
-        authMode: options.authMode,
+        ...uploadTracking,
       }).then((result) => {
         completedFiles++;
         options.onFileProgress?.({
@@ -331,8 +333,7 @@ export async function encodeWorkData(
           fileIndex: index,
           totalFiles: data.audioNotes!.length,
           source: "encodeWorkData:audio",
-          gardenAddress: options.gardenAddress,
-          authMode: options.authMode,
+          ...uploadTracking,
         }).then((result) => result.cid)
     );
 
@@ -391,8 +392,7 @@ export async function encodeWorkData(
         ? { cid: checkpoint.metadata.cid }
         : await uploadJSONToIPFS(metadataPayload as Record<string, unknown>, {
             source: "encodeWorkData",
-            gardenAddress: options.gardenAddress,
-            authMode: options.authMode,
+            ...uploadTracking,
             metadataType,
           });
     checkpoint.metadata = { contentHash: metadataHash, cid: metadata.cid };

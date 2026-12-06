@@ -275,6 +275,8 @@ type UploadSignAnalyticsProperties = {
   reason?: "invalid_request" | "provider_unavailable";
   category?: string;
   mime_type?: string;
+  /** The App's attempt the upload belongs to, when its build sends one (PRD-1601). */
+  attempt_id?: string;
 };
 
 /** One upload signing request's outcome. */
