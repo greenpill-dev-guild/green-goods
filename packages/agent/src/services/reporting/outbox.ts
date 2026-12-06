@@ -215,9 +215,8 @@ export async function dispatchOutbox(
     )
     .all({ now: core.clock.now(), limit }) as Array<{ conversation_id: string }>;
   let sent = 0;
-  // Each question sent takes the buttons off the one before it, and a reply that carries the
-  // chat's menu sets it. Those edits start at once and run beside the sends after them, so none
-  // holds up a reply; the pass waits for them only at its end.
+  // Each question sent takes the buttons off the one before it. Those edits start at once and run
+  // beside the sends after them, so none holds up a reply; the pass waits for them only at its end.
   const retiring: Array<Promise<void>> = [];
   for (const { conversation_id: conversationId } of conversations) {
     for (;;) {
@@ -246,13 +245,16 @@ export async function dispatchOutbox(
       sent += 1;
       if (chat && claim.row.prompt_id && transport.retireChoices)
         retiring.push(retireEarlierQuestion(core, transport, claim.row, chat));
+      // A reply that carries the chat's menu sets it once sent. Not even the end of the pass waits
+      // for that, so a slow Bot API delays no reply in this pass or the next. The channel keeps
+      // one chat's menus in order, and setting one touches nothing the pass owns.
       if (chat && message?.menu && transport.drawMenu)
-        retiring.push(
-          transport.drawMenu(
+        void transport
+          .drawMenu(
             { providerRealm: chat.providerRealm, externalChatId: chat.chatId },
             message.menu
           )
-        );
+          .catch(() => undefined);
     }
   }
   return settled(retiring, { sent, held: false });

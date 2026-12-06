@@ -32,6 +32,8 @@ let harness: Harness;
 let api: FakeTelegramApi;
 /** One process's chat menus, which remember what they drew across drains as the Agent does. */
 let chatMenus: ReturnType<typeof createChatMenus>;
+/** Menus still being set: the outbox does not wait for them, so a drain here does. */
+const settingMenus: Array<Promise<void>> = [];
 let updateId = 0;
 const legacy = {
   direct: vi.fn(async () => textResponse("Handled by the bot")),
@@ -45,7 +47,12 @@ const BOT_INFO = { id: 4242, is_bot: true, first_name: "Green Goods", username: 
 beforeEach(async () => {
   harness = new Harness();
   api = await new FakeTelegramApi().start();
-  chatMenus = createChatMenus(new Telegram(TEST_BOT_TOKEN, { apiRoot: api.url }));
+  const drawer = createChatMenus(new Telegram(TEST_BOT_TOKEN, { apiRoot: api.url }));
+  chatMenus = (chatId, menu) => {
+    const setting = drawer(chatId, menu);
+    settingMenus.push(setting);
+    return setting;
+  };
   updateId = 0;
   legacy.direct.mockClear();
   legacy.group.mockClear();
@@ -114,6 +121,7 @@ async function drainThroughTelegram(): Promise<void> {
       ),
   });
   await drain({ ...deps, transport: createTelegramTransport(telegram, chatMenus) });
+  await Promise.all(settingMenus.splice(0));
 }
 
 function openTelegramChannel(): void {
