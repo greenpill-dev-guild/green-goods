@@ -48,7 +48,7 @@ test.describe("Avatar editor preview", () => {
   test("QA-AVATAR-EDITOR Open the profile photo editor, pick a photo and close the upload rules", async ({
     qa,
   }) => {
-    await memberContext();
+    await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
     const sheet = await openEditor(app);
     await expect(
@@ -84,7 +84,7 @@ test.describe("Avatar save and removal", () => {
   test("PWA-060 Edit and remove the profile avatar, recovering an interrupted edit", async ({
     qa,
   }) => {
-    const ctx = await memberContext();
+    const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
     if (await savedPhoto(app))
       blocked("The QA gardener already has a profile photo; this case starts from none.");

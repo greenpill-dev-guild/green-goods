@@ -212,10 +212,14 @@ export async function expectPrompts(app: Page, count: number) {
   return promptedSends(app);
 }
 
-/** The test garden's context with the QA gardener able to take a promise. */
-export async function memberContext(): Promise<LocalContext> {
+/**
+ * The test garden's context with the QA gardener a member there and, unless `seat` is false, with
+ * a free open-promise slot to take a promise. Steps that only work on a promise the gardener
+ * already keeps pass `seat: false`, so the fixtures' own take-ups cannot block them.
+ */
+export async function memberContext({ seat = true } = {}): Promise<LocalContext> {
   const ctx = await context();
   if (!ctx.canClaim) blocked("Needs the QA gardener's membership in the test garden.");
-  if (!ctx.hasRoom) blocked("Needs a free open-promise slot for the QA gardener.");
+  if (seat && !ctx.hasRoom) blocked("Needs a free open-promise slot for the QA gardener.");
   return ctx;
 }

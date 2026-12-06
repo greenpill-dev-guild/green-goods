@@ -232,7 +232,7 @@ test.describe("Linked Work previews", () => {
   test("QA-LINKED-WORK-QUEUED Submit linked Work while the connection is unconfirmed and read that it waits", async ({
     qa,
   }) => {
-    const ctx = await memberContext();
+    const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
     await queueWhileUnconfirmed(qa, app, ctx, "SYNTHETIC QA ONLY: read-only linked Work preview");
     expect(qa.broadcasts).toEqual([]);
@@ -241,7 +241,7 @@ test.describe("Linked Work previews", () => {
   test("QA-REQUIREMENT-ROWS Read a two-Work requirement's row and the rows note", async ({
     qa,
   }) => {
-    const ctx = await memberContext();
+    const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
     const { id, requirement } = await keptGardenWork(app, ctx, 2);
     await openPromise(app, ctx, id);
@@ -267,7 +267,7 @@ async function jobFixture(caseId: string, ctx: LocalContext): Promise<bigint> {
 /** PWA-119, as the gardener: submit and link round `round`'s Work toward the two-Work requirement. */
 async function submitRound(qa: QaCase, round: 1 | 2) {
   if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: false });
   const app = await openWatchedApp(qa, ["pass", "pass"]);
   const { id, index, requirement } = await keptGardenWork(app, ctx, 2);
   if (requirement.approvedCount !== round - 1)
@@ -305,7 +305,7 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
 /** PWA-119, as the steward: approve round `round`'s Work in the Hub and read the promise's row. */
 async function approveRound(qa: QaCase, round: 1 | 2) {
   if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: false });
   await approveInHub(qa, marker(`PWA-119 Work ${round}`));
   // The promise as the App shows it: the row counts each approved Work on its own.
   const app = await openWatchedApp(qa);
@@ -366,7 +366,7 @@ test.describe("Linked Work, gardener", () => {
     qa,
   }) => {
     if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-    const ctx = await memberContext();
+    const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa, ["pass", "pass"]);
     const notes = marker("PWA-134");
     const { id, index } = await keptGardenWork(app, ctx, 1);

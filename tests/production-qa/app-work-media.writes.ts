@@ -79,7 +79,7 @@ async function brokenMediaDraft(app: Page, marker: string) {
 }
 
 async function preview(qa: QaCase) {
-  await memberContext();
+  await memberContext({ seat: false });
   const app = await openWatchedApp(qa);
   await brokenMediaDraft(app, "SYNTHETIC QA ONLY: read-only broken-media preview");
   expect(qa.broadcasts).toEqual([]);
@@ -88,7 +88,7 @@ async function preview(qa: QaCase) {
 async function submit(qa: QaCase) {
   const job = process.env.GREEN_GOODS_QA_JOB;
   if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: false });
   const app = await openWatchedApp(qa, ["pass"]);
   const { upload, heldWhileBroken } = await brokenMediaDraft(
     app,
