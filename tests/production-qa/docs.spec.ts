@@ -534,7 +534,8 @@ async function walkJoin(qa: QaCase, path: string, drift: string[]): Promise<void
   await expect(accountId, `${path}: Profile's Account tab shows the Account ID`).toBeVisible({
     timeout: 30_000,
   });
-  await expect(app.getByRole("button", { name: /^Copy/ }).first()).toBeVisible();
+  // The copy button reads the address, then Copy.
+  await expect(app.getByRole("button", { name: /\bCopy$/ }).first()).toBeVisible();
   await expect(app.getByText("My gardens", { exact: true }).first()).toBeVisible();
   if (!(await app.getByText(own, { exact: true }).count()))
     drift.push(`${path}: a garden the gardener belongs to is not in My gardens`);
