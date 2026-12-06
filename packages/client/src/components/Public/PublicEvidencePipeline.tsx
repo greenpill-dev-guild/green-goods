@@ -1,12 +1,7 @@
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import type { ReactNode } from "react";
 import { type IntlShape, useIntl } from "react-intl";
-import {
-  EditorialKicker,
-  EditorialNumeral,
-  EditorialReadDeeper,
-  EditorialTermTooltip,
-} from "./atoms";
+import { EditorialNumeral, EditorialReadDeeper, EditorialTermTooltip } from "./atoms";
 import {
   CYCLE_LOOP_MESSAGE,
   CYCLE_STEP_MESSAGES,
@@ -150,8 +145,6 @@ function LocalizedCycleStep({ kind, index }: { kind: CycleStepKind; index: numbe
 }
 
 export interface PublicEvidencePipelineProps {
-  /** Optional kicker label rendered above the figure (`§ 03: The cycle`). */
-  kicker?: ReactNode;
   /** Section heading. Required so the figure has a labelled landmark. */
   title: ReactNode;
   /** id used for `aria-labelledby` on the section landmark. */
@@ -166,7 +159,6 @@ export interface PublicEvidencePipelineProps {
 }
 
 export function PublicEvidencePipeline({
-  kicker,
   title,
   titleId,
   intro,
@@ -176,7 +168,6 @@ export function PublicEvidencePipeline({
   return (
     <section className="bg-bg-weak-50 px-6 py-16 sm:px-10 md:py-24" aria-labelledby={titleId}>
       <div className="mx-auto max-w-7xl">
-        {kicker ? <EditorialKicker className="mb-3">{kicker}</EditorialKicker> : null}
         <h2
           id={titleId}
           className="max-w-3xl font-serif text-3xl font-normal leading-[1.04] tracking-[-0.02em] text-text-strong-950 md:text-5xl"

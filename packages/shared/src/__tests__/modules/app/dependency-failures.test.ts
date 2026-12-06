@@ -79,8 +79,10 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    expect(t.tracked.map(({ event }) => event)).toEqual(["dependency_failed"]);
-    expect(t.tracked[0]?.properties).toMatchObject({
+    // Events held from before the sink connected (PRD-1508) may come first; count only these.
+    const failures = t.tracked.filter(({ event }) => event === "dependency_failed");
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.properties).toMatchObject({
       dependency: "indexer",
       endpoint: "indexer.hyperindex.xyz",
       operation_name: "getGardens",
@@ -113,10 +115,11 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    expect(t.tracked.map(({ properties }) => properties.endpoint)).toEqual([
-      "indexer.hyperindex.xyz",
-      "arbitrum.easscan.org",
-    ]);
+    expect(
+      t.tracked
+        .filter(({ event }) => event === "dependency_failed")
+        .map(({ properties }) => properties.endpoint)
+    ).toEqual(["indexer.hyperindex.xyz", "arbitrum.easscan.org"]);
     expect(t.tracked[1]?.properties).toMatchObject({ dependency: "eas", is_timeout: false });
   });
 

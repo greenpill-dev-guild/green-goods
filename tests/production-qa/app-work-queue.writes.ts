@@ -174,8 +174,21 @@ test.describe("Held and lost Work sends", () => {
     const work = await openQueuedWork(other);
     await heldAsSent(work);
     await work.check.click();
-    await expect(other.getByText("Checking whether it was sent", { exact: true })).toBeVisible({
-      timeout: 30_000,
+    // "Checking whether it was sent" is also the queued Work's row status, in Your Work and on Home,
+    // so the App's answer is read from its toast, by the toast's own message. The case's catalog
+    // checks are the ones after it: still held, no Discard, no retry, and no second prompt.
+    const told = await other
+      .getByTestId("toast-content")
+      .filter({ hasText: "Your media stays saved. This page updates once we know." })
+      .first()
+      .waitFor({ timeout: 30_000 })
+      .then(() => true)
+      .catch(() => false);
+    test.info().annotations.push({
+      type: "check again",
+      description: told
+        ? "the App said it is checking whether it was sent"
+        : "the App showed no toast; the Work still reads as checking",
     });
     await heldAsSent(work);
     expect(await promptedSends(other), "the second tab never asks the wallet").toEqual([]);

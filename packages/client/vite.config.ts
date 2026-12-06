@@ -31,6 +31,7 @@ import { createChainImportsPlugin } from "./vite/chain-imports";
 import { createIconLeaves } from "./vite/icon-leaves";
 import { createPwaShellAssetsPlugin } from "./vite/pwa-shell";
 import { createPublicSocialPreviewPlugin } from "./vite/social-preview";
+import { createBootHeroCopyPlugin } from "./vite/boot-hero-copy";
 import { createPublicLocalesPlugin } from "./vite/public-locales";
 import { createLocaleCataloguesPlugin } from "./vite/locale-catalogues";
 import { resolveViteWatchOptions } from "./vite/watch";
@@ -294,6 +295,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const plugins = [
     devTunnelPlugin(),
     pwaHtmlMetadataPlugin(pwaBranding),
+    // The page shell paints each static page's real hero before the app loads.
+    createBootHeroCopyPlugin(),
     // Below the browser minimum the installed App and the reporting pages show an update screen.
     browserMinimumGatePlugin({
       surface: "client",

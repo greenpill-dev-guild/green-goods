@@ -35,7 +35,6 @@ const messages: Record<string, string> = {
   "public.home.funding.endowBody":
     "An endowment is a withdrawable deposit whose investment earnings support the garden. Read its terms and risks before contributing.",
   "public.home.funding.endowTitle": "Support over time",
-  "public.home.funding.kicker": "§ 04: Support gardens",
   "public.home.funding.note":
     "Both paths support the garden directly. They are not tax-deductible, charitable, or nonprofit-backed unless separately configured. Long-term deposits depend on the underlying token and provider, so values and access can vary.",
   "public.home.funding.notePrefix": "note",

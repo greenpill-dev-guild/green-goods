@@ -186,6 +186,17 @@ export function trackJobSkipped(
 }
 
 /**
+ * Track a send that went out and reached the chain whose record the indexer has not shown yet. It
+ * was recorded as skipped before, which says nothing was sent (PRD-1508).
+ */
+export function trackJobAwaitingIndex(kind: string, context: { explicit: boolean }): void {
+  trackPrivateQueueEvent("offline_job_awaiting_index", {
+    job_kind: kind,
+    explicit: context.explicit,
+  });
+}
+
+/**
  * Track a send whose receipt did not come within the queue's limit (PRD-1550). It went out and
  * may still land, so the job waits as still confirming. Nothing names the send or whose it is.
  */
@@ -214,23 +225,56 @@ export function recordBestEffort(record: () => void): void {
   }
 }
 
-type QueuedUploadScope = "all" | "selected";
+/** Every item (`all`), a garden's items (`garden`), or the ones a person picked (`selected`). */
+type QueuedUploadScope = "all" | "garden" | "selected";
 
-/** Track an Upload all or Upload now tap, before anything is signed. */
+/**
+ * Track an Upload all or Upload now tap, before anything is signed. `itemCount` is how many of
+ * the items in scope were ready to send. Each tap is one attempt (PRD-1601).
+ */
 export function trackQueuedUploadStarted(event: {
+  attemptId: string;
+  retryOfAttemptId?: string;
   scope: QueuedUploadScope;
   itemCount: number;
   authMode?: string;
 }): void {
   trackPrivateQueueEvent("queued_upload_started", {
+    attempt_id: event.attemptId,
+    ...(event.retryOfAttemptId ? { retry_of_attempt_id: event.retryOfAttemptId } : {}),
     scope: event.scope,
     item_count: event.itemCount,
     auth_mode: event.authMode,
   });
 }
 
+/** How one item an Upload all or Upload now tap tried ended. */
+export type QueuedUploadItemEnding =
+  | "sent"
+  | "flagged"
+  | "declined"
+  | "failed"
+  | "unconfirmed"
+  | "reverted";
+
+/**
+ * Track each item a batched tap tries, under the tap's attempt: its start before anything is
+ * signed, then how it ended (PRD-1508). Only the item's kind is named, never the work.
+ */
+export function trackQueuedUploadItem(
+  kind: string,
+  event: { attemptId?: string; ending?: QueuedUploadItemEnding }
+): void {
+  trackPrivateQueueEvent(event.ending ? "queued_upload_item_ended" : "queued_upload_item_started", {
+    job_kind: kind,
+    ...(event.attemptId ? { attempt_id: event.attemptId } : {}),
+    ...(event.ending ? { ending: event.ending } : {}),
+  });
+}
+
 /** Track how that tap ended, including every ending that sends nothing. */
 export function trackQueuedUploadFinished(event: {
+  attemptId: string;
   scope: QueuedUploadScope;
   status: string;
   sent: number;
@@ -240,6 +284,7 @@ export function trackQueuedUploadFinished(event: {
   error?: unknown;
 }): void {
   trackPrivateQueueEvent("queued_upload_finished", {
+    attempt_id: event.attemptId,
     scope: event.scope,
     status: event.status,
     sent: event.sent,

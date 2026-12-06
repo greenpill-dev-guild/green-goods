@@ -21,6 +21,8 @@ export interface WalletSubmissionOptions {
   checkpoint?: WorkUploadCheckpoint;
   onCheckpoint?: (checkpoint: WorkUploadCheckpoint) => Promise<void>;
   clientWorkId?: string;
+  /** The Submit attempt, sent with each upload's signing request (PRD-1601). */
+  attemptId?: string;
   onProgress?: OnProgressCallback;
   txTimeout?: number;
 }

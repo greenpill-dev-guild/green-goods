@@ -91,6 +91,7 @@ async function main(): Promise<void> {
     release: config.sentryRelease,
     testAccounts: config.telemetryTestAccounts,
     testGardens: config.telemetryTestGardens,
+    testCampaigns: config.telemetryTestCampaigns,
   });
 
   logger.info(

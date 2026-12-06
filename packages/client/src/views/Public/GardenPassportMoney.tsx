@@ -110,10 +110,6 @@ export function PassportMoneySection({
   return (
     <Section
       id="public-passport-money"
-      kicker={formatMessage({
-        id: "public.passport.money.kicker",
-        defaultMessage: "§ 02: G$ payments",
-      })}
       heading={formatMessage({
         id: "public.passport.money.heading",
         defaultMessage: "G$ sent and received",
@@ -311,10 +307,6 @@ export function PassportReadingSection() {
   return (
     <Section
       id="public-passport-reading"
-      kicker={formatMessage({
-        id: "public.passport.reading.kicker",
-        defaultMessage: "§ 03: Reading this record",
-      })}
       heading={formatMessage({
         id: "public.passport.reading.heading",
         defaultMessage: "What these figures mean",
