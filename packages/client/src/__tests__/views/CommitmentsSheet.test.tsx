@@ -765,6 +765,7 @@ describe("CommitmentsSheet", () => {
       {
         name: "a deposit that waits on the member",
         stage: "readyToDeposit",
+        state: "OFFERED",
         options: {},
         listed: false,
         needsYou: true,
@@ -772,6 +773,7 @@ describe("CommitmentsSheet", () => {
       {
         name: "a request that waits on the steward",
         stage: "waitingApproval",
+        state: "OFFERED",
         options: {},
         listed: false,
         needsYou: false,
@@ -779,15 +781,15 @@ describe("CommitmentsSheet", () => {
       {
         name: "a split nobody sent, which the member's Send recovers",
         stage: "transfersPending",
+        state: "READY_FOR_CONFIRMATION",
         options: { legsSent: false },
         listed: true,
         needsYou: true,
       },
-    ] as const)("agree on $name", async ({ stage, options, listed, needsYou }) => {
-      const { bookingStorySnapshot, bookingStoryCoreState } = await import(
+    ] as const)("agree on $name", async ({ stage, state, options, listed, needsYou }) => {
+      const { bookingStorySnapshot } = await import(
         "../../../../shared/.storybook/voucherBookingFixtures"
       );
-      const state = bookingStoryCoreState("hubDay", stage);
       const offer = commitmentFixture({
         id: "42161-70",
         commitmentId: 70n,

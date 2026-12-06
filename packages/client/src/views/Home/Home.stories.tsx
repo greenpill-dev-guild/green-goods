@@ -37,7 +37,7 @@ import pt from "@green-goods/shared/i18n/pt";
 import type { Garden } from "@green-goods/shared/types/domain";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
-import { expect, fn, mocked, screen, userEvent, within } from "storybook/test";
+import { expect, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   withClientAppRuntime,
   withInstalledPwa,
@@ -361,7 +361,7 @@ export const SeveralGardensNoneRemembered: Story = {
 
 /** The fictional Tech and Sun hub day the member asked to book, in TAS HUB's pool. */
 const HUB_DAY_BOOKING = {
-  ...bookingStoryController("hubDay", "OFFERED").detail.commitment,
+  ...bookingStoryController("hubDay", "OFFERED").detail!.commitment,
   poolId: 7n,
 };
 const BOOKER = VOUCHER_STORY_SCOPE.account;
@@ -430,7 +430,10 @@ export const BookingNeedsYou: Story = {
       { timeout: 5000 }
     );
     await expect(badge).toHaveTextContent("1");
-    await userEvent.click(canvas.getByTestId("commitments-sheet-button"));
+    // The launcher opens the sheet only once the sheet's code has loaded.
+    const launcher = canvas.getByTestId("commitments-sheet-button");
+    await waitFor(() => expect(launcher).toBeEnabled());
+    await userEvent.click(launcher);
     const sheet = within(await screen.findByRole("dialog", { name: /Your Promises/ }));
     await expect(sheet.getByTestId("tab-live")).toHaveTextContent("1");
     await expect(await sheet.findByText("Needs you")).toBeVisible();
