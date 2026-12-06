@@ -18,7 +18,7 @@ import { endRecognition } from "../recognition";
 import { revokeParticipantSessions } from "../sessions";
 import { accountLink } from "./account-link";
 import { commitLifecycle, lifecycleState } from "./draft-commit";
-import { askGarden, sayJoin } from "./garden-step";
+import { askGarden, joinGuidance } from "./garden-step";
 import { askConfirmation } from "./prompting";
 import { recordDraftConfirmation } from "./report-commands";
 import { listWorkToReview } from "./review-steps";
@@ -314,20 +314,24 @@ export function handlePairing(writer: TurnWriter, code: string, external: TurnEx
   const draft = ctx.draft;
   const linked = ctx.account?.address ?? null;
   // A report in progress asks its own next question, and a steward who asked to review is shown
-  // the work waiting. Any other chat is told where the account can report and what to do now: an
-  // account in no garden is shown how to join one, and any other is asked for its work.
+  // the work waiting. Any other chat is told where the account can report and what to do now, in
+  // the same message: an account in no garden how to join one, with the Community Garden's link
+  // where it can join there, and any other is asked for its work.
   const idle = !draft && goal !== "review";
   const memberships = linked ? core.gardens.membershipsOf(linked) : null;
   const joinFirst = idle && memberships?.ok === true && memberships.gardens.length === 0;
+  const community = joinFirst && linked ? joinGuidance(writer, linked).community : null;
+  const next = !idle
+    ? ""
+    : joinFirst
+      ? writer.text(community ? "link.nextJoin" : "link.nextJoinSteward")
+      : reportNext(writer, linked);
   writer.sayWithAccount(
     "link.paired",
-    {
-      gardens: draft || !linked ? "" : linkedGardens(writer, linked),
-      next: idle && !joinFirst ? reportNext(writer, linked) : "",
-    },
-    result.account
+    { gardens: draft || !linked || joinFirst ? "" : linkedGardens(writer, linked), next },
+    result.account,
+    community ?? undefined
   );
-  if (joinFirst && linked) sayJoin(writer, linked);
   // A report waiting on its garden asks again within the account's own gardens, and an open
   // summary is put again naming the account, so what is confirmed next is the publication as it
   // will be made.

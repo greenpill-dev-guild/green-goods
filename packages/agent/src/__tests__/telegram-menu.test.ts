@@ -1,13 +1,17 @@
-import type { Telegraf, Telegram } from "telegraf";
+import { type Telegraf, type Telegram, TelegramError } from "telegraf";
 import { describe, expect, it, vi } from "vitest";
 import { registerSlashCommands } from "../platforms/telegram";
-import { createChatMenus, reportingMenu } from "../platforms/telegram-commands";
+import {
+  createChatMenuReset,
+  createChatMenus,
+  reportingMenu,
+} from "../platforms/telegram-commands";
 import { registerTelegramProfile } from "../platforms/telegram-profile";
+import { offersCommandMenu } from "../services/reporting/channels";
+import { parseCommand } from "../services/reporting/coordinator/commands";
 
 // The real module, for its TelegramError: every Bot API call here goes to a recorder.
 vi.unmock("telegraf");
-import { offersCommandMenu } from "../services/reporting/channels";
-import { parseCommand } from "../services/reporting/coordinator/commands";
 
 /** Bot API requests only: no production menu or webhook is modified by these tests. */
 function botRecorder(token = "4242:test-token") {
@@ -94,19 +98,86 @@ describe("Telegram private command menus", () => {
     expect(offersCommandMenu("telegram:5151")).toBe(false);
   });
 
-  it("draws a chat's own menu again at its next reply when Telegram refused it, without failing the reply", async () => {
+  it("waits a minute before setting a chat's menu again after Telegram refused it", async () => {
+    let clock = 1_000_000;
     const callApi = vi.fn().mockRejectedValueOnce(new Error("Bot API unavailable"));
     callApi.mockResolvedValue(true);
-    const draw = createChatMenus({ callApi } as unknown as Telegram);
+    const draw = createChatMenus({ callApi } as unknown as Telegram, () => clock);
     await expect(draw("7001", { locale: "es", steward: true })).resolves.toBeUndefined();
+    // Replies in the next minute leave it alone, so a struggling Bot API is not asked again.
+    clock += 30_000;
+    await draw("7001", { locale: "es", steward: true });
+    expect(callApi).toHaveBeenCalledTimes(1);
+    // The first reply after the minute sets it, and later ones leave the menu it set.
+    clock += 31_000;
     await draw("7001", { locale: "es", steward: true });
     await draw("7001", { locale: "es", steward: true });
-    // Refused once, drawn at the next reply, and left alone after that.
     expect(callApi).toHaveBeenCalledTimes(2);
     expect(callApi.mock.calls[1]?.[1]).toEqual({
       commands: reportingMenu("es", true),
       scope: { type: "chat", chat_id: "7001" },
     });
+  });
+
+  it("holds every chat's menu for as long as a Telegram rate limit asks", async () => {
+    let clock = 1_000_000;
+    const limited = new TelegramError({
+      ok: false,
+      error_code: 429,
+      description: "Too Many Requests: retry after 120",
+      parameters: { retry_after: 120 },
+    });
+    const callApi = vi.fn().mockRejectedValueOnce(limited);
+    callApi.mockResolvedValue(true);
+    const draw = createChatMenus({ callApi } as unknown as Telegram, () => clock);
+    await draw("7001", { locale: "en", steward: false });
+    clock += 119_000;
+    await draw("7002", { locale: "pt", steward: false });
+    expect(callApi).toHaveBeenCalledTimes(1);
+    clock += 2_000;
+    await draw("7002", { locale: "pt", steward: false });
+    expect(callApi.mock.calls.map((call) => call[1].scope.chat_id)).toEqual(["7001", "7002"]);
+  });
+
+  it("sets one chat's menus in the order its replies asked for them", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const callApi = vi
+      .fn()
+      .mockImplementationOnce(async (_method, payload) => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        order.push(payload.commands[0].description);
+        return true;
+      })
+      .mockImplementation(async (_method, payload) => {
+        order.push(payload.commands[0].description);
+        return true;
+      });
+    const draw = createChatMenus({ callApi } as unknown as Telegram);
+    const english = draw("7001", { locale: "en", steward: false });
+    const spanish = draw("7001", { locale: "es", steward: false });
+    // The Spanish menu waits for the English one, still in flight.
+    await vi.waitFor(() => expect(callApi).toHaveBeenCalledTimes(1));
+    expect(callApi).toHaveBeenCalledTimes(1);
+    release();
+    await Promise.all([english, spanish]);
+    // The slow first menu is not overwritten by itself landing after the second.
+    expect(order).toEqual(["Start a new report", "Empezar un reporte nuevo"]);
+  });
+
+  it("takes a chat's reporting menu away once, for a bot started without reporting", async () => {
+    const callApi = vi.fn().mockResolvedValue(true);
+    const reset = createChatMenuReset({ callApi } as unknown as Telegram);
+    reset(7001);
+    reset(7001);
+    reset("7002");
+    await vi.waitFor(() => expect(callApi).toHaveBeenCalledTimes(2));
+    expect(callApi.mock.calls.map((call) => [call[0], call[1]])).toEqual([
+      ["deleteMyCommands", { scope: { type: "chat", chat_id: 7001 } }],
+      ["deleteMyCommands", { scope: { type: "chat", chat_id: "7002" } }],
+    ]);
   });
 });
 
@@ -160,7 +231,7 @@ describe("Telegram bot profile", () => {
     }
   });
 
-  it("writes nothing once the profile is set, and carries on past a language Telegram refuses", async () => {
+  it("writes nothing once the profile is set, and carries on past a field Telegram refuses", async () => {
     const { telegram, writes } = profileApi();
     await registerTelegramProfile(telegram);
     const set = writes().length;
@@ -170,8 +241,12 @@ describe("Telegram bot profile", () => {
     const failing = profileApi();
     failing.callApi.mockRejectedValueOnce(new Error("Bot API unavailable"));
     await expect(registerTelegramProfile(failing.telegram)).resolves.toBeUndefined();
-    // English could not be read, so nothing was written for it; Spanish and Portuguese still were.
-    expect(failing.writes().filter((write) => write.endsWith(":"))).toEqual([]);
+    // The English name could not be read, so it was left; its intro text and every other
+    // language's fields were still set.
+    expect(failing.writes().filter((write) => write.endsWith(":"))).toEqual([
+      "setMyDescription:",
+      "setMyShortDescription:",
+    ]);
     expect(failing.writes().filter((write) => write.endsWith(":pt"))).toHaveLength(3);
   });
 });

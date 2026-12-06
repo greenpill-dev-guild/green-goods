@@ -176,10 +176,14 @@ export function createTelegramTransport(
   drawMenu?: (chatId: string, menu: ChatMenu) => Promise<void>
 ): OutboundTransport {
   return {
+    // The chat's menu changes after the reply that changed it, such as the answer to LANGUAGE.
+    ...(drawMenu
+      ? {
+          drawMenu: (chat: { externalChatId: string }, menu: ChatMenu) =>
+            drawMenu(chat.externalChatId, menu),
+        }
+      : {}),
     async send(request) {
-      // The chat's menu changes with the reply that changed it, such as the answer to LANGUAGE.
-      if (request.message.menu && drawMenu)
-        await drawMenu(request.externalChatId, request.message.menu);
       const { body, keyboard } = layout(request.message);
       const parts = splitText(body);
       try {

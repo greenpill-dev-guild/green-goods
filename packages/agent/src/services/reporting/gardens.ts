@@ -35,8 +35,9 @@ export interface GardenDirectory {
    */
   membershipsOf(account: Address): GardenMemberships;
   /**
-   * Whether the last good read lists this account as an operator of a listed garden. It decides
-   * only whether the chat points a steward to REVIEW; a review reads the role from the chain.
+   * Whether the last good read lists this account as an operator or owner of a listed garden, as
+   * the chain's own operator check counts them. It decides only whether the chat points a steward
+   * to REVIEW; a review reads the role from the chain.
    */
   isSteward(account: Address): boolean;
   /**

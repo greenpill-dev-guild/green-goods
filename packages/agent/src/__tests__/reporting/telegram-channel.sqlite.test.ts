@@ -426,6 +426,15 @@ describe("Telegram reporting on the existing bot", () => {
         en: true,
       },
     ]);
+    // The reply goes out first, so setting the menu never holds one up.
+    const firstChatMenu = api.calls.findIndex(
+      (call) =>
+        call.method === "setMyCommands" &&
+        (call.payload as unknown as MenuCall).scope?.type === "chat"
+    );
+    expect(api.calls.findIndex((call) => call.method === "sendMessage")).toBeLessThan(
+      firstChatMenu
+    );
     await tell(direct({ text: "/language" }));
     const choice = api.messages().at(-1);
     expect(choice?.text).toBe("Which language would you like me to use?");
@@ -536,6 +545,26 @@ describe("Telegram reporting on the existing bot", () => {
       expect(
         count("SELECT count(*) AS n FROM source_entries WHERE content_ciphertext IS NOT NULL")
       ).toEqual({ n: 0 });
+  });
+
+  it("takes a chat's reporting menu away, once, when the bot starts without reporting", async () => {
+    const telegraf = createTelegramBot(
+      { token: TEST_BOT_TOKEN, apiRoot: api.url },
+      legacy.direct,
+      legacy.group
+    );
+    telegraf.botInfo = BOT_INFO as Telegraf["botInfo"];
+    await telegraf.handleUpdate(direct({ text: "Hello" }));
+    await telegraf.handleUpdate(direct({ text: "Hello again" }));
+
+    // The bot's own handlers answer, and the chat falls back to the bot's own menu.
+    expect(legacy.direct).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(api.calls.filter((call) => call.method === "deleteMyCommands")).toHaveLength(1)
+    );
+    expect(api.calls.find((call) => call.method === "deleteMyCommands")?.payload).toEqual({
+      scope: { type: "chat", chat_id: DM.id },
+    });
   });
 
   it("does not acknowledge an update it could not store", async () => {

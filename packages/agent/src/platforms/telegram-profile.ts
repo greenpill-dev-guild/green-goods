@@ -43,8 +43,10 @@ const PROFILE_TIMEOUT_MS = 5_000;
 /**
  * Sets the bot's name and intro text in English, Spanish and Portuguese, English standing for
  * every other language. Each is read first and written only when it differs, because Telegram
- * limits how often a bot's profile may change. Never throws: a profile that could not be set
- * leaves the chat and its menu working, and the next start tries again.
+ * limits how often a bot's profile may change. Each one is tried on its own, so a refused name
+ * leaves that language's intro text to be set. Never throws, and startup does not wait for it: a
+ * profile that could not be set leaves the chat and its menu working, and the next start tries
+ * again.
  */
 export async function registerTelegramProfile(telegram: Telegram): Promise<void> {
   const signal = () => ({ signal: timeoutSignal(PROFILE_TIMEOUT_MS) });
@@ -52,29 +54,46 @@ export async function registerTelegramProfile(telegram: Telegram): Promise<void>
     // An empty language code sets what every language without its own is shown.
     const language_code = locale === "en" ? "" : locale;
     const wanted = BOT_PROFILE[locale];
-    try {
-      const [name, description, short] = await Promise.all([
-        telegram.callApi("getMyName", { language_code }, signal()),
-        telegram.callApi("getMyDescription", { language_code }, signal()),
-        telegram.callApi("getMyShortDescription", { language_code }, signal()),
-      ]);
-      if (name.name !== wanted.name)
-        await telegram.callApi("setMyName", { name: wanted.name, language_code }, signal());
-      if (description.description !== wanted.description)
-        await telegram.callApi(
-          "setMyDescription",
-          { description: wanted.description, language_code },
-          signal()
-        );
-      if (short.short_description !== wanted.shortDescription)
-        await telegram.callApi(
-          "setMyShortDescription",
-          { short_description: wanted.shortDescription, language_code },
-          signal()
-        );
-    } catch (error) {
-      const code = error instanceof TelegramError ? error.code : "network";
-      log.warn({ code, locale }, "Could not set the Telegram bot's name or intro text");
+    const fields = [
+      {
+        field: "name",
+        read: async () => (await telegram.callApi("getMyName", { language_code }, signal())).name,
+        write: () => telegram.callApi("setMyName", { name: wanted.name, language_code }, signal()),
+        wanted: wanted.name,
+      },
+      {
+        field: "description",
+        read: async () =>
+          (await telegram.callApi("getMyDescription", { language_code }, signal())).description,
+        write: () =>
+          telegram.callApi(
+            "setMyDescription",
+            { description: wanted.description, language_code },
+            signal()
+          ),
+        wanted: wanted.description,
+      },
+      {
+        field: "shortDescription",
+        read: async () =>
+          (await telegram.callApi("getMyShortDescription", { language_code }, signal()))
+            .short_description,
+        write: () =>
+          telegram.callApi(
+            "setMyShortDescription",
+            { short_description: wanted.shortDescription, language_code },
+            signal()
+          ),
+        wanted: wanted.shortDescription,
+      },
+    ];
+    for (const { field, read, write, wanted: value } of fields) {
+      try {
+        if ((await read()) !== value) await write();
+      } catch (error) {
+        const code = error instanceof TelegramError ? error.code : "network";
+        log.warn({ code, locale, field }, "Could not set the Telegram bot's name or intro text");
+      }
     }
   }
 }

@@ -73,7 +73,8 @@ export interface OutboundMessage {
   copy?: { label: string; text: string };
   /**
    * The command menu this chat should show, for a channel that keeps one per chat. Every reply
-   * carries it; the channel redraws the menu only when it changes, and one without menus ignores it.
+   * carries it; once the reply is sent the channel redraws the menu, only when it changes, and one
+   * without menus ignores it.
    */
   menu?: ChatMenu;
 }
@@ -126,6 +127,13 @@ export interface OutboundTransport {
    * which puts the open question again. A channel that cannot edit leaves this out.
    */
   retireChoices?(question: RetiredQuestion): Promise<void>;
+  /**
+   * Sets a chat's own command menu once a reply that carries one has been sent, for a channel
+   * that keeps a menu per chat. It runs beside the replies after it and never throws: a chat left
+   * with an older menu still takes every typed command. A channel without per-chat menus leaves
+   * this out.
+   */
+  drawMenu?(chat: { providerRealm: string; externalChatId: string }, menu: ChatMenu): Promise<void>;
 }
 
 /** Fetches provider media into bounded memory; adapters own authentication and redirects. */

@@ -40,7 +40,7 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Detuviste el asistente. No leeré mensajes nuevos hasta que envíes START. Los reportes publicados siguen siendo públicos; los borradores sin publicar se están eliminando. Soporte: {support}",
   "consent.deleted":
     "Se están eliminando tus borradores y archivos sin publicar. Los reportes publicados siguen públicos en la cadena e IPFS y no se pueden borrar. Soporte: {support}",
-  help: "Reportes de Green Goods:\n• Describe tu trabajo y envía fotos para iniciar un reporte.\n• NEW inicia un reporte nuevo, STATUS muestra dónde vas, CANCEL cancela el reporte actual.\n• GARDEN cambia el jardín de tu reporte, y JOIN muestra cómo unirte a otro jardín.\n• Responsables: envíen REVIEW para ver trabajos pendientes de revisión.\n• CONNECT, o la dirección de tu cuenta sola, vincula tu cuenta de Green Goods: abre el enlace de verificación que te envío y envía aquí solo el código de seis dígitos. RECOVER vuelve a conectar una cuenta si pierdes acceso al chat.\n• ACCOUNT muestra qué cuenta usa este chat, DISCONNECT la desvincula y SWITCH vincula otra.\n• LANGUAGE te deja elegir inglés, español o portugués.\n• STOP detiene el procesamiento, DELETE borra los datos no publicados.{menu}\nSoporte: {support}",
+  help: "Reportes de Green Goods:\n• Describe tu trabajo y envía fotos para iniciar un reporte.\n• NEW inicia un reporte nuevo, STATUS muestra dónde vas, CANCEL cancela el reporte actual.\n• GARDEN cambia el jardín de tu reporte, y JOIN muestra cómo unirte a otro jardín.\n• Responsables: envíen REVIEW para ver trabajos pendientes de revisión.\n• CONNECT, o la dirección de tu cuenta sola, vincula tu cuenta de Green Goods: abre el enlace de verificación que te envío y envía aquí solo el código de seis dígitos. RECOVER vuelve a conectar una cuenta si pierdes acceso al chat.\n• ACCOUNT muestra qué cuenta usa este chat, DISCONNECT la desvincula y SWITCH vincula otra.\n• LANGUAGE te deja elegir inglés, español o portugués.\n• STOP detiene el procesamiento y START lo reanuda. DELETE borra los datos no publicados.{menu}\nSoporte: {support}",
   "menu.commands": "\n• Toca Menú, junto a donde escribes, para ver los comandos principales.",
   "menu.account": " Para ver más tarde la cuenta de este chat, toca /account en el Menú.",
   "language.ask": "¿En qué idioma quieres que te escriba?{how}",
@@ -240,6 +240,10 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "link.nextReport":
     "\nAhora cuéntame en tus palabras qué trabajo hiciste y envía fotos si tienes.",
   "link.nextReview": " Para ver los trabajos pendientes de revisión, envía REVIEW.",
+  "link.nextJoin":
+    "\nAún no la veo en ningún jardín. Para reportar, únete al Jardín Comunitario aquí abajo, o pide a un responsable de tu jardín que agregue esta cuenta. Un jardín al que acabas de unirte puede tardar unos minutos en aparecer aquí.",
+  "link.nextJoinSteward":
+    "\nAún no la veo en ningún jardín. Para reportar, pide a un responsable de tu jardín que agregue esta cuenta. Puede tardar unos minutos en aparecer aquí después de que lo haga.",
   "link.gardens": "\nTus jardines: {gardens}.",
   "link.gardensMore": "{gardens} y {count} más",
   "link.gardensUnknown": "\nNo puedo cargar tus jardines en este momento.",

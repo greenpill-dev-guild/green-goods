@@ -557,10 +557,10 @@ describe("linking an account before reporting", () => {
     );
     // A plain CONNECT replaces the link that was limited to the named account.
     await harness.say(ADA, "CONNECT");
-    // An account that can report nowhere is shown how to join a garden instead of asked for work.
+    // An account that can report nowhere is shown how to join a garden instead of asked for work,
+    // in the same message.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nI don't see it in a garden yet. A garden you just joined can take a few minutes to show here.`,
-      `Your account ${ada} can report to the gardens it's in. To add one, ask a steward of that garden to add this account. It can take a few minutes to show here once they do.`,
+      `Your account ${ada} is now linked.\nI don't see it in a garden yet. To report, ask a steward of your garden to add this account. It can take a few minutes to show here once they do.`,
     ]);
   });
 });

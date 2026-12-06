@@ -89,7 +89,11 @@ export function fixedGardens(
         ? { ok: true, gardens: own }
         : { ok: false, reason: "unavailable" };
     },
-    isSteward: (account) => gardens.some((garden) => rolesIn(garden, account)?.operator),
+    isSteward: (account) =>
+      gardens.some((garden) => {
+        const roles = rolesIn(garden, account);
+        return Boolean(roles?.operator || roles?.owner);
+      }),
     async refresh(nowMs, maxAgeMs = 5 * 60 * 1000, retryAfterMs = 30_000) {
       if (failedAt !== null && nowMs - failedAt < retryAfterMs) return;
       if (directory.unavailable) {

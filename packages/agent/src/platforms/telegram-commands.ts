@@ -1,4 +1,10 @@
-import { type Telegraf, type Telegram, TelegramError } from "telegraf";
+import {
+  type Context,
+  type Middleware,
+  type Telegraf,
+  type Telegram,
+  TelegramError,
+} from "telegraf";
 import { type AgentLocale, normalizeAgentLocale } from "../i18n";
 import { loggers } from "../services/logger";
 import { recordCommandMenu } from "../services/reporting/channels";
@@ -45,7 +51,7 @@ const MENU_DESCRIPTIONS: Record<AgentLocale, Record<MenuCommand, string>> = {
   es: {
     new: "Empezar un reporte nuevo",
     status: "Consultar tu progreso",
-    review: "Ver trabajos pendientes de tu revisión",
+    review: "Ver trabajos que esperan tu revisión",
     account: "Ver qué cuenta usa este chat",
     language: "Cambiar el idioma",
     help: "Ver ayuda y todos los comandos",
@@ -97,25 +103,35 @@ export async function registerTelegramCommands(
   if (realm) recordCommandMenu(realm);
 }
 
-/** How long drawing a chat's menu may hold up the reply that carries it. */
+/** How long one attempt to set a chat's menu may take. */
 const MENU_TIMEOUT_MS = 5_000;
+/** How long a chat whose menu Telegram refused waits before its next reply tries again. */
+const MENU_RETRY_MS = 60_000;
 
 /**
  * Gives each chat its own menu, so it follows the language chosen in the chat rather than the
- * Telegram app's, and lists REVIEW for a steward. A chat's menu is drawn again only when it
- * changes; this process remembers what it drew, so after a restart each chat's next reply draws it
- * once more. Best effort and never throws: a chat left with an older menu still takes every typed
- * command. A chat's own menu outlasts this process, so it stays the reporting menu even if a later
- * start finds reporting unavailable.
+ * Telegram app's, and lists REVIEW for a steward. It runs after the reply that carries the menu,
+ * beside the replies that follow, so it never holds one up. A chat's menu is set again only when
+ * it changes; this process remembers what it set, so after a restart each chat's next reply sets it
+ * once more. One chat's menus are set in the order its replies asked for them. A refused attempt
+ * waits a minute for that chat, and a rate limit pauses every chat for as long as Telegram asks.
+ * Best effort and never throws: a chat left with an older menu still takes every typed command.
  */
 export function createChatMenus(
-  telegram: Telegram
+  telegram: Telegram,
+  now: () => number = Date.now
 ): (chatId: string, menu: ChatMenu) => Promise<void> {
   const drawn = new Map<string, string>();
-  return async (chatId, menu) => {
+  const retryAt = new Map<string, number>();
+  const queue = new Map<string, Promise<void>>();
+  let pausedUntil = 0;
+
+  async function draw(chatId: string, menu: ChatMenu): Promise<void> {
     const locale = normalizeAgentLocale(menu.locale);
     const key = `${locale}:${menu.steward}`;
     if (drawn.get(chatId) === key) return;
+    const at = now();
+    if (at < pausedUntil || at < (retryAt.get(chatId) ?? 0)) return;
     try {
       await telegram.callApi(
         "setMyCommands",
@@ -123,9 +139,59 @@ export function createChatMenus(
         { signal: timeoutSignal(MENU_TIMEOUT_MS) }
       );
       drawn.set(chatId, key);
+      retryAt.delete(chatId);
     } catch (error) {
       const code = error instanceof TelegramError ? error.code : "network";
+      const retryAfter = error instanceof TelegramError ? error.parameters?.retry_after : undefined;
+      if (code === 429 && retryAfter) pausedUntil = now() + retryAfter * 1000;
+      else retryAt.set(chatId, now() + MENU_RETRY_MS);
       log.warn({ code }, "Could not set a Telegram chat's command menu");
     }
+  }
+
+  return (chatId, menu) => {
+    const next = (queue.get(chatId) ?? Promise.resolve()).then(() => draw(chatId, menu));
+    queue.set(chatId, next);
+    // The queue holds only work still to do, so it never grows with the chats served.
+    void next.then(() => {
+      if (queue.get(chatId) === next) queue.delete(chatId);
+    });
+    return next;
+  };
+}
+
+/**
+ * Takes a chat's own reporting menu away, for a bot started without reporting, so the chat falls
+ * back to the bot's own menu. Once per chat in this process; best effort and never throws.
+ */
+export function createChatMenuReset(telegram: Telegram): (chatId: number | string) => void {
+  const reset = new Set<string>();
+  return (chatId) => {
+    const key = String(chatId);
+    if (reset.has(key)) return;
+    reset.add(key);
+    void telegram
+      .callApi(
+        "deleteMyCommands",
+        { scope: { type: "chat", chat_id: chatId } },
+        { signal: timeoutSignal(MENU_TIMEOUT_MS) }
+      )
+      .catch((error: unknown) => {
+        const code = error instanceof TelegramError ? error.code : "network";
+        log.warn({ code }, "Could not take a Telegram chat's reporting menu away");
+      });
+  };
+}
+
+/**
+ * Runs first in a bot started without reporting. Reporting gives a private chat its own menu,
+ * which outlasts the process, so the bot takes it away the first time it answers that chat and
+ * the chat falls back to the bot's own commands.
+ */
+export function chatMenuReset(telegram: Telegram): Middleware<Context> {
+  const resetMenu = createChatMenuReset(telegram);
+  return (ctx, next) => {
+    if (ctx.chat?.type === "private") resetMenu(ctx.chat.id);
+    return next();
   };
 }

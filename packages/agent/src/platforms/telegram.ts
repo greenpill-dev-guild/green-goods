@@ -17,7 +17,7 @@ import path from "path";
 import { type Context, session, Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
 import { agentMessage, type AgentLocale, type AgentMessageKey } from "../i18n";
-import { registerTelegramCommands } from "./telegram-commands";
+import { chatMenuReset, registerTelegramCommands } from "./telegram-commands";
 import { loggers } from "../services/logger";
 import type {
   ChatType,
@@ -460,7 +460,7 @@ export function createTelegramBot(
 ): Telegraf {
   const bot = new Telegraf(config.token, { telegram: { apiRoot: config.apiRoot } });
 
-  if (reporting) bot.use(reporting.middleware);
+  bot.use(reporting ? reporting.middleware : chatMenuReset(bot.telegram));
   bot.use(session());
 
   bot.on("callback_query", async (ctx) => {

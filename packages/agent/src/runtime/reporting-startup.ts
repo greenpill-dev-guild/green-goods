@@ -68,6 +68,10 @@ export function routeChannels(
       async retireChoices(question) {
         await adapterFor(question.providerRealm)?.transport.retireChoices?.(question);
       },
+      // A channel without a menu per chat has none to set.
+      async drawMenu(chat, menu) {
+        await adapterFor(chat.providerRealm)?.transport.drawMenu?.(chat, menu);
+      },
     },
     mediaFetcher: {
       async fetch(realm, media, limits) {
