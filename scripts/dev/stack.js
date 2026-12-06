@@ -14,7 +14,7 @@ import { groups, smokeInvocation } from "../lib/dev-modes.mjs";
  */
 
 import net from "node:net";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -840,7 +840,7 @@ async function main() {
   await new Promise(() => {});
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(__filename)) main().catch((error) => {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(__filename)) main().catch((error) => {
   disconnect();
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

@@ -76,7 +76,7 @@ export function auditStagedModules(root) {
 }
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const findings = auditStagedModules(projectRoot);
   if (findings.length > 0) {
     console.error(`check-staged-modules: ${findings.length} violation(s)`);

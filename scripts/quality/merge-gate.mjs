@@ -693,7 +693,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   return failed ? 2 : 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main().then(
     (code) => {
       process.exitCode = code;

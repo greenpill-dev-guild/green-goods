@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local guardrails for ordinary shell commands, not a shell interpreter or security sandbox.
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -351,4 +351,4 @@ function main() {
   if (partial) console.error("Command policy: shell syntax only partially inspected; normal permissions still apply.");
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

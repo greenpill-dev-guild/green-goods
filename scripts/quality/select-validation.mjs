@@ -1637,7 +1637,7 @@ async function main() {
 }
 
 const isDirectRun =
-  process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   main().catch((error) => {
     console.error(error.message);

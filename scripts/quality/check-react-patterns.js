@@ -1283,5 +1283,5 @@ export function main(argv = process.argv.slice(2)) {
   return allHits.length > 0 || ratchetLines.length > 0 ? 1 : 0;
 }
 
-const isDirectRun = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) process.exit(main());

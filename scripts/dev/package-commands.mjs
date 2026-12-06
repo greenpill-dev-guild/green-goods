@@ -2,7 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { availableParallelism, totalmem } from "node:os";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -332,7 +332,7 @@ export async function executePackageCommand(plan, {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [pkg, action, ...args] = process.argv.slice(2);
     const plan = resolvePackageCommand(pkg, action, args);

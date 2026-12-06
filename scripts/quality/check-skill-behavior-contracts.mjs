@@ -517,4 +517,4 @@ function main() {
   console.log(`skill behavior contracts: ${report.results.length} scenarios and ${readTaskRouting(REPO_ROOT).tasks.length} task routes passed`);
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(SCRIPT_PATH)) main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(SCRIPT_PATH)) main();

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const WORK_BRANCH_TYPES = [
@@ -48,7 +48,7 @@ export function isWorkBranchName(branch) {
   return workBranchNameErrors(branch).length === 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const branch = process.argv[2];
   if (!branch) {
     console.error("Usage: branch-name-policy.mjs <branch-name>");

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { createCommandRunner, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
 import { resolveBrowser } from './browser.js';
 import { executeE2e, resolveE2e } from './test-e2e.js';
@@ -237,4 +238,12 @@ test('the Bash floor hook still blocks bun test when reached through a symlink',
   const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'bun test' } });
   const result = spawnSync(process.execPath, [linkedHook, 'claude'], { cwd: REPO_ROOT, input, encoding: 'utf8' });
   assert.equal(result.status, 2, result.stderr);
+});
+
+test('importing a check script whose argv[1] names no file neither throws nor runs it', () => {
+  const script = path.join(REPO_ROOT, 'scripts/contracts/check-solidity-test-names.mjs');
+  const importScript = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', importScript, 'no-such-file'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
 });

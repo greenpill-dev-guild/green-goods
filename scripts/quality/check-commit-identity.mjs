@@ -14,7 +14,7 @@
  *                        out at depth 1 and so has no range to walk)
  */
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { isReservedTestEmail } from "../lib/dev-shared.js";
@@ -152,7 +152,7 @@ async function main(argv) {
   return 1;
 }
 
-const isDirectRun = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   main(process.argv.slice(2))
     .then((code) => {

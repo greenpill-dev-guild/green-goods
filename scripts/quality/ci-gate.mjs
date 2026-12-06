@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { selectExpectedWorkflows } from "./select-validation.mjs";
 
@@ -158,7 +158,7 @@ export async function runGate(
   throw new Error("CI Gate timed out before every expected workflow registered and completed");
 }
 
-const isDirectRun = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   runGate({
     token: process.env.GITHUB_TOKEN,

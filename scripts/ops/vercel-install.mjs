@@ -99,4 +99,4 @@ function main(args) {
   execFileSync(bun, ["install", "--frozen-lockfile", ...args], { stdio: "inherit" });
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

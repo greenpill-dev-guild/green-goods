@@ -20,7 +20,7 @@
 //   node scripts/quality/comment-policy.mjs --check <path...>    exit 1 when a purge would change them
 //   node scripts/quality/comment-policy.mjs --report constraints|triage <path...>   JSON for review
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "vite";
@@ -723,4 +723,4 @@ export function main(argv = process.argv.slice(2), { root = repoRoot, env = proc
   return mode === "--check" && changed.length ? 1 : 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main();
