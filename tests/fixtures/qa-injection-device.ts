@@ -6,6 +6,7 @@ import type {
   CommitmentCreationPayload,
   ConfirmationJobPayload,
 } from "../../packages/shared/src/modules/commitment-pooling/job-types";
+import { MAX_RETRIES } from "../../packages/shared/src/modules/job-queue/queue-policy";
 import type { Address } from "../../packages/shared/src/types/domain";
 import type { Job, WorkJobPayload } from "../../packages/shared/src/types/job-queue";
 import { activeInjection } from "./qa-injection";
@@ -69,6 +70,38 @@ export function queuedWork(input: {
       timeSpentMinutes: 0,
       tags: [],
     },
+  } satisfies Job<WorkJobPayload>;
+  return queued(job);
+}
+
+/**
+ * The recovery version `stuck-work-recovery.ts` stamps on a job it has given its retries back.
+ * Recovery runs once per job, so a job that carries it and failed again stays failed.
+ */
+const RECOVERED_ONCE = 1;
+
+/**
+ * Work saved on this device whose upload failed for good, as the queue leaves it after its last
+ * try: `MAX_RETRIES` tries, the queue's own last error (`process-job.ts`), and not sent. It has
+ * already had its retries back once, so the App's one-time recovery of work earlier builds retired
+ * leaves it failed (`packages/shared/src/modules/job-queue/stuck-work-recovery.ts`). Like
+ * `queuedWork` it carries no upload consent. Only the person's own Upload now would send it again.
+ */
+export function failedWork(input: {
+  account: string;
+  chainId: number;
+  garden: string;
+  title: string;
+}): DeviceRow {
+  const work = queuedWork(input).value as Job<WorkJobPayload>;
+  const lastTry = Date.now() - 60_000;
+  const job = {
+    ...work,
+    meta: { ...work.meta, recoveryVersion: RECOVERED_ONCE },
+    createdAt: lastTry - 10 * 60_000,
+    attempts: MAX_RETRIES,
+    lastAttemptAt: lastTry,
+    lastError: `Max retries (${MAX_RETRIES}) exceeded`,
   } satisfies Job<WorkJobPayload>;
   return queued(job);
 }
