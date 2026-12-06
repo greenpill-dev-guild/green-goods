@@ -16,7 +16,6 @@ import { getAddress, isAddress } from "viem";
 import {
   EditorialCookieJarCardSkeleton,
   EditorialHeading,
-  EditorialKicker,
   EditorialTitleAccent,
 } from "@/components/Public/atoms";
 import { PublicCookieJarCard } from "@/components/Public/PublicCookieJarCard";
@@ -309,12 +308,6 @@ function CookiesCampaignSurface() {
       <section aria-labelledby="public-cookies-grid-title" className="pb-16">
         <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-3xl">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.cookies.gridKicker",
-                defaultMessage: "§ 01: Cookie jars",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-cookies-grid-title">
               {formatMessage({
                 id: "public.cookies.gridTitle",
