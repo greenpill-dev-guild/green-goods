@@ -63,7 +63,8 @@ export class TestBrowser {
 
   /** Opens a chat link: the page itself is inert; the explicit bootstrap POST starts a challenge. */
   async open(url: string): Promise<{ status: number; body: Record<string, unknown> }> {
-    const requestId = url.split("/").at(-1) ?? "";
+    // The page reads its locator from the path; the language in the query is for the page alone.
+    const requestId = new URL(url).pathname.split("/").at(-1) ?? "";
     const result = await this.request("POST", "/messaging/challenges", {
       body: { requestId },
       bootstrap: true,
