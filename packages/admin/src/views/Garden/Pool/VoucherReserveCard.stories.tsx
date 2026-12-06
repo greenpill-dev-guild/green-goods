@@ -168,3 +168,31 @@ export const ReserveShortPt: Story = {
   args: { reserve: STORY_TECH_AND_SUN_SHORT.reserve! },
   decorators: [inLocale("pt")],
 };
+
+/**
+ * The live reserve before the issuer's reserve policy is published (PRD-1671): the reserve, the
+ * allowance and what is issued still read from Gnosis, while the terms and the ceiling wait on the
+ * policy, and so does Raise Allowance. Figures match Tech and Sun's reserve on Gnosis.
+ */
+export const LiveBeforePolicy: Story = {
+  args: {
+    reserve: {
+      ...STORY_TECH_AND_SUN_VOUCHERS.reserve!,
+      inReserve: 10_000_000n,
+      promised: 0n,
+      allowance: { garden: null, limit: 10_000_000n, left: 10_000_000n },
+      openBookings: 0,
+      terms: null,
+      cap: { issued: 20_000_000n, ceiling: null },
+      policy: { state: "missing" },
+      waitingReward: null,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(card.getByTestId("voucher-reserve-policy-wait")).toBeVisible();
+    await userEvent.click(card.getByText("Reserve details"));
+    await expect(card.getByText("Allowance for promised rewards")).toBeVisible();
+    await expect(card.getByText("20 issued")).toBeVisible();
+  },
+};

@@ -9564,5 +9564,20 @@
   "app.garden.contribution.rowUnavailable": "Contribution unavailable",
   "app.garden.contribution.rowNone": "No contribution recorded",
   "app.admin.work.submit.videoInvalid": "Use MP4 or WebM videos up to 20 MB and 30 seconds.",
-  "app.work.mediaCount": "{count, plural, one {# media item} other {# media items}}"
+  "app.work.mediaCount": "{count, plural, one {# media item} other {# media items}}",
+  "hub.garden.pool.voucher.raise.titleRewards": "Raise the Allowance for Promised Rewards",
+  "hub.garden.pool.voucher.reserve.allowanceLeftOnly": "{left} left",
+  "hub.garden.pool.voucher.fact.ceiling": "Published ceiling",
+  "hub.garden.pool.voucher.fact.ceilingMissing": "Not published yet",
+  "hub.garden.pool.voucher.raise.policyMissing": "Raising waits on your published reserve policy",
+  "hub.garden.pool.voucher.raise.aboveCeiling": "No more than your published ceiling of {ceiling}",
+  "hub.garden.pool.voucher.reserve.unread": "Not read",
+  "hub.garden.pool.voucher.reserve.allowanceRewards": "Allowance for promised rewards",
+  "hub.garden.pool.voucher.reserve.policyNotPublished": "Not published yet",
+  "hub.garden.pool.voucher.reserve.termsWithPolicy": "Published with your reserve policy",
+  "hub.garden.pool.voucher.reserve.capIssued": "{issued} issued",
+  "hub.garden.pool.voucher.reserve.capUnreadable": "Your published policy can’t be read right now.",
+  "hub.garden.pool.voucher.reserve.capMissing": "No published ceiling yet.",
+  "hub.garden.pool.voucher.reserve.raiseWaits": "Raise Allowance waits on your published reserve policy, which sets its ceiling.",
+  "hub.garden.pool.voucher.reserve.allowanceNoteRewards": "What they can still draw from your reserve"
 }
