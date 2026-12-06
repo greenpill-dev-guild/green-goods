@@ -174,7 +174,9 @@ Do not collapse these signals:
   interface, faithful adapter, real consumer, or production composition.
 
 Architecture certification requires the applicable proof categories and a fresh deterministic
-registry fingerprint. A checker can verify declared evidence and graph facts; it cannot prove that
+registry fingerprint. The release gate's `seam-fingerprints` check requires it fresh; a pull
+request's test-quality run only warns when it goes stale, so the release refreshes stale seams
+together. A checker can verify declared evidence and graph facts; it cannot prove that
 an interface is deep or that a design choice is wise.
 
 <!-- shared-engineering:begin -->
