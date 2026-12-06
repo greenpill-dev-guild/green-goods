@@ -58,7 +58,7 @@ async function eas<T>(ctx: ScenarioContext, query: string, variables: Record<str
   return result.data;
 }
 
-function decoded(record: Raw, name: string): unknown {
+export function decoded(record: Raw, name: string): unknown {
   const fields = JSON.parse(record.decodedDataJson) as {
     name: string;
     value: { value: unknown };
@@ -79,8 +79,11 @@ function account(ctx: ScenarioContext, role: "steward" | "gardener"): string {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The QA garden's works, newest first, and every decision on each, keyed by lowercase work UID. */
-async function gardenWorks(ctx: ScenarioContext) {
+/**
+ * A garden's works (the QA garden's unless another is named), newest first, and every decision on
+ * each, newest first, keyed by lowercase work UID.
+ */
+export async function gardenWorks(ctx: ScenarioContext, garden: string = ctx.garden) {
   const schema = schemas(ctx.chainId);
   const { works } = await eas<{ works: Raw[] }>(
     ctx,
@@ -90,7 +93,7 @@ async function gardenWorks(ctx: ScenarioContext) {
     {
       where: {
         schemaId: { equals: schema.work },
-        recipient: { equals: getAddress(ctx.garden) },
+        recipient: { equals: getAddress(garden) },
         revoked: { equals: false },
       },
     }
