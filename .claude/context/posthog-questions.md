@@ -207,6 +207,20 @@ Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow
 funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
 the test garden records.
 
+## Signing page events
+
+The App's signing pages, where a person links an account, publishes or reviews a report, grants
+or revokes the Agent's permissions, or recovers a link, record what went wrong there (PRD-1508).
+Read them in the App project. They name the page, its stage, the purpose and a failure code, and
+never the request, its link, the account or what is signed.
+
+| Event | Meaning |
+|---|---|
+| `agent_ceremony_failed` | The page showed a failure, recorded once when it appears, with the `stage` it was in when it failed. `page` is `reporting`, `recovery` or `permissions`; `failure` is the page's code, such as `expired` (the link no longer works), `declined`, `wrong_account`, `not_yours`, `offline`, `outcome_unknown`, `wrong_code` or `unknown`, or for a report or decision that did not go, `not_sent` or `failed`, recorded when the page saw it go wrong, never when it opens or reloads on an old one. On the reporting page an `unknown` failure also records `error_tracked` with the error. A failure repeated without being cleared, such as a second wrong recovery code, is recorded once. |
+| `agent_ceremony_wait_stalled` | A wait on the system, not on the person, lasted past two minutes in one stage while the page was in view: a sent report or grant whose result has not come, a recovery being applied, or permissions being read. Recorded once per stage, with `waited_ms`, the time since the wait began; time with the page hidden pauses the two minutes but counts in `waited_ms`. A pairing that waits for the person's code in the chat, a Safe proposal waiting on its other signers, a wallet prompt, and a sent revoke waiting for the person to check again are not stalls. |
+
+Both are recorded with a throwaway identity, so a person signed in on the same browser is not named.
+
 ## Event contract
 
 The Observability Implementation Plan names a lifecycle for each workflow: `<workflow>_started`,

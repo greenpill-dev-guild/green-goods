@@ -112,6 +112,33 @@ export function shouldPollCeremony(state: PollState): boolean {
   return waiting && Boolean(state.operation || state.grant);
 }
 
+/**
+ * Whether the page waits on the system rather than on people: it polls, but not for a chat
+ * pairing, which waits on the person's code, nor for a Safe proposal, which waits on its other
+ * signers. The Agent says so after a reload; before it knows, the wallet's answer said so.
+ */
+export function waitsOnSystem(state: PollState & { awaitingSigners: boolean }): boolean {
+  if (state.stage === "pairing") return false;
+  if (state.awaitingSigners || state.operation?.attempt?.awaitingSigners) return false;
+  return shouldPollCeremony(state);
+}
+
+/**
+ * A publish that did not go lands on `not_sent` or `failed` with no typed failure, and that stage
+ * is the failure; an unknown outcome is a typed one. Either counts only when the page moved there
+ * from a stage it was watching: sending, or checking an operation or grant it already held. A
+ * page that opens on an old failure, or reloads into it, is not seeing a new one.
+ */
+export const REPORTING_UNSENT = {
+  stages: ["not_sent", "failed"],
+  errors: ["outcome_unknown"],
+  after: ["loading", "signing", "submitted", "grant_signing", "grant_submitted"],
+} as const satisfies {
+  stages: readonly CeremonyStage[];
+  errors: readonly CeremonyFailure[];
+  after: readonly CeremonyStage[];
+};
+
 /** The record a status check reads: the grant's activation, the chat pairing, or the operation. */
 export function ceremonyPollKey(state: PollState, challengeId: string | null) {
   if (state.grant && (state.stage === "grant_submitted" || state.stage === "loading")) {

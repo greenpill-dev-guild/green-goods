@@ -306,8 +306,10 @@ describe("pool and batch endings", () => {
  * list may only shrink.
  */
 const RECORDED_ELSEWHERE: Record<string, string> = {
-  "agent-reporting/useAgentReportingPermissions.ts": "the bot's records belong to PRD-1508",
-  "agent-reporting/useCeremonyAccount.ts": "the bot's records belong to PRD-1508",
+  "agent-reporting/useAgentReportingPermissions.ts":
+    "records failures and stalls as agent_ceremony_*, not a send act; a revoke that lands records nothing",
+  "agent-reporting/useCeremonyAccount.ts":
+    "records failures and stalls as agent_ceremony_*, not a send act; a proof that lands records nothing",
   "blockchain/useContractTxSender.ts": "the primitive itself; its callers record the act",
   "blockchain/useTransactionSender.ts": "the primitive itself; its callers record the act",
   "garden/createGardenOperation.ts": "member changes record admin_member_*",

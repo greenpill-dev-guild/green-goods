@@ -158,7 +158,13 @@ const operationViewSchema = z.object({
   attemptVersion: z.number().int(),
   envelope: envelopeSchema.nullable(),
   attempt: z
-    .object({ attemptId: z.string(), attemptNumber: z.number().int(), state: z.string() })
+    .object({
+      attemptId: z.string(),
+      attemptNumber: z.number().int(),
+      state: z.string(),
+      /** A sent owner attempt waiting on a Safe's other signers; older Agents omit it. */
+      awaitingSigners: z.boolean().optional(),
+    })
     .nullable(),
   transactionHash: hex.nullable(),
   attestationUid: hex.nullable(),
