@@ -88,11 +88,28 @@ const workAttest = (garden: string, data: Hex) => {
   );
 };
 
-/** Whether a call links a Work to this promise's requirement. */
-const linksWork = (id: bigint, index: number, data: Hex) => {
+/** Whether a call links this Work to this promise's requirement. */
+const linksWork = (id: bigint, work: Hex, index: number, data: Hex) => {
   const { functionName, args } = decodeFunctionData({ abi, data });
-  return functionName === "linkWork" && args?.[0] === id && Number(args[2]) === index;
+  return (
+    functionName === "linkWork" &&
+    args?.[0] === id &&
+    String(args[1]).toLowerCase() === work.toLowerCase() &&
+    Number(args[2]) === index
+  );
 };
+
+/**
+ * A linked-Work case's calls, in order: one work attestation to the test garden, then one link of
+ * that same Work, read from the attestation's receipt, to this promise's requirement.
+ */
+const linkedWorkCalls =
+  (qa: QaCase, ctx: LocalContext, id: bigint, index: number) => async (data: Hex) => {
+    if (qa.broadcasts.length === 0) return workAttest(ctx.garden, data);
+    if (qa.broadcasts.length !== 1) return false;
+    const { uid } = await event(qa.broadcasts[0] as Hex, eas, ctx.gardener, "Attested");
+    return linksWork(id, uid as Hex, index, data);
+  };
 
 /**
  * From the promise's Link Work, starts a new Work for the requirement and fills its Learning
@@ -277,7 +294,7 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
   await qa.authorizeWrite(app, ctx.garden, {
     requests: UPLOADS,
     contracts: [eas, moduleAddress],
-    acceptsCall: (data) => workAttest(ctx.garden, data) || linksWork(id, index, data),
+    acceptsCall: linkedWorkCalls(qa, ctx, id, index),
   });
   const upload = await newLinkedWork(app, ctx, id, marker(`PWA-119 Work ${round}`));
   await upload.click();
@@ -373,7 +390,7 @@ test.describe("Linked Work, gardener", () => {
     await qa.authorizeWrite(app, ctx.garden, {
       requests: UPLOADS,
       contracts: [eas, moduleAddress],
-      acceptsCall: (data) => workAttest(ctx.garden, data) || linksWork(id, index, data),
+      acceptsCall: linkedWorkCalls(qa, ctx, id, index),
     });
     await queueWhileUnconfirmed(qa, app, ctx, notes);
     expect(qa.broadcasts, "nothing sent while the connection is unconfirmed").toEqual([]);
