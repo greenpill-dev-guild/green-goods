@@ -11,15 +11,23 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const claude = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"));
 const codex = JSON.parse(readFileSync(join(root, ".codex/hooks.json"), "utf8"));
 
+// A busy machine can take tens of seconds to start a hook (a 20-second limit still timed out on a loaded dev
+// machine); a hook that hangs still fails at this limit.
+const HOOK_TIMEOUT_MS = 60_000;
+
 function invoke(command, input, env = {}) {
   const result = spawnSync("/bin/bash", ["-c", command], {
     cwd: root,
     input: typeof input === "string" ? input : JSON.stringify(input),
     env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...env },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: HOOK_TIMEOUT_MS,
   });
-  assert.ifError(result.error);
+  // A hook may decide without reading its event, as an edit floor that only prints its message does. When it exits
+  // before Node has written the event, the write fails with EPIPE, but the hook ran and exited on its own, so its exit
+  // code and message are its answer.
+  const exitedWithoutReading = result.error?.code === "EPIPE" && result.status !== null;
+  if (!exitedWithoutReading) assert.ifError(result.error);
   return { code: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -35,6 +43,13 @@ function commandHooks(harness, command) {
     .flatMap((entry) => entry.hooks)
     .map((hook) => invoke(hook.command, { tool_name: "Bash", tool_input: { command } }));
 }
+
+test("a hook that exits without reading its event still gives its exit code and message", () => {
+  // More than a pipe holds, so the hook is always gone before the whole event is written.
+  const result = invoke("echo 'BLOCKED: stop' >&2; exit 2", "x".repeat(1 << 20));
+  assert.equal(result.code, 2);
+  assert.match(result.output, /BLOCKED: stop/);
+});
 
 test("completion reports documented stdin identity without interpreting failure words", () => {
   const result = eventHook("TaskCompleted", {
