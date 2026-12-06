@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Grove C0b storage fixture</title>
+<h1>C0b storage fixture</h1>
+<p id="context"></p>
+<fieldset disabled>
+  <legend>Dec 7 setup only</legend>
+  <button id="offline">Prepare offline page</button>
+  <button id="marker">Add entry-point marker</button>
+  <button id="markers">Read visible markers</button>
+  <button id="seed">Seed this store once</button>
+  <button id="persist">Request persistent storage</button>
+</fieldset>
+<fieldset disabled>
+  <legend>Offline reading</legend>
+  <button id="read">Check key and three captures</button>
+</fieldset>
+<pre id="result" role="status"></pre>
+<script src="fixture.js"></script>
+</html>
