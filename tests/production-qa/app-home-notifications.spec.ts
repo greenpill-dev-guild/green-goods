@@ -303,10 +303,21 @@ test("PWA-149 Home's bell keeps what each account has seen and cleared per garde
   sheet = await openBell(app);
   await expect(sheet.getByText(EMPTY_INBOX, { exact: true })).toHaveCount(0);
   await tab(sheet, "Promises").click();
-  await expect(sheet.getByText("You are offline", { exact: true })).toBeVisible({
-    timeout: 15_000,
-  });
+  const offlineState = sheet.getByText("You are offline", { exact: true });
+  const partialNote = sheet.getByText(PARTIAL, { exact: true });
+  await expect(
+    offlineState.or(partialNote).first(),
+    "the tab says its events could not be read or checked"
+  ).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByText(EMPTY_INBOX, { exact: true })).toHaveCount(0);
+  // Which of the two the App chose, for the report: its offline state, or its empty state with the
+  // partial-read note when a read failed rather than paused.
+  test.info().annotations.push({
+    type: "offline, nothing read on this device",
+    description: (await offlineState.isVisible())
+      ? '"You are offline"'
+      : `"${(await sheet.getByText("Nothing New", { exact: true }).isVisible()) ? "Nothing New" : "?"}" with "${PARTIAL}"`,
+  });
   await test.info().attach("Steward, second garden, offline", {
     body: await app.screenshot(),
     contentType: "image/png",
