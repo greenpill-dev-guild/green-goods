@@ -139,12 +139,22 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
   const title = titleFor(id);
   await form.getByLabel(/^title/i).fill(title);
   await next.click();
-  if (!work) await form.getByLabel(/^unit/i).fill("visits");
+  // The Unit starts empty on the current seed form, so each kind names its own.
+  const unit = work ? "hours" : "visits";
+  await form.getByLabel(/^unit/i).fill(unit);
   await form.getByLabel(/^amount/i).fill("1");
   let actionUID: bigint | undefined;
   if (work) {
     await form.getByRole("button", { name: "Add Action" }).click();
     const action = form.getByLabel("Action", { exact: true });
+    // The chooser fills only once the Hub has read every action's instructions, seconds after the
+    // row appears; until then it holds only its placeholder.
+    await expect
+      .poll(() => action.locator("option").count(), {
+        message: "the Action chooser lists the chain's actions",
+        timeout: 45_000,
+      })
+      .toBeGreaterThan(1);
     const choice = action.locator("option:enabled").filter({ hasText: /^Learning Reflection$/i });
     if (!(await choice.count()))
       blocked("Needs the active Learning Reflection action for this garden.");
@@ -193,7 +203,7 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
       p.claimType === 1 &&
       p.claimMode === 0 &&
       p.targetUnits === 1n &&
-      p.unitLabel === (work ? "hours" : "visits") &&
+      p.unitLabel === unit &&
       !p.requiresAssessment &&
       p.counterCommitmentId === 0n &&
       p.consideration.amount === 0n &&
