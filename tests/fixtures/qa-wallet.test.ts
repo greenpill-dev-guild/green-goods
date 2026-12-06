@@ -194,6 +194,32 @@ describe("the QA wallet", () => {
     expect(refusals).toEqual(["eth_sign", "eth_signTypedData", "eth_signTypedData_v3"]);
   });
 
+  it("answers with the account the run selected and tells listeners when it switches", async () => {
+    const page = new EventTarget() as EventTarget & Record<string, unknown>;
+    const config = qaWalletConfig(STEWARD, 42161);
+    config.account = { binding: "__account", event: "qa:accounts" };
+    const gardener = getAddress("0x1111111111111111111111111111111111111111");
+    let selected: string = getAddress(STEWARD);
+    page[config.account.binding] = async () => selected;
+    page[config.binding] = async (method: string) => {
+      refusals.push(method);
+    };
+    vi.stubGlobal("window", page);
+    let wallet: Provider & { on: (event: string, listener: (a: unknown) => void) => void };
+    page.addEventListener("eip6963:announceProvider", (event) => {
+      wallet = (event as CustomEvent).detail.provider;
+    });
+    qaWalletInit(config);
+    await expect(wallet!.request({ method: "eth_accounts" })).resolves.toEqual([selected]);
+    const heard: unknown[] = [];
+    wallet!.on("accountsChanged", (accounts) => heard.push(accounts));
+    selected = gardener;
+    page.dispatchEvent(new CustomEvent("qa:accounts", { detail: [gardener] }));
+    expect(heard).toEqual([[gardener]]);
+    await expect(wallet!.request({ method: "eth_requestAccounts" })).resolves.toEqual([gardener]);
+    expect(refusals).toEqual([]);
+  });
+
   it("needs an address and a chain it knows", () => {
     expect(() => qaWalletConfig("steward", 42161)).toThrow(/address/);
     expect(() => publicRpcUrl(123_456_789_012)).toThrow(/123456789012/);
