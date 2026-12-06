@@ -39,9 +39,12 @@ import { storyCommitment } from "./poolStoryCommitments";
 
 /** A voucher on the pilot's six-decimal tokens. */
 const VOUCHER = 1_000_000n;
-/** Four days out, 10:00 in the viewer's own zone, as a hub day's hours read. */
-const VISIT_START =
-  new Date((STORYBOOK_NOW_SECONDS + 4 * 86_400) * 1000).setHours(10, 0, 0, 0) / 1000;
+/** Yesterday in the viewer's own zone, as a steward enters a visit's day: `YYYY-MM-DD`. */
+const STORY_VISIT_DAY = (() => {
+  const day = new Date((STORYBOOK_NOW_SECONDS - 86_400) * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+})();
 
 const STORY_LINA = "0x52a0000000000000000000000000000000009a1a" as Address;
 const STORY_KWESI = "0x6b30000000000000000000000000000000004b2c" as Address;
@@ -204,29 +207,30 @@ export const STORY_KWESI_ASK = ask(42n, STORY_KWESI, {
   setup: { approvedAt: daysAgo(2) },
 });
 
+/** Mara's hub day is under way: an undated pass whose report is due. */
 export const STORY_MARA_VISIT: VoucherBooking = {
   commitmentId: 43n,
   holder: STORY_MARA,
   setupId: `0x${"a4".repeat(32)}`,
   issuer: TECH_AND_SUN,
   voucherUnits: VOUCHER,
-  service: {
-    kind: "visit",
-    startsAt: VISIT_START,
-    endsAt: VISIT_START + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
-  },
+  service: { kind: "visit", hours: 4, report: null },
   stage: { kind: "in-progress" },
 };
 
-/** Mara's hub day was yesterday: the visit is in, and it waits for Tech and Sun's report. */
-export const STORY_MARA_VISITED: VoucherBooking = {
+/** Tech and Sun reported Mara's whole day yesterday: it waits on Mara to confirm. */
+export const STORY_MARA_REPORTED: VoucherBooking = {
   ...STORY_MARA_VISIT,
   service: {
     kind: "visit",
-    startsAt: VISIT_START - 5 * 86_400,
-    endsAt: VISIT_START - 5 * 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+    hours: 4,
+    report: {
+      visitedOn: STORY_VISIT_DAY,
+      checkedIn: true,
+      usableHours: 4,
+      ofHours: 4,
+      photos: 2,
+    },
   },
 };
 
@@ -355,9 +359,14 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   ...STORY_MARA_VISIT,
   service: {
     kind: "visit",
-    startsAt: VISIT_START - 5 * 86_400,
-    endsAt: VISIT_START - 5 * 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
+    hours: 4,
+    report: {
+      visitedOn: STORY_VISIT_DAY,
+      checkedIn: true,
+      usableHours: 2,
+      ofHours: 4,
+      photos: 1,
+    },
   },
   stage: { kind: "ended-early", returnLimit: VOUCHER / 2n, returnCeiling: 0n },
 };

@@ -99,12 +99,18 @@ export interface VoucherAsk {
   setup: VoucherAskSetup | null;
 }
 
-/** A visit as the steward reports it: evidence for the final split, never a transfer. */
+/**
+ * A visit as the steward reports it: evidence for the final split, never a transfer. Hub days
+ * are undated passes, so the day of the visit is the one the report records.
+ */
 export interface VoucherVisitReport {
+  /** The day of the visit, as the steward entered it: `YYYY-MM-DD`. */
+  visitedOn: string;
   checkedIn: boolean;
   usableHours: number;
   ofHours: number;
   photos: number;
+  note?: string;
 }
 
 export type VoucherBookingService =
@@ -115,7 +121,11 @@ export type VoucherBookingService =
       returnLimit: bigint | null;
       returnCeiling?: bigint;
     }
-  | { kind: "visit"; startsAt: number; endsAt: number; report: VoucherVisitReport }
+  /**
+   * A hub day: an undated pass of `hours`, whose report is due once the booking has started and
+   * null until the steward reports it.
+   */
+  | { kind: "visit"; hours: number; report: VoucherVisitReport | null }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
 export type VoucherBookingStage =

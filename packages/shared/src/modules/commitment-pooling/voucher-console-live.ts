@@ -17,12 +17,22 @@ import { serviceLiveCall } from "./service-access-live-commands";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
 import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
+import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
 } from "./voucher-console";
+
+/**
+ * An evidence document by CID. The document store loads only when a hub day's evidence is read:
+ * it binds the IPFS gateway as it loads, which the rest of the console never needs.
+ */
+async function readEvidenceDocument(cid: string): Promise<unknown> {
+  const { commitmentDocumentStore } = await import("./document-store");
+  return commitmentDocumentStore.readJson(cid);
+}
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
   leg?.state === "pending" || leg?.state === "failed";
@@ -205,6 +215,15 @@ export async function readLiveVoucherConsole(
       )
         continue;
       const final = d.finalAllocation;
+      const visitHours = voucherVisitHours(
+        {
+          token: a.token,
+          issuer: a.issuer,
+          serviceUnits: a.serviceUnits,
+          unitLabel: source.offer!.unitLabel,
+        },
+        deps.issuerRoutes
+      );
       const releaseNeedsExecution = needsExecution(final?.release);
       const refundNeedsExecution = needsExecution(final?.refund);
       bookings.push({
@@ -213,15 +232,19 @@ export async function readLiveVoucherConsole(
         setupId,
         issuer,
         voucherUnits: a.voucherUnits,
-        service: {
-          kind: "units",
-          units: a.serviceUnits,
-          label: source.offer!.unitLabel,
-          // This is the contract ceiling for a new issuer permission, not a calculated remedy entitlement.
-          // Safe signers must review the pinned service/remedy terms before authorizing it.
-          returnLimit: d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
-          returnCeiling: d.issuerReturnCeiling ?? 0n,
-        },
+        service:
+          visitHours !== null
+            ? { kind: "visit", hours: visitHours, report: null }
+            : {
+                kind: "units",
+                units: a.serviceUnits,
+                label: source.offer!.unitLabel,
+                // This is the contract ceiling for a new issuer permission, not a calculated remedy entitlement.
+                // Safe signers must review the pinned service/remedy terms before authorizing it.
+                returnLimit:
+                  d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
+                returnCeiling: d.issuerReturnCeiling ?? 0n,
+              },
         stage:
           releaseNeedsExecution || refundNeedsExecution
             ? {
@@ -246,12 +269,27 @@ export async function readLiveVoucherConsole(
               : { kind: "in-progress" },
       });
     }
+    // A hub day's report is evidence on its promise; reading it never decides custody.
+    const visits = bookings.filter((booking) => booking.service.kind === "visit");
+    const evidence = await readVoucherVisitReports(
+      { chainId: input.chainId, commitmentIds: visits.map((booking) => booking.commitmentId) },
+      { reader, readJson: deps.readJson ?? readEvidenceDocument }
+    ).catch((error: unknown) => {
+      logger.warn("Hub-day visit reports are unavailable", { error, garden: input.garden });
+      return { reports: new Map<bigint, never>(), unreadable: true };
+    });
+    for (const booking of visits)
+      if (booking.service.kind === "visit")
+        booking.service.report = evidence.reports.get(booking.commitmentId) ?? null;
     snapshot.asks = asks;
     snapshot.bookings = bookings;
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the
     // source chain can each leave a booking out.
     snapshot.incomplete =
-      result.data.VoucherServiceSetup.length > 100 || awaitingActivation || !(await current);
+      result.data.VoucherServiceSetup.length > 100 ||
+      awaitingActivation ||
+      evidence.unreadable ||
+      !(await current);
   } catch (error) {
     snapshot.status = "unavailable";
     logger.warn("Voucher console discovery is unavailable", { error, garden: input.garden });

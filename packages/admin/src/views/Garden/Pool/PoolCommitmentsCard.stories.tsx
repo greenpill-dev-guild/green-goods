@@ -26,6 +26,7 @@ import {
   STORY_GREEN_GOODS_VOUCHERS,
   STORY_HUB_DAY_TITLES,
   STORY_LONG_NAME_MEMBER,
+  STORY_MARA_REPORTED,
   STORY_MARA_VISIT,
   STORY_TECH_AND_SUN_COMMITMENTS,
   STORY_TECH_AND_SUN_VOUCHERS,
@@ -548,6 +549,33 @@ export const VoucherGroupedBooking: Story = {
     await expect(within(group).getByText("2 of 3 open")).toBeVisible();
     await expect(within(group).getByText(/Takes 1 Tech and Sun voucher/)).toBeVisible();
     await expect(canvas.queryByTestId("pool-commitment-61")).toBeNull();
+  },
+};
+
+/**
+ * PRD-1669: hub days are undated passes. Mara's visit is reported, so its offer's row says the day
+ * the report records and that it waits on Mara, with no act for the steward.
+ */
+export const VoucherVisitReported: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    console: storyPoolConsole({
+      commitments: STORY_TECH_AND_SUN_COMMITMENTS,
+      claims: [],
+      titles: STORY_VOUCHER_TITLES,
+    }),
+    vouchers: storyVoucherConsole({
+      ...STORY_TECH_AND_SUN_VOUCHERS,
+      asks: [],
+      bookings: [STORY_MARA_REPORTED],
+    }),
+  },
+  beforeEach: nameVoucherMembers,
+  play: async ({ canvasElement }) => {
+    const row = within(await within(canvasElement).findByTestId("pool-commitment-43"));
+    await expect(row.getByText(/Visited .* · 4 of 4 hours/)).toBeVisible();
+    await expect(row.getByText("Reported")).toBeVisible();
+    await expect(row.queryByRole("button", { name: /Report Visit/ })).toBeNull();
   },
 };
 

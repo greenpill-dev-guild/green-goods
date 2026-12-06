@@ -29,7 +29,7 @@ import {
   STORY_KWESI_ASK,
   STORY_LINA_ASK,
   STORY_LONG_NAME_MEMBER,
-  STORY_MARA_VISITED,
+  STORY_MARA_VISIT,
   STORY_TECH_AND_SUN_COMMITMENTS,
   STORY_TECH_AND_SUN_CLAIMS,
   STORY_TECH_AND_SUN_MEMBER_CLAIMS,
@@ -395,7 +395,7 @@ export const VoucherEveryAct: Story = {
     }),
     vouchers: storyVoucherConsole({
       ...STORY_TECH_AND_SUN_VOUCHERS,
-      bookings: [STORY_MARA_VISITED],
+      bookings: [STORY_MARA_VISIT],
     }),
     target: { gardenName: "Tech and Sun", isProtocol: false },
     safe: STORY_TECH_AND_SUN_SAFE,
@@ -415,14 +415,14 @@ export const VoucherEveryAct: Story = {
   },
 };
 
-/** Report Visit… opens the visit's facts; once reported, the row keeps its outcome for the visit. */
+/** Report Visit… opens the visit, whose report is due; once reported, the row keeps its outcome. */
 export const VoucherReportVisit: Story = {
   ...VoucherEveryAct,
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
     await userEvent.click(await card.findByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    await expect(within(dialog).getByText("Mara checked in")).toBeVisible();
+    await expect(within(dialog).getByText("Not reported yet")).toBeVisible();
     await userEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
     const row = card.getByTestId("pool-booking-43");
     await waitFor(() => expect(within(row).getByText("Reported")).toBeVisible());
@@ -475,7 +475,7 @@ export const VoucherReportedLongNamePt: Story = {
     ...VoucherEveryAct.args,
     vouchers: storyVoucherConsole({
       ...STORY_TECH_AND_SUN_VOUCHERS,
-      bookings: [{ ...STORY_MARA_VISITED, holder: STORY_LONG_NAME_MEMBER }],
+      bookings: [{ ...STORY_MARA_VISIT, holder: STORY_LONG_NAME_MEMBER }],
     }),
   },
   decorators: [

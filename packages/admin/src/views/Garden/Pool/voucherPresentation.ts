@@ -12,7 +12,7 @@ import {
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { IntlShape } from "react-intl";
 import { formatUnits } from "viem";
-import { clockTime, dayText, dueDateText, exactTime, isoTime } from "./poolTime";
+import { dayText, dueDateText, fullDay, visitDayMs } from "./poolTime";
 import { type VoucherBookingAct, voucherBookingAct } from "./voucherBookingActs";
 
 type Intl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatTime" | "formatDateToParts">;
@@ -308,7 +308,10 @@ function voucherBookingRow(
                 id: "hub.garden.pool.voucher.row.endedEarlyHours",
                 defaultMessage: "Ended early · {used} of {of} hours",
               },
-              { used: service.report.usableHours, of: service.report.ofHours }
+              {
+                used: service.report?.usableHours ?? 0,
+                of: service.report?.ofHours ?? service.hours,
+              }
             )
           : service.kind === "units"
             ? formatMessage(
@@ -355,24 +358,43 @@ function voucherBookingRow(
     };
   }
   if (service.kind === "visit") {
-    const start = service.startsAt * 1000;
+    // A hub day is an undated pass: its day is the one its report records.
+    if (!service.report)
+      return {
+        note: formatMessage(
+          {
+            id: "hub.garden.pool.voucher.row.visitDue",
+            defaultMessage: "{hours}-hour hub day · report due",
+          },
+          { hours: service.hours }
+        ),
+        status: null,
+        act,
+      };
+    const day = visitDayMs(service.report.visitedOn);
     return {
       note: {
         text: formatMessage(
           {
-            id: "hub.garden.pool.voucher.row.visit",
-            defaultMessage: "Visit {date}, {start} to {end}",
+            id: "hub.garden.pool.voucher.row.visitReported",
+            defaultMessage: "Visited {date} · {used} of {of} hours",
           },
           {
-            date: dayText(intl, start, nowMs),
-            start: clockTime(intl, start),
-            end: clockTime(intl, service.endsAt * 1000),
+            date: dayText(intl, day, nowMs),
+            used: service.report.usableHours,
+            of: service.report.ofHours,
           }
         ),
-        dateTime: isoTime(start),
-        title: exactTime(intl, start),
+        dateTime: service.report.visitedOn,
+        title: fullDay(intl, day),
       },
-      status: null,
+      status: {
+        label: formatMessage({
+          id: "hub.garden.pool.voucher.row.reported",
+          defaultMessage: "Reported",
+        }),
+        tone: "neutral",
+      },
       act,
     };
   }
