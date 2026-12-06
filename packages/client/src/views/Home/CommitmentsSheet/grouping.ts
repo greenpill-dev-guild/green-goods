@@ -8,6 +8,7 @@ import type {
   ServiceAccessSnapshot,
 } from "@green-goods/shared/commitment-pooling";
 import { identicalOpenCopyKey } from "@green-goods/shared/modules/commitment-pooling/display-groups";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import { bookingNeedsYouOf, mayBeBooking } from "../Garden/Commitment/serviceBooking";
 
 /**
@@ -23,6 +24,18 @@ export interface GardenGroup {
   key: string;
   gardenName: string;
   rows: InboxCommitment[];
+}
+
+/** Whom and where a list's booking reads are for: the reader, on the chain the list reads. */
+export function bookingReadScope(
+  viewer: Address | null,
+  chainId: number
+): { viewer: Address | null; sourceChainId: number; coreModule: Address } {
+  return {
+    viewer,
+    sourceChainId: chainId,
+    coreModule: getNetworkContracts(chainId).commitmentPoolingModule as Address,
+  };
 }
 
 /**
