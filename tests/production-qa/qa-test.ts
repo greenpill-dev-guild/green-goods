@@ -22,6 +22,7 @@ import { chainHandler } from "../fixtures/qa-injection-chain";
 import { easHandler } from "../fixtures/qa-injection-eas";
 import { QA_SCENARIOS } from "./qa-scenarios";
 import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
+import { DEVICE_SCENARIOS } from "./qa-scenarios-device";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
 import {
   KEPT_LOCAL,
@@ -96,7 +97,7 @@ const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "b
 
 /** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
 const SCENARIOS: Record<string, ScenarioBuilder> = {};
-for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
+for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS, DEVICE_SCENARIOS])
   for (const [caseId, build] of Object.entries(registry)) {
     if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
     SCENARIOS[caseId] = build;
@@ -434,17 +435,19 @@ export const test = base.extend<
           type: "injected state",
           description: injection.error
             ? `scenario failed: ${injection.error}`
-            : `${injection.summary ?? "scenario not reached"} (${injection.pageAnswers} answers to the page, ${injection.queries} in all)`,
+            : `${injection.summary ?? "scenario not reached"}${injection.device ? `; on this device: ${injection.device}` : ""} (${injection.pageAnswers} answers to the page, ${injection.queries} in all${injection.deviceRows ? `, ${injection.deviceRows} rows written to the device` : ""})`,
         });
       }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
-      // A pass with injected state needs the page itself to have read the changed records.
+      // A pass with injected state needs the page itself to have read the changed records, or rows
+      // written to the device, which the case then saw the page show.
       const unproven =
         injection !== undefined &&
         !blockedNote &&
         testInfo.status === "passed" &&
-        injection.pageAnswers === 0;
+        injection.pageAnswers === 0 &&
+        injection.deviceRows === 0;
       const verdict =
         refused.length || injection?.error || unproven
           ? "fail"
