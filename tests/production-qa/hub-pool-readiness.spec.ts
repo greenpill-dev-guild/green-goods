@@ -398,6 +398,84 @@ test("ADM-124 Read Again restores the payout plan after an interrupted settlemen
   expect(await hub.evaluate(() => performance.timeOrigin)).toBe(before);
 });
 
+test("ADM-123 A rejected wallet prompt leaves a queued or dispatched disbursement unchanged", async ({
+  qa,
+}) => {
+  test.setTimeout(180_000);
+  if (!profile.gardenAddress || profile.chainId !== 42161)
+    blocked("Needs the Arbitrum QA garden profile.");
+  const garden = profile.gardenAddress;
+  const site = await qa.openSite("/fund");
+  const { Disbursement: payouts } = await query<{
+    Disbursement: { commitmentId: string; disbursementId: string; state: string }[];
+  }>(
+    site,
+    await deployedIndexer(site),
+    `query($g:String!){
+    Disbursement(where:{chainId:{_eq:42161},executorGarden:{_ilike:$g},commitmentId:{_gt:"0"},payoutPlanId:{_gt:"0"},
+      kind:{_in:[GARDEN_BENEFICIARY,CONTRIBUTOR_CONSIDERATION]},amount:{_gt:"0"},state:{_in:[QUEUED,DISPATCHED]}},
+      order_by:{disbursementId:desc},limit:1){commitmentId disbursementId state}}`,
+    { g: garden }
+  );
+  const target =
+    payouts[0] ?? blocked("Needs a prepared or dispatched earned payout from the QA garden.");
+  const hub = await qa.openHub("/");
+  await skipTermsWhenAsked(hub);
+  await signInHub(hub);
+  await hub.goto(
+    new URL(`/garden/pool/${BigInt(target.commitmentId)}?gardenId=${garden}`, profile.hubOrigin)
+      .href
+  );
+  const panel = hub.locator('[data-component="CommitmentSettlement"]');
+  await expect(panel).toBeVisible({ timeout: 45_000 });
+  const row = panel.locator(`[data-disbursement="${BigInt(target.disbursementId)}"]`);
+  const act = row.getByRole("button", {
+    name: target.state === "QUEUED" ? "Dispatch…" : "Resend…",
+    exact: true,
+  });
+  const reason = panel
+    .getByTestId("settlement-blockers")
+    .or(row.getByTestId("settlement-resend-block"))
+    .first();
+  await expect(act.or(reason).first()).toBeVisible({ timeout: 45_000 });
+  // The blockers list also stands for reads still under way: "Reading the settlement module…"
+  // while the chain is read, then "…Celo Safe balance and limits haven't been read" while the
+  // paying Safe's funding is (several Celo reads, often the slower). Only a list that outlasts
+  // both reads is a reason to stop.
+  const offered = await act
+    .waitFor({ state: "visible", timeout: 60_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!offered) blocked(await reason.innerText());
+  await expect(act).toBeEnabled();
+  const display = await row.getAttribute("data-display");
+  const before = await row.innerText();
+  await act.click();
+  const review = hub.getByRole("alertdialog", { name: /review before sending/i });
+  await expect(review).toContainText(`#${target.disbursementId}`);
+  await review.getByRole("button", { name: "Send Transaction", exact: true }).click();
+  // The QA wallet answers the send as a user rejection (EIP-1193 4001): nothing is signed or sent.
+  const status = panel.getByTestId("settlement-act-status");
+  await expect(status).toHaveAttribute("data-phase", "failed", { timeout: 45_000 });
+  await expect(status).toHaveText(
+    "The transaction failed or was rejected. Nothing changed on chain."
+  );
+  await expect(review).toBeHidden();
+  // That one refused send is the rejection under test, so it is taken off the refused writes
+  // here and recorded instead; any other refused request still fails the case.
+  await expect.poll(() => qa.writes).toEqual(["wallet refused eth_sendTransaction"]);
+  qa.writes.length = 0;
+  test.info().annotations.push({
+    type: "wallet rejection",
+    description: `the QA wallet refused the send for disbursement #${target.disbursementId} with code 4001`,
+  });
+  expect(qa.broadcasts).toEqual([]);
+  await expect(row).toHaveAttribute("data-display", display ?? "");
+  await expect.poll(() => row.innerText()).toBe(before);
+  await expect(row).not.toContainText(/failed/i);
+  await expect(act).toBeEnabled();
+});
+
 test("ADM-154 A ready settlement keeps its funding state when the read is refreshed", async ({
   qa,
 }) => {

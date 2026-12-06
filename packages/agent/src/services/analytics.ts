@@ -1,7 +1,4 @@
 import { createHash } from "node:crypto";
-import { PostHog } from "posthog-node";
-import { createLogger } from "./logger";
-import type { InboundMessage, OutboundResponse, Platform } from "../types";
 import {
   classifyTestTraffic,
   normalizeTelemetryAddress,
@@ -13,6 +10,9 @@ import type {
   GardenJoinRequestedVia,
   GardenJoinRequestKind,
 } from "@green-goods/shared/public-contracts/join-requests";
+import { PostHog } from "posthog-node";
+import type { InboundMessage, OutboundResponse, Platform } from "../types";
+import { createLogger } from "./logger";
 
 const log = createLogger("analytics");
 const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
@@ -31,7 +31,9 @@ export type AgentAnalyticsEvent =
   | "join_request_expired"
   | "funding_intent_started"
   | "funding_intent_ended"
-  | "upload_sign_ended";
+  | "upload_sign_ended"
+  | "report_stage_changed"
+  | "reports_stuck_counted";
 
 type AgentAnalyticsProperties = Record<string, boolean | number | string | null | undefined>;
 
@@ -262,6 +264,33 @@ export function trackUploadSignEnded(
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
     { garden }
   );
+}
+
+/**
+ * A report's publication or decision entered a stage (PRD-1508). Its ids are the Agent's own, and
+ * nothing names the reporter, the chat or what was reported.
+ */
+export function trackReportStageChanged(
+  properties: {
+    operation_id: string;
+    report_kind: string;
+    stage: string;
+    previous_stage: string | null;
+    failure_code?: string;
+  },
+  garden?: string
+): Promise<void> {
+  return trackAgentEvent(
+    "report_stage_changed",
+    RUNTIME_DISTINCT_ID,
+    { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
+    { garden }
+  );
+}
+
+/** The regular count of reports stuck in a stage they should pass (PRD-1508). */
+export function trackReportsStuckCounted(properties: Record<string, number>): Promise<void> {
+  return trackAgentEvent("reports_stuck_counted", RUNTIME_DISTINCT_ID, properties);
 }
 
 export async function trackAgentMessageReceived(message: InboundMessage): Promise<void> {

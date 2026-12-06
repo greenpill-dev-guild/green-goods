@@ -192,7 +192,8 @@ carry PRD-1553 record these events.
 
 ## Agent attempt events
 
-The Agent records card funding and upload signing as attempts (PRD-1561). Read them in the Agent
+The Agent records card funding and upload signing as attempts (PRD-1561), and each chat report's
+stages (PRD-1508). Read them in the Agent
 project (262124). Each carries `schema_version: 1` and the Agent's segmentation fields, and no
 address, amount or email.
 
@@ -200,12 +201,28 @@ address, amount or email.
 |---|---|
 | `funding_intent_started` | A funding intent was created: a card checkout, or a Card Endow proof the visitor's own wallet already settled. `attempt_id` is the intent's id, so an automatic retry with the same client request id shares it, and a new press gets a new one. |
 | `funding_intent_ended` | The intent's status first settled. `outcome` is `confirmed` (`funded` or `funded_late`), `failed` (`failed` or `refunded`) or `cancelled` (`expired`: an abandoned checkout, never a technical failure). `funding_status` and `failure_code` give the detail. A provider that funds an intent after it expired records a second ending with `funding_status: funded_late`; count the latest ending per `attempt_id`. |
+| `report_stage_changed` | A chat report's publication (`report_kind: work`) or decision (`review`) entered a stage: `preparing`, `prepared`, `preparation_failed`, `sending`, `reconciling`, `published`, `failed` or `cancelled` (PRD-1508). Recorded once its write commits. `operation_id` is a keyed id for the report, so its stages join, and it cannot be joined to the work's public metadata, where the Agent's own operation id is published; `previous_stage` is the stage it left, or null when it was created or a newer revision superseded it; `failure_code` says why it failed or was cancelled. A write that keeps the stage records nothing. Nothing names the reporter, the chat or what was reported. |
+| `reports_stuck_counted` | Every 15 minutes, the number of reports sitting longer than 30 minutes in a stage they should pass on their own (`created`, `preparing`, `sending`, `reconciling`, and `prepared` when the Agent signs it): `stuck_total`, `stuck_after_ms`, `count_slot` (the 15-minute slot, so a count a restart repeated can be dropped), and `stuck_<kind>_<stage>` for each group with any. An owner's prepared report waits on their signature, a Safe proposal in `reconciling` waits on its co-signers, and a report whose draft or review was cancelled or expired is abandoned; none of them counts. A count of zero is recorded too. The clock is the report's last write, so a report rewritten in the same stage, such as a reconciliation retrying, counts only after 30 minutes without a write. |
 | `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. `attempt_id` is the App's Submit attempt the upload belongs to, from App builds made in December 2026 on (PRD-1601): a work's photos, audio and metadata uploaded during the Submit, or later by the queue's preparation or its automatic retries, all name the Submit's press, or the later press that sent the held work again. Other uploads, and older builds, send none. |
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
 `destination_type`, `source_route` and `chain_id`. Their `is_test_garden` is `unknown` today: the
 funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
 the test garden records.
+
+## Signing page events
+
+The App's signing pages, where a person links an account, publishes or reviews a report, grants
+or revokes the Agent's permissions, or recovers a link, record what went wrong there (PRD-1508).
+Read them in the App project. They name the page, its stage, the purpose and a failure code, and
+never the request, its link, the account or what is signed.
+
+| Event | Meaning |
+|---|---|
+| `agent_ceremony_failed` | The page showed a failure, recorded once when it appears, with the `stage` it was in when it failed. `page` is `reporting`, `recovery` or `permissions`; `failure` is the page's code, such as `expired` (the link no longer works), `declined`, `wrong_account`, `not_yours`, `offline`, `outcome_unknown`, `wrong_code` or `unknown`, or for a report or decision that did not go, `not_sent` or `failed`, recorded when the page saw it go wrong, never when it opens or reloads on an old one. On the reporting page an `unknown` failure also records `error_tracked` with the error. A failure repeated without being cleared, such as a second wrong recovery code, is recorded once. |
+| `agent_ceremony_wait_stalled` | A wait on the system, not on the person, lasted past two minutes in one stage while the page was in view: a sent report or grant whose result has not come, a recovery being applied, or permissions being read. Recorded once per stage, with `waited_ms`, the time since the wait began; time with the page hidden pauses the two minutes but counts in `waited_ms`. A pairing that waits for the person's code in the chat, a Safe proposal waiting on its other signers, a wallet prompt, and a sent revoke waiting for the person to check again are not stalls. |
+
+Both are recorded with a throwaway identity, so a person signed in on the same browser is not named.
 
 ## Event contract
 
@@ -240,6 +257,19 @@ Rules every new lifecycle event follows:
   offline queue in the browser, so a crash captured offline can carry an id Sentry never received.
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
 
+**Events from before PostHog connects.** The App and the Hub connect PostHog once the page has
+loaded and gone idle. Since PRD-1508, what is tracked before then (events, the sign-in identity and
+the build's registered properties) is held in memory, in order, and handed over when it connects;
+each event keeps the time it happened, the page it happened on and, where the browser can make
+one, an id, so its `timestamp` and `$current_url` are not the delivery's. They are delivered past
+posthog-js's own burst limit, which would drop part of a backlog silently; PostHog's server limits
+still apply. Before
+this, those calls were dropped: about three in four first-screen events over the 30 days to
+2026-11-15, and the identity of a session restored before PostHog connected. A page holds at most
+200 events; past that it sends one `telemetry_events_dropped` with `dropped_count` and `held_limit`
+when PostHog connects. A page closed before PostHog connects still loses what it held, except a
+crash report, which the device keeps.
+
 Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
 an anonymous id reconciled at sign-in; attempt ids on the queue's own job events; funding events by garden address; and `sentry_event_id` on
 unhandled errors.
@@ -251,6 +281,25 @@ unhandled errors.
 Private-default. These questions support QA triage, error investigation and release health.
 
 **Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
+
+**Failed outside reads.** Since PRD-594, a read that failed because an outside service did (the
+public EAS index, the hosted indexer, the Gardens subgraph or the Hypercerts API timed out, could
+not be reached, or answered with a 5xx, 408, 429 or an overload error) is no longer an
+`error_tracked` event. The App and the Hub send `dependency_failed` at warning level instead, at
+most once per tab and endpoint every half hour, and only for a failure on a steady connection.
+PostHog and Sentry keep that limit apart, since either can start first: a failure Sentry was not
+yet running to take still reaches it later. A request that failed before it was sent, such as one
+whose variables cannot be written as JSON, is not a dependency failure. A
+query the service rejected, such as a field its schema lacks, is our bug and stays an
+`error_tracked` event with category `graphql`. The properties are `dependency` (`eas`, `indexer`,
+`gardens-subgraph` or `hypercerts`), `endpoint` (the host only, since a path can carry an API key),
+`operation_name`, `is_timeout`, `timeout_ms`, `error_type`, `error_message` (its first 200
+characters, redacted) and `error_fingerprint` (`dependency::<dependency>::<endpoint>`). So the
+error questions above stop counting outside outages: before the change these reads were 1,024 of
+2,413 `error_tracked` events on App over the 90 days to 2026-11-14. Count the sessions an outage
+reached with a distinct count of `$session_id` on `dependency_failed`, not its events. The query
+functions behind the reads that time out most (gardens, gardeners, works, assessments and garden
+hypercerts) stop a read whose page closed, and a stopped read sends nothing.
 
 **Error hash.** Each matching question hashes an error as `cityHash64(concat(toString(message), '\n', toString(url)))`, where `message` is the normalized message above, so an error sent both ways gets one hash. `message` comes first in each `SELECT` because the hash reads it, and HogQL resolves an alias only after it is defined. The newline keeps the two fields apart, since a URL never contains one: without it, message `ab` on URL `c` and message `a` on URL `bc` would share a hash. HogQL's `concat` reads a missing message or URL as an empty string, so every error gets a hash. This form dates from v1.1.0 (2026-10-19) and replaced the two-argument `cityHash64(a, b)`, which HogQL now rejects. Every hash value changed with it, so a hash recorded before it, such as a QA Sheet `PostHog Hash` cell or an older Linear body, will not match the new hash for the same error. Match such a record by its Linear URL or title instead, as `/qa-triage` and sync-triage-pulse already do when no hash matches. bug-intake keys a recurring parent on a `pattern:posthog-{error-hash-prefix}` label, and Linear had no such label when the hash changed, so no parent needed relabeling.
 

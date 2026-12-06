@@ -298,7 +298,9 @@ export function identify(distinctId: string) {
   if (IS_DEBUG) {
     logger.info(`[PostHog] identify: ${distinctId}`);
   }
-  if (IS_DEV || !isTelemetryReady()) return;
+  // Before the transport connects the stand-in holds it, so events from before sign-in join the
+  // person once it does.
+  if (IS_DEV) return;
   getTelemetrySink().identify?.(distinctId);
 }
 
@@ -324,7 +326,7 @@ export function identifyWithProperties(
       properties as Record<string, unknown>
     );
   }
-  if (IS_DEV || !isTelemetryReady()) return;
+  if (IS_DEV) return;
 
   getTelemetrySink().identify?.(distinctId, {
     // Standard person properties
@@ -347,7 +349,7 @@ export function reset() {
   if (IS_DEBUG) {
     logger.info("[PostHog] reset");
   }
-  if (IS_DEV || !isTelemetryReady()) return;
+  if (IS_DEV) return;
   getTelemetrySink().reset?.();
   // A reset clears registered properties too; put the context back for the next visitor.
   globalPropertiesRegistered = false;
@@ -507,7 +509,9 @@ let globalPropertiesRegistered = false;
  * Call this after PostHog is initialized (e.g., in the AppProvider).
  * Safe to call multiple times - will only register once.
  *
- * @returns true if registration was successful or already done, false if PostHog isn't ready
+ * Before the transport connects, the stand-in holds the registration until it does.
+ *
+ * @returns true once registered or held
  */
 export function registerGlobalProperties(): boolean {
   if (globalPropertiesRegistered) return true;
@@ -518,13 +522,6 @@ export function registerGlobalProperties(): boolean {
     }
     return true;
   }
-  if (!isTelemetryReady()) {
-    if (IS_DEBUG) {
-      logger.warn("[PostHog] Not ready, skipping global properties registration");
-    }
-    return false;
-  }
-
   const context = getAppContext();
 
   // Register super properties - these are included in all events, autocaptured ones too.

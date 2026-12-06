@@ -3,6 +3,7 @@ import { useWorkVisibility } from "../work/useWorkVisibility";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { logger } from "../../modules/app/logger";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import {
   getGardenHypercerts,
   getHypercertById,
@@ -243,7 +244,7 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
 
   const listQuery = useQuery({
     queryKey: listKey,
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       if (!gardenId) {
         throw new ValidationError("gardenId is required for listing hypercerts");
       }
@@ -251,7 +252,13 @@ export function useHypercerts(params: UseHypercertsParams = {}): UseHypercertsRe
       // The row past the window says whether the garden has more: the indexer
       // leaves out records a list never shows before its limit, and the row is
       // read across every status, so a status narrows only what is shown.
-      return getGardenHypercerts(gardenId, chainId, undefined, requested + 1);
+      return getGardenHypercerts(
+        gardenId,
+        chainId,
+        undefined,
+        requested + 1,
+        cancellableReader(greenGoodsIndexer, signal)
+      );
     },
     enabled: Boolean(gardenId) && !hypercertId,
     staleTime: STALE_TIME_MEDIUM,
