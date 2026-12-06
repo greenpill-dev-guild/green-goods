@@ -17,7 +17,6 @@ import { serviceLiveCall } from "./service-access-live-commands";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
 import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
-import { commitmentDocumentStore } from "./document-store";
 import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
@@ -25,6 +24,15 @@ import {
   type VoucherBooking,
   type VoucherConsoleSnapshot,
 } from "./voucher-console";
+
+/**
+ * An evidence document by CID. The document store loads only when a hub day's evidence is read:
+ * it binds the IPFS gateway as it loads, which the rest of the console never needs.
+ */
+async function readEvidenceDocument(cid: string): Promise<unknown> {
+  const { commitmentDocumentStore } = await import("./document-store");
+  return commitmentDocumentStore.readJson(cid);
+}
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
   leg?.state === "pending" || leg?.state === "failed";
@@ -265,7 +273,7 @@ export async function readLiveVoucherConsole(
     const visits = bookings.filter((booking) => booking.service.kind === "visit");
     const evidence = await readVoucherVisitReports(
       { chainId: input.chainId, commitmentIds: visits.map((booking) => booking.commitmentId) },
-      { reader, readJson: deps.readJson ?? ((cid) => commitmentDocumentStore.readJson(cid)) }
+      { reader, readJson: deps.readJson ?? readEvidenceDocument }
     ).catch((error: unknown) => {
       logger.warn("Hub-day visit reports are unavailable", { error, garden: input.garden });
       return { reports: new Map<bigint, never>(), unreadable: true };
