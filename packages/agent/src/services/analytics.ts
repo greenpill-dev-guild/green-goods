@@ -83,12 +83,16 @@ export interface InitAgentAnalyticsOptions {
   /** Comma-separated test account and garden addresses, from the deployment's secrets. */
   testAccounts?: string;
   testGardens?: string;
+  /** Comma-separated slugs of test Card Endow campaigns, which name no garden (PRD-1601). */
+  testCampaigns?: string;
 }
 
 /** The account and garden an event is about, placed against the test records and never sent. */
 export interface AgentEventSubject {
   account?: string | null;
   garden?: string | null;
+  /** A Card Endow campaign's slug, which names no garden address (PRD-1601). */
+  campaign?: string | null;
 }
 
 interface AgentSegmentationRecords {
@@ -96,6 +100,7 @@ interface AgentSegmentationRecords {
   release: string;
   testAccounts: ReadonlySet<string> | null;
   testGardens: ReadonlySet<string> | null;
+  testCampaigns: ReadonlySet<string> | null;
 }
 
 const UNSEGMENTED: AgentSegmentationRecords = {
@@ -103,7 +108,26 @@ const UNSEGMENTED: AgentSegmentationRecords = {
   release: TELEMETRY_UNKNOWN,
   testAccounts: null,
   testGardens: null,
+  testCampaigns: null,
 };
+
+/**
+ * A campaign as the records compare it, trimmed and in lowercase, or null when empty. The Card
+ * Endow routes accept any name a request carries, so every name they can store is one this list
+ * can hold: one unusual name, such as `qa_endow`, never makes the rest of the list unreadable.
+ */
+function campaignSlug(value: string | null | undefined): string | null {
+  const slug = value?.trim().toLowerCase() ?? "";
+  return slug === "" ? null : slug;
+}
+
+/** The test campaigns, or null when unset. */
+function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
+  const slugs = (value?.split(",") ?? [])
+    .map(campaignSlug)
+    .filter((slug): slug is string => slug !== null);
+  return slugs.length === 0 ? null : new Set(slugs);
+}
 
 let client: AgentAnalyticsClient | null = null;
 let records: AgentSegmentationRecords = UNSEGMENTED;
@@ -117,10 +141,10 @@ function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentati
       records.testAccounts,
       normalizeTelemetryAddress(subject.account)
     ),
-    is_test_garden: classifyTestTraffic(
-      records.testGardens,
-      normalizeTelemetryAddress(subject.garden)
-    ),
+    // A Card Endow funding names its campaign by slug where other events name a garden.
+    is_test_garden: normalizeTelemetryAddress(subject.garden)
+      ? classifyTestTraffic(records.testGardens, normalizeTelemetryAddress(subject.garden))
+      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.campaign)),
   };
 }
 
@@ -131,12 +155,14 @@ export function initAgentAnalytics({
   release,
   testAccounts,
   testGardens,
+  testCampaigns,
 }: InitAgentAnalyticsOptions): void {
   records = {
     environment: environment?.trim() || TELEMETRY_UNKNOWN,
     release: release?.trim() || TELEMETRY_UNKNOWN,
     testAccounts: parseTestTrafficAddresses(testAccounts),
     testGardens: parseTestTrafficAddresses(testGardens),
+    testCampaigns: parseTestCampaigns(testCampaigns),
   };
   const trimmedKey = apiKey?.trim();
   if (!enabled || !trimmedKey) {
@@ -233,13 +259,13 @@ type FundingIntentAnalyticsProperties = {
 export function trackFundingIntentEvent(
   event: "funding_intent_started" | "funding_intent_ended",
   properties: FundingIntentAnalyticsProperties,
-  garden: string
+  subject: AgentEventSubject
 ): Promise<void> {
   return trackAgentEvent(
     event,
     RUNTIME_DISTINCT_ID,
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
-    { garden }
+    subject
   );
 }
 
