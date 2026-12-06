@@ -224,6 +224,8 @@ await withRestore({
 
 It reads the setting first, makes the change and runs the checks. Whenever the change landed it then restores the original, even when a check failed or the change threw after it reached the chain. Whether the change landed is read again, not assumed, so a change that never landed costs no restore. The restore is a write too, so the case's approval must cover it. A restore that fails or leaves another value fails the case, and the case's own failure is kept in the message.
 
+The QA signer (`tests/fixtures/qa-signer.ts`) keeps each account's next nonce and sends from one account in turn, so a second send right after a first never reuses the nonce a lagging node still reports.
+
 The case's receipt carries what the helpers did as `writeSafety`: each wait for the indexer, each restore with its original, changed and restored values, and the preview decision. It also names the job.
 
 ## Injected state for deployed reads
