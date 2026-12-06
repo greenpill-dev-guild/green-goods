@@ -195,6 +195,11 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   await expect(marked, "the drawer marks the promise whose act gave up").toHaveCount(1, {
     timeout: 30_000,
   });
+  // Its place in the list, which the mark does not change: the drawer orders by what needs the
+  // gardener, then by promise id.
+  const place = await rows.evaluateAll((all) =>
+    all.findIndex((row) => row.getAttribute("data-pending") === "sendFailed")
+  );
   await marked.click();
   await expect(app, "the marked row is that promise").toHaveURL(
     new RegExp(`/commitments/${commitmentId}$`)
@@ -209,7 +214,14 @@ test("PWA-113 Discard removes a commitment act that gave up", async ({ qa }) => 
   await expect(alert, "Discard removes the alert").toHaveCount(0);
   expect(await onDevice(app, act), "the queue no longer holds the act").toBe(false);
 
+  // The same promise stays listed, in the same place, without its mark.
   await openDrawer();
-  await expect(rows.first(), "the drawer has loaded again").toBeVisible({ timeout: 30_000 });
-  await expect(marked, "the drawer's failure mark clears").toHaveCount(0);
+  const same = rows.nth(place);
+  await expect(same, "the promise is still listed").toBeVisible({ timeout: 30_000 });
+  await expect(same, "its failure mark clears").not.toHaveAttribute("data-pending", "sendFailed");
+  await expect(marked, "no promise is marked").toHaveCount(0);
+  await same.click();
+  await expect(app, "it is the same promise").toHaveURL(
+    new RegExp(`/commitments/${commitmentId}$`)
+  );
 });
