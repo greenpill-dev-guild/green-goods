@@ -9578,7 +9578,7 @@
   "app.voucher.rd.vr.hours": "Usable time",
   "app.voucher.rd.vr.hoursV": "{used} of {of} hours",
   "app.voucher.rd.vr.photos": "Photos",
-  "app.voucher.rd.vr.photosV": "{count, plural, =0 {None} one {# photo} other {# photos}}",
+  "app.voucher.rd.vr.photosV": "{count, plural, one {# photo} other {# photos}}",
   "app.voucher.rd.vr.note": "{issuer}’s note",
   "app.voucher.rd.sh.refundHint": "Up to {most}. Change it if the split should be different.",
   "app.voucher.rd.sh.refundInvalid": "From 0 to {most}",

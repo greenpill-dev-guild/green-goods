@@ -9578,7 +9578,7 @@
   "app.voucher.rd.vr.hours": "Tempo aproveitável",
   "app.voucher.rd.vr.hoursV": "{used} de {of} horas",
   "app.voucher.rd.vr.photos": "Fotos",
-  "app.voucher.rd.vr.photosV": "{count, plural, =0 {Nenhuma} one {# foto} other {# fotos}}",
+  "app.voucher.rd.vr.photosV": "{count, plural, one {# foto} other {# fotos}}",
   "app.voucher.rd.vr.note": "Nota de {issuer}",
   "app.voucher.rd.sh.refundHint": "Até {most}. Altere se a divisão deve ser outra.",
   "app.voucher.rd.sh.refundInvalid": "De 0 a {most}",

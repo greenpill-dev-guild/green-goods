@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useIntl } from "react-intl";
-import { expect, fn, screen, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import {
   bookingStoryCoreState,
   bookingStorySnapshot,
@@ -89,7 +89,8 @@ export const FullDayReported: Story = {
   tags: ["storybook-ci"],
   play: async () => {
     const sheet = within(await screen.findByRole("dialog"));
-    await expect(sheet.getByText("Tech and Sun says you checked in")).toBeVisible();
+    // The sheet slides in: its facts are visible once it has.
+    await waitFor(() => expect(sheet.getByText("Tech and Sun says you checked in")).toBeVisible());
     await expect(sheet.getByText("4 of 4 hours")).toBeVisible();
     await expect(sheet.queryByLabelText("Change what comes back")).toBeNull();
   },
@@ -100,7 +101,7 @@ export const CutShortReported: Story = {
   render: () => <HubDay cutShort />,
   play: async () => {
     const sheet = within(await screen.findByRole("dialog"));
-    await expect(sheet.getByText("2 of 4 hours")).toBeVisible();
+    await waitFor(() => expect(sheet.getByText("2 of 4 hours")).toBeVisible());
     await expect(sheet.getByText("The hub lost power at noon.")).toBeVisible();
     await expect(sheet.getByLabelText("Change what comes back")).toHaveValue("0.5");
   },
