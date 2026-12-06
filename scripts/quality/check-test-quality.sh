@@ -11,6 +11,7 @@
 #   7. Shared tests in the shared module graph mock and stub nothing, and none runs twice
 #   8. A new test file holds at least four cases or says why it needs its own file
 #   9. Shared tests import test-utils leaf modules, not the barrel
+#  10. Solidity tests never read a copied block value after the cheatcode that moves it
 
 set -euo pipefail
 
@@ -211,6 +212,18 @@ if [ "$BARREL_STATUS" -eq 1 ]; then
 elif [ "$BARREL_STATUS" -ne 0 ]; then
   echo "ERROR: Test-utils barrel checker could not run (exit $BARREL_STATUS)."
   exit "$BARREL_STATUS"
+fi
+echo ""
+
+# ── Check 10: Cached block values in Solidity tests ─────────────
+echo "--- Check 10: Cached block values in Solidity tests ---"
+BLOCK_READ_STATUS=0
+node "$REPO_ROOT/scripts/contracts/check-cheatcode-block-reads.mjs" || BLOCK_READ_STATUS=$?
+if [ "$BLOCK_READ_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$BLOCK_READ_STATUS" -ne 0 ]; then
+  echo "ERROR: Cached block value checker could not run (exit $BLOCK_READ_STATUS)."
+  exit "$BLOCK_READ_STATUS"
 fi
 echo ""
 
