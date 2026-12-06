@@ -240,14 +240,8 @@ const UNLEASED_WORKER_SHARE = 2;
 async function takeTestLease(plan, { environment, leaseDirectory, acquire, awaitUnleasedRuns, resources, report, signal }) {
   if (!plan.lease?.required || runsInContinuousIntegration(environment)) return { env: {} };
   const settings = resolveTestLeaseSettings(environment);
-  let directory = leaseDirectory;
-  let outcome;
-  try {
-    directory ??= resolveTestLeaseDirectory({ cwd: ROOT });
-  } catch {
-    outcome = { status: "unavailable", reason: "no git common directory" };
-  }
-  outcome ??= await acquire({
+  const directory = leaseDirectory ?? resolveTestLeaseDirectory();
+  const outcome = await acquire({
     directory,
     slots: settings.slots,
     timeoutMs: settings.timeoutSeconds * 1000,

@@ -246,8 +246,8 @@ describe("segmentEvent", () => {
       ...getTelemetrySegmentation(),
     });
     expect(out?.properties.release).not.toBe("previous-release");
-    // No account is known yet, so the flag says so instead of keeping the old one.
-    expect(out?.properties.is_test_account).toBe("unknown");
+    // Earlier builds registered a test flag; test traffic is filtered in PostHog now.
+    expect(out?.properties).not.toHaveProperty("is_test_account");
   });
 });
 
