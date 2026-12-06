@@ -16,8 +16,9 @@ Go-live now waits on PRD-1598 and PRD-1599 (decided 5 Dec 2026), so this note as
   attaches the visit report as evidence and sends the promise for confirmation. That is also what
   lets the member close: today a live hub day can't reach Confirm It Was Kept without evidence on
   its promise.
-- **The visit day comes from the promise, and the report from its evidence.** The live read
-  reports every booking as `units`, so the Hub sees neither today.
+- **Hub days are undated passes, and the report records the day.** The report comes from the
+  promise's evidence. The live read reports every booking as `units`, so the Hub sees no visit
+  and no report today.
 - **Your Reserve is the reward reserve, not booking capacity.** Raise Allowance changes what
   promised rewards may draw. The published reserve policy it waits for is the issuer's approved
   ceiling, which PRD-1100 has to publish as approval evidence anyway. PRD-1598's per-offer capacity
@@ -51,9 +52,9 @@ promise, the member's Confirm It Was Kept can't land.
 (`packages/shared/src/modules/commitment-pooling/proof-and-send.ts`, decision 20). Report Visit
 reuses the pair:
 
-- The payload is a small JSON document pinned to IPFS: checked in or not, usable hours of the
-  day's hours, photos, and an optional note. It is the Hub's existing `VoucherVisitReport` shape
-  (`voucher-console.ts` 103).
+- The payload is a small JSON document pinned to IPFS: the day of the visit (`visitedOn`),
+  checked in or not, usable hours of the day's hours, photos, and an optional note. It is the
+  Hub's existing `VoucherVisitReport` shape (`voucher-console.ts` 103) plus `visitedOn`.
 - It credits the promise's lead provider, the offer's creator, who is a service offer's only
   contributor.
 - The steward's own account sends it on Arbitrum. The console's other issuer acts are Safe files on
@@ -61,9 +62,9 @@ reuses the pair:
 - It moves no vouchers. The split stays the member's, on Gnosis.
 
 This needs no new contract write and no new signing path, so it doesn't reopen RESR-119's
-close-by-default change. *To confirm before build:* the Tech and Sun hub-day offers (COM-47) are
-SupportService promises. A DomainImpact promise refuses `submitForConfirmation` with
-`WorkApprovalRequired` and would need the work path.
+close-by-default change. The 20 live Tech and Sun hub-day offers (COM-47) were checked on
+5 December 2026 and are SupportService promises, so `submitForConfirmation` accepts them. A
+DomainImpact promise would refuse it with `WorkApprovalRequired` and need the work path.
 
 **A cut-short day.** When usable hours fall short of the day, the member's refund needs the
 issuer's `authorizeReturn` ceiling first (Propose Return, a Safe file today). The Report Visit
@@ -76,17 +77,22 @@ shows what the steward reported and starts the split from it: everything release
 and the issuer's proposed return for a cut-short one. The member can still change the split before
 approving it.
 
-## 2. Visit-day and report reads
+## 2. Visit and report reads
 
 **Today.** `readLiveVoucherConsole` builds every booking as `service.kind: "units"`
 (`voucher-console-live.ts` 217). The `visit` kind, with `startsAt`, `endsAt` and `report`, exists
 only in Storybook fixtures. Offer terms carry no date (`ServiceOfferTermsInput`,
 `packages/contracts/src/interfaces/ICommitmentServiceOffers.sol` 11-19).
 
-**Visit day.** Read it from the hub-day promise itself: its `dueDate`
-(`ICommitmentPoolingModule.sol` 218), or failing that its metadata (`metadataCID`). Each hub day is
-already its own promise, so no new field is needed. *To confirm before build:* how COM-47's
-hub-day offers carry their date.
+**No visit day on the promise.** The 20 live hub-day offers share one `dueDate` (28 February
+2027) and one metadata document ("Four-hour hub day ... Book by 31 December 2026") with no date in
+it. `dueDate` is the promise's deadline, not a visit day (`_effectiveDueDate` in `TerminalLib.sol`
+300-312), so it can't serve as one. Hub days are undated passes: a member books one and agrees the
+day with the hub. Afo ruled this on 5 December 2026, replacing this note's first recommendation,
+which was the due date.
+
+**The day comes from the report.** The steward enters the day of the visit in the report
+(`visitedOn`, defaulting to today), and that is the record of when it happened.
 
 **Report.** A booking counts as reported when its promise has evidence, attached by a steward or
 the lead provider, whose payload parses as a visit report. The indexer already records
@@ -95,10 +101,9 @@ payload and validates it, and anything else on the promise stays ordinary eviden
 
 **Queue states in Review Promises:**
 
-- Before the visit day: booked, with no act.
-- From the start of the visit day until it is reported: Report Due, with Report Visit as its act.
-  The console's clock already ticks at each visit's `startsAt` for this
-  (`useVoucherConsole.ts` 65-74).
+- Booked but not yet started: no act.
+- Started and not yet reported: Report Due, with Report Visit as its act. No calendar date gates
+  it.
 - Reported: waiting on the member, with no steward act unless a transfer fails.
 
 ## 3. Your Reserve and Raise Allowance
@@ -162,7 +167,9 @@ Afo accepted all six:
 2. Any steward of the issuing garden's pool may report a visit, not only the offer's creator. The
    chain allows both.
 3. Confirm Your Visit shows the steward's report and starts the split from it.
-4. The visit day is the hub-day promise's due date, once COM-47's offers are confirmed to carry it.
+4. Hub days are undated passes. Report Visit is offered on every started booking, and the report
+   records the day of the visit. (Revised on 5 December 2026: the note first proposed the
+   promise's due date, which turned out to be the promise's deadline.)
 5. The issuer's reserve policy is published with PRD-1100's approval evidence and pinned in the
    voucher route, and Raise Allowance stays within its ceiling.
 6. Home's badge uses `bookingNeedsYou`, with booking reads running on Home.
@@ -172,7 +179,7 @@ Afo accepted all six:
 | Linear | Work | Surfaces | Tier |
 |---|---|---|---|
 | PRD-1668 | Live Report Visit through Add and Send, offering Propose Return for a cut-short day | Shared, Admin | Critical: sends a transaction |
-| PRD-1669 | Visit-day and report reads in the live console, and the Report Due queue state | Shared | Sensitive |
+| PRD-1669 | Visit and report reads in the live console, and the Report Due queue state | Shared | Sensitive |
 | PRD-1670 | Confirm Your Visit shows the report and starts the split from it (after PRD-1669) | Client, Shared | Sensitive |
 | PRD-1671 | Live reserve read, and Raise Allowance within the published ceiling | Shared, Admin | Critical: prepares a Safe file |
 | PRD-1672 | Home's badge counts bookings that need the member | Client, Shared | Sensitive |
