@@ -25,7 +25,7 @@ export async function query<T>(
   page: Page,
   endpoint: string,
   document: string,
-  variables: Record<string, string | string[]>
+  variables: Record<string, unknown>
 ): Promise<T> {
   const post = async (body: { query: string; variables: Record<string, unknown> }) => {
     const response = await page.request.post(endpoint, { data: body });
