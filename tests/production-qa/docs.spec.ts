@@ -312,6 +312,14 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
   const off = (step: string, what: string) => drift.push(`${guide.path}: ${step}: ${what}`);
 
   const home = new URL("/home", app.url()).href;
+  // Offline, the App's code comes from its service worker's precache, which is complete once the
+  // worker is active and controls the page. Going offline sooner leaves screens it cannot load.
+  const controlled = () => app.evaluate(() => Boolean(navigator.serviceWorker.controller));
+  await app.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  if (!(await controlled())) await app.reload();
+  await expect
+    .poll(controlled, { message: "the App's service worker controls the page", timeout: 60_000 })
+    .toBe(true);
   await app.context().setOffline(true);
   await rememberActiveGarden(app, {
     chainId,
