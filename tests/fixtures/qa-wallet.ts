@@ -38,6 +38,12 @@ const SEND_BINDING = "__greenGoodsQaWalletSend";
 /** The page binding the wallet hands a sign-in message to, when the run holds the identity's key. */
 const SIWE_BINDING = "__greenGoodsQaWalletSiwe";
 
+/** The page binding a switchable wallet reads its selected account from. */
+const ACCOUNT_BINDING = "__greenGoodsQaWalletAccount";
+
+/** The page event that tells a switchable wallet its account changed, as a wallet's own switch does. */
+const ACCOUNT_EVENT = "green-goods-qa-wallet:accounts-changed";
+
 /** The site a SIWE message must name: the Hub's host (`domain`) and origin (its `uri`). */
 export interface SiweSite {
   domain: string;
@@ -81,6 +87,11 @@ export interface QaWalletConfig {
   signing?: { methods: string[]; binding: string };
   /** Set when the run holds the identity's key: the binding personal_sign goes to for a SIWE check. */
   siwe?: { binding: string };
+  /**
+   * Set when the case switches accounts: the binding that names the selected account, and the
+   * event that announces a switch. Without it the wallet always answers with `address`.
+   */
+  account?: { binding: string; event: string };
 }
 
 /**
@@ -114,6 +125,19 @@ export function qaWalletInit(config: QaWalletConfig): void {
     return body.result;
   };
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  // The selected account: the run's choice when the case switches accounts, otherwise the address.
+  const selected = async (): Promise<string> => {
+    const read = config.account
+      ? (window as unknown as Record<string, unknown>)[config.account.binding]
+      : undefined;
+    return typeof read === "function" ? String(await read()) : config.address;
+  };
+  if (config.account) {
+    window.addEventListener(config.account.event, (event) => {
+      const accounts = (event as CustomEvent).detail as string[];
+      for (const listener of listeners.get("accountsChanged") ?? []) listener(accounts);
+    });
+  }
   const provider = {
     async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
       const name = method.toLowerCase();
@@ -148,7 +172,7 @@ export function qaWalletInit(config: QaWalletConfig): void {
       switch (name) {
         case "eth_accounts":
         case "eth_requestaccounts":
-          return [config.address];
+          return [await selected()];
         case "eth_chainid":
           return chainHex;
         case "net_version":
@@ -362,7 +386,9 @@ export async function installQaWallet(
     onSigned?: (site: SiweSite) => void;
     joinPage?: () => Page | undefined;
   },
-  listing?: Pick<QaWalletConfig["info"], "name" | "rdns">
+  listing?: Pick<QaWalletConfig["info"], "name" | "rdns">,
+  /** The selected account, for a case that switches accounts in one browser; see `switchAccount`. */
+  account?: () => Address
 ): Promise<QaWalletConfig> {
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
@@ -372,6 +398,11 @@ export async function installQaWallet(
   }
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
   if (listing) Object.assign(config.info, listing);
+  if (account) {
+    if (signer) throw new Error("A wallet that switches accounts never signs for a write case");
+    config.account = { binding: ACCOUNT_BINDING, event: ACCOUNT_EVENT };
+    await context.exposeBinding(ACCOUNT_BINDING, () => account());
+  }
   await context.exposeBinding(config.binding, (_source, method: string) => onRefused(method));
   if (siwe && config.siwe) {
     await context.exposeBinding(
@@ -404,4 +435,20 @@ export async function installQaWallet(
   }
   await context.addInitScript(qaWalletInit, config);
   return config;
+}
+
+/**
+ * Tells every open page that the wallet's selected account is now `address`, as a wallet does when
+ * its owner picks another account: each page's `accountsChanged` listeners hear it. The wallet
+ * must have been installed with `account` returning that address from now on.
+ */
+export async function switchAccount(context: BrowserContext, address: Address): Promise<void> {
+  for (const page of context.pages())
+    await page
+      .evaluate(
+        ([event, account]) => window.dispatchEvent(new CustomEvent(event, { detail: [account] })),
+        [ACCOUNT_EVENT, address] as const
+      )
+      // A page that is closing hears nothing; the next one reads the account when it asks.
+      .catch(() => undefined);
 }
