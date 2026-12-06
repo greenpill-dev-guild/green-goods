@@ -245,6 +245,16 @@ export async function dispatchOutbox(
       sent += 1;
       if (chat && claim.row.prompt_id && transport.retireChoices)
         retiring.push(retireEarlierQuestion(core, transport, claim.row, chat));
+      // A reply that carries the chat's menu sets it once sent. Not even the end of the pass waits
+      // for that, so a slow Bot API delays no reply in this pass or the next. The channel keeps
+      // one chat's menus in order, and setting one touches nothing the pass owns.
+      if (chat && message?.menu && transport.drawMenu)
+        void transport
+          .drawMenu(
+            { providerRealm: chat.providerRealm, externalChatId: chat.chatId },
+            message.menu
+          )
+          .catch(() => undefined);
     }
   }
   return settled(retiring, { sent, held: false });

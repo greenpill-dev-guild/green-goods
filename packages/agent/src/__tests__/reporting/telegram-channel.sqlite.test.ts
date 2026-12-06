@@ -3,6 +3,7 @@ import { Telegram, type Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTelegramBot, registerSlashCommands } from "../../platforms/telegram";
+import { createChatMenus } from "../../platforms/telegram-commands";
 import {
   createTelegramMediaFetcher,
   createTelegramReporting,
@@ -29,6 +30,10 @@ import { FakeTelegramApi, TEST_BOT_REALM, TEST_BOT_TOKEN } from "./support/teleg
  */
 let harness: Harness;
 let api: FakeTelegramApi;
+/** One process's chat menus, which remember what they drew across drains as the Agent does. */
+let chatMenus: ReturnType<typeof createChatMenus>;
+/** Menus still being set: the outbox does not wait for them, so a drain here does. */
+const settingMenus: Array<Promise<void>> = [];
 let updateId = 0;
 const legacy = {
   direct: vi.fn(async () => textResponse("Handled by the bot")),
@@ -42,6 +47,12 @@ const BOT_INFO = { id: 4242, is_bot: true, first_name: "Green Goods", username: 
 beforeEach(async () => {
   harness = new Harness();
   api = await new FakeTelegramApi().start();
+  const drawer = createChatMenus(new Telegram(TEST_BOT_TOKEN, { apiRoot: api.url }));
+  chatMenus = (chatId, menu) => {
+    const setting = drawer(chatId, menu);
+    settingMenus.push(setting);
+    return setting;
+  };
   updateId = 0;
   legacy.direct.mockClear();
   legacy.group.mockClear();
@@ -109,7 +120,8 @@ async function drainThroughTelegram(): Promise<void> {
         job
       ),
   });
-  await drain({ ...deps, transport: createTelegramTransport(telegram) });
+  await drain({ ...deps, transport: createTelegramTransport(telegram, chatMenus) });
+  await Promise.all(settingMenus.splice(0));
 }
 
 function openTelegramChannel(): void {
@@ -117,6 +129,28 @@ function openTelegramChannel(): void {
 }
 
 const sentTexts = () => api.messages().map((message) => String(message.text));
+
+type MenuCall = {
+  commands: Array<{ command: string; description: string }>;
+  scope?: { type: string; chat_id?: string | number };
+};
+
+/** The menus given to single chats, in order: which chat, its commands, and whether in English. */
+const menuCalls = () =>
+  api.calls
+    .filter((call) => call.method === "setMyCommands")
+    .map((call) => call.payload as unknown as MenuCall)
+    .filter((menu) => menu.scope?.type === "chat");
+
+const chatMenusDrawn = () =>
+  menuCalls().map((menu) => ({
+    chat: Number(menu.scope?.chat_id),
+    commands: menu.commands.map((item) => item.command),
+    en: menu.commands[0]?.description === "Start a new report",
+  }));
+
+/** The description of the first command in a chat menu drawn so far, counted as `Array.at` does. */
+const firstDescription = (index: number) => menuCalls().at(index)?.commands[0]?.description;
 
 describe("Telegram reporting on the existing bot", () => {
   it("applies a channel pause and resume to the same running bot without capturing legacy replies", async () => {
@@ -313,7 +347,7 @@ describe("Telegram reporting on the existing bot", () => {
     // The account card points to the Menu, as the replies for a chat with no account do.
     await tell(direct({ text: "/account" }));
     expect(sentTexts().at(-1)).toBe(
-      `This chat is connected to ${adaAccount.address.toLowerCase()}.\nYour gardens: TAS.\nTo use a different account, send SWITCH. Account commands are in the Menu too: /account, /connect, /switch and /disconnect.`
+      `This chat is connected to ${adaAccount.address.toLowerCase()}.\nYour gardens: TAS.\nTo use a different account, send SWITCH. To check this chat's account later, tap /account in the Menu.`
     );
     await tell(direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
 
@@ -382,7 +416,7 @@ describe("Telegram reporting on the existing bot", () => {
     ).toEqual([{ chat_id: 7001, message_id: 50, reply_markup: { inline_keyboard: [[link]] } }]);
   });
 
-  it("leads /language to a choice of languages, then names the Menu in the language chosen", async () => {
+  it("leads /language to a choice of languages, then shows and names the Menu in the language chosen", async () => {
     openTelegramChannel();
     const telegraf = bot();
     await registerSlashCommands(telegraf, true);
@@ -392,6 +426,23 @@ describe("Telegram reporting on the existing bot", () => {
     };
     await tell(direct({ text: "/start" }));
     await tell(press("I agree"));
+    // The chat gets its own menu with its first reply, in the Telegram app's language.
+    expect(chatMenusDrawn()).toEqual([
+      {
+        chat: DM.id,
+        commands: ["new", "status", "account", "language", "help", "cancel"],
+        en: true,
+      },
+    ]);
+    // The reply goes out first, so setting the menu never holds one up.
+    const firstChatMenu = api.calls.findIndex(
+      (call) =>
+        call.method === "setMyCommands" &&
+        (call.payload as unknown as MenuCall).scope?.type === "chat"
+    );
+    expect(api.calls.findIndex((call) => call.method === "sendMessage")).toBeLessThan(
+      firstChatMenu
+    );
     await tell(direct({ text: "/language" }));
     const choice = api.messages().at(-1);
     expect(choice?.text).toBe("Which language would you like me to use?");
@@ -404,12 +455,54 @@ describe("Telegram reporting on the existing bot", () => {
     await tell(press("Español"));
     expect(sentTexts().at(-1)).toMatch(/^Reportes de Green Goods:/);
     expect(sentTexts().at(-1)).toContain(
-      "\n• Toca Menú, junto a donde escribes, para ver estos comandos.\nSoporte:"
+      "\n• Toca Menú, junto a donde escribes, para ver los comandos principales.\nSoporte:"
     );
     await tell(direct({ text: "/account" }));
     expect(sentTexts().at(-1)).toBe(
-      "Este chat no está conectado a ninguna cuenta. Envía CONNECT para vincular una. Los comandos de cuenta también están en el Menú: /account, /connect, /switch y /disconnect."
+      "Este chat no está conectado a ninguna cuenta. Envía CONNECT para vincular una. Para ver más tarde la cuenta de este chat, toca /account en el Menú."
     );
+    // The menu follows the language chosen in the chat, though the Telegram app stays in English,
+    // and is drawn again only when it changes.
+    expect(chatMenusDrawn().slice(1)).toEqual([
+      {
+        chat: DM.id,
+        commands: ["new", "status", "account", "language", "help", "cancel"],
+        en: false,
+      },
+    ]);
+    expect(firstDescription(-1)).toBe("Empezar un reporte nuevo");
+  });
+
+  it("adds REVIEW to a steward's own menu once the account is linked, and takes it off on DISCONNECT", async () => {
+    openTelegramChannel();
+    harness.chain.grantRole(TAS.address, adaAccount.address, { operator: true });
+    const telegraf = bot();
+    await registerSlashCommands(telegraf, true);
+    const tell = async (update: Update) => {
+      await telegraf.handleUpdate(update);
+      await drainThroughTelegram();
+    };
+    await tell(direct({ text: "/start" }));
+    await tell(press("I agree"));
+    await tell(direct({ text: "/connect" }));
+    const link =
+      api
+        .messages()
+        .flatMap(buttonsOf)
+        .find((button) => button.url)?.url ?? "";
+    const browser = new TestBrowser(harness.app);
+    await browser.open(link);
+    const proof = await browser.prove(adaAccount);
+    await tell(direct({ text: String(proof.body.pairingCode) }));
+    expect(sentTexts().at(-1)).toContain("To see work waiting for your review, send REVIEW.");
+    await tell(direct({ text: "/disconnect" }));
+
+    const withoutReview = ["new", "status", "account", "language", "help", "cancel"];
+    expect(chatMenusDrawn().map((menu) => menu.commands)).toEqual([
+      withoutReview,
+      ["new", "status", "review", "account", "language", "help", "cancel"],
+      withoutReview,
+    ]);
   });
 
   it.each([
@@ -460,6 +553,26 @@ describe("Telegram reporting on the existing bot", () => {
       expect(
         count("SELECT count(*) AS n FROM source_entries WHERE content_ciphertext IS NOT NULL")
       ).toEqual({ n: 0 });
+  });
+
+  it("takes a chat's reporting menu away, once, when the bot starts without reporting", async () => {
+    const telegraf = createTelegramBot(
+      { token: TEST_BOT_TOKEN, apiRoot: api.url },
+      legacy.direct,
+      legacy.group
+    );
+    telegraf.botInfo = BOT_INFO as Telegraf["botInfo"];
+    await telegraf.handleUpdate(direct({ text: "Hello" }));
+    await telegraf.handleUpdate(direct({ text: "Hello again" }));
+
+    // The bot's own handlers answer, and the chat falls back to the bot's own menu.
+    expect(legacy.direct).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(api.calls.filter((call) => call.method === "deleteMyCommands")).toHaveLength(1)
+    );
+    expect(api.calls.find((call) => call.method === "deleteMyCommands")?.payload).toEqual({
+      scope: { type: "chat", chat_id: DM.id },
+    });
   });
 
   it("does not acknowledge an update it could not store", async () => {
