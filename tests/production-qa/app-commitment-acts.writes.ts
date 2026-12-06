@@ -146,7 +146,9 @@ async function untouched(ctx: LocalContext, id: bigint) {
 
 /**
  * The take-up landed: in open claim mode the gardener now provides it; when a steward approves who
- * takes it, the gardener's ask waits for them. The page says the same after a reload.
+ * takes it, the gardener's ask waits for them. The page reads it from the indexer, which can take
+ * minutes after the block, so the check reloads every 15 seconds for up to five minutes until the
+ * act is gone and the status band says so in its own words.
  */
 async function taken(app: Page, ctx: LocalContext, target: TakeUpTarget) {
   if (target.act === "takeUp") {
@@ -158,18 +160,21 @@ async function taken(app: Page, ctx: LocalContext, target: TakeUpTarget) {
     expect(await readPromise(target.id)).toMatchObject({ state: STATE.requested });
     expect(await pendingClaim(target.id, ctx.gardener)).toBe(true);
   }
-  await openPromise(app, ctx, target.id);
-  await expect(actButton(app, target.act)).toHaveCount(0, { timeout: 90_000 });
-  await expect(
-    target.act === "takeUp"
-      ? app.locator('[data-component="CommitmentStatusBand"]')
-      : app.getByText(/asked to take it up|waiting/i).first()
-  ).toContainText(
-    target.act === "takeUp" ? /add proof as you go/i : /asked to take it up|waiting/i,
-    {
-      timeout: 90_000,
-    }
-  );
+  const band = app.locator('[data-component="CommitmentStatusBand"]');
+  // Open claim mode: "Add proof as you go…". Approval-gated: "Someone asked to take this up, and a
+  // steward decides."
+  const reads = target.act === "takeUp" ? /add proof as you go/i : /asked to take this up/i;
+  await expect
+    .poll(
+      async () => {
+        await openPromise(app, ctx, target.id);
+        const offered = await actButton(app, target.act).count();
+        const words = (await band.textContent()) ?? "";
+        return offered === 0 && reads.test(words) ? "landed" : `act ${offered}, band "${words}"`;
+      },
+      { message: "the page reads the landed take-up", intervals: [15_000], timeout: 300_000 }
+    )
+    .toBe("landed");
 }
 
 /**

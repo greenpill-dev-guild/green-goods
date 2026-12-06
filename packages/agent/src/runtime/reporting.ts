@@ -29,6 +29,7 @@ import {
   scheduleRetentionSweep,
   sweepRetention,
 } from "../services/reporting/retention";
+import { countStuckReports, scheduleStuckReportCount } from "../services/reporting/report-records";
 import {
   listPendingReviews,
   openReview,
@@ -197,6 +198,7 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
       ),
     purge_private_content: (job) => purgePrivateContent({ core, media }, job),
     retention_sweep: (job) => sweepRetention({ core, media }, job),
+    report_stuck_count: (job) => countStuckReports(core, job),
     ...options.jobs?.(core),
   };
   // Aborted by `stop()`: the pass in flight finishes the unit in hand and claims nothing more.
@@ -255,7 +257,10 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     start() {
       if (timer) return;
       timer = setInterval(() => {
-        inTransaction(core.db, () => scheduleRetentionSweep(core, RETENTION_SWEEP_MS));
+        inTransaction(core.db, () => {
+          scheduleRetentionSweep(core, RETENTION_SWEEP_MS);
+          scheduleStuckReportCount(core, RETENTION_SWEEP_MS);
+        });
         tickOnce().catch((err) => log.error({ err }, "Reporting worker pass failed"));
       }, config.workerIntervalMs);
       log.info({ intervalMs: config.workerIntervalMs }, "Reporting worker started");

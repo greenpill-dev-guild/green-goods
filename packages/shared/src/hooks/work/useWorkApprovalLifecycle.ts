@@ -28,6 +28,8 @@ export interface WorkApprovalCompletion {
   workUID: string;
   /** The review's feedback, shown on the work until the indexer reports the decision. */
   feedback?: string;
+  /** The press this decision came from; kept with the record so a resumed send keeps it. */
+  attemptId?: string;
 }
 
 export interface PendingWorkApproval extends WorkApprovalCompletion {
@@ -47,6 +49,7 @@ interface UseWorkApprovalLifecycleOptions {
   onFailure?: (error: unknown, approval: PendingWorkApproval) => void;
   onStage?: (event: {
     approved: boolean;
+    attemptId?: string;
     reason?: WorkApprovalRetryableReason;
     stage: Exclude<WorkApprovalLifecycleStage, "idle" | "failed">;
   }) => void;
@@ -79,7 +82,8 @@ function isPendingWorkApproval(value: unknown): value is PendingWorkApproval {
     isPersistedStage(record.stage) &&
     (record.txHash === undefined ||
       (typeof record.txHash === "string" && record.txHash.startsWith("0x"))) &&
-    (record.feedback === undefined || typeof record.feedback === "string")
+    (record.feedback === undefined || typeof record.feedback === "string") &&
+    (record.attemptId === undefined || typeof record.attemptId === "string")
   );
 }
 
@@ -168,6 +172,7 @@ export function useWorkApprovalLifecycle(options: UseWorkApprovalLifecycleOption
       ) {
         optionsRef.current.onStage?.({
           approved: next.approved,
+          attemptId: next.attemptId,
           reason: next.retryableReason,
           stage: next.stage,
         });
@@ -191,7 +196,11 @@ export function useWorkApprovalLifecycle(options: UseWorkApprovalLifecycleOption
     writePendingWorkApproval(pending);
     setHasPendingRecord(true);
     setStage("handoff");
-    optionsRef.current.onStage?.({ approved: pending.approved, stage: "handoff" });
+    optionsRef.current.onStage?.({
+      approved: pending.approved,
+      attemptId: pending.attemptId,
+      stage: "handoff",
+    });
   }, []);
 
   const recordWalletStage = useCallback(
@@ -226,6 +235,7 @@ export function useWorkApprovalLifecycle(options: UseWorkApprovalLifecycleOption
       setStage(next.stage);
       optionsRef.current.onStage?.({
         approved: next.approved,
+        attemptId: next.attemptId,
         reason,
         stage: next.stage,
       });
@@ -335,7 +345,11 @@ export function useWorkApprovalLifecycle(options: UseWorkApprovalLifecycleOption
     setHasPendingRecord(false);
     setStage("cancelled");
     if (pending) {
-      optionsRef.current.onStage?.({ approved: pending.approved, stage: "cancelled" });
+      optionsRef.current.onStage?.({
+        approved: pending.approved,
+        attemptId: pending.attemptId,
+        stage: "cancelled",
+      });
     }
   }, [getPendingRecord]);
 
