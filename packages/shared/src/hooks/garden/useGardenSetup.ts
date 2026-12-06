@@ -117,7 +117,7 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     community,
     signalPools,
     jars,
-    poolId,
+    poolByGarden,
     reserve,
     accountToken,
     firstUpgradeableTokenId,
@@ -134,9 +134,13 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     read<readonly Address[]>(contracts.cookieJarModule, COOKIE_JAR_MODULE_ABI, "getGardenJars", [
       garden,
     ]),
-    read<bigint>(contracts.commitmentPoolingModule, CommitmentPoolingModuleABI, "getPoolByGarden", [
-      garden,
-    ]),
+    // Answers `(poolId, pool)`; a garden without a pool reads pool id 0.
+    read<readonly [bigint, unknown]>(
+      contracts.commitmentPoolingModule,
+      CommitmentPoolingModuleABI,
+      "getPoolByGarden",
+      [garden]
+    ),
     // A token from before the reserve has no such read, and so nothing to pay a name with.
     read<bigint>(contracts.gardenToken, GardenTokenABI, "gardenNameReserve", []),
     read<readonly [bigint, Address, bigint]>(garden, CROSS_CHAIN_SETUP_ABI, "token", []),
@@ -232,7 +236,7 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
       },
       {
         id: "commitmentPool",
-        status: answered(poolId, (id) => id > 0n),
+        status: answered(poolByGarden, ([poolId]) => poolId > 0n),
         fix: "team",
       },
       // An unread bootstrap leaves the Safe unknown; a zero one means the mint makes no Safe.
