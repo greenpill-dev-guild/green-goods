@@ -46,6 +46,9 @@ const asItIs: ScenarioBuilder = async () => ({ summary: "The indexer reads as it
 
 export const DEVICE_SCENARIOS: Record<string, ScenarioBuilder> = {
   "ADM-128": asItIs,
+  // The guide's steps need work saved on the phone and an upload that failed; docs.spec.ts writes
+  // both rows once the App has opened its queue.
+  "DOCS-016": asItIs,
   // "Queued only in another of your gardens" needs a second garden. When the QA gardener holds a
   // role in only the QA garden, they read as a gardener of the newest other visible garden too.
   "PWA-069": async (ctx) => {
