@@ -538,7 +538,11 @@ describe("presentation-specific boot fallback", () => {
       "%BASE_URL%images/hero-home-optimized.avif"
     );
     // The fallback is a picture of the page for a moment: nothing in it takes focus.
-    expect(document.querySelector("#boot-website-skeleton :is(a, button)")).toBeNull();
+    // Only the slow-load Reload is a control, and it stays hidden until a slow load.
+    expect(
+      document.querySelector("#boot-website-skeleton :is(a, button):not(#boot-hero-reload)")
+    ).toBeNull();
+    expect(document.getElementById("boot-hero-recovery")).toHaveAttribute("hidden");
   });
 
   it("leads a phone's home hero with the install action, as the app does", () => {
@@ -550,6 +554,37 @@ describe("presentation-specific boot fallback", () => {
         (action) => action.textContent
       )
     ).toEqual(["Install App", "Explore Gardens"]);
+    // The app decides between Install App and Open App, so the shell holds the install
+    // label back on a phone (its text only sizes the capsule) and never swaps one for the other.
+    const [install, explore] = Array.from(
+      document.querySelectorAll("#boot-hero-actions .boot-hero-button")
+    );
+    expect(install).toHaveAttribute("data-label-pending");
+    expect(explore).not.toHaveAttribute("data-label-pending");
+    expect(document.querySelector("#boot-hero-cta .boot-hero-button")).toHaveAttribute(
+      "data-label-pending"
+    );
+  });
+
+  it("keeps a static page's real hero on a slow load and says so in the card", () => {
+    const { fallback, websiteRecovery } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+
+    vi.advanceTimersByTime(4500);
+
+    expect(fallback).toHaveAttribute("data-state", "recovery");
+    // The readable hero stays; the notice takes the actions' place inside the card.
+    expect(document.getElementById("boot-website-skeleton")).not.toHaveAttribute("hidden");
+    expect(document.getElementById("boot-hero-title")).toHaveTextContent("intentions to");
+    expect(websiteRecovery).toHaveAttribute("hidden");
+    expect(document.getElementById("boot-hero-actions")).toHaveAttribute("hidden");
+    const notice = document.getElementById("boot-hero-recovery") as HTMLElement;
+    expect(notice).not.toHaveAttribute("hidden");
+    expect(notice).toHaveAttribute("role", "alert");
+    expect(notice).toHaveTextContent("This page is taking longer than expected.");
+    expect(notice.querySelector("button")).toHaveTextContent("Reload");
   });
 
   it("keeps the bars and their delay for a page whose hero is not fixed copy", () => {
@@ -563,6 +598,14 @@ describe("presentation-specific boot fallback", () => {
     expect(fallback).not.toHaveAttribute("hidden");
     expect(fallback).not.toHaveAttribute("data-hero-copy");
     expect(document.getElementById("boot-hero-copy-slot")).toHaveAttribute("hidden");
+  });
+
+  it("keeps the bars when the written copy cannot be read", () => {
+    const { fallback } = runController("website", { heroCopy: { pages: null }, bootPath: "/" });
+
+    expect(fallback).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(200);
+    expect(fallback).not.toHaveAttribute("data-hero-copy");
   });
 
   it("shows the PWA loader immediately", () => {

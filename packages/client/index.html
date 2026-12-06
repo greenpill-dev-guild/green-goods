@@ -1217,6 +1217,40 @@
         padding: 9px 16px;
       }
 
+      /* An install action on a phone waits for the app to say Install App or Open App
+         (the app knows whether it is installed; the shell cannot): the capsule holds its
+         place and its label appears with the app, so no label is swapped. */
+      .boot-hero-button[data-label-pending] {
+        color: transparent;
+      }
+
+      .boot-hero-recovery {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        margin-top: 24px;
+        border-top: 1px solid var(--boot-line);
+        padding-top: 16px;
+      }
+
+      .boot-hero-recovery p {
+        flex: 1 1 14rem;
+        color: rgb(var(--text-sub-600, 87 83 78));
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .boot-hero-recovery .boot-hero-button {
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .boot-hero-recovery .boot-hero-button:focus-visible {
+        outline: 3px solid var(--boot-action);
+        outline-offset: 3px;
+      }
+
       /* SiteHeader's links: gap-2, px-2 py-2 text-base font-medium, text-static-white/90 */
       .boot-editorial-nav[data-hero-copy] {
         gap: 8px;
@@ -1430,6 +1464,11 @@
                       <p class="boot-hero-title" id="boot-hero-title"></p>
                       <p class="boot-hero-lede" id="boot-hero-lede"></p>
                       <div class="boot-hero-actions" id="boot-hero-actions" hidden></div>
+                      <!-- A slow load keeps the page's hero and says so here, under the lede. -->
+                      <div class="boot-hero-recovery" id="boot-hero-recovery" hidden>
+                        <p id="boot-hero-recovery-text"></p>
+                        <button class="boot-hero-button" id="boot-hero-reload" type="button" data-size="md"></button>
+                      </div>
                     </div>
                     <div class="boot-skeleton-title-group">
                       <span class="boot-skeleton boot-skeleton-title-line" data-line="1"></span>
@@ -1652,6 +1691,10 @@
             list.forEach(function (action) {
               var button = label("boot-hero-button", action.label);
               button.setAttribute("data-emphasis", action.emphasis);
+              // An action with no address is the install action (vite/boot-hero-copy.ts).
+              if (!action.href && dataset.bootDevice === "mobile") {
+                button.setAttribute("data-label-pending", "");
+              }
               actions.appendChild(button);
             });
             actions.hidden = false;
@@ -1668,6 +1711,7 @@
             nav.setAttribute("data-hero-copy", "");
             var install = label("boot-hero-button", header.cta);
             install.setAttribute("data-size", "md");
+            if (dataset.bootDevice === "mobile") install.setAttribute("data-label-pending", "");
             cta.textContent = "";
             cta.appendChild(install);
           }
@@ -1697,6 +1741,15 @@
           slot.hidden = false;
           fallback.setAttribute("data-hero-copy", "");
           return true;
+        }
+
+        // Bad copy must not stop the boot: the bars stay, and the slow-load timer still runs.
+        function drawHeroSafely() {
+          try {
+            return drawHeroCopy();
+          } catch (_) {
+            return false;
+          }
         }
 
         var timer;
@@ -1843,10 +1896,29 @@
             else website.setAttribute("aria-hidden", "true");
           }
           if (pwa) pwa.hidden = true;
-          if (websiteSkeleton) websiteSkeleton.hidden = isRecovery;
+          // A page whose real hero is drawn keeps it on a slow load: the notice and Reload
+          // take the actions' place in the card instead of replacing readable text.
+          var heroDrawn = fallback.hasAttribute("data-hero-copy");
+          if (websiteSkeleton) websiteSkeleton.hidden = isRecovery && !heroDrawn;
           if (websiteRecovery) {
-            websiteRecovery.hidden = !isRecovery;
-            if (isRecovery) websiteRecovery.setAttribute("role", "alert");
+            websiteRecovery.hidden = !isRecovery || heroDrawn;
+            if (isRecovery && !heroDrawn) websiteRecovery.setAttribute("role", "alert");
+          }
+          if (heroDrawn) {
+            var heroActions = document.getElementById("boot-hero-actions");
+            var heroRecovery = document.getElementById("boot-hero-recovery");
+            var heroRecoveryText = document.getElementById("boot-hero-recovery-text");
+            var heroReload = document.getElementById("boot-hero-reload");
+            if (heroActions && heroActions.childNodes.length) heroActions.hidden = isRecovery;
+            if (heroRecovery) {
+              heroRecovery.hidden = !isRecovery;
+              if (isRecovery) heroRecovery.setAttribute("role", "alert");
+            }
+            if (heroRecoveryText) {
+              heroRecoveryText.textContent =
+                labels.websiteRecoveryTitle + " " + labels.websiteRecoveryBody;
+            }
+            if (heroReload) heroReload.textContent = labels.reload;
           }
           if (websiteRecoveryTitle) {
             websiteRecoveryTitle.textContent = labels.websiteRecoveryTitle;
@@ -2113,6 +2185,8 @@
         window.__GG_MARK_REACT_MOUNTED = markReactMounted;
 
         if (websiteReload) websiteReload.addEventListener("click", reloadWithCacheBust);
+        var heroReloadButton = document.getElementById("boot-hero-reload");
+        if (heroReloadButton) heroReloadButton.addEventListener("click", reloadWithCacheBust);
         if (pwaReload) pwaReload.addEventListener("click", recoverPwa);
         if (presentation === "pwa") window.addEventListener("resize", onRevealResize);
 
@@ -2142,7 +2216,7 @@
 
         if (presentation === "pwa") {
           showFallback("loading");
-        } else if (drawHeroCopy()) {
+        } else if (drawHeroSafely()) {
           // The page's real hero is the first frame: there is no placeholder to hold back.
           showFallback("loading");
         } else {
