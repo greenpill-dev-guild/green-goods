@@ -13,9 +13,10 @@ function Harness({ initial }: { initial?: Partial<VisitReportDraft> }) {
   return <VoucherVisitReportFields draft={draft} onChange={setDraft} hours={4} name="Mara" />;
 }
 
-const meta: Meta<typeof Harness> = {
+const meta: Meta<typeof VoucherVisitReportFields> = {
   title: "Admin/Pool/VoucherVisitReportFields",
-  component: Harness,
+  component: VoucherVisitReportFields,
+  render: () => <Harness />,
   tags: ["autodocs"],
   parameters: {
     docs: {
@@ -35,7 +36,7 @@ const meta: Meta<typeof Harness> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof Harness>;
+type Story = StoryObj<typeof VoucherVisitReportFields>;
 
 /** A fresh report: today, checked in, and the whole of the day's four hours. */
 export const FullDay: Story = {
@@ -61,7 +62,11 @@ export const HoursOutOfRange: Story = {
 
 /** Mara didn't check in, and the day had two usable hours. */
 export const NoCheckIn: Story = {
-  args: { initial: { checkedIn: false, usableHours: "2", note: "The hub lost power at noon." } },
+  render: () => (
+    <Harness
+      initial={{ checkedIn: false, usableHours: "2", note: "The hub lost power at noon." }}
+    />
+  ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText("Mara didn’t check in")).toBeVisible();
   },
