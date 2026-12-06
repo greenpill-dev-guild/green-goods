@@ -125,13 +125,19 @@ export function waitsOnSystem(state: PollState & { awaitingSigners: boolean }): 
 
 /**
  * A publish that did not go lands on `not_sent` or `failed` with no typed failure, and that stage
- * is the failure: but only when the page moved there straight from sending. A page that opens on
- * an old failure, or reloads into it, is not seeing a new one.
+ * is the failure; an unknown outcome is a typed one. Either counts only when the page moved there
+ * from a stage it was watching: sending, or checking an operation or grant it already held. A
+ * page that opens on an old failure, or reloads into it, is not seeing a new one.
  */
 export const REPORTING_UNSENT = {
   stages: ["not_sent", "failed"],
-  after: ["signing", "submitted"],
-} as const satisfies { stages: readonly CeremonyStage[]; after: readonly CeremonyStage[] };
+  errors: ["outcome_unknown"],
+  after: ["loading", "signing", "submitted", "grant_signing", "grant_submitted"],
+} as const satisfies {
+  stages: readonly CeremonyStage[];
+  errors: readonly CeremonyFailure[];
+  after: readonly CeremonyStage[];
+};
 
 /** The record a status check reads: the grant's activation, the chat pairing, or the operation. */
 export function ceremonyPollKey(state: PollState, challengeId: string | null) {

@@ -91,9 +91,12 @@ export function useAgentReportingCeremony(
   const stateRef = useRef(state);
   stateRef.current = state;
   const update = useCallback((next: Partial<typeof state>) => {
+    // A stage counts as one the page moved from only while it held an operation or grant: the
+    // loading a reload passes through holds neither, so what it lands on is not new.
     setState((current) => {
       const moved = next.stage !== undefined && next.stage !== current.stage;
-      return { ...current, ...next, previousStage: moved ? current.stage : current.previousStage };
+      const held = current.operation || current.grant ? current.stage : null;
+      return { ...current, ...next, previousStage: moved ? held : current.previousStage };
     });
   }, []);
 

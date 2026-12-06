@@ -35,15 +35,24 @@ export function useCeremonyRecords(input: {
   stage: string;
   purpose?: string | null;
   error: string | null;
-  /** Stages that are themselves a failure, counted only when the page moved there `from` `after`. */
-  unsent?: { stages: readonly string[]; after: readonly string[]; from: string | null };
+  /**
+   * Stages that are themselves a failure, and failures that may already stand when the page opens:
+   * either counts only when the page moved there `from` one of `after`.
+   */
+  unsent?: {
+    stages: readonly string[];
+    errors?: readonly string[];
+    after: readonly string[];
+    from: string | null;
+  };
   /** True while the page waits on the system rather than on the person. */
   waiting: boolean;
 }): void {
   const { page, stage, purpose, waiting, unsent } = input;
-  const unsentHere =
-    unsent?.stages.includes(stage) && unsent.after.includes(unsent.from ?? "") ? stage : null;
-  const error = input.error ?? unsentHere;
+  const seenHere = !unsent || unsent.after.includes(unsent.from ?? "");
+  const unsentHere = seenHere && unsent?.stages.includes(stage) ? stage : null;
+  const standing = !seenHere && input.error !== null && unsent?.errors?.includes(input.error);
+  const error = (standing ? null : input.error) ?? unsentHere;
   // A failure moves the page to where it shows the failure; the record names where it failed.
   const lastStageWithoutError = useRef(stage);
   if (!error) lastStageWithoutError.current = stage;

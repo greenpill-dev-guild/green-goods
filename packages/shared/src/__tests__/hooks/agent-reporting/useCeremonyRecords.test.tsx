@@ -142,6 +142,28 @@ describe("a signing page's records (PRD-1508)", () => {
     ).toEqual([["agent_ceremony_failed", "not_sent", "signing"]]);
   });
 
+  it("counts an unknown outcome the page already stands on only once it moved there itself", () => {
+    const base = { page: "reporting", purpose: "publish_work", waiting: false } as const;
+    const unsent = (from: string | null) => ({
+      stages: ["not_sent", "failed"],
+      errors: ["outcome_unknown"],
+      after: ["signing", "submitted"],
+      from,
+    });
+    // A reload resumes an uncertain send: the page opens on that outcome.
+    const { rerender } = render({
+      ...base,
+      stage: "submitted",
+      error: "outcome_unknown",
+      unsent: unsent(null),
+    });
+    expect(events).toEqual([]);
+
+    rerender({ ...base, stage: "signing", error: null, unsent: unsent("review") });
+    rerender({ ...base, stage: "submitted", error: "outcome_unknown", unsent: unsent("signing") });
+    expect(events.map(([, properties]) => properties.failure)).toEqual(["outcome_unknown"]);
+  });
+
   describe("with the page hidden and shown", () => {
     const setVisibility = (state: "hidden" | "visible") => {
       Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
