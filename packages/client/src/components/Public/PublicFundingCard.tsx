@@ -34,7 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { parseUnits } from "viem";
 import { InlineErrorBlock, LoadingBody, UnavailableBody } from "./PublicFundingStates";
-import { EditorialGhostButton, EditorialKicker, EditorialPrimaryButton } from "./atoms";
+import { EditorialGhostButton, EditorialPrimaryButton } from "./atoms";
 import { PublicReadUnavailable } from "./PublicReadUnavailable";
 
 const DAI_SYMBOL = "DAI";
@@ -349,12 +349,12 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
 
   if (!open) return null;
 
-  const kickerText = isDonate
+  const intentText = isDonate
     ? formatMessage({ id: "public.fund.dialog.donate.title", defaultMessage: "Donate" })
     : formatMessage({ id: "public.fund.dialog.endow.title", defaultMessage: "Endow" });
   const titleText = formatMessage(
     { id: "public.fund.card.title", defaultMessage: "{intent} to" },
-    { intent: kickerText }
+    { intent: intentText }
   );
   const pathText = isDonate
     ? formatMessage({
@@ -396,7 +396,6 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
       >
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <EditorialKicker>{`§ ${kickerText.toUpperCase()}`}</EditorialKicker>
             <h2
               id="public-funding-card-title"
               className="font-serif text-xl font-normal leading-[1.1] text-text-strong-950 md:text-2xl"

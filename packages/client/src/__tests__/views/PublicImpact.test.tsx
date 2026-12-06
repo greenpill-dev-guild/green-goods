@@ -125,11 +125,9 @@ const messages: Record<string, string> = {
     "Approved submissions bundled into a shareable public record.",
   "public.impact.filters.kind": "Kind",
   "public.impact.filters.domain": "Domain",
-  "public.impact.pipeline.kicker": "§ 01 — The cycle",
   "public.impact.pipeline.title": "From plan to public proof, season after season.",
   "public.impact.pipeline.intro":
     "Each Garden moves through three stages of evidence — and starts again.",
-  "public.impact.ledger.kicker": "§ 02 — Evidence ledger",
   "public.impact.ledger.title": "Recent evidence across Gardens.",
   "public.actions.domain.all": "All",
   "app.domain.tab.solar": "Solar",
@@ -178,10 +176,12 @@ describe("ImpactPage", () => {
       marker.querySelector("dd")?.textContent,
     ]);
     expect(markers).toEqual([
+      ["Garden members", "12"],
       ["Approved submissions", "30"],
       ["Assessments", "7"],
-      ["Gardens", "5"],
     ]);
+    // The garden count closes the strip as a sentence, not as a figure of its own.
+    expect(within(proof).getByText("Across 5 gardens with approved work.")).toBeInTheDocument();
     // No certificate count exists to read yet, so the row does not carry one.
     expect(within(proof).queryByText(/Impact Certificates/)).toBeNull();
   });
