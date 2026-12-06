@@ -22,6 +22,7 @@ import {
 } from "../../modules/app/analytics-events";
 import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
 import { getTelemetryAccount } from "../../modules/app/telemetry-context";
+import { normalizeTelemetryAddress } from "../../public-contracts/telemetry-segmentation";
 import type { Address } from "../../types/domain";
 import { connectivityStore } from "../../stores/connectivity";
 import { trackContractError, trackUploadError } from "../../modules/app/error-tracking";
@@ -59,7 +60,10 @@ export interface WorkSubmissionAttempt {
   authMode: UseWorkMutationOptions["authMode"];
   actionUID: number | null;
   gardenAddress: Address | null;
-  /** The signed-in account at the press: an ending under another account is not recorded. */
+  /**
+   * The account that pressed, from the press's own session and normalized as telemetry places it:
+   * an ending under another account is not recorded.
+   */
   account: string | null;
 }
 
@@ -70,9 +74,10 @@ const pressOnSameWork = createAttemptLinker();
  * same account, journey, garden and action: the Hub keeps one journey for a whole visit.
  */
 export function beginWorkSubmissionAttempt(
-  press: Omit<WorkSubmissionAttempt, "attemptId" | "retryOfAttemptId" | "account">
+  press: Omit<WorkSubmissionAttempt, "attemptId" | "retryOfAttemptId" | "account">,
+  userAddress: Address | null | undefined
 ): WorkSubmissionAttempt {
-  const account = getTelemetryAccount();
+  const account = normalizeTelemetryAddress(userAddress);
   const target = [account, press.journeyId, press.gardenAddress?.toLowerCase(), press.actionUID];
   return { ...press, ...pressOnSameWork(target.join(":")), account };
 }
@@ -249,9 +254,13 @@ export function recordWorkSubmissionStart(
   });
 }
 
-/** False once a different account signed in after the attempt started. */
+/**
+ * False once a different account signed in after the attempt started. Sign-in places the account
+ * only once auth is ready, so an empty place means no other account, and the press stands.
+ */
 export function pressedByCurrentAccount(attempt: WorkSubmissionAttempt): boolean {
-  return getTelemetryAccount() === attempt.account;
+  const current = getTelemetryAccount();
+  return current === null || attempt.account === null || current === attempt.account;
 }
 
 /**

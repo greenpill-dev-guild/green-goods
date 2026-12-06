@@ -2,6 +2,7 @@ import { createIntl, createIntlCache } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   beginWorkSubmissionAttempt,
+  pressedByCurrentAccount,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
   recordWorkSubmissionStart,
@@ -24,6 +25,7 @@ import {
   trackWorkSubmissionSuccess,
 } from "../../../modules/app/analytics-events";
 import { connectivityStore } from "../../../stores/connectivity";
+import type { Address } from "../../../types/domain";
 
 vi.mock("../../../components/toast", () => ({
   toastService: { info: vi.fn(), error: vi.fn() },
@@ -46,7 +48,7 @@ vi.mock("../../../modules/app/analytics-events", () => ({
 }));
 // The account signed in now, whether or not analytics has connected: a test changes it to stand
 // for an account switch.
-const signedIn = vi.hoisted(() => ({ account: "0xaaaa" as string | null }));
+const signedIn = vi.hoisted(() => ({ account: `0x${"a".repeat(40)}` as string | null }));
 vi.mock("../../../modules/app/telemetry-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../modules/app/telemetry-context")>()),
   getTelemetryAccount: () => signedIn.account,
@@ -182,20 +184,21 @@ describe("showWorkSubmissionFailure", () => {
 
 // PRD-1495: every Submit ends on record, whoever is still looking at it.
 const GARDEN = "0x2222222222222222222222222222222222222222" as const;
+const ACCOUNT_A = `0x${"a".repeat(40)}`;
+const ACCOUNT_B = `0x${"b".repeat(40)}`;
 
-function press(journeyId = "test-journey", actionUID = 1) {
-  return beginWorkSubmissionAttempt({
-    journeyId,
-    authMode: "passkey",
-    actionUID,
-    gardenAddress: GARDEN,
-  });
+// The press's own session names its account, as the signed-in place does by default.
+function press(journeyId = "test-journey", actionUID = 1, account = signedIn.account) {
+  return beginWorkSubmissionAttempt(
+    { journeyId, authMode: "passkey", actionUID, gardenAddress: GARDEN },
+    account as Address | null
+  );
 }
 
 describe("a Submit's attempt", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    signedIn.account = "0xaaaa";
+    signedIn.account = ACCOUNT_A;
   });
 
   it("gets one id per press, and a press after it in the journey names it as its retry", () => {
@@ -211,7 +214,7 @@ describe("a Submit's attempt", () => {
     // The Hub keeps one journey for a whole visit: another action there is a new Submit, and
     // another account's press is never a retry of this one.
     expect(press("journey-retry", 2).retryOfAttemptId).toBeUndefined();
-    signedIn.account = "0xbbbb";
+    signedIn.account = ACCOUNT_B;
     expect(press("journey-retry").retryOfAttemptId).toBeUndefined();
 
     recordWorkSubmissionStart(second, { imageCount: 2 });
@@ -230,7 +233,7 @@ describe("a Submit's attempt", () => {
 describe("recording a Submit's ending", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    signedIn.account = "0xaaaa";
+    signedIn.account = ACCOUNT_A;
   });
   const options = { allowOfflineQueue: true };
 
@@ -306,7 +309,7 @@ describe("recording a Submit's ending", () => {
 
     // The account changed while the Submit was still out: its ending is not recorded at all.
     const switched = press("switched");
-    signedIn.account = "0xbbbb";
+    signedIn.account = ACCOUNT_B;
     recordWorkSubmissionOutcome(switched, sent, sent.txHash);
     recordWorkSubmissionFailure(new Error("late"), options, switched, { images: [] });
     expect(trackWorkSubmissionSuccess).not.toHaveBeenCalled();
@@ -319,6 +322,18 @@ describe("recording a Submit's ending", () => {
     expect(trackWorkSubmissionSuccess).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ attemptId: same.attemptId })
     );
+  });
+
+  it("holds a press made before sign-in placed the account to the account that pressed", () => {
+    // Auth is not ready yet: nothing is placed, but the press's session already has its account.
+    signedIn.account = null;
+    const early = press("early", 1, ACCOUNT_A);
+    expect(pressedByCurrentAccount(early)).toBe(true);
+
+    signedIn.account = ACCOUNT_A;
+    expect(pressedByCurrentAccount(early)).toBe(true);
+    signedIn.account = ACCOUNT_B;
+    expect(pressedByCurrentAccount(early)).toBe(false);
   });
 
   it("records a send whose check has not answered as awaiting confirmation, never as a success", () => {
