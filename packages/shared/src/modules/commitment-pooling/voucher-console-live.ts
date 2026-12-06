@@ -14,6 +14,7 @@ import {
 } from "./service-access-chain-values";
 import type { ContractCall } from "../transactions/types";
 import { serviceLiveCall } from "./service-access-live-commands";
+import { ServiceRouteChangedError } from "./service-access-live-route";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
 import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
@@ -22,6 +23,7 @@ import {
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
+  type VoucherConsoleUnavailableReason,
 } from "./voucher-console";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
@@ -73,8 +75,9 @@ export async function readLiveVoucherConsole(
   try {
     ctx = await context(input, deps);
   } catch (error) {
-    logger.warn("Voucher console route is unavailable", { error, garden: input.garden });
-    return UNAVAILABLE_VOUCHER_CONSOLE;
+    const reason = unavailableReason(error, "chain-unreadable");
+    logger.warn("Voucher console route is unavailable", { error, reason, garden: input.garden });
+    return { ...UNAVAILABLE_VOUCHER_CONSOLE, reason };
   }
   if (!ctx) return UNAVAILABLE_VOUCHER_CONSOLE;
   const { route, reader } = ctx;
@@ -102,6 +105,9 @@ export async function readLiveVoucherConsole(
     logger.warn("Voucher discovery freshness is unknown", { error, garden: input.garden });
     return false;
   });
+  // The index lists candidates first; once every row has passed its identity check, a failure
+  // comes from the chain reads that own each booking.
+  let failing: VoucherConsoleUnavailableReason = "index-unavailable";
   try {
     const result = await reader.query<{ VoucherServiceSetup: unknown[] }>(
       `query GardenVoucherSetups($chain: Int!, $module: String!, $core: String!, $garden: String!) {
@@ -120,11 +126,8 @@ export async function readLiveVoucherConsole(
     if (result.error) throw result.error;
     if (!Array.isArray(result.data.VoucherServiceSetup))
       throw new Error("Voucher console discovery unavailable");
-    const asks: VoucherAsk[] = [];
-    const bookings: VoucherBooking[] = [];
     const seen = new Set<Hex>();
-    // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
-    let awaitingActivation = false;
+    const candidates: { setupId: Hex; commitmentId: string; buyer: unknown }[] = [];
     for (const value of result.data.VoucherServiceSetup.slice(0, 100)) {
       const row = serviceTuple(value, [
         "id",
@@ -151,9 +154,17 @@ export async function readLiveVoucherConsole(
       )
         throw new Error("Voucher console discovery identity mismatch");
       seen.add(setupId);
+      candidates.push({ setupId, commitmentId: row.commitmentId, buyer: row.buyer });
+    }
+    failing = "chain-unreadable";
+    const asks: VoucherAsk[] = [];
+    const bookings: VoucherBooking[] = [];
+    // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
+    let awaitingActivation = false;
+    for (const { setupId, commitmentId, buyer } of candidates) {
       const { snapshot: source, setup } = await ctx.booking(
-        serviceUint(BigInt(row.commitmentId)),
-        serviceAddress(row.buyer),
+        serviceUint(BigInt(commitmentId)),
+        serviceAddress(buyer),
         setupId
       );
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
@@ -254,9 +265,21 @@ export async function readLiveVoucherConsole(
       result.data.VoucherServiceSetup.length > 100 || awaitingActivation || !(await current);
   } catch (error) {
     snapshot.status = "unavailable";
-    logger.warn("Voucher console discovery is unavailable", { error, garden: input.garden });
+    snapshot.reason = unavailableReason(error, failing);
+    logger.warn("Voucher console discovery is unavailable", {
+      error,
+      reason: snapshot.reason,
+      garden: input.garden,
+    });
   }
   return snapshot;
+}
+
+function unavailableReason(
+  error: unknown,
+  otherwise: VoucherConsoleUnavailableReason
+): VoucherConsoleUnavailableReason {
+  return error instanceof ServiceRouteChangedError ? "route-changed" : otherwise;
 }
 
 /**
