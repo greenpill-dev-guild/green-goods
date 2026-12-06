@@ -268,14 +268,26 @@ export function attachProvisionalChannel(
   return true;
 }
 
+/** LANGUAGE: the person's own choice, which outranks the language their messaging app reported. */
 export function setParticipantLocale(
   core: ReportingCore,
   participantId: string,
   locale: string
 ): void {
   core.db
-    .query("UPDATE participants SET locale = $locale, updated_at = $now WHERE id = $id")
+    .query(
+      `UPDATE participants SET locale = $locale, locale_chosen_at = $now, updated_at = $now
+       WHERE id = $id`
+    )
     .run({ id: participantId, locale, now: core.clock.now() });
+}
+
+/** The language the person chose in a chat, or null while theirs is still their app's. */
+export function chosenLocale(core: ReportingCore, participantId: string): string | null {
+  const row = core.db
+    .query("SELECT locale FROM participants WHERE id = $id AND locale_chosen_at IS NOT NULL")
+    .get({ id: participantId }) as { locale: string | null } | null;
+  return row?.locale ?? null;
 }
 
 export function audit(

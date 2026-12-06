@@ -67,7 +67,23 @@ export interface AppDataProps {
   switchLanguage: (lang: Locale) => void;
 }
 
-function readRequestedLocale(): Locale {
+/**
+ * A language the page's own link names, such as a chat's language on its links to the reporting
+ * pages. It opens this visit in that language, ahead of the stored one, and replaces the stored one
+ * only when `keep` says the reader chose it.
+ */
+interface LinkedLanguage {
+  locale: string;
+  keep: boolean;
+}
+
+function linkedLocale(linked: LinkedLanguage | null | undefined): Locale | null {
+  return supportedLanguages.find((locale) => locale === linked?.locale) ?? null;
+}
+
+function readRequestedLocale(linked?: LinkedLanguage | null): Locale {
+  const named = linkedLocale(linked);
+  if (named) return named;
   const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
   return resolveRequestedLocale(readStoredLanguage(), browserLanguages);
 }
@@ -106,6 +122,8 @@ interface AppProviderProps {
   scheduleTelemetry?: (start: () => void) => () => void;
   /** Public websites can load a smaller catalogue with the same fallback rules. */
   importCatalogue?: (locale: Locale) => Promise<LocaleCatalogue>;
+  /** A language the page's link names; read once, when the provider mounts. */
+  linkedLanguage?: LinkedLanguage | null;
 }
 
 export const AppProvider = ({
@@ -114,10 +132,19 @@ export const AppProvider = ({
   allowPosthogKeyFallback = true,
   scheduleTelemetry,
   importCatalogue,
+  linkedLanguage,
 }: AppProviderProps) => {
   // Use provided key or fall back to default client key
   const apiKey = posthogKey || (allowPosthogKeyFallback ? import.meta.env.VITE_POSTHOG_KEY : "");
-  const [locale, setLocale] = useState<Locale>(readRequestedLocale);
+  const [locale, setLocale] = useState<Locale>(() => readRequestedLocale(linkedLanguage));
+  // A language the reader chose elsewhere, and that the link marks so, becomes their language here
+  // too. One the link names without that mark holds for this visit only.
+  const [keptLanguage] = useState(() =>
+    linkedLanguage?.keep ? linkedLocale(linkedLanguage) : null
+  );
+  useEffect(() => {
+    if (keptLanguage) storeLanguage(keptLanguage);
+  }, [keptLanguage]);
   // Null until the first catalogue lands; components show their English fallback copy meanwhile.
   const [catalogue, setCatalogue] = useState<LocaleCatalogue | null>(null);
   const shownCatalogue = catalogue ?? ENGLISH_FALLBACK;

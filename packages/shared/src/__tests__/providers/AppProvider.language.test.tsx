@@ -66,9 +66,9 @@ function LanguageProbe() {
   );
 }
 
-function renderApp() {
+function renderApp(linkedLanguage?: { locale: string; keep: boolean }) {
   return render(
-    <AppProvider allowPosthogKeyFallback={false}>
+    <AppProvider allowPosthogKeyFallback={false} linkedLanguage={linkedLanguage}>
       <LanguageProbe />
     </AppProvider>
   );
@@ -162,6 +162,27 @@ describe("AppProvider page language", () => {
     localStorage.setItem("gg-language", "pt");
     renderApp();
     expect(document.cookie).toContain("gg-language=pt");
+  });
+
+  // PRD-1494: a chat's link to a reporting page names the chat's language. It opens the visit in
+  // that language; only one the person chose in the chat replaces their stored language.
+  it.each([
+    { linked: { locale: "es", keep: false }, language: "es", stored: "en" },
+    { linked: { locale: "es", keep: true }, language: "es", stored: "es" },
+    { linked: { locale: "fr", keep: true }, language: "en", stored: "en" },
+  ])("opens in $language for a link naming $linked.locale, keeping $stored", async ({
+    linked,
+    language,
+    stored,
+  }) => {
+    localStorage.setItem("gg-language", "en");
+    document.cookie = "gg-language=en; Path=/";
+    renderApp(linked);
+
+    expect(document.documentElement.lang).toBe(language);
+    expect(localStorage.getItem("gg-language")).toBe(stored);
+    expect(document.cookie).toContain(`gg-language=${stored}`);
+    await act(() => vi.dynamicImportSettled());
   });
 
   it("keeps the old language until the new copy is on screen", async () => {

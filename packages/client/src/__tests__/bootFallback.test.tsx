@@ -673,6 +673,29 @@ describe("presentation-specific boot fallback", () => {
     }
   });
 
+  // PRD-1494: a chat's link to a reporting page names the chat's language, which the page declares
+  // ahead of the stored one. Anywhere else, or for a language with no copy, the parameter is ignored.
+  it.each([
+    { path: "/agent/reporting/abc123?lang=pt&chosen=1", language: "pt" },
+    { path: "/agent/reporting/abc123?lang=fr", language: "es" },
+    { path: "/gardens?lang=pt", language: "es" },
+  ])("declares $language on $path for a reader who stored Spanish", ({ path, language }) => {
+    const localStorage = createStorage();
+    localStorage.setItem("gg-language", "es");
+    const { windowLike } = createBootWindow();
+    const { pathname, search } = new URL(path, "https://greengoods.app");
+    runController("website", {
+      navigator: { language: "en-GB", languages: ["en-GB"], onLine: true },
+      window: {
+        ...windowLike,
+        localStorage,
+        location: { ...windowLike.location, pathname, search } as BootWindow["location"],
+      },
+    });
+
+    expect(document.documentElement).toHaveAttribute("lang", language);
+  });
+
   it("keeps to the browser language when storage cannot be read", () => {
     const { windowLike } = createBootWindow();
     Object.defineProperty(windowLike, "localStorage", {

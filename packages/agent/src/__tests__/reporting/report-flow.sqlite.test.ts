@@ -647,3 +647,27 @@ describe("commands at an open question", () => {
     expect((await harness.press(ADA, "I agree")).at(-1)).toBe(GARDEN_QUESTION);
   });
 });
+
+describe("the language a reporting page opens in", () => {
+  /** The language a link names, and whether it says the person chose it. */
+  const languageOf = (url: string) => {
+    const query = new URL(url).searchParams;
+    return { lang: query.get("lang"), chosen: query.get("chosen") };
+  };
+
+  it("names the chat's language on its links, and marks it only once the person chose it", async () => {
+    // The person's app reports Brazilian Portuguese, which they never chose here.
+    const ana = { ...ADA, locale: "pt-BR" };
+    await harness.say(ana, "START");
+    await harness.press(ana, "Concordo");
+    await harness.say(ana, "CONNECT");
+    expect(languageOf(latestLink(harness))).toEqual({ lang: "pt", chosen: null });
+
+    await harness.say(ana, "LANG ES");
+    await harness.say(ana, "CONNECT");
+    expect(languageOf(latestLink(harness))).toEqual({ lang: "es", chosen: "1" });
+    // The page still opens from the link: its language rides in the query, not the path.
+    const opened = await new TestBrowser(harness.app).open(latestLink(harness));
+    expect(opened.status).toBe(201);
+  });
+});
