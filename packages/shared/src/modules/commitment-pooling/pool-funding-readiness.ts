@@ -371,18 +371,49 @@ export function selectPaymentTransferBlock(
   const largest = amounts.reduce((max, amount) => (amount > max ? amount : max), 0n);
   const total = amounts.reduce((sum, amount) => sum + amount, 0n);
   const { limits, balance } = snapshot;
-  const maxima: [PoolFundingTransferLimit, bigint | null, bigint][] = [
+  return smallestExceeded([
     ["transfer_cap", limits.maxTransferAmount, largest],
     ["period_allowance", limits.periodAllowanceRemaining, total],
     ["roles_allowance", limits.rolesAllowanceRemaining, total],
     ["balance", balance?.value ?? null, total],
-  ];
-  let exceeded: { limit: PoolFundingTransferLimit; max: bigint } | null = null;
-  for (const [limit, max, needed] of maxima) {
-    if (max === null || needed <= max) continue;
-    if (!exceeded || max < exceeded.max) exceeded = { limit, max };
+  ]);
+}
+
+/**
+ * Why a batch's command can't be sent again yet; null when a whole read says every member fits.
+ * Resending a batch resends each member's transfer, so each member is checked as
+ * `selectQueuedTransferBlock` checks a transfer on its own, and together the members Celo hasn't
+ * recorded draw down the period allowance, the Roles allowance and the balance.
+ */
+export function selectBatchTransferBlock(
+  funding: Parameters<typeof selectQueuedTransferBlock>[0],
+  members: readonly Parameters<typeof selectQueuedTransferBlock>[1][]
+): PoolFundingTransferBlock | null {
+  if (members.length === 0) return "limits_unread";
+  for (const member of members) {
+    const block = selectQueuedTransferBlock(funding, member);
+    if (block) return block;
   }
-  return exceeded?.limit ?? null;
+  const { snapshot } = funding;
+  if (!snapshot || funding.isError) return "limits_unread";
+  let amount = 0n;
+  let fee = 0n;
+  for (const member of members) {
+    const row = snapshot.disbursements.find(
+      (entry) => entry.disbursementId === member.disbursementId
+    );
+    // A command Celo already ran moves nothing again.
+    if (row && celoRecorded(snapshot, row)) continue;
+    amount += member.amount;
+    fee += (row && snapshot.feeQuotes.find((entry) => entry.id === row.id)?.fee) ?? 0n;
+  }
+  const debit = amount + fee;
+  const { balance, limits } = snapshot;
+  return smallestExceeded([
+    ["period_allowance", limits.periodAllowanceRemaining, debit],
+    ["roles_allowance", limits.rolesAllowanceRemaining, amount],
+    ["balance", funding.hasStaleBalance ? null : (balance?.value ?? null), debit],
+  ]);
 }
 
 /**
@@ -428,13 +459,19 @@ export function selectExceededTransferLimit(
   if (!funding.snapshot || funding.isError) return null;
   const { balance, limits } = funding.snapshot;
   const debit = amount + fee;
-  const maxima: [PoolFundingTransferLimit, bigint | null, bigint][] = [
+  return smallestExceeded([
     ["transfer_cap", limits.maxTransferAmount, debit],
     ["period_allowance", limits.periodAllowanceRemaining, debit],
     // The Safe's allowance covers the transfer itself, as the settlement readiness counts it.
     ["roles_allowance", limits.rolesAllowanceRemaining, amount],
     ["balance", funding.hasStaleBalance ? null : (balance?.value ?? null), debit],
-  ];
+  ]);
+}
+
+/** The smallest limit a debit is over, so one correction clears every limit it broke. */
+function smallestExceeded(
+  maxima: readonly [PoolFundingTransferLimit, bigint | null, bigint][]
+): PoolFundingTransferLimit | null {
   let exceeded: { limit: PoolFundingTransferLimit; max: bigint } | null = null;
   for (const [limit, max, needed] of maxima) {
     if (max === null || needed <= max) continue;

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { PoolFundingDisbursement } from "../modules/commitment-pooling/pool-funding";
 import {
-  chunkPayments,
+  type BulkPayoutCandidate,
+  type BulkPayoutEntry,
+  planBulkPayouts,
   selectBulkPayoutCandidates,
   selectRecognitionEntries,
 } from "../modules/commitment-pooling/settlement-bulk";
@@ -98,9 +100,46 @@ describe("bulk payout candidates (PRD-1647)", () => {
       { contributor: JOAO, recognitionWeightBps: 4000 },
     ]);
   });
+});
 
-  it("splits a selection into calls of a bounded size, in order", () => {
-    expect(chunkPayments([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
-    expect(chunkPayments([], 5)).toEqual([]);
+function candidate(commitmentId: bigint): BulkPayoutCandidate {
+  return { commitmentId, metadataCID: null, kind: "CONTRIBUTOR_CONSIDERATION", amount: 160n * G };
+}
+
+function entry(commitmentId: bigint, payouts: number): BulkPayoutEntry {
+  return {
+    candidate: candidate(commitmentId),
+    payment: {} as BulkPayoutEntry["payment"],
+    lines: Array.from({ length: payouts }, () => ({
+      recipient: MARIA,
+      amount: 10n * G,
+      queued: null,
+    })),
+  };
+}
+
+const idsOf = (calls: BulkPayoutEntry[][]) =>
+  calls.map((call) => call.map((item) => item.candidate.commitmentId));
+
+describe("bulk payout plan (PRD-1647)", () => {
+  it("fills each call by payouts, in order, and never splits a promise", () => {
+    const plan = planBulkPayouts([entry(1n, 2), entry(2n, 2), entry(3n, 1), entry(4n, 3)], 5);
+    expect(idsOf(plan.calls)).toEqual([[1n, 2n, 3n], [4n]]);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it("leaves out what one call can't carry, what has nothing to send and what wasn't read", () => {
+    const plan = planBulkPayouts(
+      [entry(1n, 6), entry(2n, 0), { candidate: candidate(3n), unread: true }, entry(4n, 1)],
+      5
+    );
+    expect(idsOf(plan.calls)).toEqual([[4n]]);
+    expect(
+      plan.skipped.map((skip) => [skip.candidate.commitmentId, skip.reason, skip.payouts])
+    ).toEqual([
+      [1n, "too-many-payouts", 6],
+      [2n, "nothing-to-pay", 0],
+      [3n, "unread", 0],
+    ]);
   });
 });

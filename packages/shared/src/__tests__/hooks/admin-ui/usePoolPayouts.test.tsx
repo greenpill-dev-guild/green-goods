@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   support: "supported" as "supported" | "unsupported" | undefined,
   authMode: "wallet" as "wallet" | "passkey",
   mutateAsync: vi.fn(),
+  /** The module's settlement state per promise; none has a plan unless a test says so. */
+  plans: new Map<bigint, { amount: bigint }>(),
 }));
 
 vi.mock("../../../hooks/commitment-pooling/useSettlement", () => ({
@@ -29,6 +31,20 @@ vi.mock("../../../hooks/commitment-pooling/useSettlement", () => ({
 }));
 vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => ({ authMode: mocks.authMode }),
+}));
+vi.mock("../../../modules/commitment-pooling/data-settlement-chain", () => ({
+  readCommitmentSettlementChainState: async (input: { commitmentId: bigint }) => {
+    const recorded = mocks.plans.get(input.commitmentId);
+    return {
+      kind: "CONTRIBUTOR_CONSIDERATION",
+      plan: recorded ? { declaredAmount: recorded.amount, finalized: true } : null,
+      rows: recorded
+        ? [{ contributor: MARIA, recipient: MARIA, amount: recorded.amount, disbursementId: null }]
+        : [],
+      disbursements: [],
+      beneficiaryAccount: null,
+    };
+  },
 }));
 vi.mock("../../../modules/commitment-pooling/data-commitments", () => ({
   getCommitmentDetail: async (_chainId: number, commitmentId: bigint) =>
@@ -66,6 +82,14 @@ function kept(count: number) {
   );
 }
 
+/** Prepares the ticked promises as the review does, then pays the plan as Send Payouts does. */
+async function payAll(result: { current: ReturnType<typeof usePoolPayouts> }) {
+  const plan = await result.current.prepare(
+    result.current.candidates.map((entry) => entry.commitmentId)
+  );
+  return result.current.pay(plan);
+}
+
 function render(count: number) {
   const funding = {
     snapshot: safe,
@@ -83,6 +107,7 @@ describe("usePoolPayouts (PRD-1647)", () => {
     vi.clearAllMocks();
     mocks.support = "supported";
     mocks.authMode = "wallet";
+    mocks.plans.clear();
     let call = 0;
     mocks.mutateAsync.mockImplementation(async () => ({
       hash: `0x${(++call).toString(16).padStart(64, "0")}`,
@@ -96,7 +121,7 @@ describe("usePoolPayouts (PRD-1647)", () => {
     expect(result.current.perCall).toBe(10);
 
     await act(async () => {
-      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+      await payAll(result);
     });
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
     const first = mocks.mutateAsync.mock.calls[0]?.[0];
@@ -117,7 +142,7 @@ describe("usePoolPayouts (PRD-1647)", () => {
     await waitFor(() => expect(result.current.available).toBe(true));
     expect(result.current.sponsored).toBe(true);
     await act(async () => {
-      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+      await payAll(result);
     });
     expect(mocks.mutateAsync.mock.calls.map((call) => call[0].payments.length)).toEqual([5, 5, 2]);
   });
@@ -129,7 +154,7 @@ describe("usePoolPayouts (PRD-1647)", () => {
     const { result } = render(25);
     await waitFor(() => expect(result.current.available).toBe(true));
     await act(async () => {
-      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+      await payAll(result);
     });
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
     expect(result.current.run?.calls.map((call) => call.status)).toEqual([
@@ -157,10 +182,46 @@ describe("usePoolPayouts (PRD-1647)", () => {
     );
     await waitFor(() => expect(result.current.available).toBe(true));
     await act(async () => {
-      await result.current.pay(result.current.candidates.map((entry) => entry.commitmentId));
+      await payAll(result);
     });
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
     expect(result.current.run?.calls.map((call) => call.status)).toEqual(["sent", "failed"]);
+    // The card says why: the Safe held it before any signature was asked for.
+    expect(result.current.run?.calls[1]?.blocker).toBe("funding-over-limit");
+  });
+
+  it("checks the Safe's limits against a plan's recorded split, not the default one", async () => {
+    // The default split would send 160 G$; the plan already on chain sends 1,200 G$ to one
+    // gardener, over the 1,000 G$ per-transfer cap.
+    mocks.plans.set(1n, { amount: 1_200n * G });
+    const { result } = render(1);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    let plan: Awaited<ReturnType<typeof result.current.prepare>> | undefined;
+    await act(async () => {
+      plan = await result.current.prepare([1n]);
+    });
+    expect(plan?.calls[0]?.[0]?.lines.map((line) => line.amount)).toEqual([1_200n * G]);
+    await act(async () => {
+      if (plan) await result.current.pay(plan);
+    });
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+    expect(result.current.run?.calls[0]?.blocker).toBe("funding-over-limit");
+  });
+
+  it("reports a Safe's proposal as proposed, not as sent", async () => {
+    mocks.mutateAsync.mockResolvedValue({
+      hash: `0x${"a".repeat(64)}`,
+      sponsored: false,
+      confirmation: "pending",
+    });
+    const { result } = render(3);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    await act(async () => {
+      await payAll(result);
+    });
+    expect(result.current.run?.calls.map((call) => call.status)).toEqual(["proposed"]);
+    // Proposed once this visit, never twice.
+    expect(result.current.candidates).toEqual([]);
   });
 
   it("offers nothing until the deployed module takes one-call payments", async () => {

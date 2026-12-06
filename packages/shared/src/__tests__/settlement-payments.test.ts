@@ -5,6 +5,7 @@ import { selectPaymentTransferBlock } from "../modules/commitment-pooling/pool-f
 import { hashRecognitionSnapshot } from "../modules/commitment-pooling/settlement";
 import {
   buildCommitmentPayment,
+  selectPaymentFundingBlock,
   selectPaymentLines,
 } from "../modules/commitment-pooling/settlement-payments";
 import {
@@ -280,8 +281,8 @@ describe("payment lines and the call they build", () => {
       ],
     });
     expect(lines).toEqual([
-      { recipient: MARIA, amount: 70n * G },
-      { recipient: JOAO, amount: 30n * G },
+      { recipient: MARIA, amount: 70n * G, queued: null },
+      { recipient: JOAO, amount: 30n * G, queued: null },
     ]);
   });
 
@@ -313,7 +314,9 @@ describe("payment lines and the call they build", () => {
       declaredAmount: 100n * G,
       recognitionEntries: [],
     });
-    expect(lines).toEqual([{ recipient: JOAO, amount: 30n * G }]);
+    expect(lines).toEqual([
+      { recipient: JOAO, amount: 30n * G, queued: { disbursementId: 41n, attempt: 0 } },
+    ]);
   });
 
   it("builds the default-split payment with the recognition hash the module checks", () => {
@@ -389,5 +392,24 @@ describe("the paying Safe's limits for a payment not queued yet", () => {
         [1n]
       )
     ).toBe("executor_paused");
+  });
+
+  it("holds a payout already queued whose fee Celo's policy refuses, as a dispatch would", () => {
+    const line = { recipient: MARIA, amount: 90n * G, queued: { disbursementId: 40n, attempt: 0 } };
+    const read = funding({
+      disbursements: [
+        { id: "42161-40", disbursementId: 40n, state: "QUEUED", executionKey: null, attempt: 0 },
+      ],
+      executions: [],
+      commandExecutors: [],
+      executorPaused: false,
+      feeQuotes: [
+        { id: "42161-40", amount: 90n * G, recipient: null, fee: 2n * G, senderPays: true },
+      ],
+      feePolicy: { maxFeeBps: 100, maxFeeAmount: G },
+    });
+    expect(selectPaymentFundingBlock(read as never, [line])).toBe("fee_policy_breach");
+    // A payout not prepared yet has no quote, so only the limits apply.
+    expect(selectPaymentFundingBlock(read as never, [{ ...line, queued: null }])).toBeNull();
   });
 });

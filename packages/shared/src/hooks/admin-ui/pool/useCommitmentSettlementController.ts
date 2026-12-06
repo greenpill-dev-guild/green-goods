@@ -29,9 +29,12 @@ import type {
 
 import { STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
-import { readCommitmentSettlementChainState } from "../../../modules/commitment-pooling/data-settlement-chain";
 import {
-  selectPaymentTransferBlock,
+  readCommitmentSettlementChainState,
+  readSettlementBatchMembers,
+} from "../../../modules/commitment-pooling/data-settlement-chain";
+import {
+  selectBatchTransferBlock,
   selectQueuedTransferBlock,
 } from "../../../modules/commitment-pooling/pool-funding";
 import { pinCommitmentReason } from "../../../modules/commitment-pooling/reasons";
@@ -40,12 +43,15 @@ import { selectRecognitionEntries } from "../../../modules/commitment-pooling/se
 import {
   buildCommitmentPayment,
   readSettlementMessageTxs,
+  SETTLEMENT_PAYOUTS_PER_CALL,
+  selectPaymentFundingBlock,
   selectPaymentLines,
 } from "../../../modules/commitment-pooling/settlement-payments";
 import {
   selectSettlementEligibility,
   selectSettlementWorkflow,
   type SettlementCeloExecution,
+  type SettlementChainDisbursement,
   settlementProgressKey,
 } from "../../../modules/commitment-pooling/settlement-workflow";
 import { isPoolSteward } from "../../../modules/commitment-pooling/steward-selectors";
@@ -59,6 +65,7 @@ import { isZeroAddress } from "../../../utils/blockchain/address";
 import { mayStillLand } from "../../../utils/errors/tx-error-classifier";
 import { useOnlineStatus } from "../../app/useOnlineStatus";
 import { usePrimaryAddress } from "../../auth/usePrimaryAddress";
+import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useCommitmentPoolingAvailability } from "../../commitment-pooling/useCommitmentPoolingAvailability";
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
 import { useProtocolPool } from "../../commitment-pooling/useProtocolPool";
@@ -115,7 +122,9 @@ export function useCommitmentSettlementController(input: {
   );
   const mutation = useSettlementMutation({ chainId });
   const support = useSettlementPaymentsSupport(chainId);
-  const payInOneCall = support === undefined ? null : support === "supported";
+  const sender = useTransactionSender();
+  const payoutsPerCall =
+    SETTLEMENT_PAYOUTS_PER_CALL[sender?.authMode === "passkey" ? "passkey" : "wallet"];
   const messageIds = useMemo(
     () =>
       (chain?.disbursements ?? []).flatMap((row) =>
@@ -166,12 +175,21 @@ export function useCommitmentSettlementController(input: {
           const transfer = freshChain.isError
             ? undefined
             : freshChain.data?.disbursements.find((row) => row.disbursementId === sends);
-          const block = transfer
-            ? selectQueuedTransferBlock(
-                { snapshot: fresh.data ?? null, isError: fresh.isError, hasStaleBalance: false },
-                transfer
-              )
-            : "limits_unread";
+          const freshFunding = {
+            snapshot: fresh.data ?? null,
+            isError: fresh.isError,
+            hasStaleBalance: false,
+          };
+          // A batch's command resends every member, which can belong to other promises: the
+          // module's own member list is read, and they are checked together.
+          const block = !transfer
+            ? "limits_unread"
+            : transfer.batchId
+              ? selectBatchTransferBlock(
+                  freshFunding,
+                  await readSettlementBatchMembers({ chainId, batchId: transfer.batchId })
+                )
+              : selectQueuedTransferBlock(freshFunding, transfer);
           if (block) throw new Error(`The paying Safe can't send this transfer: ${block}`);
         }
         const result = await mutation.mutateAsync(call);
@@ -197,7 +215,7 @@ export function useCommitmentSettlementController(input: {
         throw error;
       }
     },
-    [chainQuery, fundingQuery, mutation, refetch]
+    [chainId, chainQuery, fundingQuery, mutation, refetch]
   );
 
   const acts = useMemo<CommitmentSettlementActs>(
@@ -212,16 +230,16 @@ export function useCommitmentSettlementController(input: {
         ]);
         const latest = freshChain.isError ? null : (freshChain.data ?? null);
         const kindNow = latest?.kind ?? eligibility.kind;
-        const amounts = selectPaymentLines({
+        const lines = selectPaymentLines({
           chain: latest,
           kind: kindNow,
           declaredAmount: latest?.plan?.declaredAmount ?? commitment?.considerationAmount ?? null,
           recognitionEntries,
-        }).map((line) => line.amount);
+        });
         const block = latest
-          ? selectPaymentTransferBlock(
+          ? selectPaymentFundingBlock(
               { snapshot: fresh.data ?? null, isError: fresh.isError, hasStaleBalance: false },
-              amounts
+              lines
             )
           : "limits_unread";
         if (block) {
@@ -324,7 +342,18 @@ export function useCommitmentSettlementController(input: {
     declaredAmount: chain?.plan?.declaredAmount ?? commitment?.considerationAmount ?? null,
     recognitionEntries,
   });
-  const paymentAmounts = paymentLines.map((line) => line.amount);
+  // Gas grows with the payouts a call prepares and sends, so a promise with more payouts than one
+  // call carries goes step by step, through the module's own sequence.
+  const payInOneCall =
+    support === undefined ? null : support === "supported" && paymentLines.length <= payoutsPerCall;
+  /** A batched transfer resends with its whole batch, as far as the funding index lists it. */
+  const batchMembers = (disbursement: SettlementChainDisbursement) => [
+    disbursement,
+    ...(fundingQuery.snapshot?.disbursements ?? []).filter(
+      (row) =>
+        row.batchId === disbursement.batchId && row.disbursementId !== disbursement.disbursementId
+    ),
+  ];
   // Celo's index, through the paying Safe's funding read: undefined when that read can't say.
   const celoExecution = (executionKey: HexString): SettlementCeloExecution | null | undefined => {
     if (!fundingQuery.snapshot || fundingQuery.isError) return undefined;
@@ -369,12 +398,15 @@ export function useCommitmentSettlementController(input: {
     chainRead,
     isActing,
     proposalPending,
-    transferBlock: (disbursement) => selectQueuedTransferBlock(fundingQuery, disbursement),
+    transferBlock: (disbursement) =>
+      disbursement.batchId
+        ? selectBatchTransferBlock(fundingQuery, batchMembers(disbursement))
+        : selectQueuedTransferBlock(fundingQuery, disbursement),
     celoExecution,
     payInOneCall: payInOneCall === true,
     paymentBlock:
-      payInOneCall && paymentAmounts.length > 0
-        ? selectPaymentTransferBlock(fundingQuery, paymentAmounts)
+      payInOneCall && paymentLines.length > 0
+        ? selectPaymentFundingBlock(fundingQuery, paymentLines)
         : null,
   });
 

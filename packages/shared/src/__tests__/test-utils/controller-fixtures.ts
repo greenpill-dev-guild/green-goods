@@ -332,6 +332,7 @@ export function poolConsoleControllerFixture(
       sponsored: false,
       run: null,
       isPaying: false,
+      prepare: async () => ({ calls: [], skipped: [] }),
       pay: async () => ({ calls: [], done: true }),
     },
     refreshFailed: false,

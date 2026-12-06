@@ -130,7 +130,9 @@ export const PayInOneCall: Story = {
   args: {
     settlement: storyCommitmentSettlement({
       payInOneCall: true,
-      paymentLines: [{ recipient: STORY_BENEFICIARY_SAFE, amount: 250n * 10n ** 18n }],
+      paymentLines: [
+        { recipient: STORY_BENEFICIARY_SAFE, amount: 250n * 10n ** 18n, queued: null },
+      ],
       paymentFee: { sponsored: false, wei: 120_000_000_000_000n, unavailable: false },
     }),
   },

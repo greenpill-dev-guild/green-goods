@@ -25,6 +25,11 @@ import type { BatchRail } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { queryRows } from "./data-core";
+import {
+  type PoolFundingTransferBlock,
+  selectPaymentTransferBlock,
+  selectQueuedTransferBlock,
+} from "./pool-funding";
 import { hashRecognitionSnapshot, type RecognitionEntryInput } from "./settlement";
 import type { CommitmentSettlementChainState } from "./data-settlement-chain";
 import type { SettlementPayoutKind } from "./settlement-eligibility";
@@ -76,6 +81,8 @@ export interface PaymentLine {
   /** Null when the recipient isn't known before the plan exists. */
   recipient: Address | null;
   amount: bigint;
+  /** The transfer the module already queued for this payout; null while none is prepared. */
+  queued: { disbursementId: bigint; attempt: number } | null;
 }
 
 /**
@@ -90,32 +97,76 @@ export function selectPaymentLines(input: {
 }): PaymentLine[] {
   const { chain, kind } = input;
   const plan = chain?.plan ?? null;
+  const childOf = (disbursementId: bigint) =>
+    chain?.disbursements.find((row) => row.disbursementId === disbursementId);
   const unsent = (disbursementId: bigint | null) => {
     if (!disbursementId) return true;
-    const child = chain?.disbursements.find((row) => row.disbursementId === disbursementId);
+    const child = childOf(disbursementId);
     return child?.state === "QUEUED" && !child.batchId;
+  };
+  const queuedOf = (disbursementId: bigint | null): PaymentLine["queued"] => {
+    const child = disbursementId ? childOf(disbursementId) : undefined;
+    return child ? { disbursementId: child.disbursementId, attempt: child.attempt } : null;
   };
   if (plan) {
     if (kind === "GARDEN_BENEFICIARY") {
       return plan.beneficiaryAmount > 0n && unsent(plan.beneficiaryDisbursementId)
-        ? [{ recipient: plan.beneficiaryRecipient, amount: plan.beneficiaryAmount }]
+        ? [
+            {
+              recipient: plan.beneficiaryRecipient,
+              amount: plan.beneficiaryAmount,
+              queued: queuedOf(plan.beneficiaryDisbursementId),
+            },
+          ]
         : [];
     }
     return (chain?.rows ?? [])
       .filter((row) => row.amount > 0n && unsent(row.disbursementId))
-      .map((row) => ({ recipient: row.recipient, amount: row.amount }));
+      .map((row) => ({
+        recipient: row.recipient,
+        amount: row.amount,
+        queued: queuedOf(row.disbursementId),
+      }));
   }
   const declared = input.declaredAmount ?? 0n;
   if (declared === 0n) return [];
   if (kind === "GARDEN_BENEFICIARY") {
-    return [{ recipient: chain?.beneficiaryAccount?.account ?? null, amount: declared }];
+    return [
+      { recipient: chain?.beneficiaryAccount?.account ?? null, amount: declared, queued: null },
+    ];
   }
   return input.recognitionEntries
     .map((entry) => ({
       recipient: entry.contributor,
       amount: (declared * BigInt(entry.recognitionWeightBps)) / 10_000n,
+      queued: null,
     }))
     .filter((line) => line.amount > 0n);
+}
+
+/**
+ * Why the paying Safe can't send these payouts as one payment yet; null when a whole read says
+ * they fit. A payout the module already queued has its fee quote, so it is checked as a dispatch
+ * checks it, Celo's fee policy included. Together with the payouts not prepared yet, and what
+ * earlier calls of a run sent that Celo hasn't debited, they draw down the Safe's limits.
+ */
+export function selectPaymentFundingBlock(
+  funding: Parameters<typeof selectQueuedTransferBlock>[0],
+  lines: readonly PaymentLine[],
+  earlier: readonly bigint[] = []
+): PoolFundingTransferBlock | null {
+  for (const line of lines) {
+    if (!line.queued) continue;
+    const block = selectQueuedTransferBlock(funding, {
+      disbursementId: line.queued.disbursementId,
+      amount: line.amount,
+      state: "QUEUED",
+      attempt: line.queued.attempt,
+      batchId: null,
+    });
+    if (block) return block;
+  }
+  return selectPaymentTransferBlock(funding, [...earlier, ...lines.map((line) => line.amount)]);
 }
 
 /**
@@ -146,13 +197,15 @@ export async function estimatePaymentNetworkFee(input: {
 }
 
 /**
- * How many commitments one call carries. Sized from the 2 December 2026 Arbitrum receipts: the
- * four steps of one payout used 2.17M gas, and the one call composes them for about a fifth less.
- * A passkey's call also has to fit the bundler's 16M gas per UserOperation with its own overhead;
- * a wallet's fits Arbitrum's 32M per transaction with room to spare. The first live payment run
+ * How many payouts one call carries, counted across its promises: each payout is prepared and
+ * dispatched inside the call, so gas grows with payouts, not promises. Sized from the 2 December
+ * 2026 Arbitrum receipts: the four steps of one payout used 2.17M gas, and the one call composes
+ * them for about a fifth less. A passkey's call also has to fit the bundler's 16M gas per
+ * UserOperation with its own overhead; a wallet's fits Arbitrum's 32M per transaction with room
+ * to spare. A promise with more payouts than this goes step by step. The first live payment run
  * confirms both before they are raised.
  */
-export const SETTLEMENT_PAYMENTS_PER_CALL: Record<BatchRail, number> = {
+export const SETTLEMENT_PAYOUTS_PER_CALL: Record<BatchRail, number> = {
   passkey: 5,
   wallet: 10,
 };

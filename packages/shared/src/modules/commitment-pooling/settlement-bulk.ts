@@ -4,12 +4,12 @@
  * Which of a garden's kept promises still wait for their G$ payout, so a
  * steward can tick some or all of them, review the recipients and the total,
  * and send them together (PRD-1647). Each `payCommitments` call carries a
- * bounded number of promises; a call is atomic and resumable, so an
+ * bounded number of payouts; a call is atomic and resumable, so an
  * interrupted run is finished by paying the rest again, and a payout already
  * sent is never sent twice.
  *
- * Pure: everything derives from the pool's commitments and the paying Safe's
- * indexed transfers.
+ * Pure: everything derives from the pool's commitments, the paying Safe's
+ * indexed transfers and, for a run, each promise's settlement state on chain.
  *
  * @module modules/commitment-pooling/settlement-bulk
  */
@@ -18,6 +18,7 @@ import type { Address } from "../../types/domain";
 import type { PoolFundingDisbursement } from "./pool-funding";
 import type { RecognitionEntryInput } from "./settlement";
 import { selectSettlementPayoutKind, type SettlementPayoutKind } from "./settlement-eligibility";
+import type { CommitmentPaymentInput, PaymentLine } from "./settlement-payments";
 import type { CommitmentReadModel } from "./types-core";
 import type { CommitmentDetail } from "./types-relations";
 
@@ -93,12 +94,59 @@ export function selectRecognitionEntries(
     .sort((left, right) => (left.contributor < right.contributor ? -1 : 1));
 }
 
-/** Split `items` into calls of at most `size`, in order. */
-export function chunkPayments<T>(items: readonly T[], size: number): T[][] {
-  const step = Math.max(1, Math.floor(size));
-  const chunks: T[][] = [];
-  for (let index = 0; index < items.length; index += step) {
-    chunks.push(items.slice(index, index + step));
+/** One ticked promise as a run would pay it, from its settlement state on chain. */
+export interface BulkPayoutEntry {
+  candidate: BulkPayoutCandidate;
+  payment: CommitmentPaymentInput;
+  /** What paying it sends now: the plan's recorded rows, or the default split before a plan. */
+  lines: PaymentLine[];
+}
+
+/** Why a ticked promise is left out of a run, to be paid from its own page or not at all. */
+type BulkPayoutSkipReason = "too-many-payouts" | "nothing-to-pay" | "unread";
+
+export interface BulkPayoutPlan {
+  /** The calls in order, one signature each; a promise is never split across calls. */
+  calls: BulkPayoutEntry[][];
+  skipped: { candidate: BulkPayoutCandidate; reason: BulkPayoutSkipReason; payouts: number }[];
+}
+
+/**
+ * The calls a run makes, filled in order up to `payoutsPerCall` payouts each. A promise with more
+ * payouts than one call carries goes step by step from its own page; one with nothing left to send
+ * (a finalized plan with no payable row, or every payout already sent) is left out, as is one whose
+ * state couldn't be read.
+ */
+export function planBulkPayouts(
+  entries: readonly (BulkPayoutEntry | { candidate: BulkPayoutCandidate; unread: true })[],
+  payoutsPerCall: number
+): BulkPayoutPlan {
+  const limit = Math.max(1, Math.floor(payoutsPerCall));
+  const plan: BulkPayoutPlan = { calls: [], skipped: [] };
+  let call: BulkPayoutEntry[] = [];
+  let payouts = 0;
+  for (const entry of entries) {
+    if ("unread" in entry) {
+      plan.skipped.push({ candidate: entry.candidate, reason: "unread", payouts: 0 });
+      continue;
+    }
+    const count = entry.lines.length;
+    if (count === 0 || count > limit) {
+      plan.skipped.push({
+        candidate: entry.candidate,
+        reason: count === 0 ? "nothing-to-pay" : "too-many-payouts",
+        payouts: count,
+      });
+      continue;
+    }
+    if (payouts + count > limit) {
+      plan.calls.push(call);
+      call = [];
+      payouts = 0;
+    }
+    call.push(entry);
+    payouts += count;
   }
-  return chunks;
+  if (call.length > 0) plan.calls.push(call);
+  return plan;
 }

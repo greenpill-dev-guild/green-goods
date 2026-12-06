@@ -8,13 +8,15 @@ import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { AdminCheckbox } from "@/components/AdminCheckbox";
 import { AdminConfirmDialog } from "@/components/AdminDialog";
 import { formatGdollar } from "./poolFundingPresentation";
+import { type PayoutPlan, runStatusText, skipMessage } from "./poolPayoutsPresentation";
 import { PoolTarget, type PoolWriteTarget } from "./PoolTarget";
 
 /**
  * Kept promises this garden still owes a G$ payout, to tick some or all of, review and pay
- * together (PRD-1647). One signature carries up to `perCall` promises; the review says how many
- * signatures a selection takes and who pays which fee. Each promise's own page keeps its state,
- * its links and any recovery once it is sent.
+ * together (PRD-1647). The review reads each promise's payout from the module first, so its total
+ * is what the module will send; one signature carries up to `perCall` payouts, and a promise with
+ * more goes step by step from its own page. Each promise's own page keeps its state, its links and
+ * any recovery once it is sent.
  */
 export function PoolPayoutsCard({
   console: pool,
@@ -27,16 +29,16 @@ export function PoolPayoutsCard({
   tone: "garden" | "review" | "community";
   target: PoolWriteTarget;
 }) {
-  const { formatMessage, locale } = useIntl();
+  const intl = useIntl();
+  const { formatMessage, locale } = intl;
   const { payouts } = pool;
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
-  const [reviewing, setReviewing] = useState(false);
+  const [review, setReview] = useState<PayoutPlan | null>(null);
+  const [preparing, setPreparing] = useState(false);
   if (!payouts.available && !payouts.run) return null;
 
   const ids = payouts.candidates.map((entry) => entry.commitmentId.toString());
   const chosen = payouts.candidates.filter((entry) => picked.has(entry.commitmentId.toString()));
-  const total = chosen.reduce((sum, entry) => sum + entry.amount, 0n);
-  const signatures = Math.ceil(chosen.length / payouts.perCall);
   const allPicked = ids.length > 0 && ids.every((id) => picked.has(id));
   const toggle = (id: string) =>
     setPicked((previous) => {
@@ -45,11 +47,23 @@ export function PoolPayoutsCard({
       else next.add(id);
       return next;
     });
-  const sentCount =
-    payouts.run?.calls
-      .filter((call) => call.status === "sent")
-      .reduce((sum, call) => sum + call.commitmentIds.length, 0) ?? 0;
-  const failed = payouts.run?.calls.find((call) => call.status === "failed");
+  const openReview = async () => {
+    setPreparing(true);
+    try {
+      setReview(await payouts.prepare(chosen.map((entry) => entry.commitmentId)));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const reviewEntries = review?.calls.flat() ?? [];
+  const reviewTotal = reviewEntries.reduce(
+    (sum, entry) => sum + entry.lines.reduce((lineSum, line) => lineSum + line.amount, 0n),
+    0n
+  );
+  const signatures = review?.calls.length ?? 0;
+  const calls = payouts.run?.calls ?? [];
+  const failed = calls.some((call) => call.status === "failed");
 
   return (
     <AdminCard
@@ -87,7 +101,7 @@ export function PoolPayoutsCard({
             })}
             checked={allPicked}
             indeterminate={picked.size > 0 && !allPicked}
-            disabled={payouts.isPaying}
+            disabled={payouts.isPaying || preparing}
             onChange={() => setPicked(allPicked ? new Set() : new Set(ids))}
           />
           <ul className="space-y-1" data-testid="pool-payouts-list">
@@ -98,7 +112,7 @@ export function PoolPayoutsCard({
                   <AdminCheckbox
                     label={titleOf(entry.commitmentId, entry.metadataCID)}
                     checked={picked.has(id)}
-                    disabled={payouts.isPaying}
+                    disabled={payouts.isPaying || preparing}
                     onChange={() => toggle(id)}
                   />
                   <span className="type-body text-text-strong">
@@ -113,9 +127,9 @@ export function PoolPayoutsCard({
               type="button"
               emphasis="primary"
               size="compact"
-              disabled={chosen.length === 0 || payouts.isPaying}
-              loading={payouts.isPaying}
-              onClick={() => setReviewing(true)}
+              disabled={chosen.length === 0 || payouts.isPaying || preparing}
+              loading={payouts.isPaying || preparing}
+              onClick={() => void openReview()}
             >
               {formatMessage(
                 {
@@ -135,40 +149,9 @@ export function PoolPayoutsCard({
           role="status"
           data-testid="pool-payouts-status"
         >
-          {failed
-            ? formatMessage(
-                {
-                  id: "hub.garden.pool.payouts.failed",
-                  defaultMessage:
-                    "{sent, plural, =0 {Nothing was sent.} one {# promise was sent.} other {# promises were sent.}} The next signature didn't go through, so the rest still wait here. Paying them again is safe: nothing already sent is sent twice.",
-                },
-                { sent: sentCount }
-              )
-            : payouts.run.done
-              ? formatMessage(
-                  {
-                    id: "hub.garden.pool.payouts.sent",
-                    defaultMessage:
-                      "{sent, plural, one {# payout is} other {# payouts are}} on the way to Celo. Each promise's page shows its delivery.",
-                  },
-                  { sent: sentCount }
-                )
-              : formatMessage(
-                  {
-                    id: "hub.garden.pool.payouts.sending",
-                    defaultMessage:
-                      "Sending: signature {current} of {total}. Keep this page open until they are all sent.",
-                  },
-                  {
-                    current: Math.min(
-                      payouts.run.calls.filter((call) => call.status !== "waiting").length,
-                      payouts.run.calls.length
-                    ),
-                    total: payouts.run.calls.length,
-                  }
-                )}{" "}
-          {payouts.run.calls
-            .filter((call) => call.hash)
+          {runStatusText(payouts.run, intl)}{" "}
+          {calls
+            .filter((call) => call.status === "sent" && call.hash)
             .map((call, index) => (
               <a
                 key={call.hash}
@@ -190,8 +173,8 @@ export function PoolPayoutsCard({
       ) : null}
 
       <AdminConfirmDialog
-        isOpen={reviewing}
-        onClose={() => setReviewing(false)}
+        isOpen={review !== null}
+        onClose={() => setReview(null)}
         tone={tone}
         variant="warning"
         target={<PoolTarget target={target} />}
@@ -199,63 +182,99 @@ export function PoolPayoutsCard({
           id: "hub.garden.pool.payouts.review.title",
           defaultMessage: "Review Payouts",
         })}
-        description={formatMessage(
-          {
-            id: "hub.garden.pool.payouts.review.body",
-            defaultMessage:
-              "Pay {total} for {count, plural, one {# promise} other {# promises}} from this garden's Celo Safe. {signatures, plural, one {One signature} other {# signatures}}; Celo usually confirms each payout within about 40 minutes.",
-          },
-          { total: formatGdollar(total, locale), count: chosen.length, signatures }
-        )}
+        description={
+          signatures > 0
+            ? formatMessage(
+                {
+                  id: "hub.garden.pool.payouts.review.body",
+                  defaultMessage:
+                    "Pay {total} for {count, plural, one {# promise} other {# promises}} from this garden's Celo Safe. {signatures, plural, one {One signature} other {# signatures}}; Celo usually confirms each payout within about 40 minutes.",
+                },
+                {
+                  total: formatGdollar(reviewTotal, locale),
+                  count: reviewEntries.length,
+                  signatures,
+                }
+              )
+            : formatMessage({
+                id: "hub.garden.pool.payouts.review.none",
+                defaultMessage:
+                  "None of these can be paid together right now. Each one says why below.",
+              })
+        }
         confirmLabel={formatMessage({
           id: "hub.garden.pool.payouts.review.confirm",
           defaultMessage: "Send Payouts",
         })}
         cancelLabel={formatMessage({ id: "app.common.cancel", defaultMessage: "Cancel" })}
         isLoading={payouts.isPaying}
+        confirmDisabled={signatures === 0}
         onConfirm={async () => {
-          setReviewing(false);
-          await payouts.pay(chosen.map((entry) => entry.commitmentId));
+          if (!review) return;
+          const plan = review;
+          setReview(null);
+          await payouts.pay(plan);
           setPicked(new Set());
         }}
-        onError={() => setReviewing(false)}
+        onError={() => setReview(null)}
       >
-        <FactList frame="inset" data-testid="pool-payouts-review">
-          {chosen.map((entry) => (
+        {signatures > 0 ? (
+          <FactList frame="inset" data-testid="pool-payouts-review">
+            {reviewEntries.map((entry) => (
+              <FactRow
+                key={entry.candidate.commitmentId.toString()}
+                label={titleOf(entry.candidate.commitmentId, entry.candidate.metadataCID)}
+                value={formatGdollar(
+                  entry.lines.reduce((sum, line) => sum + line.amount, 0n),
+                  locale
+                )}
+              />
+            ))}
             <FactRow
-              key={entry.commitmentId.toString()}
-              label={titleOf(entry.commitmentId, entry.metadataCID)}
-              value={formatGdollar(entry.amount, locale)}
+              label={formatMessage({
+                id: "hub.garden.pool.settlement.review.networkFee",
+                defaultMessage: "Your network fee on Arbitrum",
+              })}
+              value={
+                payouts.sponsored
+                  ? formatMessage({
+                      id: "hub.garden.pool.settlement.review.feeSponsored",
+                      defaultMessage: "Sponsored by Green Goods",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.settlement.review.feeInWallet",
+                      defaultMessage: "Shown in your wallet",
+                    })
+              }
             />
-          ))}
-          <FactRow
-            label={formatMessage({
-              id: "hub.garden.pool.settlement.review.networkFee",
-              defaultMessage: "Your network fee on Arbitrum",
-            })}
-            value={
-              payouts.sponsored
-                ? formatMessage({
-                    id: "hub.garden.pool.settlement.review.feeSponsored",
-                    defaultMessage: "Sponsored by Green Goods",
-                  })
-                : formatMessage({
-                    id: "hub.garden.pool.settlement.review.feeInWallet",
-                    defaultMessage: "Shown in your wallet",
-                  })
-            }
-          />
-          <FactRow
-            label={formatMessage({
-              id: "hub.garden.pool.settlement.review.crossChainFee",
-              defaultMessage: "Cross-chain fee to Celo",
-            })}
-            value={formatMessage({
-              id: "hub.garden.pool.settlement.review.crossChainFeePaid",
-              defaultMessage: "Paid by Green Goods",
-            })}
-          />
-        </FactList>
+            <FactRow
+              label={formatMessage({
+                id: "hub.garden.pool.settlement.review.crossChainFee",
+                defaultMessage: "Cross-chain fee to Celo",
+              })}
+              value={formatMessage({
+                id: "hub.garden.pool.settlement.review.crossChainFeePaid",
+                defaultMessage: "Paid by Green Goods",
+              })}
+            />
+          </FactList>
+        ) : null}
+        {review && review.skipped.length > 0 ? (
+          <ul
+            className="mt-3 space-y-1 type-meta text-text-soft"
+            data-testid="pool-payouts-skipped"
+          >
+            {review.skipped.map((skip) => (
+              <li key={skip.candidate.commitmentId.toString()}>
+                <span className="text-text-strong">
+                  {titleOf(skip.candidate.commitmentId, skip.candidate.metadataCID)}
+                </span>
+                {": "}
+                {skipMessage(skip, intl)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </AdminConfirmDialog>
     </AdminCard>
   );

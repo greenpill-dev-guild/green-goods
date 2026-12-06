@@ -79,7 +79,7 @@ export const Sending: Story = {
   },
 };
 
-/** The second signature was refused: what went out, and that paying the rest again is safe. */
+/** The Safe couldn't cover the second call: what went out, why the rest wait, and that they are safe to pay again. */
 export const StoppedPartWay: Story = {
   args: {
     console: waiting({
@@ -87,7 +87,27 @@ export const StoppedPartWay: Story = {
         done: false,
         calls: [
           { commitmentIds: [41n, 42n], status: "sent", hash: `0x${"1".repeat(64)}` },
-          { commitmentIds: [43n], status: "failed" },
+          { commitmentIds: [43n], status: "failed", blocker: "funding-over-limit" },
+        ],
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("pool-payouts-status")).toHaveTextContent(
+      /more than the paying garden's Celo Safe can send/
+    );
+  },
+};
+
+/** A Safe wallet: the payment became a proposal its other signers still have to approve. */
+export const ProposedToSafe: Story = {
+  args: {
+    console: waiting({
+      run: {
+        done: true,
+        calls: [
+          { commitmentIds: [41n, 42n, 43n], status: "proposed", hash: `0x${"2".repeat(64)}` },
         ],
       },
     }),

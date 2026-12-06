@@ -299,6 +299,7 @@ export {
   calculateUnknownSplitFeeBuffer,
 } from "./pool-funding-calculations";
 export {
+  selectBatchTransferBlock,
   selectExceededTransferLimit,
   selectPaymentTransferBlock,
   selectQueuedTransferBlock,

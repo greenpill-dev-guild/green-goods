@@ -29,6 +29,7 @@ const G = 10n ** 18n;
 
 const mocks = vi.hoisted(() => ({
   readChain: vi.fn(),
+  readBatch: vi.fn(),
   mutateAsync: vi.fn(),
   isPending: false,
   roles: ["steward"] as string[],
@@ -42,6 +43,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../modules/commitment-pooling/data-settlement-chain", () => ({
   readCommitmentSettlementChainState: (...args: unknown[]) => mocks.readChain(...args),
+  readSettlementBatchMembers: (...args: unknown[]) => mocks.readBatch(...args),
+}));
+vi.mock("../hooks/blockchain/useTransactionSender", () => ({
+  useTransactionSender: () => ({ authMode: "wallet" }),
 }));
 vi.mock("../hooks/commitment-pooling/useSettlement", () => ({
   useSettlementMutation: () => ({ mutateAsync: mocks.mutateAsync, isPending: mocks.isPending }),
@@ -226,7 +231,9 @@ describe("useCommitmentSettlementController", () => {
       "pay",
       "acknowledgement",
     ]);
-    expect(result.current.paymentLines).toEqual([{ recipient: PROVIDER_SAFE, amount: 250n * G }]);
+    expect(result.current.paymentLines).toEqual([
+      { recipient: PROVIDER_SAFE, amount: 250n * G, queued: null },
+    ]);
 
     await act(async () => {
       await result.current.acts.pay();
@@ -389,6 +396,100 @@ describe("useCommitmentSettlementController", () => {
       await result.current.acts.retry(40n);
     });
     expect(mocks.mutateAsync).toHaveBeenCalledWith({ action: "retryCommand", disbursementId: 40n });
+  });
+
+  it("goes step by step for a promise with more payouts than one call carries (PRD-1647)", async () => {
+    mocks.paymentsSupport = "supported";
+    const rows = Array.from({ length: 11 }, (_, index) => {
+      const contributor = `0x${(index + 1).toString(16).padStart(40, "0")}` as Address;
+      return {
+        contributor,
+        recipient: contributor,
+        amount: 10n * G,
+        recognitionWeightBps: 909,
+        paymentWeightBps: 909,
+        disbursementId: null,
+      };
+    });
+    const { plan } = queuedPayout();
+    mocks.readChain.mockResolvedValue(
+      chainState({
+        kind: "CONTRIBUTOR_CONSIDERATION",
+        payoutPlanId: 7n,
+        plan: {
+          ...plan!,
+          payoutKind: "CONTRIBUTOR_CONSIDERATION",
+          finalized: false,
+          beneficiaryDisbursementId: null,
+          payablePayoutCount: 11,
+          preparedPayoutCount: 0,
+        },
+        rows,
+      })
+    );
+    const commitment = beneficiaryCommitment();
+    const { result } = renderHookWithProviders(() =>
+      useCommitmentSettlementController({ chainId: 42161, commitment, detail: null })
+    );
+    await waitFor(() => expect(result.current.chainRead).toBe("ready"));
+    // A wallet's call carries ten payouts; this one has eleven.
+    expect(result.current.paymentLines).toHaveLength(11);
+    expect(result.current.payInOneCall).toBe(false);
+    expect(result.current.workflow.steps.map((step) => step.id)).toContain("finalize-plan");
+  });
+
+  it("resends a batched payout only when the paying Safe can send the whole batch (PRD-1647)", async () => {
+    const key = `0x${"7".repeat(64)}` as const;
+    const [child] = queuedPayout().disbursements;
+    const member = (disbursementId: bigint) => ({
+      ...child!,
+      disbursementId,
+      state: "DISPATCHED" as const,
+      batchId: 3n,
+      dispatchedAt: 1,
+      executionKey: key,
+    });
+    mocks.readChain.mockResolvedValue({ ...queuedPayout(), disbursements: [member(40n)] });
+    mocks.readBatch.mockResolvedValue([member(40n), member(41n)]);
+    const safe = (balance: bigint) =>
+      ({
+        ...payerSafe(balance),
+        disbursements: [40n, 41n].map((id) => ({
+          id: `42161-${id}`,
+          disbursementId: id,
+          amount: 250n * G,
+          state: "DISPATCHED",
+          attempt: 0,
+          batchId: 3n,
+          executionKey: key,
+        })),
+        feeQuotes: [40n, 41n].map((id) => ({
+          id: `42161-${id}`,
+          amount: 250n * G,
+          fee: 0n,
+          senderPays: false,
+          recipient: PROVIDER_SAFE,
+        })),
+        commandExecutors: [{ executionKey: key, executor: null, paused: false }],
+      }) as unknown as PoolFundingSnapshot;
+    // Each 250 G$ payout fits a 400 G$ balance alone; the batch's 500 G$ together doesn't.
+    mocks.fundingSnapshot = safe(400n * G);
+    const commitment = beneficiaryCommitment();
+    const { result } = renderHookWithProviders(() =>
+      useCommitmentSettlementController({ chainId: 42161, commitment, detail: null })
+    );
+    await waitFor(() => expect(result.current.chainRead).toBe("ready"));
+    await act(async () => {
+      await expect(result.current.acts.retry(40n)).rejects.toThrow(/balance/);
+    });
+    expect(mocks.readBatch).toHaveBeenCalledWith({ chainId: 42161, batchId: 3n });
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+
+    mocks.fundingSnapshot = safe(600n * G);
+    await act(async () => {
+      await result.current.acts.retry(40n);
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({ action: "retryBatchCommand", batchId: 3n });
   });
 
   it("holds a step a Safe took as a proposal until the chain shows it ran", async () => {

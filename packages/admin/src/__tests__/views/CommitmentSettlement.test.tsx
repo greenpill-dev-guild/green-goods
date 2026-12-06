@@ -402,7 +402,7 @@ describe("CommitmentSettlement", () => {
     );
     const fixture = commitmentSettlementControllerFixture({
       payInOneCall: true,
-      paymentLines: [{ recipient: MARIA, amount: 250n * G }],
+      paymentLines: [{ recipient: MARIA, amount: 250n * G, queued: null }],
       paymentFee: { sponsored: false, wei: 120_000_000_000_000n, unavailable: false },
     });
     const settlement = { ...fixture, acts: { ...fixture.acts, pay } };
@@ -426,7 +426,7 @@ describe("CommitmentSettlement", () => {
   it("says a passkey's payment is sponsored instead of quoting a fee", async () => {
     const settlement = commitmentSettlementControllerFixture({
       payInOneCall: true,
-      paymentLines: [{ recipient: MARIA, amount: 250n * G }],
+      paymentLines: [{ recipient: MARIA, amount: 250n * G, queued: null }],
       paymentFee: { sponsored: true, wei: null, unavailable: false },
     });
     renderWithProviders(<CommitmentSettlement settlement={settlement} tone="garden" />);
