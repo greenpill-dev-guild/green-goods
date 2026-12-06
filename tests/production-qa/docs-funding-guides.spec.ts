@@ -85,6 +85,10 @@ test("DOCS-025 The endowment guide matches entry and review on Fund and Vaults",
     "Manage Endowments",
   ]);
   const { page, cards } = await fund(qa);
+  // An environment can pause new deposits (beta does while its vaults are updated); Fund then
+  // offers Donate only, so the Endow entry the guide walks through is not there to compare.
+  if (await page.getByText("New endowment deposits are paused", { exact: true }).isVisible())
+    blocked("New endowment deposits are paused here, so Fund offers no Endow entry to compare.");
   const endow = cards.getByRole("button", { name: "Endow", exact: true }).first();
   await expect(endow, base + slug + " describes the Endow action on Fund").toBeVisible();
   await endow.click();
