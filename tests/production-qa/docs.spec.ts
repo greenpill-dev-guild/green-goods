@@ -289,6 +289,10 @@ const PENDING_LABELS = [
  * opens the failed item, reads its notice and its bar, and takes Discard as far as Keep, then
  * through. Nothing here sends: Upload all, Upload now and Try Again are read, never pressed, and
  * Discard only removes the item from this device.
+ *
+ * The device is offline from before the rows are written to the end, as the guide allows ("Looking
+ * at what is waiting works offline"). Online, the App prepares saved work in the background, and a
+ * production build asks the agent to sign an upload for it, which this read-only run must refuse.
  */
 async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
   const garden = profile.gardenAddress;
@@ -307,6 +311,8 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
   const drift: string[] = [];
   const off = (step: string, what: string) => drift.push(`${guide.path}: ${step}: ${what}`);
 
+  const home = new URL("/home", app.url()).href;
+  await app.context().setOffline(true);
   await rememberActiveGarden(app, {
     chainId,
     account: gardener,
@@ -320,9 +326,9 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
     [waiting, failed],
     "work saved and not uploaded, and work whose upload failed after five tries"
   );
-  // Home as a fresh tab opens it, so the App reads the queue it now holds.
+  // Home as a fresh tab opens it, offline, so the App reads the queue it now holds.
   await app.evaluate(() => sessionStorage.clear());
-  await app.goto(new URL("/home", app.url()).href);
+  await app.goto(home);
 
   // Step 1: Your Work shows a number, and Pending gives each item a label the guide names.
   const button = app.getByTestId("work-dashboard-button");
@@ -360,11 +366,11 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
   }
   if (!(await row(FAILED_TITLE).innerText()).includes("Didn't upload"))
     off("step 1", 'a failed upload does not read "Didn\'t upload"');
+  // Upload all needs a connection and an item ready to send, so offline it is read, not required.
   const sendAll = sheet.getByTestId("upload-all").or(sheet.getByTestId("prepare-uploads"));
-  await expect(sendAll.first(), "Pending offers Upload all or Prepare now").toBeVisible();
   test.info().annotations.push({
-    type: "Pending, send control",
-    description: (await sendAll.first().innerText()).trim(),
+    type: "Pending, send control (offline)",
+    description: (await sendAll.count()) ? (await sendAll.first().innerText()).trim() : "none",
   });
   await test
     .info()
@@ -399,7 +405,8 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
 
   // Discard asks first: Keep leaves the item, Discard removes it from this device.
   await discard.click();
-  const confirm = app.getByRole("dialog").filter({ hasText: "Discard this work?" });
+  // A destructive confirmation is announced as an alertdialog (ConfirmDialog).
+  const confirm = app.getByRole("alertdialog").filter({ hasText: "Discard this work?" });
   await expect(confirm, 'Discard asks "Discard this work?"').toBeVisible({ timeout: 15_000 });
   await test.info().attach("DOCS-016 step 3, Discard this work? (guide: client-work-discard.png)", {
     body: await app.screenshot(),
