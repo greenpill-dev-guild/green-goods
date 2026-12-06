@@ -143,7 +143,7 @@ describe("public garden impact source readers", () => {
     );
     vi.stubGlobal("fetch", fetch);
     const readers = createPublicGardenImpactReaders({
-      createEasReader: () => new GQLClient("https://example.test/graphql"),
+      createEasReader: () => new GQLClient("https://example.test/graphql", "eas"),
     });
     const activeController = new AbortController();
     const queuedController = new AbortController();

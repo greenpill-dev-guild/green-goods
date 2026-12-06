@@ -518,7 +518,7 @@ async function fundingReader(endpoint: string) {
     return {
       getPoolFundingSnapshot,
       staleAfter: LEDGER_MAX_AGE_SECONDS,
-      reader: new GQLClient(endpoint),
+      reader: new GQLClient(endpoint, "indexer"),
     };
   } finally {
     if (previous === undefined) delete process.env.VITE_ENVIO_INDEXER_URL;
