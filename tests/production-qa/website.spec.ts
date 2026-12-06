@@ -30,6 +30,53 @@ test("PUB-001 Public routes use website shell, not PWA shell", async ({ qa }) =>
   }
 });
 
+test("PUB-002 Mobile public navigation opens Gardens and Fund and returns through browser history", async ({
+  qa,
+}, info) => {
+  const page = await qa.openSite("/");
+  const origin = new URL(page.url()).origin;
+  const viewport = { width: 375, height: 812 };
+  await page.setViewportSize(viewport);
+  const mobile = await page.context().newCDPSession(page);
+  await mobile.send("Emulation.setDeviceMetricsOverride", {
+    ...viewport,
+    deviceScaleFactor: 2,
+    mobile: true,
+  });
+  await mobile.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.reload();
+  const menu = page.getByRole("button", { name: /^open menu$/i });
+  const drawer = page.getByRole("navigation", { name: "Mobile navigation" });
+  async function expectPublicPage(path: string) {
+    await expect(page).toHaveURL(new URL(path, origin).href);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(menu).toBeVisible();
+    await expect(page.getByTestId("authenticated-nav")).toHaveCount(0);
+  }
+  await expectPublicPage("/");
+  for (const [name, path] of [
+    ["Gardens", "/gardens"],
+    ["Fund", "/fund"],
+  ] as const) {
+    await menu.click();
+    const link = drawer.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", path);
+    if (path === "/gardens") {
+      await info.attach("mobile-public-menu", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    }
+    await link.click();
+    await expect(drawer).toBeHidden();
+    await expectPublicPage(path);
+  }
+  for (const path of ["/gardens", "/"]) {
+    await page.goBack();
+    await expectPublicPage(path);
+  }
+});
+
 test("PUB-003 Gardens listing renders real data at volume with search", async ({ qa }) => {
   const page = await qa.openSite("/gardens");
   const cards = page.locator('main a[href^="/gardens/"]');
@@ -37,6 +84,14 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
     timeout: 30_000,
   });
   const all = await cards.count();
+  if (all < 2) blocked("Needs two public gardens so the search can narrow the listing.");
+  const count = page.locator('#archive p[role="status"][aria-live="polite"]');
+  await expect(count).toHaveText(all + " gardens");
+  const covers = cards.locator("img");
+  if (!(await covers.count()))
+    blocked("Needs a public garden card with a cover image for the lazy-loading check.");
+  await expect(covers.first()).toHaveAttribute("loading", "lazy");
+  await expect(cards.locator('img:not([loading="lazy"])')).toHaveCount(0);
 
   // Scroll the whole listing and add up layout shifts the page did not cause by input.
   const shift = await page.evaluate(async () => {
@@ -60,6 +115,17 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
   // 0.25 is where layout shift counts as poor (Core Web Vitals); above it the listing visibly jumps.
   expect(shift, "the listing does not jump while it loads and scrolls").toBeLessThan(0.25);
 
+  await expect
+    .poll(
+      () =>
+        covers.evaluateAll((images) =>
+          images.some(
+            (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0
+          )
+        ),
+      { message: "a garden cover loads as the listing scrolls" }
+    )
+    .toBe(true);
   const search = page.getByPlaceholder(/search gardens/i);
   await page.evaluate(() => window.scrollTo(0, 0));
   const firstName = (
@@ -68,20 +134,23 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
   if (!firstName) blocked("the first garden card has no readable name to search for");
   const firstHref = await cards.first().getAttribute("href");
   await search.fill(firstName);
-  if (all > 1) {
-    await expect
-      .poll(async () => cards.count(), {
-        message: `searching "${firstName}" narrows the listing`,
-        timeout: 15_000,
-      })
-      .toBeLessThan(all);
-  }
+  await expect
+    .poll(() => cards.count(), { message: "the matching cards narrow", timeout: 15_000 })
+    .toBeLessThan(all);
+  const matches = await cards.count();
+  await expect(count).toHaveText(
+    matches + (matches === 1 ? " match" : " matches") + ' for "' + firstName + '"'
+  );
   await expect(
     page.locator(`main a[href="${firstHref}"]`).first(),
     `searching "${firstName}" keeps that garden in the listing`
   ).toBeVisible();
 
+  await test
+    .info()
+    .attach("gardens-listing", { body: await page.screenshot(), contentType: "image/png" });
   await search.fill("zzqxqzzqxqzz");
+  await expect(count).toHaveText('No matches for "zzqxqzzqxqzz"');
   await expect
     .poll(async () => cards.count(), { message: "nonsense finds no garden", timeout: 15_000 })
     .toBe(0);
@@ -94,7 +163,8 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
   ).toBeVisible();
 
   await search.fill("");
-  await expect.poll(async () => cards.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(cards).toHaveCount(all);
+  await expect(count).toHaveText(all + " gardens");
   const href = await cards.first().getAttribute("href");
   await cards.first().click();
   await expect(page, "a card opens its garden").toHaveURL(new RegExp(`${href}$`));
@@ -104,4 +174,7 @@ test("PUB-003 Gardens listing renders real data at volume with search", async ({
   ).toBeVisible({
     timeout: 30_000,
   });
+  await test
+    .info()
+    .attach("garden-detail", { body: await page.screenshot(), contentType: "image/png" });
 });

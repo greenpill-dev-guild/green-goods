@@ -181,7 +181,8 @@ carry PRD-1553 record these events.
 
 ## Agent attempt events
 
-The Agent records card funding and upload signing as attempts (PRD-1561). Read them in the Agent
+The Agent records card funding and upload signing as attempts (PRD-1561), and each chat report's
+stages (PRD-1508). Read them in the Agent
 project (262124). Each carries `schema_version: 1` and the Agent's segmentation fields, and no
 address, amount or email.
 
@@ -189,6 +190,8 @@ address, amount or email.
 |---|---|
 | `funding_intent_started` | A funding intent was created: a card checkout, or a Card Endow proof the visitor's own wallet already settled. `attempt_id` is the intent's id, so an automatic retry with the same client request id shares it, and a new press gets a new one. |
 | `funding_intent_ended` | The intent's status first settled. `outcome` is `confirmed` (`funded` or `funded_late`), `failed` (`failed` or `refunded`) or `cancelled` (`expired`: an abandoned checkout, never a technical failure). `funding_status` and `failure_code` give the detail. A provider that funds an intent after it expired records a second ending with `funding_status: funded_late`; count the latest ending per `attempt_id`. |
+| `report_stage_changed` | A chat report's publication (`report_kind: work`) or decision (`review`) entered a stage: `preparing`, `prepared`, `preparation_failed`, `sending`, `reconciling`, `published`, `failed` or `cancelled` (PRD-1508). Recorded once its write commits. `operation_id` is a keyed id for the report, so its stages join, and it cannot be joined to the work's public metadata, where the Agent's own operation id is published; `previous_stage` is the stage it left, or null when it was created or a newer revision superseded it; `failure_code` says why it failed or was cancelled. A write that keeps the stage records nothing. Nothing names the reporter, the chat or what was reported. |
+| `reports_stuck_counted` | Every 15 minutes, the number of reports sitting longer than 30 minutes in a stage they should pass on their own (`created`, `preparing`, `sending`, `reconciling`, and `prepared` when the Agent signs it): `stuck_total`, `stuck_after_ms`, `count_slot` (the 15-minute slot, so a count a restart repeated can be dropped), and `stuck_<kind>_<stage>` for each group with any. An owner's prepared report waits on their signature, a Safe proposal in `reconciling` waits on its co-signers, and a report whose draft or review was cancelled or expired is abandoned; none of them counts. A count of zero is recorded too. The clock is the report's last write, so a report rewritten in the same stage, such as a reconciliation retrying, counts only after 30 minutes without a write. |
 | `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. It carries no attempt id yet: joining it to the App's upload attempt waits for uploads to carry one. |
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
@@ -227,6 +230,19 @@ Rules every new lifecycle event follows:
   for the same handled error, including a crash report sent later from the device. Sentry keeps no
   offline queue in the browser, so a crash captured offline can carry an id Sentry never received.
   Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
+
+**Events from before PostHog connects.** The App and the Hub connect PostHog once the page has
+loaded and gone idle. Since PRD-1508, what is tracked before then (events, the sign-in identity and
+the build's registered properties) is held in memory, in order, and handed over when it connects;
+each event keeps the time it happened, the page it happened on and, where the browser can make
+one, an id, so its `timestamp` and `$current_url` are not the delivery's. They are delivered past
+posthog-js's own burst limit, which would drop part of a backlog silently; PostHog's server limits
+still apply. Before
+this, those calls were dropped: about three in four first-screen events over the 30 days to
+2026-11-15, and the identity of a session restored before PostHog connected. A page holds at most
+200 events; past that it sends one `telemetry_events_dropped` with `dropped_count` and `held_limit`
+when PostHog connects. A page closed before PostHog connects still loses what it held, except a
+crash report, which the device keeps.
 
 Still to come, tracked on the follow-up to PRD-1561: attempt ids with `retry_of_attempt_id` on work submission,
 work review and uploads (the upload's id passed to the Agent's signing request); funding events by

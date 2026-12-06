@@ -48,7 +48,7 @@ type Fulfilled = {
  * The QA pool's newest Kept promise that pays its contributors, with its first active contributor.
  * The Confirmed list opens newest first, so it is on the first page.
  */
-async function keptPromise(ctx: ScenarioContext) {
+export async function keptPromise(ctx: ScenarioContext) {
   const { CommitmentPool: pools } = await ctx.query<{ CommitmentPool: { poolId: string }[] }>(
     `query QaChainPool($chain: Int!, $garden: String!) {
       CommitmentPool(where: {chainId: {_eq: $chain}, garden: {_eq: $garden}, registrationSeen: {_eq: true}}, order_by: {poolId: asc}) { poolId }
