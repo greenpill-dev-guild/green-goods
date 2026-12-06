@@ -11,6 +11,7 @@ import {
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
+import { holdSends } from "./qa-hub-acts";
 import {
   blocked,
   expect,
@@ -185,4 +186,111 @@ test.describe("Scoped pool settings", () => {
   test("ADM-147 Save an agreement and limit, verify each change, then restore both", async ({
     qa,
   }) => exercise(qa, false));
+});
+
+// ADM-148: a save stopped partway. QA-POOL-SETTINGS is its read-only preview; the write confirms the
+// agreement, declines the limit at the wallet, retries only the limit, then restores both.
+test.describe("Scoped pool settings stopped partway", () => {
+  test.use({ writes: true });
+  test("ADM-148 A settings save stopped partway says what was saved, and Try Again sends only the rest", async ({
+    qa,
+  }) => {
+    if (profile.chainId !== arbitrum.id || !profile.gardenAddress)
+      blocked("Needs the designated Arbitrum QA garden.");
+    const garden = getAddress(profile.gardenAddress);
+    const [id, pool] = await poolFor(garden);
+    if (!id || pool.poolType !== 0 || ![2, 3, 4].includes(pool.state) || !pool.charterCID)
+      blocked("Needs a local, editable QA pool with existing agreement and promise limit.");
+    const original: Settings = {
+      purpose: (await agreement(pool.charterCID)).purpose,
+      cap: await capOf(id),
+    };
+    const marker = createHash("sha256")
+      .update(process.env.GREEN_GOODS_QA_JOB ?? "")
+      .digest("hex");
+    const updated = {
+      purpose: "QA pool settings partial " + marker.slice(0, 12),
+      cap: original.cap + 1n,
+    };
+    if (original.purpose.startsWith("QA pool settings"))
+      blocked("Reconcile a prior QA settings attempt and restore the recorded values first.");
+    const hub = await qa.openHub("/");
+    await skipTermsWhenAsked(hub);
+    await signInHub(hub);
+    await hub.setViewportSize({ width: 1280, height: 900 });
+    const url = new URL("/garden/pool", profile.hubOrigin);
+    url.searchParams.set("gardenId", garden);
+    await hub.goto(url.href);
+    const status = hub.locator('[data-component="PoolStatusCard"]');
+    await expect(status).toBeVisible({ timeout: 45_000 });
+    const sends = await holdSends(hub);
+    const expected = [
+      { fn: "setPoolCharter", purpose: updated.purpose },
+      { fn: "setProviderOpenCommitmentCap", cap: updated.cap },
+      { fn: "setPoolCharter", purpose: original.purpose },
+      { fn: "setProviderOpenCommitmentCap", cap: original.cap },
+    ] as const;
+    await qa.authorizeWrite(hub, garden, {
+      contracts: [address],
+      requests: [
+        /^https:\/\/agent\.greengoods\.app\/api\/uploads\/sign$/,
+        /^https:\/\/uploads\.pinata\.cloud\//,
+      ],
+      acceptsCall: async (data) => {
+        const step = expected[qa.broadcasts.length];
+        if (!step) return false;
+        const call = decodeFunctionData({ abi, data });
+        if (call.functionName !== step.fn || call.args[0] !== id) return false;
+        if ("cap" in step) return call.args[1] === step.cap;
+        const document = await agreement(String(call.args[1]));
+        return document.version === 1 && document.purpose === step.purpose;
+      },
+    });
+    const save = async (from: Settings, to: Settings) => {
+      const { dialog, purpose, cap } = await settings(hub);
+      await expect(purpose).toHaveValue(from.purpose, { timeout: 45_000 });
+      await purpose.fill(to.purpose);
+      await cap.fill(String(to.cap));
+      await expect(
+        dialog.getByText("Your wallet will ask you twice, one after the other.", { exact: true })
+      ).toBeVisible();
+      await dialog.getByRole("button", { name: "Save Settings", exact: true }).click();
+      return dialog;
+    };
+    const dialog = await save(original, updated);
+    await sends.waitForAsk(1);
+    await sends.release();
+    await sends.waitForAsk(2);
+    await sends.decline();
+    await expect(
+      dialog.getByText("The new agreement is saved. The promise limit is not.", { exact: true })
+    ).toBeVisible({ timeout: 120_000 });
+    await expect(dialog.getByText(/^Your wallet will ask once more\./)).toBeVisible();
+    expect(qa.broadcasts).toHaveLength(1);
+    await qa.confirmBroadcasts();
+    expect(await capOf(id)).toBe(original.cap);
+    await dialog.getByRole("button", { name: "Try Again", exact: true }).click();
+    await sends.waitForAsk(3);
+    await sends.release();
+    await expect(dialog.getByText("Settings saved.", { exact: true })).toBeVisible({
+      timeout: 120_000,
+    });
+    expect(qa.broadcasts).toHaveLength(2);
+    await qa.confirmBroadcasts();
+    expect(await capOf(id)).toBe(updated.cap);
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    // Restore both settings.
+    const restore = await save(updated, original);
+    for (const n of [4, 5]) {
+      await sends.waitForAsk(n);
+      await sends.release();
+    }
+    await expect(restore.getByText("Settings saved.", { exact: true })).toBeVisible({
+      timeout: 120_000,
+    });
+    expect(qa.broadcasts).toHaveLength(4);
+    await qa.confirmBroadcasts();
+    expect(await capOf(id)).toBe(original.cap);
+    expect((await agreement((await poolFor(garden))[1].charterCID)).purpose).toBe(original.purpose);
+  });
 });

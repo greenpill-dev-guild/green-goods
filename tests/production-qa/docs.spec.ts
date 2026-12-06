@@ -8,11 +8,10 @@
 // the order of the steps. The docs site follows production, so production runs are the ones the catalog asks for
 // (requiresProduction); a beta run shows the drift the next release will bring.
 //
-// A guide whose steps need state on a signed-in device also walks those steps in the installed App as the QA
-// gardener (DOCS-016: work still on the phone, one upload that failed). That state lives only on a device, so the
-// walk runs on injected device rows (tests/fixtures/qa-injection-device.ts, GREEN_GOODS_QA_INJECT=1); without them
-// the labels and images are still judged, and the case is Blocked on the steps it could not follow.
-import type { Page } from "@playwright/test";
+// DOCS-016's steps need state on a signed-in device (work still on the phone, one upload that failed). That state
+// lives only on a device, so its walk runs on injected device rows (tests/fixtures/qa-injection-device.ts,
+// GREEN_GOODS_QA_INJECT=1); without them its labels and images are still judged, and its steps are Blocked.
+import type { Locator, Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
 import {
   failedWork,
@@ -21,13 +20,17 @@ import {
   rememberActiveGarden,
   seedDevice,
 } from "../fixtures/qa-injection-device";
+import { qaAttestationUid } from "../fixtures/qa-injection-eas";
+import { INJECTED_ASSESSMENT } from "./qa-scenarios-docs-membership";
 import {
   blocked,
   expect,
+  type Identity,
   identityAddress,
   profile,
   type QaCase,
   signInApp,
+  signInHub,
   skipTermsWhenAsked,
   test,
 } from "./qa-test";
@@ -40,21 +43,23 @@ interface Guide {
   path: string;
   /** Labels the page names that no web surface shows, with the reason; they are listed, not judged. */
   elsewhere?: Record<string, string>;
-  /** Follows the guide's steps on a signed-in device and lists the drift it finds. */
-  walk?: (qa: QaCase, guide: Guide) => Promise<Walk>;
+  /** A guide whose steps are also followed in the product, signed in as this identity. */
+  walk?: Identity;
 }
 
-/** What following a guide's steps found, or why they could not be followed. */
-type Walk = { drift: string[] } | { notWalked: string };
-
 const GUIDES: Guide[] = [
-  { id: "DOCS-014", name: "Join a Garden", path: "/community/gardener-guide/joining-a-garden" },
+  {
+    id: "DOCS-014",
+    name: "Join a Garden",
+    path: "/community/gardener-guide/joining-a-garden",
+    walk: "gardener",
+  },
   { id: "DOCS-015", name: "Submit Work", path: "/community/gardener-guide/uploading-your-work" },
   {
     id: "DOCS-016",
     name: "Recover Unsent Work",
     path: "/community/gardener-guide/recovery-and-sync",
-    walk: walkUnsentWork,
+    walk: "gardener",
   },
   {
     id: "DOCS-017",
@@ -67,6 +72,7 @@ const GUIDES: Guide[] = [
     id: "DOCS-020",
     name: "Make an Assessment",
     path: "/community/evaluator-guide/making-an-assessment",
+    walk: "steward",
   },
   {
     id: "DOCS-021",
@@ -204,7 +210,10 @@ function productStrings(qa: QaCase): Promise<{ text: string; lower: string; note
   return shipped;
 }
 
-/** Reads a guide page beside the live product and lists its drift: labels that do not ship, images that do not load. */
+/**
+ * The guide's drift against the live product: labels it names in bold that do not ship (or ship only in
+ * other capitals), and images that do not load. Records what was checked on the test.
+ */
 async function guideDrift(qa: QaCase, guide: Guide): Promise<string[]> {
   const product = await productStrings(qa);
   const page = await qa.browser.context.newPage();
@@ -249,25 +258,300 @@ async function guideDrift(qa: QaCase, guide: Guide): Promise<string[]> {
     return failed;
   }, images);
   for (const src of broken) drift.push(`${guide.path}: image ${src} does not load`);
+  await page.close();
 
-  test.info().annotations.push(
-    { type: "product", description: product.note },
-    { type: "labels checked", description: String(labels.length - notJudged.length) },
-    {
-      type: "images loaded",
-      description: `${images.length - broken.length} of ${images.length}`,
-    }
-  );
+  test
+    .info()
+    .annotations.push(
+      { type: "product", description: product.note },
+      { type: "labels checked", description: String(labels.length - notJudged.length) },
+      { type: "images loaded", description: `${images.length - broken.length} of ${images.length}` }
+    );
   if (notJudged.length) {
     test.info().annotations.push({ type: "not judged", description: notJudged.join("; ") });
   }
-  await page.close();
   return drift;
 }
 
-function reportDrift(guide: Guide, drift: string[]): void {
+/** Lists the drift on the test and fails the case when there is any. */
+function judge(path: string, drift: string[]): void {
   if (drift.length) test.info().annotations.push({ type: "drift", description: drift.join("; ") });
-  expect(drift, `drift on ${guide.path}`).toEqual([]);
+  expect(drift, `drift on ${path}`).toEqual([]);
+}
+
+/** A step the walk leaves out because it would write, recorded by name instead of judged. */
+function notRun(step: string, reason: string): void {
+  test.info().annotations.push({ type: "blocked step", description: `${step}: ${reason}` });
+}
+
+test.describe("guide truth", () => {
+  test.use({ identity: "visitor" });
+
+  for (const guide of GUIDES.filter((entry) => !entry.walk)) {
+    test(`${guide.id} ${guide.name} guide page walks true against the live product: its labels ship and its images load`, async ({
+      qa,
+    }) => {
+      test.setTimeout(300_000);
+      judge(guide.path, await guideDrift(qa, guide));
+    });
+  }
+});
+
+/** Today in the page's own calendar, as the date picker names its days. */
+const pageToday = (page: Page) =>
+  page.evaluate(() => {
+    const d = new Date();
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+    ].join("-");
+  });
+
+/**
+ * DOCS-020's steps in the Hub: Review, Create Assessment, the four steps of the form up to Submit
+ * Assessment (not pressed), then the recorded assessment on Review's Assessments tab.
+ */
+async function walkAssessment(qa: QaCase, path: string, drift: string[]): Promise<void> {
+  if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
+  const garden = profile.gardenAddress;
+  const hub = await qa.openHub("/");
+  await skipTermsWhenAsked(hub);
+  await signInHub(hub);
+  hub.on("dialog", (dialog) => void dialog.accept().catch(() => undefined));
+
+  // 1. Open the form.
+  const review = new URL("/review", profile.hubOrigin);
+  review.searchParams.set("gardenId", garden);
+  await hub.goto(review.href);
+  const create = hub.getByRole("button", { name: "Create Assessment", exact: true });
+  const createLink = hub.getByRole("link", { name: "Create Assessment", exact: true });
+  await expect(
+    create.or(createLink).first(),
+    `${path} step 1: Review offers Create Assessment`
+  ).toBeVisible({ timeout: 45_000 });
+  await create.or(createLink).first().click();
+  const form = hub.getByRole("dialog", { name: "Create Assessment", exact: true });
+  await expect(form).toBeVisible({ timeout: 30_000 });
+  for (const step of [
+    "Domain & Context",
+    "Challenge & Goals",
+    "Actions & Reporting Period",
+    "Review",
+  ])
+    if (!(await form.getByText(step, { exact: true }).count()))
+      drift.push(`${path}: the form names no "${step}" step`);
+
+  // 2. Domain & Context: only the garden's areas, none chosen for the person.
+  const domains = form.getByRole("radiogroup", { name: "Domain", exact: true });
+  const denied = form.getByText("You don't have permission to access this area.", { exact: true });
+  await expect(denied.or(domains).first()).toBeVisible({ timeout: 30_000 });
+  if (await denied.isVisible()) blocked("The QA steward needs assessment rights in the QA garden.");
+  const choices = domains.getByRole("radio").filter({ visible: true });
+  if (!(await choices.count())) blocked("Needs an assessable domain on the QA garden.");
+  if (await domains.getByRole("radio", { checked: true }).count())
+    drift.push(`${path} step 2: an area of work is chosen before the person picks one`);
+  await choices.first().click();
+  await expect(form.getByText("Assessment Context", { exact: true })).toBeVisible();
+  await form.getByRole("textbox", { name: /^Title\b/i }).fill("QA guide walk, not submitted");
+  await form.getByRole("textbox", { name: /^Location\b/i }).fill("QA garden");
+  await form
+    .getByRole("textbox", { name: /^Description\b/i })
+    .fill("A read-only walk of the Make an Assessment guide.");
+  const next = form.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+
+  // 3. Challenge & Goals: the challenge, one outcome with metric and target, the four choices.
+  await form.getByRole("textbox", { name: /^The challenge\b/i }).fill("Dry soil in the east beds.");
+  await expect(form.getByText("What You'll Measure", { exact: true })).toBeVisible();
+  await form.getByRole("textbox", { name: /^Outcome\b/i }).fill("Soil moisture");
+  const metric = form.getByRole("combobox", { name: /^Metric\b/i });
+  const option = metric.locator('option:not([disabled]):not([value=""])').first();
+  await expect(option).toBeAttached();
+  await metric.selectOption({ value: (await option.getAttribute("value"))! });
+  await form.getByRole("spinbutton", { name: /^Target\b/i }).fill("2");
+  await expect(form.getByRole("button", { name: "Add Outcome", exact: true })).toBeVisible();
+  const predictability = form.getByRole("radiogroup", {
+    name: "How Predictable Is This Work?",
+    exact: true,
+  });
+  for (const choice of ["Clear", "Complicated", "Complex", "Chaotic"])
+    if (!(await predictability.getByRole("radio", { name: `Cynefin phase: ${choice}` }).count()))
+      drift.push(`${path} step 3: "${choice}" is not offered under How Predictable Is This Work?`);
+  const predictabilityLeftEmpty = !(await predictability
+    .getByRole("radio", { checked: true })
+    .count());
+  await next.click();
+
+  // 4. Actions & Reporting Period: the chosen area's actions, then the period.
+  await expect(form.getByText("Which Actions Count", { exact: true })).toBeVisible();
+  if (await form.getByText(/^No actions registered for /).isVisible())
+    blocked("Needs an assessable domain with actions on the QA garden.");
+  await expect(form.getByText(/^0 of [1-9]\d* actions selected$/)).toBeVisible();
+  await expect(form.getByText("Reporting Period", { exact: true })).toBeVisible();
+  const today = await pageToday(hub);
+  for (const field of ["reportingPeriodStart", "reportingPeriodEnd"]) {
+    await form.locator("#" + field).click();
+    const calendar = hub.locator('[data-component="DatePickerPopover"]');
+    await calendar.locator('[data-day="' + today + '"] button').click();
+    await expect(calendar).toBeHidden();
+  }
+  await next.click();
+
+  // 5. Review: empty answers read Not provided, each section can be edited, Submit is offered.
+  const reviewStep = form.getByTestId("assessment-review");
+  await expect(reviewStep).toBeVisible();
+  if (predictabilityLeftEmpty && !(await reviewStep.getByText("Not provided").count()))
+    drift.push(`${path} step 5: an answer left empty does not read "Not provided"`);
+  if ((await reviewStep.getByRole("button", { name: /^Edit / }).count()) < 3)
+    drift.push(`${path} step 5: not every section offers Edit`);
+  await expect(form.getByRole("button", { name: "Submit Assessment", exact: true })).toBeEnabled();
+  notRun("Submit Assessment", "recording an assessment is a write, outside the read-only run");
+
+  // How you know it worked: the assessment on Review's Assessments tab, with its record.
+  const assessments = new URL("/review/assess", profile.hubOrigin);
+  assessments.searchParams.set("gardenId", garden);
+  await hub.goto(assessments.href);
+  const rows = hub.locator("ul.review-workbench-grid > li");
+  const empty = hub.getByText("No assessments yet", { exact: true });
+  await expect(rows.first().or(empty).first()).toBeVisible({ timeout: 45_000 });
+  if (await empty.isVisible()) blocked("Needs a recorded assessment in the QA garden to compare.");
+  const injected = Boolean(activeInjection());
+  const row: Locator = injected
+    ? rows.filter({ hasText: INJECTED_ASSESSMENT.title })
+    : rows.first();
+  await expect(row, `${path}: the recorded assessment is listed`).toBeVisible({ timeout: 45_000 });
+  const listed = await row.innerText();
+  if (!/Solar|Agroforestry|Education|Waste/.test(listed))
+    drift.push(`${path}: the Assessments tab row names no area of work`);
+  if (injected && !(/Agroforestry/.test(listed) && /2026/.test(listed)))
+    drift.push(`${path}: the row does not show the assessment's area and reporting period`);
+  await row.getByRole("button").first().click();
+  const recorded = hub.getByText("Recorded", { exact: true });
+  await expect(recorded, `${path}: the record shows the date it was recorded`).toBeVisible();
+  const explorer = hub.getByRole("link", { name: "View Assessment on EAS Explorer" });
+  await expect(explorer).toBeVisible();
+  if (injected)
+    expect((await explorer.getAttribute("href"))?.toLowerCase()).toContain(
+      qaAttestationUid("DOCS-020 documented assessment").toLowerCase()
+    );
+}
+
+/** Each Explore card's text, which starts with its tag: Member, Open, Waiting…, or none. */
+const cardTexts = (cards: Locator) =>
+  cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).innerText.trim()));
+const TAGGED = /^(Member|Open|Waiting)/;
+
+/**
+ * DOCS-014's steps in the App, as the QA gardener: Your Gardens and Explore Gardens, an
+ * invitation-only garden's Ask to Join sheet, the Open gardens filter and an open garden's Join
+ * Garden sheet (each closed, never sent), a garden they belong to, then Profile's Account ID and
+ * My gardens.
+ */
+async function walkJoin(qa: QaCase, path: string, drift: string[]): Promise<void> {
+  const own = profile.gardenName;
+  if (!own || !profile.gardenAddress) blocked("Needs the designated QA garden.");
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+
+  // 1. Find the garden: Home names the QA garden; its name opens Your Gardens, then Explore.
+  const chip = app.locator('[data-component="GardenChip"]').first();
+  await expect(chip, `${path} step 1: Home names the gardener's garden`).toBeVisible({
+    timeout: 45_000,
+  });
+  await chip.click();
+  const switcher = app.getByRole("dialog").filter({ hasText: "Your Gardens" });
+  await expect(switcher).toBeVisible({ timeout: 15_000 });
+  if (!(await switcher.getByText(own, { exact: true }).count()))
+    drift.push(`${path}: a garden the gardener belongs to is not under Your Gardens`);
+  await switcher.getByRole("button", { name: /Explore Gardens/ }).click();
+  await expect(app.getByRole("heading", { name: "Explore Gardens", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  const cards = app.getByTestId("garden-card");
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+
+  // 2b. Ask to Join: an invitation-only garden the gardener is not in.
+  const invitationOnly = (await cardTexts(cards)).findIndex((text) => !TAGGED.test(text));
+  if (invitationOnly < 0) blocked("Needs an invitation-only garden the QA gardener is not in.");
+  await cards.nth(invitationOnly).click();
+  await expect(app).toHaveURL(/\/home\/0x[0-9a-fA-F]{40}/, { timeout: 30_000 });
+  const header = app.getByTestId("garden-header").filter({ visible: true });
+  const ask = header.getByRole("button", { name: "Ask to Join", exact: true });
+  const join = header.getByRole("button", { name: "Join Garden", exact: true });
+  await expect(ask, `${path} step 2: an invitation-only garden offers Ask to Join`).toBeVisible({
+    timeout: 45_000,
+  });
+  await ask.click();
+  const request = app.getByRole("dialog").filter({ hasText: "Ask to Join" });
+  await expect(request).toBeVisible();
+  await expect(request.getByRole("textbox", { name: /^Note/ })).toBeVisible();
+  if (await request.getByRole("textbox", { name: /^Display name/ }).count())
+    drift.push(
+      `${path} step 2: Ask to Join asks for a Display name, which the guide does not mention`
+    );
+  await expect(request.getByRole("button", { name: "Ask to Join", exact: true })).toBeVisible();
+  await expect(request.getByRole("button", { name: "Check Status", exact: true })).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(request).toBeHidden();
+  notRun("Ask to Join, sent", "a request is a signed write to the join-request service");
+  notRun(
+    "Check Status, Waiting for a steward and Withdraw",
+    "reading a request's status needs a signature and a request already sent"
+  );
+  notRun("Welcome to the garden", "a steward's welcome is another account's write");
+
+  // 1b and 2a. Open gardens, then Join Garden on one the gardener is not in.
+  await app.goto(new URL("/home/explore", profile.appOrigin).href);
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+  await app.getByRole("button", { name: "Filters", exact: true }).click();
+  const filters = app.getByRole("dialog", { name: "Filter Gardens" });
+  await expect(filters).toBeVisible();
+  await filters.getByRole("button", { name: /^Open gardens \(\d+\)/ }).click();
+  await filters.getByRole("button", { name: /close/i }).click();
+  await expect(filters).toBeHidden();
+  await expect
+    .poll(async () => (await cardTexts(cards)).every((text) => /^(Member|Open)/.test(text)), {
+      message: `${path} step 1: Open gardens lists only gardens anyone can join`,
+    })
+    .toBe(true);
+  const open = (await cardTexts(cards)).findIndex((text) => text.startsWith("Open"));
+  if (open < 0) blocked("Needs an open garden the QA gardener is not in.");
+  await cards.nth(open).click();
+  await expect(app).toHaveURL(/\/home\/0x[0-9a-fA-F]{40}/, { timeout: 30_000 });
+  const name = (await header.getByRole("heading", { level: 1 }).innerText()).trim();
+  await expect(join, `${path} step 2: an open garden offers Join Garden`).toBeVisible({
+    timeout: 45_000,
+  });
+  await join.click();
+  const sheet = app.getByRole("dialog", { name: "Join Garden", exact: true });
+  await expect(sheet).toContainText(
+    `You'll join ${name} as a gardener and can submit work right away.`
+  );
+  await expect(sheet.getByRole("button", { name: "Join", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  notRun("Join, and Successfully joined garden", "joining is a transaction");
+
+  // 2c. Neither: a garden the gardener already belongs to offers no way in.
+  await app.goto(new URL("/home/" + profile.gardenAddress, profile.appOrigin).href);
+  await expect(header.getByRole("heading", { name: own, exact: true })).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(ask.or(join)).toHaveCount(0);
+
+  // The Account ID to send a steward, and My gardens.
+  await app.goto(new URL("/home/profile", profile.appOrigin).href);
+  const accountId = app.getByText("Account ID", { exact: true });
+  await expect(accountId, `${path}: Profile's Account tab shows the Account ID`).toBeVisible({
+    timeout: 30_000,
+  });
+  // The copy button reads the address, then Copy.
+  await expect(app.getByRole("button", { name: /\bCopy$/ }).first()).toBeVisible();
+  await expect(app.getByText("My gardens", { exact: true }).first()).toBeVisible();
+  if (!(await app.getByText(own, { exact: true }).count()))
+    drift.push(`${path}: a garden the gardener belongs to is not in My gardens`);
 }
 
 const WAITING_TITLE = "SYNTHETIC QA ONLY - DOCS-016 saved work";
@@ -294,7 +578,7 @@ const PENDING_LABELS = [
  * at what is waiting works offline"). Online, the App prepares saved work in the background, and a
  * production build asks the agent to sign an upload for it, which this read-only run must refuse.
  */
-async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
+async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promise<void> {
   const garden = profile.gardenAddress;
   const chainId = profile.chainId;
   const gardener = identityAddress("gardener");
@@ -303,13 +587,15 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
-  if (!activeInjection())
-    return {
-      notWalked:
-        "Following the steps needs unsent Work on this device, including a failed upload; a fresh browser holds none (run with injected state).",
-    };
-  const drift: string[] = [];
-  const off = (step: string, what: string) => drift.push(`${guide.path}: ${step}: ${what}`);
+  if (!activeInjection()) {
+    const reason =
+      "Following the steps needs unsent Work on this device, including a failed upload; a fresh browser holds none (run with injected state).";
+    // Drift found without the walk is still drift; otherwise the steps were not judged.
+    if (!drift.length) blocked(reason);
+    notRun("steps 1 and 3", reason);
+    return;
+  }
+  const off = (step: string, what: string) => drift.push(`${path}: ${step}: ${what}`);
 
   const home = new URL("/home", app.url()).href;
   // Offline, the App's code comes from its service worker's precache, which is complete once the
@@ -436,38 +722,40 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
     .poll(() => onDevice(app, failed), { message: "Discard removes the item from the phone" })
     .toBe(false);
   expect(await onDevice(app, waiting), "the other saved item stays").toBe(true);
-  return { drift };
 }
 
-test.describe("guide truth", () => {
-  test.use({ identity: "visitor" });
-
-  for (const guide of GUIDES.filter((candidate) => !candidate.walk)) {
-    test(`${guide.id} ${guide.name} guide page walks true against the live product: its labels ship and its images load`, async ({
+test.describe("guide walks", () => {
+  const joining = GUIDES.find((guide) => guide.id === "DOCS-014")!;
+  const unsent = GUIDES.find((guide) => guide.id === "DOCS-016")!;
+  const assessment = GUIDES.find((guide) => guide.id === "DOCS-020")!;
+  test.describe("as a gardener", () => {
+    test.use({ identity: "gardener" });
+    test(`${joining.id} ${joining.name} guide walks true: its labels ship, its images load and its steps follow the App`, async ({
       qa,
     }) => {
       test.setTimeout(300_000);
-      reportDrift(guide, await guideDrift(qa, guide));
+      const drift = await guideDrift(qa, joining);
+      await walkJoin(qa, joining.path, drift);
+      judge(joining.path, drift);
     });
-  }
-});
-
-test.describe("guide truth on a device", () => {
-  test.use({ identity: "gardener" });
-
-  for (const guide of GUIDES.filter((candidate) => candidate.walk)) {
-    test(`${guide.id} ${guide.name} guide page walks true against the live product: its labels ship, its images load and its steps hold on a device`, async ({
+    test(`${unsent.id} ${unsent.name} guide walks true: its labels ship, its images load and its steps hold on a device with unsent work`, async ({
       qa,
     }) => {
       test.setTimeout(360_000);
-      const drift = await guideDrift(qa, guide);
-      const walk = await guide.walk!(qa, guide);
-      if ("notWalked" in walk) {
-        // Drift found without the walk is still drift; otherwise the steps were not judged.
-        if (!drift.length) blocked(walk.notWalked);
-        test.info().annotations.push({ type: "steps not followed", description: walk.notWalked });
-      } else drift.push(...walk.drift);
-      reportDrift(guide, drift);
+      const drift = await guideDrift(qa, unsent);
+      await walkUnsentWork(qa, unsent.path, drift);
+      judge(unsent.path, drift);
     });
-  }
+  });
+  test.describe("as a steward", () => {
+    test.use({ identity: "steward" });
+    test(`${assessment.id} ${assessment.name} guide walks true: its labels ship, its images load and its steps follow the Hub`, async ({
+      qa,
+    }) => {
+      test.setTimeout(300_000);
+      const drift = await guideDrift(qa, assessment);
+      await walkAssessment(qa, assessment.path, drift);
+      judge(assessment.path, drift);
+    });
+  });
 });
