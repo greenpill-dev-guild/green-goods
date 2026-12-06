@@ -102,8 +102,10 @@ async function confirmThenCloseTab(qa: QaCase, answer: "pass" | "close") {
     await releaseHeld(app, "pass");
     await app.waitForTimeout(300);
   }
-  await app.close();
-  const reopened = await qa.browser.context.newPage();
+  // Closing the installed window crashed the runner's Chromium, so the App unloads in place (as a
+  // closed window does) and reopens in the same window, rejecting any send it asks for.
+  await app.goto("about:blank");
+  const reopened = app;
   await openPromise(reopened, ctx, id);
   await planAnswers(reopened, []);
   return { ctx, id, expected, reopened, asked };
