@@ -179,12 +179,13 @@ export function PublicProofBand({
                 defaultNote="Work carried out and confirmed by the people involved."
               />
             </dl>
-            {/* A count that could not be read stays out of the sentence rather than read as zero. */}
+            {/* A count that could not be read, or no garden yet, leaves the sentence out rather
+                than read as zero. */}
             {isLoading ? (
               <div className="border-t border-stroke-soft-200 pt-6">
                 <EditorialSkeleton className="h-[1lh] w-4/5 text-base leading-[1.55] md:text-lg" />
               </div>
-            ) : gardens !== null ? (
+            ) : gardens ? (
               <p className="border-t border-stroke-soft-200 pt-6 font-serif text-base italic leading-[1.55] text-text-sub-600 md:text-lg">
                 {assessments !== null
                   ? formatMessage(

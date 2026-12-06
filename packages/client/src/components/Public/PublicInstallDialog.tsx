@@ -94,7 +94,11 @@ export function PublicInstallDialog({
   const { formatMessage } = useIntl();
   // The desktop sheet also hands the link over by copy, for a phone that can't scan (PUB-049).
   const [copyFailed, setCopyFailed] = useState(false);
-  const { copied, copy: copyLink } = useCopyToClipboard({ onError: () => setCopyFailed(true) });
+  const {
+    copied,
+    copy: copyLink,
+    reset: resetCopied,
+  } = useCopyToClipboard({ onError: () => setCopyFailed(true) });
   const isDesktopQr = mode === "desktopQr";
   const isBraveInstall = mode === "braveInstall";
   const copy = MODE_COPY[mode];
@@ -182,7 +186,9 @@ export function PublicInstallDialog({
                         defaultMessage: "Copy Link",
                       })}
                       onClick={() => {
+                        // A new attempt starts clean, so an earlier success cannot mask a failure.
                         setCopyFailed(false);
+                        resetCopied();
                         void copyLink(launchUrl);
                       }}
                     >

@@ -197,7 +197,8 @@ function LanguageSelect({ isSoil }: { isSoil: boolean }) {
         aria-label={formatMessage({ id: "public.footer.language", defaultMessage: "Language" })}
         value={locale}
         onChange={(event) => switchLanguage(event.target.value as Locale)}
-        className="absolute inset-x-0 top-1/2 w-full -translate-y-1/2 cursor-pointer font-sans text-base opacity-0"
+        // A finger-tall box on a phone; from 640px exactly the control's box, so it never reaches the row above.
+        className="absolute inset-x-0 top-1/2 w-full -translate-y-1/2 cursor-pointer font-sans text-base opacity-0 sm:inset-y-0 sm:top-0 sm:h-full sm:min-h-0 sm:translate-y-0 sm:py-0"
       >
         {supportedLanguages.map((option) => (
           <option key={option} value={option} lang={option}>

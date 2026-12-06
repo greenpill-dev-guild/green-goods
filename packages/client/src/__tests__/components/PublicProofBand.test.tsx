@@ -96,6 +96,10 @@ describe("PublicProofBand", () => {
     cleanup();
     renderBand({ gardens: null, contributors: 4, works: 3, assessments: 2, commitmentsKept: 1n });
     expect(screen.queryByText(/with approved work/)).toBeNull();
+    // No garden yet is not a sentence either, while the promises read keeps the figures up.
+    cleanup();
+    renderBand({ ...ZERO, isCommitmentsLoading: true });
+    expect(screen.queryByText(/with approved work/)).toBeNull();
   });
 
   it("shows the single explanatory line when every count is zero", () => {
