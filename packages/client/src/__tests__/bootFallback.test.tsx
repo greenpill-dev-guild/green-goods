@@ -673,6 +673,55 @@ describe("presentation-specific boot fallback", () => {
     }
   });
 
+  // PRD-1494: a chat's link to a reporting page names the chat's language, and when the person
+  // chose it, if they did. A choice beats a guess and the later choice wins, as the app decides.
+  // Anywhere else, or for a language with no copy, the parameter is ignored.
+  const SITE_CHOICE_SECONDS = Math.floor(Date.now() / 1000) - 10 * 24 * 60 * 60;
+  it.each([
+    { path: "/agent/reporting/abc123?lang=pt", stored: null, language: "pt" },
+    {
+      path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS}`,
+      stored: null,
+      language: "pt",
+    },
+    { path: "/agent/reporting/abc123?lang=pt", stored: "es", language: "es" },
+    {
+      path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS + 60}`,
+      stored: "es",
+      language: "pt",
+    },
+    {
+      path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS - 60}`,
+      stored: "es",
+      language: "es",
+    },
+    { path: "/agent/reporting/abc123?lang=pt&chosen=99999999999", stored: "es", language: "es" },
+    { path: "/agent/reporting/abc123?lang=fr", stored: "es", language: "es" },
+    { path: "/gardens?lang=pt", stored: "es", language: "es" },
+  ])("declares $language on $path for a reader who stored $stored", ({
+    path,
+    stored,
+    language,
+  }) => {
+    const localStorage = createStorage();
+    if (stored) {
+      localStorage.setItem("gg-language", stored);
+      localStorage.setItem("gg-language-at", String(SITE_CHOICE_SECONDS * 1000));
+    }
+    const { windowLike } = createBootWindow();
+    const { pathname, search } = new URL(path, "https://greengoods.app");
+    runController("website", {
+      navigator: { language: "en-GB", languages: ["en-GB"], onLine: true },
+      window: {
+        ...windowLike,
+        localStorage,
+        location: { ...windowLike.location, pathname, search } as BootWindow["location"],
+      },
+    });
+
+    expect(document.documentElement).toHaveAttribute("lang", language);
+  });
+
   it("keeps to the browser language when storage cannot be read", () => {
     const { windowLike } = createBootWindow();
     Object.defineProperty(windowLike, "localStorage", {
