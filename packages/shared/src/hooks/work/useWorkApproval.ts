@@ -39,6 +39,8 @@ import type { Work, WorkApprovalDraft } from "../../types/domain";
 import { hapticError, hapticSuccess } from "../../utils/app/haptics";
 import { DEBUG_ENABLED, debugLog } from "../../utils/debug";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
+import { normalizeTelemetryAddress } from "../../public-contracts/telemetry-segmentation";
 import { classifyTxError, isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
@@ -83,6 +85,18 @@ export type { StagedReview } from "../../stores/useReviewBatchStore";
 export { type ReviewBatch, useReviewBatch } from "./useReviewBatch";
 
 const PENDING_AUTO_CLEAR_MS = LOCAL_OVERLAY_GRACE_MS;
+
+const pressOnWork = createAttemptLinker();
+/** Each press's attempt id, for its endings. */
+const reviewAttempts = new WeakMap<UseWorkApprovalParams, string>();
+
+/** A decision that reached the chain: an approval or a rejection. */
+function trackDecisionSent(
+  approved: boolean,
+  event: Parameters<typeof trackWorkApprovalSuccess>[0]
+) {
+  (approved ? trackWorkApprovalSuccess : trackWorkRejectionSuccess)(event);
+}
 type PendingWork = OverlayWork;
 interface WorkDecisionCacheSnapshot {
   work: Work;
@@ -202,6 +216,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       hapticError();
       const actionType = completion.approved ? "approval" : "decision";
       trackWorkApprovalFailed({
+        attemptId: completion.attemptId,
         workUID: completion.workUID,
         gardenAddress: completion.gardenId,
         error: classifyTxError(error).kind,
@@ -240,21 +255,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       recordDecision(approval, approval.txHash, false);
       decisionCacheRef.current = null;
       hapticSuccess();
-      if (approval.approved) {
-        trackWorkApprovalSuccess({
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      }
+      trackDecisionSent(approval.approved, {
+        attemptId: approval.attemptId,
+        workUID: approval.workUID,
+        gardenAddress: approval.gardenId,
+        txHash: approval.txHash,
+        authMode,
+      });
       toastService.success({
         id: "approval-submit",
         title: approval.approved ? "Approval submitted" : "Decision submitted",
@@ -271,8 +278,9 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
     onConfirmed: onLifecycleConfirmed,
     onComplete: dependencies.onApprovalComplete,
     onFailure: (error, approval) => reportApprovalError(error, approval),
-    onStage: ({ approved, reason, stage }) => {
+    onStage: ({ approved, attemptId, reason, stage }) => {
       trackWorkApprovalLifecycle({
+        attemptId,
         approved,
         authMode,
         stage,
@@ -319,7 +327,12 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       // Asked before anything starts: no wallet, no event, and no optimistic status of this
       // steward's own, which the form would otherwise read as the work being decided already.
       if (stillDecidable && !stillDecidable()) throw new DecisionWithdrawnError();
+      // One id per press; a press after an earlier one on the same work is its retry (PRD-1601).
+      const press = pressOnWork(`${normalizeTelemetryAddress(primaryAddress)}:${draft.workUID}`);
+      const { attemptId } = press;
+      reviewAttempts.set(variables, attemptId);
       trackWorkApprovalStarted({
+        ...press,
         workUID: draft.workUID,
         gardenAddress: work.gardenAddress,
         approved: draft.approved,
@@ -334,6 +347,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       if (walletSendsNow) {
         lifecycle.begin({
           approved: draft.approved,
+          attemptId,
           chainId,
           gardenId: work.gardenAddress,
           workUID: draft.workUID,
@@ -390,6 +404,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       if (!variables) return;
       const completion: WorkApprovalCompletion = {
         approved: variables.draft.approved,
+        attemptId: reviewAttempts.get(variables),
         gardenId: variables.work.gardenAddress,
         workUID: variables.draft.workUID,
         feedback: variables.draft.feedback,
@@ -422,21 +437,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       }
 
       hapticSuccess();
-      if (completion.approved) {
-        trackWorkApprovalSuccess({
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      }
+      trackDecisionSent(completion.approved, {
+        attemptId: completion.attemptId,
+        workUID: completion.workUID,
+        gardenAddress: completion.gardenId,
+        txHash: result.hash,
+        authMode,
+      });
       recordDecision(completion, result.hash, isOfflineHash, isOfflineHash);
       // The decision waits on this device for Upload all: nothing sends it on its own.
       if (isOfflineHash) approvalToasts.savedOffline(completion.approved);
@@ -460,6 +467,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       }
       const completion = {
         approved: variables.draft.approved,
+        attemptId: reviewAttempts.get(variables),
         gardenId: variables.work.gardenAddress,
         workUID: variables.draft.workUID,
       };
