@@ -26,6 +26,8 @@ import type { RequestHandler } from "./qa-injection";
 
 /** One contract read the scenario answers. */
 export interface ChainRead {
+  /** The chain this read is on, when it is not the part's chain. */
+  chainId?: number;
   /** The contract the page calls. */
   address: string;
   /** An ABI that holds the function, such as one under packages/contracts/abis. */
@@ -44,7 +46,10 @@ export interface ChainRead {
 
 /** A scenario's `extensions.chain` part. */
 export interface ChainReads {
-  /** The chain these reads are on; requests to other chains' nodes read the real chain. */
+  /**
+   * The chain these reads are on, unless a read names its own; requests to other chains' nodes
+   * read the real chain.
+   */
   chainId: number;
   reads: ChainRead[];
 }
@@ -162,7 +167,7 @@ export function prepareChainReads(part: unknown): PreparedRead[] {
   const cached = prepared.get(part);
   if (cached) return cached;
   const reads = (part as unknown as ChainReads).reads.map((read) =>
-    prepareRead(read, part.chainId as number)
+    prepareRead(read, read.chainId ?? (part.chainId as number))
   );
   prepared.set(part, reads);
   return reads;

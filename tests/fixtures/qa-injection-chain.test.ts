@@ -106,6 +106,28 @@ describe("planRpc", () => {
     expect(planRpc(ethCall(1, USDC, balanceCall(STEWARD)), 42220, reads)).toBeUndefined();
   });
 
+  it("answers a read that names its own chain on that chain's node only", () => {
+    const elsewhere = prepareChainReads({
+      chainId: 42161,
+      reads: [
+        {
+          chainId: 1,
+          address: DAI,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [STEWARD],
+          result: 7n,
+        },
+      ],
+    });
+    const plan = planRpc(ethCall(3, DAI, balanceCall(STEWARD)), 1, elsewhere)!;
+    const reply = plan.finish(undefined) as { result: Hex };
+    expect(
+      decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data: reply.result })
+    ).toBe(7n);
+    expect(planRpc(ethCall(3, DAI, balanceCall(STEWARD)), 42161, elsewhere)).toBeUndefined();
+  });
+
   it("answers its part of a JSON-RPC batch, sends the rest to the node and keeps the page's order", () => {
     const body = [
       { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] },

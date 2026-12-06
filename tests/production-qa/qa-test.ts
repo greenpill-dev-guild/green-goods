@@ -21,11 +21,13 @@ import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
 import { chainHandler } from "../fixtures/qa-injection-chain";
 import { easHandler } from "../fixtures/qa-injection-eas";
+import { receiptHandler } from "../fixtures/qa-injection-receipt";
 import { QA_SCENARIOS } from "./qa-scenarios";
 import { APP_POOLS_SCENARIOS } from "./qa-scenarios-app-pools";
 import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
 import { DEVICE_SCENARIOS } from "./qa-scenarios-device";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
+import { FUNDS_SCENARIOS } from "./qa-scenarios-funds";
 import { HUB_GARDEN_SCENARIOS } from "./qa-scenarios-hub-garden";
 import {
   KEPT_LOCAL,
@@ -112,6 +114,7 @@ for (const registry of [
   EAS_SCENARIOS,
   CHAIN_SCENARIOS,
   DEVICE_SCENARIOS,
+  FUNDS_SCENARIOS,
   HUB_GARDEN_SCENARIOS,
   APP_POOLS_SCENARIOS,
 ])
@@ -391,7 +394,7 @@ export const test = base.extend<
               evaluator: identityAddress("evaluator"),
             },
           },
-          [easHandler, chainHandler]
+          [easHandler, chainHandler, receiptHandler]
         );
       } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
         testInfo.annotations.push({
