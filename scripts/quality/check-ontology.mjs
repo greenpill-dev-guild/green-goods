@@ -2131,7 +2131,7 @@ async function main() {
   console.log(`check-ontology: all guards passed, ${matched} baselined finding(s).`);
 }
 
-const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(__filename);
 if (isDirectRun) {
   try {
     await main();

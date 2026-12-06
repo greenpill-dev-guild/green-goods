@@ -15,11 +15,18 @@ import {
   trackWorkSubmissionOffline,
   trackWorkSubmissionQueued,
   trackWorkSubmissionStarted,
+  trackWorkSubmissionStopped,
   trackWorkSubmissionSuccess,
   trackWorkWalletRequestExpired,
   trackWorkWalletRequestFailed,
 } from "../../modules/app/analytics-events";
-import { getDistinctId } from "../../modules/app/posthog";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
+import {
+  getTelemetryAccount,
+  getTelemetryAccountGeneration,
+} from "../../modules/app/telemetry-context";
+import { normalizeTelemetryAddress } from "../../public-contracts/telemetry-segmentation";
+import type { Address } from "../../types/domain";
 import { connectivityStore } from "../../stores/connectivity";
 import { trackContractError, trackUploadError } from "../../modules/app/error-tracking";
 import { walletProgressToasts, toastService } from "../../components/toast";
@@ -35,16 +42,65 @@ function parseSubmissionFailure(error: unknown, allowOfflineQueue: boolean) {
   return { ...formatErrorForToast(parsed), parsed };
 }
 
-type SubmissionOptions = Pick<
-  UseWorkMutationOptions,
-  "authMode" | "actionUID" | "allowOfflineQueue"
->;
-
 interface FailureRecord extends Pick<UseWorkMutationOptions, "authMode" | "actionUID"> {
   allowOfflineQueue: boolean;
+  attemptId: string;
   chainId: number;
+  gardenAddress: Address | null;
   imageCount: number;
   workSubmissionJourneyId: string;
+}
+
+/**
+ * What a Submit's records take from the press that started it, so an ending says what was pressed
+ * even when the flow has moved on (PRD-1508), and every record joins on one attempt (PRD-1601).
+ */
+export interface WorkSubmissionAttempt {
+  attemptId: string;
+  /** The press before it in the same journey, when this one is an explicit retry. */
+  retryOfAttemptId?: string;
+  journeyId: string;
+  authMode: UseWorkMutationOptions["authMode"];
+  actionUID: number | null;
+  gardenAddress: Address | null;
+  /**
+   * The account that pressed, from the press's own session and normalized as telemetry places it:
+   * an ending under another account is not recorded.
+   */
+  account: string | null;
+  /** The sign-in placements so far at the press: a sign-out since then means another session. */
+  accountGeneration: number;
+  /** What the press is a retry for, forgotten once a press on it goes out. */
+  retryKey: string;
+}
+
+const pressOnSameWork = createAttemptLinker();
+
+/**
+ * Starts a Submit attempt: one id per press. A press is a retry of the one before it only for the
+ * same account, journey, garden and action: the Hub keeps one journey for a whole visit.
+ */
+export function beginWorkSubmissionAttempt(
+  press: Pick<WorkSubmissionAttempt, "journeyId" | "authMode" | "actionUID" | "gardenAddress">,
+  userAddress: Address | null | undefined
+): WorkSubmissionAttempt {
+  const account = normalizeTelemetryAddress(userAddress);
+  const target = [account, press.journeyId, press.gardenAddress?.toLowerCase(), press.actionUID];
+  const retryKey = target.join(":");
+  const accountGeneration = getTelemetryAccountGeneration();
+  return { ...press, ...pressOnSameWork(retryKey), account, accountGeneration, retryKey };
+}
+
+/** The properties every record of the attempt carries. */
+export function workSubmissionRecord(attempt: WorkSubmissionAttempt) {
+  return {
+    attemptId: attempt.attemptId,
+    actionUID: attempt.actionUID ?? 0,
+    authMode: attempt.authMode,
+    ...(attempt.gardenAddress ? { gardenAddress: attempt.gardenAddress } : {}),
+    workSubmissionJourneyId: attempt.journeyId,
+    chainId: DEFAULT_CHAIN_ID,
+  };
 }
 
 /**
@@ -52,11 +108,13 @@ interface FailureRecord extends Pick<UseWorkMutationOptions, "authMode" | "actio
  * returns what its screen should say, or nothing when there is nothing to say.
  */
 function recordFailure(error: unknown, record: FailureRecord) {
-  const { authMode, actionUID, chainId, imageCount, workSubmissionJourneyId } = record;
+  const { attemptId, authMode, actionUID, chainId, imageCount, workSubmissionJourneyId } = record;
   const submission = {
+    attemptId,
     actionUID: actionUID ?? 0,
     authMode,
     imageCount,
+    ...(record.gardenAddress ? { gardenAddress: record.gardenAddress } : {}),
     workSubmissionJourneyId,
     chainId,
   };
@@ -64,7 +122,8 @@ function recordFailure(error: unknown, record: FailureRecord) {
   // The person declined the Terms, left before answering them, or accepted and then left the flow:
   // nothing was admitted.
   // A step before admission, such as a promise take-up, said why it did not go where it ran; its
-  // own records say whether that was a failure or a decline, so it is not counted as a cancel.
+  // own records say whether that was a failure or a decline. The Submit only stopped: nothing was
+  // admitted or sent, so it is neither its failure nor a cancel (PRD-1508).
   if (error instanceof UploadPolicyCancelledError) {
     if (error.stage !== "before-admission")
       trackWorkSubmissionCancelled({
@@ -74,11 +133,10 @@ function recordFailure(error: unknown, record: FailureRecord) {
         reason: error.stage === "flow-left" ? "flow_left" : "terms_declined",
       });
     else
-      trackWorkSubmissionFailed({
+      trackWorkSubmissionStopped({
         ...submission,
-        error: "StoppedBeforeAdmission",
         submissionPhase: "review",
-        parsedErrorFamily: "StoppedBeforeAdmission",
+        reason: "before_admission",
       });
     return undefined;
   }
@@ -128,6 +186,8 @@ function recordFailure(error: unknown, record: FailureRecord) {
 
   if (authMode === "wallet" && parsed.name === "WalletRequestExpired") {
     trackWorkWalletRequestExpired({
+      attemptId,
+      ...(record.gardenAddress ? { gardenAddress: record.gardenAddress } : {}),
       workSubmissionJourneyId,
       authMode,
       chainId,
@@ -138,6 +198,8 @@ function recordFailure(error: unknown, record: FailureRecord) {
     });
   } else if (authMode === "wallet" && phase === "transaction") {
     trackWorkWalletRequestFailed({
+      attemptId,
+      ...(record.gardenAddress ? { gardenAddress: record.gardenAddress } : {}),
       workSubmissionJourneyId,
       authMode,
       chainId,
@@ -181,29 +243,35 @@ function recordFailure(error: unknown, record: FailureRecord) {
   return { cancelled: false, phase, uploadBatchId, title, message, parsed } as const;
 }
 
-/** The analytics person each journey's Submit started under, when the transport had one. */
-const startedUnder = new Map<string, string>();
-
 /**
- * Records that a Submit started, and under which analytics person. The mutation's callbacks still
- * run after the submitting screen is gone, by when the account may have changed, so a Submit's
- * ending is recorded only under the person its start was (PRD-1495).
+ * Records that a Submit started. The mutation's callbacks still run after the submitting screen is
+ * gone, by when the account may have changed, so its endings are recorded only under the account
+ * it started under (PRD-1495). That account is the one signed in, read whether or not analytics
+ * has connected (PRD-1508).
  */
 export function recordWorkSubmissionStart(
-  event: Parameters<typeof trackWorkSubmissionStarted>[0]
+  attempt: WorkSubmissionAttempt,
+  press: { imageCount: number; actionTitle?: string }
 ): void {
   recordBestEffort(() => {
-    const person = getDistinctId();
-    if (event.workSubmissionJourneyId && person !== "not-initialized")
-      startedUnder.set(event.workSubmissionJourneyId, person);
-    trackWorkSubmissionStarted(event);
+    trackWorkSubmissionStarted({
+      ...workSubmissionRecord(attempt),
+      ...(attempt.retryOfAttemptId ? { retryOfAttemptId: attempt.retryOfAttemptId } : {}),
+      imageCount: press.imageCount,
+      submissionPhase: "review",
+    });
   });
 }
 
-/** False once the analytics person changed after the journey's Submit started. */
-function underStartingPerson(journeyId: string): boolean {
-  const person = startedUnder.get(journeyId);
-  return person === undefined || person === getDistinctId();
+/**
+ * True while the account that pressed is the one signed in. Sign-in places the account only once
+ * auth is ready, so a press can come first: an empty place still counts as that account until
+ * sign-in or sign-out places one, and then only that account does.
+ */
+export function pressedByCurrentAccount(attempt: WorkSubmissionAttempt): boolean {
+  const current = getTelemetryAccount();
+  if (current === attempt.account) return true;
+  return current === null && getTelemetryAccountGeneration() === attempt.accountGeneration;
 }
 
 /**
@@ -212,20 +280,22 @@ function underStartingPerson(journeyId: string): boolean {
  */
 export function recordWorkSubmissionFailure(
   error: unknown,
-  options: SubmissionOptions,
-  origin: Pick<WorkMutationOrigin, "journeyId">,
+  options: Pick<UseWorkMutationOptions, "allowOfflineQueue">,
+  attempt: WorkSubmissionAttempt,
   variables: { images: readonly File[] }
 ): void {
   // Called from the mutation's own callbacks: a record that fails must not change the Submit.
   recordBestEffort(() => {
-    if (!underStartingPerson(origin.journeyId)) return;
+    if (!pressedByCurrentAccount(attempt)) return;
     recordFailure(error, {
-      authMode: options.authMode,
-      actionUID: options.actionUID,
+      authMode: attempt.authMode,
+      actionUID: attempt.actionUID,
       allowOfflineQueue: options.allowOfflineQueue ?? true,
+      attemptId: attempt.attemptId,
       chainId: DEFAULT_CHAIN_ID,
+      gardenAddress: attempt.gardenAddress,
       imageCount: variables.images.length,
-      workSubmissionJourneyId: origin.journeyId,
+      workSubmissionJourneyId: attempt.journeyId,
     });
   });
 }
@@ -237,31 +307,28 @@ export function recordWorkSubmissionFailure(
  * saved for later (`work_submission_offline`), each with the reason it was not sent.
  */
 export function recordWorkSubmissionOutcome(
-  origin: Pick<WorkMutationOrigin, "journeyId" | "outcome">,
-  txHash: unknown,
-  { authMode, actionUID }: SubmissionOptions
+  attempt: WorkSubmissionAttempt,
+  outcome: Pick<WorkMutationOrigin, "outcome">["outcome"],
+  txHash: unknown
 ): void {
+  // Sent, queued or confirming, the work is out: a press after it on the same work is new work.
+  pressOnSameWork.forget(attempt.retryKey);
   // Called from the mutation's own callbacks: a record that fails must not change the Submit.
   recordBestEffort(() => {
-    if (!underStartingPerson(origin.journeyId)) return;
-    const submission = {
-      actionUID: actionUID ?? 0,
-      authMode,
-      workSubmissionJourneyId: origin.journeyId,
-      chainId: DEFAULT_CHAIN_ID,
-    };
-    if (origin.outcome?.kind === "awaiting-confirmation") {
+    if (!pressedByCurrentAccount(attempt)) return;
+    const submission = workSubmissionRecord(attempt);
+    if (outcome?.kind === "awaiting-confirmation") {
       trackWorkSubmissionQueued({
         ...submission,
         status: "awaiting-confirmation",
-        ...(origin.outcome.reason ? { reason: origin.outcome.reason } : {}),
+        ...(outcome.reason ? { reason: outcome.reason } : {}),
       });
       return;
     }
-    if (origin.outcome?.kind === "queued") {
+    if (outcome?.kind === "queued") {
       trackWorkSubmissionOffline({
         ...submission,
-        reason: origin.outcome.reason ?? (connectivityStore.getSnapshot() ? "not-sent" : "offline"),
+        reason: outcome.reason ?? (connectivityStore.getSnapshot() ? "not-sent" : "offline"),
       });
       return;
     }

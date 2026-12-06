@@ -1,4 +1,5 @@
 import type { PublicationEnvelope } from "@green-goods/shared/modules/agent-reporting";
+import { recordReportStage } from "./report-records";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -175,6 +176,12 @@ export function upsertOperation(
         mode: input.mode,
         now,
       });
+    recordReportStage(
+      core,
+      { id: existing.id, kind, gardenAddress: input.gardenAddress },
+      "preparing",
+      existing.state
+    );
     return operationById(core, existing.id) as OperationRecord;
   }
   const id = core.ids.id();
@@ -200,6 +207,7 @@ export function upsertOperation(
       mode: input.mode,
       now,
     });
+  recordReportStage(core, { id, kind, gardenAddress: input.gardenAddress }, "preparing", null);
   return operationById(core, id) as OperationRecord;
 }
 
@@ -209,7 +217,7 @@ export function freezeEnvelope(
   operation: OperationRecord,
   envelope: PublicationEnvelope
 ): boolean {
-  return (
+  const frozen =
     core.db
       .query(
         `UPDATE execution_operations
@@ -223,8 +231,9 @@ export function freezeEnvelope(
         envelope: core.keyring.seal(JSON.stringify(envelope), envelopeContext(operation.id)),
         digest: envelope.payloadDigest,
         now: core.clock.now(),
-      }).changes === 1
-  );
+      }).changes === 1;
+  if (frozen) recordReportStage(core, operation, "prepared", "preparing");
+  return frozen;
 }
 
 export function setOperationState(
@@ -240,6 +249,9 @@ export function setOperationState(
     fromBlock?: number;
   } = {}
 ): void {
+  const before = core.db
+    .query("SELECT kind, state, garden_address FROM execution_operations WHERE id = $id")
+    .get({ id: operationId }) as { kind: string; state: string; garden_address: string } | null;
   core.db
     .query(
       `UPDATE execution_operations
@@ -261,4 +273,12 @@ export function setOperationState(
       from: patch.fromBlock ?? null,
       now: core.clock.now(),
     });
+  if (before)
+    recordReportStage(
+      core,
+      { id: operationId, kind: before.kind, gardenAddress: before.garden_address },
+      state,
+      before.state,
+      patch.failureCode
+    );
 }

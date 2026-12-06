@@ -113,6 +113,7 @@ import en from "../../i18n/en.json";
 import {
   trackWorkApprovalFailed,
   trackWorkApprovalLifecycle,
+  trackWorkApprovalStarted,
 } from "../../modules/app/analytics-events";
 import { submitApprovalDirectly } from "../../modules/work/wallet-submission";
 import { connectivityStore } from "../../stores/connectivity";
@@ -1125,6 +1126,29 @@ describe("hooks/work/useWorkApproval", () => {
         expect.objectContaining({
           authMode: "wallet",
         })
+      );
+    });
+
+    it("joins each press's records on one attempt, and names the press before as a retry's", async () => {
+      (submitApprovalDirectly as any).mockRejectedValue(new Error("Approval failed"));
+      const { result } = renderHook(() => useWorkApproval(), { wrapper: createWrapper() });
+      const work = createMockWork({ id: "0xretried-work" });
+      const draft = createMockWorkApprovalDraft({ approved: true, workUID: "0xretried-work" });
+
+      for (let press = 0; press < 2; press += 1) {
+        await act(async () => {
+          await result.current.mutateAsync({ draft, work }).catch(() => undefined);
+        });
+      }
+
+      const starts = vi.mocked(trackWorkApprovalStarted).mock.calls.map(([event]) => event);
+      const failures = vi.mocked(trackWorkApprovalFailed).mock.calls.map(([event]) => event);
+      expect(starts).toHaveLength(2);
+      expect(starts[0]!.attemptId).toEqual(expect.any(String));
+      expect(starts[1]!.attemptId).not.toBe(starts[0]!.attemptId);
+      expect(starts[1]).toMatchObject({ retryOfAttemptId: starts[0]!.attemptId });
+      expect(failures.map((event) => event.attemptId)).toEqual(
+        starts.map((event) => event.attemptId)
       );
     });
   });
