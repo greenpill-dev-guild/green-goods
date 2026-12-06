@@ -1646,7 +1646,9 @@ test("readiness and release remain full scope while empty ship falls back to ful
   for (const intent of ["readiness", "release"]) {
     const plan = selectValidation({ intent, changedPaths: ["docs/README.md"] });
     assert.deepEqual(plan.surfaces, allSurfaceNames, intent);
-    assert.deepEqual(ids(plan), fullStrictChecks, intent);
+    // Only the release gate requires every certified seam fingerprint to be fresh.
+    assert.deepEqual(ids(plan).filter((id) => id !== "seam-fingerprints"), fullStrictChecks, intent);
+    assert.equal(ids(plan).includes("seam-fingerprints"), intent === "release", intent);
     assert.ok(plan.checks.every((check) => check.mandatory), intent);
     for (const surface of ["shared", "client", "admin", "agent", "indexer", "contracts", "docs"]) {
       const expected =
@@ -2991,7 +2993,7 @@ test("every component file the story coverage check scans runs it locally and in
   }
 });
 
-test("every file a certified seam fingerprints selects test-quality", () => {
+test("every file a certified seam fingerprints selects test-quality, and only a release requires fresh fingerprints", () => {
   const registry = JSON.parse(readFileSync(new URL("../data/module-seam-registry.json", import.meta.url), "utf8"));
   const fingerprinted = new Set();
   for (const entry of registry.entries) {
@@ -3006,6 +3008,10 @@ test("every file a certified seam fingerprints selects test-quality", () => {
     (path) => !ids(selectValidation({ intent: "push", changedPaths: [path] })).includes("test-quality"),
   );
   assert.deepEqual(unrouted, [], "Add each fingerprinted seam file to the test-quality rule in scripts/data/validation-policy.json");
+  // A pull request only warns on a stale fingerprint; the release gate is where it must be fresh.
+  const seamFile = registry.entries[0].modulePath;
+  assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [seamFile] })).includes("seam-fingerprints"));
+  assert.ok(ids(selectValidation({ intent: "release", changedPaths: [seamFile] })).includes("seam-fingerprints"));
 });
 
 test("every dated plan report selects immutable-plan-reports in the push gate", async () => {

@@ -44,6 +44,12 @@ const registryPath = path.resolve(
 );
 const jsonOutput = argv.includes("--json");
 const printFingerprints = argv.includes("--print-fingerprints");
+// A certified seam's fingerprint records the evidence it was last reviewed against. Refreshing it
+// in every pull request that touches a seam file made parallel pull requests conflict on the same
+// registry lines, so a stale fingerprint warns until the release gate's seam-fingerprints check,
+// which passes this flag, asks for every one to be refreshed.
+const requireFreshFingerprints = argv.includes("--require-fresh-fingerprints");
+const isStaleFingerprint = (error) => error.startsWith("registry-stale-fingerprint|");
 
 function posixRelative(target) {
   return path.relative(root, target).split(path.sep).join("/");
@@ -490,19 +496,21 @@ const registryResult = registry
   ? validateRegistry(registry)
   : { errors: ["registry-missing-file|scripts/data/module-seam-registry.json"], fingerprints: {} };
 
+const staleFingerprints = registryResult.errors.filter(isStaleFingerprint);
+const structuralErrors = registryResult.errors.filter((error) => !isStaleFingerprint(error));
+const blockingRegistryErrors = requireFreshFingerprints ? registryResult.errors : structuralErrors;
+
 const report = {
   violations: current,
   added,
   stale,
   registryViolations: registryResult.errors,
+  staleFingerprints,
   fingerprints: registryResult.fingerprints,
 };
 
 if (jsonOutput) console.log(JSON.stringify(report, null, 2));
 if (printFingerprints) {
-  const structuralErrors = registryResult.errors.filter(
-    (error) => !error.startsWith("registry-stale-fingerprint|")
-  );
   if (!jsonOutput) {
     for (const [id, fingerprint] of Object.entries(registryResult.fingerprints)) {
       console.log(`${id} ${fingerprint}`);
@@ -512,12 +520,18 @@ if (printFingerprints) {
   process.exit(0);
 }
 
-if (added.length || stale.length || registryResult.errors.length) {
+if (!jsonOutput && !requireFreshFingerprints && staleFingerprints.length) {
+  console.error(
+    `Stale seam fingerprints (the release gate fails on these; review each seam, then copy --print-fingerprints into the registry):\n- ${staleFingerprints.join("\n- ")}`
+  );
+}
+
+if (added.length || stale.length || blockingRegistryErrors.length) {
   if (!jsonOutput) {
     if (added.length) console.error(`New direct-test seam violations:\n- ${added.join("\n- ")}`);
     if (stale.length) console.error(`Stale baseline entries:\n- ${stale.join("\n- ")}`);
-    if (registryResult.errors.length) {
-      console.error(`Module seam registry violations:\n- ${registryResult.errors.join("\n- ")}`);
+    if (blockingRegistryErrors.length) {
+      console.error(`Module seam registry violations:\n- ${blockingRegistryErrors.join("\n- ")}`);
     }
   }
   process.exit(1);
@@ -525,7 +539,10 @@ if (added.length || stale.length || registryResult.errors.length) {
 
 if (!jsonOutput) {
   const certified = registry.entries.filter((entry) => entry.lifecycle === "certified").length;
+  const freshness = staleFingerprints.length
+    ? `${staleFingerprints.length} stale fingerprint(s) to refresh before a release`
+    : "no drift";
   console.log(
-    `PASS: ${current.length} known direct-test seam violation(s); ${certified} certified registry seam(s); no drift.`
+    `PASS: ${current.length} known direct-test seam violation(s); ${certified} certified registry seam(s); ${freshness}.`
   );
 }

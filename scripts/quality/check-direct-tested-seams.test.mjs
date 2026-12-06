@@ -202,7 +202,7 @@ test("rejects missing tracked registry paths", () => {
   assert.match(`${result.stdout}\n${result.stderr}`, /registry-missing-path/);
 });
 
-test("invalidates a certified entry when its evidence fingerprint is stale", () => {
+test("warns on a stale certified fingerprint and fails on it only when fresh ones are required", () => {
   const input = fixture({
     testSource: 'import { subject } from "@green-goods/example/subject";\nvoid subject;\n',
     withExport: true,
@@ -210,9 +210,14 @@ test("invalidates a certified entry when its evidence fingerprint is stale", () 
   writeRegistry(input.registryPath, [
     registryEntry({ lifecycle: "certified", evidenceFingerprint: "sha256:stale" }),
   ]);
-  const result = run(input);
-  assert.equal(result.status, 1);
-  assert.match(`${result.stdout}\n${result.stderr}`, /registry-stale-fingerprint/);
+  const warned = run(input);
+  assert.equal(warned.status, 0, warned.stderr);
+  assert.match(warned.stderr, /Stale seam fingerprints[\s\S]*registry-stale-fingerprint\|example-subject/);
+  assert.match(warned.stdout, /1 stale fingerprint\(s\) to refresh before a release/);
+
+  const required = run(input, ["--require-fresh-fingerprints"]);
+  assert.equal(required.status, 1);
+  assert.match(required.stderr, /Module seam registry violations:[\s\S]*registry-stale-fingerprint/);
 });
 
 test("allows selected entries to omit certification proof but not certified entries", () => {
@@ -281,7 +286,7 @@ test("invalidates certification when a declared implementation helper changes", 
   assert.equal(run(input).status, 0);
 
   writeFileSync(path.join(input.root, helper), "export const helper = 2;\n");
-  const changed = run(input);
+  const changed = run(input, ["--require-fresh-fingerprints"]);
   assert.equal(changed.status, 1);
   assert.match(`${changed.stdout}\n${changed.stderr}`, /registry-stale-fingerprint/);
 });
