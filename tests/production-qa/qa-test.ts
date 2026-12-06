@@ -14,6 +14,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { getAddress } from "viem";
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
@@ -26,6 +27,7 @@ import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
 import { DEVICE_SCENARIOS } from "./qa-scenarios-device";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
 import { FUNDS_SCENARIOS } from "./qa-scenarios-funds";
+import { HUB_GARDEN_SCENARIOS } from "./qa-scenarios-hub-garden";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -48,6 +50,7 @@ import {
   isOpenfortSignIn,
   publicRpcUrl,
   QA_WALLET_NAME,
+  switchAccount,
 } from "../fixtures/qa-wallet";
 
 export { expect };
@@ -85,6 +88,12 @@ export interface QaCase {
   confirmBroadcasts(): Promise<void>;
   /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
   acceptsUploadTerms(): boolean;
+  /**
+   * Selects another QA identity's account in the browser's wallet, as its owner would in their
+   * wallet, for a case with test.use({ switchableWallet: true }). Open pages hear accountsChanged;
+   * the next sign-in reads the new account. The browser's storage stays: one device, two accounts.
+   */
+  switchWallet(identity: Exclude<Identity, "visitor">): Promise<void>;
 }
 
 /** The address a wallet identity answers with, from the private settings. */
@@ -105,6 +114,7 @@ for (const registry of [
   CHAIN_SCENARIOS,
   DEVICE_SCENARIOS,
   FUNDS_SCENARIOS,
+  HUB_GARDEN_SCENARIOS,
 ])
   for (const [caseId, build] of Object.entries(registry)) {
     if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
@@ -145,6 +155,8 @@ export const test = base.extend<
     identity: Identity;
     writes: boolean;
     webMcpBrave: boolean;
+    /** Lets the case switch the wallet's account with qa.switchWallet; read cases only. */
+    switchableWallet: boolean;
     walletListing?: Pick<QaWalletConfig["info"], "name" | "rdns">;
     qa: QaCase;
   },
@@ -154,6 +166,7 @@ export const test = base.extend<
   writes: [false, { option: true }],
   walletListing: [undefined, { option: true }],
   webMcpBrave: [false, { option: true }],
+  switchableWallet: [false, { option: true }],
 
   qaKeys: [
     // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
@@ -178,7 +191,7 @@ export const test = base.extend<
   ],
 
   qa: async (
-    { identity, writes: writeCase, walletListing, webMcpBrave, qaKeys },
+    { identity, writes: writeCase, walletListing, webMcpBrave, switchableWallet, qaKeys },
     provide,
     testInfo
   ) => {
@@ -212,6 +225,9 @@ export const test = base.extend<
     // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
     let writePage: { page: Page; gardenAddress: string } | undefined;
     let injection: Injection | undefined;
+    // The account the wallet answers with, and the identities a switching case moved to, in order.
+    let selectedAddress = address;
+    const walletSwitches: string[] = [];
     let signer: QaSigner | undefined;
     if (writeCase) {
       const role = identity as SignerRole;
@@ -301,6 +317,8 @@ export const test = base.extend<
     }
     try {
       await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
+      if (switchableWallet && (writeCase || !address))
+        throw new Error("Only a read case signed in with a wallet switches accounts");
       if (address && profile.chainId) {
         await installQaWallet(
           browser.context,
@@ -323,7 +341,8 @@ export const test = base.extend<
                 onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
             : undefined,
-          walletListing
+          walletListing,
+          switchableWallet ? () => getAddress(selectedAddress ?? address) : undefined
         );
       }
       await browser.context.route("**/*", async (route) => {
@@ -404,6 +423,18 @@ export const test = base.extend<
           await signer.confirm();
         },
         acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? false,
+        switchWallet: async (next) => {
+          if (!switchableWallet)
+            throw new Error(
+              "Only a case with test.use({ switchableWallet: true }) switches accounts"
+            );
+          const nextAddress = identityAddress(next);
+          if (!nextAddress)
+            throw new Error(`The private QA settings name no ${next} address (signers.${next})`);
+          selectedAddress = nextAddress;
+          walletSwitches.push(next);
+          await switchAccount(browser.context, getAddress(nextAddress));
+        },
         authorizeWrite: async (page, gardenAddress, scope) => {
           if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
           writePage = { page, gardenAddress };
@@ -432,6 +463,12 @@ export const test = base.extend<
     } finally {
       // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
       await browser.close().catch(() => undefined);
+      if (walletSwitches.length) {
+        testInfo.annotations.push({
+          type: "wallet accounts",
+          description: [identity, ...walletSwitches].join(" → "),
+        });
+      }
       if (signInRequests.length) {
         testInfo.annotations.push({
           type: "Hub sign-in requests",
