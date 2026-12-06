@@ -4,11 +4,44 @@
 // /public/profile-avatars endpoint; removing signs and posts again with no photo. No contract call.
 // The read-only preview (QA-AVATAR-EDITOR) opens the editor, picks a photo and stops at the upload
 // rules, which it closes: the draft the case recovers is saved only after they are accepted.
-// The catalog case cannot run yet: the QA signer signs only Sign-In with Ethereum messages and
-// join-request proofs (tests/fixtures/qa-signer.ts), so an approval cannot name the avatar message.
+// The catalog case runs under Afo's approval (tests/production-qa/qa-test.ts): the approval names
+// the two messages ("set", then "clear", tests/fixtures/qa-profile-avatar.ts), the uploads and the
+// agent's profile photo endpoint. It interrupts the first save by failing the App's first read of
+// the endpoint, reopens the App, recovers the draft and saves it, then removes the photo.
+import type { Page } from "@playwright/test";
 import { memberContext, openWatchedApp } from "./qa-app-promise";
-import { blocked, expect, profile, test } from "./qa-test";
+import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
+import { blocked, expect, identityAddress, profile, test } from "./qa-test";
 import { photo } from "./qa-work-draft";
+
+const AGENT = "https://agent.greengoods.app";
+/** The agent's profile photo record for one account: read with GET, written with POST. */
+const AVATAR_ENDPOINT =
+  /^https:\/\/agent\.greengoods\.app\/public\/profile-avatars\/\d+\/0x[0-9a-f]{40}$/;
+
+/** The QA gardener's saved profile photo, as the agent serves it (null when none is set). */
+async function savedPhoto(page: Page): Promise<string | null> {
+  const gardener = identityAddress("gardener")?.toLowerCase();
+  if (!gardener || !profile.chainId) throw new Error("Needs the QA gardener and the run's chain");
+  const reply = await page.request.get(
+    `${AGENT}/public/profile-avatars/${profile.chainId}/${gardener}`
+  );
+  if (reply.status() === 404) return null;
+  expect(reply.ok(), "the agent serves the profile photo record").toBe(true);
+  const body = (await reply.json()) as { avatarUri?: string | null };
+  return body.avatarUri ?? null;
+}
+
+/** Opens the profile photo editor from the profile. */
+async function openEditor(app: Page) {
+  await app.goto(new URL("/home/profile", profile.appOrigin).href);
+  await app.getByRole("button", { name: "Edit Profile Photo", exact: true }).click({
+    timeout: 45_000,
+  });
+  const sheet = app.getByTestId("profile-photo-sheet");
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
 
 test.describe("Avatar editor preview", () => {
   test.use({ identity: "gardener" });
@@ -17,12 +50,7 @@ test.describe("Avatar editor preview", () => {
   }) => {
     await memberContext();
     const app = await openWatchedApp(qa);
-    await app.goto(new URL("/home/profile", profile.appOrigin).href);
-    await app.getByRole("button", { name: "Edit Profile Photo", exact: true }).click({
-      timeout: 45_000,
-    });
-    const sheet = app.getByTestId("profile-photo-sheet");
-    await expect(sheet).toBeVisible();
+    const sheet = await openEditor(app);
     await expect(
       sheet.getByText("Photos stay public on IPFS, even after replacement or removal.", {
         exact: true,
@@ -53,9 +81,62 @@ test.describe("Avatar editor preview", () => {
 
 test.describe("Avatar save and removal", () => {
   test.use({ identity: "gardener", writes: true });
-  test("PWA-060 Edit and remove the profile avatar, recovering an interrupted edit", async () => {
-    blocked(
-      "Saving and removing each sign a Green Goods Profile Avatar message with the wallet; the QA signer signs only Sign-In with Ethereum and join-request proofs, so the approval has no way to name that message yet."
+  test("PWA-060 Edit and remove the profile avatar, recovering an interrupted edit", async ({
+    qa,
+  }) => {
+    const ctx = await memberContext();
+    const app = await openWatchedApp(qa);
+    if (await savedPhoto(app))
+      blocked("The QA gardener already has a profile photo; this case starts from none.");
+    await qa.authorizeWrite(app, ctx.garden, {
+      contracts: [],
+      requests: [...UPLOADS, AVATAR_ENDPOINT],
+      profileAvatar: ["set", "clear"],
+    });
+    // The first read of the photo record fails, as a dropped connection would, after the draft is kept.
+    let interrupted = false;
+    await app.route(AVATAR_ENDPOINT, async (route) => {
+      if (!interrupted && route.request().method() === "GET") {
+        interrupted = true;
+        return route.abort("internetdisconnected");
+      }
+      return route.fallback();
+    });
+    let sheet = await openEditor(app);
+    await app
+      .getByTestId("profile-photo-input")
+      .setInputFiles(photo("qa-avatar.png", [70, 150, 90]));
+    await passUploadTerms(app, qa);
+    await expect(sheet.getByRole("alert")).toContainText(
+      "We couldn't confirm your photo change. Check your connection, then try again.",
+      { timeout: 60_000 }
     );
+    expect(interrupted).toBe(true);
+    // Reopened, the App offers the unpublished draft, and Try Again publishes it.
+    await app.reload();
+    sheet = await openEditor(app);
+    await expect(sheet.getByText("Unpublished draft", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      sheet.getByText("This draft photo has not been published.", { exact: true })
+    ).toBeVisible();
+    await sheet.getByRole("button", { name: "Try Again", exact: true }).click();
+    await expect(sheet.getByText("Unpublished draft", { exact: true })).toHaveCount(0, {
+      timeout: 120_000,
+    });
+    await expect.poll(() => savedPhoto(app), { timeout: 60_000 }).toMatch(/^ipfs:\/\//);
+    // Remove: confirm, sign the removal, and the photo is gone.
+    const remove = sheet.getByRole("button", { name: "Remove Photo", exact: true });
+    await expect(remove).toBeVisible({ timeout: 30_000 });
+    await remove.click();
+    const confirm = app.getByTestId("confirm-dialog");
+    await expect(confirm).toContainText("Remove profile photo?");
+    await confirm.getByRole("button", { name: "Remove Photo", exact: true }).click();
+    await expect.poll(() => savedPhoto(app), { timeout: 120_000 }).toBeNull();
+    await expect(sheet.getByRole("button", { name: "Remove Photo", exact: true })).toHaveCount(0, {
+      timeout: 60_000,
+    });
+    expect(qa.broadcasts, "a profile photo is signed, never broadcast").toEqual([]);
   });
 });

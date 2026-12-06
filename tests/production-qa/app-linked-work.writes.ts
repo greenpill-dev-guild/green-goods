@@ -16,6 +16,7 @@ import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
 import {
   actButton,
+  call,
   isContributor,
   memberContext,
   moduleAddress,
@@ -28,7 +29,7 @@ import {
 } from "./qa-app-promise";
 import { abi, rpc } from "./qa-local-commitment";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
-import { attestationAbi, eas, schemas } from "./qa-request-journey";
+import { attestationAbi, eas, event, hashes, schemas } from "./qa-request-journey";
 import { blocked, expect, profile, signInHub, skipTermsNotice, test, type QaCase } from "./qa-test";
 
 const job = process.env.GREEN_GOODS_QA_JOB;
@@ -42,7 +43,7 @@ interface Requirement {
 
 /**
  * The oldest garden-work promise in the test garden that the QA gardener provides or helps with,
- * with a requirement of at least `needs` approved Works. By default it must still be in progress
+ * with a requirement of exactly `needs` approved Works. By default it must still be in progress
  * and short of its count; `settled` also takes one the requirement already filled.
  */
 async function keptGardenWork(app: Page, ctx: LocalContext, needs: number, settled = false) {
@@ -64,13 +65,14 @@ async function keptGardenWork(app: Page, ctx: LocalContext, needs: number, settl
     if (!settled && row.contributorsFrozen) continue;
     if (getAddress(row.leadProvider) !== ctx.gardener && !(await isContributor(id, ctx.gardener)))
       continue;
+    // Exactly `needs`, so PWA-134's one-Work promise and PWA-119's two-Work one stay apart.
     const index = row.requirements.findIndex(
-      (r) => r.requiredCount >= needs && (settled || r.approvedCount < r.requiredCount)
+      (r) => r.requiredCount === needs && (settled || r.approvedCount < r.requiredCount)
     );
     if (index >= 0) return { id, index, requirement: row.requirements[index] };
   }
   return blocked(
-    `Needs an in-progress garden-work promise in the test garden that the QA gardener keeps, with a Learning Reflection requirement of at least ${needs} not yet met.`
+    `Needs an in-progress garden-work promise in the test garden that the QA gardener keeps, with a Learning Reflection requirement of ${needs} not yet met (QA-FIXTURE-${needs === 1 ? "LINKED-WORK" : "TWO-WORKS"} makes one).`
   );
 }
 
@@ -254,6 +256,109 @@ test.describe("Linked Work previews", () => {
   });
 });
 
+/** This job's fixture request, from the steward's creation receipt in the claim ledger. */
+async function jobFixture(caseId: string, ctx: LocalContext): Promise<bigint> {
+  const [hash] = hashes(caseId, ctx.garden, ctx.creator);
+  if (!hash) blocked(`Needs this job's ${caseId} request, placed by the steward first.`);
+  const created = await event(hash, moduleAddress, ctx.creator, "CommitmentCreated");
+  return created.commitmentId as bigint;
+}
+
+/** PWA-119, as the gardener: submit and link round `round`'s Work toward the two-Work requirement. */
+async function submitRound(qa: QaCase, round: 1 | 2) {
+  if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
+  const ctx = await memberContext();
+  const app = await openWatchedApp(qa, ["pass", "pass"]);
+  const { id, index, requirement } = await keptGardenWork(app, ctx, 2);
+  if (requirement.approvedCount !== round - 1)
+    blocked(
+      `Needs the requirement at ${round - 1} of ${requirement.requiredCount} for round ${round}.`
+    );
+  await qa.authorizeWrite(app, ctx.garden, {
+    requests: UPLOADS,
+    contracts: [eas, moduleAddress],
+    acceptsCall: (data) => workAttest(ctx.garden, data) || linksWork(id, index, data),
+  });
+  const upload = await newLinkedWork(app, ctx, id, marker(`PWA-119 Work ${round}`));
+  await upload.click();
+  await passUploadTerms(app, qa);
+  await expect
+    .poll(
+      async () => {
+        if (qa.broadcasts.length < 1) return qa.broadcasts.length;
+        await openPromise(app, ctx, id);
+        await sendQueuedLink(app);
+        return qa.broadcasts.length;
+      },
+      { message: "the Work and its link were sent", intervals: [20_000], timeout: 15 * 60_000 }
+    )
+    .toBe(2);
+  await qa.confirmBroadcasts();
+  await expect(app.getByText("Linked · waiting for approval", { exact: true }).first()).toBeVisible(
+    {
+      timeout: 120_000,
+    }
+  );
+  await rowReads(app, ctx, id, round - 1, requirement.requiredCount);
+}
+
+/** PWA-119, as the steward: approve round `round`'s Work in the Hub and read the promise's row. */
+async function approveRound(qa: QaCase, round: 1 | 2) {
+  if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
+  const ctx = await memberContext();
+  await approveInHub(qa, marker(`PWA-119 Work ${round}`));
+  // The promise as the App shows it: the row counts each approved Work on its own.
+  const app = await openWatchedApp(qa);
+  const { id, requirement } = await keptGardenWork(app, ctx, 2, true);
+  await rowReads(app, ctx, id, round, requirement.requiredCount);
+  if (round === 1) {
+    expect((await readPromise(id)).state, "still in progress").toBe(STATE.accepted);
+  } else {
+    expect((await readPromise(id)).state, "ready for its confirmer").toBe(STATE.ready);
+    await expect(app.getByText("Counted toward this promise", { exact: true })).toHaveCount(2);
+  }
+}
+
+test.describe("Fixture take-ups", () => {
+  test.use({ identity: "gardener", writes: true });
+
+  for (const [caseId, needs] of [
+    ["QA-FIXTURE-LINKED-WORK", 1],
+    ["QA-FIXTURE-TWO-WORKS", 2],
+  ] as const)
+    test(`${caseId} Take up this job's request as the gardener`, async ({ qa }) => {
+      const ctx = await memberContext();
+      const id = await jobFixture(caseId, ctx);
+      const row = (await rpc.readContract({
+        address: moduleAddress,
+        abi,
+        functionName: "getCommitment",
+        args: [id],
+      })) as { state: number; claimMode: number; requirements: Requirement[] };
+      expect(row).toMatchObject({ state: STATE.requested, claimMode: 0 });
+      expect(row.requirements.map((r) => r.requiredCount)).toEqual([needs]);
+      const app = await openWatchedApp(qa, ["pass"]);
+      const expected = call("claimCommitment", [id, 1, ctx.garden]);
+      await qa.authorizeWrite(app, ctx.garden, {
+        requests: [],
+        contracts: [moduleAddress],
+        acceptsCall: (data) => data === expected,
+      });
+      await openPromise(app, ctx, id);
+      await actButton(app, "takeUp").click({ timeout: 45_000 });
+      const review = app.getByRole("dialog", { name: "Review This Promise" });
+      await review.getByRole("button", { name: "Confirm", exact: true }).click({ timeout: 30_000 });
+      await expect
+        .poll(() => qa.broadcasts.length, { message: "the take-up was sent", timeout: 180_000 })
+        .toBe(1);
+      await qa.confirmBroadcasts();
+      expect(await readPromise(id)).toMatchObject({
+        state: STATE.accepted,
+        leadProvider: ctx.gardener,
+      });
+    });
+});
+
 test.describe("Linked Work, gardener", () => {
   test.use({ identity: "gardener", writes: true });
 
@@ -293,63 +398,18 @@ test.describe("Linked Work, gardener", () => {
     });
     expect((await readPromise(id)).state).toBe(STATE.accepted);
   });
-
-  for (const round of [1, 2] as const)
-    test(`PWA-119 Submit and link Work ${round} of 2 toward the requirement`, async ({ qa }) => {
-      if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-      const ctx = await memberContext();
-      const app = await openWatchedApp(qa, ["pass", "pass"]);
-      const { id, index, requirement } = await keptGardenWork(app, ctx, 2);
-      if (requirement.approvedCount !== round - 1)
-        blocked(
-          `Needs the requirement at ${round - 1} of ${requirement.requiredCount} for round ${round}.`
-        );
-      await qa.authorizeWrite(app, ctx.garden, {
-        requests: UPLOADS,
-        contracts: [eas, moduleAddress],
-        acceptsCall: (data) => workAttest(ctx.garden, data) || linksWork(id, index, data),
-      });
-      const upload = await newLinkedWork(app, ctx, id, marker(`PWA-119 Work ${round}`));
-      await upload.click();
-      await passUploadTerms(app, qa);
-      await expect
-        .poll(
-          async () => {
-            if (qa.broadcasts.length < 1) return qa.broadcasts.length;
-            await openPromise(app, ctx, id);
-            await sendQueuedLink(app);
-            return qa.broadcasts.length;
-          },
-          { message: "the Work and its link were sent", intervals: [20_000], timeout: 15 * 60_000 }
-        )
-        .toBe(2);
-      await qa.confirmBroadcasts();
-      await expect(
-        app.getByText("Linked · waiting for approval", { exact: true }).first()
-      ).toBeVisible({
-        timeout: 120_000,
-      });
-      await rowReads(app, ctx, id, round - 1, requirement.requiredCount);
-    });
 });
 
-test.describe("Linked Work, steward", () => {
-  test.use({ identity: "steward", writes: true });
-
-  for (const round of [1, 2] as const)
-    test(`PWA-119 Approve linked Work ${round} of 2 and read the row`, async ({ qa }) => {
-      if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
-      const ctx = await memberContext();
-      await approveInHub(qa, marker(`PWA-119 Work ${round}`));
-      // The promise as the App shows it: the row counts each approved Work on its own.
-      const app = await openWatchedApp(qa);
-      const { id, requirement } = await keptGardenWork(app, ctx, 2, true);
-      await rowReads(app, ctx, id, round, requirement.requiredCount);
-      if (round === 1) {
-        expect((await readPromise(id)).state, "still in progress").toBe(STATE.accepted);
-      } else {
-        expect((await readPromise(id)).state, "ready for its confirmer").toBe(STATE.ready);
-        await expect(app.getByText("Counted toward this promise", { exact: true })).toHaveCount(2);
-      }
-    });
-});
+// PWA-119 alternates between the gardener and the steward, one round of Work at a time.
+for (const round of [1, 2] as const) {
+  test.describe(`PWA-119 round ${round}, gardener`, () => {
+    test.use({ identity: "gardener", writes: true });
+    test(`PWA-119 Submit and link Work ${round} of 2 toward the requirement`, async ({ qa }) =>
+      submitRound(qa, round));
+  });
+  test.describe(`PWA-119 round ${round}, steward`, () => {
+    test.use({ identity: "steward", writes: true });
+    test(`PWA-119 Approve linked Work ${round} of 2 and read the row`, async ({ qa }) =>
+      approveRound(qa, round));
+  });
+}
