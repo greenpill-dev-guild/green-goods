@@ -16,7 +16,7 @@ import type { Plugin } from "vite";
  */
 export const BOOT_HERO_COPY_TOKEN = "%BOOT_HERO_COPY%";
 
-export const BOOT_HERO_LOCALES = ["en", "es", "pt"] as const;
+const BOOT_HERO_LOCALES = ["en", "es", "pt"] as const;
 export type BootHeroLocale = (typeof BOOT_HERO_LOCALES)[number];
 
 interface BootHeroAction {
@@ -136,7 +136,7 @@ export const BOOT_NAV_ITEMS = [
   { href: "/actions", label: "public.nav.actions" },
 ] as const;
 
-export const BOOT_NAV_CTA = "public.nav.installApp";
+const BOOT_NAV_CTA = "public.nav.installApp";
 
 /** One run of a title line: its words, and whether they are the green italic or kept together. */
 export interface TitleRun {

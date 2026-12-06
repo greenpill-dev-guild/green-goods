@@ -1504,7 +1504,7 @@
     </div>
     <!-- Each static page's hero, written in at build time from the app's own catalogues
          (vite/boot-hero-copy.ts). The controller below draws it into the fallback's card. -->
-    <script id="boot-hero-copy" type="application/json" data-base="%BASE_URL%">%BOOT_HERO_COPY%</script>
+    <script id="boot-hero-copy" type="application/json">%BOOT_HERO_COPY%</script>
     <script id="boot-fallback-controller">
       (function () {
         // Below the browser minimum the update screen is the whole page and the app never starts
@@ -1616,7 +1616,6 @@
           var page = data && data.pages && data.pages[dataset.bootPath || ""];
           var hero = page && page.copy && page.copy[language];
           if (!hero || !hero.title || !hero.lede) return false;
-          var base = source.getAttribute("data-base") || "/";
 
           function label(className, text) {
             var element = document.createElement("span");
@@ -1675,11 +1674,15 @@
 
           var plate = document.getElementById("boot-hero-plate");
           var image = document.getElementById("boot-hero-image");
-          if (plate && image && page.image) {
-            var portrait =
-              page.portraitImage &&
-              typeof window.matchMedia === "function" &&
-              window.matchMedia("(max-aspect-ratio: 3/4)").matches;
+          // Only the site's own hero images: a path the copy names is one of them or nothing.
+          var heroImage = /^images\/[a-z0-9-]+\.(?:avif|webp)$/;
+          var portrait =
+            page.portraitImage &&
+            heroImage.test(page.portraitImage) &&
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(max-aspect-ratio: 3/4)").matches;
+          var imagePath = portrait ? page.portraitImage : page.image;
+          if (plate && image && heroImage.test(imagePath || "")) {
             image.addEventListener(
               "load",
               function () {
@@ -1687,7 +1690,7 @@
               },
               { once: true }
             );
-            image.src = base + (portrait ? page.portraitImage : page.image);
+            image.src = "%BASE_URL%" + imagePath;
             plate.hidden = false;
           }
 
