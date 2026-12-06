@@ -11,6 +11,7 @@ import {
   type TransactionSender,
 } from "../../../modules/transactions/types";
 import { SimulationRejected } from "../../../modules/work/simulation-rejected";
+import { UploadPolicyRequiredError } from "../../../modules/work/upload-policy";
 import {
   UploadItemAlreadyDone,
   UploadItemUnchecked,
@@ -371,6 +372,68 @@ describe("Upload all", () => {
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
   });
 
+  it("records an item as flagged only once its flag is saved", async () => {
+    const [good, refused] = [work(), work()];
+    const recordItem = vi.fn();
+    const { ports } = harness([good, refused], { recordItem });
+    const attestation = ports.attestation;
+    ports.attestation = vi.fn(async (job: Job, options) => {
+      if (job.id === refused.id) throw new UploadPolicyRequiredError();
+      return attestation(job, options);
+    }) as typeof ports.attestation;
+    const save = ports.save;
+    ports.save = vi.fn(async (claim, id, amend) => {
+      if (id === refused.id) throw new Error("storage full");
+      return save(claim, id, amend);
+    }) as typeof ports.save;
+
+    await uploadQueuedWork(
+      {
+        userAddress: USER,
+        chainId: 42161,
+        sender: createMockTransactionSender(),
+        attemptId: "tap-1",
+      },
+      ports
+    );
+
+    // The flag was never saved, so the item stays ready and is not recorded as flagged.
+    expect(recordItem.mock.calls.some(([job]) => job.id === refused.id)).toBe(false);
+  });
+
+  it("records each item it tried under the tap's attempt, and how each ended (PRD-1508)", async () => {
+    const [good, ended] = [work(), work()];
+    const recordItem = vi.fn();
+    const { ports } = harness([good, ended], {
+      recordItem,
+      simulate: vi.fn(async (call: ContractCall) => {
+        const refused =
+          call.functionName === "multiAttest" ||
+          JSON.stringify(call.args, (_key, value) =>
+            typeof value === "bigint" ? value.toString() : value
+          ).includes(Buffer.from((ended.payload as WorkJobPayload).feedback).toString("hex"));
+        if (refused) throw new SimulationRejected("Action ended", "ActionExpired", true);
+      }),
+    });
+
+    await uploadQueuedWork(
+      {
+        userAddress: USER,
+        chainId: 42161,
+        sender: createMockTransactionSender(),
+        attemptId: "tap-1",
+      },
+      ports
+    );
+
+    expect(recordItem.mock.calls.map(([job, record]) => [job.id, record])).toEqual([
+      [good.id, { attemptId: "tap-1", ending: undefined }],
+      [ended.id, { attemptId: "tap-1", ending: undefined }],
+      [ended.id, { attemptId: "tap-1", ending: "flagged" }],
+      [good.id, { attemptId: "tap-1", ending: "sent" }],
+    ]);
+  });
+
   it("sends nothing when the upload check cannot reach the chain", async () => {
     const { ports } = harness([work(), work()], {
       simulate: vi.fn(async () => {
@@ -434,6 +497,56 @@ describe("Upload all", () => {
     });
     expect(sendOf(store, first.id)).not.toHaveProperty("broadcastPending");
     expect(store.get(first.id)?.meta?.preparation).toMatchObject({ status: "ready" });
+  });
+
+  it("gives each item one ending: one flagged before a failed check keeps its flag", async () => {
+    const recordItem = vi.fn();
+    const [ended, unknown] = [work(), work()];
+    const feedbackOf = (job: Job) =>
+      Buffer.from((job.payload as WorkJobPayload).feedback).toString("hex");
+    const { ports } = harness([ended, unknown], {
+      recordItem,
+      simulate: vi.fn(async (call: ContractCall) => {
+        const args = JSON.stringify(call.args, (_key, value) =>
+          typeof value === "bigint" ? value.toString() : value
+        );
+        if (
+          call.functionName === "multiAttest" &&
+          args.includes(feedbackOf(unknown)) &&
+          args.includes(feedbackOf(ended))
+        )
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        if (args.includes(feedbackOf(ended)))
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        throw new Error("rpc unavailable");
+      }),
+    });
+
+    await upload(ports, createMockTransactionSender());
+
+    const endings = recordItem.mock.calls.filter(([, record]) => record.ending);
+    expect(endings.map(([job, record]) => [job.id, record.ending])).toEqual([
+      [ended.id, "flagged"],
+      [unknown.id, "failed"],
+    ]);
+  });
+
+  it("records a declined tap's items as declined, not as lost", async () => {
+    const recordItem = vi.fn();
+    const [first, second] = [work(), work()];
+    const { ports } = harness([first, second], { recordItem });
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    vi.mocked(sender.sendContractCall).mockRejectedValue(
+      Object.assign(new Error("User rejected the request."), { code: 4001 })
+    );
+
+    await upload(ports, sender);
+
+    const endings = recordItem.mock.calls.filter(([, record]) => record.ending);
+    expect(endings.map(([job, record]) => [job.id, record.ending])).toEqual([
+      [first.id, "declined"],
+      [second.id, "declined"],
+    ]);
   });
 
   it("waits the queue's limit for the call's receipt, and records the wait that ran out", async () => {

@@ -2,17 +2,32 @@
 // gardener, and read the feedback for a failed and a successful claim. The read-only preview
 // (QA-BADGE-FEEDBACK) opens a badge that is ready to claim, lets the wallet's send fail once and
 // then rejects the next one, so it reads both messages and checks the unsigned claim call. The
-// catalog case forces the same failure, then claims the badge under Afo's approval
-// (tests/production-qa/qa-test.ts): one zero-value GreenWill.claimBadge call. A badge is permanent.
+// catalog case forces the same failure, then claims Genesis, the badge Afo's approval names
+// (tests/production-qa/qa-test.ts): one zero-value GreenWill.claimBadge call. A badge is permanent,
+// so once the QA gardener holds Genesis the claim is spent, and QA-BADGE-EARNED reads it instead.
 import type { Locator, Page } from "@playwright/test";
-import { decodeFunctionData, getAddress, parseAbi } from "viem";
+import { createPublicClient, decodeFunctionData, getAddress, http, parseAbi } from "viem";
+import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { expectPrompts, openWatchedApp } from "./qa-app-promise";
-import { blocked, expect, profile, test, type QaCase } from "./qa-test";
+import {
+  blocked,
+  expect,
+  identityAddress,
+  profile,
+  signInApp,
+  skipTermsWhenAsked,
+  test,
+  type QaCase,
+} from "./qa-test";
 import { promptedSends, type PromptAnswer } from "./qa-wallet-prompt";
 
 const greenWill = getAddress(deployment.greenWill);
-const abi = parseAbi(["function claimBadge(bytes32 badgeId, bytes claimData) returns (uint256)"]);
+const abi = parseAbi([
+  "function claimBadge(bytes32 badgeId, bytes claimData) returns (uint256)",
+  "function hasBadge(bytes32 badgeId, address account) view returns (bool)",
+]);
+const rpc = createPublicClient({ chain: arbitrum, transport: http() });
 /** The badge ids the App claims with (packages/shared/src/types/greenwill.ts). */
 const BADGES = {
   Genesis: "0x019f6193080fa2ce1eb4082321d3fc1563ca3ee6f96dc5b2092d4bd08cc1b2cb",
@@ -20,6 +35,45 @@ const BADGES = {
   "First Support": "0x6fc67c6755ce3ed4ebb1672f2ee106e26f5ba6e37f0f76c2b2541991212dcdc4",
 } as const;
 type BadgeTitle = keyof typeof BADGES;
+/** The badge the write approval names. */
+const APPROVED: BadgeTitle = "Genesis";
+
+/** Whether the QA gardener holds a badge on chain. */
+async function holds(title: BadgeTitle): Promise<boolean> {
+  const gardener = identityAddress("gardener");
+  if (!gardener) throw new Error("The private QA settings name no gardener address");
+  return rpc.readContract({
+    address: greenWill,
+    abi,
+    functionName: "hasBadge",
+    args: [BADGES[title], getAddress(gardener)],
+  });
+}
+
+/** The profile's badge grid, and one badge's tile by its name ("View Genesis badge"). */
+async function badgeTile(app: Page, title: BadgeTitle) {
+  await app.goto(new URL("/home/profile?tab=badges", profile.appOrigin).href);
+  const grid = app.getByTestId("profile-badge-grid");
+  await expect(grid).toBeVisible({ timeout: 60_000 });
+  return grid.getByRole("button", { name: `View ${title} badge`, exact: true });
+}
+
+/**
+ * Waits until the badge's own tile reads Earned, reloading every 15 seconds for up to five minutes:
+ * the badge list can trail the block.
+ */
+async function readsEarned(app: Page, title: BadgeTitle) {
+  await expect
+    .poll(
+      async () => {
+        const tile = await badgeTile(app, title);
+        await expect(tile).toBeVisible({ timeout: 30_000 });
+        return (await tile.innerText()).includes("Earned");
+      },
+      { message: `${title} reads Earned`, intervals: [15_000], timeout: 300_000 }
+    )
+    .toBe(true);
+}
 
 /** Opens the profile's badges and the first badge ready to claim, or reports that none is. */
 async function openClaimable(app: Page) {
@@ -93,9 +147,19 @@ async function preview(qa: QaCase) {
 
 async function claimBadge(qa: QaCase) {
   if (!profile.gardenAddress) blocked("Needs the designated QA garden for the write approval.");
+  if (await holds(APPROVED))
+    blocked(
+      `The QA gardener already holds ${APPROVED}, so this job's one claim is spent; QA-BADGE-EARNED reads it.`
+    );
   const app = await openWatchedApp(qa, ["fail", "pass"]);
-  const { title, dialog, claim, tile } = await openClaimable(app);
-  const data = await failedClaim(app, title, dialog, claim);
+  const tile = await badgeTile(app, APPROVED);
+  await expect(tile).toContainText("Ready to claim", { timeout: 30_000 });
+  await tile.click();
+  const dialog = app.getByRole("dialog", { name: APPROVED });
+  await expect(dialog).toBeVisible();
+  const claim = dialog.getByRole("button", { name: `Claim ${APPROVED}`, exact: true });
+  await expect(claim).toBeEnabled();
+  const data = await failedClaim(app, APPROVED, dialog, claim);
   await qa.authorizeWrite(app, profile.gardenAddress, {
     requests: [],
     contracts: [greenWill],
@@ -106,12 +170,13 @@ async function claimBadge(qa: QaCase) {
     .poll(() => qa.broadcasts.length, { message: "the claim was sent", timeout: 180_000 })
     .toBe(1);
   await qa.confirmBroadcasts();
-  await expect(dialog.getByText(`${title} badge claimed`, { exact: true })).toBeVisible({
+  await expect(dialog.getByText(`${APPROVED} badge claimed`, { exact: true })).toBeVisible({
     timeout: 90_000,
   });
   await expect(dialog.getByText("It's in your badges now.", { exact: true })).toBeVisible();
+  expect(await holds(APPROVED)).toBe(true);
   await app.keyboard.press("Escape");
-  await expect(tile).toContainText("Earned", { timeout: 120_000 });
+  await readsEarned(app, APPROVED);
   expect(qa.broadcasts).toHaveLength(1);
 }
 
@@ -120,6 +185,23 @@ test.describe("Badge previews", () => {
   test("QA-BADGE-FEEDBACK Read a failed and a canceled badge claim without claiming", async ({
     qa,
   }) => preview(qa));
+  test("QA-BADGE-EARNED Read the QA gardener's Genesis badge as Earned", async ({ qa }) => {
+    if (!(await holds(APPROVED)))
+      blocked(`The QA gardener does not hold ${APPROVED} on chain yet.`);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    await readsEarned(app, APPROVED);
+    const tile = await badgeTile(app, APPROVED);
+    await tile.click();
+    const dialog = app.getByRole("dialog", { name: APPROVED });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Earned");
+    await expect(
+      dialog.getByRole("button", { name: `Claim ${APPROVED}`, exact: true })
+    ).toHaveCount(0);
+    expect(qa.broadcasts).toEqual([]);
+  });
 });
 
 test.describe("Badge claims", () => {

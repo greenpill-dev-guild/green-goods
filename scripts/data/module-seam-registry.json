@@ -17,8 +17,8 @@
         "conformance": ["packages/shared/src/__tests__/modules/job-queue.db.test.ts"],
         "integration": ["packages/shared/src/__tests__/modules/job-queue.imports.test.ts"]
       },
-      "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:0c4236134e95b1785de63e09a723879626244dd29ccb8ca9c216256d2b534ca0"
+      "reviewedAt": "2026-12-05",
+      "evidenceFingerprint": "sha256:b979acded746b78e8ac578cd5db9b99296b76beb5ee1174137b2b3138712cafa"
     },
     {
       "id": "shared-auth-session",
@@ -42,8 +42,8 @@
           "packages/shared/src/__tests__/hooks/auth/useIdentityChangeReset.test.ts"
         ]
       },
-      "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:e8767792e9c214df526517d41759faac6cbc48dcfc7f12e5b3ea706093559360"
+      "reviewedAt": "2026-12-05",
+      "evidenceFingerprint": "sha256:13b5da54a9cf18c643faaa75211a927a2e8db3de9f7bf50ebbdba04b812fba1f"
     },
     {
       "id": "shared-work-provider-command",
@@ -64,7 +64,7 @@
         "integration": ["packages/shared/src/__tests__/providers/WorkProvider.test.tsx"]
       },
       "reviewedAt": "2026-12-05",
-      "evidenceFingerprint": "sha256:f4a00bee3f0a84bb3a432015f19b303b36ef4043c284f1508086e9932b85fc54"
+      "evidenceFingerprint": "sha256:2aa5e4742f490946cfe4f4e97b18b9a0d0d4368b0f26a6c8499297524cdbdf4a"
     },
     {
       "id": "shared-commitment-pooling-public",

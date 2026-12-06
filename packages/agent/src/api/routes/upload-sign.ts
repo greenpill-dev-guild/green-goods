@@ -87,6 +87,7 @@ export function registerUploadSignRoutes(app: Hono, ctx: ApiRouteContext): void 
           reason,
           category: request.category ?? "file_upload",
           mime_type: request.mimeType,
+          ...(request.attemptId ? { attempt_id: request.attemptId } : {}),
         },
         request.gardenAddress
       );

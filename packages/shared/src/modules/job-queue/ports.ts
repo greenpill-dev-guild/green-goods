@@ -157,6 +157,11 @@ export interface JobQueueAnalytics {
    */
   jobSkipped(kind: string, reason: string, context: { explicit: boolean; started: boolean }): void;
   /**
+   * A send went out and reached the chain, and the indexer has not shown its record yet. Not a
+   * skip, which says nothing was sent: the job waits for the record to appear (PRD-1508).
+   */
+  jobAwaitingIndex(kind: string, context: { explicit: boolean }): void;
+  /**
    * A send went out and its receipt did not come within the queue's limit. The job stays on
    * record as still confirming; this says how long it waited and who it waited for.
    */

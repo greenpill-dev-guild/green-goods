@@ -1,6 +1,7 @@
 import {
   buildEnvelope,
   envelopeIssues,
+  type ResourceView,
   type WorkEnvelope,
 } from "@green-goods/shared/modules/agent-reporting";
 import { privateKeyToAccount } from "viem/accounts";
@@ -735,6 +736,12 @@ describe("owner publication", () => {
       transaction_hash: null,
       reason_code: "safe_signers",
     });
+    // A page reloaded now learns the wait is on the Safe's signers, so it is never a stall.
+    const reloaded = await browser.request<ResourceView>(
+      "GET",
+      `/messaging/drafts/${view.resourceId}`
+    );
+    expect(reloaded.body.operation?.attempt).toMatchObject({ awaitingSigners: true });
     await harness.drain();
     expect(count(SAFE_SIGNERS)).toBe(1);
 

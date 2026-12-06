@@ -410,6 +410,7 @@
         var mode = "website";
         var heroVariant = "fullscreen";
         var threeLineTitle = false;
+        var bootPath = "";
         try {
           var url = new URL(window.location.href);
           var localOverride = readLocalOverride(url);
@@ -421,6 +422,7 @@
             mode = "pwa";
           }
           heroVariant = heroVariantForUrl(url);
+          bootPath = normalizePathname(effectivePathname(url));
           threeLineTitle =
             THREE_LINE_TITLE_PATHS.indexOf(normalizePathname(effectivePathname(url))) !== -1;
         } catch (_) {
@@ -449,6 +451,10 @@
           bodyFont.href = "%BASE_URL%fonts/inter-latin-normal.woff2";
           document.head.appendChild(bodyFont);
           document.documentElement.dataset.bootHero = heroVariant;
+          // The fallback controller looks the page's hero copy up by this path, and
+          // picks the home hero's actions for the device, as the app does.
+          if (bootPath) document.documentElement.dataset.bootPath = bootPath;
+          if (hasMobileDeviceSignals()) document.documentElement.dataset.bootDevice = "mobile";
           if (threeLineTitle) document.documentElement.dataset.bootTitle = "three-lines";
           // Discover the homepage's actual paint assets before its route modules.
           // Installed entry and other public pages keep their own resource priorities.
@@ -461,6 +467,10 @@
               : "%BASE_URL%images/hero-home-optimized.avif";
             image.fetchPriority = "high";
             document.head.appendChild(image);
+          }
+          // Every hero page paints its title in Fraunces from the first frame (the
+          // fallback draws the real title), so the face is fetched before it is needed.
+          if (heroVariant !== "focused") {
             ["normal", "italic"].forEach(function (style) {
               var font = document.createElement("link");
               font.rel = "preload";
@@ -760,7 +770,7 @@
 
       .boot-skeleton-action {
         width: 148px;
-        height: 44px; /* hero actions row (pill height) */
+        height: 48px; /* hero actions row (the lg button) */
         margin-top: 24px; /* mt-6 */
         border-radius: 999px;
       }
@@ -1071,6 +1081,225 @@
         }
       }
 
+      /* THE REAL HERO. Where the build hands this page its hero copy (the static
+         pages, vite/boot-hero-copy.ts), the card holds the page's own title, lede
+         and actions and the plate its photograph, each set as the app sets them,
+         so the app takes over a page that is already drawn and nothing is swapped
+         or moved. The controller marks the fallback with data-hero-copy; the
+         bars above remain for a page whose hero is not fixed copy (a garden's
+         page) and for a build without the copy.
+         TYPE SYNC: each declaration names the class it mirrors in
+         PublicEditorialHero.tsx, EditorialAtoms.tsx, SiteHeader.tsx or the shared
+         button; the sizes come from the line boxes the bars already hold. */
+      #boot-fallback[data-hero-copy] .boot-skeleton-title-group,
+      #boot-fallback[data-hero-copy] .boot-skeleton-lede-group,
+      #boot-fallback[data-hero-copy] #boot-website-skeleton .boot-skeleton-action {
+        display: none;
+      }
+
+      /* bg-editorial-deep, until the photograph is in. */
+      #boot-fallback[data-hero-copy] .boot-editorial-hero {
+        background: var(--boot-deep);
+      }
+
+      .boot-hero-plate {
+        position: absolute; /* absolute inset-0 overflow-hidden */
+        inset: 0;
+        overflow: hidden;
+      }
+
+      .boot-hero-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover; /* object-cover */
+        opacity: 0;
+      }
+
+      /* The photograph is the only thing that arrives after the first frame. */
+      .boot-hero-image[data-loaded] {
+        opacity: 1;
+        transition: opacity 400ms var(--spring-effects-easing, cubic-bezier(0.2, 0, 0, 1));
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .boot-hero-image[data-loaded] {
+          transition: none;
+        }
+      }
+
+      /* from-static-black/55 via-static-black/5 to-static-black/55 */
+      .boot-hero-plate::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+        background: linear-gradient(
+          to bottom,
+          rgb(12 10 9 / 0.55),
+          rgb(12 10 9 / 0.05) 50%,
+          rgb(12 10 9 / 0.55)
+        );
+      }
+
+      .boot-hero-copy p {
+        margin: 0;
+      }
+
+      /* EditorialKicker: font-mono text-[11px] font-medium uppercase tracking-[0.16em], mb-3 */
+      .boot-hero-kicker {
+        margin-bottom: 12px !important;
+        color: rgb(var(--text-sub-600, 87 83 78)); /* text-text-sub-600 */
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        line-height: 1.5;
+        text-transform: uppercase;
+      }
+
+      /* EditorialHeading display: font-serif font-normal leading-[1.04] tracking-[-0.018em] */
+      .boot-hero-title {
+        margin: 0;
+        color: rgb(var(--text-strong-950, 12 10 9)); /* text-text-strong-950 */
+        font-family: Fraunces, ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+        font-size: calc(var(--boot-title-lh) / 1.04);
+        font-weight: 400;
+        letter-spacing: -0.018em;
+        line-height: var(--boot-title-lh);
+      }
+
+      /* The same inks on the dark surface, before the stylesheet names them. */
+      [data-theme="dark"] .boot-hero-title {
+        color: rgb(var(--text-strong-950, 250 250 249));
+      }
+
+      [data-theme="dark"] .boot-hero-kicker,
+      [data-theme="dark"] .boot-hero-lede {
+        color: rgb(var(--text-sub-600, 214 211 209));
+      }
+
+      /* EditorialTitleLine: block */
+      .boot-hero-title > span {
+        display: block;
+      }
+
+      /* EditorialTitleAccent: italic text-primary-dark */
+      .boot-hero-title em {
+        color: rgb(var(--primary-dark, 26 117 68));
+        font-style: italic;
+      }
+
+      .boot-hero-title .boot-hero-nobreak {
+        white-space: nowrap;
+      }
+
+      /* mt-4 max-w-prose, EditorialLede: text-base leading-[1.6] md:text-lg text-text-sub-600 */
+      .boot-hero-lede {
+        max-width: 65ch;
+        margin-top: 16px !important;
+        color: rgb(var(--text-sub-600, 87 83 78));
+        font-size: calc(var(--boot-lede-lh) / 1.6);
+        line-height: var(--boot-lede-lh);
+      }
+
+      /* mt-6 flex flex-wrap items-center gap-3 */
+      .boot-hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      /* The shared Button on the website: a capsule, a 16px semibold label on a
+         24px line. The hero's actions are size lg (48px, 20px inline) and the
+         header's is md (44px, 16px inline). */
+      .boot-hero-button {
+        display: inline-flex;
+        min-height: 48px; /* --gg-button-block-lg */
+        box-sizing: border-box;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 11px 20px;
+        background: var(--boot-action); /* primary */
+        color: var(--boot-action-fg);
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 24px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .boot-hero-button[data-emphasis="secondary"] {
+        border-color: rgb(var(--gg-control-outline, 214 211 209));
+        background: rgb(var(--bg-white-0, 255 255 255));
+        color: rgb(var(--text-strong-950, 12 10 9));
+      }
+
+      .boot-hero-button[data-size="md"] {
+        min-height: 44px; /* --gg-button-block-md */
+        padding: 9px 16px;
+      }
+
+      /* An install action on a phone waits for the app to say Install App or Open App
+         (the app knows whether it is installed; the shell cannot): the capsule holds its
+         place and its label appears with the app, so no label is swapped. */
+      .boot-hero-button[data-label-pending] > span {
+        visibility: hidden;
+      }
+
+      .boot-hero-recovery {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        margin-top: 24px;
+        border-top: 1px solid var(--boot-line);
+        padding-top: 16px;
+      }
+
+      .boot-hero-recovery p {
+        flex: 1 1 14rem;
+        color: rgb(var(--text-sub-600, 87 83 78));
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .boot-hero-recovery .boot-hero-button {
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .boot-hero-recovery .boot-hero-button:focus-visible {
+        outline: 3px solid var(--boot-action);
+        outline-offset: 3px;
+      }
+
+      /* SiteHeader's links: gap-2, px-2 py-2 text-base font-medium, text-static-white/90 */
+      .boot-editorial-nav[data-hero-copy] {
+        gap: 8px;
+      }
+
+      .boot-hero-nav-link {
+        padding: 8px;
+        color: rgb(255 255 255 / 0.9);
+        font-size: 16px;
+        font-weight: 500;
+        line-height: 24px;
+        text-decoration: none;
+      }
+
+      @media (min-width: 1024px) {
+        .boot-hero-nav-link {
+          padding: 8px 12px; /* lg:px-3 */
+          font-size: 20px; /* lg:text-xl */
+          line-height: 28px;
+        }
+      }
+
       /* Nav visibility mirrors the md: (768px) step in SiteHeader.tsx. */
       @media (max-width: 767px) {
         .boot-editorial-nav,
@@ -1241,13 +1470,13 @@
                   width="56"
                   height="32"
                 />
-                <div class="boot-editorial-nav">
+                <div class="boot-editorial-nav" id="boot-hero-nav">
                   <span class="boot-skeleton boot-skeleton-nav"></span>
                   <span class="boot-skeleton boot-skeleton-nav"></span>
                   <span class="boot-skeleton boot-skeleton-nav"></span>
                   <span class="boot-skeleton boot-skeleton-nav"></span>
                 </div>
-                <div class="boot-editorial-actions">
+                <div class="boot-editorial-actions" id="boot-hero-cta">
                   <span class="boot-skeleton boot-skeleton-cta"></span>
                 </div>
                 <span class="boot-editorial-menu"></span>
@@ -1257,6 +1486,17 @@
               <div class="boot-editorial-card-rail">
                 <div class="boot-editorial-card-column">
                   <div class="boot-editorial-card">
+                    <div class="boot-hero-copy" id="boot-hero-copy-slot" hidden>
+                      <p class="boot-hero-kicker" id="boot-hero-kicker" hidden></p>
+                      <h1 class="boot-hero-title" id="boot-hero-title"></h1>
+                      <p class="boot-hero-lede" id="boot-hero-lede"></p>
+                      <div class="boot-hero-actions" id="boot-hero-actions" hidden></div>
+                      <!-- A slow load keeps the page's hero and says so here, under the lede. -->
+                      <div class="boot-hero-recovery" id="boot-hero-recovery" hidden>
+                        <p id="boot-hero-recovery-text"></p>
+                        <button class="boot-hero-button" id="boot-hero-reload" type="button" data-size="md"></button>
+                      </div>
+                    </div>
                     <div class="boot-skeleton-title-group">
                       <span class="boot-skeleton boot-skeleton-title-line" data-line="1"></span>
                       <span class="boot-skeleton boot-skeleton-title-line" data-line="2"></span>
@@ -1275,6 +1515,10 @@
                     <span class="boot-skeleton boot-skeleton-action"></span>
                   </div>
                 </div>
+              </div>
+              <!-- After the rail in the page, and under it on screen: the rail carries the z-index. -->
+              <div class="boot-hero-plate" id="boot-hero-plate" hidden>
+                <img class="boot-hero-image" id="boot-hero-image" alt="" />
               </div>
             </div>
           </div>
@@ -1324,6 +1568,9 @@
         </div>
       </div>
     </div>
+    <!-- Each static page's hero, written in at build time from the app's own catalogues
+         (vite/boot-hero-copy.ts). The controller below draws it into the fallback's card. -->
+    <script id="boot-hero-copy" type="application/json">%BOOT_HERO_COPY%</script>
     <script id="boot-fallback-controller">
       (function () {
         // Below the browser minimum the update screen is the whole page and the app never starts
@@ -1412,6 +1659,136 @@
         // This shell also declares the language of its own copy on its own root: the app owns the
         // page's language once it runs, and can correct it to English while this shell is showing.
         if (fallback) fallback.lang = language;
+
+        // The page's own hero, where the build wrote it in (the static pages): the card's
+        // title, lede and actions, the header's links and the photograph, drawn where the
+        // app will draw them. Returns false for a page whose hero is not fixed copy, or a
+        // build without the copy, and the placeholder bars stay.
+        function drawHeroCopy() {
+          var source = document.getElementById("boot-hero-copy");
+          var slot = document.getElementById("boot-hero-copy-slot");
+          var title = document.getElementById("boot-hero-title");
+          var lede = document.getElementById("boot-hero-lede");
+          if (presentation !== "website" || !fallback || !source || !slot || !title || !lede) {
+            return false;
+          }
+          var data;
+          try {
+            data = JSON.parse(source.textContent || "");
+          } catch (_) {
+            return false;
+          }
+          var dataset = document.documentElement.dataset;
+          var page = data && data.pages && data.pages[dataset.bootPath || ""];
+          var hero = page && page.copy && page.copy[language];
+          if (!hero || !hero.title || !hero.lede) return false;
+
+          function label(className, text) {
+            var element = document.createElement("span");
+            element.className = className;
+            element.textContent = text;
+            return element;
+          }
+
+          // The label sizes the capsule but stays unseen, even in forced-colors mode.
+          function holdLabel(button) {
+            var text = label("", button.textContent);
+            button.textContent = "";
+            button.appendChild(text);
+            button.setAttribute("data-label-pending", "");
+          }
+
+          var kicker = document.getElementById("boot-hero-kicker");
+          if (kicker && hero.kicker) {
+            kicker.textContent = hero.kicker;
+            kicker.hidden = false;
+          }
+          title.textContent = "";
+          hero.title.forEach(function (line) {
+            var row = document.createElement("span");
+            line.forEach(function (run) {
+              if (!run.accent && !run.noBreak) {
+                row.appendChild(document.createTextNode(run.text));
+                return;
+              }
+              var words = document.createElement(run.accent ? "em" : "span");
+              if (run.noBreak) words.className = "boot-hero-nobreak";
+              words.textContent = run.text;
+              row.appendChild(words);
+            });
+            title.appendChild(row);
+          });
+          lede.textContent = hero.lede;
+
+          var actions = document.getElementById("boot-hero-actions");
+          var list = hero.actions && hero.actions[dataset.bootDevice === "mobile" ? "mobile" : "desktop"];
+          if (actions && list) {
+            list.forEach(function (action) {
+              var button = label("boot-hero-button", action.label);
+              button.setAttribute("data-emphasis", action.emphasis);
+              // An action with no address is the install action (vite/boot-hero-copy.ts).
+              if (!action.href && dataset.bootDevice === "mobile") holdLabel(button);
+              actions.appendChild(button);
+            });
+            actions.hidden = false;
+          }
+
+          var header = data.header && data.header[language];
+          var nav = document.getElementById("boot-hero-nav");
+          var cta = document.getElementById("boot-hero-cta");
+          if (header && nav && cta) {
+            // Build the links before clearing the bars, so copy that cannot be read leaves them.
+            var links = header.nav.map(function (item) {
+              return label("boot-hero-nav-link", item.label);
+            });
+            nav.textContent = "";
+            links.forEach(function (link) {
+              nav.appendChild(link);
+            });
+            nav.setAttribute("data-hero-copy", "");
+            var install = label("boot-hero-button", header.cta);
+            install.setAttribute("data-size", "md");
+            if (dataset.bootDevice === "mobile") holdLabel(install);
+            cta.textContent = "";
+            cta.appendChild(install);
+          }
+
+          var plate = document.getElementById("boot-hero-plate");
+          var image = document.getElementById("boot-hero-image");
+          // Only the site's own hero images: a path the copy names is one of them or nothing.
+          var heroImage = /^images\/[a-z0-9-]+\.(?:avif|webp)$/;
+          var portrait =
+            page.portraitImage &&
+            heroImage.test(page.portraitImage) &&
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(max-aspect-ratio: 3/4)").matches;
+          var imagePath = portrait ? page.portraitImage : page.image;
+          if (plate && image && heroImage.test(imagePath || "")) {
+            image.addEventListener(
+              "load",
+              function () {
+                image.setAttribute("data-loaded", "");
+              },
+              { once: true }
+            );
+            image.src = "%BASE_URL%" + imagePath;
+            plate.hidden = false;
+          }
+
+          slot.hidden = false;
+          fallback.setAttribute("data-hero-copy", "");
+          return true;
+        }
+
+        // Bad copy must not stop the boot: the bars stay, and the slow-load timer still runs.
+        function drawHeroSafely() {
+          try {
+            return drawHeroCopy();
+          } catch (_) {
+            return false;
+          }
+        }
+
         var timer;
         var updateTimer;
         var observer;
@@ -1556,10 +1933,41 @@
             else website.setAttribute("aria-hidden", "true");
           }
           if (pwa) pwa.hidden = true;
-          if (websiteSkeleton) websiteSkeleton.hidden = isRecovery;
+          // A page whose real hero is drawn keeps it on a slow load: the notice and Reload
+          // take the actions' place in the card instead of replacing readable text.
+          var heroDrawn = fallback.hasAttribute("data-hero-copy");
+          if (websiteSkeleton) websiteSkeleton.hidden = isRecovery && !heroDrawn;
           if (websiteRecovery) {
-            websiteRecovery.hidden = !isRecovery;
-            if (isRecovery) websiteRecovery.setAttribute("role", "alert");
+            websiteRecovery.hidden = !isRecovery || heroDrawn;
+            if (isRecovery && !heroDrawn) websiteRecovery.setAttribute("role", "alert");
+          }
+          if (heroDrawn) {
+            // The drawn hero is a picture of the page while it loads, hidden from assistive
+            // technology. On a slow load its text and the notice become the page: the
+            // skeleton is exposed and only its decorative header stays hidden.
+            var heroHeader = websiteSkeleton && websiteSkeleton.querySelector(".boot-editorial-header");
+            if (websiteSkeleton) {
+              if (isRecovery) websiteSkeleton.removeAttribute("aria-hidden");
+              else websiteSkeleton.setAttribute("aria-hidden", "true");
+            }
+            if (heroHeader) {
+              if (isRecovery) heroHeader.setAttribute("aria-hidden", "true");
+              else heroHeader.removeAttribute("aria-hidden");
+            }
+            var heroActions = document.getElementById("boot-hero-actions");
+            var heroRecovery = document.getElementById("boot-hero-recovery");
+            var heroRecoveryText = document.getElementById("boot-hero-recovery-text");
+            var heroReload = document.getElementById("boot-hero-reload");
+            if (heroActions && heroActions.childNodes.length) heroActions.hidden = isRecovery;
+            if (heroRecovery) {
+              heroRecovery.hidden = !isRecovery;
+              if (isRecovery) heroRecovery.setAttribute("role", "alert");
+            }
+            if (heroRecoveryText) {
+              heroRecoveryText.textContent =
+                labels.websiteRecoveryTitle + " " + labels.websiteRecoveryBody;
+            }
+            if (heroReload) heroReload.textContent = labels.reload;
           }
           if (websiteRecoveryTitle) {
             websiteRecoveryTitle.textContent = labels.websiteRecoveryTitle;
@@ -1826,6 +2234,8 @@
         window.__GG_MARK_REACT_MOUNTED = markReactMounted;
 
         if (websiteReload) websiteReload.addEventListener("click", reloadWithCacheBust);
+        var heroReloadButton = document.getElementById("boot-hero-reload");
+        if (heroReloadButton) heroReloadButton.addEventListener("click", reloadWithCacheBust);
         if (pwaReload) pwaReload.addEventListener("click", recoverPwa);
         if (presentation === "pwa") window.addEventListener("resize", onRevealResize);
 
@@ -1854,6 +2264,9 @@
         }
 
         if (presentation === "pwa") {
+          showFallback("loading");
+        } else if (drawHeroSafely()) {
+          // The page's real hero is the first frame: there is no placeholder to hold back.
           showFallback("loading");
         } else {
           timer = window.setTimeout(function () {

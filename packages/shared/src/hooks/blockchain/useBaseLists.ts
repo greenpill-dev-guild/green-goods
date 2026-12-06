@@ -9,6 +9,7 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { withoutHiddenGardens } from "../../config/garden-visibility";
 import { GC_TIMES, STALE_TIMES } from "../../config/react-query";
 import { getActions, getGardeners, getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { withKnownCapitals } from "../../modules/data/indexer-capitals";
 import type { Action, Garden, GardenerCard } from "../../types/domain";
 import { actionsKeys, gardensKeys } from "../../config/query-keys/garden";
@@ -76,7 +77,7 @@ export function useGardens(chainId = DEFAULT_CHAIN_ID) {
   );
   return useQuery({
     queryKey: gardensKeys.byChain(chainId),
-    queryFn: () => getGardens(),
+    queryFn: ({ signal }) => getGardens(cancellableReader(greenGoodsIndexer, signal)),
     staleTime: STALE_TIMES.baseLists,
     gcTime: GC_TIMES.baseLists,
     placeholderData: (previousData) => previousData,
