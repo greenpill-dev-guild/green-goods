@@ -11,6 +11,7 @@ import {
   type TransactionSender,
 } from "../../../modules/transactions/types";
 import { SimulationRejected } from "../../../modules/work/simulation-rejected";
+import { UploadPolicyRequiredError } from "../../../modules/work/upload-policy";
 import {
   UploadItemAlreadyDone,
   UploadItemUnchecked,
@@ -369,6 +370,35 @@ describe("Upload all", () => {
       reason: "ActionExpired",
     });
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
+  });
+
+  it("records an item as flagged only once its flag is saved", async () => {
+    const [good, refused] = [work(), work()];
+    const recordItem = vi.fn();
+    const { ports } = harness([good, refused], { recordItem });
+    const attestation = ports.attestation;
+    ports.attestation = vi.fn(async (job: Job, options) => {
+      if (job.id === refused.id) throw new UploadPolicyRequiredError();
+      return attestation(job, options);
+    }) as typeof ports.attestation;
+    const save = ports.save;
+    ports.save = vi.fn(async (claim, id, amend) => {
+      if (id === refused.id) throw new Error("storage full");
+      return save(claim, id, amend);
+    }) as typeof ports.save;
+
+    await uploadQueuedWork(
+      {
+        userAddress: USER,
+        chainId: 42161,
+        sender: createMockTransactionSender(),
+        attemptId: "tap-1",
+      },
+      ports
+    );
+
+    // The flag was never saved, so the item stays ready and is not recorded as flagged.
+    expect(recordItem.mock.calls.some(([job]) => job.id === refused.id)).toBe(false);
   });
 
   it("records each item it tried under the tap's attempt, and how each ended (PRD-1508)", async () => {

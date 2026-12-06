@@ -1,7 +1,7 @@
 import { connectivityStore } from "../../stores/connectivity";
 import { useIntl } from "react-intl";
 import {
-  beginWorkSubmissionAttempt,
+  beginWorkSubmissionAttempt as beginAttempt,
   pressedByCurrentAccount,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
@@ -271,7 +271,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         activeDraftId: flow.activeDraftId,
         journeyId,
         // One id per press; its endings keep what this press was for (PRD-1508, PRD-1601).
-        attempt: beginWorkSubmissionAttempt({ journeyId, authMode, actionUID, gardenAddress }),
+        attempt: beginAttempt({ journeyId, authMode, actionUID, gardenAddress }, userAddress),
       };
       origins.current.set(variables, origin);
       const work = { kind: "work", payload: variables.draft };
