@@ -362,10 +362,16 @@ async function walkUnsentWork(qa: QaCase, guide: Guide): Promise<Walk> {
       type: `Pending, ${item}`,
       description: text.replace(/\s+/g, " ").replace(title, "").trim(),
     });
+    // The guide names the failed upload's label itself, so that item is held to it below.
+    if (title === FAILED_TITLE) continue;
     if (!label) off("step 1", `${item} carries none of the labels the guide lists`);
   }
-  if (!(await row(FAILED_TITLE).innerText()).includes("Didn't upload"))
-    off("step 1", 'a failed upload does not read "Didn\'t upload"');
+  const failedText = (await row(FAILED_TITLE).innerText()).replace(/\s+/g, " ");
+  if (!failedText.includes("Didn't upload"))
+    off(
+      "step 1",
+      `a failed upload is not labeled "Didn't upload" (its row reads "${failedText.replace(FAILED_TITLE, "").trim()}")`
+    );
   // Upload all needs a connection and an item ready to send, so offline it is read, not required.
   const sendAll = sheet.getByTestId("upload-all").or(sheet.getByTestId("prepare-uploads"));
   test.info().annotations.push({
