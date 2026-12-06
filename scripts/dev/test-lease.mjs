@@ -59,14 +59,14 @@ export function runsInContinuousIntegration(environment = process.env) {
 // The machine's lease folder. Slots first lived in the git common directory, but the dev machine
 // mounts the repository's .git read-only, so no run there could take one and every run went
 // unleased. The user's cache folder belongs to the machine whose CPUs the runs share, and every
-// worktree's sandbox may write it. XDG_CACHE_HOME moves it, as it moves other caches.
-export function resolveLeaseRoot(environment = process.env) {
-  const cache = environment.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
-  return path.join(cache, "green-goods", "leases");
+// worktree's sandbox may write it. It takes no override: Turbo hands a task only the variables it
+// lists, so a run started through Turbo and one started directly could read different folders.
+export function resolveLeaseRoot() {
+  return path.join(os.homedir(), ".cache", "green-goods", "leases");
 }
 
-export function resolveTestLeaseDirectory({ environment = process.env } = {}) {
-  return path.join(resolveLeaseRoot(environment), TEST_LEASE_DIRECTORY);
+export function resolveTestLeaseDirectory() {
+  return path.join(resolveLeaseRoot(), TEST_LEASE_DIRECTORY);
 }
 
 function readHolder(slotPath) {

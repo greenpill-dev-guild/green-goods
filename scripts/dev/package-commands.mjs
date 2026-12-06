@@ -240,7 +240,7 @@ const UNLEASED_WORKER_SHARE = 2;
 async function takeTestLease(plan, { environment, leaseDirectory, acquire, awaitUnleasedRuns, resources, report, signal }) {
   if (!plan.lease?.required || runsInContinuousIntegration(environment)) return { env: {} };
   const settings = resolveTestLeaseSettings(environment);
-  const directory = leaseDirectory ?? resolveTestLeaseDirectory({ environment });
+  const directory = leaseDirectory ?? resolveTestLeaseDirectory();
   const outcome = await acquire({
     directory,
     slots: settings.slots,

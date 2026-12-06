@@ -760,6 +760,11 @@ test("post-commit push receipt reuse is exact and invalidates on tree or policy 
   });
   assert.equal(second.results[0].reused, true);
   assert.equal(calls, 1);
+  // A push that reuses every check has no fresh work, so it does not queue for the gate slot.
+  const reuse = { reusePassingReceipts: true, receiptStore, ignoredConfiguration: "sha256:fictional-root-configuration" };
+  assert.equal(ciLocal.freshWorkSeconds(input, reuse), 0);
+  assert.equal(ciLocal.freshWorkSeconds({ ...input, workingCopyFingerprint: "working-copy-2" }, reuse), 1);
+  assert.equal(ciLocal.freshWorkSeconds(input), 1);
 
   const driftedPlans = [
     { ...input, head: "head-2" },
@@ -1505,9 +1510,10 @@ test("one gate at a time: a long plan waits for the machine gate slot; short, CI
   const directory = join(root, "gate");
   const plan = { status: "ready", effectiveIntent: "push", budget: { estimatedWallSeconds: 77 } };
   const lines = [];
-  const take = (environment, gatePlan = plan) =>
+  const take = (environment, gatePlan = plan, freshSeconds = undefined) =>
     ciLocal.takeGateLease(gatePlan, {
       environment,
+      freshSeconds,
       directory,
       acquire: (options) => acquireTestLease({ ...options, pollMs: 10 }),
       report: (line) => lines.push(line),
@@ -1517,6 +1523,8 @@ test("one gate at a time: a long plan waits for the machine gate slot; short, CI
   // A check of a running gate that starts another gate must not wait for its parent's slot.
   assert.equal((await take({ GREEN_GOODS_LOCAL_GATE: "1" })).status, "skipped");
   assert.equal((await take({}, { ...plan, budget: { estimatedWallSeconds: 12 } })).status, "skipped");
+  // A long plan whose checks all reuse receipts has nothing fresh to run.
+  assert.equal((await take({}, plan, 0)).reason, "too little of the plan runs fresh to queue");
 
   const first = await take({});
   assert.equal(first.status, "acquired");

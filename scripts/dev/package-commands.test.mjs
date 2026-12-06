@@ -262,14 +262,7 @@ test("lease settings read positive overrides and reject malformed ones", () => {
 
 // The dev machine mounts .git read-only, so a lease in the git common directory was never taken.
 test("the lease lives in the machine's cache folder, which every worktree can write", () => {
-  assert.equal(
-    resolveTestLeaseDirectory({ environment: { XDG_CACHE_HOME: "/cache" } }),
-    join("/cache", "green-goods", "leases", "green-goods-test-lease"),
-  );
-  assert.equal(
-    resolveTestLeaseDirectory({ environment: {} }),
-    join(homedir(), ".cache", "green-goods", "leases", "green-goods-test-lease"),
-  );
+  assert.equal(resolveTestLeaseDirectory(), join(homedir(), ".cache", "green-goods", "leases", "green-goods-test-lease"));
 });
 
 function recordingSpawn(calls, { exitCode = 0 } = {}) {
