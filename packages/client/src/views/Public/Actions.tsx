@@ -13,7 +13,6 @@ import {
   type EditorialDomain,
   EditorialDomainChip,
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialMediaCardSkeleton,
   EditorialNumeral,
@@ -248,12 +247,6 @@ export default function ActionsGallery() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.actions.domains.kicker",
-                defaultMessage: "§ 01: Four domains",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-actions-domains-title">
               {formatMessage({
                 id: "public.actions.domains.title",
@@ -309,12 +302,6 @@ export default function ActionsGallery() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.actions.capitals.kicker",
-                defaultMessage: "§ 02: Eight forms of value",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-actions-capitals-title">
               {formatMessage({
                 id: "public.actions.capitals.title",
@@ -354,12 +341,6 @@ export default function ActionsGallery() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.actions.fieldGuide.kicker",
-                defaultMessage: "§ 03: Field guide",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-actions-grid-title">
               {formatMessage({
                 id: "public.actions.gridTitle",
