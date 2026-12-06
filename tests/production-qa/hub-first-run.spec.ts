@@ -1,8 +1,8 @@
-// ADM-033 in the read suite. Its zero-garden branch signs in to the Hub as the QA evaluator, who
-// holds no garden role and is no deployer, and reads the honest no-access state with no create
-// action, at the Hub's start and at /garden/create. Signing in needs the evaluator's key (the Hub
-// signs in with Sign-In with Ethereum), so a run without it is Blocked. The deployer branch creates
-// a garden, so it stays Blocked on a named QA deployer and Afo's scope for one mint.
+// ADM-033 in the read suite. Its zero-garden branch signs in to the Hub as the QA gardener, after
+// checking that the gardener is no deployer and, from the indexer, holds no garden role that opens
+// the Hub (operator, owner or evaluator), and reads the honest no-access state with no create
+// action, at the Hub's start and at /garden/create. The deployer branch creates a garden, so it
+// stays Blocked on a named QA deployer and Afo's scope for one mint.
 import type { Page } from "@playwright/test";
 import { type Address, getAddress, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
@@ -35,15 +35,23 @@ async function isDeployer(account: Address) {
   return getAddress(owner) === account || allowed;
 }
 
-/** The gardens whose operators, owners or evaluators list the account: each opens the Hub to it. */
-async function hubGardens(hub: Page, account: Address) {
-  const { Garden: gardens } = await query<{ Garden: { id: string; name: string }[] }>(
+/** The Garden roles that open the Hub to an account (packages/shared useEligibleAdminGardens). */
+const HUB_ROLES = ["operators", "owners", "evaluators"] as const;
+
+/** Each garden where the account holds a role that opens the Hub, with the roles it holds there. */
+async function hubRoles(hub: Page, account: Address) {
+  type Row = { name: string } & Record<(typeof HUB_ROLES)[number], string[]>;
+  const who = account.toLowerCase();
+  const { Garden: gardens } = await query<{ Garden: Row[] }>(
     hub,
     await deployedIndexer(hub),
-    `query($who:[String!]!){Garden(where:{chainId:{_eq:42161},_or:[{operators:{_contains:$who}},{owners:{_contains:$who}},{evaluators:{_contains:$who}}]}){id name}}`,
-    { who: [account.toLowerCase()] }
+    `query($who:[String!]!){Garden(where:{chainId:{_eq:42161},_or:[{operators:{_contains:$who}},{owners:{_contains:$who}},{evaluators:{_contains:$who}}]}){name operators owners evaluators}}`,
+    { who: [who] }
   );
-  return gardens;
+  return gardens.map((garden) => {
+    const held = HUB_ROLES.filter((role) => garden[role].some((a) => a.toLowerCase() === who));
+    return `${garden.name} (${held.join(", ")})`;
+  });
 }
 
 /** The honest first-run state of a signed-in account that can open no garden, at `path`. */
@@ -65,27 +73,28 @@ async function expectNoAccess(hub: Page, path: string) {
 }
 
 test.describe("First run in the Hub", () => {
-  test.use({ identity: "evaluator" });
+  test.use({ identity: "gardener" });
 
   test("ADM-033 First-run: zero-garden steward sees an honest no-access state; a deployer gets the create funnel (zero-garden branch)", async ({
     qa,
   }) => {
-    const address = identityAddress("evaluator");
-    if (profile.chainId !== 42161 || !address) blocked("Needs the Arbitrum QA evaluator wallet.");
+    const address = identityAddress("gardener");
+    if (profile.chainId !== 42161 || !address) blocked("Needs the Arbitrum QA gardener wallet.");
     if (!qa.canSignInWithOpenfort)
       blocked(
-        "This run holds no QA evaluator key, so the evaluator cannot sign in to the Hub (Sign-In with Ethereum needs it)."
+        "This run holds no QA gardener key, so the gardener cannot sign in to the Hub (Sign-In with Ethereum needs it)."
       );
-    const evaluator = getAddress(address);
-    if (await isDeployer(evaluator))
-      blocked("The QA evaluator is a deployer, so the Hub offers it the create funnel instead.");
+    const gardener = getAddress(address);
+    if (await isDeployer(gardener))
+      blocked("The QA gardener is a deployer, so the Hub offers it the create funnel instead.");
     const hub = await qa.openHub("/");
     await skipTermsWhenAsked(hub);
     await signInHub(hub);
-    const gardens = await hubGardens(hub, evaluator);
-    if (gardens.length)
+    // Judged only on an account that manages no garden: any role that opens the Hub blocks it.
+    const roles = await hubRoles(hub, gardener);
+    if (roles.length)
       blocked(
-        `The QA evaluator holds a Hub role in ${gardens.map((g) => g.name).join(", ")}, so it has gardens to open.`
+        `The QA gardener holds a garden role that opens the Hub: ${roles.join("; ")}. The zero-garden branch needs an account with none.`
       );
     await expectNoAccess(hub, "/");
     const path = test.info().outputPath("adm-033-empty-state.png");
