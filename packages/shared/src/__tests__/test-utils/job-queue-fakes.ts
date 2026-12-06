@@ -144,6 +144,7 @@ export function createFakeJobQueueAnalytics(): JobQueueAnalytics {
     privateEvent: vi.fn(),
     processingStarted: vi.fn(),
     jobSkipped: vi.fn(),
+    jobAwaitingIndex: vi.fn(),
     receiptWaitLimitReached: vi.fn(),
     jobDiscarded: vi.fn(),
   };

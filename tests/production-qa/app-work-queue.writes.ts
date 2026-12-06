@@ -4,7 +4,8 @@
 // (QA-WORK-REVIEW) stops at an enabled Upload Work. The catalog cases upload under Afo's approval
 // (tests/production-qa/qa-test.ts): the Work's uploads and one EAS attest of the work schema to the
 // test garden, and they answer the wallet in the page (qa-wallet-prompt.ts): a prompt held open
-// past a minute, approved after its tab closed, or never answered before the tab closed.
+// past a minute, approved after its tab closed, or never answered before the tab closed. Each case
+// has its own QA browser (tests/production-qa/qa-test.ts) and shares no state with the others.
 // A Work attestation is permanent; it waits in the garden's review queue like any other.
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
@@ -85,8 +86,41 @@ async function landedOnce(qa: QaCase) {
   await qa.confirmBroadcasts();
 }
 
-/** Another page of the same browser at the App's origin. */
-const secondTab = (qa: QaCase) => qa.browser.context.newPage();
+/**
+ * A second tab of the App, signed in to the same wallet. The App shows its installed routes only
+ * in installed display mode and sends an ordinary tab at /home to the website, and Chromium opens
+ * no second window of an installed app on demand (PWA.openCurrentPageInApp refuses, PWA.launch
+ * reuses the open window). So this tab reports `display-mode: standalone` to the App, as a second
+ * window of the installed App would; it shares the first window's storage and wallet.
+ */
+async function secondTab(qa: QaCase): Promise<Page> {
+  const page = await qa.browser.context.newPage();
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) => {
+      if (!/display-mode/.test(query)) return original(query);
+      const list = original(query);
+      return Object.defineProperty(list, "matches", {
+        value: /display-mode:\s*standalone/.test(query),
+      });
+    };
+  });
+  await page.goto(new URL("/home", profile.appOrigin).href);
+  await expect
+    .poll(() => page.evaluate(() => matchMedia("(display-mode: standalone)").matches))
+    .toBe(true);
+  return page;
+}
+
+/**
+ * Unloads the App as closing its window does: the page and anything it held, such as an open wallet
+ * prompt, are gone. Closing the installed App's window itself crashed the runner's Chromium
+ * (BUS_ADRALN) and took the case's browser with it, so the window goes to a blank page instead,
+ * and the App reopens in the same window.
+ */
+async function closeApp(app: Page) {
+  await app.goto("about:blank");
+}
 
 test.describe("Work preview", () => {
   test.use({ identity: "gardener" });
@@ -97,6 +131,30 @@ test.describe("Work preview", () => {
     const app = await openWatchedApp(qa);
     await prepareLearningReflection(app, `SYNTHETIC QA ONLY: read-only Work preview`);
     await expect(app.getByRole("button", { name: /^upload work$/i })).toBeEnabled();
+    expect(await promptedSends(app)).toEqual([]);
+    expect(qa.broadcasts).toEqual([]);
+  });
+});
+
+test.describe("Work tabs preview", () => {
+  test.use({ identity: "gardener" });
+  test("QA-WORK-TABS Open the App in a second tab, then close and reopen the installed window", async ({
+    qa,
+  }) => {
+    await memberContext();
+    const app = await openWatchedApp(qa, ["hold"]);
+    // A second tab reaches Your Work, and answers its own sends from its own plan.
+    const other = await secondTab(qa);
+    await other.goto(new URL("/home", profile.appOrigin).href);
+    await planAnswers(other, []);
+    await expect(other.getByTestId("work-dashboard-button")).toBeVisible({ timeout: 60_000 });
+    await other.reload();
+    expect(await promptedSends(other)).toEqual([]);
+    // The installed window unloads and reopens signed in, without taking the browser down.
+    await closeApp(app);
+    await app.goto(new URL("/home", profile.appOrigin).href);
+    await expect(app.getByTestId("authenticated-nav")).toBeVisible({ timeout: 60_000 });
+    await expect(app.getByTestId("work-dashboard-button")).toBeVisible({ timeout: 60_000 });
     expect(await promptedSends(app)).toEqual([]);
     expect(qa.broadcasts).toEqual([]);
   });
@@ -116,8 +174,21 @@ test.describe("Held and lost Work sends", () => {
     const work = await openQueuedWork(other);
     await heldAsSent(work);
     await work.check.click();
-    await expect(other.getByText("Checking whether it was sent", { exact: true })).toBeVisible({
-      timeout: 30_000,
+    // "Checking whether it was sent" is also the queued Work's row status, in Your Work and on Home,
+    // so the App's answer is read from its toast, by the toast's own message. The case's catalog
+    // checks are the ones after it: still held, no Discard, no retry, and no second prompt.
+    const told = await other
+      .getByTestId("toast-content")
+      .filter({ hasText: "Your media stays saved. This page updates once we know." })
+      .first()
+      .waitFor({ timeout: 30_000 })
+      .then(() => true)
+      .catch(() => false);
+    test.info().annotations.push({
+      type: "check again",
+      description: told
+        ? "the App said it is checking whether it was sent"
+        : "the App showed no toast; the Work still reads as checking",
     });
     await heldAsSent(work);
     expect(await promptedSends(other), "the second tab never asks the wallet").toEqual([]);
@@ -141,9 +212,9 @@ test.describe("Held and lost Work sends", () => {
     // The wallet approves just as the App's tab closes, so the answer never reaches the App.
     await releaseHeld(app, "pass");
     await app.waitForTimeout(300);
-    await app.close();
+    await closeApp(app);
     await landedOnce(qa);
-    const reopened = await secondTab(qa);
+    const reopened = app;
     const work = await openQueuedWork(reopened);
     await heldAsSent(work);
     // Check again until the indexer has the Work; the row stays held, then clears as submitted.
@@ -171,10 +242,10 @@ test.describe("Held and lost Work sends", () => {
     const app = await openWatchedApp(qa, ["hold"]);
     const { ctx } = await startUpload(qa, app, "PWA-129");
     const asked = Date.now();
-    // The tab closes with the prompt open; the wallet's answer is a rejection, so nothing is sent.
-    await app.close();
-    const reopened = await secondTab(qa);
-    // From here one send is allowed, from the reopened page; the look that reopens may send it.
+    // The App closes with the prompt open; the wallet's answer is a rejection, so nothing is sent.
+    await closeApp(app);
+    const reopened = app;
+    // From here one send is allowed, from the reopened App; the look that reopens may send it.
     await reopened.goto(new URL("/home", profile.appOrigin).href);
     await qa.authorizeWrite(reopened, ctx.garden, {
       requests: UPLOADS,

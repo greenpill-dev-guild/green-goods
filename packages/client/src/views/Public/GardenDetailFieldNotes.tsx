@@ -41,10 +41,6 @@ export function FieldNotesSection({
   return (
     <Section
       id="public-garden-detail-notes"
-      kicker={formatMessage({
-        id: "public.gardenDetail.section.notes",
-        defaultMessage: "§ 01: Approved submissions",
-      })}
       heading={formatMessage({
         id: "public.gardenDetail.notes.heading",
         defaultMessage: "Recent approved submissions",

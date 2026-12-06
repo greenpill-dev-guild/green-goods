@@ -47,6 +47,11 @@ import { createPublicReportingRead } from "../../modules/commitment-pooling/publ
 import { getPublicGardenAssessments, readPublicApprovedWorks } from "./publicReportingRecords";
 import { getWorks } from "../../modules/data/eas";
 import { getGardens } from "../../modules/data/greengoods";
+import {
+  cancellableReader,
+  createEasClient,
+  greenGoodsIndexer,
+} from "../../modules/data/graphql-client";
 import type { Address, Garden } from "../../types/domain";
 import type { EASWork } from "../../types/eas-responses";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
@@ -131,11 +136,13 @@ export function usePublicGardenDetail(
   return useQuery({
     queryKey: publicKeys.gardenDetail(lookup || "none", chainId),
     enabled: lookup.length > 0,
-    queryFn: async (): Promise<PublicGardenDetail> => {
+    queryFn: async ({ signal }): Promise<PublicGardenDetail> => {
       // Resolve against the reachable set. A garden hidden everywhere has no
       // page at all; one kept off the lists still opens by its own link, and
       // says it is unlisted (decision § 1 row 36 of the pooling QA plan).
-      const gardens = (await getGardens()).filter(isGardenPubliclyReachable);
+      const gardens = (await getGardens(cancellableReader(greenGoodsIndexer, signal))).filter(
+        isGardenPubliclyReachable
+      );
       // Names are steward-editable, so a slug can collide. A listed garden
       // keeps its slug; an unlisted one answers to it only when no listed
       // garden does and no other unlisted one shares it.
@@ -169,8 +176,8 @@ export function usePublicGardenDetail(
       // as 0 states something it cannot support.
       const reporting = createPublicReportingRead(chainId);
       const [worksResult, assessmentsResult] = await Promise.allSettled([
-        getWorks(matched.id, chainId).then((works) =>
-          readPublicApprovedWorks(works, chainId, reporting)
+        getWorks(matched.id, chainId, cancellableReader(createEasClient(chainId), signal)).then(
+          (works) => readPublicApprovedWorks(works, chainId, reporting)
         ),
         getPublicGardenAssessments(matched.id, chainId, reporting),
       ]);

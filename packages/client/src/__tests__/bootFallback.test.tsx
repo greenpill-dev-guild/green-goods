@@ -2,14 +2,19 @@
  * @vitest-environment happy-dom
  */
 
+import en from "@green-goods/shared/i18n/en.json";
+import es from "@green-goods/shared/i18n/es.json";
+import pt from "@green-goods/shared/i18n/pt.json";
 import { AppProvider } from "@green-goods/shared/providers/App";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { useIntl } from "react-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildBootHeroCopy } from "../../vite/boot-hero-copy";
 
 const INDEX_HTML = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+const CATALOGUES = { en, es, pt } as Record<"en" | "es" | "pt", Record<string, string>>;
 const MAIN_SOURCE = readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8");
 
 function inlineScript(id: string): string {
@@ -241,10 +246,19 @@ function runController(
   options: {
     navigator?: BootNavigator;
     window?: BootWindow;
+    /** The hero copy the build writes into the shell, and the page it is asked for. */
+    heroCopy?: unknown;
+    bootPath?: string;
   } = {}
 ) {
   document.body.innerHTML = bootMarkup();
   document.documentElement.dataset.bootPresentation = presentation;
+  if (options.heroCopy) {
+    (document.getElementById("boot-hero-copy") as HTMLElement).textContent = JSON.stringify(
+      options.heroCopy
+    );
+  }
+  if (options.bootPath) document.documentElement.dataset.bootPath = options.bootPath;
 
   const windowLike = options.window ?? (window as unknown as BootWindow);
   const navigatorLike = options.navigator ?? (navigator as unknown as BootNavigator);
@@ -350,6 +364,8 @@ describe("presentation-specific boot fallback", () => {
     document.head.innerHTML = "";
     delete document.documentElement.dataset.theme;
     delete document.documentElement.dataset.bootPresentation;
+    delete document.documentElement.dataset.bootPath;
+    delete document.documentElement.dataset.bootDevice;
     document.documentElement.removeAttribute("lang");
     delete (window as Window & { __GG_CLEAR_BOOT_FALLBACK?: () => void }).__GG_CLEAR_BOOT_FALLBACK;
     delete (window as Window & { __GG_MARK_BOOT_FAILED?: () => void }).__GG_MARK_BOOT_FAILED;
@@ -481,6 +497,147 @@ describe("presentation-specific boot fallback", () => {
     expect(website).toHaveAttribute("aria-hidden", "true");
     expect(fallback).not.toHaveAttribute("role");
     expect(fallback).not.toHaveAttribute("aria-live");
+  });
+
+  // A static page's hero is fixed copy, which the build writes into the shell: the first
+  // frame is then the page itself, so nothing is held back and nothing is swapped later.
+  it("draws a static page's real hero at once, in place of the bars", () => {
+    const { fallback, website } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(fallback).toHaveAttribute("data-hero-copy");
+    expect(website).toHaveAttribute("aria-hidden", "true");
+    const title = document.getElementById("boot-hero-title") as HTMLElement;
+    expect(Array.from(title.children).map((line) => line.textContent)).toEqual([
+      "From good",
+      "intentions to",
+      "green outcomes",
+    ]);
+    expect(Array.from(title.querySelectorAll("em")).map((word) => word.textContent)).toEqual([
+      "good",
+      "green",
+    ]);
+    expect(document.getElementById("boot-hero-lede")).toHaveTextContent(
+      CATALOGUES.en["public.home.hero.lede"]
+    );
+    const actions = Array.from(document.querySelectorAll("#boot-hero-actions .boot-hero-button"));
+    expect(
+      actions.map((action) => [action.textContent, action.getAttribute("data-emphasis")])
+    ).toEqual([
+      ["Explore Gardens", "primary"],
+      ["Support a Garden", "secondary"],
+    ]);
+    expect(
+      Array.from(document.querySelectorAll(".boot-hero-nav-link")).map((link) => link.textContent)
+    ).toEqual(["Gardens", "Impact", "Fund", "Actions"]);
+    expect(document.getElementById("boot-hero-image")).toHaveAttribute(
+      "src",
+      "%BASE_URL%images/hero-home-optimized.avif"
+    );
+    // The fallback is a picture of the page for a moment: nothing in it takes focus.
+    // Only the slow-load Reload is a control, and it stays hidden until a slow load.
+    expect(
+      document.querySelector("#boot-website-skeleton :is(a, button):not(#boot-hero-reload)")
+    ).toBeNull();
+    expect(document.getElementById("boot-hero-recovery")).toHaveAttribute("hidden");
+  });
+
+  it("leads a phone's home hero with the install action, as the app does", () => {
+    document.documentElement.dataset.bootDevice = "mobile";
+    runController("website", { heroCopy: buildBootHeroCopy(CATALOGUES, false), bootPath: "/" });
+
+    expect(
+      Array.from(document.querySelectorAll("#boot-hero-actions .boot-hero-button")).map(
+        (action) => action.textContent
+      )
+    ).toEqual(["Install App", "Explore Gardens"]);
+    // The app decides between Install App and Open App, so the shell holds the install
+    // label back on a phone (its text only sizes the capsule) and never swaps one for the other.
+    const [install, explore] = Array.from(
+      document.querySelectorAll("#boot-hero-actions .boot-hero-button")
+    );
+    expect(install).toHaveAttribute("data-label-pending");
+    expect(install.firstElementChild).toHaveTextContent("Install App");
+    expect(explore).not.toHaveAttribute("data-label-pending");
+    expect(document.querySelector("#boot-hero-cta .boot-hero-button")).toHaveAttribute(
+      "data-label-pending"
+    );
+  });
+
+  it("keeps a static page's real hero on a slow load and says so in the card", () => {
+    const { fallback, websiteRecovery } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+
+    vi.advanceTimersByTime(4500);
+
+    expect(fallback).toHaveAttribute("data-state", "recovery");
+    // The readable hero stays; the notice takes the actions' place inside the card.
+    expect(document.getElementById("boot-website-skeleton")).not.toHaveAttribute("hidden");
+    expect(document.getElementById("boot-hero-title")).toHaveTextContent("intentions to");
+    expect(websiteRecovery).toHaveAttribute("hidden");
+    expect(document.getElementById("boot-hero-actions")).toHaveAttribute("hidden");
+    const notice = document.getElementById("boot-hero-recovery") as HTMLElement;
+    expect(notice).not.toHaveAttribute("hidden");
+    expect(notice).toHaveAttribute("role", "alert");
+    expect(notice).toHaveTextContent("This page is taking longer than expected.");
+    expect(notice.querySelector("button")).toHaveTextContent("Reload");
+    // The notice, its Reload and the hero's text reach assistive technology; the header's
+    // inert links stay hidden.
+    expect(notice.closest('[aria-hidden="true"]')).toBeNull();
+    expect(document.getElementById("boot-hero-title")?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(
+      document.getElementById("boot-hero-nav")?.closest('[aria-hidden="true"]')
+    ).not.toBeNull();
+  });
+
+  it("keeps the hero on a slow load that a failed script triggers", () => {
+    runController("website", { heroCopy: buildBootHeroCopy(CATALOGUES, false), bootPath: "/" });
+
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("chunk failed") }));
+
+    expect(document.getElementById("boot-hero-title")).toHaveTextContent("intentions to");
+    expect(document.getElementById("boot-hero-recovery")).not.toHaveAttribute("hidden");
+    expect(document.getElementById("boot-website-recovery")).toHaveAttribute("hidden");
+  });
+
+  it("keeps the bars and their delay for a page whose hero is not fixed copy", () => {
+    const { fallback } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/gardens/0xabc",
+    });
+
+    expect(fallback).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(200);
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(fallback).not.toHaveAttribute("data-hero-copy");
+    expect(document.getElementById("boot-hero-copy-slot")).toHaveAttribute("hidden");
+  });
+
+  it("keeps the bars when the written copy cannot be read", () => {
+    // A title that is not a list of lines throws while drawing; the bars stay.
+    const { fallback } = runController("website", {
+      heroCopy: {
+        pages: { "/": { image: "images/x.webp", copy: { en: { title: "x", lede: "y" } } } },
+      },
+      bootPath: "/",
+    });
+
+    expect(fallback).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(200);
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(fallback).not.toHaveAttribute("data-hero-copy");
+    // The bars and the header's bars are untouched, and the slow-load timer still runs.
+    expect(document.querySelectorAll(".boot-skeleton-title-line")).toHaveLength(3);
+    expect(document.querySelectorAll(".boot-skeleton-nav")).toHaveLength(4);
+    expect(document.getElementById("boot-hero-copy-slot")).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(4300);
+    expect(fallback).toHaveAttribute("data-state", "recovery");
+    expect(document.getElementById("boot-website-recovery")).not.toHaveAttribute("hidden");
   });
 
   it("shows the PWA loader immediately", () => {

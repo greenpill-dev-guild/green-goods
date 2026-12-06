@@ -648,19 +648,25 @@ describe("GardenDetail § 02 Commitments", () => {
     )
       .map((section) => section.getAttribute("aria-labelledby"))
       .filter((id) => id !== "public-garden-detail-title");
-    // Ordinals stay stable between Gardens: a Garden with no certificates still
-    // reads § 01 to § 04 and says what is absent (DESIGN.browser.md § /gardens/:id).
+    // The order stays stable between Gardens: a Garden with no certificates still
+    // shows all four sections and says what is absent (DESIGN.browser.md § /gardens/:id).
     expect(sections).toEqual([
       "public-garden-detail-notes",
       "public-garden-detail-commitments",
       "public-garden-detail-certificates",
       "public-garden-detail-stewards",
     ]);
-    expect(screen.getByText(en["public.gardenDetail.section.notes"])).toBeInTheDocument();
-    expect(screen.getByText("§ 02: Promises")).toBeInTheDocument();
-    expect(screen.getByText(en["public.gardenDetail.section.certificates"])).toBeInTheDocument();
+    for (const heading of [
+      en["public.gardenDetail.notes.heading"],
+      en["public.pool.garden.heading"],
+      en["public.gardenDetail.certificates.heading"],
+      en["public.gardenDetail.stewards.heading"],
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    }
     expect(screen.getByText(en["public.gardenDetail.certificates.empty"])).toBeInTheDocument();
-    expect(screen.getByText(en["public.gardenDetail.section.stewards"])).toBeInTheDocument();
+    // Sections carry no numbered eyebrow above their heading.
+    expect(container.textContent).not.toContain("§");
     expect(mockUsePublicGardenPool).toHaveBeenCalledWith(GARDEN_ID, {
       chainId: CHAIN_ID,
       historyLimit: 12,
@@ -688,7 +694,7 @@ describe("GardenDetail § 02 Commitments", () => {
     expect(within(section).getByText(en["public.pool.garden.record.made"])).toBeInTheDocument();
     expect(within(section).getByText(en["public.pool.garden.record.kept"])).toBeInTheDocument();
     expect(within(section).queryByText(en["public.pool.garden.record.keptRate"])).toBeNull();
-    const body = (section.textContent ?? "").replace(en["public.pool.garden.kicker"], "");
+    const body = section.textContent ?? "";
     expect(body).not.toMatch(/\d/);
     expect(body).not.toContain("—");
   });
@@ -1327,10 +1333,16 @@ describe("/impact commitments band", () => {
       "public-impact-pipeline-title",
       "public-impact-ledger-title",
     ]);
-    expect(screen.getByText("§ 01: Proof markers")).toBeInTheDocument();
-    expect(screen.getByText("§ 02: Promises")).toBeInTheDocument();
-    expect(screen.getByText("§ 03: The cycle")).toBeInTheDocument();
-    expect(screen.getByText("§ 04: Evidence ledger")).toBeInTheDocument();
+    for (const heading of [
+      en["public.impact.proof.title"],
+      en["public.pool.impact.title"],
+      en["public.impact.pipeline.title"],
+      en["public.impact.ledger.title"],
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    }
+    // Sections carry no numbered eyebrow above their heading.
+    expect(document.body.textContent).not.toContain("§");
     expect(screen.getByRole("link", { name: /See the Gardens/ })).toHaveAttribute(
       "href",
       "/gardens"

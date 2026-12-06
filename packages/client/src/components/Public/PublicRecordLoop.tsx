@@ -1,7 +1,7 @@
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { type MessageDescriptor, useIntl } from "react-intl";
 import { Link } from "react-router-dom";
-import { EditorialHeading, EditorialKicker, EditorialNumeral } from "./atoms";
+import { EditorialHeading, EditorialNumeral } from "./atoms";
 import { CYCLE_LOOP_MESSAGE, CYCLE_STEP_MESSAGES } from "./cycleSteps";
 
 interface LoopStep {
@@ -71,12 +71,6 @@ export function PublicRecordLoop() {
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
         <div className="max-w-3xl">
-          <EditorialKicker className="mb-5 whitespace-nowrap text-[10px] tracking-[0.08em] sm:text-[11px] sm:tracking-[0.16em]">
-            {formatMessage({
-              id: "public.home.loop.kicker",
-              defaultMessage: "§ 03: How it works",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-loop-title">
             {formatMessage({
               id: "public.home.loop.title",

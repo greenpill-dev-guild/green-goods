@@ -39,7 +39,7 @@ function getHypercertsApiClient(chainId?: number): GQLClient {
   if (cached) {
     return cached;
   }
-  const client = new GQLClient(url);
+  const client = new GQLClient(url, "hypercerts");
   hypercertsApiClients.set(url, client);
   return client;
 }
