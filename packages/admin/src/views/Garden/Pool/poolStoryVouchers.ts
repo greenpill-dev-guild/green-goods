@@ -451,8 +451,9 @@ export function storyVoucherConsole(
       ),
     bookingFor: (commitmentId) =>
       snapshot.bookings.find((booking) => booking.commitmentId === commitmentId),
+    standingApprovalFor: () => null,
     acts: {
-      approveBooking: resolve,
+      approveOffer: resolve,
       reportVisit: resolve,
       proposeReturn: resolve,
       retryTransfer: resolve,

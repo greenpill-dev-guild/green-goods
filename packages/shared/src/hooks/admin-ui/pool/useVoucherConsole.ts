@@ -20,11 +20,13 @@ import {
   readLiveVoucherConsole,
   type VoucherSafeFile,
 } from "../../../modules/commitment-pooling/voucher-console-live";
+import { prepareStandingApprovalSafeFile } from "../../../modules/commitment-pooling/voucher-standing-approval";
 import { claimActKey } from "../../../modules/transactions/act-phase";
 import type { Address } from "../../../types/domain";
 import { createMutationErrorHandler } from "../../../utils/errors/mutation-error-handler";
 import { useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import type { VoucherConsoleActs, VoucherConsoleView } from "./controller.types";
+import { useVoucherStandingApprovals } from "./useVoucherStandingApprovals";
 
 /**
  * The voucher console's clock ticks past its asks' deadlines and as its booked visits start, when
@@ -74,6 +76,7 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
     ],
     [snapshot.asks, snapshot.bookings]
   );
+  const standingApprovalFor = useVoucherStandingApprovals({ chainId, garden, asks: snapshot.asks });
   const clock = useExpiryClock({
     chainId,
     commitments: NO_PROMISES,
@@ -111,10 +114,9 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
         }),
     });
     return {
-      approveBooking: async (ask) =>
-        downloadSafeFile(
-          await prepareVoucherSafeFile({ chainId, garden }, { kind: "approve", ask })
-        ),
+      // One approval covers the offer's bookings up to its capacity (PRD-1598).
+      approveOffer: async (ask, terms) =>
+        downloadSafeFile(await prepareStandingApprovalSafeFile({ chainId, garden }, ask, terms)),
       proposeReturn: async (booking, ceiling) =>
         downloadSafeFile(
           await prepareVoucherSafeFile({ chainId, garden }, { kind: "return", booking, ceiling })
@@ -147,6 +149,7 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
     // The chain's time, never before the read's own: a deadline passes between reads too.
     now: Math.max(snapshot.observedAt, Number(clock)),
     ...lookups,
+    standingApprovalFor,
     acts,
   };
 }

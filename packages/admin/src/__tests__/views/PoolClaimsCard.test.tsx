@@ -26,6 +26,7 @@ import type {
   IssuerSafeThreshold,
   VoucherAsk,
   VoucherBooking,
+  VoucherStandingApproval,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -265,6 +266,62 @@ describe("PoolClaimsCard (Review Promises)", () => {
       ["bafy-42", { version: 1, title: "Hub day, up to 4 hours" }],
     ]);
 
+    const standing = (over: Partial<VoucherStandingApproval> = {}): VoucherStandingApproval => ({
+      templateId: `0x${"5a".repeat(32)}`,
+      exists: true,
+      capacity: 12,
+      used: 3,
+      remaining: 9,
+      perBuyerLimit: 2,
+      buyerUsed: 0,
+      expiresAt: NOW + 30 * 86_400,
+      revoked: false,
+      ...over,
+    });
+
+    // PRD-1598: one approval covers an offer's bookings up to its capacity.
+    it("says a booking is covered by the offer's approval and asks the Safe for nothing", () => {
+      card(
+        { claims: [linaRow], titles: bookingTitles },
+        { ...vouchersFor([linaAsk]), standingApprovalFor: () => standing() },
+        safeOwnedBy(VIEWER)
+      );
+      const row = screen.getByRole("listitem");
+      expect(within(row).getByText("Offer approved, 9 of 12 left")).toBeInTheDocument();
+      expect(within(row).queryByRole("button", { name: "Approve Offer…" })).not.toBeInTheDocument();
+    });
+
+    it("asks for a new offer approval once the current one is used up, showing what it used", async () => {
+      const approveOffer = vi.fn().mockResolvedValue(undefined);
+      const vouchers = vouchersFor([linaAsk]);
+      card(
+        { claims: [linaRow], titles: bookingTitles },
+        {
+          ...vouchers,
+          standingApprovalFor: () => standing({ used: 12, remaining: 0 }),
+          acts: { ...vouchers.acts, approveOffer },
+        },
+        safeOwnedBy(VIEWER)
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("12 of 12 used, 0 left")).toBeInTheDocument();
+      // A capacity at or below what is used leaves no room: say so before the Safe file.
+      expect(
+        within(dialog).getByText("12 bookings already use this approval, so none would be left")
+      ).toBeInTheDocument();
+      fireEvent.change(within(dialog).getByLabelText(/Bookings in all/), {
+        target: { value: "20" },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Approve Bookings" }));
+      await waitFor(() =>
+        expect(approveOffer).toHaveBeenCalledWith(
+          linaAsk,
+          expect.objectContaining({ capacity: 20, perBuyerLimit: 2 })
+        )
+      );
+    });
+
     it("never approves a booking in one tap: the Safe approves it first, then the steward accepts and starts it", async () => {
       const acceptClaim = vi.fn().mockResolvedValue("0x1");
       const acceptAndStartBooking = vi.fn().mockResolvedValue("started");
@@ -283,7 +340,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
       );
       const [lina, kwesi] = screen.getAllByRole("listitem");
       expect(within(lina!).getByText("Needs your approval")).toBeInTheDocument();
-      expect(within(lina!).getByRole("button", { name: "Approve…" })).toBeEnabled();
+      expect(within(lina!).getByRole("button", { name: "Approve Offer…" })).toBeEnabled();
       expect(within(kwesi!).getByText("Deposit confirmed")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
 
@@ -400,7 +457,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
       );
       const row = screen.getByRole("listitem");
       expect(within(row).getByText("Waiting for Tech and Sun")).toBeInTheDocument();
-      expect(within(row).queryByRole("button", { name: "Approve…" })).not.toBeInTheDocument();
+      expect(within(row).queryByRole("button", { name: "Approve Offer…" })).not.toBeInTheDocument();
     });
 
     it("waits for the issuer when the booking is another issuer's, whose Safe the console doesn't read", () => {
@@ -412,7 +469,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
       );
       const row = screen.getByRole("listitem");
       expect(within(row).getByText("Waiting for Teo")).toBeInTheDocument();
-      expect(within(row).queryByRole("button", { name: "Approve…" })).not.toBeInTheDocument();
+      expect(within(row).queryByRole("button", { name: "Approve Offer…" })).not.toBeInTheDocument();
     });
 
     // The deposit returns only after an abort, never by itself at the deadline (Codex on #1320).
@@ -642,19 +699,26 @@ describe("PoolClaimsCard (Review Promises)", () => {
       });
 
       it("shows the Safe's approval made this visit as Approved, until the deposit lets the steward accept", async () => {
-        const approveBooking = vi.fn().mockResolvedValue(undefined);
-        const view = queue(bookingsFor([], { approveBooking }, [linaAsk]), {
+        const approveOffer = vi.fn().mockResolvedValue(undefined);
+        const view = queue(bookingsFor([], { approveOffer }, [linaAsk]), {
           claims: [linaRow],
           titles: bookingTitles,
         });
-        fireEvent.click(screen.getByRole("button", { name: "Approve…" }));
+        fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Booking" }));
-        await waitFor(() => expect(approveBooking).toHaveBeenCalledWith(linaAsk));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Bookings" }));
+        await waitFor(() =>
+          expect(approveOffer).toHaveBeenCalledWith(
+            linaAsk,
+            expect.objectContaining({ capacity: 12, perBuyerLimit: 1 })
+          )
+        );
 
         const row = screen.getByRole("listitem");
         await waitFor(() => expect(within(row).getByText("Approved")).toBeInTheDocument());
-        expect(within(row).queryByRole("button", { name: "Approve…" })).not.toBeInTheDocument();
+        expect(
+          within(row).queryByRole("button", { name: "Approve Offer…" })
+        ).not.toBeInTheDocument();
         // Until the read catches up, no pill says it still needs the approval just given.
         expect(within(row).queryByText("Needs your approval")).not.toBeInTheDocument();
         // The read catches up: the Safe approved, and the deposit is not in yet.
@@ -675,7 +739,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
           titles: bookingTitles,
           model: paused,
         });
-        expect(screen.getByRole("button", { name: "Approve…" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Approve Offer…" })).toBeEnabled();
         expect(screen.getByRole("button", { name: "Propose Return…" })).toBeEnabled();
         expect(screen.getByRole("button", { name: "Retry Transfer" })).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Accept and Start…" })).not.toBeInTheDocument();
@@ -684,31 +748,31 @@ describe("PoolClaimsCard (Review Promises)", () => {
       });
 
       // A fresh ask by the same person reuses the row's key (PR #1740, Codex).
-      it("offers Approve… again when the same person asks afresh after an approval this visit", async () => {
-        const approveBooking = vi.fn().mockResolvedValue(undefined);
-        const view = queue(bookingsFor([], { approveBooking }, [linaAsk]), {
+      it("offers Approve Offer… again when the same person asks afresh after an approval this visit", async () => {
+        const approveOffer = vi.fn().mockResolvedValue(undefined);
+        const view = queue(bookingsFor([], { approveOffer }, [linaAsk]), {
           claims: [linaRow],
           titles: bookingTitles,
         });
-        fireEvent.click(screen.getByRole("button", { name: "Approve…" }));
+        fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Booking" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Bookings" }));
         await waitFor(() => expect(screen.getByText("Approved")).toBeInTheDocument());
 
         // Lina asks again: a new consent, so a new ask waiting on the Safe.
         const again = { ...linaAsk, claimHash: `0x${"c2".repeat(32)}` as const };
-        view.rerender({}, bookingsFor([], { approveBooking }, [again]));
-        expect(screen.getByRole("button", { name: "Approve…" })).toBeEnabled();
+        view.rerender({}, bookingsFor([], { approveOffer }, [again]));
+        expect(screen.getByRole("button", { name: "Approve Offer…" })).toBeEnabled();
         expect(screen.queryByText("Approved")).not.toBeInTheDocument();
       });
 
-      it("keeps Approve… on a booking whose Safe needs more signatures than the steward's", async () => {
-        const approveBooking = vi.fn().mockResolvedValue(undefined);
+      it("keeps Approve Offer… on a booking whose Safe needs more signatures than the steward's", async () => {
+        const approveOffer = vi.fn().mockResolvedValue(undefined);
         const pool = poolConsoleControllerFixture({ claims: [linaRow], titles: bookingTitles });
         renderWithProviders(
           <PoolClaimsCard
             console={pool}
-            vouchers={bookingsFor([], { approveBooking }, [linaAsk])}
+            vouchers={bookingsFor([], { approveOffer }, [linaAsk])}
             target={TARGET}
             safe={{ ...safeOwnedBy(VIEWER, KWESI), threshold: 2 }}
             onDecline={vi.fn()}
@@ -716,13 +780,18 @@ describe("PoolClaimsCard (Review Promises)", () => {
             onOpenPromise={vi.fn()}
           />
         );
-        fireEvent.click(screen.getByRole("button", { name: "Approve…" }));
+        fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Booking" }));
-        await waitFor(() => expect(approveBooking).toHaveBeenCalledWith(linaAsk));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Approve Bookings" }));
+        await waitFor(() =>
+          expect(approveOffer).toHaveBeenCalledWith(
+            linaAsk,
+            expect.objectContaining({ capacity: 12, perBuyerLimit: 1 })
+          )
+        );
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
         expect(screen.queryByText("Approved")).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Approve…" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Approve Offer…" })).toBeEnabled();
       });
     });
 
@@ -733,29 +802,29 @@ describe("PoolClaimsCard (Review Promises)", () => {
         vouchersFor([linaAsk]),
         safeOwnedBy(VIEWER)
       );
-      fireEvent.click(screen.getByRole("button", { name: "Approve…" }));
+      fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByRole("button", { name: "Approve Booking" })).toBeEnabled();
+      expect(within(dialog).getByRole("button", { name: "Approve Bookings" })).toBeEnabled();
       view.rerender({ isOnline: false });
-      expect(within(dialog).getByRole("button", { name: "Approve Booking" })).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: "Approve Bookings" })).toBeDisabled();
     });
 
     // The account behind an open approval can change; the dialog follows it (Codex on #1352).
     it("holds an open approval once the account no longer owns the issuer's Safe", async () => {
-      const approveBooking = vi.fn().mockResolvedValue(undefined);
+      const approveOffer = vi.fn().mockResolvedValue(undefined);
       const vouchers = vouchersFor([linaAsk]);
       const view = card(
         { claims: [linaRow], titles: bookingTitles },
-        { ...vouchers, acts: { ...vouchers.acts, approveBooking } },
+        { ...vouchers, acts: { ...vouchers.acts, approveOffer } },
         safeOwnedBy(VIEWER)
       );
-      fireEvent.click(screen.getByRole("button", { name: "Approve…" }));
+      fireEvent.click(screen.getByRole("button", { name: "Approve Offer…" }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByRole("button", { name: "Approve Booking" })).toBeEnabled();
+      expect(within(dialog).getByRole("button", { name: "Approve Bookings" })).toBeEnabled();
 
       view.rerender({ viewer: "0x9999999999999999999999999999999999999999" as Address });
-      expect(within(dialog).getByRole("button", { name: "Approve Booking" })).toBeDisabled();
-      expect(approveBooking).not.toHaveBeenCalled();
+      expect(within(dialog).getByRole("button", { name: "Approve Bookings" })).toBeDisabled();
+      expect(approveOffer).not.toHaveBeenCalled();
     });
   });
 });

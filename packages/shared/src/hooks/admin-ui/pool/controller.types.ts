@@ -41,6 +41,8 @@ import type {
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
 import type { VoucherStartProgress } from "./useVoucherStart";
+import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
+import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
 
 /**
  * How an Accept and Start ended once the acceptance went: the start's own ending, or, when no
@@ -182,8 +184,11 @@ export interface PoolConsoleController {
  * Safe on the voucher network, except a retried transfer, which anyone may send.
  */
 export interface VoucherConsoleActs {
-  /** `approveSetupAuthorization`: lets the member deposit; it is not acceptance. */
-  approveBooking: (ask: VoucherAsk) => Promise<void>;
+  /**
+   * `setStandingApproval` for the ask's offer: its bookings deposit without a per-booking approval,
+   * up to the capacity, per-member limit and expiry. It is not acceptance.
+   */
+  approveOffer: (ask: VoucherAsk, terms: StandingApprovalTerms) => Promise<void>;
   /** Evidence for the final split; it moves no vouchers. */
   reportVisit: (booking: VoucherBooking) => Promise<void>;
   /** `authorizeReturn`: the most that can come back; the holder still decides the split. */
@@ -209,6 +214,11 @@ export interface VoucherConsoleView {
   askFor: (commitmentId: bigint, buyer: Address) => VoucherAsk | undefined;
   /** The booking under way on an offer, if one is. */
   bookingFor: (commitmentId: bigint) => VoucherBooking | undefined;
+  /**
+   * The issuer's standing approval behind an ask's offer, read from the escrow: undefined while it
+   * reads, null when it can't be read or the ask has no setup yet.
+   */
+  standingApprovalFor: StandingApprovalLookup;
   acts: VoucherConsoleActs;
 }
 

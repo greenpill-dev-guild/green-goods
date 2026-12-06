@@ -351,8 +351,9 @@ export function voucherConsoleViewFixture(
       ),
     bookingFor: (commitmentId) =>
       snapshot.bookings.find((booking) => booking.commitmentId === commitmentId),
+    standingApprovalFor: () => null,
     acts: {
-      approveBooking: async () => undefined,
+      approveOffer: async () => undefined,
       reportVisit: async () => undefined,
       proposeReturn: async () => undefined,
       retryTransfer: async () => undefined,

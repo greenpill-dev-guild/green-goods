@@ -167,6 +167,25 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
         escrow.setStandingApproval(t, 3, 1, uint64(block.timestamp + 1 days));
     }
 
+    /// @dev The Hub computes the same id (voucher-standing-approval.test.ts pins this vector).
+    function testStandingApproval_templateIdMatchesTheHubEncoding() public {
+        Standing.OfferTemplate memory t = Standing.OfferTemplate(
+            42_161,
+            address(0x6000),
+            address(0x7000),
+            address(0x9000),
+            address(0x3000),
+            address(0xe001),
+            100,
+            10,
+            keccak256("fictional lessons"),
+            keccak256("fictional ten lesson terms"),
+            keccak256("fictional mutual return"),
+            1
+        );
+        assertEq(Standing.templateId(t), 0xbf485999dcb4d3d9444e63fa4919d2701a4ab0ec3aa044bc1aae4e6c6577631d);
+    }
+
     function _approval() internal view returns (Store.StandingApproval memory a) {
         (a,) = escrow.getStandingApproval(template, address(0));
     }

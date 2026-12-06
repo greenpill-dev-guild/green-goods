@@ -12,6 +12,8 @@ import {
   type IssuerSafeThreshold,
   selectCanApproveBooking,
   selectVoucherAskStage,
+  type StandingApprovalTerms,
+  standingApprovalCovers,
   type VoucherAsk,
   type VoucherBooking,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
@@ -81,11 +83,11 @@ const sendsDirectly = (issuer: VoucherBooking["issuer"]) => issuer.execution !==
  * others on the same promise. While the pool is paused, the acts that write to
  * the pool (Approve and Decline… on an ask, Accept and Start…, Report Visit…) are absent,
  * not disabled: the contract refuses them, so those rows only wait. The acts on
- * the issuer's escrow on the voucher network (Approve…, Propose Return…, Retry
+ * the issuer's escrow on the voucher network (Approve Offer…, Propose Return…, Retry
  * Transfer) stay offered, so a booking can still be approved or recovered.
  *
  * A voucher booking (PRD-1297 surface 6) is an ask the contract refuses to
- * approve in one tap: its issuer's Safe approves it first (Approve…, offered
+ * approve in one tap: its issuer's Safe approves its offer first (Approve Offer…, offered
  * only to an owner of that Safe), the member deposits, and only then the
  * pool's steward accepts it through `acceptServiceClaim` and sends its start
  * (Accept and Start…, DL-193), each in a dialog with its facts or checks. Once under way, a booking waits here for
@@ -174,10 +176,10 @@ export function PoolClaimsCard({
   // Read live: the account, or the Safe's owners, can change while an approval is open.
   const approves = (ask: VoucherAsk) =>
     selectCanApproveBooking({ ask, issuer: vouchers.snapshot.issuer, safe, viewer: pool.viewer });
-  const approveBooking = async (ask: VoucherAsk) => {
+  const approveOffer = async (ask: VoucherAsk, terms: StandingApprovalTerms) => {
     if (!approves(ask))
-      throw new Error("Only an owner of the issuer's Safe can approve this booking");
-    await vouchers.acts.approveBooking(ask);
+      throw new Error("Only an owner of the issuer's Safe can approve this offer's bookings");
+    await vouchers.acts.approveOffer(ask, terms);
     // Approved only once it is: a Safe that needs more than this signature still waits on others.
     const completes = safe?.status === "observed" && safe.threshold === 1;
     if (sendsDirectly(ask.issuer) && completes)
@@ -212,7 +214,11 @@ export function PoolClaimsCard({
     const ask = askOf(item);
     if (!ask) return undefined;
     const stage = selectVoucherAskStage(ask, vouchers.now);
-    const act = voucherAskAct(stage, approves(ask));
+    // A live standing approval already covers the booking: it deposits without the Safe.
+    const standing = vouchers.standingApprovalFor(ask);
+    const covered =
+      stage === "needs-approval" && standingApprovalCovers(standing ?? null, vouchers.now);
+    const act = covered ? null : voucherAskAct(stage, approves(ask));
     const done = queue.done.get(item.key);
     // The Safe's approval sent here holds as its outcome until accepting is the next act, and
     // only for the ask it answered.
@@ -222,7 +228,19 @@ export function PoolClaimsCard({
         : undefined;
     const booked = vouchers.bookingFor(ask.commitmentId);
     const live = {
-      tag: voucherAskTag(ask, stage, approves(ask), formatMessage),
+      tag:
+        covered && standing
+          ? {
+              label: formatMessage(
+                {
+                  id: "hub.garden.pool.voucher.tag.offerApproved",
+                  defaultMessage: "Offer approved, {remaining} of {capacity} left",
+                },
+                { remaining: standing.remaining, capacity: standing.capacity }
+              ),
+              tone: "neutral" as const,
+            }
+          : voucherAskTag(ask, stage, approves(ask), formatMessage),
       detail: voucherAskDetail(ask, stage, intl, nowMs),
     };
     return {
@@ -242,8 +260,8 @@ export function PoolClaimsCard({
           : act === "approve"
             ? {
                 label: formatMessage({
-                  id: "hub.garden.pool.voucher.act.approve",
-                  defaultMessage: "Approve…",
+                  id: "hub.garden.pool.voucher.act.approveOffer",
+                  defaultMessage: "Approve Offer…",
                 }),
                 onAct: () => setApproving(ask),
                 escrow: true,
@@ -403,11 +421,12 @@ export function PoolClaimsCard({
         ask={approving}
         title={approving ? titleById(approving.commitmentId) : ""}
         safe={safe}
+        standing={approving ? vouchers.standingApprovalFor(approving) : undefined}
         nowMs={nowMs}
         disabled={disabled || (approving !== null && !approves(approving))}
         tone={tone}
         onClose={() => setApproving(null)}
-        onApprove={approveBooking}
+        onApprove={approveOffer}
       />
       <VoucherAcceptDialog
         ask={accepting}
