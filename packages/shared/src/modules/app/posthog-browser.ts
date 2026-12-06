@@ -176,9 +176,15 @@ export function protectReportingCeremonies(event: CaptureResult | null): Capture
   const onCeremony =
     typeof window !== "undefined" && isReportingCeremonyPath(window.location.pathname);
   if (onCeremony && CEREMONY_ELEMENT_EVENTS.has(event.event)) return null;
+  // A page view sends its query apart from its path. On a ceremony page that query is the chat's
+  // language and when the person chose it, the same on every link they get, so it goes too.
+  const path = event.properties?.path;
+  const ceremonyView = onCeremony || (typeof path === "string" && isReportingCeremonyPath(path));
+  const properties = ceremonyView ? { ...event.properties } : event.properties;
+  if (ceremonyView) delete properties.search;
   return {
     ...event,
-    properties: redactStrings(event.properties, 0) as CaptureResult["properties"],
+    properties: redactStrings(properties, 0) as CaptureResult["properties"],
     ...(event.$set ? { $set: redactStrings(event.$set, 0) as CaptureResult["$set"] } : {}),
     ...(event.$set_once
       ? { $set_once: redactStrings(event.$set_once, 0) as CaptureResult["$set_once"] }

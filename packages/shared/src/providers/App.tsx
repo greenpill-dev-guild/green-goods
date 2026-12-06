@@ -144,8 +144,10 @@ export const AppProvider = ({
   const [locale, setLocale] = useState<Locale>(requested.locale);
   // A language the reader chose in a chat, later than any stored choice, becomes their language
   // here too, with the time they chose it. A guess the link names holds for this visit only.
+  // A choice stored since this page opened (another tab, another site) is later, so it stays.
   useEffect(() => {
-    if (requested.keep) storeLanguage(requested.keep.locale, requested.keep.at);
+    const keep = requested.keep;
+    if (keep && keep.at > readStoredLanguageAt()) storeLanguage(keep.locale, keep.at);
   }, [requested]);
   // Null until the first catalogue lands; components show their English fallback copy meanwhile.
   const [catalogue, setCatalogue] = useState<LocaleCatalogue | null>(null);

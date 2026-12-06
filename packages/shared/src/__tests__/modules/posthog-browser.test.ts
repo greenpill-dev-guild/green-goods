@@ -345,6 +345,19 @@ describe("protectReportingCeremonies", () => {
     expect(out?.properties.path).toBe("/agent/reporting/recover/:requestId");
   });
 
+  // A page view sends the query apart from the path, so the path holds no locator to match.
+  it.each([
+    [`/agent/reporting/${LOCATOR}`, false],
+    ["/agent/reporting/permissions", true],
+    ["/gardens", true],
+  ])("drops a page view's query only on a ceremony page (%s)", (path, kept) => {
+    const out = protectReportingCeremonies(
+      makeEvent({ path, search: "?lang=es&chosen=1797000000" }, "page_view")
+    );
+
+    expect(out?.properties.search).toBe(kept ? "?lang=es&chosen=1797000000" : undefined);
+  });
+
   it("sends no recordings or element captures from a ceremony page", () => {
     vi.stubGlobal("window", { location: { pathname: `/agent/reporting/${LOCATOR}` } });
     try {

@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { useIntl } from "react-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useActionTranslation } from "../../hooks/translation/useActionTranslation";
+import { storeLanguage } from "../../modules/app/locale-messages";
 import { AppProvider, useApp } from "../../providers/App";
 import type { Action } from "../../types/domain";
 
@@ -223,6 +225,35 @@ describe("AppProvider page language", () => {
       }).toEqual(kept ? { locale: kept.locale, at: kept.at } : { locale: null, at: null })
     );
     if (kept) expect(document.cookie).toContain(`gg-language-at=${kept.at}`);
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("leaves a choice made elsewhere after the page opened, rather than saving the chat's over it", async () => {
+    const chatChoseAt = CHOSE_ON_SITE + 60_000;
+    const laterAt = chatChoseAt + 60_000;
+    // Another tab saves Portuguese after this page chose the chat's Spanish and before it saves
+    // it. A child's effect runs before its provider's, so this one lands in that gap.
+    function ChoiceInAnotherTab() {
+      useEffect(() => {
+        storeLanguage("pt", laterAt);
+      }, []);
+      return null;
+    }
+    localStorage.setItem("gg-language", "en");
+    localStorage.setItem("gg-language-at", String(CHOSE_ON_SITE));
+    render(
+      <AppProvider
+        allowPosthogKeyFallback={false}
+        linkedLanguage={{ locale: "es", chosenAt: chatChoseAt }}
+      >
+        <ChoiceInAnotherTab />
+      </AppProvider>
+    );
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(localStorage.getItem("gg-language")).toBe("pt");
+    expect(localStorage.getItem("gg-language-at")).toBe(String(laterAt));
+    expect(document.cookie).toContain(`gg-language-at=${laterAt}`);
     await act(() => vi.dynamicImportSettled());
   });
 

@@ -253,14 +253,15 @@
         var linked = null;
         try {
           if (String(window.location.pathname || "").indexOf("/agent/reporting/") === 0) {
-            var search = String(window.location.search || "");
-            var named = search.match(/[?&]lang=([a-z]+)(?:&|$)/);
-            var chosen = search.match(/[?&]chosen=(\d{1,12})(?:&|$)/);
-            var chosenAt = chosen ? Number(chosen[1]) * 1000 : null;
-            // A choice time ahead of this browser's clock counts as a guess.
+            // Read as readLinkLanguage reads it, decoded, so both screens see the same values.
+            var params = new URLSearchParams(String(window.location.search || ""));
+            var named = params.get("lang");
+            var chosen = params.get("chosen") || "";
+            var chosenAt = /^\d{1,12}$/.test(chosen) ? Number(chosen) * 1000 : null;
+            // A choice time more than five minutes ahead of this browser's clock counts as a guess.
             if (chosenAt !== null && chosenAt > Date.now() + 5 * 60 * 1000) chosenAt = null;
-            if (named && supported.indexOf(named[1]) !== -1) {
-              if (chosenAt === null ? !stored : !stored || chosenAt > storedAt) linked = named[1];
+            if (named && supported.indexOf(named) !== -1) {
+              if (chosenAt === null ? !stored : !stored || chosenAt > storedAt) linked = named;
             }
           }
         } catch (error) {
