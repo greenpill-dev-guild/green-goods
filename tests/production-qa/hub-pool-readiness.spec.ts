@@ -438,6 +438,11 @@ test("ADM-123 A rejected wallet prompt leaves a queued or dispatched disbursemen
     .or(row.getByTestId("settlement-resend-block"))
     .first();
   await expect(act.or(reason).first()).toBeVisible({ timeout: 45_000 });
+  // While the module is read the blockers list says so; only the finished read decides.
+  await expect(panel.getByText("Reading the settlement module…", { exact: true })).toHaveCount(0, {
+    timeout: 45_000,
+  });
+  await expect(act.or(reason).first()).toBeVisible();
   if (!(await act.isVisible()) && (await reason.isVisible())) blocked(await reason.innerText());
   await expect(act).toBeEnabled();
   const display = await row.getAttribute("data-display");
