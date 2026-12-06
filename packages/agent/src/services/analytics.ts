@@ -109,24 +109,22 @@ const UNSEGMENTED: AgentSegmentationRecords = {
   testCampaigns: null,
 };
 
-const CAMPAIGN_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-/** A campaign slug as the records keep it, or null for anything else. */
+/**
+ * A campaign as the records compare it, trimmed and in lowercase, or null when empty. The Card
+ * Endow routes accept any name a request carries, so every name they can store is one this list
+ * can hold: one unusual name, such as `qa_endow`, never makes the rest of the list unreadable.
+ */
 function campaignSlug(value: string | null | undefined): string | null {
   const slug = value?.trim().toLowerCase() ?? "";
-  return CAMPAIGN_SLUG.test(slug) ? slug : null;
+  return slug === "" ? null : slug;
 }
 
-/**
- * The test campaigns, or null when unset or when any entry is not a slug: like the address lists,
- * a list that cannot all be read is treated as unset, so its own test traffic is never counted as
- * real.
- */
+/** The test campaigns, or null when unset. */
 function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
-  const entries = value?.split(",").filter((entry) => entry.trim() !== "") ?? [];
-  if (entries.length === 0) return null;
-  const slugs = entries.map(campaignSlug);
-  return slugs.every((slug) => slug !== null) ? new Set(slugs as string[]) : null;
+  const slugs = (value?.split(",") ?? [])
+    .map(campaignSlug)
+    .filter((slug): slug is string => slug !== null);
+  return slugs.length === 0 ? null : new Set(slugs);
 }
 
 let client: AgentAnalyticsClient | null = null;

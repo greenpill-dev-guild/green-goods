@@ -119,20 +119,27 @@ describe("funding intent attempts (PRD-1561)", () => {
     ]);
   });
 
-  it("treats a test campaign list with any unreadable entry as unset, never as real traffic", async () => {
+  it("holds any campaign name a Card Endow request can carry, and keeps the rest of the list", async () => {
     resetAgentAnalyticsForTests();
     initAgentAnalytics({
       apiKey: "phc_agent_test",
       enabled: true,
-      testCampaigns: "QA Endow, attempt-garden",
+      testCampaigns: "qa_endow, attempt-garden",
     });
     const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
 
     await store.create(intent);
+    await store.create({ ...intent, id: "fi_qa", gardenId: "QA_Endow" });
 
-    expect(mockPostHog.capture.mock.calls[0]?.[0].properties).toMatchObject({
-      is_test_garden: "unknown",
-    });
+    expect(
+      mockPostHog.capture.mock.calls.map(([{ properties }]) => [
+        properties.attempt_id,
+        properties.is_test_garden,
+      ])
+    ).toEqual([
+      ["fi_attempt", true],
+      ["fi_qa", true],
+    ]);
   });
 
   it("records one ending when two deliveries settle the same intent together", async () => {
