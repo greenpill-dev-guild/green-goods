@@ -27,7 +27,14 @@ import {
   reexecUnderCompatibleNodeIfNeeded,
   reexecUnderSystemNodeIfNeeded,
 } from "../lib/dev-shared.js";
-import { LOCAL_GATE_VARIABLE, TEST_LEASE_TIMEOUT_EXIT_CODE } from "./test-lease.mjs";
+import {
+  acquireTestLease,
+  LOCAL_GATE_VARIABLE,
+  resolveLeaseRoot,
+  runsInContinuousIntegration,
+  TEST_LEASE_TIMEOUT_EXIT_CODE,
+  TestLeaseTimeoutError,
+} from "./test-lease.mjs";
 import {
   buildReceiptInputs,
   inspectPlaywrightChromium,
@@ -789,6 +796,63 @@ export function deadlineSuspendedBy(host) {
   return host.loadAverage > 1.5 * host.cpuCount;
 }
 
+/**
+ * One local gate at a time per machine. Gates started together on one host slow each other until
+ * they die with no real failure (a 4-CPU dev machine reached a load of 12), so a plan long enough
+ * to load the machine first waits for the gate slot in the machine's lease folder, naming the
+ * holder every 30 seconds. A GitHub runner holds one job, and a gate a check of another gate starts
+ * must not wait for its parent (GREEN_GOODS_LOCAL_GATE), so both skip it, as does a plan too short
+ * to be worth a queue. An unwritable folder warns and runs without the slot.
+ */
+export const GATE_LEASE_DIRECTORY = "green-goods-gate-lease";
+export const GATE_LEASE_TIMEOUT_VARIABLE = "GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS";
+export const GATE_LEASE_MIN_WALL_SECONDS = 30;
+const DEFAULT_GATE_LEASE_TIMEOUT_SECONDS = 3_600;
+
+export function gateLeaseSkipReason(plan, environment = process.env) {
+  if (runsInContinuousIntegration(environment)) return "a CI runner holds one job";
+  if (environment[LOCAL_GATE_VARIABLE]) return "a check of another gate runs inside that gate's slot";
+  if (plan.status === "needs-focus") return "the plan starts no checks";
+  if ((plan.budget?.estimatedWallSeconds ?? 0) < GATE_LEASE_MIN_WALL_SECONDS) return "the plan is too short to queue";
+  return null;
+}
+
+function describeGateHolder(holder, now = Date.now()) {
+  if (!holder || holder.unreadable) return "an unreadable holder record";
+  const seconds = Math.max(0, Math.round((now - holder.startedAt) / 1000));
+  return `pid ${holder.pid} (a ${holder.package} in ${holder.cwd}, started ${seconds}s ago)`;
+}
+
+/**
+ * Resolves `{ status: "skipped" }`, the lease's own acquired, unavailable or cancelled outcome, or
+ * `{ status: "timeout", reason }` once the timeout passes without a free slot.
+ */
+export async function takeGateLease(plan, { environment = process.env, directory, acquire = acquireTestLease, report, signal } = {}) {
+  if (gateLeaseSkipReason(plan, environment)) return { status: "skipped" };
+  const raw = environment[GATE_LEASE_TIMEOUT_VARIABLE];
+  if (raw !== undefined && raw !== "" && !/^[1-9]\d*$/.test(raw)) {
+    throw new Error(`${GATE_LEASE_TIMEOUT_VARIABLE} must be a positive integer, got ${raw}`);
+  }
+  const timeoutSeconds = raw ? Number(raw) : DEFAULT_GATE_LEASE_TIMEOUT_SECONDS;
+  try {
+    return await acquire({
+      directory: directory ?? resolve(resolveLeaseRoot(environment), GATE_LEASE_DIRECTORY),
+      slots: 1,
+      timeoutMs: timeoutSeconds * 1000,
+      holder: { pid: process.pid, cwd: projectRoot, package: `${plan.effectiveIntent} gate` },
+      label: "gate lease",
+      slotName: "machine gate slot",
+      describeHolder: describeGateHolder,
+      timeoutAdvice: `rerun with ${GATE_LEASE_TIMEOUT_VARIABLE}=<seconds>`,
+      report,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof TestLeaseTimeoutError) return { status: "timeout", reason: error.message };
+    throw error;
+  }
+}
+
 export async function executePlan(plan, options = {}) {
   const failFast = options.failFast !== false;
   const runCheck = options.runCheck ?? runCommandCheck;
@@ -1190,32 +1254,58 @@ async function main() {
     );
   }
   const receiptStore = options.reusePassingReceipts ? loadPassingReceiptStore() : new Map();
-  const execution = await executePlan(plan, {
-    host,
-    sampleHost: liveHost,
-    failFast: options.failFast,
+  const gateLease = await takeGateLease(plan, {
     signal: abortController.signal,
-    reusePassingReceipts: options.reusePassingReceipts,
-    receiptStore,
-    attestations: options.attestations,
-    onCheckStart(check) {
-      console.log(`\n${colors.blue}Running ${check.id}:${colors.reset} ${check.command ?? check.builtin}`);
-    },
-    onCheckComplete(check, result) {
-      const color = result.ok ? colors.green : colors.red;
-      if (result.output) {
-        console.log(`\n${colors.blue}── ${check.id} output ──${colors.reset}`);
-        process.stdout.write(result.output.endsWith("\n") ? result.output : `${result.output}\n`);
-      }
-      console.log(
-        `${color}${result.ok ? "✓" : "✗"} ${check.id} (${result.durationSeconds ?? 0}s)${colors.reset}`,
-      );
-      for (const detail of result.details ?? []) console.log(`  ${detail}`);
-    },
-    onCheckReuse(check) {
-      console.log(`\n${colors.green}↻ ${check.id} reused exact passing receipt${colors.reset}`);
-    },
+    report: (line) => console.log(`${colors.yellow}${line}${colors.reset}`),
   });
+  if (gateLease.status === "cancelled" || gateLease.status === "timeout") {
+    process.removeListener("SIGINT", cancel);
+    console.log(
+      gateLease.status === "timeout"
+        ? `\n${colors.red}${gateLease.reason}${colors.reset}\nNo check ran.`
+        : `\n${colors.yellow}Validation cancelled while waiting for the machine gate slot; no check ran.${colors.reset}`,
+    );
+    process.exitCode = gateLease.status === "timeout" ? TEST_LEASE_TIMEOUT_EXIT_CODE : 130;
+    return;
+  }
+  if (gateLease.status === "unavailable") {
+    console.log(`${colors.yellow}gate lease: ${gateLease.reason}; running without the machine gate slot.${colors.reset}`);
+  }
+  const releaseGate = gateLease.release ?? (() => {});
+  process.once("exit", releaseGate);
+  let execution;
+  try {
+    execution = await executePlan(plan, {
+      // Sampled again after any wait in the queue: the plan's first sample may have caught the gate ahead.
+      host: liveHost(),
+      sampleHost: liveHost,
+      failFast: options.failFast,
+      signal: abortController.signal,
+      reusePassingReceipts: options.reusePassingReceipts,
+      receiptStore,
+      attestations: options.attestations,
+      onCheckStart(check) {
+        console.log(`\n${colors.blue}Running ${check.id}:${colors.reset} ${check.command ?? check.builtin}`);
+      },
+      onCheckComplete(check, result) {
+        const color = result.ok ? colors.green : colors.red;
+        if (result.output) {
+          console.log(`\n${colors.blue}── ${check.id} output ──${colors.reset}`);
+          process.stdout.write(result.output.endsWith("\n") ? result.output : `${result.output}\n`);
+        }
+        console.log(
+          `${color}${result.ok ? "✓" : "✗"} ${check.id} (${result.durationSeconds ?? 0}s)${colors.reset}`,
+        );
+        for (const detail of result.details ?? []) console.log(`  ${detail}`);
+      },
+      onCheckReuse(check) {
+        console.log(`\n${colors.green}↻ ${check.id} reused exact passing receipt${colors.reset}`);
+      },
+    });
+  } finally {
+    releaseGate();
+    process.removeListener("exit", releaseGate);
+  }
   process.removeListener("SIGINT", cancel);
   if (options.reusePassingReceipts) savePassingReceiptStore(receiptStore);
 

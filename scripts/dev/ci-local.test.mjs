@@ -5,6 +5,7 @@ import { cpus, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import * as ciLocal from "./ci-local.js";
+import { acquireTestLease } from "./test-lease.mjs";
 
 import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { FROZEN_ALLOWLIST } from "../quality/check-source-structure.js";
@@ -1496,4 +1497,35 @@ test("local gate checks mark themselves so package suites still take the machine
   );
   assert.equal(result.ok, true);
   assert.equal(result.output, "true 1");
+});
+
+test("one gate at a time: a long plan waits for the machine gate slot; short, CI and nested runs skip it", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "gate-lease-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const directory = join(root, "gate");
+  const plan = { status: "ready", effectiveIntent: "push", budget: { estimatedWallSeconds: 77 } };
+  const lines = [];
+  const take = (environment, gatePlan = plan) =>
+    ciLocal.takeGateLease(gatePlan, {
+      environment,
+      directory,
+      acquire: (options) => acquireTestLease({ ...options, pollMs: 10 }),
+      report: (line) => lines.push(line),
+    });
+
+  assert.equal((await take({ CI: "true", GITHUB_ACTIONS: "true" })).status, "skipped");
+  // A check of a running gate that starts another gate must not wait for its parent's slot.
+  assert.equal((await take({ GREEN_GOODS_LOCAL_GATE: "1" })).status, "skipped");
+  assert.equal((await take({}, { ...plan, budget: { estimatedWallSeconds: 12 } })).status, "skipped");
+
+  const first = await take({});
+  assert.equal(first.status, "acquired");
+  const second = await take({ GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS: "1" });
+  assert.equal(second.status, "timeout");
+  assert.match(second.reason, /^gate lease: gave up .* machine gate slot held by pid \d+ \(a push gate in .*GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS/);
+  assert.ok(lines.some((line) => line.startsWith("gate lease: waiting for a machine gate slot (1 total) held by pid")));
+  first.release();
+  const third = await take({});
+  assert.equal(third.status, "acquired");
+  third.release();
 });

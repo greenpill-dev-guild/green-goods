@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { isProcessAlive } from "./surface-leases.mjs";
 
 // Package-wide test runs from several sessions or worktrees slow each other more than running
 // them one after another, so a full run takes a machine-wide slot here and the next one waits.
-// Slots live in the git common directory, which every worktree of this repository shares.
+// Slots live in the machine's lease folder (resolveLeaseRoot), shared by every worktree on it.
 export const TEST_LEASE_DIRECTORY = "green-goods-test-lease";
 export const TEST_LEASE_SLOTS_VARIABLE = "GREEN_GOODS_TEST_LEASE_SLOTS";
 export const TEST_LEASE_TIMEOUT_VARIABLE = "GREEN_GOODS_TEST_LEASE_TIMEOUT_SECONDS";
@@ -55,15 +56,17 @@ export function runsInContinuousIntegration(environment = process.env) {
   );
 }
 
-export function resolveTestLeaseDirectory({ cwd, execFile = execFileSync }) {
-  const commonDirectory = String(
-    execFile("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }),
-  ).trim();
-  return path.join(commonDirectory, TEST_LEASE_DIRECTORY);
+// The machine's lease folder. Slots first lived in the git common directory, but the dev machine
+// mounts the repository's .git read-only, so no run there could take one and every run went
+// unleased. The user's cache folder belongs to the machine whose CPUs the runs share, and every
+// worktree's sandbox may write it. XDG_CACHE_HOME moves it, as it moves other caches.
+export function resolveLeaseRoot(environment = process.env) {
+  const cache = environment.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
+  return path.join(cache, "green-goods", "leases");
+}
+
+export function resolveTestLeaseDirectory({ environment = process.env } = {}) {
+  return path.join(resolveLeaseRoot(environment), TEST_LEASE_DIRECTORY);
 }
 
 function readHolder(slotPath) {
@@ -249,16 +252,22 @@ function waitFor(ms, signal) {
 }
 
 /**
- * Takes one of `slots` machine-wide test slots, waiting while all are held by live processes.
- * Resolves `{ status: "acquired", slot, release }`, `{ status: "unavailable", reason }` when the
- * directory cannot be written (a sandbox), or `{ status: "cancelled" }` when `signal` aborts.
- * Rejects with TestLeaseTimeoutError once `timeoutMs` passes without a free slot.
+ * Takes one of `slots` machine-wide slots in `directory`, waiting while all are held by live
+ * processes. Resolves `{ status: "acquired", slot, release }`, `{ status: "unavailable", reason }`
+ * when the directory cannot be written (a sandbox), or `{ status: "cancelled" }` when `signal`
+ * aborts. Rejects with TestLeaseTimeoutError once `timeoutMs` passes without a free slot. `label`,
+ * `slotName`, `describeHolder` and `timeoutAdvice` word the status lines for another lease, such as
+ * the local gate's.
  */
 export async function acquireTestLease({
   directory,
   slots = 1,
   holder,
   timeoutMs,
+  label = "test lease",
+  slotName = "machine test slot",
+  describeHolder = describeTestLeaseHolder,
+  timeoutAdvice = `rerun with ${TEST_LEASE_TIMEOUT_VARIABLE}=<seconds> or ${TEST_LEASE_SLOTS_VARIABLE}=<slots>`,
   pollMs = DEFAULT_POLL_MS,
   statusIntervalMs = DEFAULT_STATUS_INTERVAL_MS,
   now = Date.now,
@@ -297,7 +306,7 @@ export async function acquireTestLease({
             // link() publishes the complete record atomically and fails if the slot is taken.
             fs.linkSync(claimPath, slotPath);
             if (reportedAt !== null) {
-              report(`test lease: acquired slot ${slot + 1}/${slots} after ${Math.round((now() - started) / 1000)}s`);
+              report(`${label}: acquired slot ${slot + 1}/${slots} after ${Math.round((now() - started) / 1000)}s`);
             }
             return { status: "acquired", slot, release: releaseOnce(slotPath, token) };
           } catch (error) {
@@ -319,15 +328,14 @@ export async function acquireTestLease({
       const elapsed = now() - started;
       if (elapsed >= timeoutMs) {
         throw new TestLeaseTimeoutError(
-          `test lease: gave up after ${Math.round(elapsed / 1000)}s waiting for a machine test slot held by ` +
-            `${describeTestLeaseHolder(blocking, now())}. Wait for it to finish, or rerun with ` +
-            `${TEST_LEASE_TIMEOUT_VARIABLE}=<seconds> or ${TEST_LEASE_SLOTS_VARIABLE}=<slots>.`,
+          `${label}: gave up after ${Math.round(elapsed / 1000)}s waiting for a ${slotName} held by ` +
+            `${describeHolder(blocking, now())}. Wait for it to finish, or ${timeoutAdvice}.`,
         );
       }
       if (reportedAt === null || now() - reportedAt >= statusIntervalMs) {
         report(
-          `test lease: waiting for a machine test slot (${slots} total) held by ` +
-            `${describeTestLeaseHolder(blocking, now())}; waited ${Math.round(elapsed / 1000)}s of ` +
+          `${label}: waiting for a ${slotName} (${slots} total) held by ` +
+            `${describeHolder(blocking, now())}; waited ${Math.round(elapsed / 1000)}s of ` +
             `${Math.round(timeoutMs / 1000)}s.`,
         );
         reportedAt = now();

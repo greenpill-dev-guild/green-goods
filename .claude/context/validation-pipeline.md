@@ -54,6 +54,9 @@ Every selected check states:
 Push plans also report `budget.estimatedWallSeconds`, `budget.hardLimitSeconds`, and
 `budget.enforced`. Checks run one at a time, so the estimate is the sum of their budgets, which are
 cold measurements on a quiet machine; package suites get the whole machine through the test lease.
+Gates run one at a time too: a local plan estimated at 30 seconds or more waits for the machine's
+gate slot before its first check, naming the gate that holds it, so parallel sessions queue instead
+of overloading a shared dev machine. The wait does not count against the hard limit.
 Routine pushes have a 90-second hard limit; sensitive pushes have 180 seconds. Critical checks are
 uncapped and cannot be suppressed by a budget or compatibility flag. The hard limit assumes a host
 with room to run the plan: when the 1-minute load average exceeds one and a half times the host's
