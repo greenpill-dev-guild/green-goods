@@ -202,7 +202,7 @@ test("rejects missing tracked registry paths", () => {
   assert.match(`${result.stdout}\n${result.stderr}`, /registry-missing-path/);
 });
 
-test("warns on a stale certified fingerprint and fails on it only when fresh ones are required", () => {
+test("warns on a stale certified fingerprint, fails on it only when fresh ones are required, and always fails a missing one", () => {
   const input = fixture({
     testSource: 'import { subject } from "@green-goods/example/subject";\nvoid subject;\n',
     withExport: true,
@@ -218,6 +218,13 @@ test("warns on a stale certified fingerprint and fails on it only when fresh one
   const required = run(input, ["--require-fresh-fingerprints"]);
   assert.equal(required.status, 1);
   assert.match(required.stderr, /Module seam registry violations:[\s\S]*registry-stale-fingerprint/);
+
+  // A newly certified seam that was never fingerprinted is not stale: certification is unfinished.
+  writeRegistry(input.registryPath, [registryEntry({ lifecycle: "certified", evidenceFingerprint: null })]);
+  const unfingerprinted = run(input);
+  assert.equal(unfingerprinted.status, 1);
+  assert.match(unfingerprinted.stderr, /registry-missing-fingerprint\|example-subject/);
+  assert.equal(run(input, ["--print-fingerprints"]).status, 0);
 });
 
 test("allows selected entries to omit certification proof but not certified entries", () => {

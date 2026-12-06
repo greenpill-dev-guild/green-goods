@@ -3011,7 +3011,8 @@ test("every file a certified seam fingerprints selects test-quality, and only a 
   // A pull request only warns on a stale fingerprint; the release gate is where it must be fresh.
   const seamFile = registry.entries[0].modulePath;
   assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [seamFile] })).includes("seam-fingerprints"));
-  assert.ok(ids(selectValidation({ intent: "release", changedPaths: [seamFile] })).includes("seam-fingerprints"));
+  // A release whose tree matches develop has no changed paths and still needs every fingerprint fresh.
+  assert.ok(ids(selectValidation({ intent: "release", changedPaths: [] })).includes("seam-fingerprints"));
 });
 
 test("every dated plan report selects immutable-plan-reports in the push gate", async () => {

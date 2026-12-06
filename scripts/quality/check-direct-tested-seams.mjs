@@ -474,7 +474,10 @@ function validateRegistry(registry) {
         }
       }
     }
-    if (entry.evidenceFingerprint !== fingerprint) {
+    // Certification records a fingerprint; only a mismatch against a recorded one is stale.
+    if (!entry.evidenceFingerprint) {
+      errors.push(`registry-missing-fingerprint|${label}|expected:${fingerprint}`);
+    } else if (entry.evidenceFingerprint !== fingerprint) {
       errors.push(`registry-stale-fingerprint|${label}|expected:${fingerprint}`);
     }
   }
@@ -504,7 +507,7 @@ const report = {
   violations: current,
   added,
   stale,
-  registryViolations: registryResult.errors,
+  registryViolations: blockingRegistryErrors,
   staleFingerprints,
   fingerprints: registryResult.fingerprints,
 };
@@ -516,7 +519,9 @@ if (printFingerprints) {
       console.log(`${id} ${fingerprint}`);
     }
   }
-  if (structuralErrors.length) process.exit(1);
+  // Printing is how a seam gets its first fingerprint, so a missing one does not fail it.
+  const printBlocking = structuralErrors.filter((error) => !error.startsWith("registry-missing-fingerprint|"));
+  if (printBlocking.length) process.exit(1);
   process.exit(0);
 }
 
