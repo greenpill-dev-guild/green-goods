@@ -438,12 +438,15 @@ test("ADM-123 A rejected wallet prompt leaves a queued or dispatched disbursemen
     .or(row.getByTestId("settlement-resend-block"))
     .first();
   await expect(act.or(reason).first()).toBeVisible({ timeout: 45_000 });
-  // While the module is read the blockers list says so; only the finished read decides.
-  await expect(panel.getByText("Reading the settlement module…", { exact: true })).toHaveCount(0, {
-    timeout: 45_000,
-  });
-  await expect(act.or(reason).first()).toBeVisible();
-  if (!(await act.isVisible()) && (await reason.isVisible())) blocked(await reason.innerText());
+  // The blockers list also stands for reads still under way: "Reading the settlement module…"
+  // while the chain is read, then "…Celo Safe balance and limits haven't been read" while the
+  // paying Safe's funding is (several Celo reads, often the slower). Only a list that outlasts
+  // both reads is a reason to stop.
+  const offered = await act
+    .waitFor({ state: "visible", timeout: 60_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!offered) blocked(await reason.innerText());
   await expect(act).toBeEnabled();
   const display = await row.getAttribute("data-display");
   const before = await row.innerText();
