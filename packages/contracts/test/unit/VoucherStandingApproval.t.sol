@@ -88,8 +88,8 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
     }
 
     function testStandingApproval_expiryStopsNewBookings() public {
-        bytes32 setup = _authorize(1, BUYER);
         vm.warp(_approval().expiresAt);
+        bytes32 setup = _authorize(1, BUYER);
         vm.expectRevert(VoucherRedemptionReceiver.IssuerApprovalRequired.selector);
         vm.prank(HOLDER);
         escrow.presentSetup(setup, _hash(1, BUYER));
@@ -124,10 +124,8 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
     }
 
     function testStandingApproval_failedDepositTakesNoCapacity() public {
-        bytes32 setup = _authorize(1, BUYER);
         token.configureFailure(address(escrow), 0, false);
-        vm.prank(HOLDER);
-        escrow.presentSetup(setup, _hash(1, BUYER));
+        bytes32 setup = _authorize(1, BUYER);
         assertFalse(escrow.getSetupResult(setup).actionSucceeded);
         assertFalse(escrow.getSetupResult(setup).issuerApproved);
         assertEq(_approval().used, 0);

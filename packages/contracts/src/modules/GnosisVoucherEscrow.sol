@@ -206,6 +206,16 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         _attemptSetup(id);
     }
 
+    /// @dev Intake with the booking (PRD-1599): under a live standing approval the deposit is drawn from the
+    ///      holder's capped allowance now, through the same retryable action. Too little allowance, a pause or
+    ///      a failed transfer leaves it pending for `retrySetupAction`; without an approval nothing is queued
+    ///      and the issuer approves the booking itself.
+    function _onAuthorized(bytes32 id) internal override {
+        if (!EscrowLib.usable(id)) return _changedSetup(id);
+        Store.state().executions[id].pendingAction = Codec.SetupAction.Deposit;
+        _attemptSetup(id);
+    }
+
     function retrySetupAction(bytes32 id) external nonReentrant {
         if (_knownSetup(id).pendingAction == Codec.SetupAction.None) revert NoRetryableAction();
         _attemptSetup(id);
