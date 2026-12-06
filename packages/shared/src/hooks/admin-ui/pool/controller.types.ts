@@ -184,10 +184,7 @@ export interface PoolConsoleController {
  * Safe on the voucher network, except a retried transfer, which anyone may send.
  */
 export interface VoucherConsoleActs {
-  /**
-   * `setStandingApproval` for the ask's offer: its bookings deposit without a per-booking approval,
-   * up to the capacity, per-member limit and expiry. It is not acceptance.
-   */
+  /** `setStandingApproval` for the ask's offer, up to its terms; it is not acceptance. */
   approveOffer: (ask: VoucherAsk, terms: StandingApprovalTerms) => Promise<void>;
   /** Evidence for the final split; it moves no vouchers. */
   reportVisit: (booking: VoucherBooking) => Promise<void>;
@@ -214,10 +211,7 @@ export interface VoucherConsoleView {
   askFor: (commitmentId: bigint, buyer: Address) => VoucherAsk | undefined;
   /** The booking under way on an offer, if one is. */
   bookingFor: (commitmentId: bigint) => VoucherBooking | undefined;
-  /**
-   * The issuer's standing approval behind an ask's offer, read from the escrow: undefined while it
-   * reads, null when it can't be read or the ask has no setup yet.
-   */
+  /** The issuer's standing approval behind an ask's offer, read from the escrow (PRD-1598). */
   standingApprovalFor: StandingApprovalLookup;
   acts: VoucherConsoleActs;
 }

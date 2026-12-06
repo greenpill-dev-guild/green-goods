@@ -7899,7 +7899,7 @@
   "hub.garden.pool.voucher.offer.until": "Until {date}",
   "hub.garden.pool.voucher.offer.perBooking": "Each booking",
   "hub.garden.pool.voucher.offer.capacity": "Bookings in all",
-  "hub.garden.pool.voucher.offer.capacityHelp": "A cancelled booking gives its place back.",
+  "hub.garden.pool.voucher.offer.capacityHelp": "A canceled booking gives its place back.",
   "hub.garden.pool.voucher.offer.capacityError": "Enter a whole number of bookings",
   "hub.garden.pool.voucher.offer.belowUsed": "{used, plural, one {# booking already uses} other {# bookings already use}} this approval, so none would be left",
   "hub.garden.pool.voucher.offer.perMember": "Bookings per member",

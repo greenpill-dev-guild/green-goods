@@ -95,4 +95,31 @@ describe("voucher standing approvals", () => {
     assert.equal(approval?.capacity, 20n);
     assert.equal(approval?.used, 1n, "setting again keeps bookings already counted");
   });
+  it("keeps a use seen before its approval, and fills the template in when the approval arrives", async () => {
+    const db = createTestIndexer();
+    await projectStandingApproval(use("StandingApprovalUsed", 1n, 1n, 2), db);
+    let approval = await db.VoucherStandingApproval.get(approvalId);
+    assert.equal(approval?.used, 1n);
+    assert.equal(approval?.setSeen, false);
+    assert.equal(approval?.voucherUnits, undefined);
+    await projectStandingApproval(set(3), db);
+    approval = await db.VoucherStandingApproval.get(approvalId);
+    assert.equal(approval?.setSeen, true);
+    assert.equal(approval?.voucherUnits, 10_000_000n);
+    assert.equal(approval?.used, 1n, "the approval's arrival keeps the use already counted");
+  });
+
+  it("keeps the same template on two chains or escrows apart", async () => {
+    const db = createTestIndexer();
+    await projectStandingApproval(set(), db);
+    const other = { ...set(), chainId: 42161 };
+    await projectStandingApproval(other, db);
+    assert.ok(await db.VoucherStandingApproval.get(approvalId));
+    assert.ok(await db.VoucherStandingApproval.get(cosmoId(42161, ESCROW, TEMPLATE)));
+    await projectStandingApproval(use("StandingApprovalUsed", 1n, 1n, 2), db);
+    assert.equal(
+      (await db.VoucherStandingApproval.get(cosmoId(42161, ESCROW, TEMPLATE)))?.used,
+      0n
+    );
+  });
 });

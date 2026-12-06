@@ -17,7 +17,9 @@ library VoucherEscrowLib {
     bytes32 private constant TEMPLATE_DOMAIN = keccak256("GREEN_GOODS_VOUCHER_OFFER_TEMPLATE_V1");
 
     /// @dev Fields that define the service; booking fields (commitment, claim, buyer, deadline) are left out,
-    ///      so one approval covers every hub day published with the same terms.
+    ///      so one approval covers every hub day published with the same terms. Never stored: it is only
+    ///      hashed and passed in calldata, so its order follows SetupAuthorization instead of packing.
+    // solhint-disable-next-line gas-struct-packing
     struct OfferTemplate {
         uint256 sourceChainId;
         address sourceModule;
@@ -78,8 +80,8 @@ library VoucherEscrowLib {
                 || t.providerGarden == address(0) || t.token.code.length == 0 || t.voucherUnits == 0
                 || t.voucherUnits == type(uint256).max || t.serviceUnits == 0 || t.unitLabelHash == bytes32(0)
                 || t.serviceTermsRef == bytes32(0) || t.remedyTermsRef == bytes32(0)
-                || t.remedyPolicy != Codec.MUTUAL_CONSENT || capacity == 0 || perBuyerLimit == 0
-                || perBuyerLimit > capacity || expiresAt <= block.timestamp
+                || t.remedyPolicy != Codec.MUTUAL_CONSENT || capacity == 0 || perBuyerLimit == 0 || perBuyerLimit > capacity
+                || expiresAt <= block.timestamp
         ) revert InvalidStandingApproval();
         _requireIssuer(t.token, t.issuer);
         id = templateId(t);

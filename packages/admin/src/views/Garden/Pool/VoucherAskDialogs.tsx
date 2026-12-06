@@ -246,7 +246,7 @@ export function VoucherApproveDialog({
         error={capacityError}
         helperText={formatMessage({
           id: "hub.garden.pool.voucher.offer.capacityHelp",
-          defaultMessage: "A cancelled booking gives its place back.",
+          defaultMessage: "A canceled booking gives its place back.",
         })}
         inputProps={{ inputMode: "numeric", pattern: "[0-9]*" }}
         disabled={disabled}
