@@ -156,7 +156,7 @@ describe("readWorkList", () => {
           })
       )
     );
-    const client = new GQLClient("https://example.test/graphql");
+    const client = new GQLClient("https://example.test/graphql", "eas");
     seams.list.mockImplementation(async () => {
       const result = await client.query("query WorkList { works }", {}, "getWorkListPage");
       if (result.error) throw result.error;

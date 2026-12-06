@@ -175,7 +175,7 @@ describe("usePublicFieldNotes", () => {
     });
 
     // The eas getWorks helper accepts a single address — hook should forward it
-    expect(mockGetWorks).toHaveBeenCalledWith(garden.id, expect.anything());
+    expect(mockGetWorks).toHaveBeenCalledWith(garden.id, expect.anything(), expect.anything());
     expect(result.current.data?.fieldNotes).toHaveLength(1);
   });
 
