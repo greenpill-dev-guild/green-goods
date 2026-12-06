@@ -20,9 +20,11 @@ import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
 import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
 import { chainHandler } from "../fixtures/qa-injection-chain";
 import { easHandler } from "../fixtures/qa-injection-eas";
+import { receiptHandler } from "../fixtures/qa-injection-receipt";
 import { QA_SCENARIOS } from "./qa-scenarios";
 import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
 import { EAS_SCENARIOS } from "./qa-scenarios-eas";
+import { FUNDS_SCENARIOS } from "./qa-scenarios-funds";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -96,7 +98,7 @@ const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "b
 
 /** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
 const SCENARIOS: Record<string, ScenarioBuilder> = {};
-for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
+for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS, FUNDS_SCENARIOS])
   for (const [caseId, build] of Object.entries(registry)) {
     if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
     SCENARIOS[caseId] = build;
@@ -364,7 +366,7 @@ export const test = base.extend<
               evaluator: identityAddress("evaluator"),
             },
           },
-          [easHandler, chainHandler]
+          [easHandler, chainHandler, receiptHandler]
         );
       } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
         testInfo.annotations.push({
