@@ -33,6 +33,8 @@ export interface FileUploadContext {
   source?: string;
   /** Garden address if relevant */
   gardenAddress?: string;
+  /** The attempt the upload belongs to, sent with its signing request (PRD-1601). */
+  attemptId?: string;
   /** Auth mode if relevant */
   authMode?: AuthMode;
   /** Optional callback fired when this file upload completes or fails */
@@ -51,6 +53,8 @@ export interface JsonUploadContext {
   source?: string;
   /** Garden address if relevant */
   gardenAddress?: string;
+  /** The attempt the upload belongs to, sent with its signing request (PRD-1601). */
+  attemptId?: string;
   /** Auth mode if relevant */
   authMode?: AuthMode;
   /** Type of metadata being uploaded */
@@ -239,6 +243,7 @@ export async function uploadFileToIPFS(
           category: "file_upload",
           source: context.source ?? "uploadFileToIPFS",
           gardenAddress: context.gardenAddress,
+          attemptId: context.attemptId,
         }),
       "file_upload",
       { source: context.source ?? "uploadFileToIPFS", gardenAddress: context.gardenAddress },
@@ -295,6 +300,7 @@ export async function uploadJSONToIPFS(
         category: "json_upload",
         source: context.source ?? "uploadJSONToIPFS",
         gardenAddress: context.gardenAddress,
+        attemptId: context.attemptId,
       }),
     "json_upload",
     { source: context.source ?? "uploadJSONToIPFS", gardenAddress: context.gardenAddress },

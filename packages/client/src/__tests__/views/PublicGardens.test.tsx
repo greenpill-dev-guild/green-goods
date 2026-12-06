@@ -64,7 +64,6 @@ const messages: Record<string, string> = {
   "public.gardens.heroLede":
     "Each Garden is a real place where communities document regenerative Work, gather evidence, and make support visible.",
   "public.gardens.archiveTitle": "Browse every Garden under documentation.",
-  "public.gardens.kicker": "Living Archive",
   "public.gardens.searchLabel": "Search Gardens",
   "public.gardens.searchPlaceholder": "Search gardens…",
   "public.gardens.empty": "Gardens will appear here as they come online.",
@@ -91,7 +90,7 @@ describe("GardensGallery", () => {
     mockUsePublicGardens.mockReturnValue({ data: mockGardens, isLoading: false });
   });
 
-  it("renders the editorial hero, kicker, and lede", () => {
+  it("renders the editorial hero and lede", () => {
     renderView();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(
       /explore the gardens growing the public record/i
@@ -99,8 +98,6 @@ describe("GardensGallery", () => {
     expect(
       screen.getByText(/each garden is a real place where communities document regenerative work/i)
     ).toBeInTheDocument();
-    // Living Archive kicker now lives over the archive section, not the hero.
-    expect(screen.getByText("Living Archive")).toBeInTheDocument();
   });
 
   it("renders Garden cards with names and gardener / entry counts", () => {

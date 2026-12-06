@@ -414,6 +414,25 @@ describe("PWA durable submission boundary", () => {
     await jobQueueDB.deleteJob((await links())[0].id);
   });
 
+  it("keeps the Submit's attempt on the job it admits and on the direct send (PRD-1601)", async () => {
+    const { command, ports, send } = fixture();
+    command.attemptId = "submit-attempt-1";
+    // Read while the send runs: the queue lets the job go once the send is done.
+    let admittedMeta: unknown;
+    ports.direct.submitWork = vi.fn(async (input: SubmitWorkCommand) => {
+      const [job] = (await jobQueueDB.getJobs({ userAddress: command.userAddress! })).filter(
+        (queued) => (queued.payload as WorkJobPayload).clientWorkId === command.clientWorkId
+      );
+      admittedMeta = job?.meta;
+      return send(input);
+    });
+
+    await submitWork(command, ports);
+
+    expect(admittedMeta).toMatchObject({ attemptId: "submit-attempt-1" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ attemptId: "submit-attempt-1" }));
+  });
+
   it("queues wallet work for a promise this account is still taking up, and sends none of it", async () => {
     const { command, ports, send } = fixture();
     command.chainId = 42161;
@@ -717,6 +736,26 @@ describe("PWA durable submission boundary", () => {
       reason: "connection-unconfirmed",
     });
     expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("names the press that sends held work on its uploads, not the press that admitted it (PRD-1601)", async () => {
+    let failNext = true;
+    const named: unknown[] = [];
+    const execute = vi.fn(async (_jobId: string, job: Job): Promise<JobExecution> => {
+      named.push(job.meta?.attemptId);
+      if (!failNext) return { status: "complete", txHash: hash };
+      failNext = false;
+      await jobQueueDB.updateJob(job);
+      throw new Error("Network request failed");
+    });
+    const { command, ports } = adminQueueSubmit("passkey", execute);
+
+    command.attemptId = "first-press";
+    await expect(submitWork(command, ports)).rejects.toThrow();
+    command.attemptId = "second-press";
+    await submitWork(command, ports);
+
+    expect(named).toEqual(["first-press", "second-press"]);
   });
 
   it("queues a submission instead of sending while the connection is unconfirmed", async () => {

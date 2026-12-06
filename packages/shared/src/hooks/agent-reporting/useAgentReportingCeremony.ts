@@ -43,6 +43,7 @@ import {
 } from "./ceremony-stage";
 import { type CommunityOffer, readCommunityOffer } from "./community-offer";
 import { useCeremonyAccount } from "./useCeremonyAccount";
+import { useReportingCeremonyRecords } from "./useCeremonyRecords";
 import { sendGardenJoin } from "../../modules/agent-reporting/garden-join";
 import type { Address } from "../../types/domain";
 import { useReportingBrowser } from "./useReportingBrowser";
@@ -80,6 +81,9 @@ export function useAgentReportingCeremony(
     operation: null as OperationView | null,
     grant: null as GrantView | null,
     error: null as CeremonyFailure | null,
+    awaitingSigners: false,
+    // The stage the page moved from, so its records can tell a failure it saw from one it opened on.
+    previousStage: null as CeremonyStage | null,
   });
   // Once the person joins or declines, the invitation is never shown on this page again.
   const joinDecidedRef = useRef(false);
@@ -87,7 +91,13 @@ export function useAgentReportingCeremony(
   const stateRef = useRef(state);
   stateRef.current = state;
   const update = useCallback((next: Partial<typeof state>) => {
-    setState((current) => ({ ...current, ...next }));
+    // A stage counts as one the page moved from only while it held an operation or grant: the
+    // loading a reload passes through holds neither, so what it lands on is not new.
+    setState((current) => {
+      const moved = next.stage !== undefined && next.stage !== current.stage;
+      const held = current.operation || current.grant ? current.stage : null;
+      return { ...current, ...next, previousStage: moved ? held : current.previousStage };
+    });
   }, []);
 
   const fail = useCallback(
@@ -389,6 +399,7 @@ export function useAgentReportingCeremony(
             ? "failed"
             : "submitted",
       error: kind === "uncertain" ? "outcome_unknown" : null,
+      awaitingSigners: kind === "safe_proposal",
     });
   }, [account.account, client, fail, loadResource, requestId, sender, update]);
 
@@ -452,6 +463,8 @@ export function useAgentReportingCeremony(
     stateRef,
     update,
   });
+
+  useReportingCeremonyRecords(state);
 
   return {
     ...account,

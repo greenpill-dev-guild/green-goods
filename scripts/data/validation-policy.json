@@ -672,6 +672,12 @@
       ]
     },
     {
+      "check": "seam-fingerprints",
+      "intents": ["release"],
+      "note": "Every release, whatever changed, an empty diff included. A pull request's test-quality run only warns on a stale certified seam fingerprint, so parallel pull requests stop conflicting on the registry. The release refreshes them all at once: review each stale seam, then copy `check-direct-tested-seams.mjs --print-fingerprints` into scripts/data/module-seam-registry.json.",
+      "always": true
+    },
+    {
       "check": "docs-generated",
       "intents": ["push"],
       "note": "Every source a projection in scripts/docs/generate.mjs digests, the generator itself, and docs/. select-validation.test.mjs fails when this list and projectionSourcePaths() drift apart.",
@@ -1015,6 +1021,16 @@
       "budgetSeconds": 2,
       "stopRule": "stop-dependent-checks",
       "capabilities": ["dependencies"]
+    },
+    {
+      "id": "seam-fingerprints",
+      "command": "node scripts/quality/check-direct-tested-seams.mjs --require-fresh-fingerprints",
+      "risk": "a certified seam reaches a release with evidence nobody reviewed since it changed",
+      "expectedSignal": "every certified seam fingerprint matches its current evidence",
+      "freshness": "exact-inputs",
+      "budgetSeconds": 2,
+      "stopRule": "stop-dependent-checks",
+      "capabilities": []
     },
     {
       "id": "comment-policy-test",
