@@ -8,7 +8,7 @@ const INDEXER = "https://indexer.hyperindex.xyz/abc123/v1/graphql";
 const EAS = "https://arbitrum.easscan.org/graphql";
 
 // dependency_failed goes out only from a production build, decided when the module loads.
-async function load({ connected = true } = {}) {
+async function load({ connected = true, errorReporter = true } = {}) {
   vi.resetModules();
   vi.stubEnv("DEV", false);
   const { registerTelemetrySink } = await import("../../../modules/app/telemetry-sink");
@@ -26,9 +26,10 @@ async function load({ connected = true } = {}) {
     isReady: () => connected,
   };
   const unregisterSink = registerTelemetrySink(sink);
-  const unregisterReporter = registerExternalErrorReporter((error, context) => {
+  const fileReport = (error: Error, context: ExternalErrorReporterContext) => {
     filed.push({ error, context });
-  });
+  };
+  let unregisterReporter = errorReporter ? registerExternalErrorReporter(fileReport) : () => {};
   return {
     reportDependencyFailure,
     getBreadcrumbs,
@@ -36,6 +37,10 @@ async function load({ connected = true } = {}) {
     filed,
     connect: () => {
       connected = true;
+    },
+    // Sentry starts on its own path, after PostHog or before it.
+    startErrorReporter: () => {
+      unregisterReporter = registerExternalErrorReporter(fileReport);
     },
     stop: () => {
       unregisterSink();
@@ -146,8 +151,41 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    // One from before (the transport may not have taken it) and one after.
-    expect(t.filed).toHaveLength(2);
+    // PostHog is told of one before it connects, which it may not have taken, and one after;
+    // Sentry was there all along, so it took the first, and only that.
+    expect(t.tracked.filter(({ event }) => event === "dependency_failed")).toHaveLength(2);
+    expect(t.filed).toHaveLength(1);
+  });
+
+  it("reports to Sentry once it starts, though PostHog took the failure first", async () => {
+    const t = await load({ errorReporter: false });
+    try {
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.startErrorReporter();
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+    } finally {
+      t.stop();
+    }
+
+    expect(t.tracked.filter(({ event }) => event === "dependency_failed")).toHaveLength(1);
+    expect(t.filed).toHaveLength(1);
+  });
+
+  it("keeps its marks for the page when the tab's store cannot be written", async () => {
+    const t = await load();
+    const setItem = vi.spyOn(sessionStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
+    } finally {
+      setItem.mockRestore();
+      t.stop();
+    }
+
+    expect(t.filed).toHaveLength(1);
   });
 
   it("reports only the host: a path or query can carry an API key", async () => {

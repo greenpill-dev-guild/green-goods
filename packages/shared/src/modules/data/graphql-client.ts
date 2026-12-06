@@ -80,8 +80,9 @@ function isDependencyFailure(error: unknown): boolean {
   if (error instanceof TimeoutError) return true;
   const response = (error as { response?: { status?: unknown; errors?: unknown } } | null)
     ?.response;
-  // No answer at all: the request never got through (a failed fetch, a dropped connection).
-  if (!response || typeof response !== "object") return true;
+  // No answer at all: the request never got through (a failed fetch, a dropped connection), or
+  // what came back was not JSON. A request that failed before it was sent is ours to fix.
+  if (!response || typeof response !== "object") return noAnswer(error);
   const status = typeof response.status === "number" ? response.status : 0;
   if (status >= 500 || STRUGGLING_STATUSES.has(status)) return true;
   // Some services answer an overload with 200 and an error, such as the EAS index's
@@ -92,6 +93,15 @@ function isDependencyFailure(error: unknown): boolean {
     errors.every((entry) =>
       STRUGGLING_MESSAGE.test(String((entry as { message?: unknown })?.message))
     )
+  );
+}
+
+/** Each browser's words for a fetch that got no answer: "Failed to fetch", "Load failed", etc. */
+const NO_ANSWER = /fetch|network|load failed/i;
+
+function noAnswer(error: unknown): boolean {
+  return (
+    error instanceof SyntaxError || (error instanceof TypeError && NO_ANSWER.test(error.message))
   );
 }
 

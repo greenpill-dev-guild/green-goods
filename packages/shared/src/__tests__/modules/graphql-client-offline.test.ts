@@ -43,7 +43,7 @@ describe("GraphQL error telemetry connectivity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.steady = true;
-    mocks.request.mockRejectedValue(new Error("network unavailable"));
+    mocks.request.mockRejectedValue(new TypeError("network unavailable"));
     mocks.failedOnSteadyConnection.mockImplementation(() => Promise.resolve(mocks.steady));
   });
   afterEach(() => {
@@ -181,7 +181,7 @@ describe("GraphQL error telemetry connectivity", () => {
     mocks.request.mockImplementation(
       () =>
         new Promise((_, reject) => {
-          setTimeout(() => reject(new Error("network unavailable")), 3_000);
+          setTimeout(() => reject(new TypeError("network unavailable")), 3_000);
         })
     );
 

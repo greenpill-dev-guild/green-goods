@@ -12,7 +12,7 @@
  */
 
 import { addBreadcrumb } from "./error-breadcrumbs";
-import { captureExternalError } from "./external-error-reporters";
+import { captureExternalError, hasExternalErrorReporter } from "./external-error-reporters";
 import { track } from "./posthog";
 import { redactSentryString } from "./sentry-redaction";
 import { isTelemetryReady } from "./telemetry-sink";
@@ -36,11 +36,12 @@ export interface DependencyFailure {
 const REPORT_AGAIN_AFTER_MS = 30 * 60_000;
 const REPORTED_KEY = "gg_dependency_failures_reported";
 
-// This page only: endpoints already in its breadcrumbs, and reports made before telemetry was
-// connected, which are not marked for the tab because the transport may not have taken them.
+// This page only: endpoints already in its breadcrumbs, reports made before PostHog connected,
+// which are not marked for the tab because nothing may have taken them, and every mark the page
+// made, which it keeps even when the tab's store cannot.
 const breadcrumbed = new Set<string>();
 const reportedBeforeConnected = new Set<string>();
-const reportedWithoutStorage = new Map<string, number>();
+const markedHere = new Map<string, number>();
 
 function hostOf(url: string): string {
   try {
@@ -59,7 +60,7 @@ function sessionStore(): Storage | undefined {
 }
 
 function readMarks(storage: Storage | undefined): Map<string, number> {
-  if (!storage) return reportedWithoutStorage;
+  if (!storage) return new Map();
   try {
     const parsed: unknown = JSON.parse(storage.getItem(REPORTED_KEY) ?? "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
@@ -82,19 +83,23 @@ function writeMarks(storage: Storage | undefined, marks: Map<string, number>): v
   }
 }
 
-/** True when this failure should be reported; marks the endpoint as reported if so. */
-function shouldReport(key: string): boolean {
+/**
+ * True when this failure should go to one channel; marks it there if so. A report is marked for
+ * the tab only when the channel could take it (`delivered`); before then the page reports it once.
+ */
+function shouldReport(key: string, delivered: boolean): boolean {
   const now = Date.now();
   const storage = sessionStore();
   const marks = readMarks(storage);
-  const reportedAt = marks.get(key);
+  const reportedAt = marks.get(key) ?? markedHere.get(key);
   if (reportedAt !== undefined && now - reportedAt < REPORT_AGAIN_AFTER_MS) return false;
 
-  if (!isTelemetryReady()) {
+  if (!delivered) {
     if (reportedBeforeConnected.has(key)) return false;
     reportedBeforeConnected.add(key);
     return true;
   }
+  markedHere.set(key, now);
   marks.set(key, now);
   writeMarks(storage, marks);
   return true;
@@ -117,7 +122,11 @@ export function reportDependencyFailure(failure: DependencyFailure): void {
     });
   }
 
-  if (!shouldReport(key)) return;
+  // PostHog and Sentry start apart, and either can start first: each keeps its own mark, so a
+  // failure one of them could not take yet still reaches it later.
+  const toPostHog = shouldReport(key, isTelemetryReady());
+  const toErrors = hasExternalErrorReporter() && shouldReport(`${key}|errors`, true);
+  if (!toPostHog && !toErrors) return;
 
   const fingerprint = `dependency::${dependency}::${endpoint}`;
   // A rejected request's message holds the whole request and response; the first part says why.
@@ -135,17 +144,19 @@ export function reportDependencyFailure(failure: DependencyFailure): void {
 
   const reported = new Error(message);
   reported.name = error.name || "Error";
-  captureExternalError(reported, {
-    severity: "warning",
-    category: "dependency",
-    source: "GQLClient.query",
-    userAction: operationName ? `executing ${operationName} query` : "executing GraphQL query",
-    recoverable: true,
-    isOffline: false,
-    fingerprint,
-    metadata: properties,
-  });
+  if (toErrors) {
+    captureExternalError(reported, {
+      severity: "warning",
+      category: "dependency",
+      source: "GQLClient.query",
+      userAction: operationName ? `executing ${operationName} query` : "executing GraphQL query",
+      recoverable: true,
+      isOffline: false,
+      fingerprint,
+      metadata: properties,
+    });
+  }
 
-  if (IS_DEV) return;
+  if (IS_DEV || !toPostHog) return;
   track("dependency_failed", properties);
 }

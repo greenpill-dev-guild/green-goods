@@ -245,7 +245,10 @@ Private-default. These questions support QA triage, error investigation and rele
 public EAS index, the hosted indexer, the Gardens subgraph or the Hypercerts API timed out, could
 not be reached, or answered with a 5xx, 408, 429 or an overload error) is no longer an
 `error_tracked` event. The App and the Hub send `dependency_failed` at warning level instead, at
-most once per tab and endpoint every half hour, and only for a failure on a steady connection. A
+most once per tab and endpoint every half hour, and only for a failure on a steady connection.
+PostHog and Sentry keep that limit apart, since either can start first: a failure Sentry was not
+yet running to take still reaches it later. A request that failed before it was sent, such as one
+whose variables cannot be written as JSON, is not a dependency failure. A
 query the service rejected, such as a field its schema lacks, is our bug and stays an
 `error_tracked` event with category `graphql`. The properties are `dependency` (`eas`, `indexer`,
 `gardens-subgraph` or `hypercerts`), `endpoint` (the host only, since a path can carry an API key),
