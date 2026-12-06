@@ -37,7 +37,9 @@ import type {
   VoucherBooking,
   VoucherConsoleSnapshot,
   VoucherIssuerReserve,
+  VoucherVisitReportEntry,
 } from "../../../modules/commitment-pooling/voucher-console";
+import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
 import type { VoucherStartProgress } from "./useVoucherStart";
@@ -178,14 +180,17 @@ export interface PoolConsoleController {
 }
 
 /**
- * The issuer's acts on its bookings and reserve. Each signs with the issuer's
- * Safe on the voucher network, except a retried transfer, which anyone may send.
+ * The issuer's acts on its bookings and reserve: Safe files for the issuer's Safe on the voucher
+ * network, a retried transfer anyone may send, and Report Visit from the steward's own account.
  */
 export interface VoucherConsoleActs {
   /** `approveSetupAuthorization`: lets the member deposit; it is not acceptance. */
   approveBooking: (ask: VoucherAsk) => Promise<void>;
-  /** Evidence for the final split; it moves no vouchers. */
-  reportVisit: (booking: VoucherBooking) => Promise<void>;
+  /**
+   * `attachEvidence` with the report, crediting the lead provider, then `submitForConfirmation`, as
+   * one request where the wallet allows. Any pool steward may report; an unsent report only sends.
+   */
+  reportVisit: (booking: VoucherBooking, entry?: VoucherVisitReportEntry) => Promise<void>;
   /** `authorizeReturn`: the most that can come back; the holder still decides the split. */
   proposeReturn: (booking: VoucherBooking, refund: bigint) => Promise<void>;
   /**
@@ -210,6 +215,7 @@ export interface VoucherConsoleView {
   /** The booking under way on an offer, if one is. */
   bookingFor: (commitmentId: bigint) => VoucherBooking | undefined;
   acts: VoucherConsoleActs;
+  uploadPolicy?: UploadPolicyPrompt | null; // Report Visit's upload-policy prompt
 }
 
 // The projection owns the list; re-exported so the queue's callers keep one import.

@@ -18,7 +18,8 @@ import type { GraphQLReader } from "../data/graphql-client";
 import { serviceTuple } from "./service-access-chain-values";
 import { SERVICE_ISSUER_ROUTES } from "./service-issuer-metadata";
 import type { ServiceIssuerRoute } from "./service-issuer-types";
-import type { VoucherVisitReport } from "./voucher-console";
+import type { CommitmentVisitReportRecord } from "./evidence";
+import type { VoucherVisitReport, VoucherVisitReportEntry } from "./voucher-console";
 
 /** Bumped only for a change old readers cannot understand. */
 const VOUCHER_VISIT_REPORT_VERSION = 1;
@@ -78,6 +79,27 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
     photos,
     ...(note ? { note } : {}),
   };
+}
+
+/**
+ * The report record the steward's entry pins as evidence, checked as a reader will check it: a
+ * day that exists, attendance, and usable hours within the visit's hours. Throws on anything else,
+ * so a malformed report is never sent.
+ */
+export function voucherVisitReportRecord(
+  entry: Pick<VoucherVisitReportEntry, "visitedOn" | "checkedIn" | "usableHours">,
+  ofHours: number
+): CommitmentVisitReportRecord {
+  const record = {
+    version: VOUCHER_VISIT_REPORT_VERSION,
+    visitedOn: entry.visitedOn,
+    checkedIn: entry.checkedIn,
+    usableHours: entry.usableHours,
+    ofHours,
+  } as const;
+  if (!parseVoucherVisitReport({ version: 1, visitReport: record }))
+    throw new Error("Visit report is malformed");
+  return record;
 }
 
 /**

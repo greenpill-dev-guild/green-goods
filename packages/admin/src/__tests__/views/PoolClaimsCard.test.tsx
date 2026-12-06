@@ -486,6 +486,9 @@ describe("PoolClaimsCard (Review Promises)", () => {
             report: reported
               ? { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 }
               : null,
+            sent: reported,
+            returnLimit: VOUCHER,
+            returnCeiling: 0n,
           },
           stage: { kind: "in-progress" },
         }) satisfies VoucherBooking;
@@ -573,9 +576,14 @@ describe("PoolClaimsCard (Review Promises)", () => {
         const view = queue(bookingsFor([visited], { reportVisit }));
         fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
         const dialog = await screen.findByRole("dialog");
-        expect(within(dialog).getByText("Not reported yet")).toBeInTheDocument();
+        expect(within(dialog).getByLabelText(/Usable hours/)).toHaveValue("4");
         fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
-        await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visited));
+        await waitFor(() =>
+          expect(reportVisit).toHaveBeenCalledWith(
+            visited,
+            expect.objectContaining({ checkedIn: true, usableHours: 4 })
+          )
+        );
 
         const row = await screen.findByTestId("pool-booking-43");
         await waitFor(() => expect(within(row).getByText("Reported")).toBeInTheDocument());

@@ -45,7 +45,10 @@ export type {
   VoucherBooking,
   VoucherConsoleSnapshot,
   VoucherIssuerReserve,
+  VoucherVisitReportEntry,
 } from "./voucher-console";
+// A visit report's day check, for Report Visit's form (PRD-1668).
+export { isVisitDay } from "./voucher-visit-report";
 // A promise's voucher outcomes, for its inspector (PRD-1323).
 export type { CommitmentRewardOutcome, CommitmentVoucherOutcomes } from "./voucher-outcomes";
 

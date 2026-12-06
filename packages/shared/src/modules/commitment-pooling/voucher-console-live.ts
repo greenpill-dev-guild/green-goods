@@ -234,7 +234,17 @@ export async function readLiveVoucherConsole(
         voucherUnits: a.voucherUnits,
         service:
           visitHours !== null
-            ? { kind: "visit", hours: visitHours, report: null }
+            ? {
+                kind: "visit",
+                hours: visitHours,
+                report: null,
+                // Sent for the member's confirmation: a report whose send didn't go still waits.
+                sent:
+                  source.coreState === "READY_FOR_CONFIRMATION" || source.coreState === "FULFILLED",
+                returnLimit:
+                  d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
+                returnCeiling: d.issuerReturnCeiling ?? 0n,
+              }
             : {
                 kind: "units",
                 units: a.serviceUnits,

@@ -186,9 +186,10 @@ export function PoolClaimsCard({
   const bookingActs: Pick<VoucherConsoleView, "acts"> = {
     acts: {
       ...vouchers.acts,
-      reportVisit: async (booking) => {
-        await vouchers.acts.reportVisit(booking);
-        if (sendsDirectly(booking.issuer)) record(bookingRowKey(booking), "report");
+      // A report goes from the steward's own account (PRD-1668), never as a Safe file.
+      reportVisit: async (booking, entry) => {
+        await vouchers.acts.reportVisit(booking, entry);
+        record(bookingRowKey(booking), "report");
       },
       proposeReturn: async (booking, ceiling) => {
         await vouchers.acts.proposeReturn(booking, ceiling);

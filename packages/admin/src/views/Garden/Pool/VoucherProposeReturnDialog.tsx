@@ -52,7 +52,8 @@ export function VoucherProposeReturnDialog({
   const [entry, setEntry] = useState<string | null>(null);
   const service = booking?.service ?? null;
   const ended = booking?.stage.kind === "ended-early" ? booking.stage : null;
-  const units = service?.kind === "units" ? service : null;
+  // A units booking or a visit under way carries the escrow's return range itself.
+  const units = service?.kind === "units" || (service?.kind === "visit" && !ended) ? service : null;
   const limit = units ? (units.returnLimit ?? 0n) : (ended?.returnLimit ?? 0n);
   const ceiling = units?.returnCeiling ?? ended?.returnCeiling ?? 0n;
   const decimals = booking?.issuer.decimals ?? 0;

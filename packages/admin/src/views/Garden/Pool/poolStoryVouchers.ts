@@ -207,6 +207,9 @@ export const STORY_KWESI_ASK = ask(42n, STORY_KWESI, {
   setup: { approvedAt: daysAgo(2) },
 });
 
+/** A hub day's return range before any return is proposed: up to its one voucher. */
+const VISIT_RANGE = { returnLimit: VOUCHER, returnCeiling: 0n } as const;
+
 /** Mara's hub day is under way: an undated pass whose report is due. */
 export const STORY_MARA_VISIT: VoucherBooking = {
   commitmentId: 43n,
@@ -214,7 +217,7 @@ export const STORY_MARA_VISIT: VoucherBooking = {
   setupId: `0x${"a4".repeat(32)}`,
   issuer: TECH_AND_SUN,
   voucherUnits: VOUCHER,
-  service: { kind: "visit", hours: 4, report: null },
+  service: { kind: "visit", hours: 4, report: null, sent: false, ...VISIT_RANGE },
   stage: { kind: "in-progress" },
 };
 
@@ -224,6 +227,8 @@ export const STORY_MARA_REPORTED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    sent: true,
+    ...VISIT_RANGE,
     report: {
       visitedOn: STORY_VISIT_DAY,
       checkedIn: true,
@@ -360,6 +365,9 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    sent: true,
+    returnLimit: null,
+    returnCeiling: 0n,
     report: {
       visitedOn: STORY_VISIT_DAY,
       checkedIn: true,

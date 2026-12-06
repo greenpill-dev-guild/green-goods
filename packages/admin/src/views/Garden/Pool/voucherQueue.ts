@@ -154,10 +154,15 @@ export function queueBookingTag(
   if (act === "report" && booking.service.kind === "visit") {
     return {
       tag: {
-        label: formatMessage({
-          id: "hub.garden.pool.voucher.queue.visitToReport",
-          defaultMessage: "Visit to report",
-        }),
+        label: booking.service.report
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.queue.reportToSend",
+              defaultMessage: "Report to send",
+            })
+          : formatMessage({
+              id: "hub.garden.pool.voucher.queue.visitToReport",
+              defaultMessage: "Visit to report",
+            }),
         tone: "warning",
       },
       // Hub days are undated passes: the day is the one the report will record.

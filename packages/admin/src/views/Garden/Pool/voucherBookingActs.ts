@@ -19,7 +19,8 @@ export function voucherBookingAct(booking: VoucherBooking, _now: number): Vouche
     return "retry";
   // Once a return is proposed the booking waits on its holder's split, not on the steward.
   if (stage.kind === "ended-early") return stage.returnCeiling === 0n ? "propose" : null;
-  return service.kind === "visit" && service.report === null ? "report" : null;
+  // A report whose send didn't go still waits on the steward: its send is the rest of the act.
+  return service.kind === "visit" && (service.report === null || !service.sent) ? "report" : null;
 }
 
 /**
@@ -31,7 +32,14 @@ export function voucherBookingOptionalAct(booking: VoucherBooking): "propose" | 
   // A return already proposed on a booking that ended early can still be raised to its limit.
   if (stage.kind === "ended-early")
     return stage.returnCeiling > 0n && stage.returnCeiling < stage.returnLimit ? "propose" : null;
-  return stage.kind === "in-progress" && service.kind === "units" && service.returnLimit !== null
+  if (stage.kind !== "in-progress") return null;
+  if (service.kind === "units") return service.returnLimit !== null ? "propose" : null;
+  // A reported visit cut short can still get its return proposed, beside its row.
+  return service.kind === "visit" &&
+    service.report !== null &&
+    service.report.usableHours < service.report.ofHours &&
+    service.returnLimit !== null &&
+    service.returnCeiling < service.returnLimit
     ? "propose"
     : null;
 }
