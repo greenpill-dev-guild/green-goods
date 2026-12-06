@@ -9,11 +9,17 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useIntl } from "react-intl";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
+import { getCommitmentDetail } from "../../../modules/commitment-pooling/data-commitments";
 import type { CommitmentReadModel } from "../../../modules/commitment-pooling/types-core";
-import { UNAVAILABLE_VOUCHER_CONSOLE } from "../../../modules/commitment-pooling/voucher-console";
+import {
+  UNAVAILABLE_VOUCHER_CONSOLE,
+  type VoucherBooking,
+  type VoucherVisitReportEntry,
+} from "../../../modules/commitment-pooling/voucher-console";
+import { voucherVisitReportRecord } from "../../../modules/commitment-pooling/voucher-visit-report";
 import {
   prepareVoucherSafeFile,
   readLiveVoucherConsole,
@@ -22,7 +28,12 @@ import {
 import { claimActKey } from "../../../modules/transactions/act-phase";
 import type { Address } from "../../../types/domain";
 import { createMutationErrorHandler } from "../../../utils/errors/mutation-error-handler";
+import {
+  type CommitmentSendReport,
+  useCommitmentJobs,
+} from "../../commitment-pooling/useCommitmentJobs";
 import { useExpiryClock } from "../../commitment-pooling/useExpiryClock";
+import { useUploadPolicy } from "../../work/useUploadPolicy";
 import type { VoucherConsoleActs, VoucherConsoleView } from "./controller.types";
 
 /**
@@ -51,7 +62,62 @@ function downloadSafeFile(file: VoucherSafeFile) {
 /** Canonical voucher reads and reviewed Safe files; execution remains with the Safe signers. */
 export function useVoucherConsole(input: { chainId: number; garden: Address }): VoucherConsoleView {
   const { chainId, garden } = input;
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
+  // Report Visit is the promise's Add and Send, from the steward's own account on the pool's chain.
+  const jobs = useCommitmentJobs({ chainId, execution: "foreground" });
+  const { request: requestUploadPolicy, prompt: uploadPolicy } = useUploadPolicy(
+    jobs.viewer,
+    locale
+  );
+  const { enqueue, sendQueued, sendsProofWithItsSend } = jobs;
+  const reportVisit = useCallback(
+    async (booking: VoucherBooking, entry?: VoucherVisitReportEntry) => {
+      const visit = booking.service.kind === "visit" ? booking.service : null;
+      if (!visit) throw new Error("Only a hub day's visit is reported");
+      const { commitmentId } = booking;
+      // A report already on the promise whose send didn't go: send it now, nothing more.
+      if (visit.report && !visit.sent) {
+        await enqueue({ act: "sendForConfirmation", commitmentId, gardenAddress: garden });
+        return;
+      }
+      if (!entry) throw new Error("Enter the visit's report first");
+      const visitReport = voucherVisitReportRecord(entry, visit.hours);
+      // The report credits the promise's lead provider, a service offer's only contributor.
+      const promise = await getCommitmentDetail(chainId, commitmentId);
+      const provider = promise?.commitment.leadProvider ?? promise?.commitment.creator ?? null;
+      if (!provider) throw new Error("The visit's promise can't be read; try again");
+      const uploadConsent = await requestUploadPolicy();
+      let sendJobId: string | null = null;
+      let proof: CommitmentSendReport["stage"] | null = null;
+      await enqueue({
+        act: "evidence",
+        sendToo: true,
+        payload: {
+          clientEvidenceId: `visit-report-${chainId}-${commitmentId}`,
+          commitmentId,
+          gardenAddress: garden,
+          creditedContributors: [provider],
+          uploadConsent,
+          visitReport,
+          ...(entry.note?.trim() ? { note: entry.note.trim() } : {}),
+          ...(entry.photos.length > 0 ? { media: [...entry.photos] } : {}),
+        },
+        report: (event) => {
+          if (event.stage === "admitted") sendJobId = event.followUpJobId ?? null;
+          else proof = event.stage;
+        },
+      });
+      if (proof !== "landed") throw new Error("The visit's report wasn't added");
+      // A wallet that can't send both as one request signs the send second, here.
+      if (!sendsProofWithItsSend && sendJobId)
+        await sendQueued({ jobId: sendJobId, commitmentId }).catch((error: unknown) => {
+          throw new Error("The report was added, but not sent for confirmation", {
+            cause: error,
+          });
+        });
+    },
+    [chainId, enqueue, garden, requestUploadPolicy, sendQueued, sendsProofWithItsSend]
+  );
   const query = useQuery({
     queryKey: commitmentPoolingKeys.voucherConsole(chainId, garden),
     queryFn: () => readLiveVoucherConsole(input),
@@ -112,9 +178,7 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
         downloadSafeFile(
           await prepareVoucherSafeFile({ chainId, garden }, { kind: "return", booking, ceiling })
         ),
-      reportVisit: async () => {
-        throw new Error("Add visit evidence through the promise's evidence flow");
-      },
+      reportVisit,
       raiseAllowance: async () => {
         throw new Error("Published reserve policy is required before preparing a new allowance");
       },
@@ -132,12 +196,13 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
         }
       },
     };
-  }, [chainId, formatMessage, garden]);
+  }, [chainId, formatMessage, garden, reportVisit]);
   return {
     snapshot,
     // The chain's time, never before the read's own: a deadline passes between reads too.
     now: Math.max(snapshot.observedAt, Number(clock)),
     ...lookups,
     acts,
+    uploadPolicy,
   };
 }

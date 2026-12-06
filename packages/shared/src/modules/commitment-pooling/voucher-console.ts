@@ -113,6 +113,15 @@ export interface VoucherVisitReport {
   note?: string;
 }
 
+/** What the steward enters to report a visit; the day's hours come from the booking. */
+export interface VoucherVisitReportEntry {
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  photos: readonly File[];
+  note?: string;
+}
+
 export type VoucherBookingService =
   | {
       kind: "units";
@@ -123,9 +132,18 @@ export type VoucherBookingService =
     }
   /**
    * A hub day: an undated pass of `hours`, whose report is due once the booking has started and
-   * null until the steward reports it.
+   * null until the steward reports it. `sent` is true once the promise went for the member's
+   * confirmation; a report whose send didn't go still waits on the steward. The return range is
+   * the escrow's, as on a units booking: Propose Return raises the ceiling within the limit.
    */
-  | { kind: "visit"; hours: number; report: VoucherVisitReport | null }
+  | {
+      kind: "visit";
+      hours: number;
+      report: VoucherVisitReport | null;
+      sent: boolean;
+      returnLimit: bigint | null;
+      returnCeiling: bigint;
+    }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
 export type VoucherBookingStage =

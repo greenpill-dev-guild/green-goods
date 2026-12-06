@@ -11,6 +11,7 @@ import { useCallback, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
 import { AdminCard } from "@/components/AdminCard";
+import { AdminUploadConsentDialog } from "@/components/AdminUploadConsentDialog";
 import { GroupDialogs } from "./Group/GroupDialogs";
 import { PoolClaimsCard } from "./PoolClaimsCard";
 import {
@@ -137,6 +138,8 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
         {casts}
         {fundingCard}
         {fundingDialog}
+        {/* Report Visit pins the steward's photos and report, so it asks the upload policy first. */}
+        <AdminUploadConsentDialog prompt={vouchers.uploadPolicy ?? null} />
       </div>
     );
   }

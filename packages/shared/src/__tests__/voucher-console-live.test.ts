@@ -373,7 +373,20 @@ describe("live voucher steward integration", () => {
     it("reads a started hub day as a visit whose report is due", async () => {
       const f = hubDay(true, { "bafy-note": { version: 1, note: "Fixed the inverter" } });
       const view = await readLiveVoucherConsole(f.input, f.deps);
-      expect(view.bookings[0]!.service).toEqual({ kind: "visit", hours: 1, report: null });
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        hours: 1,
+        report: null,
+        sent: false,
+      });
+    });
+
+    // PRD-1668: a report whose send for confirmation didn't go still waits on the steward.
+    it("reads a visit as sent once its promise went for the member's confirmation", async () => {
+      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", sent: true });
     });
 
     it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
