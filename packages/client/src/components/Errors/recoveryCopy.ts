@@ -83,10 +83,22 @@ export function recoveryLanguage(): RecoveryLanguage {
   let stored: string | null = null;
   let storedAt = 0;
   try {
-    stored = window.localStorage.getItem("gg-language");
-    storedAt = Number(window.localStorage.getItem("gg-language-at")) || 0;
+    // The choice made on any Green Goods site, shared as a cookie (PRD-1493), comes first.
+    const shared = /(?:^|;\s*)gg-language=([^;]*)/.exec(document.cookie);
+    if (shared?.[1]) {
+      stored = decodeURIComponent(shared[1]);
+      storedAt = Number(/(?:^|;\s*)gg-language-at=(\d+)/.exec(document.cookie)?.[1]) || 0;
+    }
   } catch {
-    // Storage can be blocked. The browser language still applies.
+    // Cookies can be blocked. This site's own choice still applies.
+  }
+  if (!stored) {
+    try {
+      stored = window.localStorage.getItem("gg-language");
+      storedAt = Number(window.localStorage.getItem("gg-language-at")) || 0;
+    } catch {
+      // Storage can be blocked. The browser language still applies.
+    }
   }
   try {
     const linked = resolveLinkedLocale(

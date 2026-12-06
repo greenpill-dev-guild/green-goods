@@ -361,6 +361,32 @@ describe("AppErrorBoundary", () => {
     expect(recoveryLanguage()).toBe(language);
   });
 
+  it("weighs the link against a choice shared from another site when this site's storage is blocked", () => {
+    const chosenAt = Date.now() - 10 * 24 * 60 * 60 * 1000;
+    document.cookie = "gg-language=es; Path=/";
+    document.cookie = `gg-language-at=${chosenAt}; Path=/`;
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-GB"]);
+    const linked = (search: string) =>
+      vi.spyOn(window, "location", "get").mockReturnValue({
+        ...window.location,
+        pathname: "/agent/reporting/abc123",
+        search,
+      });
+    try {
+      // A guess yields to the shared choice; a later chat choice still wins.
+      linked("?lang=pt");
+      expect(recoveryLanguage()).toBe("es");
+      linked(`?lang=pt&chosen=${Math.floor(chosenAt / 1000) + 60}`);
+      expect(recoveryLanguage()).toBe("pt");
+    } finally {
+      document.cookie = "gg-language=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+      document.cookie = "gg-language-at=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    }
+  });
+
   // Each entry hands over its own screens from outside every boundary, so a failure of
   // everything inside it still has a screen to show, and it is that presentation's.
   it.each([

@@ -44,8 +44,10 @@ const CHOICE_SKEW_MS = 5 * 60_000;
  * Which language a reporting page opens in when its link names one, weighed against the reader's
  * stored choice and when it was made: a choice beats a guess, and the later choice wins. A guess
  * applies only where nothing is stored, and only for this visit. A choice newer than the stored
- * one replaces it (`keep`). A choice time ahead of this browser's clock counts as a guess, so a
- * hand-made link cannot outrank choices made after it. Null leaves the stored language, else the
+ * one replaces it (`keep`). A choice time more than five minutes ahead of this browser's clock
+ * counts as a guess, so a hand-made link cannot outrank choices made after it; within those five
+ * minutes it still counts as a choice, since the chat's clock may run ahead of this browser's.
+ * Null leaves the stored language, else the
  * browser's, to apply. The App's provider, the error screens and the loading screen in the
  * client's index.html make this same choice.
  */

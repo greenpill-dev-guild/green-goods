@@ -836,6 +836,8 @@ describe("presentation-specific boot fallback", () => {
   const SITE_CHOICE_SECONDS = Math.floor(Date.now() / 1000) - 10 * 24 * 60 * 60;
   it.each([
     { path: "/agent/reporting/abc123?lang=pt", stored: null, language: "pt" },
+    // Decoded as the app's parser decodes it, so both screens see the same language.
+    { path: "/agent/reporting/abc123?lang=%70t", stored: null, language: "pt" },
     {
       path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS}`,
       stored: null,
