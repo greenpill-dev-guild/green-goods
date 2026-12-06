@@ -22,6 +22,8 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 
 vi.mock("../../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: async () => ({ data: { Commitment: [] } }) },
+  createEasClient: () => ({ query: async () => ({ data: {} }) }),
+  cancellableReader: (reader: unknown) => reader,
 }));
 
 const mockGetGardens = vi.fn();
