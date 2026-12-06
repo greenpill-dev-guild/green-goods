@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { deployedIndexer, query } from "./qa-indexer";
 import { createHash } from "node:crypto";
 import {
@@ -91,6 +92,32 @@ export async function context() {
   };
 }
 export type LocalContext = Awaited<ReturnType<typeof context>>;
+
+/**
+ * The UID of the one action with this title the Hub's Action chooser offers, read with the query
+ * the Hub sends (getActions in packages/shared/src/modules/data/greengoods.ts): the chain's newest
+ * 100 actions, of which the chooser enables those whose Work window has not ended. Undefined when
+ * none is offered; more than one fails, since the preview could not tell them apart.
+ */
+async function openActionUID(hub: Page, title: string): Promise<string | undefined> {
+  const { Action: actions } = await query<{
+    Action: { id: string; title: string; endTime: string }[];
+  }>(
+    hub,
+    await deployedIndexer(hub),
+    `query QaSeedActions { Action(where: {chainId: {_eq: 42161}}, order_by: {createdAt: desc}, limit: 100) { id title endTime } }`,
+    {}
+  );
+  const now = Date.now();
+  const offered = actions.filter(
+    (action) =>
+      action.id.startsWith("42161-") &&
+      action.title.trim().toLowerCase() === title.toLowerCase() &&
+      Number(action.endTime) * 1000 >= now
+  );
+  expect(offered.length, `at most one open "${title}" action`).toBeLessThanOrEqual(1);
+  return offered[0]?.id.slice("42161-".length);
+}
 export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requireCampaign = true) {
   if (!ctx.canSeed) blocked("Needs a steward of the local QA garden.");
   const hub = await qa.openHub();
@@ -145,22 +172,23 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
   await form.getByLabel(/^amount/i).fill("1");
   let actionUID: bigint | undefined;
   if (work) {
+    // A loading chooser and an empty one both show only the placeholder, so the indexer says what
+    // the Hub's finished load offers: none is Blocked, one is waited for, and a load that never
+    // shows it fails.
+    const uid = await openActionUID(hub, "Learning Reflection");
+    if (!uid) blocked("Needs the active Learning Reflection action for this garden.");
     await form.getByRole("button", { name: "Add Action" }).click();
     const action = form.getByLabel("Action", { exact: true });
-    // The chooser fills only once the Hub has read every action's instructions, seconds after the
-    // row appears; until then it holds only its placeholder.
-    await expect
-      .poll(() => action.locator("option").count(), {
-        message: "the Action chooser lists the chain's actions",
-        timeout: 45_000,
-      })
-      .toBeGreaterThan(1);
-    const choice = action.locator("option:enabled").filter({ hasText: /^Learning Reflection$/i });
-    if (!(await choice.count()))
-      blocked("Needs the active Learning Reflection action for this garden.");
-    await expect(choice).toHaveCount(1);
-    actionUID = BigInt((await choice.getAttribute("value"))!);
-    await action.selectOption(String(actionUID));
+    // The chooser fills only once the Hub has read every action's instructions from IPFS.
+    await expect(
+      action.locator(`option[value="${uid}"]`),
+      "the Action chooser offers Learning Reflection once the Hub's action list has loaded"
+    ).toBeEnabled({ timeout: 45_000 });
+    await expect(
+      action.locator("option:enabled").filter({ hasText: /^Learning Reflection$/i })
+    ).toHaveCount(1);
+    actionUID = BigInt(uid);
+    await action.selectOption(uid);
   }
   await next.click();
   await form.getByRole("radio", { name: /^open\b/i }).click();
