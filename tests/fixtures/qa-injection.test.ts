@@ -248,10 +248,31 @@ describe("planQuery", () => {
     ).toEqual([{ commitmentId: "7" }]);
   });
 
-  it("refuses an aggregate over a changed entity instead of answering wrongly", () => {
+  it("refuses an aggregate that reads a changed field instead of answering wrongly", () => {
     expect(() =>
-      planQuery("query Q { Commitment_aggregate { aggregate { count } } }", {}, ended)
-    ).toThrow(/cannot answer/);
+      planQuery(
+        "query Q { Commitment_aggregate(where: {state: {_eq: OPEN}}) { aggregate { count } } }",
+        {},
+        ended
+      )
+    ).toThrow(/cannot answer.*changed state/);
+    expect(() =>
+      planQuery(
+        "query Q { Commitment_aggregate { nodes { state } aggregate { count } } }",
+        {},
+        ended
+      )
+    ).toThrow(/changed state/);
+  });
+
+  it("lets an aggregate through when the overlay changes nothing it reads", () => {
+    expect(
+      planQuery(
+        "query Q($c: Int!) { Commitment_aggregate(where: {chainId: {_eq: $c}}) { aggregate { count } } }",
+        { c: 42161 },
+        ended
+      )
+    ).toBeUndefined();
   });
 
   it("refuses a virtual row a query selects nested fields on", () => {
@@ -261,6 +282,145 @@ describe("planQuery", () => {
     };
     const plan = planQuery("query Q { CommitmentCycle { cycleId pool { id } } }", {}, scenario)!;
     expect(() => plan.apply({ CommitmentCycle: [] })).toThrow(/nested pool/);
+  });
+});
+
+describe("planQuery with hidden rows", () => {
+  const unpooled: Scenario = {
+    summary: "pool 3 reads as absent",
+    hide: [{ entity: "CommitmentPool", key: { id: "42161-3" } }],
+  };
+  const pools = [
+    { garden: "0xa", state: "OPEN", id: "42161-1", poolId: "1" },
+    { garden: "0xb", state: "OPEN", id: "42161-2", poolId: "2" },
+    { garden: "0xc", state: "NOT_READY", id: "42161-3", poolId: "3" },
+    { garden: "0xd", state: "NOT_READY", id: "42161-4", poolId: "4" },
+  ];
+
+  it("drops the hidden row and pages after it, reading the key it matches on", () => {
+    const plan = planQuery(
+      `query QaGardenPools($chain: Int!) {
+        CommitmentPool(where: {chainId: {_eq: $chain}}, order_by: {poolId: asc}, offset: 1, limit: 2) { garden state }
+      }`,
+      { chain: 42161 },
+      unpooled
+    )!;
+    const sent = print(plan.document);
+    expect(sent).toContain("where: {chainId: {_eq: $chain}}");
+    expect(sent).not.toMatch(/limit|offset/);
+    expect(sent).toMatch(/\{\s*garden\s+state\s+id\s+poolId\s*\}/);
+    expect(plan.apply({ CommitmentPool: pools }).CommitmentPool).toEqual([
+      { garden: "0xb", state: "OPEN" },
+      { garden: "0xd", state: "NOT_READY" },
+    ]);
+  });
+
+  it("reads a hidden row as a change only when the live answer holds it", () => {
+    const query = `query Q($garden: String!) { CommitmentPool(where: {garden: {_eq: $garden}}) { poolId } }`;
+    const hiding = planQuery(query, { garden: "0xc" }, unpooled)!;
+    expect(hiding.changes({ CommitmentPool: [{ poolId: "3", id: "42161-3" }] })).toBe(true);
+    const other = planQuery(query, { garden: "0xb" }, unpooled)!;
+    expect(other.changes({ CommitmentPool: [{ poolId: "2", id: "42161-2" }] })).toBe(false);
+    const totals = planQuery(
+      "query T { CommitmentPool_aggregate { aggregate { sum { commitmentsOffered } } } }",
+      {},
+      unpooled
+    )!;
+    const live = {
+      CommitmentPool_aggregate: { aggregate: { count: 4, sum: { commitmentsOffered: "9" } } },
+    };
+    expect(totals.changes({ ...live, qaHidden0: [{ commitmentsOffered: "2" }] })).toBe(true);
+    // A hidden row that adds nothing to the sum leaves the answer the page reads as it was.
+    expect(totals.changes({ ...live, qaHidden0: [{ commitmentsOffered: "0" }] })).toBe(false);
+    expect(totals.changes({ ...live, qaHidden0: [] })).toBe(false);
+  });
+
+  it("hides the row under every alias and leaves the rows of other keys", () => {
+    const plan = planQuery(
+      `query Q($garden: String!) {
+        mine: CommitmentPool(where: {garden: {_eq: $garden}}, limit: 1) { poolId }
+        all: CommitmentPool { poolId }
+      }`,
+      { garden: "0xc" },
+      unpooled
+    )!;
+    const data = plan.apply({
+      mine: [{ poolId: "3", id: "42161-3" }],
+      all: pools.map(({ poolId, id }) => ({ poolId, id })),
+    });
+    expect(data.mine).toEqual([]);
+    expect(data.all).toEqual([{ poolId: "1" }, { poolId: "2" }, { poolId: "4" }]);
+  });
+
+  it("applies distinct_on here, so a hidden first row of a group gives way to the next", () => {
+    const plan = planQuery(
+      `query Q {
+        CommitmentPool(distinct_on: [state], order_by: [{state: asc}, {poolId: desc}]) { poolId state }
+      }`,
+      {},
+      { summary: "pool 4 hidden", hide: [{ entity: "CommitmentPool", key: { id: "42161-4" } }] }
+    )!;
+    expect(print(plan.document)).not.toContain("distinct_on");
+    const data = plan.apply({
+      CommitmentPool: [...pools].reverse().map(({ poolId, state, id }) => ({ poolId, state, id })),
+    });
+    expect(data.CommitmentPool).toEqual([
+      { poolId: "3", state: "NOT_READY" },
+      { poolId: "2", state: "OPEN" },
+    ]);
+  });
+
+  it("takes a hidden row's share out of the counts and sums it was part of", () => {
+    const plan = planQuery(
+      `query PublicCommitmentImpactPools($chainId: Int!) {
+        CommitmentPool_aggregate(where: {chainId: {_eq: $chainId}, registrationSeen: {_eq: true}}) {
+          aggregate { sum { commitmentsOffered fulfilled: commitmentsFulfilled } }
+        }
+      }`,
+      { chainId: 42161 },
+      unpooled
+    )!;
+    const sent = print(plan.document);
+    expect(sent).toContain(
+      'qaHidden0: CommitmentPool(\n    where: {_and: [{chainId: {_eq: $chainId}, registrationSeen: {_eq: true}}, {_or: [{id: {_eq: "42161-3"}}]}]}'
+    );
+    expect(sent).toMatch(/sum \{[^}]*\}\s+count\s*\}/);
+    const data = plan.apply({
+      CommitmentPool_aggregate: {
+        aggregate: { count: 4, sum: { commitmentsOffered: "42", fulfilled: 7 } },
+      },
+      qaHidden0: [{ commitmentsOffered: "2", commitmentsFulfilled: null }],
+    });
+    expect(data).toEqual({
+      CommitmentPool_aggregate: {
+        aggregate: { sum: { commitmentsOffered: "40", fulfilled: 7 } },
+      },
+    });
+  });
+
+  it("reads a sum over no remaining rows as null and leaves the count it was asked for", () => {
+    const plan = planQuery(
+      "query Q { CommitmentPool_aggregate(where: {poolId: {_eq: 3}}) { aggregate { n: count sum { commitmentsOffered } } } }",
+      {},
+      unpooled
+    )!;
+    const data = plan.apply({
+      CommitmentPool_aggregate: { aggregate: { n: 1, sum: { commitmentsOffered: "5" } } },
+      qaHidden0: [{ commitmentsOffered: "5" }],
+    });
+    expect(data.CommitmentPool_aggregate).toEqual({
+      aggregate: { n: 0, sum: { commitmentsOffered: null } },
+    });
+  });
+
+  it("refuses aggregate shapes and by_pk reads it cannot correct for a hidden row", () => {
+    for (const query of [
+      "query Q { CommitmentPool_aggregate { aggregate { max { poolId } } } }",
+      "query Q { CommitmentPool_aggregate { nodes { poolId } } }",
+      "query Q { CommitmentPool_aggregate(limit: 2) { aggregate { count } } }",
+      'query Q { CommitmentPool_by_pk(id: "42161-1") { poolId } }',
+    ])
+      expect(() => planQuery(query, {}, unpooled), query).toThrow(/cannot answer/);
   });
 });
 
