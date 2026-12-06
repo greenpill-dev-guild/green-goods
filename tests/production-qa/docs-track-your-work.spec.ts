@@ -3,9 +3,9 @@
 // that the page's labels ship and its images load; this file follows its steps on the QA
 // gardener's own work: a submission in review, one approved and one rejected with the steward's
 // feedback, the certificate, the garden's cookie jar, and approved work counted toward a promise.
-// Each step is Blocked when the gardener's records lack what it reads. The guide's writes (a jar
-// claim, a promise's confirmation, resubmitting rejected work) stay Blocked on write approval as
-// named steps below.
+// Each step is its own test, Blocked when the gardener's records lack what that step reads, so the
+// other steps still run. The guide's writes (a jar claim, a promise's confirmation, resubmitting
+// rejected work) stay Blocked on write approval as named steps below.
 import type { Locator, Page } from "@playwright/test";
 import { getAddress } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
@@ -65,9 +65,15 @@ interface Outcome {
   feedback?: string;
 }
 
+/** Completed's longest period: a decided example older than this cannot be listed. */
+const YEAR_SECONDS = 365 * 24 * 60 * 60;
+
 /**
- * The gardener's works in the QA garden, as Your Work reads them: works the gardener attested,
- * and the latest decision on each among those the garden received.
+ * The gardener's works in the QA garden, as Your Work reads them: works the gardener attested, and
+ * the latest decision on each among those Your Work finds (sent to the garden, or, for older ones,
+ * to the gardener). Decisions are read for those works by UID, so a busy garden's newer decisions
+ * never hide an older work's. Decided examples come from the last year and carry feedback, which
+ * the guide reads.
  */
 async function ownWork(app: Page, gardener: string, garden: string) {
   const { schemas } = deployment as unknown as {
@@ -85,17 +91,24 @@ async function ownWork(app: Page, gardener: string, garden: string) {
       },
     }
   );
-  const { decisions } = await easInPage<{ decisions: Attestation[] }>(
-    app,
-    `query QaGardenDecisions($where: AttestationWhereInput) { decisions: attestations(where: $where, orderBy: [{ timeCreated: desc }], take: 500) { ${RECORD} } }`,
-    {
-      where: {
-        schemaId: { equals: schemas.workApprovalSchemaUID },
-        recipient: { equals: getAddress(garden) },
-        revoked: { equals: false },
-      },
-    }
-  );
+  const decisions: Attestation[] = [];
+  for (let start = 0; start < works.length; start += 20) {
+    const batch = works.slice(start, start + 20);
+    const { rows } = await easInPage<{ rows: Attestation[] }>(
+      app,
+      `query QaWorkDecisions($where: AttestationWhereInput) { rows: attestations(where: $where, orderBy: [{ timeCreated: desc }], take: 500) { ${RECORD} } }`,
+      {
+        where: {
+          schemaId: { equals: schemas.workApprovalSchemaUID },
+          recipient: { in: [getAddress(garden), getAddress(gardener)] },
+          revoked: { equals: false },
+          OR: batch.map((work) => ({ decodedDataJson: { contains: work.id } })),
+        },
+      }
+    );
+    decisions.push(...rows);
+  }
+  decisions.sort((a, b) => b.timeCreated - a.timeCreated);
   const latest = (work: Attestation) =>
     decisions.find((d) => String(field(d, "workUID")).toLowerCase() === work.id.toLowerCase());
   const outcome = (work: Attestation, decision?: Attestation): Outcome => ({
@@ -103,6 +116,7 @@ async function ownWork(app: Page, gardener: string, garden: string) {
     title: String(field(work, "title") ?? "").trim(),
     feedback: decision ? String(field(decision, "feedback") ?? "").trim() : undefined,
   });
+  const yearAgo = Date.now() / 1000 - YEAR_SECONDS;
   let inReview: Outcome | undefined;
   let approved: Outcome | undefined;
   let rejected: Outcome | undefined;
@@ -113,12 +127,12 @@ async function ownWork(app: Page, gardener: string, garden: string) {
       inReview ??= outcome(work);
       continue;
     }
-    // The guide reads each decision's feedback, so the walk takes decisions that have some.
+    const isApproved = field(decision, "approved") === true;
+    if (isApproved) approvedIds.push(work.id);
     const decided = outcome(work, decision);
-    if (field(decision, "approved") === true) {
-      approvedIds.push(work.id);
-      if (decided.feedback) approved ??= decided;
-    } else if (decided.feedback) rejected ??= decided;
+    if (Number(work.timeCreated) < yearAgo || !decided.feedback) continue;
+    if (isApproved) approved ??= decided;
+    else rejected ??= decided;
   }
   return { inReview, approved, rejected, approvedIds };
 }
@@ -142,6 +156,15 @@ async function yourWork(app: Page, tab: "Pending" | "Completed"): Promise<Locato
   return sheet;
 }
 
+/** Completed with its time filter on Year, as the guide says to look for older decisions. */
+async function completedThisYear(app: Page): Promise<Locator> {
+  const completed = await yourWork(app, "Completed");
+  const period = completed.getByRole("combobox", { name: "Time period", exact: true });
+  await period.selectOption("year");
+  await expect(period, `${GUIDE}: Completed's time filter is on Year`).toHaveValue("year");
+  return completed;
+}
+
 /** The App signed in as the QA gardener, with the indexer endpoint it queries. */
 async function signedInGardener(qa: QaCase) {
   const gardener = identityAddress("gardener");
@@ -162,68 +185,56 @@ async function signedInGardener(qa: QaCase) {
 test.describe("Track Your Work, walked as the gardener", () => {
   test.use({ identity: "gardener" });
 
-  test(`DOCS-017 Track Your Work guide steps walk true in the App: statuses, decisions, feedback, the certificate and the jar`, async ({
+  test("DOCS-017 Track Your Work guide step: Home names the garden and Your Work opens on Pending and Completed", async ({
     qa,
   }) => {
-    test.setTimeout(300_000);
-    const { app, gardener, garden, gardenName } = await signedInGardener(qa);
-    const { inReview, approved, rejected } = await ownWork(app, gardener, garden);
-    const missing = [
-      !inReview && "in review",
-      !approved && "approved with the steward's feedback",
-      !rejected && "rejected with the steward's feedback",
-    ].filter(Boolean);
-    if (missing.length)
-      blocked(`Needs the QA gardener's own work in the QA garden that is ${missing.join(", ")}.`);
-    const steps: string[] = [];
-
-    // 1. Open Your Work: Home names the garden, and the button opens Pending and Completed.
+    const { app, gardenName } = await signedInGardener(qa);
     await app.goto(new URL("/home", app.url()).href);
     await expect(
       app.locator('[data-component="GardenChip"]').first(),
       `${GUIDE}: Home names the garden at the top`
     ).toContainText(gardenName, { timeout: 45_000 });
-    const pending = await yourWork(app, "Pending");
-    steps.push("Your Work opens on Pending and Completed");
+    await yourWork(app, "Pending");
+    await yourWork(app, "Completed");
+  });
 
-    // 2. Read the status: the submission with the steward reads In review.
-    const reviewRow = pending
+  test("DOCS-017 Track Your Work guide step: Pending labels the submission with the steward In review", async ({
+    qa,
+  }) => {
+    const { app, gardener, garden } = await signedInGardener(qa);
+    const { inReview } = await ownWork(app, gardener, garden);
+    if (!inReview) blocked("Needs the QA gardener's own work in the QA garden that is in review.");
+    const row = (await yourWork(app, "Pending"))
       .getByTestId("pending-list")
       .getByRole("listitem")
-      .filter({ hasText: inReview!.title });
-    await expect(reviewRow.first(), `${GUIDE}: the submission in review is on Pending`).toBeVisible(
-      {
-        timeout: 30_000,
-      }
-    );
-    await expect(reviewRow.first(), `${GUIDE}: it carries the In review label`).toContainText(
+      .filter({ hasText: inReview.title });
+    await expect(row.first(), `${GUIDE}: the submission in review is on Pending`).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(row.first(), `${GUIDE}: it carries the In review label`).toContainText(
       "In review"
     );
-    steps.push("Pending labels the submission In review");
+  });
 
-    // 3. See the decision: Completed marks each outcome; each page shows the steward's feedback.
-    const completed = await yourWork(app, "Completed");
-    const decided = (outcome: Outcome, label: "Approved" | "Rejected") =>
-      completed.getByRole("listitem").filter({ hasText: outcome.title }).filter({ hasText: label });
-    await expect(
-      decided(approved!, "Approved").first(),
-      `${GUIDE}: Completed marks the approved work Approved`
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      decided(rejected!, "Rejected").first(),
-      `${GUIDE}: Completed marks the rejected work Rejected`
-    ).toBeVisible();
-    await expect(
-      completed
-        .getByRole("button", { name: "Year", exact: true })
-        .or(completed.getByRole("option", { name: "Year", exact: true })),
-      `${GUIDE}: Completed offers the Year time filter`
-    ).toHaveCount(1);
-    steps.push("Completed marks Approved and Rejected and offers Year");
-
-    await decided(approved!, "Approved").first().click();
-    await expect(app, "the approved item opens its page").toHaveURL(
-      new RegExp(`/work/${approved!.id}$`, "i")
+  test("DOCS-017 Track Your Work guide step: Completed marks approved work, its page shows the feedback and opens the certificate", async ({
+    qa,
+  }) => {
+    const { app, gardener, garden } = await signedInGardener(qa);
+    const { approved } = await ownWork(app, gardener, garden);
+    if (!approved)
+      blocked(
+        "Needs the QA gardener's own work in the QA garden approved in the last year with the steward's feedback."
+      );
+    const row = (await completedThisYear(app))
+      .getByRole("listitem")
+      .filter({ hasText: approved.title })
+      .filter({ hasText: "Approved" });
+    await expect(row.first(), `${GUIDE}: Completed marks the approved work Approved`).toBeVisible({
+      timeout: 30_000,
+    });
+    await row.first().click();
+    await expect(app, "the approved item opens its own page").toHaveURL(
+      new RegExp(`/work/${approved.id}$`, "i")
     );
     await expect(
       app.getByRole("heading", { name: "Your submission has been approved", exact: true }),
@@ -231,7 +242,7 @@ test.describe("Track Your Work, walked as the gardener", () => {
     ).toBeVisible({ timeout: 30_000 });
     await expect(app.getByText("Review feedback", { exact: true }).first()).toBeVisible();
     await expect(
-      app.getByText(approved!.feedback!, { exact: true }).first(),
+      app.getByText(approved.feedback!, { exact: true }).first(),
       `${GUIDE}: Review feedback is what the steward wrote`
     ).toBeVisible();
     const certificate = app.getByRole("button", { name: "View Certificate", exact: true });
@@ -241,50 +252,73 @@ test.describe("Track Your Work, walked as the gardener", () => {
     const record = await opened;
     await expect
       .poll(() => record.url(), { message: "View Certificate opens the work's public record" })
-      .toMatch(new RegExp(approved!.id, "i"));
+      .toMatch(new RegExp(approved.id, "i"));
     await record.close();
-    steps.push("the approved page shows its feedback and opens its certificate");
+  });
 
-    await (await yourWork(app, "Completed"))
+  test("DOCS-017 Track Your Work guide step: Completed marks rejected work, and its page says Not yet approved with the reason", async ({
+    qa,
+  }) => {
+    const { app, gardener, garden } = await signedInGardener(qa);
+    const { rejected } = await ownWork(app, gardener, garden);
+    if (!rejected)
+      blocked(
+        "Needs the QA gardener's own work in the QA garden rejected in the last year with the steward's feedback."
+      );
+    const row = (await completedThisYear(app))
       .getByRole("listitem")
-      .filter({ hasText: rejected!.title })
-      .filter({ hasText: "Rejected" })
-      .first()
-      .click();
-    await expect(app, "the rejected item opens its page").toHaveURL(
-      new RegExp(`/work/${rejected!.id}$`, "i")
+      .filter({ hasText: rejected.title })
+      .filter({ hasText: "Rejected" });
+    await expect(row.first(), `${GUIDE}: Completed marks the rejected work Rejected`).toBeVisible({
+      timeout: 30_000,
+    });
+    await row.first().click();
+    await expect(app, "the rejected item opens its own page").toHaveURL(
+      new RegExp(`/work/${rejected.id}$`, "i")
     );
     await expect(
       app.getByText("Not yet approved", { exact: true }).first(),
       `${GUIDE}: the rejected page says Not yet approved`
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      app.getByText(rejected!.feedback!, { exact: true }).first(),
+      app.getByText(rejected.feedback!, { exact: true }).first(),
       `${GUIDE}: Review feedback gives the steward's reason`
     ).toBeVisible();
-    steps.push("the rejected page says Not yet approved with the steward's reason");
+  });
 
-    // The garden's shared fund: Your Wallet, Cookies, the garden's jar and its claim form.
+  test("DOCS-017 Track Your Work guide step: Cookies opens the garden's jar with its limit, cadence, Purpose and Claim", async ({
+    qa,
+  }) => {
+    const { app, gardenName } = await signedInGardener(qa);
     await app.goto(new URL("/home", app.url()).href);
+    // The garden the guide means is the one Home names.
+    await expect(app.locator('[data-component="GardenChip"]').first()).toContainText(gardenName, {
+      timeout: 45_000,
+    });
     await app.getByRole("button", { name: "Your Wallet", exact: true }).click();
     const wallet = app.getByRole("dialog");
     await wallet.getByText("Cookies", { exact: true }).click();
-    const jars = wallet.getByRole("button", { name: /a claim/i });
+    // Each garden's jars sit under a heading with its name; only this garden's are read.
+    const heading = wallet.getByRole("heading", { name: gardenName, exact: true, level: 4 });
+    await expect(heading, `${GUIDE}: Cookies has a heading for the garden on Home`).toBeVisible({
+      timeout: 45_000,
+    });
+    const section = heading.locator("xpath=..");
+    const jar = section.getByRole("button", { name: /a claim/i }).first();
+    await expect(jar, `${GUIDE}: the garden's jar row says its limit per claim`).toBeVisible();
+    await jar.click();
+    await expect(jar).toHaveAttribute("aria-expanded", "true");
+    // The form the row opens, by the id the row names, found within this garden's section.
+    const panel = await jar.getAttribute("aria-controls");
+    if (!panel) throw new Error("The jar row names no claim form.");
+    const form = section.locator(`[id="${panel}"]`);
+    await expect(form, "the claim form opens under the same garden").toHaveCount(1);
     await expect(
-      jars.first(),
-      `${GUIDE}: Cookies lists the garden's jar with its limit per claim`
-    ).toBeVisible({ timeout: 45_000 });
-    await expect(wallet.getByText(gardenName, { exact: true }).first()).toBeVisible();
-    await jars.first().click();
-    await expect(
-      wallet.getByText(/per claim,/).first(),
+      form.getByText(/per claim,/),
       `${GUIDE}: the claim form says the limit per claim and how often`
     ).toBeVisible();
-    await expect(wallet.getByText("Purpose", { exact: false }).first()).toBeVisible();
-    await expect(wallet.getByRole("button", { name: "Claim", exact: true })).toBeVisible();
-    steps.push("Cookies opens the garden's jar with its limit, cadence, Purpose and Claim");
-
-    test.info().annotations.push({ type: "walked", description: steps.join("; ") });
+    await expect(form.getByText("Purpose", { exact: false }).first()).toBeVisible();
+    await expect(form.getByRole("button", { name: "Claim", exact: true })).toBeVisible();
   });
 
   test("DOCS-017 Track Your Work guide step: work for a promise reads Linked, Approved and Counted toward this promise", async ({
@@ -307,14 +341,27 @@ test.describe("Track Your Work, walked as the gardener", () => {
       blocked(
         "Needs the QA gardener's approved work counted toward a promise; none of their approved work is linked to one."
       );
-    await app.goto(new URL(`/home/${garden}/commitments/${links[0].commitmentId}`, app.url()).href);
+    const link = links[0];
+    await app.goto(new URL(`/home/${garden}/commitments/${link.commitmentId}`, app.url()).href);
     const linked = app.getByRole("list", { name: "Linked work" });
     await expect(linked, `${GUIDE}: the promise lists its linked work`).toBeVisible({
       timeout: 30_000,
     });
-    await expect(linked, `${GUIDE}: the work is Approved`).toContainText("Approved");
-    await expect(linked, `${GUIDE}: the work is Counted toward this promise`).toContainText(
-      "Counted toward this promise"
+    // The work's row: its status line's id ends with the work UID's first eight hex digits.
+    const prefix = link.workUID.toLowerCase().replace(/^0x/, "").slice(0, 8);
+    const status = `[role="status"][id$="-${prefix}" i]`;
+    const row = linked.getByRole("listitem").filter({ has: app.locator(status) });
+    await expect(row, "the promise lists the gardener's counted work once").toHaveCount(1);
+    await expect(row.getByRole("button").first(), `${GUIDE}: the work is Approved`).toContainText(
+      "Approved"
+    );
+    await expect(
+      row.locator(status),
+      `${GUIDE}: the work is Counted toward this promise`
+    ).toContainText("Counted toward this promise");
+    await row.getByRole("button").first().click();
+    await expect(app, "the row opens that work").toHaveURL(
+      new RegExp(`/work/${link.workUID}$`, "i")
     );
   });
 
