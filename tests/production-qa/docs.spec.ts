@@ -495,7 +495,7 @@ async function walkJoin(qa: QaCase, path: string, drift: string[]): Promise<void
   await app.getByRole("button", { name: "Filters", exact: true }).click();
   const filters = app.getByRole("dialog", { name: "Filter Gardens" });
   await expect(filters).toBeVisible();
-  await filters.getByRole("button", { name: /^Open gardens \(\d+\)$/ }).click();
+  await filters.getByRole("button", { name: /^Open gardens \(\d+\)/ }).click();
   await filters.getByRole("button", { name: /close/i }).click();
   await expect(filters).toBeHidden();
   await expect
