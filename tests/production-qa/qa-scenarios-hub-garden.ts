@@ -1,7 +1,8 @@
-// Scenarios for Hub read cases that need a garden or an action in a state the deployed indexer
-// does not hold. See qa-scenarios.ts for the rest and tests/fixtures/qa-injection.ts for how a
-// scenario changes the indexer's answers.
+// Scenarios for read cases that need an action or a promise in a state the deployed indexer does
+// not hold: ADM-189 in the Hub, and PWA-132 in the App. See qa-scenarios.ts for the rest and
+// tests/fixtures/qa-injection.ts for how a scenario changes the indexer's answers.
 import type { ScenarioBuilder } from "../fixtures/qa-injection";
+import { QA_SCENARIOS } from "./qa-scenarios";
 
 const DAY = 24 * 60 * 60;
 
@@ -45,6 +46,17 @@ const closingAction: ScenarioBuilder = async (ctx) => {
   };
 };
 
+/**
+ * PWA-132: a live promise on the QA gardener's own list, to carry the act the case leaves on the
+ * device, as PWA-113's scenario supplies one.
+ */
+const gardenerLivePromise: ScenarioBuilder = async (ctx) => {
+  const build = QA_SCENARIOS["PWA-113"];
+  if (!build) throw new Error("PWA-113's scenario, which supplies the live promise, is missing.");
+  return build(ctx);
+};
+
 export const HUB_GARDEN_SCENARIOS: Record<string, ScenarioBuilder> = {
   "ADM-189": closingAction,
+  "PWA-132": gardenerLivePromise,
 };
