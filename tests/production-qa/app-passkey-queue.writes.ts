@@ -80,18 +80,18 @@ test.describe("Passkey queue preview", () => {
       timeout: 60_000,
     });
     expect(await queuedClaims(app, id), "one take-up waits in the queue").toBe(1);
-    // Closed and opened again, still offline: the act is still waiting on the phone.
+    // Closed and opened again, still offline: the act is still waiting on the phone. Closing the
+    // installed window crashes the runner's Chromium, so the App unloads and reopens in place.
     const url = app.url();
-    await app.close();
-    const reopened = await qa.browser.context.newPage();
-    await reopened.goto(url).catch(() => undefined);
+    await app.goto("about:blank");
+    await app.goto(url).catch(() => undefined);
     await expect
-      .poll(() => queuedClaims(reopened, id).catch(() => -1), {
+      .poll(() => queuedClaims(app, id).catch(() => -1), {
         message: "the take-up survives the restart",
         timeout: 60_000,
       })
       .toBe(1);
-    await expect(reopened.getByText(WAITING, { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(app.getByText(WAITING, { exact: true })).toBeVisible({ timeout: 60_000 });
     expect(await readPromise(id)).toMatchObject({ state: STATE.requested });
     expect(qa.broadcasts).toEqual([]);
     test.info().annotations.push({
@@ -99,4 +99,15 @@ test.describe("Passkey queue preview", () => {
       description: `The take-up on promise ${id} stayed offline and was dropped with the browser.`,
     });
   });
+});
+
+test.describe("Passkey acts that must land", () => {
+  test.use({ identity: "visitor", writes: true });
+  const harness =
+    "A passkey's act sends as a UserOperation the page posts to the bundler, and the QA harness has no guarded passkey signer for an approval to let one through yet.";
+  test("PWA-112 Try Again lands a commitment act that gave up", async () => blocked(harness));
+  test("PWA-120 A queued commitment act survives closing the app and lands once", async () =>
+    blocked(harness));
+  test("PWA-121 The screen updates by itself once a queued act lands", async () =>
+    blocked(harness));
 });
