@@ -3,6 +3,7 @@ import type { JobQueueHandle } from "../../modules/job-queue/ports";
 import type { WalletSubmissionStage } from "../../modules/work/wallet-submission/types";
 import type { SubmitWorkOutcome } from "../../modules/work/submit-work-command";
 import type { Action, Address, WorkUploadConsent } from "../../types/domain";
+import type { WorkSubmissionAttempt } from "./workSubmissionFeedback";
 
 export interface UseWorkMutationOptions {
   authMode: AuthMode;
@@ -31,6 +32,8 @@ export interface WorkMutationOrigin {
   generation: number;
   activeDraftId: string | null | undefined;
   journeyId: string;
+  /** This press: its id, and the account, action and garden it started with. */
+  attempt: WorkSubmissionAttempt;
   clientWorkId?: string;
   outcome?: SubmitWorkOutcome;
   /** The queue took the work, so the draft is no longer its only copy. */

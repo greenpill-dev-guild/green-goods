@@ -52,6 +52,20 @@ export function getTelemetrySurface(): AppSurface | typeof TELEMETRY_UNKNOWN {
 
 let accountFlag: TestTrafficFlag = TELEMETRY_UNKNOWN;
 let accountGeneration = 0;
+let signedInAccount: string | null = null;
+
+/**
+ * The signed-in account, normalized, or null: set at sign-in whether or not analytics has
+ * connected, so an ending can be held to the account its attempt started under (PRD-1508).
+ */
+export function getTelemetryAccount(): string | null {
+  return signedInAccount;
+}
+
+/** How many times sign-in or sign-out has placed the account, so a press can tell one happened. */
+export function getTelemetryAccountGeneration(): number {
+  return accountGeneration;
+}
 
 /** SHA-256, hex, of an address already in its normalized spelling. */
 async function digest(normalized: string): Promise<string | null> {
@@ -69,6 +83,7 @@ export async function setTelemetryAccount(address: Address | null): Promise<Test
   accountFlag = TELEMETRY_UNKNOWN;
 
   const normalized = normalizeTelemetryAddress(address);
+  signedInAccount = normalized;
   const records = parseTestTrafficDigests(import.meta.env.VITE_TELEMETRY_TEST_ACCOUNT_DIGESTS);
   if (!normalized || !records) return TELEMETRY_UNKNOWN;
 
