@@ -1,11 +1,14 @@
 import { connectivityStore } from "../../stores/connectivity";
 import { useIntl } from "react-intl";
 import {
+  beginWorkSubmissionAttempt as beginAttempt,
+  pressedByCurrentAccount,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
   recordWorkSubmissionStart,
   showWorkStillConfirming,
   showWorkSubmissionFailure,
+  workSubmissionRecord,
 } from "./workSubmissionFeedback";
 import { createDraftUploadPersistence } from "../../modules/work/draft-upload";
 import { WorkTransactionReverted } from "../../modules/work/work-confirmation";
@@ -227,10 +230,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
             ) {
               walletRequestStartedJourneyRef.current = workSubmissionJourneyId;
               trackWorkWalletRequestStarted({
-                workSubmissionJourneyId,
-                authMode,
-                chainId,
-                actionUID,
+                ...workSubmissionRecord(origin.attempt),
                 imageCount: images.length,
                 submissionPhase: "wallet_request",
               });
@@ -264,10 +264,13 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
     onMutate: async (variables) => {
       const flow = useWorkFlowStore.getState();
+      const journeyId = flow.ensureWorkSubmissionJourneyId();
       const origin: Origin = {
         ...session.current,
         activeDraftId: flow.activeDraftId,
-        journeyId: flow.ensureWorkSubmissionJourneyId(),
+        journeyId,
+        // One id per press; its endings keep what this press was for (PRD-1508, PRD-1601).
+        attempt: beginAttempt({ journeyId, authMode, actionUID, gardenAddress }, userAddress),
       };
       origins.current.set(variables, origin);
       const work = { kind: "work", payload: variables.draft };
@@ -303,14 +306,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         imageCount: variables?.images.length ?? 0,
         workSubmissionJourneyId,
       });
-      recordWorkSubmissionStart({
-        actionUID: actionUID ?? 0,
-        authMode,
-        imageCount: variables?.images.length ?? 0,
-        workSubmissionJourneyId,
-        chainId,
-        submissionPhase: "review",
-      });
+      recordWorkSubmissionStart(origin.attempt, { imageCount: variables?.images.length ?? 0 });
 
       // --- Optimistic cache insertion ---
       // Skip for online wallet users — submitWorkDirectly handles its own optimistic insert.
@@ -374,7 +370,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
       const origin = origins.current.get(variables);
       if (!origin || !ownsSession(origin)) return;
       // The ending is recorded even when the person has left the flow (PRD-1495).
-      recordWorkSubmissionOutcome(origin, txHash, options);
+      recordWorkSubmissionOutcome(origin.attempt, origin.outcome, txHash);
       if (!ownsFlow(origin)) return;
       const isOfflineHash = typeof txHash === "string" && isOfflineTxHash(txHash);
 
@@ -437,11 +433,13 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
     onError: (error: unknown, variables, context) => {
       const origin = origins.current.get(variables);
-      if (!origin || !ownsSession(origin)) return;
+      // A screen left before another account signed in still holds the old session (PRD-1508).
+      if (!origin || !ownsSession(origin) || !pressedByCurrentAccount(origin.attempt)) return;
       // The ending is recorded even when the person has left the flow (PRD-1495).
-      if (!ownsFlow(origin)) return recordWorkSubmissionFailure(error, options, origin, variables);
+      if (!ownsFlow(origin))
+        return recordWorkSubmissionFailure(error, options, origin.attempt, variables);
       if (error instanceof UploadPolicyCancelledError) {
-        recordWorkSubmissionFailure(error, options, origin, variables);
+        recordWorkSubmissionFailure(error, options, origin.attempt, variables);
         onError?.(error);
         return;
       }
@@ -479,9 +477,10 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
       showWorkSubmissionFailure(error, {
         allowOfflineQueue,
         intl,
-        authMode,
-        actionUID,
-        gardenAddress,
+        attemptId: origin.attempt.attemptId,
+        authMode: origin.attempt.authMode,
+        actionUID: origin.attempt.actionUID,
+        gardenAddress: origin.attempt.gardenAddress,
         chainId,
         imageCount: variables?.images.length ?? 0,
         workSubmissionJourneyId,
