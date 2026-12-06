@@ -155,6 +155,7 @@ export async function submitWorkDirectly(
       },
       chainId,
       {
+        attemptId: options.attemptId,
         onEncoded: (content) => {
           uploadedContent = content;
         },

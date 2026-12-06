@@ -4,23 +4,21 @@ import { useHypercerts } from "@green-goods/shared/hooks/hypercerts/useHypercert
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
-import { EditorialHeading, EditorialKicker } from "@/components/Public/atoms";
+import { EditorialHeading } from "@/components/Public/atoms";
 import { ListSkeleton, SectionEmpty, SectionNotice } from "./GardenDetailAtoms";
 
 /**
- * Shared section shell: reveal wrapper, kicker, heading, and helper. Every section
- * renders whether or not it has content, so the ordinals stay stable across
+ * Shared section shell: reveal wrapper, heading, and helper. Every section
+ * renders whether or not it has content, so the order stays stable across
  * Gardens and an absent thing can say it is absent.
  */
 export function Section({
   id,
-  kicker,
   heading,
   helper,
   children,
 }: {
   id: string;
-  kicker: string;
   heading: string;
   helper?: string;
   children: ReactNode;
@@ -34,10 +32,9 @@ export function Section({
       aria-labelledby={id}
     >
       <header className="border-b border-stroke-soft-200 pb-6">
-        <EditorialKicker className="mb-3">{kicker}</EditorialKicker>
         <EditorialHeading id={id}>{heading}</EditorialHeading>
         {helper ? (
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-text-sub-600 md:text-base">
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-text-sub-600 md:text-base">
             {helper}
           </p>
         ) : null}
@@ -63,10 +60,6 @@ export function CertificatesSection({
   return (
     <Section
       id="public-garden-detail-certificates"
-      kicker={formatMessage({
-        id: "public.gardenDetail.section.certificates",
-        defaultMessage: "§ 03: Certificates",
-      })}
       heading={formatMessage({
         id: "public.gardenDetail.certificates.heading",
         defaultMessage: "Impact Certificates",
@@ -137,10 +130,6 @@ export function StewardsSection({ stewards, loading }: { stewards: Address[]; lo
   return (
     <Section
       id="public-garden-detail-stewards"
-      kicker={formatMessage({
-        id: "public.gardenDetail.section.stewards",
-        defaultMessage: "§ 04: Stewards",
-      })}
       heading={formatMessage({
         id: "public.gardenDetail.stewards.heading",
         defaultMessage: "Stewards",

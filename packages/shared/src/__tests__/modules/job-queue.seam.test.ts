@@ -913,10 +913,17 @@ describe("processJob", () => {
         execution: { status: "waiting", reason: "awaiting-confirmation" },
         skipped: "awaiting-confirmation",
       },
-      { execution: { status: "submitted", txHash: "0xsent" }, skipped: "pending_materialization" },
+      // It went out and the indexer has not shown it: its own ending, not a skip (PRD-1508).
+      {
+        execution: { status: "submitted", txHash: "0xsent" },
+        skipped: undefined,
+        awaitingIndex: true,
+      },
       { execution: { status: "complete", txHash: "0xtest" }, skipped: undefined },
     ] as const;
-    for (const { execution, skipped } of ends) {
+    for (const end of ends) {
+      const { execution, skipped } = end;
+      const awaitingIndex = "awaitingIndex" in end;
       const { deps, queue } = setup({
         store: createInMemoryJobQueueStore([queuedJob()]),
         executors: createFakeJobExecutorRegistry(execution),
@@ -931,6 +938,10 @@ describe("processJob", () => {
         expect(deps.analytics.jobSkipped).toHaveBeenCalledExactlyOnceWith("work", skipped, {
           explicit: false,
           started: true,
+        });
+      else if (awaitingIndex)
+        expect(deps.analytics.jobAwaitingIndex).toHaveBeenCalledExactlyOnceWith("work", {
+          explicit: false,
         });
       else expect(deps.analytics.jobProcessed).toHaveBeenCalledOnce();
       if (!skipped) expect(deps.analytics.jobSkipped).not.toHaveBeenCalled();

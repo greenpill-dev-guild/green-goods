@@ -307,7 +307,12 @@ export default function PublicShell() {
       onFocusCapture={prefetchPublicHeroOnIntent}
     >
       <SiteHeader />
-      <main className="vt-main flex flex-1 flex-col">
+      {/* The page's ground. This shell is one screen tall and the page runs past it, so until
+          now the root's background was what showed behind a section that has not faded in
+          yet. The root now takes the hero's and the footer's colour for the pull past either
+          end of the page (index.css), so the white ground is painted here, under every
+          section, and the root is seen only past the page's ends. */}
+      <main className="vt-main flex flex-1 flex-col bg-bg-white-0">
         <Outlet />
       </main>
     </div>
