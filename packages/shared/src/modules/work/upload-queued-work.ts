@@ -320,17 +320,15 @@ export async function uploadQueuedWork(
             });
             continue;
           }
-          if (
-            error instanceof UploadPolicyRequiredError ||
-            error instanceof UnpublishablePhotoError
-          )
-            itemRecords.tried([{ job }], "flagged");
+          // Recorded as flagged only once the flag is saved: an item whose save failed stays ready.
           if (error instanceof UploadPolicyRequiredError) {
             await flagItem(claim, id, {
               status: "blocked",
               reason: "upload-policy-required",
               checkedAt: checkedAt(),
-            }).catch(() => undefined);
+            })
+              .then(() => itemRecords.tried([{ job }], "flagged"))
+              .catch(() => undefined);
             continue;
           }
           // A photo that cannot be published would be refused again by preparation:
@@ -341,7 +339,9 @@ export async function uploadQueuedWork(
               photo: error.photo,
               ...(error.video ? { video: true as const } : {}),
               checkedAt: checkedAt(),
-            }).catch(() => undefined);
+            })
+              .then(() => itemRecords.tried([{ job }], "flagged"))
+              .catch(() => undefined);
             continue;
           }
           logger.warn("[UploadAll] Queued item is not ready after all", {

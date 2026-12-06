@@ -457,6 +457,38 @@ describe("useWorkUploads", () => {
     }
   });
 
+  it("records a tap made before sign-in placed the account under the account that tapped", async () => {
+    let finish!: (outcome: unknown) => void;
+    const recordItem = vi.fn();
+    mocks.createPorts.mockResolvedValueOnce({ ports: true, recordItem } as never);
+    mocks.uploadQueuedWork.mockImplementationOnce(async (_input, ports) => {
+      // Auth became ready mid-upload and placed the same account the tap was made under.
+      void setTelemetryAccount("0x1111111111111111111111111111111111111111");
+      ports.recordItem(queued("work", {}), { ending: "sent" });
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    void setTelemetryAccount(null);
+    try {
+      const { result } = renderHookWithProviders(() => useWorkUploads());
+      let uploading!: Promise<unknown>;
+      act(() => {
+        uploading = result.current.upload();
+      });
+      await waitFor(() => expect(recordItem).toHaveBeenCalled());
+      await act(async () => {
+        finish({ status: "uploaded", sent: 1, flagged: 0 });
+        await uploading;
+      });
+
+      expect(recordItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), { ending: "sent" });
+      expect(analytics.finished).toHaveBeenCalledOnce();
+    } finally {
+      void setTelemetryAccount(null);
+    }
+  });
+
   it("reports an upload that stopped unexpectedly instead of swallowing it", async () => {
     const stopped = new Error("submission-ownership-changed");
     mocks.uploadQueuedWork.mockRejectedValue(stopped);
