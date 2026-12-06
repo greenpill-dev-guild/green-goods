@@ -76,6 +76,7 @@ export function storyPoolFunding(
       obligations: [],
       transit: { dispatched: 0n, executedAwaitingConfirmation: 0n, incoming: 0n },
       disbursements: [],
+      payoutPlans: [],
       executions: [],
       limits: {
         rolesAllowanceRemaining: 5_000n * G,

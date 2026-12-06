@@ -68,6 +68,27 @@ describe("bulk payout candidates (PRD-1647)", () => {
     expect(candidates.map((entry) => entry.commitmentId)).toEqual([1n, 5n]);
   });
 
+  it("leaves out a contributor plan finalized with nothing payable, but not a beneficiary plan", () => {
+    const zeroRow = { id: "row", amount: 0n, recipient: MARIA, disbursementId: null };
+    const candidates = selectBulkPayoutCandidates({
+      garden: GARDEN,
+      commitments: [
+        kept(1n),
+        kept(2n),
+        kept(3n, { direction: "REQUEST", counterpartyKind: "GARDEN" }),
+      ],
+      disbursements: [],
+      payoutPlans: [
+        // The garden kept the whole amount, so the module completed the plan at finalization.
+        { commitmentId: 1n, finalized: true, rows: [zeroRow] },
+        { commitmentId: 2n, finalized: false, rows: [zeroRow] },
+        // A beneficiary plan carries no contributor rows and still has its payout to send.
+        { commitmentId: 3n, finalized: true, rows: [] },
+      ] as never,
+    });
+    expect(candidates.map((entry) => entry.commitmentId)).toEqual([2n, 3n]);
+  });
+
   it("offers nothing while the paying Safe's transfers are unread, and hides what this visit sent", () => {
     expect(
       selectBulkPayoutCandidates({ garden: GARDEN, commitments: [kept(1n)], disbursements: null })

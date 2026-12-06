@@ -412,4 +412,42 @@ describe("the paying Safe's limits for a payment not queued yet", () => {
     // A payout not prepared yet has no quote, so only the limits apply.
     expect(selectPaymentFundingBlock(read as never, [{ ...line, queued: null }])).toBeNull();
   });
+
+  it("counts queued payouts' quoted fees in the total the balance must cover", () => {
+    // Two queued 500 G$ payouts, each with a 10 G$ sender-paid fee: 510 G$ each fits alone, but
+    // the 1,015 G$ balance can't cover the 1,020 G$ Celo debits for both.
+    const lines = [40n, 41n].map((disbursementId) => ({
+      recipient: MARIA,
+      amount: 500n * G,
+      queued: { disbursementId, attempt: 0 },
+    }));
+    const read = funding({
+      balance: { value: 1_015n * G },
+      limits: {
+        maxTransferAmount: 1_000n * G,
+        periodAllowanceRemaining: 5_000n * G,
+        rolesAllowanceRemaining: 5_000n * G,
+      },
+      disbursements: [40n, 41n].map((disbursementId) => ({
+        id: `42161-${disbursementId}`,
+        disbursementId,
+        state: "QUEUED",
+        executionKey: null,
+        attempt: 0,
+      })),
+      executions: [],
+      commandExecutors: [],
+      executorPaused: false,
+      feeQuotes: [40n, 41n].map((disbursementId) => ({
+        id: `42161-${disbursementId}`,
+        amount: 500n * G,
+        recipient: null,
+        fee: 10n * G,
+        senderPays: true,
+      })),
+      feePolicy: { maxFeeBps: 1_000, maxFeeAmount: 50n * G },
+    });
+    expect(selectPaymentFundingBlock(read as never, lines.slice(0, 1))).toBeNull();
+    expect(selectPaymentFundingBlock(read as never, lines)).toBe("balance");
+  });
 });

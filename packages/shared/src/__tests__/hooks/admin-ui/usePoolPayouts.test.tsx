@@ -224,6 +224,32 @@ describe("usePoolPayouts (PRD-1647)", () => {
     expect(result.current.candidates).toEqual([]);
   });
 
+  it("leaves out a promise whose finalized plan has nothing left to send", async () => {
+    const settled = {
+      ...safe,
+      payoutPlans: [
+        {
+          id: "plan-1",
+          payoutPlanId: 7n,
+          commitmentId: 1n,
+          finalized: true,
+          rows: [{ id: "row-1", amount: 0n, recipient: MARIA, disbursementId: null }],
+        },
+      ],
+    } as PoolFundingSnapshot;
+    const funding = {
+      snapshot: settled,
+      isError: false,
+      refetch: async () => ({ data: settled, isError: false }),
+    };
+    const commitments = kept(2);
+    const { result } = renderHookWithProviders(() =>
+      usePoolPayouts({ chainId: 42161, garden: GARDEN, commitments, funding })
+    );
+    await waitFor(() => expect(result.current.available).toBe(true));
+    expect(result.current.candidates.map((entry) => entry.commitmentId)).toEqual([2n]);
+  });
+
   it("offers nothing until the deployed module takes one-call payments", async () => {
     mocks.support = "unsupported";
     const { result } = render(3);

@@ -145,15 +145,35 @@ export function selectPaymentLines(input: {
 }
 
 /**
- * Why the paying Safe can't send these payouts as one payment yet; null when a whole read says
- * they fit. A payout the module already queued has its fee quote, so it is checked as a dispatch
- * checks it, Celo's fee policy included. Together with the payouts not prepared yet, and what
- * earlier calls of a run sent that Celo hasn't debited, they draw down the Safe's limits.
+ * What paying these payouts draws from the paying Safe: each amount, and the sender-paid G$ fees
+ * Celo quoted for the ones already queued. A payout not prepared yet has no quote.
+ */
+export function selectPaymentDraw(
+  funding: Parameters<typeof selectQueuedTransferBlock>[0],
+  lines: readonly PaymentLine[]
+): { amounts: bigint[]; fee: bigint } {
+  const { snapshot } = funding;
+  let fee = 0n;
+  for (const line of lines) {
+    const queued = line.queued;
+    if (!queued || !snapshot) continue;
+    const row = snapshot.disbursements.find(
+      (entry) => entry.disbursementId === queued.disbursementId
+    );
+    fee += (row && snapshot.feeQuotes.find((entry) => entry.id === row.id)?.fee) ?? 0n;
+  }
+  return { amounts: lines.map((line) => line.amount), fee };
+}
+
+/**
+ * Why the paying Safe can't send these payouts as one payment yet; null when a whole read says they
+ * fit. A queued payout is checked as a dispatch checks it, Celo's fee policy included; then all of
+ * them, with what earlier calls of a run drew, count against the Safe's limits, quoted fees included.
  */
 export function selectPaymentFundingBlock(
   funding: Parameters<typeof selectQueuedTransferBlock>[0],
   lines: readonly PaymentLine[],
-  earlier: readonly bigint[] = []
+  earlier: readonly ReturnType<typeof selectPaymentDraw>[] = []
 ): PoolFundingTransferBlock | null {
   for (const line of lines) {
     if (!line.queued) continue;
@@ -166,7 +186,12 @@ export function selectPaymentFundingBlock(
     });
     if (block) return block;
   }
-  return selectPaymentTransferBlock(funding, [...earlier, ...lines.map((line) => line.amount)]);
+  const draws = [...earlier, selectPaymentDraw(funding, lines)];
+  return selectPaymentTransferBlock(
+    funding,
+    draws.flatMap((draw) => draw.amounts),
+    draws.reduce((sum, draw) => sum + draw.fee, 0n)
+  );
 }
 
 /**

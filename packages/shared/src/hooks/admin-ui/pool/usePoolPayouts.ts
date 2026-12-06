@@ -32,6 +32,7 @@ import { fundingBlocker } from "../../../modules/commitment-pooling/settlement-d
 import {
   buildCommitmentPayment,
   SETTLEMENT_PAYOUTS_PER_CALL,
+  selectPaymentDraw,
   selectPaymentFundingBlock,
   selectPaymentLines,
 } from "../../../modules/commitment-pooling/settlement-payments";
@@ -104,6 +105,7 @@ export function usePoolPayouts(input: {
         garden,
         commitments,
         disbursements: funding.snapshot && !funding.isError ? funding.snapshot.disbursements : null,
+        payoutPlans: funding.snapshot && !funding.isError ? funding.snapshot.payoutPlans : null,
         sent: handled,
       }),
     [garden, commitments, funding.snapshot, funding.isError, handled]
@@ -170,9 +172,9 @@ export function usePoolPayouts(input: {
         })),
         done: false,
       };
-      // What this run already sent or proposed: Celo hasn't debited it yet, so the Safe's reads
-      // can't show it.
-      const sentAmounts: bigint[] = [];
+      // What this run already sent or proposed, quoted fees included: Celo hasn't debited it yet,
+      // so the Safe's reads can't show it.
+      const drawn: ReturnType<typeof selectPaymentDraw>[] = [];
       const publish = (next: PoolPayoutRun) => {
         current = next;
         setRun(next);
@@ -206,15 +208,12 @@ export function usePoolPayouts(input: {
           return current;
         }
         const lines = fresh.flatMap((entry) => entry.lines);
-        const block = selectPaymentFundingBlock(
-          {
-            snapshot: freshFunding.data ?? null,
-            isError: freshFunding.isError,
-            hasStaleBalance: false,
-          },
-          lines,
-          sentAmounts
-        );
+        const read = {
+          snapshot: freshFunding.data ?? null,
+          isError: freshFunding.isError,
+          hasStaleBalance: false,
+        };
+        const block = selectPaymentFundingBlock(read, lines, drawn);
         if (block) {
           logger.warn("The paying Safe held a bulk payout call", {
             block,
@@ -240,7 +239,7 @@ export function usePoolPayouts(input: {
           mark({ status: "failed", error });
           return current;
         }
-        sentAmounts.push(...lines.map((line) => line.amount));
+        drawn.push(selectPaymentDraw(read, lines));
         setHandled((previous) => {
           const next = new Set(previous);
           for (const id of commitmentIds) next.add(id.toString());

@@ -287,6 +287,8 @@ export interface PoolFundingSnapshot {
   transit: PoolFundingTransit;
   /** Indexed settlement rows touching this Safe, retained for steward operations. */
   disbursements: PoolFundingDisbursement[];
+  /** Indexed payout plans this Safe pays, retained to tell which kept promises have nothing left to send. */
+  payoutPlans: PoolFundingPayoutPlan[];
   /** Indexed execution outcomes used to distinguish dispatch from acknowledgement pending. */
   executions: PoolFundingExecution[];
   limits: PoolFundingLimits;

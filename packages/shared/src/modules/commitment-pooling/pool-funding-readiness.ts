@@ -342,11 +342,12 @@ export function selectQueuedTransferBlock(
 }
 
 /**
- * Why payouts of `amounts` out of this Safe can't be sent as one payment yet, before any of them is
- * queued; null when a whole read says they all fit. Each payout is its own transfer against the
- * per-transfer cap, while together they draw down the period allowance, the Roles allowance and the
- * balance. Nothing is queued yet, so there is no fee quote: an amount within that fee of a limit
- * fits here, as it does for `selectExceededTransferLimit`.
+ * Why payouts of `amounts` out of this Safe can't be sent as one payment yet; null when a whole read
+ * says they all fit. Each payout is its own transfer against the per-transfer cap, while together
+ * they draw down the period allowance, the Roles allowance and the balance. `fee` is the sender-paid
+ * G$ fee Celo quoted for the payouts already queued, which the period allowance and the balance
+ * carry beside the amounts, as `selectExceededTransferLimit` counts a debit. A payout not queued yet
+ * has no quote, so an amount within that fee of a limit fits here.
  */
 export function selectPaymentTransferBlock(
   funding: TransferFundingRead & {
@@ -355,7 +356,8 @@ export function selectPaymentTransferBlock(
       "balance" | "limits" | "settlementUnavailableReasons"
     > | null;
   },
-  amounts: readonly bigint[]
+  amounts: readonly bigint[],
+  fee = 0n
 ): PoolFundingTransferBlock | null {
   const { snapshot } = funding;
   if (!snapshot || funding.isError) return "limits_unread";
@@ -373,9 +375,10 @@ export function selectPaymentTransferBlock(
   const { limits, balance } = snapshot;
   return smallestExceeded([
     ["transfer_cap", limits.maxTransferAmount, largest],
-    ["period_allowance", limits.periodAllowanceRemaining, total],
+    ["period_allowance", limits.periodAllowanceRemaining, total + fee],
+    // The Safe's allowance covers the transfers themselves, as the settlement readiness counts it.
     ["roles_allowance", limits.rolesAllowanceRemaining, total],
-    ["balance", balance?.value ?? null, total],
+    ["balance", balance?.value ?? null, total + fee],
   ]);
 }
 

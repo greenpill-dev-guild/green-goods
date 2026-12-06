@@ -15,7 +15,7 @@
  */
 
 import type { Address } from "../../types/domain";
-import type { PoolFundingDisbursement } from "./pool-funding";
+import type { PoolFundingDisbursement, PoolFundingPayoutPlan } from "./pool-funding";
 import type { RecognitionEntryInput } from "./settlement";
 import { selectSettlementPayoutKind, type SettlementPayoutKind } from "./settlement-eligibility";
 import type { CommitmentPaymentInput, PaymentLine } from "./settlement-payments";
@@ -33,6 +33,7 @@ export interface BulkPayoutCandidate {
  * The garden's kept, G$-priced promises it pays itself and hasn't sent yet. A promise with any
  * transfer past the queue (sent, paid, failed or canceled) is left to its own page, where its
  * state and recovery are; one the index hasn't caught up on is held back by `sent` until it has.
+ * A contributor plan finalized with no payable row has nothing to send and is left out too.
  * Nothing is offered while the paying Safe's transfers are unread: what was sent can't be told.
  */
 export function selectBulkPayoutCandidates(input: {
@@ -40,11 +41,21 @@ export function selectBulkPayoutCandidates(input: {
   commitments: readonly CommitmentReadModel[];
   /** The paying Safe's indexed transfers; null when unread. */
   disbursements: readonly PoolFundingDisbursement[] | null;
+  /** The paying Safe's indexed payout plans. */
+  payoutPlans?:
+    | readonly Pick<PoolFundingPayoutPlan, "commitmentId" | "finalized" | "rows">[]
+    | null;
   /** Commitments this visit already paid, by id. */
   sent?: ReadonlySet<string>;
 }): BulkPayoutCandidate[] {
   if (!input.disbursements) return [];
   const garden = input.garden.toLowerCase();
+  // A beneficiary plan pays through no contributor row, so only a contributor plan is judged here.
+  const nothingPayable = new Set(
+    (input.payoutPlans ?? [])
+      .filter((plan) => plan.finalized && !plan.rows.some((row) => row.amount > 0n))
+      .map((plan) => String(plan.commitmentId))
+  );
   const touched = new Set(
     input.disbursements
       .filter(
@@ -57,13 +68,15 @@ export function selectBulkPayoutCandidates(input: {
   return input.commitments.flatMap((commitment) => {
     const id = commitment.commitmentId.toString();
     const amount = commitment.considerationAmount ?? 0n;
+    const kind = selectSettlementPayoutKind(commitment);
     if (
       commitment.onchainState !== "FULFILLED" ||
       commitment.considerationRail !== "CELO_SETTLEMENT" ||
       commitment.payerGarden?.toLowerCase() !== garden ||
       amount <= 0n ||
       touched.has(id) ||
-      input.sent?.has(id)
+      input.sent?.has(id) ||
+      (kind === "CONTRIBUTOR_CONSIDERATION" && nothingPayable.has(id))
     ) {
       return [];
     }
@@ -71,7 +84,7 @@ export function selectBulkPayoutCandidates(input: {
       {
         commitmentId: commitment.commitmentId,
         metadataCID: commitment.metadataCID ?? null,
-        kind: selectSettlementPayoutKind(commitment),
+        kind,
         amount,
       },
     ];
