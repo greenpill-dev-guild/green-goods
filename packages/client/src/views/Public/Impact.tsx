@@ -23,7 +23,6 @@ import {
   type EditorialDomain,
   EditorialDomainChip,
   EditorialHeading,
-  EditorialKicker,
   EditorialMediaCardSkeleton,
   EditorialSelect,
   type EditorialSelectOption,
@@ -127,7 +126,12 @@ export default function ImpactPage() {
   // A read that settled without data is unknown, never zero: its markers
   // render as unavailable, and "Not public yet" stays for a confirmed 0.
   const statsUnavailable = !stats.isLoading && stats.data === undefined;
-  const counts = stats.data ?? { gardenCount: 0, fieldNoteCount: 0, attestationCount: 0 };
+  const counts = stats.data ?? {
+    gardenCount: 0,
+    contributorCount: 0,
+    fieldNoteCount: 0,
+    attestationCount: 0,
+  };
 
   const slice = evidence.data;
 
@@ -250,7 +254,18 @@ export default function ImpactPage() {
     unavailable: statsUnavailable || value === null,
     ...(value !== null && value > 0 ? { value: formatNumber(value) } : { phrase: notPublicYet }),
   });
+  // The people and the work lead. The garden count is small beside them, so it closes the
+  // strip as a sentence instead of standing as a figure of its own.
   const proofMarkers: PublicProofMarker[] = [
+    proofMarker(
+      "members",
+      formatMessage({ id: "public.home.proof.contributors", defaultMessage: "Garden members" }),
+      formatMessage({
+        id: "public.home.proof.contributorsNote",
+        defaultMessage: "Gardeners and stewards, each counted once.",
+      }),
+      counts.contributorCount
+    ),
     proofMarker(
       "work",
       formatMessage({ id: "public.home.proof.works", defaultMessage: "Approved submissions" }),
@@ -268,15 +283,6 @@ export default function ImpactPage() {
         defaultMessage: "Starting conditions, evidence standards, or progress.",
       }),
       counts.attestationCount
-    ),
-    proofMarker(
-      "gardens",
-      formatMessage({ id: "public.home.proof.gardens", defaultMessage: "Gardens" }),
-      formatMessage({
-        id: "public.home.proof.gardensNote",
-        defaultMessage: "Each with at least one approved submission.",
-      }),
-      counts.gardenCount
     ),
   ];
   if (slice?.certificateCount) {
@@ -319,12 +325,6 @@ export default function ImpactPage() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="mb-10 border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.impact.proof.kicker",
-                defaultMessage: "§ 01: Proof markers",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-impact-proof-title">
               {formatMessage({
                 id: "public.impact.proof.title",
@@ -333,16 +333,24 @@ export default function ImpactPage() {
             </EditorialHeading>
           </header>
           <PublicProofMarkers markers={proofMarkers} />
+          {!stats.isLoading && !statsUnavailable && counts.gardenCount ? (
+            <p className="mt-10 border-t border-stroke-soft-200 pt-6 font-serif text-base italic leading-[1.55] text-text-sub-600 md:text-lg">
+              {formatMessage(
+                {
+                  id: "public.home.proof.acrossGardens",
+                  defaultMessage:
+                    "Across {gardens, plural, one {# garden} other {# gardens}} with approved work.",
+                },
+                { gardens: counts.gardenCount }
+              )}
+            </p>
+          ) : null}
         </div>
       </section>
 
       <PublicCommitmentsBand />
 
       <PublicEvidencePipeline
-        kicker={formatMessage({
-          id: "public.impact.pipeline.kicker",
-          defaultMessage: "§ 03: The cycle",
-        })}
         title={formatMessage({
           id: "public.impact.pipeline.title",
           defaultMessage: "From need to learning, season after season.",
@@ -363,12 +371,6 @@ export default function ImpactPage() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="scroll-mt-8 border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.impact.ledger.kicker",
-                defaultMessage: "§ 04: Evidence ledger",
-              })}
-            </EditorialKicker>
             <EditorialHeading ref={ledgerHeadingRef} id="public-impact-ledger-title" tabIndex={-1}>
               {formatMessage({
                 id: "public.impact.ledger.title",

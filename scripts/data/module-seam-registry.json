@@ -17,8 +17,8 @@
         "conformance": ["packages/shared/src/__tests__/modules/job-queue.db.test.ts"],
         "integration": ["packages/shared/src/__tests__/modules/job-queue.imports.test.ts"]
       },
-      "reviewedAt": "2026-11-27",
-      "evidenceFingerprint": "sha256:7e0997b22e7b5606e6ce19b601f0ac6b6416545e14c7cd25aee996606fe0b3f5"
+      "reviewedAt": "2026-12-05",
+      "evidenceFingerprint": "sha256:e17ca934ce8dc878dae9f11531861e1c4356eec537207d522f3b15c44e130c13"
     },
     {
       "id": "shared-auth-session",
