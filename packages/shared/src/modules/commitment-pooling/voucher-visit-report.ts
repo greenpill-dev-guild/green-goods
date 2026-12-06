@@ -102,6 +102,15 @@ export function voucherVisitHours(
 }
 
 /**
+ * An evidence document by CID. The document store loads only when a visit's evidence is read: it
+ * binds the IPFS gateway as it loads, which most readers of this module never need.
+ */
+export async function readVisitEvidenceDocument(cid: string): Promise<unknown> {
+  const { commitmentDocumentStore } = await import("./document-store");
+  return commitmentDocumentStore.readJson(cid);
+}
+
+/**
  * Each promise's visit report: the newest evidence attached to it whose payload parses as one.
  * Only a pool steward, the lead provider or a contributor can attach evidence
  * (`ProofLib.attachEvidence`), and an offer's only contributor is its lead provider, so the chain
