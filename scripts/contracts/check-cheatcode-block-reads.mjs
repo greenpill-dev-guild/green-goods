@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isDirectRun } from "../lib/command-runner.mjs";
 import { stripSolidityNonCode } from "./check-solidity-test-names.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -18,7 +19,10 @@ const moversByValue = {
   timestamp: /\b(?:vm\.warp|skip|rewind)\s*\(/g,
   number: /\bvm\.roll\s*\(/g,
 };
-const cachedRead = /\b(?:uint\d*|int\d*)\s+(\w+)\s*=\s*(?:u?int\d*\s*\(\s*)?block\.(chainid|timestamp|number)\s*\)?\s*;/g;
+// A plain copy, a cast, or either wrapped in parentheses: `x = block.chainid`, `x = uint64(block.timestamp)`,
+// `x = (block.chainid)`. The source compiles, so the parentheses balance.
+const cachedRead =
+  /\b(?:uint\d*|int\d*)\s+(\w+)\s*=\s*(?:\(\s*)*(?:u?int\d*\s*\(\s*)?(?:\(\s*)*block\.(chainid|timestamp|number)(?:\s*\))*\s*;/g;
 
 function lineAt(source, index) {
   return source.slice(0, index).split("\n").length;
@@ -46,23 +50,35 @@ function statementEnd(code, from, limit) {
   return end === -1 || end > limit ? limit : end + 1;
 }
 
+/** Offset of the `}` that closes the block a declaration at `from` sits in. */
+function scopeEnd(code, from, limit) {
+  let depth = 0;
+  for (let index = from; index < limit; index++) {
+    if (code[index] === "{") depth++;
+    else if (code[index] === "}" && depth-- === 0) return index;
+  }
+  return limit;
+}
+
 /** Each read of a cached block value that follows a cheatcode moving that value. */
 export function cachedBlockReadsAfterCheatcode(source, file) {
   const code = stripSolidityNonCode(source);
   const findings = [];
   for (const [bodyStart, bodyEnd] of bodies(code)) {
-    const body = code.slice(0, bodyEnd);
-    for (const cached of body.slice(bodyStart).matchAll(cachedRead)) {
+    for (const cached of code.slice(bodyStart, bodyEnd).matchAll(cachedRead)) {
       const [, name, value] = cached;
       const assignedEnd = bodyStart + cached.index + cached[0].length;
+      // Only the local's own block can read it; a same-named local in a sibling block is another variable.
+      const scope = code.slice(0, scopeEnd(code, assignedEnd, bodyEnd));
       const mover = new RegExp(moversByValue[value].source, "g");
       mover.lastIndex = assignedEnd;
-      const moved = mover.exec(body);
+      const moved = mover.exec(scope);
       if (!moved) continue;
-      const movedEnd = statementEnd(code, moved.index, bodyEnd);
-      const read = new RegExp(`\\b${name}\\b`, "g");
+      const movedEnd = statementEnd(code, moved.index, scope.length);
+      // A member such as `config.home` is not the local.
+      const read = new RegExp(`(?<![\\w.])${name}\\b`, "g");
       read.lastIndex = movedEnd;
-      const later = read.exec(body);
+      const later = read.exec(scope);
       if (!later) continue;
       findings.push({
         file,
@@ -111,6 +127,4 @@ function main() {
   }
 }
 
-// Compare real paths: where the repository sits behind a symlink, an absolute argv[1] differs from
-// the resolved module path, and a plain comparison would skip the check and exit 0.
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(scriptPath)) main();
+if (isDirectRun(import.meta.url)) main();

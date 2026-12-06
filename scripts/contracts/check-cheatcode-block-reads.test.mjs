@@ -26,6 +26,62 @@ test("flags a cached timestamp read after a second warp, cast or not", () => {
   }
 });
 
+test("flags a copy wrapped in parentheses, with or without a cast", () => {
+  for (const assignment of [
+    "uint256 home = (block.chainid);",
+    "uint256 home = ((block.chainid));",
+    "uint64 home = (uint64(block.chainid));",
+  ]) {
+    const findings = reads([`        ${assignment}`, "        vm.chainId(10);", "        vm.chainId(home);"].join("\n"));
+    assert.equal(findings.length, 1, assignment);
+    assert.equal(findings[0].line, 5, assignment);
+  }
+});
+
+test("accepts a member and a sibling block's local that share the cached local's name", () => {
+  assert.deepEqual(
+    reads(
+      [
+        "        uint256 home = block.chainid;",
+        "        assertEq(home, 31337);",
+        "        vm.chainId(10);",
+        "        assertEq(config.home, 7);",
+      ].join("\n"),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    reads(
+      [
+        "        {",
+        "            uint256 home = block.chainid;",
+        "            assertEq(home, 31337);",
+        "        }",
+        "        vm.chainId(10);",
+        "        {",
+        "            uint256 home = 7;",
+        "            assertEq(home, 7);",
+        "        }",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("flags a read in a block nested inside the local's scope", () => {
+  const findings = reads(
+    [
+      "        uint256 home = block.chainid;",
+      "        vm.chainId(10);",
+      "        if (true) {",
+      "            vm.chainId(home);",
+      "        }",
+    ].join("\n"),
+  );
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].line, 6);
+});
+
 test("flags reads after forge-std skip and rewind, and a block number after vm.roll", () => {
   assert.equal(reads(["        uint256 t = block.timestamp;", "        skip(1);", "        assertEq(t, 0);"].join("\n")).length, 1);
   assert.equal(reads(["        uint256 t = block.timestamp;", "        rewind(1);", "        assertEq(t, 0);"].join("\n")).length, 1);
