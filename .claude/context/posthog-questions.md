@@ -85,15 +85,14 @@ Reviewing an agent workflow: any HogQL block must match a HogQL block in this fi
 
 ## Test traffic
 
-Every App, Hub and Agent event says whether it came from one of our test accounts or gardens:
-`is_test_account` and `is_test_garden` are `true`, `false` or `unknown` (PRD-1560). A question that
-counts people or their work leaves test traffic out with
-`AND coalesce(toString(properties.is_test_account), 'unknown') != 'true'`, and the same for
-`is_test_garden` where it reads a garden. The canonical blocks below do not carry it yet: add it
-to a question's block, with a version note, when that block is next revised, rather than to a run
-of it. The flags stay `unknown` until the deployments list the
-test accounts, gardens and campaigns (`TELEMETRY_TEST_ACCOUNTS`, `TELEMETRY_TEST_GARDENS`,
-`TELEMETRY_TEST_CAMPAIGNS`), so check a window's `unknown` share before trusting a split.
+Test traffic is left out in PostHog itself: each project's test account filter (Project settings,
+"Filter out internal and test users", on by default) drops the test gardens by address
+(`gardenAddress`, `garden_address`, `gardenId`, `garden_id`), internal emails, localhost, and the
+`development`, `test`, `staging`, `preview` and `testnet` environments. Keep that list in PostHog;
+no deployment variable lists test accounts or gardens. A HogQL block reads the filter only through
+the query tools' test-account switch, so a block run as raw SQL leaves the test gardens out itself
+with a `garden_address` condition. Until December 2026 events also carried `is_test_account` and
+`is_test_garden`, which always said `unknown` because no deployment listed its test traffic.
 
 ## Privacy boundary
 
@@ -220,9 +219,8 @@ address, amount or email.
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
 `destination_type`, `source_route` and `chain_id`. A Card Endow funding keys its garden by the
-campaign's slug, not an address, so its `is_test_garden` is placed against the Agent's
-`TELEMETRY_TEST_CAMPAIGNS` slugs instead (PRD-1601); a funding named by a garden address is placed
-against the test gardens as before. Unset, both say `unknown`.
+campaign's name, not an address, so it carries `campaign`; one named by a garden address carries
+`garden_address`, which the test account filter reads (PRD-1601).
 
 ## Signing page events
 

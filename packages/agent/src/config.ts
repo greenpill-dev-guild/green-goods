@@ -67,10 +67,6 @@ export interface Config {
 
   posthogApiKey?: string;
   analyticsEnabled: boolean;
-  /** Comma-separated test account and garden addresses that mark our own traffic (PRD-1560). */
-  telemetryTestAccounts?: string;
-  telemetryTestGardens?: string;
-  telemetryTestCampaigns?: string;
   sentryDsn?: string;
   sentryEnabled: boolean;
   sentryTracesSampleRate: number;
@@ -171,9 +167,6 @@ export function loadConfig(): Config {
       : undefined,
 
     posthogApiKey,
-    telemetryTestAccounts: process.env.TELEMETRY_TEST_ACCOUNTS,
-    telemetryTestGardens: process.env.TELEMETRY_TEST_GARDENS,
-    telemetryTestCampaigns: process.env.TELEMETRY_TEST_CAMPAIGNS,
     analyticsEnabled,
     sentryDsn,
     sentryEnabled,

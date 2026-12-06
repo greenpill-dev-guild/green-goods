@@ -108,12 +108,17 @@ export function tagExternalExceptions(event: CaptureResult | null): CaptureResul
 /**
  * Stamp every event with this build's segmentation (PRD-1560), autocaptured ones included.
  * PostHog captures the first `$pageview` inside `init`, before the app registers its super
- * properties, and a returning browser still holds the last visit's release and account flag.
+ * properties, and a returning browser still holds the last visit's release. It may also hold the
+ * test flags earlier builds registered, which nothing sets now: they are dropped.
  */
 export function segmentEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
-  const properties = event.properties ?? {};
-  return { ...event, properties: { ...properties, ...getTelemetrySegmentation(properties) } };
+  const {
+    is_test_account: _account,
+    is_test_garden: _garden,
+    ...properties
+  } = event.properties ?? {};
+  return { ...event, properties: { ...properties, ...getTelemetrySegmentation() } };
 }
 
 /** Development hosts whose exceptions must never reach the shared production project. */

@@ -90,9 +90,6 @@ async function main(): Promise<void> {
     // The same environment and release the Sentry reports carry (PRD-1560).
     environment: config.nodeEnv,
     release: config.sentryRelease,
-    testAccounts: config.telemetryTestAccounts,
-    testGardens: config.telemetryTestGardens,
-    testCampaigns: config.telemetryTestCampaigns,
   });
 
   logger.info(

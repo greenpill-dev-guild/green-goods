@@ -270,8 +270,8 @@ export function enrichEventProperties(
 
   return {
     ...properties,
-    // Where the event came from and whether it was ours, read at the moment it happened.
-    ...getTelemetrySegmentation(properties),
+    // Where the event came from, read at the moment it happened.
+    ...getTelemetrySegmentation(),
     is_online: typeof navigator !== "undefined" ? navigator.onLine : true,
     connection_type:
       typeof navigator !== "undefined"
