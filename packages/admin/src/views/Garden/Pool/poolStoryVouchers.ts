@@ -218,9 +218,6 @@ export const STORY_MARA_VISIT: VoucherBooking = {
   stage: { kind: "in-progress" },
 };
 
-/** Mara has been to the hub: the visit is in, and it waits for Tech and Sun's report. */
-export const STORY_MARA_VISITED: VoucherBooking = STORY_MARA_VISIT;
-
 /** Tech and Sun reported Mara's whole day yesterday: it waits on Mara to confirm. */
 export const STORY_MARA_REPORTED: VoucherBooking = {
   ...STORY_MARA_VISIT,
