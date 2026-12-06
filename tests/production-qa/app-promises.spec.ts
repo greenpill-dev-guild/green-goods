@@ -899,8 +899,13 @@ test("PWA-135 An action that closes while the composer is open stops placement a
   await next.click();
   await expect(review).toBeVisible();
   await expect(app.getByRole("definition").filter({ hasText: closing.title })).toBeVisible();
+  // The review counts as read once its end has been on screen, which can happen by itself while
+  // the button that scrolls there is being pressed; it goes away either way.
   const readToEnd = app.getByRole("button", { name: "Read to the end", exact: true });
-  if (await readToEnd.isVisible()) await readToEnd.click();
+  await expect(async () => {
+    if (await readToEnd.isVisible()) await readToEnd.click({ timeout: 2000 });
+    await expect(readToEnd).toHaveCount(0);
+  }).toPass({ timeout: 15000 });
   await expect(place, "placement is open while the action takes Work").toBeEnabled();
   await expect(reason).toHaveCount(0);
   await test.info().attach("Review before the action closes", {
