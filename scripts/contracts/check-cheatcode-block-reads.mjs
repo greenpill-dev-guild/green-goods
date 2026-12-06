@@ -29,8 +29,9 @@ const cachedRead =
 /** Calls that move `value`: the cheatcodes and the helpers known to reach one. */
 function moverPattern(value, helpers = []) {
   const names = [...cheatcodes[value], ...helpers];
-  // Not a member call such as `list.skip(3)`, and not a helper's own declaration.
-  return new RegExp(`(?<![\\w.])(?<!function\\s+)(?:${names.join("|")})\\s*\\(`, "g");
+  // Not a member call such as `list.skip(3)` (though `this._helper()` is the contract's own helper),
+  // and not a helper's own declaration.
+  return new RegExp(`(?:(?<=\\bthis\\.)|(?<![\\w.]))(?<!function\\s+)(?:${names.join("|")})\\s*\\(`, "g");
 }
 
 function lineAt(source, index) {
@@ -85,8 +86,8 @@ function loops(code, from, limit) {
 /**
  * Names of the functions in `codes` that reach a cheatcode moving each value, directly or through
  * another such function, starting from the names in `known`. `codes` are sources with comments and
- * strings already stripped. Callers pass one test file plus what the shared fixtures in test/helpers
- * yield, not the whole tree: names repeat across files, and matching every same-named function
+ * strings already stripped. Callers pass one test file plus what the shared fixtures in the test
+ * tree's helpers folders yield, not the whole tree: names repeat across files, and matching every same-named function
  * would mark hundreds of unrelated calls. Test functions and setUp are never called, so they are
  * not helpers.
  */
@@ -163,8 +164,8 @@ function main() {
       const source = fs.readFileSync(file, "utf8");
       return { file, source, code: stripSolidityNonCode(source) };
     });
-    const sharedRoot = path.join(testRoot, "helpers") + path.sep;
-    const shared = cheatcodeHelpers(files.filter(({ file }) => file.startsWith(sharedRoot)).map(({ code }) => code));
+    const inHelpers = (file) => path.relative(testRoot, file).split(path.sep).includes("helpers");
+    const shared = cheatcodeHelpers(files.filter(({ file }) => inHelpers(file)).map(({ code }) => code));
     const findings = files.flatMap(({ file, source, code }) =>
       cachedBlockReadsAfterCheatcode(source, path.relative(repoRoot, file), cheatcodeHelpers([code], shared)),
     );

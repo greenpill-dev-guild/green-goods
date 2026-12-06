@@ -160,7 +160,7 @@ test("treats a call to a helper that reaches a cheatcode, directly or through an
     "    }",
     "    function testT_case() public {",
     "        uint256 home = block.chainid;",
-    "        _viaHelper();",
+    "        this._viaHelper();",
     "        vm.chainId(home);",
     "    }",
     "}",
@@ -178,7 +178,7 @@ test("treats a call to a helper that reaches a cheatcode, directly or through an
 
 test("ignores a member call named like a cheatcode and an assignment to the local", () => {
   assert.deepEqual(
-    reads(["        uint256 t = block.timestamp;", "        list.skip(3);", "        assertEq(t, 1);"].join("\n")),
+    reads(["        uint256 t = block.timestamp;", "        timeline.rewind(3);", "        assertEq(t, 1);"].join("\n")),
     [],
   );
   assert.deepEqual(
