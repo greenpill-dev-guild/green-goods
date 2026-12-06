@@ -1,11 +1,12 @@
 /**
  * PublicProofBand empty + populated state tests.
  *
- * Locks the band's contract: five confirmed counts (what the listed Gardens have
- * documented, then the commitments members kept). When every count is zero the
- * band shows one explanatory line instead of five "0"s that read as a broken
- * state; a count that could not be read is a dash, never zero; and the commitment
- * count loads on its own.
+ * Locks the band's contract: three confirmed figures lead (garden members,
+ * approved submissions, then the commitments members kept) and one sentence
+ * closes the record with the garden and assessment counts. When every count is
+ * zero the band shows one explanatory line instead of "0"s that read as a broken
+ * state; a count that could not be read is a dash or stays out of the sentence,
+ * never zero; and the commitment count loads on its own.
  *
  * @vitest-environment happy-dom
  */
@@ -31,10 +32,8 @@ import {
 } from "../../components/Public/PublicProofBand";
 
 const LABELS = [
-  en["public.home.proof.gardens"],
   en["public.home.proof.contributors"],
   en["public.home.proof.works"],
-  en["public.home.proof.assessments"],
   en["public.pool.impact.kept.label"],
 ];
 
@@ -60,11 +59,11 @@ function renderBand(props: PublicProofBandProps) {
   );
 }
 
-/** Each marker's label paired with the figure printed above it. */
+/** Each marker's label paired with its figure. */
 function figures() {
   return Array.from(document.querySelectorAll("dl > div")).map((marker) => [
-    marker.querySelector("p:nth-of-type(2)")?.textContent,
-    marker.querySelector("p:first-of-type")?.textContent,
+    marker.querySelector("dt")?.textContent,
+    marker.querySelector("dd")?.textContent,
   ]);
 }
 
@@ -73,7 +72,7 @@ describe("PublicProofBand", () => {
     cleanup();
   });
 
-  it("shows the record, then the commitments, in one band", () => {
+  it("leads with members, approved work and kept promises, then closes on the gardens", () => {
     renderBand({
       gardens: 8,
       contributors: 41,
@@ -82,12 +81,21 @@ describe("PublicProofBand", () => {
       commitmentsKept: 5n,
     });
     expect(figures()).toEqual([
-      [LABELS[0], "8"],
-      [LABELS[1], "41"],
-      [LABELS[2], "38"],
-      [LABELS[3], "2"],
-      [LABELS[4], "5"],
+      [LABELS[0], "41"],
+      [LABELS[1], "38"],
+      [LABELS[2], "5"],
     ]);
+    expect(
+      screen.getByText("Across 8 gardens with approved work, and 2 published assessments.")
+    ).toBeInTheDocument();
+  });
+
+  it("leaves a count it could not read out of the closing sentence", () => {
+    renderBand({ gardens: 1, contributors: 4, works: 3, assessments: null, commitmentsKept: 1n });
+    expect(screen.getByText("Across 1 garden with approved work.")).toBeInTheDocument();
+    cleanup();
+    renderBand({ gardens: null, contributors: 4, works: 3, assessments: 2, commitmentsKept: 1n });
+    expect(screen.queryByText(/with approved work/)).toBeNull();
   });
 
   it("shows the single explanatory line when every count is zero", () => {

@@ -2,14 +2,19 @@
  * @vitest-environment happy-dom
  */
 
+import en from "@green-goods/shared/i18n/en.json";
+import es from "@green-goods/shared/i18n/es.json";
+import pt from "@green-goods/shared/i18n/pt.json";
 import { AppProvider } from "@green-goods/shared/providers/App";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { useIntl } from "react-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildBootHeroCopy } from "../../vite/boot-hero-copy";
 
 const INDEX_HTML = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+const CATALOGUES = { en, es, pt } as Record<"en" | "es" | "pt", Record<string, string>>;
 const MAIN_SOURCE = readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8");
 
 function inlineScript(id: string): string {
@@ -241,10 +246,19 @@ function runController(
   options: {
     navigator?: BootNavigator;
     window?: BootWindow;
+    /** The hero copy the build writes into the shell, and the page it is asked for. */
+    heroCopy?: unknown;
+    bootPath?: string;
   } = {}
 ) {
   document.body.innerHTML = bootMarkup();
   document.documentElement.dataset.bootPresentation = presentation;
+  if (options.heroCopy) {
+    (document.getElementById("boot-hero-copy") as HTMLElement).textContent = JSON.stringify(
+      options.heroCopy
+    );
+  }
+  if (options.bootPath) document.documentElement.dataset.bootPath = options.bootPath;
 
   const windowLike = options.window ?? (window as unknown as BootWindow);
   const navigatorLike = options.navigator ?? (navigator as unknown as BootNavigator);
@@ -350,6 +364,8 @@ describe("presentation-specific boot fallback", () => {
     document.head.innerHTML = "";
     delete document.documentElement.dataset.theme;
     delete document.documentElement.dataset.bootPresentation;
+    delete document.documentElement.dataset.bootPath;
+    delete document.documentElement.dataset.bootDevice;
     document.documentElement.removeAttribute("lang");
     delete (window as Window & { __GG_CLEAR_BOOT_FALLBACK?: () => void }).__GG_CLEAR_BOOT_FALLBACK;
     delete (window as Window & { __GG_MARK_BOOT_FAILED?: () => void }).__GG_MARK_BOOT_FAILED;
@@ -481,6 +497,72 @@ describe("presentation-specific boot fallback", () => {
     expect(website).toHaveAttribute("aria-hidden", "true");
     expect(fallback).not.toHaveAttribute("role");
     expect(fallback).not.toHaveAttribute("aria-live");
+  });
+
+  // A static page's hero is fixed copy, which the build writes into the shell: the first
+  // frame is then the page itself, so nothing is held back and nothing is swapped later.
+  it("draws a static page's real hero at once, in place of the bars", () => {
+    const { fallback, website } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(fallback).toHaveAttribute("data-hero-copy");
+    expect(website).toHaveAttribute("aria-hidden", "true");
+    const title = document.getElementById("boot-hero-title") as HTMLElement;
+    expect(Array.from(title.children).map((line) => line.textContent)).toEqual([
+      "From good",
+      "intentions to",
+      "green outcomes",
+    ]);
+    expect(Array.from(title.querySelectorAll("em")).map((word) => word.textContent)).toEqual([
+      "good",
+      "green",
+    ]);
+    expect(document.getElementById("boot-hero-lede")).toHaveTextContent(
+      CATALOGUES.en["public.home.hero.lede"]
+    );
+    const actions = Array.from(document.querySelectorAll("#boot-hero-actions .boot-hero-button"));
+    expect(
+      actions.map((action) => [action.textContent, action.getAttribute("data-emphasis")])
+    ).toEqual([
+      ["Explore Gardens", "primary"],
+      ["Support a Garden", "secondary"],
+    ]);
+    expect(
+      Array.from(document.querySelectorAll(".boot-hero-nav-link")).map((link) => link.textContent)
+    ).toEqual(["Gardens", "Impact", "Fund", "Actions"]);
+    expect(document.getElementById("boot-hero-image")).toHaveAttribute(
+      "src",
+      "%BASE_URL%images/hero-home-optimized.avif"
+    );
+    // The fallback is a picture of the page for a moment: nothing in it takes focus.
+    expect(document.querySelector("#boot-website-skeleton :is(a, button)")).toBeNull();
+  });
+
+  it("leads a phone's home hero with the install action, as the app does", () => {
+    document.documentElement.dataset.bootDevice = "mobile";
+    runController("website", { heroCopy: buildBootHeroCopy(CATALOGUES, false), bootPath: "/" });
+
+    expect(
+      Array.from(document.querySelectorAll("#boot-hero-actions .boot-hero-button")).map(
+        (action) => action.textContent
+      )
+    ).toEqual(["Install App", "Explore Gardens"]);
+  });
+
+  it("keeps the bars and their delay for a page whose hero is not fixed copy", () => {
+    const { fallback } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/gardens/0xabc",
+    });
+
+    expect(fallback).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(200);
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(fallback).not.toHaveAttribute("data-hero-copy");
+    expect(document.getElementById("boot-hero-copy-slot")).toHaveAttribute("hidden");
   });
 
   it("shows the PWA loader immediately", () => {
