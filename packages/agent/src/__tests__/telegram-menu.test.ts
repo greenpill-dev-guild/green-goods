@@ -122,7 +122,6 @@ describe("Telegram private command menus", () => {
   it("holds every chat's menu for as long as a Telegram rate limit asks", async () => {
     let clock = 1_000_000;
     const limited = new TelegramError({
-      ok: false,
       error_code: 429,
       description: "Too Many Requests: retry after 120",
       parameters: { retry_after: 120 },
