@@ -315,8 +315,16 @@ test.describe("ADM-203 requester A reads the decline and asks again", () => {
     if (declined?.state !== "declined" || declined.id !== savedId("decline"))
       blocked("Needs requester A's request from this job, declined by the steward.");
     expect(declined.canAskAgain).toBe(true);
-    await expect(dialog.getByText("Request declined", { exact: true })).toBeVisible();
-    await expect(dialog.getByText(declined.reason!, { exact: false })).toBeVisible();
+    // A decline that can be asked again keeps the review open: an info line carries the outcome
+    // and the steward's reason, and Send Request stays the way to ask again
+    // (packages/admin/src/components/Layout/StewardAccessRequest.tsx, the declined Alert).
+    // An info Alert is a status region (packages/shared/src/components/Alert.tsx).
+    const outcome = dialog.getByRole("status").filter({
+      hasText: "This request was declined. You can ask again when the garden allows a new request.",
+    });
+    await expect(outcome).toBeVisible();
+    await expect(outcome).toContainText(declined.reason!);
+    await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeEnabled();
     await expectNoRole(a);
     const fresh = await send(qa, page, dialog, a, "resubmit");
     expect(fresh.id).not.toBe(declined.id);
