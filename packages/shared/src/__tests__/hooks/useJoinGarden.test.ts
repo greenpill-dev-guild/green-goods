@@ -319,7 +319,7 @@ describe("hooks/garden/useJoinGarden", () => {
       const { result } = renderHookWithProviders(() => useJoinGarden(), { queryClient });
 
       let txHash: string | undefined;
-      const { sent } = await captureSendActs(async () => {
+      const { endings } = await captureSendActs(async () => {
         await act(async () => {
           txHash = await result.current.joinGarden(MOCK_ADDRESSES.garden);
         });
@@ -334,7 +334,9 @@ describe("hooks/garden/useJoinGarden", () => {
         attemptId: expect.any(String),
       });
       const [{ attemptId }] = vi.mocked(trackGardenJoinAlreadyMember).mock.calls[0]!;
-      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
+      expect(endings).toEqual([
+        expect.objectContaining({ attempt_id: attemptId, act: "garden_join", outcome: "failed" }),
+      ]);
     });
 
     describe("the active garden (DL-147)", () => {
@@ -445,7 +447,7 @@ describe("hooks/garden/useJoinGarden", () => {
     it("records a declined prompt as cancelled, not a conversion failure", async () => {
       const { result } = renderWithRejection(new Error("User rejected the request."));
 
-      const { sent } = await captureSendActs(async () => {
+      const { endings } = await captureSendActs(async () => {
         await act(async () => {
           await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
             "User rejected the request."
@@ -459,7 +461,13 @@ describe("hooks/garden/useJoinGarden", () => {
         attemptId: expect.any(String),
       });
       const [{ attemptId }] = vi.mocked(trackGardenJoinCancelled).mock.calls[0]!;
-      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
+      expect(endings).toEqual([
+        expect.objectContaining({
+          attempt_id: attemptId,
+          act: "garden_join",
+          outcome: "cancelled",
+        }),
+      ]);
       // The funnel event drives `failures.conversion-kill`; an abort is not a kill.
       expect(trackGardenJoinFailed).not.toHaveBeenCalled();
       // Nor is a user changing their mind an exception worth dashboarding.
@@ -474,7 +482,7 @@ describe("hooks/garden/useJoinGarden", () => {
         new Error(`An unknown RPC error occurred.\n\nRequest Arguments:\n  from: ${signerAddress}`)
       );
 
-      const { sent } = await captureSendActs(async () => {
+      const { endings } = await captureSendActs(async () => {
         await act(async () => {
           await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
             "An unknown RPC error occurred."
@@ -482,7 +490,9 @@ describe("hooks/garden/useJoinGarden", () => {
         });
       });
       const [{ attemptId }] = vi.mocked(trackGardenJoinFailed).mock.calls[0]!;
-      expect(sent).toContain(`"attempt_id":"${attemptId.toLowerCase()}"`);
+      expect(endings).toEqual([
+        expect.objectContaining({ attempt_id: attemptId, act: "garden_join", outcome: "failed" }),
+      ]);
 
       expect(trackGardenJoinFailed).toHaveBeenCalledWith({
         gardenAddress: MOCK_ADDRESSES.garden,
