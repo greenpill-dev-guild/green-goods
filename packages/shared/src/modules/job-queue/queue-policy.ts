@@ -13,6 +13,12 @@ export class ActRefusedByChain extends Error {
   }
 }
 
+/** The press that started a queued job's Submit, when its build kept one (PRD-1601). */
+export function attemptIdOf(job: Job): string | undefined {
+  const attemptId = job.meta?.attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
+
 export function createOfflineTxHash(jobId: string): `0x${string}` {
   const paddedId = jobId.replace(/-/g, "").substring(0, 56).padStart(56, "0");
   return `0xoffline_${paddedId}` as `0x${string}`;
