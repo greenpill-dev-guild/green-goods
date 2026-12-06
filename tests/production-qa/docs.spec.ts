@@ -7,14 +7,26 @@
 // What it does not judge: whether each screenshot still shows the current screen (its pixels are not compared), and
 // the order of the steps. The docs site follows production, so production runs are the ones the catalog asks for
 // (requiresProduction); a beta run shows the drift the next release will bring.
+//
+// DOCS-016's steps need state on a signed-in device (work still on the phone, one upload that failed). That state
+// lives only on a device, so its walk runs on injected device rows (tests/fixtures/qa-injection-device.ts,
+// GREEN_GOODS_QA_INJECT=1); without them its labels and images are still judged, and its steps are Blocked.
 import type { Locator, Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
+import {
+  failedWork,
+  onDevice,
+  queuedWork,
+  rememberActiveGarden,
+  seedDevice,
+} from "../fixtures/qa-injection-device";
 import { qaAttestationUid } from "../fixtures/qa-injection-eas";
 import { INJECTED_ASSESSMENT } from "./qa-scenarios-docs-membership";
 import {
   blocked,
   expect,
   type Identity,
+  identityAddress,
   profile,
   type QaCase,
   signInApp,
@@ -47,6 +59,7 @@ const GUIDES: Guide[] = [
     id: "DOCS-016",
     name: "Recover Unsent Work",
     path: "/community/gardener-guide/recovery-and-sync",
+    walk: "gardener",
   },
   {
     id: "DOCS-017",
@@ -541,8 +554,179 @@ async function walkJoin(qa: QaCase, path: string, drift: string[]): Promise<void
     drift.push(`${path}: a garden the gardener belongs to is not in My gardens`);
 }
 
+const WAITING_TITLE = "SYNTHETIC QA ONLY - DOCS-016 saved work";
+const FAILED_TITLE = "SYNTHETIC QA ONLY - DOCS-016 failed upload";
+
+/** The labels the guide says an item in Your Work → Pending can carry. */
+const PENDING_LABELS = [
+  "Draft",
+  "To upload",
+  "Checking",
+  "Can't upload",
+  "Didn't upload",
+  "In review",
+];
+
+/**
+ * DOCS-016's steps on a device that holds unsent Work: work saved and not uploaded, and one upload
+ * that failed after its five tries. Step 1 reads Your Work → Pending and each item's label; step 3
+ * opens the failed item, reads its notice and its bar, and takes Discard as far as Keep, then
+ * through. Nothing here sends: Upload all, Upload now and Try Again are read, never pressed, and
+ * Discard only removes the item from this device.
+ *
+ * The device is offline from before the rows are written to the end, as the guide allows ("Looking
+ * at what is waiting works offline"). Online, the App prepares saved work in the background, and a
+ * production build asks the agent to sign an upload for it, which this read-only run must refuse.
+ */
+async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promise<void> {
+  const garden = profile.gardenAddress;
+  const chainId = profile.chainId;
+  const gardener = identityAddress("gardener");
+  if (!garden || !chainId || !gardener)
+    throw new Error("The private profile must name the QA gardener, garden and chain.");
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  if (!activeInjection()) {
+    const reason =
+      "Following the steps needs unsent Work on this device, including a failed upload; a fresh browser holds none (run with injected state).";
+    // Drift found without the walk is still drift; otherwise the steps were not judged.
+    if (!drift.length) blocked(reason);
+    notRun("steps 1 and 3", reason);
+    return;
+  }
+  const off = (step: string, what: string) => drift.push(`${path}: ${step}: ${what}`);
+
+  const home = new URL("/home", app.url()).href;
+  // Offline, the App's code comes from its service worker's precache, which is complete once the
+  // worker is active and controls the page. Going offline sooner leaves screens it cannot load.
+  const controlled = () => app.evaluate(() => Boolean(navigator.serviceWorker.controller));
+  await app.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  if (!(await controlled())) await app.reload();
+  await expect
+    .poll(controlled, { message: "the App's service worker controls the page", timeout: 60_000 })
+    .toBe(true);
+  await app.context().setOffline(true);
+  await rememberActiveGarden(app, {
+    chainId,
+    account: gardener,
+    garden,
+    description: "the QA garden remembered as the gardener's active garden",
+  });
+  const waiting = queuedWork({ account: gardener, chainId, garden, title: WAITING_TITLE });
+  const failed = failedWork({ account: gardener, chainId, garden, title: FAILED_TITLE });
+  await seedDevice(
+    app,
+    [waiting, failed],
+    "work saved and not uploaded, and work whose upload failed after five tries"
+  );
+  // Home as a fresh tab opens it, offline, so the App reads the queue it now holds.
+  await app.evaluate(() => sessionStorage.clear());
+  await app.goto(home);
+
+  // Step 1: Your Work shows a number, and Pending gives each item a label the guide names.
+  const button = app.getByTestId("work-dashboard-button");
+  await expect(button, "Home offers Your Work").toBeEnabled({ timeout: 45_000 });
+  const badge = button.getByTestId("notification-badge");
+  await expect(badge, "Your Work shows a number while work is on the phone").toBeVisible({
+    timeout: 30_000,
+  });
+  if (Number((await badge.innerText()).trim()) < 2)
+    off("step 1", `Your Work shows ${(await badge.innerText()).trim()} for two items on the phone`);
+  await button.click();
+  const sheet = app.getByRole("dialog", { name: "Your Work" });
+  await expect(sheet, "Your Work opens").toBeVisible({ timeout: 30_000 });
+  const pendingTab = sheet
+    .getByRole("group", { name: "Work sections" })
+    .getByRole("button", { name: "Pending" });
+  await pendingTab.click();
+  await expect(pendingTab).toHaveAttribute("aria-current", "true");
+  const list = sheet.getByTestId("pending-list");
+  await expect(list, "Pending lists the items on the phone").toBeVisible({ timeout: 30_000 });
+  const row = (title: string) => list.locator("li").filter({ hasText: title });
+  for (const title of [WAITING_TITLE, FAILED_TITLE])
+    await expect(row(title), `Pending lists "${title}"`).toBeVisible({ timeout: 30_000 });
+  for (const [title, item] of [
+    [WAITING_TITLE, "the saved item"],
+    [FAILED_TITLE, "the failed upload"],
+  ] as const) {
+    const text = await row(title).innerText();
+    const label = PENDING_LABELS.find((candidate) => text.includes(candidate));
+    test.info().annotations.push({
+      type: `Pending, ${item}`,
+      description: text.replace(/\s+/g, " ").replace(title, "").trim(),
+    });
+    // The guide names the failed upload's label itself, so that item is held to it below.
+    if (title === FAILED_TITLE) continue;
+    if (!label) off("step 1", `${item} carries none of the labels the guide lists`);
+  }
+  const failedText = (await row(FAILED_TITLE).innerText()).replace(/\s+/g, " ");
+  if (!failedText.includes("Didn't upload"))
+    off(
+      "step 1",
+      `a failed upload is not labeled "Didn't upload" (its row reads "${failedText.replace(FAILED_TITLE, "").trim()}")`
+    );
+  // Upload all needs a connection and an item ready to send, so offline it is read, not required.
+  const sendAll = sheet.getByTestId("upload-all").or(sheet.getByTestId("prepare-uploads"));
+  test.info().annotations.push({
+    type: "Pending, send control (offline)",
+    description: (await sendAll.count()) ? (await sendAll.first().innerText()).trim() : "none",
+  });
+  await test
+    .info()
+    .attach("DOCS-016 step 1, Your Work Pending (guide: client-work-recovery-rich.png)", {
+      body: await app.screenshot(),
+      contentType: "image/png",
+    });
+
+  // Step 3: the failed item's page says what happened, and its bar offers the guide's choices.
+  await row(FAILED_TITLE).click();
+  await expect(app, "the failed item opens its page").toHaveURL(/\/work\//, { timeout: 30_000 });
+  const bar = app.getByTestId("work-upload-footer");
+  await expect(bar, "the failed item's page has its bar").toBeVisible({ timeout: 30_000 });
+  const discard = bar.getByTestId("work-discard");
+  const uploadNow = bar.getByTestId("work-send-now");
+  if (!(await uploadNow.isVisible())) off("step 3", "the failed item's bar offers no Upload now");
+  else if ((await uploadNow.innerText()).trim() !== "Upload now")
+    off(
+      "step 3",
+      `the failed item's bar offers "${(await uploadNow.innerText()).trim()}", not Upload now`
+    );
+  await expect(discard, "the failed item's bar offers Discard").toBeVisible();
+  await expect(discard).toHaveText("Discard");
+  test.info().annotations.push({
+    type: "failed item, page",
+    description: (await app.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 400),
+  });
+  await test.info().attach("DOCS-016 step 3, the failed item", {
+    body: await app.screenshot(),
+    contentType: "image/png",
+  });
+
+  // Discard asks first: Keep leaves the item, Discard removes it from this device.
+  await discard.click();
+  // A destructive confirmation is announced as an alertdialog (ConfirmDialog).
+  const confirm = app.getByRole("alertdialog").filter({ hasText: "Discard this work?" });
+  await expect(confirm, 'Discard asks "Discard this work?"').toBeVisible({ timeout: 15_000 });
+  await test.info().attach("DOCS-016 step 3, Discard this work? (guide: client-work-discard.png)", {
+    body: await app.screenshot(),
+    contentType: "image/png",
+  });
+  await confirm.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(confirm, "Keep closes the question").toBeHidden();
+  expect(await onDevice(app, failed), "Keep leaves the saved item on the phone").toBe(true);
+  await discard.click();
+  await expect(confirm).toBeVisible({ timeout: 15_000 });
+  await confirm.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect
+    .poll(() => onDevice(app, failed), { message: "Discard removes the item from the phone" })
+    .toBe(false);
+  expect(await onDevice(app, waiting), "the other saved item stays").toBe(true);
+}
+
 test.describe("guide walks", () => {
   const joining = GUIDES.find((guide) => guide.id === "DOCS-014")!;
+  const unsent = GUIDES.find((guide) => guide.id === "DOCS-016")!;
   const assessment = GUIDES.find((guide) => guide.id === "DOCS-020")!;
   test.describe("as a gardener", () => {
     test.use({ identity: "gardener" });
@@ -553,6 +737,14 @@ test.describe("guide walks", () => {
       const drift = await guideDrift(qa, joining);
       await walkJoin(qa, joining.path, drift);
       judge(joining.path, drift);
+    });
+    test(`${unsent.id} ${unsent.name} guide walks true: its labels ship, its images load and its steps hold on a device with unsent work`, async ({
+      qa,
+    }) => {
+      test.setTimeout(360_000);
+      const drift = await guideDrift(qa, unsent);
+      await walkUnsentWork(qa, unsent.path, drift);
+      judge(unsent.path, drift);
     });
   });
   test.describe("as a steward", () => {
