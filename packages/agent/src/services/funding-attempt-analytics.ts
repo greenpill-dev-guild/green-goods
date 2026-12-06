@@ -19,8 +19,8 @@ const FUNDING_ENDINGS: Partial<Record<FundingIntentStatus, FundingAttemptOutcome
 };
 
 /**
- * What a funding is about: a garden by address, or for Card Endow the campaign it names by slug,
- * placed against the test campaigns (PRD-1601). Any other garden name stays unplaced.
+ * What a funding is about: a garden by address, or for Card Endow the campaign it names, so
+ * PostHog's test account filter can leave test fundings out (PRD-1601).
  */
 function fundingSubject(record: FundingIntentRecord): AgentEventSubject {
   return record.fundingIntent === "endow"

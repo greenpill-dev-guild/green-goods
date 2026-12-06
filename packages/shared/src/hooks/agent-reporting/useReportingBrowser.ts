@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { readLinkLanguage, withLinkLanguage } from "../../modules/agent-reporting/link-language";
 import { detectMobileBrowser, getOpenInBrowserUrl } from "../../utils/app/browser";
 
 type Platform = "ios" | "android" | "unknown";
@@ -37,7 +38,11 @@ export function useReportingBrowser() {
     if (typeof window === "undefined") return;
     // The chat link is this page's origin and path. A query or fragment someone added to it is
     // never copied or handed to another app, where it could be read as that app's own options.
-    const url = `${window.location.origin}${window.location.pathname}`;
+    // Only the language the chat named goes along, read back and written again, so the page opens
+    // in it in the other browser too.
+    const page = `${window.location.origin}${window.location.pathname}`;
+    const language = readLinkLanguage(window.location.search);
+    const url = language ? withLinkLanguage(page, language) : page;
     let copied = false;
     try {
       await navigator.clipboard.writeText(url);
