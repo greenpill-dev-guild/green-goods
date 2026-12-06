@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Approval, GuardRefusal } from "./production-qa-guard";
 import { QA_KEY_ENV, QaSigner, SendRefused, takeQaKeys, type WriteTarget } from "./qa-signer";
 import { buildGardenJoinProofMessage } from "../../packages/shared/src/public-contracts/join-request-auth";
+import { buildProfileAvatarMessage } from "../../packages/shared/src/public-contracts/profile-avatar";
 
 // Synthetic fixtures only: a throwaway key and addresses that belong to no garden or tester.
 const KEY = `0x${"11".repeat(32)}`;
@@ -203,6 +204,52 @@ describe("the QA signer", () => {
     ]);
     expect(answers.filter((x) => x?.ok)).toHaveLength(1);
     expect(await qa.answerJoinProof(grant.origin, params)).toBeNull();
+    await expect(qa.sendTransaction({ to: GARDEN, data: "0x" })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(calls).not.toContain("eth_sendRawTransaction");
+    expect(claims()).toEqual([]);
+  });
+
+  it("signs each approved profile photo message once, in order, and never broadcasts", async () => {
+    const calls = fakeRpc();
+    const qa = signer(),
+      grant = target.approval.cases[0];
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const avatar = (avatarUri: string | null, expectedVersion: number) => [
+      buildProfileAvatarMessage({
+        chainId: 42161,
+        address: signerAddress,
+        avatarUri,
+        expectedVersion,
+        issuedAt,
+      }),
+      signerAddress,
+    ];
+    const save = avatar("ipfs://bafkreibem5blmzdv6n74z3jyjlomuoeqbomswxy72tvbygx5yni3m3l3bi", 0);
+    const remove = avatar(null, 1);
+    await expect(
+      qa.authorize([], [], undefined, undefined, ["set", "clear"])
+    ).rejects.toMatchObject({ code: "wrong-target" });
+    grant.profileAvatar = ["set", "clear"];
+    grant.maxFeeWei = "0";
+    grant.maxBroadcasts = 0;
+    await expect(qa.authorize([], [], undefined, undefined, ["clear"])).rejects.toMatchObject({
+      code: "wrong-target",
+    });
+    await qa.authorize([], [], undefined, undefined, ["set", "clear"]);
+    // Another origin, or the removal before the save, is not signed.
+    expect(await qa.answerProfileAvatar("https://other.example", save)).toBeNull();
+    expect(await qa.answerProfileAvatar(grant.origin, remove)).toBeNull();
+    const answers = await Promise.all([
+      qa.answerProfileAvatar(grant.origin, save),
+      qa.answerProfileAvatar(grant.origin, save),
+    ]);
+    expect(answers.filter((answer) => answer?.ok)).toHaveLength(1);
+    expect(await qa.answerProfileAvatar(grant.origin, save)).toBeNull();
+    expect((await qa.answerProfileAvatar(grant.origin, remove))?.ok).toBe(true);
+    expect(await qa.answerProfileAvatar(grant.origin, remove)).toBeNull();
+    expect(qa.signed).toEqual(["profile photo set", "profile photo clear"]);
     await expect(qa.sendTransaction({ to: GARDEN, data: "0x" })).rejects.toMatchObject({
       code: 4001,
     });

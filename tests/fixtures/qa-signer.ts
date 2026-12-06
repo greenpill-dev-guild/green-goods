@@ -53,6 +53,7 @@ import {
 } from "./qa-withdrawal";
 
 import { matchesJoinProof, type JoinIntent } from "./qa-join-proof";
+import { matchesProfileAvatar, type ProfileAvatarAction } from "./qa-profile-avatar";
 
 export type SignerRole = "steward" | "gardener" | "evaluator";
 
@@ -177,6 +178,8 @@ export class QaSigner {
   readonly signed: string[] = [];
   private authorized = false;
   private joinProof?: JoinIntent;
+  /** The profile photo messages this case may still sign, in order. */
+  private profileAvatar: ProfileAvatarAction[] = [];
   cancelledJoinProofs = 0;
   private approvedCase: ApprovedCase | undefined;
   private contracts = new Set<Address>();
@@ -234,11 +237,16 @@ export class QaSigner {
     contracts: string[],
     calldata: string[] = [],
     acceptsCall?: (data: Hex) => boolean | Promise<boolean>,
-    joinProof?: JoinIntent
+    joinProof?: JoinIntent,
+    profileAvatar: ProfileAvatarAction[] = []
   ): Promise<void> {
     this.authorized = false;
     this.joinProof = undefined;
-    if ((!contracts.length && !joinProof) || !contracts.every((c) => isAddress(c))) {
+    this.profileAvatar = [];
+    if (
+      (!contracts.length && !joinProof && !profileAvatar.length) ||
+      !contracts.every((c) => isAddress(c))
+    ) {
       throw new Error("A write case names the contracts it calls");
     }
     const estimate =
@@ -279,7 +287,14 @@ export class QaSigner {
         "wrong-target",
         "This case has no approval for this garden request signature"
       );
+    const approvedAvatar = this.approvedCase.profileAvatar ?? [];
+    if (profileAvatar.some((action, i) => approvedAvatar[i] !== action))
+      throw new GuardRefusal(
+        "wrong-target",
+        "This case has no approval for these profile photo signatures, in this order"
+      );
     this.joinProof = joinProof;
+    this.profileAvatar = [...profileAvatar];
     this.contracts = new Set(contracts.map((c) => getAddress(c)));
     this.calldata = calldata.map((fragment) => fragment.toLowerCase().replace(/^0x/, ""));
     this.acceptsCall = acceptsCall;
@@ -314,6 +329,28 @@ export class QaSigner {
     }
     const result = await this.account.signMessage({ message });
     this.signed.push("garden request " + intent.kind + " " + intent.action);
+    return { ok: true as const, result };
+  }
+
+  /**
+   * Signs the App's profile photo message for the next action this case authorized, once, when a
+   * page on the approved origin asks with the exact message for this signer and chain
+   * (tests/fixtures/qa-profile-avatar.ts). Returns null for anything else, which the wallet then
+   * treats as any other message. Nothing is broadcast.
+   */
+  async answerProfileAvatar(callerUrl: string, params: unknown) {
+    const next = this.profileAvatar[0];
+    if (!this.authorized || !next) return null;
+    const target = await this.observed(0n);
+    const approval = preflight(this.target.approval, target);
+    if (originOf(callerUrl) !== target.origin || !approval.profileAvatar?.includes(next))
+      return null;
+    const message = matchesProfileAvatar(params, next, this.address, target.chainId);
+    // A second answer for the same step, raced in while this one awaited, finds it spent.
+    if (!message || this.profileAvatar[0] !== next) return null;
+    this.profileAvatar.shift();
+    const result = await this.account.signMessage({ message });
+    this.signed.push(`profile photo ${next}`);
     return { ok: true as const, result };
   }
 
