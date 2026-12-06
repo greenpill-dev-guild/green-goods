@@ -101,7 +101,10 @@ export const ReportVisitNotSent: Story = {
     report({
       booking: {
         ...STORY_MARA_REPORTED,
-        service: { ...(STORY_MARA_REPORTED.service as never), sent: false },
+        service: {
+          ...(STORY_MARA_REPORTED.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
+          sent: false,
+        },
       },
     }),
   play: async () => {
