@@ -605,8 +605,15 @@ export interface Injection {
   error?: string;
   /** Requests answered with the scenario applied, the page's and the test's own. */
   queries: number;
-  /** Of those, the answers the page itself received: an injected pass needs at least one. */
+  /**
+   * Of those, the answers the page itself received. An injected pass needs at least one, or a row
+   * written to the device that the page then read.
+   */
   pageAnswers: number;
+  /** Rows the test wrote into the page's own storage (`qa-injection-device.ts`). */
+  deviceRows: number;
+  /** What those rows hold, for the receipt and the report. */
+  device?: string;
   /** An IPFS document the scenario supplies, for test helpers that fetch outside the browser. */
   document(cid: string): unknown | undefined;
   /** Answers a query the test sends itself, outside the browser, with the scenario applied. */
@@ -663,6 +670,7 @@ export async function installInjection(
   const injection: Injection = {
     queries: 0,
     pageAnswers: 0,
+    deviceRows: 0,
     document: (cid) => (built ? documentFor(built, cid) : undefined),
     async answer(endpoint, query, variables, post) {
       foundEndpoint(endpoint);
