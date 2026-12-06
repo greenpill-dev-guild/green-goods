@@ -1,3 +1,4 @@
+import { beginSignIn, endSignInWithout, isSignInPending } from "../../modules/app/signInAttempts";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { getAppKit } from "../../config/appkit";
@@ -14,6 +15,17 @@ import { logger } from "../../modules/app/logger";
 import type { WalletConnectFailure } from "../../types/auth";
 import type { AuthActor } from "../../workflows/authActor";
 import { WalletModalContext } from "./useWalletModalOpen";
+
+/**
+ * The chooser closed without a connection: the sign-in press ended. Its last failure in the
+ * chooser says why, and a declined wallet or a plain close is the person's choice, not a failure.
+ */
+function endWalletSignIn(lastFailure: string | undefined): void {
+  const cancelled = !lastFailure || lastFailure === "rejected" || lastFailure === "cancelled";
+  endSignInWithout("wallet", cancelled ? "cancelled" : "failed", {
+    reason: lastFailure ?? "cancelled",
+  });
+}
 
 /**
  * Time on screen a phone wallet gets to answer once it is chosen, counted afresh
@@ -46,6 +58,8 @@ interface WalletConnectAttempt {
   choice: WalletChoice | null;
   /** A wallet in this attempt timed out; a later answer is still recorded. */
   timedOut: boolean;
+  /** Why the current choice failed, which names the press's ending if the chooser closes now. */
+  lastFailure?: AuthWalletConnectFailureReason;
 }
 
 /** The modal names wallets as their makers do ("Rabby Wallet"); telemetry keeps a fixed set. */
@@ -87,8 +101,9 @@ export function useWalletConnectLifecycle(
   // Keys the modal's event subscription to the attempt; the ref holds its progress.
   const [attemptStartedAt, setAttemptStartedAt] = useState<number | null>(null);
   const [failure, setFailure] = useState<WalletConnectFailure | null>(null);
-  // The only state from which a connected wallet signs the member in (AuthProvider).
-  const unauthenticated = snapshot.matches("unauthenticated");
+  // The states from which a connected wallet signs the member in: signed out, or after a failed
+  // sign-in, which no screen dismisses (useWalletSignInActions).
+  const signedOut = snapshot.matches("unauthenticated") || snapshot.matches("error");
 
   const end = useCallback(() => {
     attemptRef.current = null;
@@ -114,6 +129,8 @@ export function useWalletConnectLifecycle(
       if (attempt.choice?.reported) return;
       if (attempt.choice) attempt.choice.reported = true;
       trackAuthWalletConnectFailed(failureRecord(attempt, reason));
+      // The chooser stays open: the person can still pick a wallet and get in.
+      attempt.lastFailure = reason;
     };
     const timeOut = () => {
       timer = null;
@@ -168,6 +185,10 @@ export function useWalletConnectLifecycle(
           appOpened: false,
           reported: false,
         };
+        attempt.lastFailure = undefined;
+        // A wallet picked in a chooser no wallet press opened, such as the Hub's other ways in,
+        // is the press.
+        if (!isSignInPending("wallet")) beginSignIn("wallet");
         setFailure(null);
         startClock();
       } else {
@@ -227,7 +248,7 @@ export function useWalletConnectLifecycle(
     const wasOpen = modalWasOpenRef.current;
     modalWasOpenRef.current = walletModalOpen;
     if (!wasOpen && walletModalOpen) {
-      if (!unauthenticated || isConnected) return;
+      if (!signedOut || isConnected) return;
       const startedAt = Date.now();
       attemptRef.current = { startedAt, choice: null, timedOut: false };
       setAttemptStartedAt(startedAt);
@@ -245,15 +266,18 @@ export function useWalletConnectLifecycle(
     const attempt = attemptRef.current;
     if (!attempt) return;
     if (isConnected) trackAuthWalletConnectSuccess(successRecord(attempt));
-    else if (!attempt.choice?.reported)
-      trackAuthWalletConnectFailed(failureRecord(attempt, "cancelled"));
+    else {
+      if (!attempt.choice?.reported)
+        trackAuthWalletConnectFailed(failureRecord(attempt, "cancelled"));
+      endWalletSignIn(attempt.lastFailure);
+    }
     end();
-  }, [actor, walletModalOpen, isConnected, unauthenticated, end]);
+  }, [actor, walletModalOpen, isConnected, signedOut, end]);
 
   // Any other way in, or a sign-in already held, makes the last wallet failure moot.
   useEffect(() => {
-    if (failure && !unauthenticated) setFailure(null);
-  }, [failure, unauthenticated]);
+    if (failure && !signedOut) setFailure(null);
+  }, [failure, signedOut]);
 
   return failure;
 }
