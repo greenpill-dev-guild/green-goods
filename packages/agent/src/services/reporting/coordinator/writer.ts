@@ -4,10 +4,10 @@ import { drawsChoiceButtons, offersCommandMenu } from "../channels";
 import { isReportingPage } from "../continuations";
 import { type CopyValues, type ReportingCopyKey, reportingText } from "../copy";
 import { enqueueReply } from "../outbox";
-import { chosenLocale, type ParticipantBinding } from "../participants";
+import { activeAccount, chosenLocale, type ParticipantBinding } from "../participants";
 import { issuePrompt, type PromptOption, type PromptRecord, replyIdFor } from "../prompts";
 import type { ReportingCore } from "../runtime";
-import type { OutboundLink, OutboundMessage } from "../transport";
+import type { ChatMenu, OutboundLink, OutboundMessage } from "../transport";
 import { commandReplyId } from "./commands";
 import type { TurnContext } from "./context";
 
@@ -143,6 +143,7 @@ export class ConversationWriter {
     const index = this.replyIndex;
     this.replyIndex += 1;
     const binding = this.target.binding;
+    const menu = this.chatMenu();
     enqueueReply(this.core, {
       conversationId: this.target.conversationId,
       subjectId: this.target.subjectId,
@@ -154,8 +155,25 @@ export class ConversationWriter {
       dedupeKey: `${this.target.dedupePrefix}:${index}:${kind}`,
       replyKind: kind,
       audience: "conversation",
-      message,
+      message: menu ? { ...message, menu } : message,
     });
+  }
+
+  /**
+   * The menu this chat should show, on a channel that has one: in the language the chat uses now,
+   * so a language chosen here outranks the one the person's app is set to, and with REVIEW once the
+   * linked account stewards a garden.
+   */
+  private chatMenu(): ChatMenu | null {
+    if (!this.hasCommandMenu()) return null;
+    const participantId = this.target.binding?.participantId;
+    const account = participantId
+      ? activeAccount(this.core, participantId, this.core.settings.chainId)
+      : null;
+    return {
+      locale: this.target.locale,
+      steward: account ? this.core.gardens.isSteward(account.address) : false,
+    };
   }
 
   say(key: ReportingCopyKey, values: CopyValues = {}, link?: OutboundMessage["link"]): void {
