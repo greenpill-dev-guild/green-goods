@@ -598,4 +598,57 @@ describe("the issuer's acts in the Promises console", () => {
       expect(screen.queryByText("is used up", { exact: false })).not.toBeInTheDocument();
     });
   });
+
+  // PRD-1671: Raise Allowance stays within the issuer's published ceiling.
+  describe("the published reserve policy", () => {
+    it("refuses a raise above the published ceiling and says why", async () => {
+      const onRaiseAllowance = vi.fn().mockResolvedValue(undefined);
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={{ ...reserve(0n), cap: { issued: 20n * VOUCHER, ceiling: 5n * VOUCHER } }}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Raise Allowance…" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "6" } });
+      expect(
+        within(dialog).getByText("No more than your published ceiling of 5")
+      ).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
+      expect(onRaiseAllowance).not.toHaveBeenCalled();
+    });
+
+    it("shows the reserve without a policy, and says Raise Allowance waits on it", () => {
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={{
+            ...reserve(0n),
+            promised: null,
+            allowance: { garden: null, limit: null, left: 0n },
+            terms: null,
+            cap: { issued: 20n * VOUCHER, ceiling: null },
+            policy: { state: "missing" },
+          }}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={vi.fn()}
+        />
+      );
+      const tiles = screen.getAllByTestId("voucher-reserve-stat");
+      expect(tiles.map((tile) => tile.textContent)).toEqual([
+        "In reserve8",
+        "PromisedNot read",
+        "Booked3",
+      ]);
+      expect(screen.getByTestId("voucher-reserve-policy-wait")).toHaveTextContent(
+        "Raise Allowance waits on your published reserve policy"
+      );
+      expect(screen.queryByRole("button", { name: "Raise Allowance…" })).not.toBeInTheDocument();
+      expect(screen.getByText("20 issued")).toBeInTheDocument();
+      expect(screen.getByText("Allowance for promised rewards")).toBeInTheDocument();
+    });
+  });
 });

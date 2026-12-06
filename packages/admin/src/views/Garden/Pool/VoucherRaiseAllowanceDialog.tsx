@@ -48,7 +48,11 @@ export function VoucherRaiseAllowanceDialog({
   const decimals = reserve?.issuer.decimals ?? 0;
   const count = (units: bigint) => voucherCount(units, decimals);
   const waiting = reserve?.waitingReward ?? null;
-  const suggested = reserve ? reserve.allowance.limit + (waiting?.units ?? 0n) : 0n;
+  // Without a readable last approval, what is left now stands in for it.
+  const base = reserve ? (reserve.allowance.limit ?? reserve.allowance.left) : 0n;
+  const ceiling = reserve?.cap.ceiling ?? null;
+  const proposed = base + (waiting?.units ?? 0n);
+  const suggested = ceiling !== null && proposed > ceiling ? ceiling : proposed;
   const text = entry ?? formatUnits(suggested, decimals);
   const allowance = parseVoucherAmount(text, decimals);
   const raise = reserve && allowance !== null ? selectAllowanceRaise(reserve, allowance) : null;
@@ -64,13 +68,20 @@ export function VoucherRaiseAllowanceDialog({
             onClose();
           }}
           tone={tone}
-          title={formatMessage(
-            {
-              id: "hub.garden.pool.voucher.raise.title",
-              defaultMessage: "Raise the Allowance for {garden}",
-            },
-            { garden: reserve?.allowance.garden ?? "" }
-          )}
+          title={
+            reserve?.allowance.garden
+              ? formatMessage(
+                  {
+                    id: "hub.garden.pool.voucher.raise.title",
+                    defaultMessage: "Raise the Allowance for {garden}",
+                  },
+                  { garden: reserve.allowance.garden }
+                )
+              : formatMessage({
+                  id: "hub.garden.pool.voucher.raise.titleRewards",
+                  defaultMessage: "Raise the Allowance for Promised Rewards",
+                })
+          }
           description={
             waiting
               ? formatMessage(
@@ -101,24 +112,46 @@ export function VoucherRaiseAllowanceDialog({
                   defaultMessage: "Allowance",
                 })}
                 value={
-                  reserve.allowance.left === 0n
+                  reserve.allowance.limit === null
                     ? formatMessage(
                         {
-                          id: "hub.garden.pool.voucher.fact.allowanceUsed",
-                          defaultMessage: "{count}, all used",
+                          id: "hub.garden.pool.voucher.reserve.allowanceLeftOnly",
+                          defaultMessage: "{left} left",
                         },
-                        { count: count(reserve.allowance.limit) }
+                        { left: count(reserve.allowance.left) }
                       )
-                    : formatMessage(
-                        {
-                          id: "hub.garden.pool.voucher.reserve.allowanceLeft",
-                          defaultMessage: "{left} left of {of}",
-                        },
-                        {
-                          left: count(reserve.allowance.left),
-                          of: count(reserve.allowance.limit),
-                        }
-                      )
+                    : reserve.allowance.left === 0n
+                      ? formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.fact.allowanceUsed",
+                            defaultMessage: "{count}, all used",
+                          },
+                          { count: count(reserve.allowance.limit) }
+                        )
+                      : formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.allowanceLeft",
+                            defaultMessage: "{left} left of {of}",
+                          },
+                          {
+                            left: count(reserve.allowance.left),
+                            of: count(reserve.allowance.limit),
+                          }
+                        )
+                }
+              />
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.voucher.fact.ceiling",
+                  defaultMessage: "Published ceiling",
+                })}
+                value={
+                  ceiling === null
+                    ? formatMessage({
+                        id: "hub.garden.pool.voucher.fact.ceilingMissing",
+                        defaultMessage: "Not published yet",
+                      })
+                    : count(ceiling)
                 }
               />
               {waiting ? (
@@ -167,21 +200,34 @@ export function VoucherRaiseAllowanceDialog({
             error={
               valid
                 ? undefined
-                : waiting && raise?.coversWaiting === false
-                  ? formatMessage(
-                      {
-                        id: "hub.garden.pool.voucher.raise.belowWaiting",
-                        defaultMessage: "At least {count}, so the waiting reward can be sent",
-                      },
-                      { count: count(waiting.units) }
-                    )
-                  : formatMessage(
-                      {
-                        id: "hub.garden.pool.voucher.raise.tooLow",
-                        defaultMessage: "More than the {left} left now",
-                      },
-                      { left: count(reserve?.allowance.left ?? 0n) }
-                    )
+                : raise?.policyPublished === false
+                  ? formatMessage({
+                      id: "hub.garden.pool.voucher.raise.policyMissing",
+                      defaultMessage: "Raising waits on your published reserve policy",
+                    })
+                  : raise?.withinCeiling === false && ceiling !== null
+                    ? formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.raise.aboveCeiling",
+                          defaultMessage: "No more than your published ceiling of {ceiling}",
+                        },
+                        { ceiling: count(ceiling) }
+                      )
+                    : waiting && raise?.coversWaiting === false
+                      ? formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.raise.belowWaiting",
+                            defaultMessage: "At least {count}, so the waiting reward can be sent",
+                          },
+                          { count: count(waiting.units) }
+                        )
+                      : formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.raise.tooLow",
+                            defaultMessage: "More than the {left} left now",
+                          },
+                          { left: count(reserve?.allowance.left ?? 0n) }
+                        )
             }
             helperText={formatMessage({
               id: "hub.garden.pool.voucher.raise.hint",

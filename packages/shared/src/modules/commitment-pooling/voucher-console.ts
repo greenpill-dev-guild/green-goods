@@ -146,18 +146,41 @@ export type VoucherReturnBasis =
   | { kind: "usable-hours"; of: number }
   | { kind: "access-days"; of: number };
 
+/**
+ * The issuer's published reserve policy: its ceiling and the terms it rests on, pinned by
+ * reference and digest in the voucher route (PRD-1600 ruling 5). Missing until it is published,
+ * and unreadable when its document can't be fetched or doesn't match its digest.
+ */
+export type VoucherReservePolicy =
+  | { state: "published"; reference: string; digest: Hex }
+  | { state: "missing" }
+  | { state: "unreadable"; reference: string };
+
 /** The garden's own issuer reserve, kept apart from bookings: what its promised rewards draw on. */
 export interface VoucherIssuerReserve {
   issuer: CollectiveVoucherIssuer;
   inReserve: bigint;
-  /** Rewards promised from the reserve and not yet sent; they set no vouchers aside. */
-  promised: bigint;
-  /** The garden whose promised rewards draw on the reserve, and how much it may still draw. */
-  allowance: { garden: string; limit: bigint; left: bigint };
+  /**
+   * Rewards promised from the reserve and not yet sent; they set no vouchers aside. Null when the
+   * promised rewards can't be read.
+   */
+  promised: bigint | null;
+  /**
+   * What promised rewards may still draw from the reserve, and the last amount approved. The
+   * garden is named when one garden's rewards draw on it; null when every pool's promised rewards
+   * share it. The limit is null when its approval can't be read.
+   */
+  allowance: { garden: string | null; limit: bigint | null; left: bigint };
   openBookings: number;
-  terms: { version: bigint; returns: VoucherReturnBasis };
-  /** The issuer's published ceiling: monitored policy, not enforced on chain. */
-  cap: { issued: bigint; ceiling: bigint };
+  /** The terms the published policy rests on; null until a policy is published and read. */
+  terms: { version: bigint; returns: VoucherReturnBasis } | null;
+  /**
+   * The issuer's published ceiling: monitored policy, not enforced on chain. Null until a policy
+   * is published and read; Raise Allowance waits on it.
+   */
+  cap: { issued: bigint; ceiling: bigint | null };
+  /** Where the published reserve policy stands; the stories' fixtures leave it out. */
+  policy?: VoucherReservePolicy;
   /** A promised reward the allowance can't cover now: it waits, it isn't lost. */
   waitingReward: { recipient: Address; units: bigint; title: string } | null;
 }
@@ -345,15 +368,31 @@ export function selectReturnProposal(
 /**
  * A raised allowance has to give the garden's rewards more to draw than is
  * left now, and enough for the reward waiting on it, or its retry fails again.
+ * It stays within the issuer's published ceiling; with no ceiling published,
+ * no raise is valid.
  */
 export function selectAllowanceRaise(
-  reserve: { allowance: { left: bigint }; waitingReward: { units: bigint } | null },
+  reserve: {
+    allowance: { left: bigint };
+    waitingReward: { units: bigint } | null;
+    cap: { ceiling: bigint | null };
+  },
   allowance: bigint
-): { valid: boolean; coversWaiting: boolean } {
+): { valid: boolean; coversWaiting: boolean; policyPublished: boolean; withinCeiling: boolean } {
   const coversWaiting = reserve.waitingReward === null || allowance >= reserve.waitingReward.units;
+  const ceiling = reserve.cap.ceiling;
+  const policyPublished = ceiling !== null;
+  const withinCeiling = ceiling !== null && allowance <= ceiling;
   return {
-    valid: allowance > 0n && allowance > reserve.allowance.left && coversWaiting,
+    valid:
+      allowance > 0n &&
+      allowance > reserve.allowance.left &&
+      coversWaiting &&
+      policyPublished &&
+      withinCeiling,
     coversWaiting,
+    policyPublished,
+    withinCeiling,
   };
 }
 

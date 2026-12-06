@@ -18,10 +18,16 @@ import type { VoucherLegProgress } from "./service-access-voucher-types";
 import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
 import {
+  prepareVoucherAllowanceTransaction,
+  readLiveVoucherReserve,
+  voucherReserveTargets,
+} from "./voucher-reserve-live";
+import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
+  type VoucherIssuerReserve,
 } from "./voucher-console";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
@@ -248,6 +254,10 @@ export async function readLiveVoucherConsole(
     }
     snapshot.asks = asks;
     snapshot.bookings = bookings;
+    snapshot.reserve = await readLiveVoucherReserve(
+      { route, garden: input.garden, openBookings: bookings.length },
+      { read: ctx.chain.read, ...deps.reserve, reader }
+    );
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the
     // source chain can each leave a booking out.
     snapshot.incomplete =
@@ -382,5 +392,45 @@ export async function prepareVoucherSafeFile(
       value: "0",
       data: encodeFunctionData({ abi: EscrowABI as Abi, functionName, args }),
     })),
+  };
+}
+
+/**
+ * Raise Allowance's Safe file (PRD-1671): the reserve's `approve` for the reward adapter. The
+ * reserve is read again first, and the file is prepared only for an allowance within the issuer's
+ * published ceiling; otherwise `VoucherAllowanceRefused` says why. It creates no vouchers.
+ */
+export async function prepareVoucherAllowanceSafeFile(
+  input: { chainId: number; garden: Address },
+  expected: VoucherIssuerReserve,
+  allowance: bigint,
+  deps: Dependencies = {}
+): Promise<VoucherSafeFile> {
+  const ctx = await context(input, deps);
+  if (!ctx) throw new Error("Voucher route unavailable");
+  const targets = voucherReserveTargets(ctx.route, input.garden, deps.reserve?.issuerRoutes);
+  const reserve = await readLiveVoucherReserve(
+    { route: ctx.route, garden: input.garden, openBookings: expected.openBookings },
+    { read: ctx.chain.read, ...deps.reserve, reader: ctx.reader }
+  );
+  if (!targets || !reserve) throw new Error("Voucher reserve unavailable");
+  const transaction = prepareVoucherAllowanceTransaction(
+    reserve,
+    expected,
+    allowance,
+    targets.adapter,
+    targets.token
+  );
+  const policy = reserve.policy?.state === "published" ? reserve.policy : null;
+  return {
+    version: "1.0",
+    chainId: "100",
+    createdAt: Date.now(),
+    meta: {
+      name: "Voucher allowance",
+      createdFromSafeAddress: reserve.issuer.safe,
+      description: `Review current state in Safe before execution. Reserve ${reserve.issuer.safe}; token ${targets.token}; reward adapter ${targets.adapter}. Allowance now ${reserve.allowance.left} voucher units left${reserve.allowance.limit === null ? "" : ` of ${reserve.allowance.limit}`}; new allowance ${allowance}. Published ceiling ${reserve.cap.ceiling} (policy ${policy?.reference}, digest ${policy?.digest}). It creates no vouchers. No transaction has been submitted.`,
+    },
+    transactions: [transaction],
   };
 }

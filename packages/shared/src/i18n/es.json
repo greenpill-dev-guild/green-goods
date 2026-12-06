@@ -9564,5 +9564,19 @@
   "app.garden.contribution.rowUnavailable": "Contribución no disponible",
   "app.garden.contribution.rowNone": "Sin contribución registrada",
   "app.admin.work.submit.videoInvalid": "Usa videos MP4 o WebM de hasta 20 MB y 30 segundos.",
-  "app.work.mediaCount": "{count, plural, one {# archivo multimedia} other {# archivos multimedia}}"
+  "app.work.mediaCount": "{count, plural, one {# archivo multimedia} other {# archivos multimedia}}",
+  "hub.garden.pool.voucher.raise.titleRewards": "Aumentar la asignación para recompensas prometidas",
+  "hub.garden.pool.voucher.reserve.allowanceLeftOnly": "Quedan {left}",
+  "hub.garden.pool.voucher.fact.ceiling": "Límite publicado",
+  "hub.garden.pool.voucher.fact.ceilingMissing": "Aún no publicado",
+  "hub.garden.pool.voucher.raise.policyMissing": "Para aumentarla, falta publicar tu política de reserva",
+  "hub.garden.pool.voucher.raise.aboveCeiling": "No más que tu límite publicado de {ceiling}",
+  "hub.garden.pool.voucher.reserve.unread": "Sin leer",
+  "hub.garden.pool.voucher.reserve.allowanceRewards": "Asignación para recompensas prometidas",
+  "hub.garden.pool.voucher.reserve.policyNotPublished": "Aún no publicado",
+  "hub.garden.pool.voucher.reserve.termsWithPolicy": "Se publican con tu política de reserva",
+  "hub.garden.pool.voucher.reserve.capIssued": "{issued} emitidos",
+  "hub.garden.pool.voucher.reserve.capUnreadable": "Ahora no se puede leer tu política publicada.",
+  "hub.garden.pool.voucher.reserve.capMissing": "Aún no hay un límite publicado.",
+  "hub.garden.pool.voucher.reserve.raiseWaits": "Aumentar asignación espera a tu política de reserva publicada, que fija su límite."
 }

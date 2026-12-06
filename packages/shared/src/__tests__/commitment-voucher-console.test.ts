@@ -195,22 +195,52 @@ describe("return proposal", () => {
 });
 
 describe("allowance raise", () => {
+  const ceiling = { ceiling: 20n * VOUCHER };
   it("raises only above what the garden's rewards can still draw", () => {
-    const usedUp = { allowance: { left: 0n }, waitingReward: null };
+    const usedUp = { allowance: { left: 0n }, waitingReward: null, cap: ceiling };
     expect(selectAllowanceRaise(usedUp, 6n * VOUCHER)).toMatchObject({ valid: true });
     expect(selectAllowanceRaise(usedUp, 0n)).toMatchObject({ valid: false });
     expect(
-      selectAllowanceRaise({ allowance: { left: 2n * VOUCHER }, waitingReward: null }, 2n * VOUCHER)
+      selectAllowanceRaise(
+        { allowance: { left: 2n * VOUCHER }, waitingReward: null, cap: ceiling },
+        2n * VOUCHER
+      )
     ).toMatchObject({ valid: false });
   });
 
   // Raising to less than the waiting reward leaves its retry short again (Codex on #1320).
   it("raises only to enough for the reward waiting on it", () => {
-    const waiting = { allowance: { left: 0n }, waitingReward: { units: 2n * VOUCHER } };
-    expect(selectAllowanceRaise(waiting, VOUCHER)).toEqual({ valid: false, coversWaiting: false });
-    expect(selectAllowanceRaise(waiting, 2n * VOUCHER)).toEqual({
+    const waiting = {
+      allowance: { left: 0n },
+      waitingReward: { units: 2n * VOUCHER },
+      cap: ceiling,
+    };
+    expect(selectAllowanceRaise(waiting, VOUCHER)).toMatchObject({
+      valid: false,
+      coversWaiting: false,
+    });
+    expect(selectAllowanceRaise(waiting, 2n * VOUCHER)).toMatchObject({
       valid: true,
       coversWaiting: true,
+    });
+  });
+
+  // PRD-1671: the issuer's published ceiling bounds any raise; without one, nothing is raised.
+  it("raises only within the published ceiling, and waits without one", () => {
+    const reserve = { allowance: { left: 0n }, waitingReward: null };
+    expect(selectAllowanceRaise({ ...reserve, cap: ceiling }, 20n * VOUCHER)).toMatchObject({
+      valid: true,
+      withinCeiling: true,
+    });
+    expect(selectAllowanceRaise({ ...reserve, cap: ceiling }, 21n * VOUCHER)).toMatchObject({
+      valid: false,
+      withinCeiling: false,
+    });
+    expect(selectAllowanceRaise({ ...reserve, cap: { ceiling: null } }, VOUCHER)).toEqual({
+      valid: false,
+      coversWaiting: true,
+      policyPublished: false,
+      withinCeiling: false,
     });
   });
 });
