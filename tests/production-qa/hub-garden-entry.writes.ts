@@ -1,8 +1,7 @@
-// Lane B: first-run access and garden creation in the Hub. A wallet that manages no garden gets an
-// honest no-access state with no create action (ADM-033's zero-garden branch, read-only). Creating
-// a garden needs a deployer (DeploymentRegistry owner or allowlist) and mints a GardenToken, so the
-// deployer branch and ADM-017 run only with a named deployer identity and Afo's approval.
-import type { Page } from "@playwright/test";
+// Lane B: garden creation in the Hub (ADM-017). Creating a garden needs a deployer (the
+// DeploymentRegistry owner or on its allowlist) and mints a GardenToken, so the preview reads the
+// refusal a non-deployer gets, and the write runs only with a named deployer and Afo's approval.
+// ADM-033's zero-garden branch is a read case on develop (hub-first-run.spec.ts).
 import { decodeFunctionData, getAddress, parseAbi, type Address } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { rpc } from "./qa-hub-acts";
@@ -14,7 +13,6 @@ import {
   signInHub,
   skipTermsWhenAsked,
   test,
-  type Identity,
   type QaCase,
 } from "./qa-test";
 
@@ -42,51 +40,12 @@ async function canDeploy(account: Address) {
   return getAddress(owner) === account || allowed;
 }
 
-function account(identity: Identity) {
+function account(identity: "steward") {
   const address = identityAddress(identity);
   if (profile.chainId !== 42161 || !address)
     return blocked(`Needs the Arbitrum QA ${identity} wallet.`);
   return getAddress(address);
 }
-
-/** The honest first-run state a wallet that manages no garden reads, at `path`. */
-async function expectNoAccess(hub: Page, path: string) {
-  await hub.goto(new URL(path, profile.hubOrigin).href);
-  const state = hub.getByTestId("canvas-no-garden-access");
-  await expect(state).toBeVisible({ timeout: 45_000 });
-  await expect(state.getByRole("heading", { name: "No garden access yet" })).toBeVisible();
-  await expect(state).toContainText(
-    "You're not part of a garden yet. Ask a garden's owner or a steward to add you."
-  );
-  await expect(state.getByRole("button", { name: "Request Steward Access" })).toBeVisible();
-  // Creation is deployer-gated: no create action anywhere on the page, and no creation form.
-  await expect(hub.getByRole("button", { name: "Create Garden" })).toHaveCount(0);
-  await expect(hub.getByRole("link", { name: "Create Garden" })).toHaveCount(0);
-  await expect(hub.locator("#create-garden-name")).toHaveCount(0);
-  // Never a blank shell: the state is the page's content.
-  expect((await hub.getByTestId("main-sheet").innerText()).trim().length).toBeGreaterThan(40);
-}
-
-test.describe("A wallet that manages no garden", () => {
-  // The QA gardener holds a gardener role and manages no garden. The QA evaluator, the catalog's
-  // fresh identity, cannot sign in to the Hub on Scout (its run has no Hub sign-in key).
-  test.use({ identity: "gardener" });
-  test("ADM-033 First-run: zero-garden steward sees an honest no-access state; a deployer gets the create funnel", async ({
-    qa,
-  }) => {
-    const wallet = account("gardener");
-    if (await canDeploy(wallet))
-      blocked("The QA gardener is a deployer, so it cannot show the zero-garden state.");
-    const hub = await qa.openHub("/");
-    await skipTermsWhenAsked(hub);
-    await signInHub(hub);
-    await expectNoAccess(hub, "/");
-    await expectNoAccess(hub, "/garden/create");
-    blocked(
-      "Zero-garden branch verified. The deployer branch first needs a product fix: a deployer with no garden is held at this same no-access state, whose Create Garden returns to it (CanvasShell checks garden access before RequireRole on /garden/create). It also needs a named QA deployer and Afo's scope for one GardenToken.mintGarden."
-    );
-  });
-});
 
 /** Opens /garden/create as the steward, or stops Blocked when the steward is not a deployer. */
 async function createForm(qa: QaCase) {
