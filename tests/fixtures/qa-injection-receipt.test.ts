@@ -61,8 +61,19 @@ describe("receiptHandler", () => {
       expect(await receiptHandler.answer(route, part)).toBe(false);
       expect(fulfilled).toEqual([]);
     }
-    await expect(
-      receiptHandler.answer(leftAlone[0].route, { ...part, receipt: { ...receipt, id: "other" } })
-    ).rejects.toThrow(/must name an intent/);
+  });
+
+  it("refuses a receipt part it cannot answer faithfully, so the case fails instead of guessing", async () => {
+    const malformed = [
+      { ...part, receipt: { ...receipt, id: "other" } },
+      { ...part, token: "" },
+      { intentId: "intent-1", token: "token-1" },
+      null,
+    ];
+    for (const bad of malformed) {
+      const read = fakeRoute(`${AGENT}intent-1`, { "x-gg-receipt-token": "token-1" });
+      await expect(receiptHandler.answer(read.route, bad)).rejects.toThrow(/must name an intent/);
+      expect(read.fulfilled).toEqual([]);
+    }
   });
 });
