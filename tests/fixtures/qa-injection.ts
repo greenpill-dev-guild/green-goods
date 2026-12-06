@@ -125,7 +125,10 @@ function compare(a: unknown, b: unknown): number {
 }
 
 function same(a: unknown, b: unknown): boolean {
-  if (a === null || a === undefined || b === null || b === undefined) return a == b;
+  const aMissing = a === null || a === undefined;
+  const bMissing = b === null || b === undefined;
+  // Null and undefined match each other and nothing else, as loose equality had them.
+  if (aMissing || bMissing) return aMissing && bMissing;
   if (Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
   return compare(a, b) === 0;
 }

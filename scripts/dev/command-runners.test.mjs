@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { createCommandRunner, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
 import { resolveBrowser } from './browser.js';
 import { executeE2e, resolveE2e } from './test-e2e.js';
@@ -212,4 +217,33 @@ test('qualified reports reject missing, skipped, failed, stale and retried scena
   const retried = structuredClone(passed);
   retried.suites[0].specs[0].tests[0].results[0].retry = 1;
   assert.throws(() => assertQualifiedReport(retried, 'passkey', 0), /incomplete/);
+});
+
+test('a check script reached through a symlinked path still runs its main', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedRoot = path.join(linkDir, 'repo');
+  symlinkSync(REPO_ROOT, linkedRoot, 'dir');
+  const script = path.join(linkedRoot, 'scripts/contracts/check-solidity-test-names.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: REPO_ROOT, encoding: 'utf8' });
+  // Every outcome of the check prints this prefix; a guard that misses prints nothing.
+  assert.match(`${result.stdout}${result.stderr}`, /^check-solidity-test-names: /m);
+});
+
+test('the Bash floor hook still blocks bun test when reached through a symlink', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-hook-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedHook = path.join(linkDir, 'command-policy.mjs');
+  symlinkSync(path.join(REPO_ROOT, 'scripts/harness/command-policy.mjs'), linkedHook);
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'bun test' } });
+  const result = spawnSync(process.execPath, [linkedHook, 'claude'], { cwd: REPO_ROOT, input, encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+});
+
+test('importing a check script whose argv[1] names no file neither throws nor runs it', () => {
+  const script = path.join(REPO_ROOT, 'scripts/contracts/check-solidity-test-names.mjs');
+  const importScript = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', importScript, 'no-such-file'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
 });

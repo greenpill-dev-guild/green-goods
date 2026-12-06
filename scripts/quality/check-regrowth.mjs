@@ -20,7 +20,7 @@
 //
 // CI names its base in REGROWTH_BASE_REF; when that does not resolve the check fails rather than
 // judge nothing.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBaseArgs, resolveGitBase, runGit } from "../lib/git-guardrails.mjs";
@@ -231,7 +231,7 @@ function main(argv = process.argv.slice(2)) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     process.exitCode = main();
   } catch (error) {
