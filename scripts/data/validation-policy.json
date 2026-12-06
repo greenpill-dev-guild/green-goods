@@ -155,6 +155,8 @@
         "scripts/harness/agent-hooks.test.mjs",
         "scripts/contracts/check-solhint-baseline.mjs",
         "scripts/contracts/check-solhint-baseline.test.mjs",
+        "scripts/contracts/check-cheatcode-block-reads.mjs",
+        "scripts/contracts/check-cheatcode-block-reads.test.mjs",
         "scripts/data/solhint-baseline.json",
         "scripts/quality/check-knip-baseline.mjs",
         "scripts/quality/check-knip-baseline.test.mjs",

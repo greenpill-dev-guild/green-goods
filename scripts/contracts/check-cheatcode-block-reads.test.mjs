@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { cachedBlockReadsAfterCheatcode } from "./check-cheatcode-block-reads.mjs";
+import { cachedBlockReadsAfterCheatcode, cheatcodeHelpers } from "./check-cheatcode-block-reads.mjs";
+import { stripSolidityNonCode } from "./check-solidity-test-names.mjs";
 
 const contract = (body) => `contract T is Test {\n    function testT_case() public {\n${body}\n    }\n}\n`;
 const reads = (body) => cachedBlockReadsAfterCheatcode(contract(body), "T.t.sol");
@@ -126,6 +127,62 @@ test("ignores comments and strings", () => {
         "        /* uint256 t = block.timestamp; vm.warp(1); t; */",
       ].join("\n"),
     ),
+    [],
+  );
+});
+
+test("flags a read inside a loop that moves the value, even in the cheatcode's own arguments", () => {
+  for (const loop of [
+    ["        for (uint256 i = 1; i <= 3; i++) {", "            vm.warp(start + i * 1 days);", "        }"],
+    ["        while (count < 3) {", "            count++;", "            vm.warp(start + count);", "        }"],
+    ["        for (uint256 t = start; t < start + 3 days; t += 1 days) vm.warp(t);"],
+  ]) {
+    const findings = reads(["        uint256 start = block.timestamp;", "        uint256 count;", ...loop].join("\n"));
+    assert.equal(findings.length, 1, loop.join(" "));
+  }
+});
+
+test("flags a read after a fork switch", () => {
+  for (const cheatcode of ["vm.selectFork(fork);", "vm.createSelectFork(rpc);", "vm.rollFork(9);"]) {
+    const findings = reads(["        uint256 n = block.number;", `        ${cheatcode}`, "        assertEq(n, 1);"].join("\n"));
+    assert.equal(findings.length, 1, cheatcode);
+  }
+});
+
+test("treats a call to a helper that reaches a cheatcode, directly or through another helper, as moving the value", () => {
+  const source = [
+    "contract T is Test {",
+    "    function _toOtherChain() internal {",
+    "        vm.chainId(10);",
+    "    }",
+    "    function _viaHelper() internal {",
+    "        _toOtherChain();",
+    "    }",
+    "    function testT_case() public {",
+    "        uint256 home = block.chainid;",
+    "        _viaHelper();",
+    "        vm.chainId(home);",
+    "    }",
+    "}",
+  ].join("\n");
+  const helpers = cheatcodeHelpers([stripSolidityNonCode(source)]);
+  // The test function also calls vm.chainId, but nothing calls a test, so it is not a helper.
+  assert.deepEqual(helpers.chainid.sort(), ["_toOtherChain", "_viaHelper"]);
+  assert.deepEqual(cheatcodeHelpers([], { chainid: ["_shared"] }).chainid, ["_shared"]);
+  assert.deepEqual(
+    cachedBlockReadsAfterCheatcode(source, "T.t.sol", helpers).map(({ line }) => line),
+    [11],
+  );
+  assert.deepEqual(cachedBlockReadsAfterCheatcode(source, "T.t.sol"), []);
+});
+
+test("ignores a member call named like a cheatcode and an assignment to the local", () => {
+  assert.deepEqual(
+    reads(["        uint256 t = block.timestamp;", "        list.skip(3);", "        assertEq(t, 1);"].join("\n")),
+    [],
+  );
+  assert.deepEqual(
+    reads(["        uint256 t = block.timestamp;", "        vm.warp(9);", "        t = 4;"].join("\n")),
     [],
   );
 });
