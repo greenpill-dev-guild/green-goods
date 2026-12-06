@@ -7970,7 +7970,6 @@
   "hub.garden.pool.voucher.check.deadlinePassed": "Venceu em {date}",
   "hub.garden.pool.voucher.accept.noteBodyMember": "Você aceita como responsável do fundo comum. A aprovação de {issuer} era necessária antes; você não podia dá-la.",
   "hub.garden.pool.voucher.wallet": "Sua carteira vai pedir sua aprovação.",
-  "hub.garden.pool.voucher.row.visit": "Visita em {date}, das {start} às {end}",
   "hub.garden.pool.voucher.row.day": "Dia {done} de {of}",
   "hub.garden.pool.voucher.row.endedEarlyUnits": "Terminou antes · {units} {label} reservados",
   "hub.garden.pool.voucher.row.endedEarly": "Terminou antes · {done} de {of} dias",
@@ -7984,7 +7983,6 @@
   "hub.garden.pool.voucher.row.takes": "Exige {vouchers}",
   "hub.garden.pool.voucher.row.holder": "reservou",
   "hub.garden.pool.voucher.queue.visitToReport": "Visita para informar",
-  "hub.garden.pool.voucher.queue.visited": "Visitou em {date} · {count, plural, one {# vale retido} other {# vales retidos}}",
   "hub.garden.pool.voucher.queue.returnToPropose": "Devolução para propor",
   "hub.garden.pool.voucher.queue.booked": "Reservado",
   "hub.garden.pool.voucher.queue.reported": "Informada",
@@ -9564,5 +9562,13 @@
   "app.garden.contribution.rowUnavailable": "Contribuição indisponível",
   "app.garden.contribution.rowNone": "Contribuição: nenhuma",
   "app.admin.work.submit.videoInvalid": "Use vídeos MP4 ou WebM de até 20 MB e 30 segundos.",
-  "app.work.mediaCount": "{count, plural, one {# arquivo de mídia} other {# arquivos de mídia}}"
+  "app.work.mediaCount": "{count, plural, one {# arquivo de mídia} other {# arquivos de mídia}}",
+  "hub.garden.pool.voucher.row.visitDue": "Dia no hub de {hours} horas · relatório pendente",
+  "hub.garden.pool.voucher.row.visitReported": "Visitou em {date} · {used} de {of} horas",
+  "hub.garden.pool.voucher.row.reported": "Informado",
+  "hub.garden.pool.voucher.queue.visitHeld": "Dia no hub de {hours} horas · {count, plural, one {# vale retido} other {# vales retidos}}",
+  "hub.garden.pool.voucher.fact.visit": "Visita",
+  "hub.garden.pool.voucher.fact.hubDay": "Dia no hub de {hours} horas",
+  "hub.garden.pool.voucher.fact.report": "Relatório",
+  "hub.garden.pool.voucher.fact.notReported": "Ainda não informada"
 }

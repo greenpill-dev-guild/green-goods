@@ -472,7 +472,8 @@ describe("PoolClaimsCard (Review Promises)", () => {
     describe("booking acts", () => {
       const MARA = "0x6666666666666666666666666666666666666666" as Address;
       const VOUCHER = 1_000_000n;
-      const started = (commitmentId: bigint, holder: Address, startsAt = NOW - 86_400) =>
+      // Hub days are undated passes: a started visit's report is due until it lands.
+      const started = (commitmentId: bigint, holder: Address, reported = false) =>
         ({
           commitmentId,
           holder,
@@ -481,14 +482,15 @@ describe("PoolClaimsCard (Review Promises)", () => {
           voucherUnits: VOUCHER,
           service: {
             kind: "visit",
-            startsAt,
-            endsAt: startsAt + 4 * 3_600,
-            report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+            hours: 4,
+            report: reported
+              ? { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 }
+              : null,
           },
           stage: { kind: "in-progress" },
         }) satisfies VoucherBooking;
       const visited = started(43n, MARA);
-      const upcoming = started(44n, MARA, NOW + 86_400);
+      const reported = started(44n, MARA, true);
       const endedEarly: VoucherBooking = {
         ...started(51n, LINA),
         voucherUnits: 10n * VOUCHER,
@@ -536,8 +538,8 @@ describe("PoolClaimsCard (Review Promises)", () => {
           safeOwnedBy(VIEWER)
         );
 
-      it("lists each booking act that waits on the steward: a visit to report once it has begun, a return to propose, a transfer to retry", () => {
-        queue(bookingsFor([visited, upcoming, endedEarly, failed]));
+      it("lists each booking act that waits on the steward: a visit to report until it lands, a return to propose, a transfer to retry", () => {
+        queue(bookingsFor([visited, reported, endedEarly, failed]));
         const report = screen.getByTestId("pool-booking-43");
         expect(within(report).getByText("Visit to report")).toBeInTheDocument();
         expect(within(report).getByRole("button", { name: "Report Visit…" })).toBeEnabled();
@@ -571,7 +573,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
         const view = queue(bookingsFor([visited], { reportVisit }));
         fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
         const dialog = await screen.findByRole("dialog");
-        expect(within(dialog).getByText("Mara checked in")).toBeInTheDocument();
+        expect(within(dialog).getByText("Not reported yet")).toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
         await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visited));
 

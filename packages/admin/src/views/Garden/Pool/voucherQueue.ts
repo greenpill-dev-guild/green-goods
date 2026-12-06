@@ -4,7 +4,6 @@ import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingF
 import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { IntlShape } from "react-intl";
-import { dayText } from "./poolTime";
 import { voucherBookingAct } from "./voucherBookingActs";
 import { voucherAmountWords, voucherCount, voucherOfferRow } from "./voucherPresentation";
 
@@ -161,14 +160,15 @@ export function queueBookingTag(
         }),
         tone: "warning",
       },
+      // Hub days are undated passes: the day is the one the report will record.
       detail: formatMessage(
         {
-          id: "hub.garden.pool.voucher.queue.visited",
+          id: "hub.garden.pool.voucher.queue.visitHeld",
           defaultMessage:
-            "Visited {date} · {count, plural, one {# voucher} other {# vouchers}} held",
+            "{hours}-hour hub day · {count, plural, one {# voucher} other {# vouchers}} held",
         },
         {
-          date: dayText(intl, booking.service.startsAt * 1000, nowMs),
+          hours: booking.service.hours,
           count: voucherCount(booking.voucherUnits, booking.issuer.decimals),
         }
       ),
@@ -207,7 +207,7 @@ export function queueDoneTag(
 ): QueueBookingTag | null {
   if (act === "report") {
     const hours =
-      booking.service.kind === "visit"
+      booking.service.kind === "visit" && booking.service.report
         ? formatMessage(
             {
               id: "hub.garden.pool.voucher.queue.hoursReported",

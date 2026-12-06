@@ -11,6 +11,7 @@ import {
 import { createServiceAccessReadRepository } from "./service-access-read-repository";
 import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";
+import type { ServiceIssuerRoute } from "./service-issuer-types";
 import type { VoucherIssuer } from "./voucher-console";
 
 export interface Dependencies {
@@ -22,6 +23,10 @@ export interface Dependencies {
   createClient?: (chainId: number) => PublicClient;
   /** Seconds since the epoch; the device clock by default. */
   now?: number;
+  /** The reviewed issuer catalogs, which say which vouchers redeem for hub visits. */
+  issuerRoutes?: readonly ServiceIssuerRoute[];
+  /** An evidence document by CID, for hub-day visit reports; the document store by default. */
+  readJson?: (cid: string) => Promise<unknown>;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (

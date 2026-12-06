@@ -3,7 +3,7 @@ import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pool
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { PersonName } from "@/components/PersonName";
-import { clockTime, dayText } from "./poolTime";
+import { clockTime, dayText, visitDayMs } from "./poolTime";
 import type { QueueBookingTag } from "./voucherQueue";
 import {
   ClosedBadge,
@@ -56,7 +56,11 @@ export function WaitingBookingRow({
   const { display: name } = useAddressDisplayName(booking.holder, { list: true });
   const { formatMessage } = intl;
   const waiting = state.status === "waiting";
-  const visit = booking.service.kind === "visit" ? booking.service.startsAt * 1000 : null;
+  // A hub day is an undated pass: its row shows a day once a report records one.
+  const visit =
+    booking.service.kind === "visit" && booking.service.report
+      ? visitDayMs(booking.service.report.visitedOn)
+      : null;
   const when =
     state.status === "done" ? (
       <QueueMoment ms={state.at} text={clockTime(intl, state.at)} />

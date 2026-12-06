@@ -6,9 +6,10 @@ export type VoucherBookingAct = "report" | "propose" | "retry";
 /**
  * The act a booking under way waits on the steward for, in Review Promises: the same transfer
  * again after a return failed, a proposed return once the service stopped early, and a visit's
- * report once the visit has begun. `now` is the chain's time, in seconds.
+ * report until it lands. Hub days are undated passes (ruled 5 December 2026), so a started visit's
+ * report is due at once, with no calendar gate; `_now`, the chain's time, gates nothing here.
  */
-export function voucherBookingAct(booking: VoucherBooking, now: number): VoucherBookingAct | null {
+export function voucherBookingAct(booking: VoucherBooking, _now: number): VoucherBookingAct | null {
   const { service, stage } = booking;
   if (
     stage.kind === "return-failed" ||
@@ -18,7 +19,7 @@ export function voucherBookingAct(booking: VoucherBooking, now: number): Voucher
     return "retry";
   // Once a return is proposed the booking waits on its holder's split, not on the steward.
   if (stage.kind === "ended-early") return stage.returnCeiling === 0n ? "propose" : null;
-  return service.kind === "visit" && now >= service.startsAt ? "report" : null;
+  return service.kind === "visit" && service.report === null ? "report" : null;
 }
 
 /**

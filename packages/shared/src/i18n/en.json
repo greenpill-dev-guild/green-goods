@@ -7970,7 +7970,6 @@
   "hub.garden.pool.voucher.check.deadlinePassed": "It passed {date}",
   "hub.garden.pool.voucher.accept.noteBodyMember": "You accept as the pool’s steward. {issuer}’s approval was required first; you couldn’t give it for them.",
   "hub.garden.pool.voucher.wallet": "Your wallet will ask you to approve.",
-  "hub.garden.pool.voucher.row.visit": "Visit {date}, {start} to {end}",
   "hub.garden.pool.voucher.row.day": "Day {done} of {of}",
   "hub.garden.pool.voucher.row.endedEarlyUnits": "Ended early · {units} {label} booked",
   "hub.garden.pool.voucher.row.endedEarly": "Ended early · {done} of {of} days",
@@ -7984,7 +7983,6 @@
   "hub.garden.pool.voucher.row.takes": "Takes {vouchers}",
   "hub.garden.pool.voucher.row.holder": "booked",
   "hub.garden.pool.voucher.queue.visitToReport": "Visit to report",
-  "hub.garden.pool.voucher.queue.visited": "Visited {date} · {count, plural, one {# voucher} other {# vouchers}} held",
   "hub.garden.pool.voucher.queue.returnToPropose": "Return to propose",
   "hub.garden.pool.voucher.queue.booked": "Booked",
   "hub.garden.pool.voucher.queue.reported": "Reported",
@@ -9564,5 +9562,13 @@
   "app.garden.contribution.rowUnavailable": "Contribution unavailable",
   "app.garden.contribution.rowNone": "No contribution recorded",
   "app.admin.work.submit.videoInvalid": "Use MP4 or WebM videos up to 20 MB and 30 seconds.",
-  "app.work.mediaCount": "{count, plural, one {# media item} other {# media items}}"
+  "app.work.mediaCount": "{count, plural, one {# media item} other {# media items}}",
+  "hub.garden.pool.voucher.row.visitDue": "{hours}-hour hub day · report due",
+  "hub.garden.pool.voucher.row.visitReported": "Visited {date} · {used} of {of} hours",
+  "hub.garden.pool.voucher.row.reported": "Reported",
+  "hub.garden.pool.voucher.queue.visitHeld": "{hours}-hour hub day · {count, plural, one {# voucher} other {# vouchers}} held",
+  "hub.garden.pool.voucher.fact.visit": "Visit",
+  "hub.garden.pool.voucher.fact.hubDay": "{hours}-hour hub day",
+  "hub.garden.pool.voucher.fact.report": "Report",
+  "hub.garden.pool.voucher.fact.notReported": "Not reported yet"
 }

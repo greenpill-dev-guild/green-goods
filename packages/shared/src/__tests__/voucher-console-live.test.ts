@@ -322,6 +322,84 @@ describe("live voucher steward integration", () => {
     ).rejects.toThrow("pending or failed frozen transfer");
   });
 
+  // PRD-1669: hub days are undated passes. A started hub-day booking reads as a visit whose report
+  // is due, a report is the promise's evidence that parses as one, and other evidence stays
+  // ordinary.
+  describe("hub-day visits", () => {
+    const hubDay = (active: boolean, evidence: Record<string, unknown>) => {
+      const f = fixture(active);
+      f.snapshot.offer!.unitLabel = "hours";
+      const issuerRoutes = structuredClone(f.issuerRoutes);
+      for (const route of issuerRoutes)
+        for (const asset of route.assets) asset.service.unit = "hub visits";
+      const setups = { data: { VoucherServiceSetup: [f.row] } };
+      f.reader.query = vi.fn(async (query: string) =>
+        query.includes("VoucherVisitEvidence")
+          ? {
+              data: {
+                CommitmentEvent: Object.keys(evidence).map((cid, index) => ({
+                  id: `42161-${cid}`,
+                  chainId: 42161,
+                  commitmentId: "7",
+                  actor: f.wallet.account,
+                  data: cid,
+                  timestamp: 1_000 - index,
+                })),
+              },
+            }
+          : setups
+      ) as GraphQLReader["query"];
+      const readJson = vi.fn(async (cid: string) => evidence[cid]);
+      return { ...f, readJson, deps: { ...f.deps, issuerRoutes, readJson } };
+    };
+    const visitReport = (usableHours: number) => ({
+      version: 1,
+      visitReport: {
+        version: 1,
+        visitedOn: "2026-12-04",
+        checkedIn: true,
+        usableHours,
+        ofHours: 1,
+      },
+    });
+
+    it("reads no visit for a booking not yet started", async () => {
+      const f = hubDay(false, {});
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings).toEqual([]);
+      expect(f.readJson).not.toHaveBeenCalled();
+    });
+
+    it("reads a started hub day as a visit whose report is due", async () => {
+      const f = hubDay(true, { "bafy-note": { version: 1, note: "Fixed the inverter" } });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toEqual({ kind: "visit", hours: 1, report: null });
+    });
+
+    it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
+      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 1, ofHours: 1 },
+      });
+    });
+
+    it("keeps a malformed report as ordinary evidence, so the report stays due", async () => {
+      const f = hubDay(true, { "bafy-bad": visitReport(3) });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+    });
+
+    it("marks the read incomplete when the evidence can't be read", async () => {
+      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      f.readJson.mockRejectedValue(new Error("gateway timeout"));
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+      expect(view.incomplete).toBe(true);
+    });
+  });
+
   // PRD-1462: a booking whose promise was canceled or expired keeps its vouchers in escrow until
   // the issuer proposes a return, so the console says it ended early, not that it is under way.
   it.each([

@@ -74,12 +74,8 @@ const visit: VoucherBooking = {
   setupId: `0x${"a4".repeat(32)}`,
   issuer: ISSUER,
   voucherUnits: VOUCHER,
-  service: {
-    kind: "visit",
-    startsAt: NOW - 86_400,
-    endsAt: NOW - 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
-  },
+  // A hub day under way: an undated pass whose report is due.
+  service: { kind: "visit", hours: 4, report: null },
   stage: { kind: "in-progress" },
 };
 const endedEarly: VoucherBooking = {
@@ -225,7 +221,8 @@ describe("the issuer's acts in the Promises console", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Mara checked in")).toBeInTheDocument();
+    expect(within(dialog).getByText("4-hour hub day")).toBeInTheDocument();
+    expect(within(dialog).getByText("Not reported yet")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
     await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visit));
   });
@@ -275,7 +272,7 @@ describe("the issuer's acts in the Promises console", () => {
       ...visit,
       service: {
         ...(visit.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
-        report: { checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
       },
       stage: { kind: "ended-early", returnLimit: VOUCHER / 2n, returnCeiling: 0n },
     };
