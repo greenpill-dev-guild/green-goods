@@ -560,6 +560,7 @@ describe("presentation-specific boot fallback", () => {
       document.querySelectorAll("#boot-hero-actions .boot-hero-button")
     );
     expect(install).toHaveAttribute("data-label-pending");
+    expect(install.firstElementChild).toHaveTextContent("Install App");
     expect(explore).not.toHaveAttribute("data-label-pending");
     expect(document.querySelector("#boot-hero-cta .boot-hero-button")).toHaveAttribute(
       "data-label-pending"
@@ -628,7 +629,15 @@ describe("presentation-specific boot fallback", () => {
 
     expect(fallback).toHaveAttribute("hidden");
     vi.advanceTimersByTime(200);
+    expect(fallback).not.toHaveAttribute("hidden");
     expect(fallback).not.toHaveAttribute("data-hero-copy");
+    // The bars and the header's bars are untouched, and the slow-load timer still runs.
+    expect(document.querySelectorAll(".boot-skeleton-title-line")).toHaveLength(3);
+    expect(document.querySelectorAll(".boot-skeleton-nav")).toHaveLength(4);
+    expect(document.getElementById("boot-hero-copy-slot")).toHaveAttribute("hidden");
+    vi.advanceTimersByTime(4300);
+    expect(fallback).toHaveAttribute("data-state", "recovery");
+    expect(document.getElementById("boot-website-recovery")).not.toHaveAttribute("hidden");
   });
 
   it("shows the PWA loader immediately", () => {

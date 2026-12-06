@@ -1134,6 +1134,7 @@
 
       /* EditorialHeading display: font-serif font-normal leading-[1.04] tracking-[-0.018em] */
       .boot-hero-title {
+        margin: 0;
         color: rgb(var(--text-strong-950, 12 10 9)); /* text-text-strong-950 */
         font-family: Fraunces, ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
         font-size: calc(var(--boot-title-lh) / 1.04);
@@ -1220,8 +1221,8 @@
       /* An install action on a phone waits for the app to say Install App or Open App
          (the app knows whether it is installed; the shell cannot): the capsule holds its
          place and its label appears with the app, so no label is swapped. */
-      .boot-hero-button[data-label-pending] {
-        color: transparent;
+      .boot-hero-button[data-label-pending] > span {
+        visibility: hidden;
       }
 
       .boot-hero-recovery {
@@ -1461,7 +1462,7 @@
                   <div class="boot-editorial-card">
                     <div class="boot-hero-copy" id="boot-hero-copy-slot" hidden>
                       <p class="boot-hero-kicker" id="boot-hero-kicker" hidden></p>
-                      <p class="boot-hero-title" id="boot-hero-title"></p>
+                      <h1 class="boot-hero-title" id="boot-hero-title"></h1>
                       <p class="boot-hero-lede" id="boot-hero-lede"></p>
                       <div class="boot-hero-actions" id="boot-hero-actions" hidden></div>
                       <!-- A slow load keeps the page's hero and says so here, under the lede. -->
@@ -1663,6 +1664,14 @@
             return element;
           }
 
+          // The label sizes the capsule but stays unseen, even in forced-colors mode.
+          function holdLabel(button) {
+            var text = label("", button.textContent);
+            button.textContent = "";
+            button.appendChild(text);
+            button.setAttribute("data-label-pending", "");
+          }
+
           var kicker = document.getElementById("boot-hero-kicker");
           if (kicker && hero.kicker) {
             kicker.textContent = hero.kicker;
@@ -1692,9 +1701,7 @@
               var button = label("boot-hero-button", action.label);
               button.setAttribute("data-emphasis", action.emphasis);
               // An action with no address is the install action (vite/boot-hero-copy.ts).
-              if (!action.href && dataset.bootDevice === "mobile") {
-                button.setAttribute("data-label-pending", "");
-              }
+              if (!action.href && dataset.bootDevice === "mobile") holdLabel(button);
               actions.appendChild(button);
             });
             actions.hidden = false;
@@ -1715,7 +1722,7 @@
             nav.setAttribute("data-hero-copy", "");
             var install = label("boot-hero-button", header.cta);
             install.setAttribute("data-size", "md");
-            if (dataset.bootDevice === "mobile") install.setAttribute("data-label-pending", "");
+            if (dataset.bootDevice === "mobile") holdLabel(install);
             cta.textContent = "";
             cta.appendChild(install);
           }
