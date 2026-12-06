@@ -89,7 +89,7 @@ const indexers = new WeakMap<BrowserContext, string>();
  * Notes the deployed indexer the App queries, from the browser's own requests: the installed App
  * loads too many files for its resource timings to keep the indexer's entry.
  */
-function watchIndexer(context: BrowserContext) {
+export function watchIndexer(context: BrowserContext) {
   context.on("request", (request) => {
     const url = new URL(request.url());
     if (url.protocol === "https:" && url.pathname.endsWith("/v1/graphql") && !indexers.has(context))
@@ -167,6 +167,25 @@ export async function openRequestForTakeUp(page: Page, ctx: LocalContext): Promi
   return blocked(
     "Needs an open, untaken, zero-reward Request in the test garden, before its due date, that the QA gardener can take up."
   );
+}
+
+/**
+ * The oldest open, zero-reward Request for one person in the test garden, before its due date,
+ * whoever reads it: for a reader whose own seat the case checks in the App, such as a non-member or
+ * the passkey account.
+ */
+export async function openRequestBeforeDue(page: Page, ctx: LocalContext): Promise<bigint> {
+  const ids = await poolPromises(
+    page,
+    ctx,
+    "state:{_eq:REQUESTED},claimType:{_eq:INDIVIDUAL},direction:{_eq:REQUEST}"
+  );
+  for (const id of ids) {
+    const row = await readPromise(id);
+    if (row.state === STATE.requested && row.consideration.amount === 0n && notDue(row.dueDate))
+      return id;
+  }
+  return blocked("Needs an open, zero-reward Request in the test garden before its due date.");
 }
 
 /** Opens a promise's page in the App and waits for its status band. */
