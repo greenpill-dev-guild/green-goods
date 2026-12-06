@@ -72,27 +72,34 @@ function readLanguageCookie(): string | null {
  */
 export function readStoredLanguage(): string | null {
   let shared: string | null = null;
+  let sharedAt: string | null = null;
   let own: string | null = null;
+  let ownAt: string | null = null;
   try {
     shared = readLanguageCookie();
+    sharedAt = readCookie(LANGUAGE_AT_KEY);
   } catch {
     // Cookies can be blocked; this site's own choice still applies.
   }
   try {
     own = window.localStorage.getItem(LANGUAGE_KEY);
-    if (shared && shared !== own) {
+    ownAt = window.localStorage.getItem(LANGUAGE_AT_KEY);
+    // The time goes with the choice, so a reader of this site's storage weighs them together.
+    if (shared && (shared !== own || sharedAt !== ownAt)) {
       window.localStorage.setItem(LANGUAGE_KEY, shared);
-      // The time goes with the choice, so a reader of this site's storage weighs them together.
-      const sharedAt = readCookie(LANGUAGE_AT_KEY);
       if (sharedAt) window.localStorage.setItem(LANGUAGE_AT_KEY, sharedAt);
       else window.localStorage.removeItem(LANGUAGE_AT_KEY);
     }
   } catch {
     // Storage can be blocked; the shared choice still applies.
   }
-  // A choice made before the cookie existed lives in this site's storage only: share it.
+  // A choice kept only in this site's storage (made before the cookie existed, or whose cookie
+  // lapsed) is shared again, with the time it was made.
   const ownLocale = supportedLanguages.find((locale) => locale === own);
-  if (!shared && ownLocale) writeLanguageCookie(ownLocale);
+  if (!shared && ownLocale) {
+    writeLanguageCookie(ownLocale);
+    if (ownAt) writeCookie(LANGUAGE_AT_KEY, ownAt);
+  }
   return shared ?? own;
 }
 
@@ -103,11 +110,19 @@ export function readStoredLanguage(): string | null {
  */
 export function readStoredLanguageAt(): number {
   let at: string | null = null;
+  let fromCookie = false;
   try {
-    if (readLanguageCookie()) at = readCookie(LANGUAGE_AT_KEY);
-    else at = window.localStorage.getItem(LANGUAGE_AT_KEY);
+    fromCookie = readLanguageCookie() !== null;
+    if (fromCookie) at = readCookie(LANGUAGE_AT_KEY);
   } catch {
-    // Cookies or storage can be blocked; the choice then has no time.
+    // Cookies can be blocked; this site's own choice still applies.
+  }
+  if (!fromCookie) {
+    try {
+      at = window.localStorage.getItem(LANGUAGE_AT_KEY);
+    } catch {
+      // Storage can be blocked; the choice then has no time.
+    }
   }
   const value = Number(at);
   return Number.isFinite(value) && value > 0 ? value : 0;
@@ -115,17 +130,19 @@ export function readStoredLanguageAt(): number {
 
 /**
  * Keep the reader's choice, and when they made it, for this site and, on a Green Goods domain,
- * for the others.
+ * for the others. A choice made here is always later than the stored one, even when this
+ * browser's clock runs behind the clock that timed a choice made in a chat.
  */
-export function storeLanguage(locale: Locale, at: number = Date.now()): void {
+export function storeLanguage(locale: Locale, at?: number): void {
+  const time = at ?? Math.max(Date.now(), readStoredLanguageAt() + 1);
   try {
     window.localStorage.setItem(LANGUAGE_KEY, locale);
-    window.localStorage.setItem(LANGUAGE_AT_KEY, String(at));
+    window.localStorage.setItem(LANGUAGE_AT_KEY, String(time));
   } catch {
     // Storage can be blocked; the choice holds for this visit.
   }
   writeLanguageCookie(locale);
-  writeCookie(LANGUAGE_AT_KEY, String(at));
+  writeCookie(LANGUAGE_AT_KEY, String(time));
 }
 
 function writeLanguageCookie(locale: Locale): void {

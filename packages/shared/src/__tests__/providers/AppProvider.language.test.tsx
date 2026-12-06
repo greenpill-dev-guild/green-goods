@@ -226,6 +226,36 @@ describe("AppProvider page language", () => {
     await act(() => vi.dynamicImportSettled());
   });
 
+  it("keeps a language picked on the page over the chat's, on a browser whose clock runs behind", async () => {
+    // The chat's clock is two minutes ahead of this browser's, inside the allowed skew.
+    const link = { locale: "en", chosenAt: Date.now() + 2 * 60_000 } as const;
+    const first = renderApp(link);
+    expect(document.documentElement.lang).toBe("en");
+    await waitFor(() => expect(localStorage.getItem("gg-language")).toBe("en"));
+    // A pick on the page now, by this browser's clock, is still the later choice.
+    fireEvent.click(screen.getByRole("button", { name: "switch to es" }));
+    expect(Number(localStorage.getItem("gg-language-at"))).toBeGreaterThan(link.chosenAt);
+    await act(() => vi.dynamicImportSettled());
+    first.unmount();
+    // The same link opened again, as a reload does, leaves the page's pick alone.
+    renderApp(link);
+    expect(document.documentElement.lang).toBe("es");
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("shares a choice kept only in this site's storage with its time, so an older chat choice can't win", async () => {
+    const pickedAt = CHOSE_ON_SITE;
+    localStorage.setItem("gg-language", "es");
+    localStorage.setItem("gg-language-at", String(pickedAt));
+    // The shared cookie lapsed; the chat's Portuguese was chosen before the site's Spanish.
+    renderApp({ locale: "pt", chosenAt: pickedAt - 60_000 });
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(document.cookie).toContain(`gg-language-at=${pickedAt}`);
+    expect(localStorage.getItem("gg-language")).toBe("es");
+    await act(() => vi.dynamicImportSettled());
+  });
+
   it("stamps a language chosen on the site with when it was chosen", async () => {
     vi.spyOn(Date, "now").mockReturnValue(CHOSE_ON_SITE);
     renderApp();

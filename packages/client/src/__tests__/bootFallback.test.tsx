@@ -679,6 +679,11 @@ describe("presentation-specific boot fallback", () => {
   const SITE_CHOICE_SECONDS = Math.floor(Date.now() / 1000) - 10 * 24 * 60 * 60;
   it.each([
     { path: "/agent/reporting/abc123?lang=pt", stored: null, language: "pt" },
+    {
+      path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS}`,
+      stored: null,
+      language: "pt",
+    },
     { path: "/agent/reporting/abc123?lang=pt", stored: "es", language: "es" },
     {
       path: `/agent/reporting/abc123?lang=pt&chosen=${SITE_CHOICE_SECONDS + 60}`,
