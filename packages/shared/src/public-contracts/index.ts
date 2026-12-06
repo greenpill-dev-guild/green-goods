@@ -81,12 +81,9 @@ export {
   type OpenfortRecoverySessionResponse,
 } from "./openfort-recovery";
 export {
-  classifyTestTraffic,
   normalizeTelemetryAddress,
-  parseTestTrafficAddresses,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,
-  type TestTrafficFlag,
 } from "./telemetry-segmentation";
 
 export * from "./core";
