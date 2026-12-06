@@ -39,6 +39,8 @@ export function resolveRequestedLocale(
 }
 
 const LANGUAGE_KEY = "gg-language";
+/** When that choice was made, in milliseconds, so a later choice made in a chat can outrank it. */
+const LANGUAGE_AT_KEY = "gg-language-at";
 /** The App, the Hub and the website share this parent domain, and so one language choice. */
 const SHARED_LANGUAGE_DOMAIN = "greengoods.app";
 const LANGUAGE_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
@@ -49,12 +51,16 @@ function sharedCookieDomain(hostname: string): string | null {
     : null;
 }
 
-function readLanguageCookie(): string | null {
+function readCookie(key: string): string | null {
   for (const part of document.cookie.split(";")) {
     const [name, ...value] = part.trim().split("=");
-    if (name === LANGUAGE_KEY) return decodeURIComponent(value.join("=")) || null;
+    if (name === key) return decodeURIComponent(value.join("=")) || null;
   }
   return null;
+}
+
+function readLanguageCookie(): string | null {
+  return readCookie(LANGUAGE_KEY);
 }
 
 /**
@@ -74,7 +80,13 @@ export function readStoredLanguage(): string | null {
   }
   try {
     own = window.localStorage.getItem(LANGUAGE_KEY);
-    if (shared && shared !== own) window.localStorage.setItem(LANGUAGE_KEY, shared);
+    if (shared && shared !== own) {
+      window.localStorage.setItem(LANGUAGE_KEY, shared);
+      // The time goes with the choice, so a reader of this site's storage weighs them together.
+      const sharedAt = readCookie(LANGUAGE_AT_KEY);
+      if (sharedAt) window.localStorage.setItem(LANGUAGE_AT_KEY, sharedAt);
+      else window.localStorage.removeItem(LANGUAGE_AT_KEY);
+    }
   } catch {
     // Storage can be blocked; the shared choice still applies.
   }
@@ -84,21 +96,47 @@ export function readStoredLanguage(): string | null {
   return shared ?? own;
 }
 
-/** Keep the reader's choice for this site and, on a Green Goods domain, for the others. */
-export function storeLanguage(locale: Locale): void {
+/**
+ * When the stored language was chosen, read from where the language itself came from: the shared
+ * cookie, else this site's storage. A choice made before times were kept reads as 0, older than
+ * any choice that carries one.
+ */
+export function readStoredLanguageAt(): number {
+  let at: string | null = null;
+  try {
+    if (readLanguageCookie()) at = readCookie(LANGUAGE_AT_KEY);
+    else at = window.localStorage.getItem(LANGUAGE_AT_KEY);
+  } catch {
+    // Cookies or storage can be blocked; the choice then has no time.
+  }
+  const value = Number(at);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/**
+ * Keep the reader's choice, and when they made it, for this site and, on a Green Goods domain,
+ * for the others.
+ */
+export function storeLanguage(locale: Locale, at: number = Date.now()): void {
   try {
     window.localStorage.setItem(LANGUAGE_KEY, locale);
+    window.localStorage.setItem(LANGUAGE_AT_KEY, String(at));
   } catch {
     // Storage can be blocked; the choice holds for this visit.
   }
   writeLanguageCookie(locale);
+  writeCookie(LANGUAGE_AT_KEY, String(at));
 }
 
 function writeLanguageCookie(locale: Locale): void {
+  writeCookie(LANGUAGE_KEY, locale);
+}
+
+function writeCookie(key: string, value: string): void {
   try {
     const domain = sharedCookieDomain(window.location.hostname);
     const attributes = [
-      `${LANGUAGE_KEY}=${encodeURIComponent(locale)}`,
+      `${key}=${encodeURIComponent(value)}`,
       "Path=/",
       `Max-Age=${LANGUAGE_COOKIE_MAX_AGE_SECONDS}`,
       "SameSite=Lax",

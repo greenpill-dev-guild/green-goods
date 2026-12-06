@@ -1,4 +1,3 @@
-import { readLinkLanguage } from "@green-goods/shared/modules/agent-reporting/link-language";
 import { AppProvider } from "@green-goods/shared/providers/App";
 import { ServiceWorkerUpdateProvider } from "@green-goods/shared/hooks/app/useServiceWorkerUpdate";
 import { HelmetProvider } from "react-helmet-async";
@@ -9,18 +8,12 @@ import { PublicRecoveryViews } from "@/components/Errors/PublicRecoveryViews";
 import { registerPublicWebMcpTools } from "@/webmcp";
 import { afterPublicContentPaint } from "@/config/publicStartup";
 import { importPublicLocaleCatalogue } from "@/views/Public/publicLocaleCatalogue";
+import { reportingLinkLanguage } from "@/views/Public/AgentReporting/linkLanguage";
 
 registerPublicWebMcpTools();
 
-/** The pages a chat's links open. */
-const REPORTING_PAGES = "/agent/reporting/";
-
 /** The language a chat's link to a reporting page names, read once as the page loads. */
-const reportingLinkLanguage = (() => {
-  if (!window.location.pathname.startsWith(REPORTING_PAGES)) return null;
-  const named = readLinkLanguage(window.location.search);
-  return named ? { locale: named.locale, keep: named.chosen } : null;
-})();
+const linkedLanguage = reportingLinkLanguage(window.location);
 
 export default function PublicBootstrap() {
   return (
@@ -32,7 +25,7 @@ export default function PublicBootstrap() {
             posthogKey={import.meta.env.VITE_POSTHOG_KEY}
             scheduleTelemetry={afterPublicContentPaint}
             importCatalogue={importPublicLocaleCatalogue}
-            linkedLanguage={reportingLinkLanguage}
+            linkedLanguage={linkedLanguage}
           >
             <ServiceWorkerUpdateProvider>
               <PublicApp />

@@ -67,13 +67,15 @@ describe("opening the page in the person's own browser", () => {
       ...window.location,
       origin: "https://greengoods.app",
       pathname: "/agent/reporting/abc123",
-      search: "?next=https%3A%2F%2Fexample.com&lang=es&chosen=1",
+      search: "?next=https%3A%2F%2Fexample.com&lang=es&chosen=1797000000",
     });
     const { result } = renderHook(() => useReportingBrowser());
     await act(() => result.current.openInBrowser());
 
     const handedOver = JSON.parse(String(postEvent.mock.calls[0]?.[1])) as { url: string };
-    expect(handedOver.url).toBe("https://greengoods.app/agent/reporting/abc123?lang=es&chosen=1");
+    expect(handedOver.url).toBe(
+      "https://greengoods.app/agent/reporting/abc123?lang=es&chosen=1797000000"
+    );
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(handedOver.url);
   });
 });

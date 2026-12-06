@@ -121,18 +121,17 @@ export class ConversationWriter {
   }
 
   /**
-   * A reporting page's link names the language this chat uses, so the page opens in it, and marks
-   * it when the person chose it here, so the page keeps it for the other Green Goods sites too.
+   * A reporting page's link names the language this chat uses, and when the person chose it here,
+   * if they did. The page weighs that against the reader's choice on the Green Goods sites: a
+   * choice beats a guess, such as the language of the person's app, and the later choice wins.
    */
   private inChatLanguage(url: string): string {
     if (!isReportingPage(this.core, url)) return url;
     const locale = normalizeAgentLocale(this.target.locale);
     const participantId = this.target.binding?.participantId;
     const chosen = participantId ? chosenLocale(this.core, participantId) : null;
-    return withLinkLanguage(url, {
-      locale,
-      chosen: chosen !== null && normalizeAgentLocale(chosen) === locale,
-    });
+    const chosenHere = chosen !== null && normalizeAgentLocale(chosen.locale) === locale;
+    return withLinkLanguage(url, { locale, chosenAt: chosenHere ? chosen.at : null });
   }
 
   private enqueue(

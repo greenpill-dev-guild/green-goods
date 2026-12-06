@@ -282,12 +282,21 @@ export function setParticipantLocale(
     .run({ id: participantId, locale, now: core.clock.now() });
 }
 
-/** The language the person chose in a chat, or null while theirs is still their app's. */
-export function chosenLocale(core: ReportingCore, participantId: string): string | null {
+/**
+ * The language the person chose in a chat and when they chose it, or null while theirs is still
+ * their app's.
+ */
+export function chosenLocale(
+  core: ReportingCore,
+  participantId: string
+): { locale: string; at: number } | null {
   const row = core.db
-    .query("SELECT locale FROM participants WHERE id = $id AND locale_chosen_at IS NOT NULL")
-    .get({ id: participantId }) as { locale: string | null } | null;
-  return row?.locale ?? null;
+    .query(
+      `SELECT locale, locale_chosen_at FROM participants
+       WHERE id = $id AND locale_chosen_at IS NOT NULL AND locale IS NOT NULL`
+    )
+    .get({ id: participantId }) as { locale: string; locale_chosen_at: number } | null;
+  return row ? { locale: row.locale, at: row.locale_chosen_at } : null;
 }
 
 export function audit(
