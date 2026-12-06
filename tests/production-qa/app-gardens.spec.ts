@@ -489,7 +489,12 @@ test.describe("garden Work", () => {
     expect(pending).toEqual([...pending].sort((a, b) => Number(b) - Number(a)));
     await cards.first().click();
     await expect(app).toHaveURL(new RegExp("/home/" + garden.id + "/work/0x[0-9a-f]{64}$", "i"));
-    await expect(app.getByRole("heading", { name: "View Work", exact: true })).toBeVisible();
+    // A gardener reads their own submission under its own title, and anyone else's as View Work.
+    await expect(
+      app.getByRole("heading", {
+        name: /^(?:View Work|Your work submission|Your submission has been approved)$/,
+      })
+    ).toBeVisible();
     await expect(
       app.getByRole("definition").filter({ hasText: garden.name }).first()
     ).toBeVisible();
