@@ -242,7 +242,7 @@ export function ServiceSplitSheet({
         </FactList>
         {proposed && proposed.ceiling > 0n ? (
           <FormField
-            label={t("rd.sh.toYou")}
+            label={t("rd.sh.refundField")}
             htmlFor={refundId}
             hint={t("rd.sh.refundHint", { most: w.count(proposed.ceiling) })}
             error={

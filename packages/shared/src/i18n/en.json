@@ -9581,5 +9581,6 @@
   "app.voucher.rd.vr.photosV": "{count, plural, =0 {None} one {# photo} other {# photos}}",
   "app.voucher.rd.vr.note": "{issuer}’s note",
   "app.voucher.rd.sh.refundHint": "Up to {most}. Change it if the split should be different.",
-  "app.voucher.rd.sh.refundInvalid": "From 0 to {most}"
+  "app.voucher.rd.sh.refundInvalid": "From 0 to {most}",
+  "app.voucher.rd.sh.refundField": "Change what comes back"
 }

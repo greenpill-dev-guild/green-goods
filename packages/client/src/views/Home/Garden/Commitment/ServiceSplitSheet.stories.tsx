@@ -91,7 +91,7 @@ export const FullDayReported: Story = {
     const sheet = within(await screen.findByRole("dialog"));
     await expect(sheet.getByText("Tech and Sun says you checked in")).toBeVisible();
     await expect(sheet.getByText("4 of 4 hours")).toBeVisible();
-    await expect(sheet.queryByLabelText("Back to you")).toBeNull();
+    await expect(sheet.queryByLabelText("Change what comes back")).toBeNull();
   },
 };
 
@@ -102,6 +102,6 @@ export const CutShortReported: Story = {
     const sheet = within(await screen.findByRole("dialog"));
     await expect(sheet.getByText("2 of 4 hours")).toBeVisible();
     await expect(sheet.getByText("The hub lost power at noon.")).toBeVisible();
-    await expect(sheet.getByLabelText("Back to you")).toHaveValue("0.5");
+    await expect(sheet.getByLabelText("Change what comes back")).toHaveValue("0.5");
   },
 };

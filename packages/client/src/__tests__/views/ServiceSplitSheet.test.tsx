@@ -248,7 +248,7 @@ describe("Confirm Your Visit with the steward's report", () => {
     expect(screen.getByText("4 of 4 hours")).toBeTruthy();
     expect(screen.getByText("2 photos")).toBeTruthy();
     // Nothing comes back from a full day, so there is no return to change.
-    expect(screen.queryByLabelText("Back to you")).toBeNull();
+    expect(screen.queryByLabelText("Change what comes back")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Yes, Confirm My Visit" }));
     expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ refund: 0n }));
   });
@@ -257,7 +257,7 @@ describe("Confirm Your Visit with the steward's report", () => {
     const onApprove = render(hubDay(vouchers(0.5)));
     expect(screen.getByText("2 of 4 hours")).toBeTruthy();
     expect(screen.getByText("The hub lost power at noon.")).toBeTruthy();
-    expect(screen.getByLabelText("Back to you")).toHaveValue("0.5");
+    expect(screen.getByLabelText("Change what comes back")).toHaveValue("0.5");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Approve Split and Confirm" }));
     expect(onApprove).toHaveBeenCalledWith(
@@ -267,7 +267,7 @@ describe("Confirm Your Visit with the steward's report", () => {
 
   it("lets the member change the split within the issuer's ceiling before approving", async () => {
     const onApprove = render(hubDay(vouchers(0.5)));
-    const back = screen.getByLabelText("Back to you");
+    const back = screen.getByLabelText("Change what comes back");
     await userEvent.clear(back);
     await userEvent.type(back, "0.6");
     // More than the issuer let come back: the split can't be approved.
