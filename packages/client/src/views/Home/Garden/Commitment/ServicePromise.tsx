@@ -457,7 +457,7 @@ export function ServicePromise({
               },
             }}
             confirms={confirmKept !== null}
-            onApproveSplit={() => booking.split && confirmVisit(booking.split)}
+            onApproveSplit={confirmVisit}
             onReport={report}
             exchange={{
               available: canExchange,

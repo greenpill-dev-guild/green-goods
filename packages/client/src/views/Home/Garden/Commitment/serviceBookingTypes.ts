@@ -112,6 +112,18 @@ export interface BookingTracker {
   waiting: string | null;
 }
 
+/** A booking's final split, and the range the holder may move it within. */
+export interface ServiceSplit {
+  delivered: bigint;
+  release: bigint;
+  refund: bigint;
+  /** The most that can come back: the issuer's return ceiling, within the booking. */
+  ceiling: bigint;
+  serviceUnits: bigint;
+  /** The voucher token's decimals, for an amount the holder types. */
+  decimals: number;
+}
+
 /** Promise kept? after a booking's split: the tracker, the split already approved, and its note. */
 export interface ServiceConfirmExtras {
   tracker: BookingTracker;
@@ -164,8 +176,12 @@ export interface ServiceBookingView {
    * so its act stays disabled with the reason beside it. A booking already under way goes ahead.
    */
   issuerPaused: boolean;
-  /** The split this booking can freeze now: what was reported, within the issuer's return limit. */
-  split: { delivered: bigint; release: bigint; refund: bigint } | null;
+  /**
+   * The split this booking can freeze now: what was reported, within the issuer's return limit.
+   * The holder may bring back anything from nothing up to `ceiling` (PRD-1670), so the split keeps
+   * what `splitWithRefund` needs to work out another.
+   */
+  split: ServiceSplit | null;
   /** Set once the split is final, for the promise's own Confirm It Was Kept. */
   confirm: ServiceConfirmExtras | null;
   /** Amounts and names the sheets reuse, in this page's words. */

@@ -9570,5 +9570,17 @@
   "hub.garden.pool.voucher.fact.visit": "Visit",
   "hub.garden.pool.voucher.fact.hubDay": "{hours}-hour hub day",
   "hub.garden.pool.voucher.fact.report": "Report",
-  "hub.garden.pool.voucher.fact.notReported": "Not reported yet"
+  "hub.garden.pool.voucher.fact.notReported": "Not reported yet",
+  "app.voucher.rd.vr.day": "Day of your visit",
+  "app.voucher.rd.vr.attendance": "Attendance",
+  "app.voucher.rd.vr.checkedIn": "{issuer} says you checked in",
+  "app.voucher.rd.vr.noCheckIn": "{issuer} says you didn’t check in",
+  "app.voucher.rd.vr.hours": "Usable time",
+  "app.voucher.rd.vr.hoursV": "{used} of {of} hours",
+  "app.voucher.rd.vr.photos": "Photos",
+  "app.voucher.rd.vr.photosV": "{count, plural, one {# photo} other {# photos}}",
+  "app.voucher.rd.vr.note": "{issuer}’s note",
+  "app.voucher.rd.sh.refundHint": "Up to {most}. Change it if the split should be different.",
+  "app.voucher.rd.sh.refundInvalid": "From 0 to {most}",
+  "app.voucher.rd.sh.refundField": "Change what comes back"
 }

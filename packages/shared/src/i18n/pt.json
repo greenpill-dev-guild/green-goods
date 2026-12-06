@@ -9570,5 +9570,17 @@
   "hub.garden.pool.voucher.fact.visit": "Visita",
   "hub.garden.pool.voucher.fact.hubDay": "Dia no hub de {hours} horas",
   "hub.garden.pool.voucher.fact.report": "Relatório",
-  "hub.garden.pool.voucher.fact.notReported": "Ainda não informada"
+  "hub.garden.pool.voucher.fact.notReported": "Ainda não informada",
+  "app.voucher.rd.vr.day": "Dia da sua visita",
+  "app.voucher.rd.vr.attendance": "Presença",
+  "app.voucher.rd.vr.checkedIn": "{issuer} diz que você fez check-in",
+  "app.voucher.rd.vr.noCheckIn": "{issuer} diz que você não fez check-in",
+  "app.voucher.rd.vr.hours": "Tempo aproveitável",
+  "app.voucher.rd.vr.hoursV": "{used} de {of} horas",
+  "app.voucher.rd.vr.photos": "Fotos",
+  "app.voucher.rd.vr.photosV": "{count, plural, one {# foto} other {# fotos}}",
+  "app.voucher.rd.vr.note": "Nota de {issuer}",
+  "app.voucher.rd.sh.refundHint": "Até {most}. Altere se a divisão deve ser outra.",
+  "app.voucher.rd.sh.refundInvalid": "De 0 a {most}",
+  "app.voucher.rd.sh.refundField": "Alterar o que volta"
 }
