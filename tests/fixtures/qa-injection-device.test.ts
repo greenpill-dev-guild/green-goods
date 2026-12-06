@@ -6,7 +6,15 @@ import {
 } from "../../packages/shared/src/modules/job-queue/queue-policy";
 import type { Address } from "../../packages/shared/src/types/domain";
 import type { Job } from "../../packages/shared/src/types/job-queue";
-import { encodeForPage, gaveUpSubmit, queuedCreation, queuedWork } from "./qa-injection-device";
+import { stuckWorkReason } from "../../packages/shared/src/modules/job-queue/stuck-work-recovery";
+import { queuedUploadStatus } from "../../packages/shared/src/modules/work/upload-state";
+import {
+  encodeForPage,
+  failedWork,
+  gaveUpSubmit,
+  queuedCreation,
+  queuedWork,
+} from "./qa-injection-device";
 
 const account = "0xAbCdEf0000000000000000000000000000000001";
 const garden = "0x00000000000000000000000000000000000000aa";
@@ -16,6 +24,7 @@ describe("device rows", () => {
   it("are the queue's rows, keyed by the lowercase account the queue's index matches", () => {
     for (const row of [
       queuedWork({ account, chainId: 42161, garden, title: "t" }),
+      failedWork({ account, chainId: 42161, garden, title: "t" }),
       queuedCreation({
         account,
         chainId: 42161,
@@ -52,6 +61,17 @@ describe("device rows", () => {
       expect(job.attempts).toBe(0);
       expect(job.lastError).toBeUndefined();
     }
+  });
+
+  it("reads failed work as the queue's failed upload, which the one-time recovery leaves alone", () => {
+    const failed = failedWork({ account, chainId: 42161, garden, title: "t" }).value as Job;
+    expect(isTerminallyFailedJob(failed)).toBe(true);
+    expect(queuedUploadStatus(failed)).toEqual({ state: "failed" });
+    expect(stuckWorkReason(failed)).toBeNull();
+    expect(failed.payload).not.toHaveProperty("uploadConsent");
+    // Without the recovery mark, the App would give it its retries back and read it as To upload.
+    const { recoveryVersion: _mark, ...meta } = failed.meta ?? {};
+    expect(stuckWorkReason({ ...failed, meta })).toBe("retries");
   });
 
   it("gives a queued creation the request key the seed wizard derives, and no consent to upload work", () => {
