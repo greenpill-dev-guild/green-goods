@@ -34,6 +34,11 @@ const GARDEN = "0x00000000000000000000000000000000000000a1";
 const CONTRACT = "0x00000000000000000000000000000000000000c3";
 const RPC = "https://rpc.example.test";
 
+/** An answer the fake node gives as a JSON-RPC error: the node refused the request. */
+class NodeRefusal {
+  constructor(readonly message: string) {}
+}
+
 /** Answers JSON-RPC by method, the way an Arbitrum node would for a quiet account. */
 function fakeRpc(overrides: Record<string, (params: unknown[]) => unknown> = {}) {
   const calls: string[] = [];
@@ -55,7 +60,11 @@ function fakeRpc(overrides: Record<string, (params: unknown[]) => unknown> = {})
       const answer = answers[body.method];
       if (!answer) throw new Error(`fake RPC has no answer for ${body.method}`);
       const result = answer(body.params);
-      return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }), {
+      const reply =
+        result instanceof NodeRefusal
+          ? { jsonrpc: "2.0", id: body.id, error: { code: -32000, message: result.message } }
+          : { jsonrpc: "2.0", id: body.id, result };
+      return new Response(JSON.stringify(reply), {
         headers: { "content-type": "application/json" },
       });
     })
@@ -393,6 +402,49 @@ describe("the QA signer", () => {
     expect(calls).toContain("eth_sendRawTransaction");
     expect(claims()).toEqual([expect.objectContaining({ jobId: "j-1", reconciled: { hash } })]);
   });
+
+  it("gives back-to-back and concurrent sends distinct nonces while the node still reports the old count", async () => {
+    target.approval.cases[0].maxBroadcasts = 6;
+    const sentNonces: number[] = [];
+    let pending = "0x3";
+    let refuse = false;
+    fakeRpc({
+      // The node keeps answering the count it had before this case's broadcasts.
+      eth_getTransactionCount: () => pending,
+      eth_sendRawTransaction: ([serialized]) => {
+        if (refuse) {
+          refuse = false;
+          return new NodeRefusal("replacement transaction underpriced");
+        }
+        sentNonces.push(parseTransaction(serialized as Hex).nonce!);
+        return `0x${"ab".repeat(32)}`;
+      },
+    });
+    const qa = signer();
+    await qa.authorize([CONTRACT]);
+    const send = () => qa.sendTransaction({ to: CONTRACT, data: "0xdeadbeef" });
+    await send();
+    await send();
+    const [first, second] = sentNonces;
+    expect(first).toBeGreaterThanOrEqual(3);
+    expect(second).toBe(first + 1);
+
+    // Two sends at once take turns, so they never read the same next nonce.
+    await Promise.all([send(), send()]);
+    expect(sentNonces.slice(2)).toEqual([first + 2, first + 3]);
+
+    // A send the node refused did not use its nonce, so the next send takes it again.
+    refuse = true;
+    await expect(send()).rejects.toThrow();
+    await send();
+    expect(sentNonces.at(-1)).toBe(first + 4);
+
+    // When the node is ahead (another wallet used the account), its count wins.
+    pending = "0x64";
+    await send();
+    expect(sentNonces.at(-1)).toBe(100);
+    // Seven sends, each about a second against the fake node.
+  }, 30_000);
 
   describe("one-shot ADM-067 signing", () => {
     const page = WITHDRAWAL_HUB + WITHDRAWAL_PATH + "?gardenId=" + withdrawalGarden;

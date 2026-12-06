@@ -170,6 +170,17 @@ export class SendRefused extends Error {
   }
 }
 
+/**
+ * The next nonce each QA account sends with, by chain, kept for this process. A public node can
+ * answer the previous count for a moment after a broadcast (ADM-050 and ADM-179 lost their second
+ * send to that), so a send uses the larger of the node's pending count and this. It moves on only
+ * once a broadcast is known: a send the node refused, or one whose fate is unknown, leaves it, as a
+ * nonce skipped past a send that never arrived would hold up every later one.
+ */
+const NEXT_NONCE = new Map<string, number>();
+/** Each account's sends wait for one another, so two can never read the same next nonce. */
+const SENDING = new Map<string, Promise<unknown>>();
+
 export class QaSigner {
   /** Hashes broadcast in this case, in order. */
   readonly sent: Hex[] = [];
@@ -485,13 +496,46 @@ export class QaSigner {
       if (!accepted)
         throw new SendRefused(4001, "The transaction differs from the case's approved operation");
     }
+    const to = getAddress(request.to);
+    return this.inTurn(() => this.broadcast(request, to, calldata));
+  }
+
+  /** This account on this chain, as the nonce and the send queue are kept. */
+  private get sendKey(): string {
+    return `${this.chain.id}:${this.address}`;
+  }
+
+  /** Runs one send after the account's earlier sends have finished, whatever their outcome. */
+  private inTurn<T>(send: () => Promise<T>): Promise<T> {
+    const turn = (SENDING.get(this.sendKey) ?? Promise.resolve()).then(send);
+    SENDING.set(
+      this.sendKey,
+      turn.catch(() => undefined)
+    );
+    return turn;
+  }
+
+  /** Prepares, claims, signs, broadcasts and reconciles one checked send. */
+  private async broadcast(
+    request: SendRequest,
+    to: Address,
+    calldata: Hex | undefined
+  ): Promise<Hex> {
+    const key = this.sendKey;
+    const pending = await this.publicClient.getTransactionCount({
+      address: this.address,
+      blockTag: "pending",
+    });
+    const kept = NEXT_NONCE.get(key);
+    const nonce = kept !== undefined && kept > pending ? kept : pending;
     const prepared = await this.walletClient.prepareTransactionRequest({
       account: this.account,
       chain: this.chain,
-      to: getAddress(request.to),
+      to,
       data: calldata,
       value: request.value ? BigInt(request.value) : undefined,
       gas: request.gas ? BigInt(request.gas) : undefined,
+      nonce,
       type: "eip1559",
     });
     if (prepared.value && prepared.value > 0n) {
@@ -547,6 +591,7 @@ export class QaSigner {
         .catch(() => false);
       if (known) {
         reconcileBroadcast(claim, { hash });
+        NEXT_NONCE.set(key, nonce + 1);
         this.sent.push(hash);
         return hash;
       }
@@ -558,6 +603,7 @@ export class QaSigner {
       throw error;
     }
     reconcileBroadcast(claim, { hash });
+    NEXT_NONCE.set(key, nonce + 1);
     this.sent.push(hash);
     return hash;
   }
