@@ -264,6 +264,7 @@
         "packages/agent/scripts/chat-copy.mjs",
         "packages/agent/src/i18n.ts",
         "packages/agent/src/platforms/telegram-commands.ts",
+        "packages/agent/src/platforms/telegram-profile.ts",
         "packages/agent/src/services/reporting/copy/en.ts",
         "packages/agent/src/services/reporting/copy/es.ts",
         "packages/agent/src/services/reporting/copy/pt.ts",

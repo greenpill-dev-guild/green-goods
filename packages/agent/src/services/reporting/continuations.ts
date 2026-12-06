@@ -68,6 +68,14 @@ function toRequest(row: RequestRow | null): ContinuationRequest | null {
     : null;
 }
 
+/** Where the browser pages a continuation opens live, under the configured browser origin. */
+const REPORTING_PAGES = "/agent/reporting/";
+
+/** Whether a link opens one of the reporting pages, rather than a public record or another site. */
+export function isReportingPage(core: ReportingCore, url: string): boolean {
+  return url.startsWith(`${core.settings.browserOrigin}${REPORTING_PAGES}`);
+}
+
 /** Presentation label for the originating chat; an allowlist, never a query parameter. */
 export function channelLabel(providerRealm: string): string {
   const platform = providerRealm.split(":")[0] ?? "";
@@ -162,7 +170,7 @@ export function issueContinuation(
       expires: expiresAt,
     });
   if (WATCHED_PURPOSES.has(input.purpose)) watchLinkExpiry(core, id, expiresAt);
-  const path = input.purpose === "recovery" ? "/agent/reporting/recover/" : "/agent/reporting/";
+  const path = input.purpose === "recovery" ? `${REPORTING_PAGES}recover/` : REPORTING_PAGES;
   return {
     request: {
       ...input,

@@ -392,11 +392,7 @@ describe("upload signing API", () => {
   it("records one outcome per signing request, and none for a refused origin or a request past its quota (PRD-1561)", async () => {
     resetAgentAnalyticsForTests();
     mockPostHog.capture.mockReset();
-    initAgentAnalytics({
-      apiKey: "phc_agent_test",
-      enabled: true,
-      testGardens: validRequest().gardenAddress,
-    });
+    initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true });
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ data: "https://uploads.pinata.test/v3/files/signed" }), {
         status: 200,
@@ -458,7 +454,7 @@ describe("upload signing API", () => {
           // The App's attempt the upload belongs to (PRD-1601).
           attempt_id: "5f0c2e1a-9b7d-4c3e-8a21-0d6f4b9e7c10",
           schema_version: 1,
-          is_test_garden: true,
+          garden_address: validRequest().gardenAddress.toLowerCase(),
         },
         // An outage is recorded with what was to be uploaded, and its garden.
         {
@@ -467,7 +463,7 @@ describe("upload signing API", () => {
           reason: "provider_unavailable",
           category: "file_upload",
           mime_type: "image/png",
-          is_test_garden: true,
+          garden_address: validRequest().gardenAddress.toLowerCase(),
         },
       ]);
     } finally {

@@ -246,8 +246,8 @@ describe("segmentEvent", () => {
       ...getTelemetrySegmentation(),
     });
     expect(out?.properties.release).not.toBe("previous-release");
-    // No account is known yet, so the flag says so instead of keeping the old one.
-    expect(out?.properties.is_test_account).toBe("unknown");
+    // Earlier builds registered a test flag; test traffic is filtered in PostHog now.
+    expect(out?.properties).not.toHaveProperty("is_test_account");
   });
 });
 
@@ -325,11 +325,11 @@ describe("initializePostHog", () => {
 describe("protectReportingCeremonies", () => {
   const LOCATOR = "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi";
 
-  it("keeps the route but drops chat link locators from every property", () => {
+  it("keeps the route but drops chat link locators, and their queries, from every property", () => {
     const out = protectReportingCeremonies({
       event: "page_view",
       properties: {
-        $current_url: `https://www.greengoods.app/agent/reporting/${LOCATOR}`,
+        $current_url: `https://www.greengoods.app/agent/reporting/${LOCATOR}?lang=es&chosen=1797000000`,
         path: `/agent/reporting/recover/${LOCATOR}`,
         nested: { $referrer: `https://www.greengoods.app/agent/reporting/${LOCATOR}?x=1` },
       },
@@ -337,6 +337,8 @@ describe("protectReportingCeremonies", () => {
     } as unknown as CaptureResult);
 
     expect(JSON.stringify(out)).not.toContain(LOCATOR);
+    // The chat's language and choice time would tie one person's visits together.
+    expect(JSON.stringify(out)).not.toContain("1797000000");
     expect(out?.properties.$current_url).toBe(
       "https://www.greengoods.app/agent/reporting/:requestId"
     );

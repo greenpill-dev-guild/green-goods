@@ -6745,6 +6745,7 @@
   "public.reporting.notSent.body": "Foi recusado, então nada foi publicado. Tente de novo pelo chat.",
   "public.reporting.notSent.title": "Nada foi enviado",
   "public.reporting.pairing.body": "Envie só este código no chat para vincular a conta.",
+  "public.reporting.pairing.copy": "Copiar código",
   "public.reporting.pairing.title": "Envie este código",
   "public.reporting.permissions.body": "Confira e remova aqui as permissões da sua conta.",
   "public.reporting.permissions.title": "Permissões de relato",

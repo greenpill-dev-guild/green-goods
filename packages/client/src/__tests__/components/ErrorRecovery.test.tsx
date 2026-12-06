@@ -328,6 +328,39 @@ describe("AppErrorBoundary", () => {
     expect(recoveryLanguage()).toBe(language);
   });
 
+  // PRD-1494: on a reporting page, the language the chat's link names, where it outranks the
+  // stored choice, as the loading screen and the app decide.
+  it.each([
+    { path: "/agent/reporting/abc123", search: "?lang=pt", stored: null, language: "pt" },
+    { path: "/agent/reporting/abc123", search: "?lang=pt", stored: "es", language: "es" },
+    {
+      path: "/agent/reporting/abc123",
+      search: `?lang=pt&chosen=${Math.floor(Date.now() / 1000) - 60}`,
+      stored: "es",
+      language: "pt",
+    },
+    // Off the reporting pages the parameter means nothing.
+    { path: "/gardens", search: "?lang=pt", stored: null, language: "en" },
+  ])("chooses $language on $path linked $search for a stored $stored", ({
+    path,
+    search,
+    stored,
+    language,
+  }) => {
+    if (stored) {
+      window.localStorage.setItem("gg-language", stored);
+      window.localStorage.setItem("gg-language-at", String(Date.now() - 10 * 24 * 60 * 60 * 1000));
+    }
+    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["en-GB"]);
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      pathname: path,
+      search,
+    });
+
+    expect(recoveryLanguage()).toBe(language);
+  });
+
   // Each entry hands over its own screens from outside every boundary, so a failure of
   // everything inside it still has a screen to show, and it is that presentation's.
   it.each([
