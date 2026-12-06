@@ -27,6 +27,7 @@ export const JOB_KINDS = [
   "reconcile_grant",
   "purge_private_content",
   "retention_sweep",
+  "report_stuck_count",
 ] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];
