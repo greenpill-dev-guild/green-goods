@@ -9578,5 +9578,6 @@
   "hub.garden.pool.voucher.reserve.capIssued": "{issued} emitidos",
   "hub.garden.pool.voucher.reserve.capUnreadable": "Ahora no se puede leer tu política publicada.",
   "hub.garden.pool.voucher.reserve.capMissing": "Aún no hay un límite publicado.",
-  "hub.garden.pool.voucher.reserve.raiseWaits": "Aumentar asignación espera a tu política de reserva publicada, que fija su límite."
+  "hub.garden.pool.voucher.reserve.raiseWaits": "Aumentar asignación espera a tu política de reserva publicada, que fija su límite.",
+  "hub.garden.pool.voucher.reserve.allowanceNoteRewards": "Lo que aún pueden tomar de tu reserva"
 }

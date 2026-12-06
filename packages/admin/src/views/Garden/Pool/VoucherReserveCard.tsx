@@ -182,10 +182,17 @@ export function VoucherReserveCard({
                           { left: count(allowance.left), of: count(allowance.limit) }
                         )
                   }
-                  note={formatMessage({
-                    id: "hub.garden.pool.voucher.reserve.allowanceNote",
-                    defaultMessage: "What their promised rewards can draw",
-                  })}
+                  note={
+                    allowance.garden
+                      ? formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.allowanceNote",
+                          defaultMessage: "What their promised rewards can draw",
+                        })
+                      : formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.allowanceNoteRewards",
+                          defaultMessage: "What they can still draw from your reserve",
+                        })
+                  }
                 />
               }
             />

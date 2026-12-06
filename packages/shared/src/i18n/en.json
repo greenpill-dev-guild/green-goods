@@ -9578,5 +9578,6 @@
   "hub.garden.pool.voucher.reserve.capIssued": "{issued} issued",
   "hub.garden.pool.voucher.reserve.capUnreadable": "Your published policy can’t be read right now.",
   "hub.garden.pool.voucher.reserve.capMissing": "No published ceiling yet.",
-  "hub.garden.pool.voucher.reserve.raiseWaits": "Raise Allowance waits on your published reserve policy, which sets its ceiling."
+  "hub.garden.pool.voucher.reserve.raiseWaits": "Raise Allowance waits on your published reserve policy, which sets its ceiling.",
+  "hub.garden.pool.voucher.reserve.allowanceNoteRewards": "What they can still draw from your reserve"
 }

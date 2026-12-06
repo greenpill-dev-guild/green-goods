@@ -9578,5 +9578,6 @@
   "hub.garden.pool.voucher.reserve.capIssued": "{issued} emitidos",
   "hub.garden.pool.voucher.reserve.capUnreadable": "Não é possível ler sua política publicada agora.",
   "hub.garden.pool.voucher.reserve.capMissing": "Ainda não há um limite publicado.",
-  "hub.garden.pool.voucher.reserve.raiseWaits": "Aumentar permissão aguarda sua política de reserva publicada, que define o limite."
+  "hub.garden.pool.voucher.reserve.raiseWaits": "Aumentar permissão aguarda sua política de reserva publicada, que define o limite.",
+  "hub.garden.pool.voucher.reserve.allowanceNoteRewards": "O que ainda podem retirar da sua reserva"
 }
