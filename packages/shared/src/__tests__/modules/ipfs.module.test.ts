@@ -224,6 +224,8 @@ describe("modules/data/ipfs", () => {
           size: proof.length,
           category: "file_upload",
           source: "ipfs-test",
+          // The attempt the upload belongs to reaches the signer (PRD-1601).
+          attemptId: "attempt-1",
         });
         return new Response(
           JSON.stringify({ ok: true, url: "https://uploads.pinata.test/v3/files/signed" }),
@@ -245,6 +247,7 @@ describe("modules/data/ipfs", () => {
 
     const result = await ipfsPinner.pinFile(photoFile(proof, "proof.png", "image/png"), {
       source: "ipfs-test",
+      attemptId: "attempt-1",
     });
 
     expect(result).toEqual({ cid: validCid });

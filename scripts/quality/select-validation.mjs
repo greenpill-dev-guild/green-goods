@@ -77,10 +77,14 @@ function validatePolicy(policy) {
         }
       }
     }
-    for (const flag of ["runInQa", "runInEvidence"]) {
+    for (const flag of ["runInQa", "runInEvidence", "always"]) {
       if (rule[flag] !== undefined && typeof rule[flag] !== "boolean") {
         throw new Error(`Validation rule ${flag} must be boolean`);
       }
+    }
+    // An unconditional rule without intents would run in every plan, evidence-only ones included.
+    if (rule.always === true && rule.intents === undefined) {
+      throw new Error("Validation rule always needs intents");
     }
   }
 }
@@ -826,6 +830,11 @@ export function selectValidation(input = {}, options = {}) {
     if (evidenceOnly && rule.runInEvidence !== true) continue;
     if (rule.intents && !rule.intents.includes(intent)) continue;
     if ((fastPush || criticalPush) && ["design-guardrails", "supply-chain"].includes(rule.check)) continue;
+    // Its intents run it whatever changed, an empty diff included.
+    if (rule.always === true) {
+      select(rule.check, `conditional:${rule.check}`);
+      continue;
+    }
     const matchingPaths = changedPaths.filter((path) => {
       if (!groupMatches(path, rule)) return false;
       if (rule.exact?.includes(path)) return true;
