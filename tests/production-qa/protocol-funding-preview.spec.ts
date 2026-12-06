@@ -2,6 +2,7 @@ import { createPublicClient, getAddress, http, parseAbi, type Address } from "vi
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { formatTokenAmount } from "../../packages/shared/src/utils/blockchain/vaults";
+import { activeInjection } from "../fixtures/qa-injection";
 import { deployedIndexer, query } from "./qa-indexer";
 import {
   blocked,
@@ -38,7 +39,8 @@ test("ADM-156 Review and cancel a queued protocol transfer to the QA garden", as
     rpc.readContract({ ...authority, functionName: "isOperator" }),
     rpc.readContract({ ...authority, functionName: "isOwner" }),
   ]);
-  if (!operator && !owner)
+  // With injected state the scenario makes the steward a protocol-garden steward for the page.
+  if (!operator && !owner && !activeInjection())
     blocked(
       "The configured Hub steward needs existing protocol garden steward or owner authority to review dispatch."
     );
@@ -88,7 +90,8 @@ test("ADM-156 Review and cancel a queued protocol transfer to the QA garden", as
   await expect(dispatch).toBeEnabled();
   const before = await row.innerText();
   await dispatch.click();
-  const review = hub.getByRole("dialog", { name: "Review Before Sending" });
+  // A warning confirmation is an alertdialog (packages/admin/src/components/AdminDialog.tsx).
+  const review = hub.getByRole("alertdialog", { name: "Review Before Sending" });
   await expect(review).toContainText(
     `#${transfer.disbursementId} for ${amount} to ${gardenName} over CCIP to Celo`
   );

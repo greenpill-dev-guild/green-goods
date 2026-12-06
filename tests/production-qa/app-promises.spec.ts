@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { activeInjection } from "../fixtures/qa-injection";
 import {
   blocked,
   expect,
@@ -646,8 +647,17 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
   const cid = raw.replace(/^ipfs:\/\//, "");
   if (!/^[A-Za-z0-9]+$/.test(cid))
     throw new Error("The source promise needs a valid metadata CID.");
+  const recorded = (metadata: EarlierWords) => {
+    if (typeof metadata.title !== "string" || !metadata.title.trim())
+      throw new Error("The source has no recorded title.");
+    return metadata;
+  };
+  // With injected state, the document the scenario verified and serves to the App.
+  const supplied = activeInjection()?.document(cid);
+  if (supplied) return recorded(supplied as EarlierWords);
   // The App's own gateway first: it serves the project's pinned documents, where the public ones
-  // rate-limit or time out from the QA runner.
+  // rate-limit or time out from the QA runner. A gateway's error page is skipped like a refusal.
+  const tried: string[] = [];
   for (const base of [
     "https://greengoods.mypinata.cloud",
     "https://gateway.pinata.cloud",
@@ -656,13 +666,13 @@ async function earlierWords(app: Page, raw: string): Promise<EarlierWords> {
     const response = await app.request
       .get(base + "/ipfs/" + cid, { timeout: 15000 })
       .catch(() => undefined);
-    if (!response?.ok()) continue;
-    const metadata = await response.json();
-    if (typeof metadata.title !== "string" || !metadata.title.trim())
-      throw new Error("The source has no recorded title.");
-    return metadata;
+    const metadata = response?.ok()
+      ? ((await response.json().catch(() => undefined)) as EarlierWords | undefined)
+      : undefined;
+    if (metadata) return recorded(metadata);
+    tried.push(`${new URL(base).hostname} ${response ? response.status() : "unreachable"}`);
   }
-  throw new Error("No gateway returned the recorded promise metadata.");
+  throw new Error(`No gateway returned the recorded promise metadata (${tried.join(", ")}).`);
 }
 
 async function openHistory(app: Page, garden: Pool) {
@@ -702,19 +712,25 @@ for (const scenario of [
     const viewer = identityAddress("gardener");
     if (!viewer) throw new Error("The gardener must be configured.");
     const { Commitment: items } = await poolRecords(app, endpoint, pool);
-    const sourceRecord = items
+    const ended = items
       .filter(
         (item) =>
           item.creator.toLowerCase() === viewer &&
           item.direction === scenario.direction &&
-          finalStates.has(item.state)
+          finalStates.has(item.state) &&
+          item.metadataCID
       )
-      .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)))[0];
+      .sort((a, b) => Number(BigInt(b.commitmentId) - BigInt(a.commitmentId)));
+    // With injected state, the promise the scenario changed: the one whose saved answers it supplies.
+    const injected = activeInjection();
+    const sourceRecord = injected
+      ? ended.find((item) => injected.document(item.metadataCID ?? "") !== undefined)
+      : ended[0];
     if (!sourceRecord)
       blocked(
         "Needs an ended " +
           scenario.direction.toLowerCase() +
-          " made by the QA gardener in the member pool."
+          " with saved composer answers, made by the QA gardener in the member pool."
       );
     const data = await records<{
       Commitment: EarlierPromise[];
@@ -813,8 +829,121 @@ for (const scenario of [
       await expect(links.nth(i)).toContainText(link.url);
     await next.click();
     await expect(app.getByRole("heading", { name: "Before you place this" })).toBeVisible();
-    await expect(app.getByText(words.title, { exact: true }).first()).toBeVisible();
+    // The review lists the restored title under "What you're promising" as "<title> · <category>".
+    const title = words.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(
+      app.getByRole("definition").filter({ hasText: new RegExp(`^${title}(?: · |$)`) })
+    ).toBeVisible();
     await openHistory(app, pool);
     await expect(source.first()).toBeVisible({ timeout: 30000 });
   });
 }
+
+interface ActionWindow {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+}
+
+test("PWA-135 An action that closes while the composer is open stops placement and stays editable", async ({
+  qa,
+}) => {
+  // The action closes about two minutes into an injected run, and the case waits for it.
+  test.setTimeout(300000);
+  const { app, endpoint, pool } = await poolVisit(qa);
+  if (pool.state !== "OPEN") blocked("Needs an open pool in the gardener's QA garden.");
+  // The App's own action read (getActions): the newest hundred actions on the chain.
+  const { Action: actions } = await records<{ Action: ActionWindow[] }>(
+    app,
+    endpoint,
+    `query QaActionWindows($chain:Int!){
+      Action(where:{chainId:{_eq:$chain}},order_by:{createdAt:desc},limit:100){id title startTime endTime}
+    }`,
+    { chain: profile.chainId }
+  );
+  const now = Date.now() / 1000;
+  const open = actions.filter((a) => Number(a.startTime) <= now && now <= Number(a.endTime));
+  const closing = [...open].sort((a, b) => Number(a.endTime) - Number(b.endTime))[0];
+  const secondsLeft = closing ? Number(closing.endTime) - now : Infinity;
+  if (!closing || open.length < 2 || secondsLeft > 600)
+    blocked(
+      "Needs a garden action whose Work window ends within ten minutes, and a second open action to choose instead."
+    );
+  if (secondsLeft < 45)
+    blocked(
+      `The action near its end closes in ${Math.round(secondsLeft)} seconds, too soon to choose it and reach Review.`
+    );
+  const named = (title: string) => app.getByText(title, { exact: true });
+  const rail = app.getByRole("region", { name: "What has to be approved" });
+  const offered = rail.locator('button[data-pressable="card"]');
+  const row = app
+    .getByRole("list", { name: "Chosen actions" })
+    .getByRole("listitem")
+    .filter({ has: named(closing.title) });
+  const next = app.getByRole("button", { name: "Next", exact: true });
+  const back = app.getByRole("button", { name: "Go back" });
+  const review = app.getByRole("heading", { name: "Before you place this" });
+  const place = app.getByRole("button", { name: "Make This Offer", exact: true });
+  const reason = app.locator("#compose-blocked");
+  const closedLine = `${closing.title} has closed and can't take work any more. Remove it to continue.`;
+
+  await openOffer(app);
+  const title = "SYNTHETIC QA ONLY closing action";
+  await app.getByRole("button", { name: /^Garden work/ }).click();
+  await app.getByLabel("Name it", { exact: true }).fill(title);
+  await next.click();
+  await offered.filter({ has: named(closing.title) }).click();
+  await expect(row).toBeVisible();
+  await next.click();
+  await next.click();
+  await expect(review).toBeVisible();
+  await expect(app.getByRole("definition").filter({ hasText: closing.title })).toBeVisible();
+  // The review counts as read once its end has been on screen, which can happen by itself while
+  // the button that scrolls there is being pressed; it goes away either way.
+  const readToEnd = app.getByRole("button", { name: "Read to the end", exact: true });
+  await expect(async () => {
+    if (await readToEnd.isVisible()) await readToEnd.click({ timeout: 2000 });
+    await expect(readToEnd).toHaveCount(0);
+  }).toPass({ timeout: 15000 });
+  await expect(place, "placement is open while the action takes Work").toBeEnabled();
+  await expect(reason).toHaveCount(0);
+  await test.info().attach("Review before the action closes", {
+    body: await app.screenshot(),
+    contentType: "image/png",
+  });
+
+  // The composer's clock ticks when the chosen action's window ends; nothing is pressed meanwhile.
+  await expect(reason, "the requirement is named as closed").toHaveText(closedLine, {
+    timeout: Math.max(0, Number(closing.endTime) * 1000 - Date.now()) + 30000,
+  });
+  await expect(place).toBeDisabled();
+  await expect(place).toHaveAttribute("aria-describedby", "compose-blocked");
+  await test.info().attach("Review after the action closes", {
+    body: await app.screenshot(),
+    contentType: "image/png",
+  });
+  // A disabled control takes no press, so place() never runs and no create job is queued. A queued
+  // job would ask the wallet to send, which the read-only guard records as a refused write.
+  await place.click({ force: true });
+  await expect(review).toBeVisible();
+  await expect(place).toBeDisabled();
+
+  // The draft stays editable: the closed action is marked, no longer offered, and can be swapped.
+  await back.click();
+  await back.click();
+  await expect(app.getByRole("heading", { name: "How much?" })).toBeVisible();
+  await expect(row.getByText("Closed", { exact: true })).toBeVisible();
+  await expect(reason).toHaveText(closedLine);
+  await expect(next).toBeDisabled();
+  await expect(offered.filter({ has: named(closing.title) })).toHaveCount(0);
+  await row.getByRole("button", { name: `Remove ${closing.title}` }).click();
+  await expect(row).toHaveCount(0);
+  const instead = offered.first();
+  await instead.click();
+  await expect(instead).toHaveAttribute("aria-pressed", "true");
+  await expect(reason).toHaveCount(0);
+  await expect(next).toBeEnabled();
+  await back.click();
+  await expect(app.getByLabel("Name it", { exact: true })).toHaveValue(title);
+});

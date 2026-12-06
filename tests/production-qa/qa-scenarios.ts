@@ -5,6 +5,10 @@
 // Run a case against its scenario with GREEN_GOODS_QA_INJECT=1. Its receipt then carries
 // `injectedState`, which records that the verdict proves the deployed build's behaviour on that
 // state and not that the state exists on chain.
+import {
+  isGardenHiddenEverywhere,
+  isGardenUnlisted,
+} from "../../packages/shared/src/config/garden-visibility";
 import type { Scenario, ScenarioBuilder, ScenarioContext } from "../fixtures/qa-injection";
 
 type Commitment = {
@@ -14,7 +18,30 @@ type Commitment = {
   creator: string;
   leadProvider: string | null;
   metadataCID: string | null;
+  cycleId: string | null;
+  dueDate: string | null;
+  commitmentType: string;
 };
+
+type PoolRecord = {
+  id: string;
+  garden: string;
+  poolId: string;
+  poolType: string;
+  state: string;
+  liveCommitmentCount: string;
+  nonTerminalCycleCount: string;
+};
+
+type GardenRecord = {
+  id: string;
+  name: string | null;
+  operators: string[];
+  owners: string[];
+  gardeners: string[];
+};
+
+const DAY = 86_400;
 
 async function qaPool(ctx: ScenarioContext): Promise<string> {
   const data = await ctx.query<{ CommitmentPool: { poolId: string }[] }>(
@@ -32,7 +59,7 @@ async function poolCommitments(ctx: ScenarioContext, pool: string) {
   const { Commitment: rows } = await ctx.query<{ Commitment: Commitment[] }>(
     `query QaScenarioCommitments($chain: Int!, $pool: numeric!) {
       Commitment(where: {chainId: {_eq: $chain}, poolId: {_eq: $pool}, creationSeen: {_eq: true}}, order_by: {commitmentId: desc}) {
-        commitmentId direction state creator leadProvider metadataCID
+        commitmentId direction state creator leadProvider metadataCID cycleId dueDate commitmentType
       }
     }`,
     { chain: ctx.chainId, pool }
@@ -69,19 +96,26 @@ function account(ctx: ScenarioContext, role: "steward" | "gardener"): string {
   return address.toLowerCase();
 }
 
-/** Whether the gateways the App test reads serve this promise's saved answers. */
-async function answersResolve(ctx: ScenarioContext, raw: string | null): Promise<boolean> {
+/**
+ * This promise's saved answers as a gateway serves them, under their CID, or undefined when none
+ * does. The scenario hands the verified document to the App and the test, so neither depends on a
+ * gateway answering a second time.
+ */
+async function savedAnswers(
+  ctx: ScenarioContext,
+  raw: string | null
+): Promise<Record<string, unknown> | undefined> {
   const cid = raw?.replace(/^ipfs:\/\//, "");
-  if (!cid) return false;
+  if (!cid) return undefined;
   for (const base of [
     "https://greengoods.mypinata.cloud",
     "https://gateway.pinata.cloud",
     "https://ipfs.io",
   ]) {
     const document = (await ctx.json(`${base}/ipfs/${cid}`)) as { title?: unknown } | undefined;
-    if (typeof document?.title === "string" && document.title.trim()) return true;
+    if (typeof document?.title === "string" && document.title.trim()) return { [cid]: document };
   }
-  return false;
+  return undefined;
 }
 
 /**
@@ -101,7 +135,8 @@ function endedOwnPromise(direction: "OFFER" | "REQUEST"): ScenarioBuilder {
           Number(a.creator?.toLowerCase() === gardener)
       );
     for (const row of candidates) {
-      if (!(await answersResolve(ctx, row.metadataCID))) continue;
+      const documents = await savedAnswers(ctx, row.metadataCID);
+      if (!documents) continue;
       const own = row.creator?.toLowerCase() === gardener;
       return {
         summary: `${direction === "OFFER" ? "Offer" : "Request"} ${row.commitmentId}${own ? ", the QA gardener's own," : " reads as the QA gardener's and"} reads as lapsed (EXPIRED).`,
@@ -112,6 +147,7 @@ function endedOwnPromise(direction: "OFFER" | "REQUEST"): ScenarioBuilder {
             set: own ? { state: "EXPIRED" } : { creator: gardener, state: "EXPIRED" },
           },
         ],
+        documents,
       };
     }
     throw new Error(
@@ -247,11 +283,261 @@ const stewardAtOfferLimit: ScenarioBuilder = async (ctx) => {
 const notEnded = (row: Commitment) =>
   !["FULFILLED", "RECONCILED", "CANCELLED", "EXPIRED"].includes(row.state);
 
+/**
+ * PWA-113: a live promise on the QA gardener's own list, to carry the act that gave up, which the
+ * case writes to the device. The gardener's own live promise is used when one exists; otherwise a
+ * live QA promise with saved answers reads as the gardener's, as its creator.
+ */
+const ownLivePromise: ScenarioBuilder = async (ctx) => {
+  const gardener = account(ctx, "gardener");
+  const pool = await qaPool(ctx);
+  const { rows } = await poolCommitments(ctx, pool);
+  const live = rows.filter(notEnded);
+  const own = live.find((row) => row.creator?.toLowerCase() === gardener);
+  if (own) return { summary: `Promise ${own.commitmentId}, the QA gardener's own, is live` };
+  for (const row of live.filter((candidate) => candidate.metadataCID)) {
+    const documents = await savedAnswers(ctx, row.metadataCID);
+    if (!documents) continue;
+    return {
+      summary: `Live promise ${row.commitmentId} reads as the QA gardener's own, as its creator`,
+      overlays: [
+        { entity: "Commitment", key: key(ctx, row.commitmentId), set: { creator: gardener } },
+      ],
+      documents,
+    };
+  }
+  throw new Error("No live QA promise has saved answers a gateway serves.");
+};
+
+const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Every registered pool on the chain, in pool order, as the App and the tests list them. */
+async function registeredPools(ctx: ScenarioContext): Promise<PoolRecord[]> {
+  const data = await ctx.query<{ CommitmentPool: PoolRecord[] }>(
+    `query QaScenarioRegisteredPools($chain: Int!) {
+      CommitmentPool(where: {chainId: {_eq: $chain}, registrationSeen: {_eq: true}}, order_by: {poolId: asc}) {
+        id garden poolId poolType state liveCommitmentCount nonTerminalCycleCount
+      }
+    }`,
+    { chain: ctx.chainId }
+  );
+  return data.CommitmentPool;
+}
+
+/** The website's garden directory in its own order: the newest 50 gardens first. */
+async function directoryGardens(ctx: ScenarioContext): Promise<GardenRecord[]> {
+  const data = await ctx.query<{ Garden: GardenRecord[] }>(
+    `query QaScenarioGardens($chain: Int!) {
+      Garden(where: {chainId: {_eq: $chain}}, order_by: [{createdAt: desc}], limit: 50) { id name operators owners gardeners }
+    }`,
+    { chain: ctx.chainId }
+  );
+  return data.Garden;
+}
+
+/** A named garden that no surface curates out, so the website, the App and the Hub all list it. */
+const listedEverywhere = (garden: GardenRecord) =>
+  Boolean(garden.name?.trim()) &&
+  !isGardenHiddenEverywhere(garden.id) &&
+  !isGardenUnlisted({ id: garden.id });
+
+/** PWA-100: another listed garden's open pool reads as closed, so the App explains a closed pool. */
+const closedNeighbourPool: ScenarioBuilder = async (ctx) => {
+  const listed = new Set(
+    (await directoryGardens(ctx)).filter(listedEverywhere).map((g) => g.id.toLowerCase())
+  );
+  const pool = (await registeredPools(ctx)).find(
+    (p) =>
+      !sameAddress(p.garden, ctx.garden) &&
+      p.poolType === "GARDEN" &&
+      p.state === "OPEN" &&
+      listed.has(p.garden.toLowerCase())
+  );
+  if (!pool) throw new Error("No other listed garden has an open pool that could read as closed.");
+  return {
+    summary: `Pool ${pool.poolId}, another listed garden's open pool, reads as closed (CLOSED).`,
+    overlays: [{ entity: "CommitmentPool", key: { id: pool.id }, set: { state: "CLOSED" } }],
+  };
+};
+
+/**
+ * PWA-153: a listed garden whose pool was registered but never set up, with nothing in it, reads
+ * as having no pool at all, so the App draws a garden without the Promises tab.
+ */
+const unpooledGarden: ScenarioBuilder = async (ctx) => {
+  const byGarden = new Map<string, PoolRecord[]>();
+  for (const pool of await registeredPools(ctx)) {
+    const own = byGarden.get(pool.garden.toLowerCase()) ?? [];
+    own.push(pool);
+    byGarden.set(pool.garden.toLowerCase(), own);
+  }
+  const empty = (pool: PoolRecord) =>
+    pool.state === "NOT_READY" &&
+    BigInt(pool.liveCommitmentCount) === 0n &&
+    BigInt(pool.nonTerminalCycleCount) === 0n;
+  const garden = (await directoryGardens(ctx)).find((g) => {
+    const own = byGarden.get(g.id.toLowerCase()) ?? [];
+    return (
+      listedEverywhere(g) && !sameAddress(g.id, ctx.garden) && own.length > 0 && own.every(empty)
+    );
+  });
+  if (!garden) throw new Error("No listed garden has only an empty pool that was never set up.");
+  const own = byGarden.get(garden.id.toLowerCase())!;
+  return {
+    summary: `A listed garden's empty, never-opened pool (${own.map((p) => p.poolId).join(", ")}) reads as absent, so that garden has no pool.`,
+    hide: own.map((p) => ({ entity: "CommitmentPool", key: { id: p.id } })),
+  };
+};
+
+/**
+ * PWA-133: a real QA offer reads as an untaken offer by one QA identity that names the other as
+ * its confirmer: OFFERED, with no lead, taker or team yet, so only its creator may withdraw it.
+ * An offer one of them already made is used when there is one; a service offer is used last.
+ */
+const offerWithSeparateConfirmer: ScenarioBuilder = async (ctx) => {
+  const gardener = account(ctx, "gardener");
+  const steward = account(ctx, "steward");
+  const pool = await qaPool(ctx);
+  const { rows } = await poolCommitments(ctx, pool);
+  const own = (row: Commitment) => [gardener, steward].includes(row.creator.toLowerCase());
+  const rank = (row: Commitment) =>
+    (own(row) ? 2 : 0) + (row.commitmentType === "SUPPORT_SERVICE" ? 0 : 1);
+  const offer = rows
+    .filter((row) => row.direction === "OFFER")
+    .sort((a, b) => rank(b) - rank(a))[0];
+  if (!offer) throw new Error("The QA pool has no offer to read as untaken.");
+  const creator = own(offer) ? offer.creator.toLowerCase() : gardener;
+  const confirmer = creator === gardener ? steward : gardener;
+  const role = (address: string) => (address === gardener ? "gardener" : "steward");
+  const { CommitmentContributor: roster } = await ctx.query<{
+    CommitmentContributor: { contributor: string }[];
+  }>(
+    `query QaScenarioOfferRoster($chain: Int!, $id: numeric!) {
+      CommitmentContributor(where: {chainId: {_eq: $chain}, commitmentId: {_eq: $id}}) { contributor }
+    }`,
+    { chain: ctx.chainId, id: offer.commitmentId }
+  );
+  return {
+    summary: `Offer ${offer.commitmentId} reads as the QA ${role(creator)}'s untaken offer (OFFERED), naming the QA ${role(confirmer)} as its confirmer.`,
+    overlays: [
+      {
+        entity: "Commitment",
+        key: key(ctx, offer.commitmentId),
+        set: {
+          state: "OFFERED",
+          creator,
+          recordedBy: creator,
+          leadProvider: null,
+          counterparty: null,
+          counterpartyKind: null,
+          contributorCount: 0,
+          confirmers: [confirmer],
+        },
+      },
+    ],
+    // An untaken offer has no team yet.
+    hide: roster.map((row) => ({
+      entity: "CommitmentContributor",
+      key: { ...key(ctx, offer.commitmentId), contributor: row.contributor },
+    })),
+  };
+};
+
+/**
+ * PWA-148: the QA pool's open season still runs for 30 days, and one untaken promise that neither
+ * QA identity made is due when it ends, so Home has a current cycle and a promise both identities
+ * could take part in. Records already in that state are left as they are.
+ */
+const runningSeasonWithOpenPromise: ScenarioBuilder = async (ctx) => {
+  const qa = [account(ctx, "gardener"), account(ctx, "steward")];
+  const pool = await qaPool(ctx);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const end = (now + BigInt(30 * DAY)).toString();
+  const { CommitmentCycle: cycles } = await ctx.query<{
+    CommitmentCycle: {
+      id: string;
+      cycleId: string;
+      cycleType: string;
+      state: string;
+      endTime: string | null;
+    }[];
+  }>(
+    `query QaScenarioSeasons($chain: Int!, $pool: numeric!) {
+      CommitmentCycle(where: {chainId: {_eq: $chain}, poolId: {_eq: $pool}, seedSeen: {_eq: true}}, order_by: {cycleId: desc}) { id cycleId cycleType state endTime }
+    }`,
+    { chain: ctx.chainId, pool }
+  );
+  const season =
+    cycles.find((c) => c.state === "OPEN" && c.cycleType === "SEASON") ??
+    cycles.find((c) => c.state === "OPEN");
+  if (!season) throw new Error("The QA pool has no open season to keep running.");
+  const { rows } = await poolCommitments(ctx, pool);
+  const untaken = (row: Commitment) =>
+    ["REQUESTED", "OFFERED"].includes(row.state) &&
+    !row.leadProvider &&
+    !qa.includes(row.creator.toLowerCase());
+  const promise =
+    rows.find((row) => untaken(row) && String(row.cycleId) === String(season.cycleId)) ??
+    rows.find(untaken);
+  if (!promise) throw new Error("The QA pool has no untaken promise another member made.");
+  const past = (second: string | null) => !second || BigInt(second) <= now;
+  const overlays: Scenario["overlays"] = [];
+  if (past(season.endTime))
+    overlays.push({ entity: "CommitmentCycle", key: { id: season.id }, set: { endTime: end } });
+  if (promise.dueDate && BigInt(promise.dueDate) !== 0n && past(promise.dueDate))
+    overlays.push({
+      entity: "Commitment",
+      key: key(ctx, promise.commitmentId),
+      set: { dueDate: end },
+    });
+  const until = new Date(Number(end) * 1000).toISOString().slice(0, 10);
+  return {
+    summary: `Season ${season.cycleId} runs until ${until}, and ${promise.direction === "OFFER" ? "offer" : "request"} ${promise.commitmentId}, untaken and made by another member, is due then.`,
+    overlays,
+  };
+};
+
+/**
+ * ADM-015 and ADM-096: the QA steward also stewards a second listed garden, the most-populated one
+ * that a fellow steward of the QA garden already stewards, so the Hub offers two gardens.
+ */
+const secondStewardGarden: ScenarioBuilder = async (ctx) => {
+  const steward = account(ctx, "steward");
+  const gardens = await directoryGardens(ctx);
+  const qaGarden = gardens.find((g) => sameAddress(g.id, ctx.garden));
+  if (!qaGarden) throw new Error("The QA garden is not in the garden directory.");
+  const lower = (list: string[]) => list.map((address) => address.toLowerCase());
+  const fellows = new Set(
+    [...lower(qaGarden.operators), ...lower(qaGarden.owners)].filter((a) => a !== steward)
+  );
+  const garden = gardens
+    .filter(
+      (g) =>
+        listedEverywhere(g) &&
+        !sameAddress(g.id, ctx.garden) &&
+        ![...lower(g.operators), ...lower(g.owners)].includes(steward) &&
+        lower(g.operators).some((a) => fellows.has(a))
+    )
+    .sort((a, b) => b.gardeners.length - a.gardeners.length)[0];
+  if (!garden) throw new Error("No other listed garden shares a steward with the QA garden.");
+  return {
+    summary: `The QA steward also reads as a steward of a second listed garden (${garden.gardeners.length} gardeners) that a fellow QA-garden steward stewards.`,
+    overlays: [
+      {
+        entity: "Garden",
+        key: { id: garden.id },
+        set: { operators: [...garden.operators, steward] },
+      },
+    ],
+  };
+};
+
 export const QA_SCENARIOS: Record<string, ScenarioBuilder> = {
   "PUB-058": canceledCycle,
   "ADM-133": stewardAtOfferLimit,
   "PWA-115": endedOwnPromise("OFFER"),
   "PWA-116": endedOwnPromise("REQUEST"),
+  "PWA-113": ownLivePromise,
   "ADM-112": stewardPromise(
     "a request the QA steward asked, off its roster, waits for an ordinary confirmation",
     (row, steward, mine) =>
@@ -278,4 +564,10 @@ export const QA_SCENARIOS: Record<string, ScenarioBuilder> = {
     (row, _steward, mine) => !mine && notEnded(row),
     { state: "DISPUTED", preDisputeState: "EXPIRED" }
   ),
+  "PWA-100": closedNeighbourPool,
+  "PWA-133": offerWithSeparateConfirmer,
+  "PWA-148": runningSeasonWithOpenPromise,
+  "PWA-153": unpooledGarden,
+  "ADM-015": secondStewardGarden,
+  "ADM-096": secondStewardGarden,
 };

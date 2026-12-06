@@ -137,9 +137,12 @@ test("ADM-136 A steward on a ready promise's team cannot confirm it", async ({ q
     })
   ).toHaveCount(0);
   // Facts names the provider and says they cannot confirm ("Provider 0x02...c2f, cannot confirm").
-  await expect(drawer.getByRole("region", { name: "Facts" })).toContainText(
-    /Provider.*(?:cannot|can.t) confirm/i
-  );
+  const provider = drawer
+    .getByRole("region", { name: "Facts" })
+    .getByRole("term")
+    .filter({ hasText: /^Provider$/ })
+    .locator("xpath=following-sibling::dd[1]");
+  await expect(provider).toContainText(/(?:cannot|can.t) confirm/i);
 });
 
 const disputes = [
@@ -223,7 +226,10 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   const review = dialog.getByTestId("seed-review");
   await expect(review).toBeVisible();
   await expect(review).toContainText(title);
-  await expect(review).toContainText("visits");
+  // The review counts the typed unit: beta reads "1 visit", production "1 visits". The review's
+  // text runs its fields together ("1 visitDue"), so the unit ends at the next field's capital
+  // letter rather than a word boundary, and a longer word such as "visitor" does not match.
+  await expect(review).toContainText(/\d+ visits?(?![a-z])/);
   await expect(dialog.getByRole("button", { name: "Create Promise", exact: true })).toBeVisible();
   await hub.keyboard.press("Escape");
   await hub.getByRole("button", { name: "Discard", exact: true }).click();
