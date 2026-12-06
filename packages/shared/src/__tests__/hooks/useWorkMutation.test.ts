@@ -754,6 +754,39 @@ describe("hooks/work/useWorkMutation", () => {
     }
   });
 
+  it("records nothing and shows nothing when a Submit fails after its account signed out", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(submitWorkDirectly).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const onError = vi.fn();
+    void setTelemetryAccount(MOCK_ADDRESSES.user);
+    try {
+      const { result } = renderHook(() => useWorkMutation({ ...defaultOptions, onError }), {
+        wrapper: createWrapper(),
+      });
+      let submitting!: Promise<unknown>;
+      act(() => {
+        submitting = result.current.mutateAsync({ draft: createMockWorkDraft(), images: [] });
+      });
+      await waitFor(() => expect(submitWorkDirectly).toHaveBeenCalled());
+      // The submitting screen still holds the old session; nobody is signed in now.
+      void setTelemetryAccount(null);
+      await act(async () => {
+        const rejected = expect(submitting).rejects.toThrow("execution reverted");
+        fail(new Error("execution reverted"));
+        await rejected;
+      });
+
+      expect(trackWorkSubmissionFailed).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      void setTelemetryAccount(null);
+    }
+  });
+
   it("records nothing and shows nothing when a Submit fails after another account signed in", async () => {
     let fail!: (error: Error) => void;
     vi.mocked(submitWorkDirectly).mockReturnValueOnce(

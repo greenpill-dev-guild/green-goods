@@ -46,12 +46,16 @@ vi.mock("../../../modules/app/analytics-events", () => ({
   trackWorkWalletRequestExpired: vi.fn(),
   trackWorkWalletRequestFailed: vi.fn(),
 }));
-// The account signed in now, whether or not analytics has connected: a test changes it to stand
-// for an account switch.
-const signedIn = vi.hoisted(() => ({ account: `0x${"a".repeat(40)}` as string | null }));
+// The account signed in now, whether or not analytics has connected, and how many times sign-in
+// or sign-out has placed it: a test changes them to stand for an account switch or a sign-out.
+const signedIn = vi.hoisted(() => ({
+  account: `0x${"a".repeat(40)}` as string | null,
+  generation: 0,
+}));
 vi.mock("../../../modules/app/telemetry-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../modules/app/telemetry-context")>()),
   getTelemetryAccount: () => signedIn.account,
+  getTelemetryAccountGeneration: () => signedIn.generation,
 }));
 
 const context = {
@@ -199,6 +203,7 @@ describe("a Submit's attempt", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     signedIn.account = ACCOUNT_A;
+    signedIn.generation = 0;
   });
 
   it("gets one id per press, and a press after it in the journey names it as its retry", () => {
@@ -234,6 +239,7 @@ describe("recording a Submit's ending", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     signedIn.account = ACCOUNT_A;
+    signedIn.generation = 0;
   });
   const options = { allowOfflineQueue: true };
 
@@ -331,9 +337,45 @@ describe("recording a Submit's ending", () => {
     expect(pressedByCurrentAccount(early)).toBe(true);
 
     signedIn.account = ACCOUNT_A;
+    signedIn.generation += 1;
     expect(pressedByCurrentAccount(early)).toBe(true);
     signedIn.account = ACCOUNT_B;
+    signedIn.generation += 1;
     expect(pressedByCurrentAccount(early)).toBe(false);
+  });
+
+  it("holds a Submit's ending back once the account that pressed signed out", () => {
+    const sent = {
+      kind: "direct",
+      txHash: `0x${"ef".repeat(32)}`,
+      sponsored: false,
+      clientWorkId: "work-3",
+    } as const;
+    const pressed = press("signed-out");
+    // Signing out empties the place; the next person to sign in would inherit the record.
+    signedIn.account = null;
+    signedIn.generation += 1;
+    expect(pressedByCurrentAccount(pressed)).toBe(false);
+    recordWorkSubmissionOutcome(pressed, sent, sent.txHash);
+    expect(trackWorkSubmissionSuccess).not.toHaveBeenCalled();
+  });
+
+  it("starts new work, not a retry, once the press before it went out", () => {
+    const sent = {
+      kind: "direct",
+      txHash: `0x${"ef".repeat(32)}`,
+      sponsored: false,
+      clientWorkId: "work-4",
+    } as const;
+    // The Hub keeps one journey for the visit: Submit Another on the same action is new work.
+    const first = press("hub-visit");
+    recordWorkSubmissionOutcome(first, sent, sent.txHash);
+    const next = press("hub-visit");
+    expect(next.retryOfAttemptId).toBeUndefined();
+
+    // A press that failed is still the one the next press retries.
+    recordWorkSubmissionFailure(new Error("Unknown send outcome"), options, next, { images: [] });
+    expect(press("hub-visit").retryOfAttemptId).toBe(next.attemptId);
   });
 
   it("records a send whose check has not answered as awaiting confirmation, never as a success", () => {

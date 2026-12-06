@@ -21,7 +21,10 @@ import {
   trackWorkWalletRequestFailed,
 } from "../../modules/app/analytics-events";
 import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
-import { getTelemetryAccount } from "../../modules/app/telemetry-context";
+import {
+  getTelemetryAccount,
+  getTelemetryAccountGeneration,
+} from "../../modules/app/telemetry-context";
 import { normalizeTelemetryAddress } from "../../public-contracts/telemetry-segmentation";
 import type { Address } from "../../types/domain";
 import { connectivityStore } from "../../stores/connectivity";
@@ -65,6 +68,10 @@ export interface WorkSubmissionAttempt {
    * an ending under another account is not recorded.
    */
   account: string | null;
+  /** The sign-in placements so far at the press: a sign-out since then means another session. */
+  accountGeneration: number;
+  /** What the press is a retry for, forgotten once a press on it goes out. */
+  retryKey: string;
 }
 
 const pressOnSameWork = createAttemptLinker();
@@ -74,12 +81,14 @@ const pressOnSameWork = createAttemptLinker();
  * same account, journey, garden and action: the Hub keeps one journey for a whole visit.
  */
 export function beginWorkSubmissionAttempt(
-  press: Omit<WorkSubmissionAttempt, "attemptId" | "retryOfAttemptId" | "account">,
+  press: Pick<WorkSubmissionAttempt, "journeyId" | "authMode" | "actionUID" | "gardenAddress">,
   userAddress: Address | null | undefined
 ): WorkSubmissionAttempt {
   const account = normalizeTelemetryAddress(userAddress);
   const target = [account, press.journeyId, press.gardenAddress?.toLowerCase(), press.actionUID];
-  return { ...press, ...pressOnSameWork(target.join(":")), account };
+  const retryKey = target.join(":");
+  const accountGeneration = getTelemetryAccountGeneration();
+  return { ...press, ...pressOnSameWork(retryKey), account, accountGeneration, retryKey };
 }
 
 /** The properties every record of the attempt carries. */
@@ -255,12 +264,14 @@ export function recordWorkSubmissionStart(
 }
 
 /**
- * False once a different account signed in after the attempt started. Sign-in places the account
- * only once auth is ready, so an empty place means no other account, and the press stands.
+ * True while the account that pressed is the one signed in. Sign-in places the account only once
+ * auth is ready, so a press can come first: an empty place still counts as that account until
+ * sign-in or sign-out places one, and then only that account does.
  */
 export function pressedByCurrentAccount(attempt: WorkSubmissionAttempt): boolean {
   const current = getTelemetryAccount();
-  return current === null || attempt.account === null || current === attempt.account;
+  if (current === attempt.account) return true;
+  return current === null && getTelemetryAccountGeneration() === attempt.accountGeneration;
 }
 
 /**
@@ -300,6 +311,8 @@ export function recordWorkSubmissionOutcome(
   outcome: Pick<WorkMutationOrigin, "outcome">["outcome"],
   txHash: unknown
 ): void {
+  // Sent, queued or confirming, the work is out: a press after it on the same work is new work.
+  pressOnSameWork.forget(attempt.retryKey);
   // Called from the mutation's own callbacks: a record that fails must not change the Submit.
   recordBestEffort(() => {
     if (!pressedByCurrentAccount(attempt)) return;
