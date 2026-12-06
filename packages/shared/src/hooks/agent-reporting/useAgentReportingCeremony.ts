@@ -43,7 +43,7 @@ import {
 } from "./ceremony-stage";
 import { type CommunityOffer, readCommunityOffer } from "./community-offer";
 import { useCeremonyAccount } from "./useCeremonyAccount";
-import { useCeremonyRecords } from "./useCeremonyRecords";
+import { useReportingCeremonyRecords } from "./useCeremonyRecords";
 import { sendGardenJoin } from "../../modules/agent-reporting/garden-join";
 import type { Address } from "../../types/domain";
 import { useReportingBrowser } from "./useReportingBrowser";
@@ -81,6 +81,9 @@ export function useAgentReportingCeremony(
     operation: null as OperationView | null,
     grant: null as GrantView | null,
     error: null as CeremonyFailure | null,
+    awaitingSigners: false,
+    // The stage the page moved from, so its records can tell a failure it saw from one it opened on.
+    previousStage: null as CeremonyStage | null,
   });
   // Once the person joins or declines, the invitation is never shown on this page again.
   const joinDecidedRef = useRef(false);
@@ -88,7 +91,10 @@ export function useAgentReportingCeremony(
   const stateRef = useRef(state);
   stateRef.current = state;
   const update = useCallback((next: Partial<typeof state>) => {
-    setState((current) => ({ ...current, ...next }));
+    setState((current) => {
+      const moved = next.stage !== undefined && next.stage !== current.stage;
+      return { ...current, ...next, previousStage: moved ? current.stage : current.previousStage };
+    });
   }, []);
 
   const fail = useCallback(
@@ -390,6 +396,7 @@ export function useAgentReportingCeremony(
             ? "failed"
             : "submitted",
       error: kind === "uncertain" ? "outcome_unknown" : null,
+      awaitingSigners: kind === "safe_proposal",
     });
   }, [account.account, client, fail, loadResource, requestId, sender, update]);
 
@@ -454,16 +461,7 @@ export function useAgentReportingCeremony(
     update,
   });
 
-  useCeremonyRecords({
-    page: "reporting",
-    stage: state.stage,
-    purpose: state.purpose,
-    // A publish that did not go lands on its own stage with no typed failure: that is the failure.
-    error:
-      state.error ?? (state.stage === "not_sent" || state.stage === "failed" ? state.stage : null),
-    // A pairing waits on the person sending its code in the chat, not on the system.
-    waiting: shouldPollCeremony(state) && state.stage !== "pairing",
-  });
+  useReportingCeremonyRecords(state);
 
   return {
     ...account,
