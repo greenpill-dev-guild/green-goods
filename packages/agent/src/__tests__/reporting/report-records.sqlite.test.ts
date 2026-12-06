@@ -9,7 +9,7 @@ vi.mock("posthog-node", () => ({
 }));
 
 import { initAgentAnalytics, resetAgentAnalyticsForTests } from "../../services/analytics";
-import { inTransaction } from "../../services/reporting/database";
+import { afterTransaction, inTransaction } from "../../services/reporting/database";
 import { type ClaimedJob, enqueueJob } from "../../services/reporting/jobs";
 import {
   countStuckReports,
@@ -93,6 +93,36 @@ describe("a report's records (PRD-1508)", () => {
     });
 
     expect(recorded("report_stage_changed")).toHaveLength(1);
+  });
+
+  it("runs a write's effects only once it commits, whatever its savepoints and effects do", () => {
+    const db = harness.core.db;
+    const ran: string[] = [];
+    const result = inTransaction(db, () => {
+      afterTransaction(db, () => ran.push("kept"));
+      // A savepoint that rolls back drops what it queued, though the outer write goes on.
+      try {
+        inTransaction(db, () => {
+          afterTransaction(db, () => ran.push("rolled back"));
+          throw new Error("savepoint refused");
+        });
+      } catch {}
+      afterTransaction(db, () => {
+        throw new Error("effect failed");
+      });
+      afterTransaction(db, () => ran.push("after a failed effect"));
+      expect(ran).toEqual([]);
+      return "committed";
+    });
+
+    // An effect that throws never makes the committed write look failed, nor stops the rest.
+    expect(result).toBe("committed");
+    expect(ran).toEqual(["kept", "after a failed effect"]);
+
+    // A transaction opened some other way holds nothing for a later commit to send.
+    db.transaction(() => afterTransaction(db, () => ran.push("raw")))();
+    inTransaction(db, () => undefined);
+    expect(ran).toEqual(["kept", "after a failed effect", "raw"]);
   });
 
   it("counts reports stuck in a stage they should pass, and records a count of zero too", async () => {
