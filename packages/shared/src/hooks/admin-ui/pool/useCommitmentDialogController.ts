@@ -257,8 +257,6 @@ export function useCommitmentDialogController(input: {
     : false;
   const membershipNotRequired = isConfirmerByAccount(commitment, viewer);
 
-  // Twelve plain booleans off already-derived state: cheaper to recompute than
-  // to memoise behind a fifteen-entry dependency list.
   const can = selectCommitmentActPermissions({
     commitment,
     viewer,

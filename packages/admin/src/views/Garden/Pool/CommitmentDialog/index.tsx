@@ -138,16 +138,13 @@ function CommitmentRecord({
       { id: commitment.commitmentId.toString() }
     );
   const actDisabled = !dialog.isOnline || dialog.isActing;
-  // Every dialog below names the commitment and its garden's pool first: the
-  // inspector also opens from Review and the protocol list, where the header
-  // cannot say which garden a write lands in.
+  // Dialogs identify the commitment and target garden, including from Review and the protocol list.
   const target = <GardenPoolTarget chainId={chainId} garden={garden} record={title} />;
   const stage = stageIndex(commitment.onchainState, commitment.evidenceCount);
   const asks = detail?.claimRequests ?? [];
   const untaken = commitment.onchainState === "OFFERED" || commitment.onchainState === "REQUESTED";
-  // A promise the list shows in a group changes its reward from the group; one on its own,
-  // a group's lone surviving copy included, here, while nobody has taken it (the chain locks a
-  // reward at take-up). Until the reads can say which (null), neither edit shows.
+  // Edit rewards in the group, or here for a standalone promise or the group's last copy.
+  // Hide both edits while group membership is unknown or after take-up locks the reward.
   const rewardWei = commitment.considerationAmount ?? 0n;
   // Who confirms follows the same rule: from the group for a copy, here for one alone.
   const editsTermsHere =
