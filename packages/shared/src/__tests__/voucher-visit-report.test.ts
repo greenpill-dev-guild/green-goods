@@ -9,11 +9,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import type { Address } from "../types/domain";
 import { SERVICE_LIVE_ROUTES } from "../modules/commitment-pooling/service-access-live-config";
+import { buildCommitmentEvidenceDocument } from "../modules/commitment-pooling/evidence";
 import {
   isVisitDay,
   parseVoucherVisitReport,
   readVoucherVisitReports,
   voucherVisitHours,
+  voucherVisitReportRecord,
 } from "../modules/commitment-pooling/voucher-visit-report";
 
 const report = (visit: Record<string, unknown> = {}, doc: Record<string, unknown> = {}) => ({
@@ -64,6 +66,36 @@ describe("a visit report", () => {
     expect(isVisitDay("2028-02-29")).toBe(true);
     expect(isVisitDay("2026-02-29")).toBe(false);
     expect(isVisitDay("2026-12-4")).toBe(false);
+  });
+});
+
+// PRD-1668: what Report Visit pins is what the read takes back as the report.
+describe("writing a visit report", () => {
+  it("builds an evidence document that reads back as the same report", () => {
+    const visit = voucherVisitReportRecord(
+      { visitedOn: "2026-12-04", checkedIn: false, usableHours: 2.5 },
+      4
+    );
+    const document = buildCommitmentEvidenceDocument({
+      visit,
+      media: [{ cid: "bafy-photo-1", mime: "image/jpeg", kind: "photo" }],
+    });
+    expect(parseVoucherVisitReport(document)).toEqual({
+      visitedOn: "2026-12-04",
+      checkedIn: false,
+      usableHours: 2.5,
+      ofHours: 4,
+      photos: 1,
+    });
+  });
+
+  it("refuses to build a report outside the day or the day's hours", () => {
+    expect(() =>
+      voucherVisitReportRecord({ visitedOn: "2026-13-01", checkedIn: true, usableHours: 1 }, 4)
+    ).toThrow("malformed");
+    expect(() =>
+      voucherVisitReportRecord({ visitedOn: "2026-12-04", checkedIn: true, usableHours: 4.5 }, 4)
+    ).toThrow("malformed");
   });
 });
 

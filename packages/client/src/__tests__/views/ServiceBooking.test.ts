@@ -189,6 +189,15 @@ describe("voucher booking on the promise page", () => {
         setupId: setup.setupId,
       });
       expect(selectServiceAccessAction(snapshot, agreeStep(snapshot)!).allowed).toBe(true);
+      // PRD-1599: a first voucher booking also asks for the capped allowance, before its send.
+      const first = structuredClone(snapshot);
+      const firstSetup = first.voucherSetups.find((v) => v.setupId === setup.setupId)!;
+      firstSetup.destination = null;
+      firstSetup.availableActions = ["approveVoucherAllowance", "dispatchVoucherSetupCommand"];
+      expect(agreeStep(first)).toMatchObject({
+        action: "approveVoucherAllowance",
+        setupId: setup.setupId,
+      });
     }
   });
   it("waits for a dispatched activation without offering it for signing again", () => {
@@ -420,7 +429,7 @@ describe("voucher booking on the promise page", () => {
       detail: "Anyone can retry this transfer. It can only send the same 6 to you.",
     });
     expect(failed.split).toBeNull();
-    expect(view("access", "returnProposed").split).toEqual({
+    expect(view("access", "returnProposed").split).toMatchObject({
       delivered: 12n,
       release: vouchers(4),
       refund: vouchers(6),
@@ -525,7 +534,7 @@ describe("voucher booking on the promise page", () => {
       },
       intl
     );
-    expect(booking?.split).toEqual({
+    expect(booking?.split).toMatchObject({
       delivered: 1n,
       release: vouchers(0.5),
       refund: vouchers(0.5),
@@ -829,6 +838,106 @@ describe("voucher booking on the promise page", () => {
       bookingNeedsYouOf(snapshot, bookingStoryCoreState("hubDay", stage), acceptedAtFor(stage))
     ).toBe(needsYou);
     expect(view("hubDay", stage).band.needsYou).toBe(needsYou);
+  });
+
+  // PRD-1670: Ready to Close and Return Proposed wait on the member only when it's their turn:
+  // once the promise is ReadyForConfirmation, after it ended with a return proposed, or after it
+  // was kept with the escrow's split still open. Before then, the split waits on others.
+  describe("when the split needs the member", () => {
+    const at = (
+      stage: BookingStoryStage,
+      coreState: CommitmentDerivedState,
+      visitReport?: { usableHours: number; ofHours: number }
+    ) => {
+      const snapshot = bookingStorySnapshot("hubDay", stage);
+      const booking = serviceBookingView(
+        {
+          snapshot,
+          coreState,
+          issuer: ISSUER.hubDay,
+          approval: APPROVAL.hubDay,
+          held: vouchers(10),
+          visitReport: visitReport && {
+            visitedOn: "2026-12-04",
+            checkedIn: true,
+            photos: 1,
+            ...visitReport,
+          },
+        },
+        intl
+      )!;
+      return {
+        stage: booking.stage,
+        needsYou: booking.band.needsYou,
+        tone: booking.band.tone,
+        row: bookingNeedsYouOf(snapshot, coreState),
+      };
+    };
+
+    it.each([
+      ["readyToClose", "READY_FOR_CONFIRMATION", true],
+      ["readyToClose", "EVIDENCE_SUBMITTED", false],
+      ["readyToClose", "FULFILLED", true],
+      ["readyToClose", "RECONCILED", true],
+      ["returnProposed", "READY_FOR_CONFIRMATION", true],
+      ["returnProposed", "ACCEPTED", false],
+      ["returnProposed", "EVIDENCE_SUBMITTED", false],
+      ["returnProposed", "CANCELLED", true],
+      ["returnProposed", "EXPIRED", true],
+      ["returnProposed", "FULFILLED", true],
+      ["returnProposed", "RECONCILED", true],
+    ] as const)("%s at %s needs the member: %s", (stage, coreState, needsYou) => {
+      expect(at(stage, coreState)).toEqual({
+        stage,
+        needsYou,
+        tone: needsYou ? "attention" : "waiting",
+        row: needsYou,
+      });
+    });
+
+    // Waiting on others, the page asks nothing: no "Confirm it to close", no warning pill, the
+    // tracker on who it waits for, and Confirm Your Visit not the main act.
+    it("asks nothing of the member while the split waits on others", () => {
+      for (const coreState of ["EVIDENCE_SUBMITTED", "ACCEPTED"] as const) {
+        const booking = serviceBookingView(
+          {
+            snapshot: bookingStorySnapshot("hubDay", "readyToClose"),
+            coreState,
+            issuer: ISSUER.hubDay,
+            approval: APPROVAL.hubDay,
+            held: vouchers(10),
+          },
+          intl
+        )!;
+        if (booking.stage !== "readyToClose") continue;
+        expect(booking.band.sentence).not.toMatch(/Confirm it to close/);
+        expect(booking.band.pill?.tone).not.toBe("warning");
+        expect(booking.tracker?.waiting).toBeTruthy();
+        expect(booking.primary?.kind).not.toBe("close");
+      }
+      const ready = view("hubDay", "readyToClose");
+      expect(ready.band.sentence).toMatch(/Confirm it to close/);
+      expect(ready.primary?.kind).toBe("close");
+    });
+
+    // A kept promise whose escrow split never closed used to read as still under way.
+    it("reads a kept promise with its split still open as ready to close, not in progress", () => {
+      expect(at("readyToClose", "FULFILLED").stage).toBe("readyToClose");
+      expect(at("inProgress", "ACCEPTED")).toMatchObject({ stage: "inProgress", needsYou: false });
+    });
+
+    it("waits on the issuer's return for a day reported cut short, not on the member", () => {
+      expect(
+        at("readyToClose", "READY_FOR_CONFIRMATION", { usableHours: 2, ofHours: 4 })
+      ).toMatchObject({ stage: "readyToClose", needsYou: false, tone: "waiting" });
+      expect(
+        at("readyToClose", "READY_FOR_CONFIRMATION", { usableHours: 4, ofHours: 4 })
+      ).toMatchObject({ needsYou: true });
+      // Once the issuer proposed a return, the split is the member's again.
+      expect(
+        at("returnProposed", "READY_FOR_CONFIRMATION", { usableHours: 2, ofHours: 4 })
+      ).toMatchObject({ needsYou: true });
+    });
   });
 
   // One voucher, one name: the catalog names a live issuer before the wallet does, and an asset

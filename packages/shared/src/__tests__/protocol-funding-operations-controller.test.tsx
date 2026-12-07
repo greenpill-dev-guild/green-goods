@@ -90,6 +90,7 @@ function snapshot(
     settlementUnavailableReasons: [],
     obligations: [],
     transit: { dispatched: 0n, executedAwaitingConfirmation: 0n, incoming: 0n },
+    payoutPlans: [],
     disbursements: [
       {
         id: "42161-8",

@@ -1189,7 +1189,10 @@ describe("useCommitmentDialogController", () => {
     );
     mocks.getCommitmentPools.mockRejectedValue(new Error("indexer down"));
     const noPool = render();
-    await waitFor(() => expect(noPool.result.current.isError).toBe(true));
+    // The record is read, so it stays on screen with a refresh note rather than a load error.
+    await waitFor(() => expect(noPool.result.current.refreshFailed).toBe(true));
+    expect(noPool.result.current.isError).toBe(false);
+    expect(noPool.result.current.commitment).not.toBeNull();
     expect(noPool.result.current.poolPaused).toBe(false);
     expect(noPool.result.current.can.acceptClaim).toBe(false);
     expect(noPool.result.current.can.declineClaim).toBe(false);
@@ -1199,7 +1202,7 @@ describe("useCommitmentDialogController", () => {
     mocks.getCommitmentDetail.mockResolvedValue(detail());
     mocks.getCommitmentCycleDetail.mockRejectedValue(new Error("indexer down"));
     const noCycle = render();
-    await waitFor(() => expect(noCycle.result.current.isError).toBe(true));
+    await waitFor(() => expect(noCycle.result.current.refreshFailed).toBe(true));
     expect(noCycle.result.current.can.sendForConfirmation).toBe(false);
     expect(noCycle.result.current.can.markReady).toBe(false);
     // The wind-down path a pause never blocks is untouched by an unread cycle.
@@ -1248,9 +1251,44 @@ describe("useCommitmentDialogController", () => {
     mocks.getCommitmentActivity.mockRejectedValue(new Error("indexer down"));
     const { result } = render();
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
     expect(result.current.events).toEqual([]);
     expect(result.current.notFound).toBe(false);
+    expect(result.current.commitment).not.toBeNull();
+  });
+
+  // PRD-1648: after a payout went out, a refetch that failed replaced the read Promise with
+  // "couldn't be loaded" until the steward refreshed the page.
+  it("keeps a read promise on screen through a failed refresh and recovers on the next read", async () => {
+    mocks.getCommitmentDetail.mockResolvedValue(detail());
+    const { result } = render();
+    await waitFor(() => expect(result.current.commitment).not.toBeNull());
+    const shown = result.current.commitment;
+
+    mocks.getCommitmentDetail.mockRejectedValue(new Error("rate limited"));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.notFound).toBe(false);
+    expect(result.current.commitment).toEqual(shown);
+
+    mocks.getCommitmentDetail.mockResolvedValue(detail());
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshFailed).toBe(false));
+    expect(result.current.commitment).not.toBeNull();
+  });
+
+  it("shows a read error, not a missing record, when the first read fails", async () => {
+    mocks.getCommitmentDetail.mockRejectedValue(new Error("indexer down"));
+    const { result } = render();
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.notFound).toBe(false);
+    expect(result.current.refreshFailed).toBe(false);
   });
 
   it("names a chain without pooling as unavailable rather than a missing record", async () => {

@@ -13,6 +13,8 @@ import { serviceAddress, serviceTuple } from "./service-access-chain-values";
 
 export interface VoucherPromiseFacts {
   leadProvider: Address | null;
+  /** The garden whose pool holds the promise: its stewards may report a visit. */
+  garden: Address | null;
   /** The promise's own due date, else its cycle's end, in seconds; null when it has neither. */
   dueAt: number | null;
 }
@@ -34,7 +36,7 @@ export async function readVoucherPromiseFacts(
   const wanted = new Set(input.commitmentIds.map(String));
   const result = await reader.query<{ Commitment: unknown[] }>(
     `query VoucherPromiseFacts($keys: [String!]!) {
-      Commitment(where: {id: {_in: $keys}}) { id chainId commitmentId leadProvider dueDate cycleEntityId }
+      Commitment(where: {id: {_in: $keys}}) { id chainId commitmentId leadProvider garden dueDate cycleEntityId }
     }`,
     { keys: input.commitmentIds.map((id) => `${input.chainId}-${id}`) },
     "voucherPromiseFacts"
@@ -48,6 +50,7 @@ export async function readVoucherPromiseFacts(
       "chainId",
       "commitmentId",
       "leadProvider",
+      "garden",
       "dueDate",
       "cycleEntityId",
     ]);
@@ -57,6 +60,7 @@ export async function readVoucherPromiseFacts(
     const dueAt = seconds(row.dueDate);
     facts.set(id, {
       leadProvider: typeof row.leadProvider === "string" ? serviceAddress(row.leadProvider) : null,
+      garden: typeof row.garden === "string" ? serviceAddress(row.garden) : null,
       dueAt,
     });
     // With no date of its own, a cycle-scoped promise is due when its cycle ends.

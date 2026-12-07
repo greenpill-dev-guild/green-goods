@@ -6,6 +6,7 @@ import {
   serviceIssuerExchangeChoices,
   useServiceAccessMutation,
   useVoucherIssuerApproval,
+  useVoucherVisitReport,
   useVoucherWallet,
 } from "@green-goods/shared/commitment-pooling";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -41,7 +42,7 @@ import {
   serviceActOffered,
   unsentLegStep,
 } from "./serviceActs";
-import { formatVoucherMessage, isServiceAccessPromise } from "./serviceBooking";
+import { formatVoucherMessage, isServiceAccessPromise, visitReportRead } from "./serviceBooking";
 import type { ServiceActKind } from "./serviceBookingTypes";
 import {
   exchangeAvailable,
@@ -50,6 +51,7 @@ import {
   smallerExchangeInput,
 } from "./serviceExchange";
 import {
+  NO_SERVICE_VIEWS,
   promiseVoucherIssuer,
   type RetainedVoucherWallet,
   retainedVoucherWallet,
@@ -113,6 +115,7 @@ export function ServicePromise({
   // The wallet names the issuer it matched; until it does, the catalog gives the same name.
   const { matched: matchedIssuer, issuer } = promiseVoucherIssuer(snapshot, wallet);
   const approval = useVoucherIssuerApproval(matchedIssuer).data ?? null;
+  const { report: visitReport } = useVoucherVisitReport(visitReportRead(snapshot));
   const [sheet, setSheet] = useState<ServiceSheet>(null);
   // Keep the chosen checkout visible through wallet refresh so its receipt is not lost on success.
   const [liveCheckout, setLiveCheckout] = useState<{
@@ -136,6 +139,7 @@ export function ServicePromise({
           creator: commitment.creator,
           proofRecorded: commitment.evidenceCount > 0,
           acceptedAt: commitment.acceptanceAt,
+          visitReport,
           viewer: serviceKey?.buyer,
           issuer,
           matched: matchedIssuer,
@@ -147,11 +151,7 @@ export function ServicePromise({
         intl
       )
     : null;
-  const held = views?.held ?? null;
-  const ownOffer = views?.ownOffer ?? null;
-  const booking = views?.booking ?? null;
-  const rewards = views?.rewards ?? null;
-  const blocked = views?.blocked ?? null;
+  const { held, ownOffer, booking, rewards, blocked } = views ?? NO_SERVICE_VIEWS;
   const text = (id: string) =>
     formatVoucherMessage(intl, id, { issuer: booking?.words.issuer ?? "" });
   const offline = snapshot?.capabilities.reasons.includes("offline") ?? false;
@@ -457,7 +457,7 @@ export function ServicePromise({
               },
             }}
             confirms={confirmKept !== null}
-            onApproveSplit={() => booking.split && confirmVisit(booking.split)}
+            onApproveSplit={confirmVisit}
             onReport={report}
             exchange={{
               available: canExchange,

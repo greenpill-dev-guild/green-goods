@@ -24,7 +24,11 @@ const offers = (s: ServiceAccessSnapshot, kind: ServiceAccessAction["action"]) =
 const setupOffers = (row: ServiceVoucherSetup, kind: ServiceAccessAction["action"]) =>
   row.availableActions.includes(kind as ServiceVoucherSetup["availableActions"][number]);
 
-/** Agree to these terms: the request, the escrow setup with its seven-day deadline, then its send. */
+/**
+ * Agree to these terms: the request, the escrow setup with its seven-day deadline, then its send.
+ * The first booking with a voucher also asks, before the send, for a capped allowance on Gnosis:
+ * the escrow takes this and later bookings' deposits from it when each one arrives (PRD-1599).
+ */
 export const agreeStep: ServiceActStep = (s) => {
   const offer = s.offer;
   if (!offer) return null;
@@ -52,6 +56,13 @@ export const agreeStep: ServiceActStep = (s) => {
       acceptanceDeadline: s.sourceTimestamp + SERVICE_ACCEPTANCE_WINDOW_SECONDS,
     };
   const row = currentVoucherSetup(s);
+  if (
+    row &&
+    !row.source.authorizationDispatched &&
+    !row.destination &&
+    setupOffers(row, "approveVoucherAllowance")
+  )
+    return { ...boundVoucherSetup(row), action: "approveVoucherAllowance" };
   if (
     row &&
     !row.source.authorizationDispatched &&
@@ -94,16 +105,17 @@ export const earnedAgreeStep = (reviewed: { revision: bigint; termsHash: Hex }):
 };
 
 /**
- * Deposit: allow exactly the booking's vouchers if needed, then deposit them into its escrow. A
- * deposit the escrow took but couldn't finish is retried as it was stored, never sent again.
+ * Deposit: raise the capped allowance if it no longer covers the booking, then let the escrow take
+ * the deposit it is holding for retry, or deposit by hand where the issuer approved this booking
+ * alone. A deposit the escrow took but couldn't finish is retried as it was stored, never sent again.
  */
 export const depositStep: ServiceActStep = (s) => {
   const row = currentVoucherSetup(s);
   if (!row) return null;
-  if (row.destination?.pendingAction === "deposit" && setupOffers(row, "retryVoucherSetupAction"))
-    return { ...boundVoucherSetup(row), action: "retryVoucherSetupAction" };
   if (setupOffers(row, "approveVoucherAllowance"))
     return { ...boundVoucherSetup(row), action: "approveVoucherAllowance" };
+  if (row.destination?.pendingAction === "deposit" && setupOffers(row, "retryVoucherSetupAction"))
+    return { ...boundVoucherSetup(row), action: "retryVoucherSetupAction" };
   if (setupOffers(row, "presentVoucherSetup"))
     return { ...boundVoucherSetup(row), action: "presentVoucherSetup" };
   return null;

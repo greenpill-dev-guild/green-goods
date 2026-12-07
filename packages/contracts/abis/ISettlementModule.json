@@ -1185,6 +1185,75 @@
   },
   {
     "type": "function",
+    "name": "payCommitments",
+    "inputs": [
+      {
+        "name": "payments",
+        "type": "tuple[]",
+        "internalType": "struct ISettlementModule.CommitmentPayment[]",
+        "components": [
+          {
+            "name": "commitmentId",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "recognitionEntries",
+            "type": "tuple[]",
+            "internalType": "struct ISettlementModule.RecognitionEntry[]",
+            "components": [
+              {
+                "name": "contributor",
+                "type": "address",
+                "internalType": "address"
+              },
+              {
+                "name": "recognitionWeightBps",
+                "type": "uint16",
+                "internalType": "uint16"
+              }
+            ]
+          },
+          {
+            "name": "recognitionSnapshotHash",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "payouts",
+            "type": "tuple[]",
+            "internalType": "struct ISettlementModule.ContributorPayoutInput[]",
+            "components": [
+              {
+                "name": "contributor",
+                "type": "address",
+                "internalType": "address"
+              },
+              {
+                "name": "amount",
+                "type": "uint256",
+                "internalType": "uint256"
+              }
+            ]
+          },
+          {
+            "name": "gardenRetainedAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "reasonCID",
+            "type": "string",
+            "internalType": "string"
+          }
+        ]
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "payoutContributors",
     "inputs": [
       {
@@ -3693,6 +3762,11 @@
         "internalType": "uint8"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "NoCommitmentPayments",
+    "inputs": []
   },
   {
     "type": "error",

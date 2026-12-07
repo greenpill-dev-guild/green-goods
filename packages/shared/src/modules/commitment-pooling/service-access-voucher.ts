@@ -75,6 +75,18 @@ export function voucherSetupAvailableActions(
   if (source && (s.pause.sourceVoucher === false || row.source.decision === "abort"))
     actions.push("dispatchVoucherSetupCommand");
   const d = row.destination;
+  // PRD-1599: the escrow takes the deposit from a capped allowance when the authorization arrives, so
+  // the holder may grant (or raise) it before the escrow has the booking, and while a deposit waits.
+  const allowance = row.holderFunds?.allowance ?? d?.allowance ?? null;
+  if (
+    holder &&
+    row.source.decision === "none" &&
+    allowance !== null &&
+    allowance < a.voucherUnits &&
+    s.pause.destinationVoucher === false &&
+    (!d || (d.result.decision === "none" && d.result.depositedUnits === 0n))
+  )
+    actions.push("approveVoucherAllowance");
   if (!d) return actions;
   if (s.capabilities.canSendDestination) {
     if (row.acknowledgments.setup.pending) actions.push("retryVoucherSetupAcknowledgment");
@@ -100,13 +112,11 @@ export function voucherSetupAvailableActions(
       !d.pendingAction &&
       s.pause.destinationVoucher === false
     ) {
-      if (
-        d.allowance !== null &&
-        (d.allowance < a.voucherUnits ||
-          (s.evidence === "onchain" && d.allowance !== a.voucherUnits))
-      )
-        actions.push("approveVoucherAllowance");
-      else if (
+      // A capped allowance at least the booking's units presents as it is; the escrow refuses only an
+      // unlimited one and takes exactly the booking's units.
+      if (d.allowance !== null && d.allowance < a.voucherUnits) {
+        if (!actions.includes("approveVoucherAllowance")) actions.push("approveVoucherAllowance");
+      } else if (
         d.allowance !== null &&
         d.holderBalance !== null &&
         d.holderBalance >= a.voucherUnits
@@ -123,6 +133,16 @@ export function voucherSetupAvailableActions(
   )
     actions.push("finalizeVoucherAllocation");
   return actions;
+}
+
+/**
+ * How many vouchers a booking may draw from the holder's allowance: everything they hold of the
+ * token now, and at least one booking's worth. Never unlimited, which the escrow refuses (PRD-1599).
+ */
+export function voucherAllowanceCap(row: ServiceVoucherSetup): bigint {
+  const balance = row.holderFunds?.balance ?? row.destination?.holderBalance ?? 0n;
+  const cap = balance > row.authorization.voucherUnits ? balance : row.authorization.voucherUnits;
+  return cap === maxUint256 ? maxUint256 - 1n : cap;
 }
 
 export function selectVoucherSetupAction(
