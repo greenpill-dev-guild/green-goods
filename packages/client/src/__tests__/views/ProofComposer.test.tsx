@@ -185,6 +185,20 @@ describe("ProofComposer", () => {
     expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
   });
 
+  it("shows the confirmation next step and opens the promise after proof is in", async () => {
+    const user = userEvent.setup();
+    controller = proofComposerControllerFixture({ status: "proofIn" });
+    render();
+
+    expect(screen.getByRole("heading", { name: "Your proof is in" })).toBeInTheDocument();
+    expect(
+      screen.getByText("When the team is done, choose Send for Confirmation on the promise.")
+    ).toBeInTheDocument();
+    await user.click(forward("Open Promise"));
+    expect(screen.getByText("Back on the promise")).toBeInTheDocument();
+    expect(screen.getByText("Its Back goes to the garden")).toBeInTheDocument();
+  });
+
   it("offers restoration retry without showing an editable empty proof", async () => {
     const user = userEvent.setup();
     controller = proofComposerControllerFixture({

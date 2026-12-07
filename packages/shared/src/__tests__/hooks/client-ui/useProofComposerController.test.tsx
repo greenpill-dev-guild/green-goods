@@ -316,6 +316,27 @@ describe("useProofComposerController", () => {
     expect(result.current.status).toBe("closed");
   });
 
+  it("points the lead to confirmation after the first support proof while garden work stays open", () => {
+    const { result, rerender } = renderController();
+    expect(result.current.status).toBe("ready");
+
+    const commitment = commitmentFixture({
+      ...detail.commitment,
+      derivedState: "EVIDENCE_SUBMITTED",
+      evidenceCount: 1,
+    });
+    mocks.query.detail = { ...detail, commitment };
+    rerender();
+    expect(result.current.status).toBe("proofIn");
+
+    mocks.query.detail = {
+      ...detail,
+      commitment: { ...commitment, commitmentType: "DOMAIN_IMPACT" },
+    };
+    rerender();
+    expect(result.current.status).toBe("ready");
+  });
+
   it("defaults credit visibly to the signed-in roster member", () => {
     const { result } = renderController();
     expect(result.current.status).toBe("ready");

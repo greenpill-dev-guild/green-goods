@@ -426,17 +426,15 @@ export function useProofComposerController(
     viewer,
   ]);
 
+  const act = detail ? selectCommitmentActKind({ commitment: detail.commitment, seat }) : null;
   let status: ProofComposerStatus = "ready";
   if (query.availability.status !== "available") status = "unavailable";
   else if (query.isLoading) status = "loading";
   else if (query.isError) status = "error";
   else if (!detail || (seat !== "provider" && seat !== "contributor")) status = "notYours";
   // Once handed over, the refreshed record may read as sent; the view is leaving anyway.
-  else if (
-    !currentLanding &&
-    selectCommitmentActKind({ commitment: detail.commitment, seat }) !== "addProof"
-  )
-    status = "closed";
+  else if (!currentLanding && act === "sendForConfirmation") status = "proofIn";
+  else if (!currentLanding && act !== "addProof") status = "closed";
   else if (draft.restoration === "failed") status = "draftRestoreFailed";
   else if (!draftSync.isRestored) status = "restoringDraft";
 

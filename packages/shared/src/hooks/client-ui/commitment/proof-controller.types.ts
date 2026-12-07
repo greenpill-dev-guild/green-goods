@@ -18,6 +18,7 @@ export type ProofComposerStatus =
   | "error"
   | "notYours"
   | "closed"
+  | "proofIn"
   | "restoringDraft"
   | "draftRestoreFailed"
   | "ready";
