@@ -1,4 +1,4 @@
-import { type Hex, keccak256, parseAbi, stringToHex } from "viem";
+import { type Hex, keccak256, maxUint256, parseAbi, stringToHex } from "viem";
 import type { Address } from "../../types/domain";
 import { reconcileTransaction } from "../transactions/confirmation";
 import {
@@ -149,10 +149,17 @@ export async function executeLiveServiceCall(
       const row = snapshot.voucherSetups.find(
         (v) => "setupId" in action && v.setupId === action.setupId
       );
-      const expected =
-        action.action === "revokeVoucherAllowance" ? 0n : row?.authorization.voucherUnits;
-      if (!row || row.destination?.allowance !== expected)
-        throw new Error("Voucher allowance receipt needs reconciliation");
+      const allowance = row?.holderFunds?.allowance ?? row?.destination?.allowance;
+      // A capped allowance covers this booking at least; an intake that already drew from it is fine.
+      const settled =
+        action.action === "revokeVoucherAllowance"
+          ? allowance === 0n
+          : allowance !== undefined &&
+            allowance !== null &&
+            allowance !== maxUint256 &&
+            (allowance >= row!.authorization.voucherUnits ||
+              (row!.destination?.result.depositedUnits ?? 0n) > 0n);
+      if (!row || !settled) throw new Error("Voucher allowance receipt needs reconciliation");
     }
     clear();
     return {

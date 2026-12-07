@@ -23,6 +23,8 @@ export type ServiceBookingStage =
   | "requestInTransit"
   | "waitingApproval"
   | "readyToDeposit"
+  /** The deposit waits on the member's capped allowance, which ran out (PRD-1599). */
+  | "allowanceShort"
   | "confirmingDeposit"
   | "waitingAcceptance"
   | "stewardStarting"

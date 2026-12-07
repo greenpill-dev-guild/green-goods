@@ -42,7 +42,6 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
     }
 
     address internal holder = makeAddr("fictional voucher holder");
-    address internal buyer = makeAddr("fictional garden member");
     uint256 internal messages;
 
     function setUp() public {
@@ -76,6 +75,21 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         assertEq(ESCROW.scheduledImplementation(), address(0));
     }
 
+    function testGnosisVoucherEscrowUpgrade_laterUpgradesWaitADay() public {
+        _upgrade();
+        assertEq(ESCROW.UPGRADE_DELAY(), 24 hours);
+        address after_ = address(new GnosisVoucherEscrow(ROUTER));
+        vm.startPrank(ACCESS_MANAGER);
+        ESCROW.pause();
+        ESCROW.scheduleUpgrade(after_);
+        vm.expectRevert(bytes4(keccak256("UpgradeNotReady()")));
+        ESCROW.upgradeTo(after_);
+        vm.warp(block.timestamp + 24 hours);
+        ESCROW.upgradeTo(after_);
+        vm.stopPrank();
+        assertEq(_implementation(), after_);
+    }
+
     function testGnosisVoucherEscrowUpgrade_standingApprovalBookingAndAbortOnTheUpgradedEscrow() public {
         _upgrade();
         assertEq(ICLCGiftableToken(GGV).owner(), GREEN_GOODS_SAFE, "GGV issuer");
@@ -90,15 +104,15 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         ICLCGiftableToken(GGV).approve(address(ESCROW), 3 * UNITS);
         uint256 custody = ICLCGiftableToken(GGV).balanceOf(address(ESCROW));
 
+        // The member books with their own voucher, so the authorization's arrival takes the deposit from
+        // their capped allowance (PRD-1599).
         bytes32 setup = _deliverAuthorization(a);
-        vm.prank(holder);
-        ESCROW.presentSetup(setup, Codec.hash(a));
         Codec.SetupResult memory r = ESCROW.getSetupResult(setup);
         assertTrue(r.issuerApproved);
         assertEq(r.depositedUnits, UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(address(ESCROW)), custody + UNITS);
         assertEq(ICLCGiftableToken(GGV).allowance(holder, address(ESCROW)), 2 * UNITS, "capped allowance decrements");
-        (Store.StandingApproval memory approval, uint64 buyerUsed) = ESCROW.getStandingApproval(template, buyer);
+        (Store.StandingApproval memory approval, uint64 buyerUsed) = ESCROW.getStandingApproval(template, holder);
         assertEq(approval.used, 1);
         assertEq(buyerUsed, 1);
 
@@ -108,7 +122,7 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         assertEq(r.setupRefundedUnits, UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(holder), 3 * UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(address(ESCROW)), custody);
-        (approval, buyerUsed) = ESCROW.getStandingApproval(template, buyer);
+        (approval, buyerUsed) = ESCROW.getStandingApproval(template, holder);
         assertEq(approval.used, 0, "abort refund gives capacity back");
         assertEq(buyerUsed, 0);
     }
@@ -150,7 +164,7 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         a.termsHash = keccak256("fictional hub day terms");
         a.claimHash = keccak256(abi.encode("fictional pending consent", commitmentId));
         a.requestNonce = 1;
-        a.buyer = buyer;
+        a.buyer = holder;
         a.holder = holder;
         a.buyerGarden = address(0xB0B);
         a.providerGarden = address(0xF00D);

@@ -39,6 +39,8 @@ export function bookingSentence(ctx: BookingContext): string {
       if (member) return t("rd.n.depositM.b", counted);
       return t(one ? "rd.n.deposit1.b" : "rd.n.deposit.b", values);
     }
+    case "allowanceShort":
+      return t("rd.n.allowanceShort.b", { n: ctx.n, unit: unit(units) });
     // The deposit's confirmation and the acceptance are one wait to the reader.
     case "confirmingDeposit":
     case "waitingAcceptance":
@@ -132,6 +134,7 @@ const ACCEPT_BY = new Set<BookingContext["stage"]>([
   "requestInTransit",
   "waitingApproval",
   "readyToDeposit",
+  "allowanceShort",
   "confirmingDeposit",
   "waitingAcceptance",
 ]);
@@ -258,6 +261,7 @@ function vouchersNow(ctx: BookingContext): [bigint, string] {
     case "requestInTransit":
     case "waitingApproval":
     case "readyToDeposit":
+    case "allowanceShort":
     case "termsChanged":
     case "canceling": {
       // A cancellation's vouchers are where its deposit left them: in escrow once deposited.

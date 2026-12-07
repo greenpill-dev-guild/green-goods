@@ -466,7 +466,12 @@ function bookingStorySetup(
         stage === "returnProposed" ? (service === "hubDay" ? units : split.refund) : final ? split.refund : 0n,
       pendingAction: ids.depositRetry ? "deposit" : null,
       holderAbortRequested: stage === "acceptedFirst",
-      allowance: deposited ? 0n : approved && stage !== "readyToDeposit" ? units : 0n,
+      // A kept deposit failed for another reason than its allowance, which still covers it (PRD-1599).
+      allowance: deposited
+        ? 0n
+        : (approved && stage !== "readyToDeposit") || ids.depositRetry
+          ? units
+          : 0n,
       holderBalance: deposited ? ids.held - units : ids.held,
       finalAllocation: final
         ? {

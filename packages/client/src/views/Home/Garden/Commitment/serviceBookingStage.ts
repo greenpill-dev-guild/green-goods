@@ -82,8 +82,15 @@ export function serviceBookingStage(
   }
   if (!setup.source.authorizationDispatched) return "requestNotSent";
   if (!d || d.result.phase === "none") return "requestInTransit";
-  if (d.result.phase === "authorized")
-    return d?.result.issuerApproved ? "readyToDeposit" : "waitingApproval";
+  if (d.result.phase === "authorized") {
+    // PRD-1599: the escrow tried the deposit on arrival. One that waits on too little allowance needs
+    // the member to raise the cap; any other waits for a retry.
+    if (d.pendingAction === "deposit") {
+      const allowance = setup.holderFunds?.allowance ?? d.allowance;
+      return allowance !== null && allowance < a.voucherUnits ? "allowanceShort" : "readyToDeposit";
+    }
+    return d.result.issuerApproved ? "readyToDeposit" : "waitingApproval";
+  }
   return setup.source.setupResult?.depositedUnits === a.voucherUnits
     ? "waitingAcceptance"
     : "confirmingDeposit";
@@ -92,6 +99,7 @@ export function serviceBookingStage(
 const NEEDS_YOU = new Set<ServiceBookingStage>([
   "requestNotSent",
   "readyToDeposit",
+  "allowanceShort",
   // The steward's start didn't go, so its fallback, Start the Booking, is the member's (DL-193).
   "starting",
   "termsChanged",
@@ -125,6 +133,7 @@ export const ACTS: Partial<
   requestInTransit: [null, "cancel"],
   waitingApproval: [null, "cancel"],
   readyToDeposit: ["deposit", "cancel"],
+  allowanceShort: ["deposit", "cancel"],
   confirmingDeposit: [null, "cancel"],
   waitingAcceptance: [null, "cancel"],
   starting: ["activate", null],
@@ -225,6 +234,7 @@ const PILL: Partial<Record<ServiceBookingStage, ServicePill>> = {
   requestInTransit: pill("waitingApproval", "neutral"),
   waitingApproval: pill("waitingApproval", "neutral"),
   readyToDeposit: pill("readyToDeposit", "warning"),
+  allowanceShort: pill("allowanceShort", "warning"),
   confirmingDeposit: pill("waitingAcceptance", "neutral"),
   waitingAcceptance: pill("waitingAcceptance", "neutral"),
   termsChanged: pill("termsChanged", "warning"),
@@ -274,6 +284,7 @@ export const HOLDINGS_MATTER: ReadonlySet<ServiceBookingStage> = new Set<Service
   "requestInTransit",
   "waitingApproval",
   "readyToDeposit",
+  "allowanceShort",
   "termsChanged",
 ]);
 
@@ -285,6 +296,7 @@ export const POSITION: Record<ServiceBookingStage, number> = {
   requestInTransit: -1,
   waitingApproval: 0,
   readyToDeposit: 1,
+  allowanceShort: 1,
   confirmingDeposit: 2,
   waitingAcceptance: 3,
   termsChanged: 3,
