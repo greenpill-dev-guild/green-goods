@@ -81,6 +81,23 @@ async function closeDetail(hub: Page) {
 const staged = (hub: Page, chip: string) =>
   hub.locator("section.review-results-shell").locator("button, a").filter({ hasText: chip });
 
+/**
+ * Reopens a rejected Work and reads its Review Summary: the decision and the reason the gardener
+ * reads (ReviewSummary in packages/admin/src/views/Garden/WorkDetail/helpers.tsx). The Hub closes a
+ * Work's detail once a review is sent, and the summary shows once the indexer has the decision, so
+ * the Work is opened again until it does.
+ */
+async function expectRejected(hub: Page, garden: string, workId: string, reason: string) {
+  const summary = hub.getByRole("dialog").filter({ hasText: "Review Summary" });
+  await expect(async () => {
+    await hub.goto(new URL(`/review/work/${workId}?gardenId=${garden}`, profile.hubOrigin).href);
+    await expect(summary).toBeVisible({ timeout: 20_000 });
+  }).toPass({ timeout: 180_000, intervals: [5_000] });
+  await expect(summary).toContainText("Rejected");
+  await expect(summary).toContainText("Feedback to the gardener");
+  await expect(summary).toContainText(reason);
+}
+
 // ADM-030 ----------------------------------------------------------------------------------
 
 async function submitWork(qa: QaCase, mode: Mode) {
@@ -198,7 +215,7 @@ async function rejectWork(qa: QaCase, mode: Mode) {
   await expect(dialog).toBeHidden({ timeout: 120_000 });
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
-  await expect(open.getByText("Details are missing").first()).toBeVisible({ timeout: 90_000 });
+  await expectRejected(hub, garden, workId, "Details are missing");
   return blocked(
     "Reject verified in the Hub. The gardener's Review feedback in the App needs the gardener identity, a read-only follow-on run."
   );
@@ -292,9 +309,15 @@ async function batchReviews(qa: QaCase, mode: Mode) {
     },
   });
   await bar.getByRole("button", { name: "Send 3", exact: true }).click();
-  await expect(bar.or(hub.getByText("3 reviews sent")).first()).toContainText("3 reviews sent", {
-    timeout: 180_000,
-  });
+  const sent = hub.getByText("3 reviews sent");
+  // A send whose outcome the Hub cannot read holds the reviews instead (app.work.batch.hold.title),
+  // as it does when the wallet fails without saying whether anything went out.
+  const unconfirmed = hub.getByText("We couldn’t confirm your last reviews.");
+  await expect(sent.or(unconfirmed).first()).toBeVisible({ timeout: 180_000 });
+  if (await unconfirmed.isVisible())
+    throw new Error(
+      `The Hub could not confirm the batch, and the QA signer broadcast ${qa.broadcasts.length} transaction(s). With none, the signer failed after claiming the send and its ledger claim says nothing was sent; the likeliest cause is the steward's gas balance.`
+    );
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
 }
