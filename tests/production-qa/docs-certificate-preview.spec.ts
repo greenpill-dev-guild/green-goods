@@ -48,3 +48,48 @@ test("QA-GUIDE-CERTIFICATE DOCS-022 select approved Work and review the certific
   await expect(dialog.getByRole("button", { name: "Mint Hypercert", exact: true })).toBeEnabled();
   expect(qa.writes).toHaveLength(0);
 });
+
+// How you know it worked: the certificate appears on the Hub's Hypercerts tab. Reads the tab as
+// it stands: the garden's minted certificates, or, with none, its own way to Create Hypercert.
+test("DOCS-022 Mint Impact Certificate guide step: the Hub's Hypercerts tab lists the garden's certificates, or starts one when it has none", async ({
+  qa,
+}) => {
+  const hub = await signedInReview(qa);
+  await go(hub, "/review/certify");
+  const stages = hub.getByRole("tablist", { name: "Review pipeline stages" });
+  await expect(stages.getByRole("tab", { name: /^Hypercerts\b/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+    { timeout: 30_000 }
+  );
+  const listed = hub.locator("section.review-results-shell li");
+  const empty = hub.getByText("No hypercerts yet", { exact: true });
+  await expect(listed.first().or(empty).first()).toBeVisible({ timeout: 45_000 });
+  if (await empty.isVisible()) {
+    await expect(
+      hub.getByRole("button", { name: "Create Hypercert", exact: true }).first(),
+      "an empty Hypercerts tab starts a certificate"
+    ).toBeVisible();
+    test.info().annotations.push({ type: "hypercerts", description: "none minted in this garden" });
+  } else {
+    const first = listed.first();
+    await expect(first, "a certificate names its work").toContainText(/\d+ (?:work|item)/i);
+    test.info().annotations.push({
+      type: "hypercerts",
+      description: `${await listed.count()} listed`,
+    });
+  }
+  expect(qa.writes).toHaveLength(0);
+});
+
+const mintSteps: Record<string, string> = {
+  "Mint Hypercert and its confirmations":
+    "Minting is a transaction that bundles approved work for good, so it needs an approved signer and Afo's scope for one certificate.",
+  "Hypercert minted, Done and the record":
+    "These follow only a minted certificate, so they wait on the same scope.",
+};
+for (const [step, reason] of Object.entries(mintSteps)) {
+  test(`DOCS-022 Mint Impact Certificate guide step: ${step}`, async () => {
+    blocked(reason);
+  });
+}
