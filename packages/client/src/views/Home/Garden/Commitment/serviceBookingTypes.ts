@@ -4,6 +4,7 @@ import type {
   ServiceVoucherSetup,
   VoucherIssuer,
   VoucherIssuerApproval,
+  useVoucherVisitReport,
 } from "@green-goods/shared/commitment-pooling";
 
 /**
@@ -114,6 +115,23 @@ export interface BookingTracker {
   waiting: string | null;
 }
 
+/** A booking's final split, and the range the holder may move it within. */
+export interface ServiceSplit {
+  delivered: bigint;
+  release: bigint;
+  refund: bigint;
+  /** The most that can come back: the issuer's return ceiling, within the booking. */
+  ceiling: bigint;
+  /**
+   * The issuer authorized a return, even at zero, where nothing comes back: a day cut short
+   * waits on that authorization, not on a ceiling above zero.
+   */
+  returnAuthorized: boolean;
+  serviceUnits: bigint;
+  /** The voucher token's decimals, for an amount the holder types. */
+  decimals: number;
+}
+
 /** Promise kept? after a booking's split: the tracker, the split already approved, and its note. */
 export interface ServiceConfirmExtras {
   tracker: BookingTracker;
@@ -166,8 +184,12 @@ export interface ServiceBookingView {
    * so its act stays disabled with the reason beside it. A booking already under way goes ahead.
    */
   issuerPaused: boolean;
-  /** The split this booking can freeze now: what was reported, within the issuer's return limit. */
-  split: { delivered: bigint; release: bigint; refund: bigint } | null;
+  /**
+   * The split this booking can freeze now: what was reported, within the issuer's return limit.
+   * The holder may bring back anything from nothing up to `ceiling` (PRD-1670), so the split keeps
+   * what `splitWithRefund` needs to work out another.
+   */
+  split: ServiceSplit | null;
   /** Set once the split is final, for the promise's own Confirm It Was Kept. */
   confirm: ServiceConfirmExtras | null;
   /** Amounts and names the sheets reuse, in this page's words. */
@@ -232,12 +254,22 @@ export interface ServiceBookingInput {
    * unread. The member's Start the Booking waits fifteen minutes from it for the steward's start.
    */
   acceptedAt?: number | null;
+  /**
+   * A hub day's visit report, when the page read one (PRD-1670). A day reported cut short whose
+   * return the issuer hasn't proposed waits on the issuer, not on the reader.
+   */
+  visitReport?: ReturnType<typeof useVoucherVisitReport>["report"];
 }
 
 /** What the page's copy and steps read from one booking, worked out once. */
 export interface BookingContext {
   input: ServiceBookingInput;
   stage: ServiceBookingStage;
+  /**
+   * Ready to Close or Return Proposed while the split waits on others (PRD-1670): the page then
+   * says what it waits for, and asks nothing of the reader. `returnAwaited` is the issuer's return.
+   */
+  splitWaits?: { returnAwaited: boolean };
   profile: ServiceProfile;
   /**
    * A member's own service. The member approves each booking from their own account, and the

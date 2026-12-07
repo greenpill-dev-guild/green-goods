@@ -121,6 +121,8 @@ export const commitmentPoolingKeys = {
           normalizeAddress(safe),
         ] as const),
   /** A garden pool's voucher bookings, its voucher issuer and that issuer's reserve. */
+  voucherVisitReport: (chainId: number, commitmentId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "voucher-visit-report", commitmentId] as const,
   voucherConsole: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "voucher-console", normalizeAddress(garden)] as const,
   issuerOperations: (
