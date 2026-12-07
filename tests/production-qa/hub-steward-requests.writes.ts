@@ -6,6 +6,10 @@
 // at the end so both requesters are fresh for the next run. Every step is a signed request to the
 // Agent's request service: nothing is broadcast and no role is assigned. Each step is its own test
 // with its own identity, run in order in one job, as the suite's other multi-person cases are.
+// A full run makes two creates from requester A (its ask and its resubmission) and one from B,
+// against the Agent's 3 creates per account and garden in 24 hours (`join_request_create_account`,
+// packages/agent/src/api/public-protection.ts). So a second full run within a day reaches that limit
+// at A's resubmission, and the step stops Blocked with the time the window clears.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -150,7 +154,22 @@ async function send(qa: QaCase, page: Page, dialog: Locator, account: Address, p
   );
   await dialog.getByRole("button", { name: "Send Request", exact: true }).click();
   const response = await created;
-  expect(response.ok()).toBe(true);
+  if (!response.ok()) {
+    // The Agent answers a refusal with { errorCode, params } (packages/agent/src/api/http/public.ts).
+    const refusal = (await response.json().catch(() => ({}))) as {
+      errorCode?: string;
+      params?: { retryAfterSeconds?: number };
+    };
+    const code = refusal.errorCode ?? "no error code";
+    if (response.status() === 429) {
+      const wait = refusal.params?.retryAfterSeconds;
+      const clears = wait ? new Date(Date.now() + wait * 1000).toISOString() : "an unknown time";
+      blocked(
+        `The Agent refused this create with 429 ${code}; its window clears at ${clears}. A full ADM-203 run makes 2 creates from requester A against 3 per account and garden in 24 hours (join_request_create_account).`
+      );
+    }
+    expect(response.ok(), `the create answered ${response.status()} ${code}`).toBe(true);
+  }
   const request = (await response.json()).request as GardenJoinRequestSelfRecord;
   expect(request).toMatchObject({ state: "pending", kind: KIND });
   remember(purpose, request.id);
