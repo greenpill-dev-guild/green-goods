@@ -416,10 +416,12 @@ test.describe("Steward fixture follow-ups", () => {
     await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
     // A lead keeping the promise alone is offered "Send for confirmation too", on by default, which
     // turns the press into Add and Send. It is switched off: ADM-165 sends for confirmation itself.
+    // The offer waits on the pool's and cycle's reads (selectSendTooOffered), so Review can show
+    // Add This Proof alone first and the switch, already on, a moment later: wait for it.
     const add = page.getByRole("button", { name: "Add This Proof", exact: true });
     const sendToo = page.getByRole("switch", { name: "Send for confirmation too" });
-    await expect(add.or(sendToo).first()).toBeVisible();
-    if (await sendToo.isVisible()) await sendToo.uncheck();
+    const offered = await appears(sendToo, 30_000);
+    if (offered) await sendToo.uncheck();
     await expect(add).toBeEnabled();
     const steward = role("steward");
     await qa.authorizeWrite(page, garden, {
@@ -438,6 +440,7 @@ test.describe("Steward fixture follow-ups", () => {
         );
       },
     });
+    if (offered) await expect(sendToo).not.toBeChecked();
     await add.click();
     await passUploadTerms(page, qa);
     await landed(qa, 1, "the proof");
