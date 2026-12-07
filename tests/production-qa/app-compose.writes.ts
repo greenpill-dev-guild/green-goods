@@ -6,6 +6,9 @@
 // (tests/production-qa/qa-test.ts): one upload of the words and one createCommitment call whose
 // every field the case checks. The records are titled "SYNTHETIC QA ONLY", carry no reward, and
 // lapse after seven days; the two Requests are approval-gated, so nobody takes them up unasked.
+// The QA-FIXTURE-* cases place, as the QA steward, the open Requests later cases take up: one or two
+// Learning Reflections for linked Work (app-linked-work.writes.ts), and three help requests for the
+// QA passkey account's take-ups (app-passkey-queue.writes.ts). They lapse after thirty days.
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseEventLogs, zeroAddress, type Hex } from "viem";
@@ -29,8 +32,11 @@ import {
 } from "./qa-test";
 
 type Composed = "PWA-081" | "PWA-108" | "PWA-109";
-/** The fixture requests PWA-134 and PWA-119 start from (app-linked-work.writes.ts). */
-type Fixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS";
+/**
+ * The fixture requests PWA-134 and PWA-119 start from (app-linked-work.writes.ts), and the ones the
+ * passkey's PWA-112, PWA-120 and PWA-121 take up (app-passkey-queue.writes.ts).
+ */
+type Fixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS" | "QA-FIXTURE-PASSKEY-REQUEST";
 type Placed = Composed | Fixture;
 
 interface Spec {
@@ -61,6 +67,19 @@ const WORK_REQUEST = {
   doneBody: "Neighbors can see it and offer to help once it lands.",
 } as const;
 
+const HELP_REQUEST = {
+  direction: "request",
+  kind: "Help or a service",
+  work: false,
+  unit: "sessions",
+  place: "Make This Request",
+  confirmer: "You confirm it, because you asked.",
+  consequence:
+    /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
+  doneBody: "Neighbors can see it and offer to help once it lands.",
+  rows: 1,
+} as const;
+
 /** What each case places, and the words the composer shows for it. */
 const SPECS: Record<Placed, Spec> = {
   "PWA-081": {
@@ -78,36 +97,28 @@ const SPECS: Record<Placed, Spec> = {
   },
   // Approval-gated, so a synthetic Request waits for a steward instead of a stranger.
   "PWA-108": { ...WORK_REQUEST, rows: 1, claim: "APPROVAL_GATED", days: 7 },
-  "PWA-109": {
-    direction: "request",
-    kind: "Help or a service",
-    work: false,
-    unit: "sessions",
-    place: "Make This Request",
-    confirmer: "You confirm it, because you asked.",
-    consequence:
-      /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
-    doneBody: "Neighbors can see it and offer to help once it lands.",
-    rows: 1,
-    claim: "APPROVAL_GATED",
-    days: 7,
-  },
+  "PWA-109": { ...HELP_REQUEST, claim: "APPROVAL_GATED", days: 7 },
   // Open, so the QA gardener takes them up at once; a month, so the linked Work has time.
   "QA-FIXTURE-LINKED-WORK": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
   "QA-FIXTURE-TWO-WORKS": { ...WORK_REQUEST, rows: 2, claim: "OPEN", days: 30 },
+  // Open, so the passkey account takes each up at once.
+  "QA-FIXTURE-PASSKEY-REQUEST": { ...HELP_REQUEST, claim: "OPEN", days: 30 },
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
 const note = (days: number) =>
   `Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own ${days === 7 ? "seven" : "thirty"} days after it was placed.`;
 
-/** One title per job and case, so a rerun never mistakes another job's record for its own. */
-function titleFor(id: Placed): string {
+/**
+ * One title per job and case (and copy, for a case that places several), so a rerun never
+ * mistakes another job's record for its own.
+ */
+function titleFor(id: Placed, copy?: number): string {
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
     .slice(0, 16);
-  return `SYNTHETIC QA ONLY - ${id} ${token}`;
+  return `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""} ${token}`;
 }
 
 /** Opens the composer from the garden's Promises tab through Offer or Request. */
@@ -140,9 +151,9 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
  * Walks the composer to Review with every gate the case names, and returns the place button
  * once the review has been read to the end, with what the call must carry.
  */
-async function compose(app: Page, ctx: LocalContext, id: Placed) {
+async function compose(app: Page, ctx: LocalContext, id: Placed, copy?: number) {
   const spec = SPECS[id];
-  const title = titleFor(id);
+  const title = titleFor(id, copy);
   await openComposer(app, ctx, spec.direction);
   const next = app.getByRole("button", { name: "Next", exact: true });
   const reason = app.locator("#compose-blocked");
@@ -286,7 +297,7 @@ async function compose(app: Page, ctx: LocalContext, id: Placed) {
 }
 
 async function preview(qa: QaCase, id: Placed) {
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: id !== "QA-FIXTURE-PASSKEY-REQUEST" });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
@@ -294,12 +305,13 @@ async function preview(qa: QaCase, id: Placed) {
   expect(qa.broadcasts).toEqual([]);
 }
 
-async function place(qa: QaCase, id: Placed) {
-  const ctx = await memberContext();
+async function place(qa: QaCase, id: Placed, copy?: number) {
+  // The passkey's requests need no seat of the QA gardener's.
+  const ctx = await memberContext({ seat: id !== "QA-FIXTURE-PASSKEY-REQUEST" });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
-  const { title, place, acceptsCall } = await compose(app, ctx, id);
+  const { title, place, acceptsCall } = await compose(app, ctx, id, copy);
   await qa.authorizeWrite(app, ctx.garden, {
     requests: UPLOADS,
     contracts: [moduleAddress],
@@ -367,6 +379,9 @@ test.describe("Fixture request preview", () => {
   test("QA-FIXTURE-REQUEST-FORM Walk the steward's open two-Work garden request to an enabled Ask for This Work", async ({
     qa,
   }) => preview(qa, "QA-FIXTURE-TWO-WORKS"));
+  test("QA-FIXTURE-PASSKEY-REQUEST-FORM Walk the steward's open help request to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-PASSKEY-REQUEST"));
 });
 
 test.describe("Fixture requests for linked Work", () => {
@@ -377,4 +392,12 @@ test.describe("Fixture requests for linked Work", () => {
   test("QA-FIXTURE-TWO-WORKS Place an open garden-work request for two Learning Reflections as the steward", async ({
     qa,
   }) => place(qa, "QA-FIXTURE-TWO-WORKS"));
+});
+
+test.describe("Fixture requests for the passkey's take-ups", () => {
+  test.use({ identity: "steward", writes: true });
+  for (const copy of [1, 2, 3])
+    test(`QA-FIXTURE-PASSKEY-REQUEST Place open help request ${copy} of 3 for a passkey take-up as the steward`, async ({
+      qa,
+    }) => place(qa, "QA-FIXTURE-PASSKEY-REQUEST", copy));
 });
