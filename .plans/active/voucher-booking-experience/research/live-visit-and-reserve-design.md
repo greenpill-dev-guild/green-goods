@@ -77,6 +77,11 @@ shows what the steward reported and starts the split from it: everything release
 and the issuer's proposed return for a cut-short one. The member can still change the split before
 approving it.
 
+For a cut-short day, the split can't open before the issuer's `authorizeReturn` ceiling exists,
+because the escrow refuses a refund above it. Until the ceiling lands, the sheet shows the report
+and says the booking is waiting on the issuer's return, with no split to approve. Once the ceiling
+lands, the split opens and starts from it.
+
 ## 2. Visit and report reads
 
 **Today.** `readLiveVoucherConsole` builds every booking as `service.kind: "units"`
@@ -94,17 +99,23 @@ which was the due date.
 **The day comes from the report.** The steward enters the day of the visit in the report
 (`visitedOn`, defaulting to today), and that is the record of when it happened.
 
-**Report.** A booking counts as reported when its promise has evidence, attached by a steward or
-the lead provider, whose payload parses as a visit report. The indexer already records
+**Report.** A booking has a report when its promise has evidence, attached by a steward or the
+lead provider, whose payload parses as a visit report. The indexer already records
 `EvidenceAttached` with its CID (`packages/indexer/config.yaml` 119); the read fetches each
-payload and validates it, and anything else on the promise stays ordinary evidence.
+payload and validates it, and anything else on the promise stays ordinary evidence. A booking
+counts as fully reported only once its promise is also ReadyForConfirmation. Report Visit's two
+calls can land apart (`attachEvidence` succeeds and `submitForConfirmation` fails), and until the
+send lands the member can't confirm.
 
 **Queue states in Review Promises:**
 
 - Booked but not yet started: no act.
 - Started and not yet reported: Report Due, with Report Visit as its act. No calendar date gates
   it.
-- Reported: waiting on the member, with no steward act unless a transfer fails.
+- Report attached but not sent: Send for Confirmation, the steward's act (`submitForConfirmation`,
+  which a pool steward may send).
+- Reported and ReadyForConfirmation: waiting on the member, with no steward act unless a transfer
+  fails.
 
 ## 3. Your Reserve and Raise Allowance
 
