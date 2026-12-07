@@ -11,6 +11,7 @@ import {
 } from "viem";
 import { arbitrum } from "viem/chains";
 import { abi, actors, event, hashes, landed, pooling, read } from "./qa-request-journey";
+import { CASE_FIXTURES, fixtureTitle } from "./qa-app-promise";
 import {
   blocked,
   expect,
@@ -71,6 +72,15 @@ export async function fixture(caseId: string, need: string, source?: "ADM-125" |
     expect(designated.creationHash).toMatch(/^0x[0-9a-f]{64}$/i);
     hash = designated.creationHash;
     title = "SYNTHETIC QA ONLY - " + caseId + " " + tag;
+  } else if (CASE_FIXTURES[caseId]) {
+    // This job's own fixture for the case, from its placer's creation receipt in the ledger.
+    const { fixture: placed, placer } = CASE_FIXTURES[caseId];
+    creator = placer === "steward" ? a : b;
+    const receipts = hashes(placed, garden, creator);
+    if (!receipts.length) return blocked(need);
+    expect(receipts).toHaveLength(1);
+    [hash] = receipts;
+    title = fixtureTitle(placed);
   } else {
     if (!source) return blocked(need);
     const receipts = hashes(source, garden, a);

@@ -4,7 +4,14 @@ import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { query } from "./qa-indexer";
 import { event, hashes } from "./qa-request-journey";
-import { abi, context, moduleAddress, rpc, type LocalContext } from "./qa-local-commitment";
+import {
+  abi,
+  context,
+  fixtureTitle,
+  moduleAddress,
+  rpc,
+  type LocalContext,
+} from "./qa-local-commitment";
 import { blocked, expect, profile, signInApp, skipTermsWhenAsked, type QaCase } from "./qa-test";
 import { promptedSends, type PromptAnswer, watchWalletPrompts } from "./qa-wallet-prompt";
 
@@ -261,7 +268,31 @@ export const SERVICE_FIXTURES = {
   "PWA-130": "QA-FIXTURE-READY-SENT",
   "PWA-131": "QA-FIXTURE-READY-REJECTED",
   "PWA-137": "QA-FIXTURE-PROOF",
+  // The steward's request the gardener takes up and adds one proof to, not yet sent (PWA-088).
+  "PWA-088": "QA-FIXTURE-PROOF-UNSENT",
+  // Taken up, proved and sent for confirmation, for the steward's final vote (PWA-159).
+  "PWA-159": "QA-FIXTURE-READY-KEPT",
 } as const;
+
+export { fixtureTitle };
+
+/**
+ * The fixture this job places for each promise case that finds its record through `fixture()`
+ * (qa-promise-transition.ts), and who places it: its creator, whose receipt the case reads.
+ */
+export const CASE_FIXTURES: Record<string, { fixture: string; placer: "steward" | "gardener" }> = {
+  // An approval-gated request from the steward, with the gardener's pending ask.
+  "PWA-086": { fixture: "QA-FIXTURE-PENDING-CLAIM", placer: "steward" },
+  "PWA-088": { fixture: SERVICE_FIXTURES["PWA-088"], placer: "steward" },
+  // Seeded in the Hub naming the steward and the evaluator, two must confirm; then made ready.
+  "PWA-118": { fixture: "QA-FIXTURE-TWO-CONFIRMERS", placer: "steward" },
+  // The gardener's own request, untaken, to withdraw.
+  "PWA-156": { fixture: "QA-FIXTURE-OWN-REQUEST", placer: "gardener" },
+  // Garden-work requests for one Learning Reflection, taken up by the gardener.
+  "PWA-158": { fixture: "QA-FIXTURE-WORK-REQUEST", placer: "steward" },
+  "PWA-159": { fixture: SERVICE_FIXTURES["PWA-159"], placer: "steward" },
+  "PWA-160": { fixture: "QA-FIXTURE-PENDING-LINK", placer: "steward" },
+};
 
 /**
  * The open help request each passkey case takes up (app-passkey-queue.writes.ts), placed by the
