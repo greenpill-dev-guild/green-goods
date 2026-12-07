@@ -4,11 +4,14 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import "fake-indexeddb/auto";
 
 import { createJobQueue } from "../../modules/job-queue/queue";
+import { claimScope } from "../../modules/job-queue/take-up-hold";
 import { proofAndSendPair } from "../../modules/commitment-pooling/proof-and-send";
 import type { ContractCall, TransactionSender } from "../../modules/transactions/types";
-import { acquireWorkJobs } from "../../modules/work/work-confirmation";
+import { acquireWorkJobs, claimWorkJobs } from "../../modules/work/work-confirmation";
 import { createJobQueueDependencies } from "../test-utils/job-queue-fakes";
-import { jobQueueDB } from "../../modules/job-queue/db";
+import { queuedTakeUpChain } from "../test-utils/queued-jobs";
+import { CLAIM_TTL_MS, jobQueueDB } from "../../modules/job-queue/db";
+import { isWorkJobClaimed } from "../../modules/job-queue/work-claims";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
 import { resolveDeferredWorkIdentity } from "../../modules/commitment-pooling/work-identity";
 
@@ -386,6 +389,79 @@ describe("modules/job-queue/db", () => {
         }
       );
     });
+  });
+
+  it("reads local and unexpired persisted claims without renewing or taking them", async () => {
+    const db = await jobQueueDB.init();
+    const id = "claimed-elsewhere";
+    onTestFinished(() => db.execution_claims.delete(id));
+    const release = claimWorkJobs([id])!;
+    try {
+      await expect(isWorkJobClaimed(id)).resolves.toBe(true);
+      await expect(db.execution_claims.get(id)).resolves.toBeUndefined();
+    } finally {
+      release();
+    }
+    const lease = { id, token: "another-tab", expiresAt: Date.now() + CLAIM_TTL_MS };
+    await db.execution_claims.put(lease);
+    await expect(isWorkJobClaimed(id)).resolves.toBe(true);
+    await expect(db.execution_claims.get(id)).resolves.toEqual(lease);
+    await db.execution_claims.update(id, { expiresAt: 0 });
+    await expect(isWorkJobClaimed(id)).resolves.toBe(false);
+    await expect(db.execution_claims.get(id)).resolves.toEqual({ ...lease, expiresAt: 0 });
+  });
+
+  it("keeps the job lease available to the foreground owner when a competing planner cannot read", async () => {
+    const { claim } = queuedTakeUpChain();
+    const queue = createJobQueue(createJobQueueDependencies({ store: jobQueueDB }));
+    const scope = claimScope(claim.userAddress, claim.payload);
+    const foreground = (await acquireWorkJobs([scope]))!;
+    const jobId = await queue.addJob(
+      "claim",
+      claim.payload,
+      claim.userAddress,
+      { chainId: claim.chainId },
+      { wake: false }
+    );
+    const failure = new Error("could not read the queue");
+    const read = vi.spyOn(jobQueueDB, "getJob").mockRejectedValueOnce(failure);
+    const { promise: diagnosticStarted, resolve: sawAcquire } = Promise.withResolvers<void>();
+    const { promise: canAcquire, resolve: continueAcquire } = Promise.withResolvers<void>();
+    const acquire = jobQueueDB.acquireExecutionClaim.bind(jobQueueDB);
+    const spy = vi.spyOn(jobQueueDB, "acquireExecutionClaim");
+    let holdDiagnostic = true;
+    spy.mockImplementation(async (ids, token) => {
+      if (holdDiagnostic) {
+        sawAcquire();
+        await canAcquire;
+      }
+      return acquire(ids, token);
+    });
+
+    const diagnostic = queue
+      .processJob(jobId, { transactionSender: null, explicit: true })
+      .catch((error: unknown) => error);
+    try {
+      // Under the old behavior, the diagnostic took the local claim before reaching IndexedDB.
+      await Promise.race([diagnostic, diagnosticStarted]);
+      holdDiagnostic = false;
+      await expect(
+        queue.processJob(jobId, {
+          transactionSender: { authMode: "passkey" } as TransactionSender,
+          takeUpScope: scope,
+          assertOwnership: foreground.assertOwned,
+          explicit: true,
+        })
+      ).resolves.toMatchObject({ success: true });
+    } finally {
+      continueAcquire();
+      await diagnostic;
+      spy.mockRestore();
+      read.mockRestore();
+      await foreground.release();
+      await jobQueueDB.deleteJob(jobId);
+    }
+    await expect(diagnostic).resolves.toBe(failure);
   });
 
   it("does not count a retained synced job as failed", async () => {

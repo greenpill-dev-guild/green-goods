@@ -304,7 +304,13 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     },
 
     async processJob(jobId, context) {
-      const job = await deps.store.getJob(jobId);
+      let job: Job | undefined;
+      try {
+        job = await deps.store.getJob(jobId);
+      } catch (error) {
+        // The processor can report a held lease without claiming it or sending this job.
+        return processJob(jobId, context, { lookupFailure: { error } });
+      }
       if (job && (job.kind === "evidence" || job.kind === "confirmation"))
         return processProofAct(job, context);
       const scope = job?.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
