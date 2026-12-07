@@ -9,6 +9,7 @@ import type {
   GardenJoinRequestKind,
   GardenJoinRequestQueueItem,
 } from "../../packages/shared/src/public-contracts/join-requests";
+import { previewVerdict } from "../fixtures/qa-write-safety";
 import {
   appGarden,
   approvedMembershipCycle,
@@ -60,6 +61,101 @@ async function serviceReady(page: Page, kind: GardenJoinRequestKind) {
   if (!state.enabled || !(state.supportedKinds ?? ["garden_membership"]).includes(kind))
     blocked("Needs the deployed Agent request service enabled for " + kind + ".");
 }
+/**
+ * A writing step runs only after its read-only preview passed in this job. The previews live in
+ * the write files (`QA-JOIN-ASK-FORM` and `QA-JOIN-QUEUE` in app-join-request.writes.ts,
+ * `QA-JOIN-APP-QUEUE` and `QA-STEWARD-ENTRY` here, `QA-STEWARD-QUEUE` in
+ * hub-steward-requests.writes.ts and `QA-MEMBER-ROLES` in hub-membership.writes.ts), so run them
+ * first in the same job.
+ */
+function previewPassed(preview: string) {
+  const decision = previewVerdict(preview, profile.evidenceDir);
+  if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
+}
+
+/**
+ * Asks to join the closed QA garden from the App with this purpose's job note, as `account`, the
+ * signed-in identity. The request is created for a later step to welcome or decline. A create the
+ * Agent refuses with 429 stops Blocked with the time its window clears: each account may create 3
+ * requests per garden in 24 hours (`join_request_create_account`), across both request kinds.
+ */
+async function askToJoin(qa: QaCase, account: Address, purpose: string) {
+  const { garden } = membershipTarget();
+  if ((await flags()).open) blocked("Needs the designated QA garden closed to joining.");
+  if (
+    await rpc.readContract({
+      address: garden,
+      abi: gardenAbi,
+      functionName: "isGardener",
+      args: [account],
+    })
+  )
+    blocked("Needs the QA " + qa.identity + " outside the garden, so it can ask to join.");
+  const { app, header } = await appGarden(qa);
+  await serviceReady(app, "garden_membership");
+  await header.getByRole("button", { name: /^Ask to Join/i }).click({ timeout: 45000 });
+  const dialog = app.getByRole("dialog", { name: /Ask to Join This Garden/i });
+  await expect(dialog).toBeVisible();
+  const prior = await readIntroduction(qa, app, dialog);
+  if (prior && !prior.canAskAgain)
+    blocked(
+      "Needs the QA " +
+        qa.identity +
+        " without an outstanding request; withdraw it or reconcile it."
+    );
+  const note = noteFor(purpose);
+  const nameField = dialog.getByRole("textbox", { name: "Display name", exact: true });
+  const chosen = dialog.locator("p strong");
+  await expect(nameField.or(chosen).first()).toBeVisible();
+  let displayName: string;
+  if (await nameField.isVisible()) {
+    displayName = "QA release " + qa.identity;
+    await nameField.fill(displayName);
+  } else {
+    displayName = (await chosen.first().innerText()).trim();
+    expect(displayName.length).toBeGreaterThan(0);
+  }
+  await dialog.getByRole("textbox", { name: "Note (optional)" }).fill(note);
+  await qa.authorizeWrite(app, garden, {
+    contracts: [],
+    requests: [endpoint(collection())],
+    joinProof: {
+      kind: "garden_membership",
+      action: "create",
+      input: { displayName, note, requestedVia: "garden_detail" },
+    },
+  });
+  const created = app.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url() === collection()
+  );
+  await dialog.getByRole("button", { name: "Ask to Join", exact: true }).click();
+  const response = await created;
+  if (!response.ok()) {
+    // The Agent answers a refusal with { errorCode, params } (packages/agent/src/api/http/public.ts).
+    const refusal = (await response.json().catch(() => ({}))) as {
+      errorCode?: string;
+      params?: { retryAfterSeconds?: number };
+    };
+    const code = refusal.errorCode ?? "no error code";
+    if (response.status() === 429) {
+      const wait = refusal.params?.retryAfterSeconds;
+      const clears = wait ? new Date(Date.now() + wait * 1000).toISOString() : "an unknown time";
+      blocked(
+        "The Agent refused this create with 429 " +
+          code +
+          "; its window clears at " +
+          clears +
+          ". Each account may create 3 requests per garden in 24 hours (join_request_create_account), across both request kinds."
+      );
+    }
+    expect(response.ok(), "the create answered " + response.status() + " " + code).toBe(true);
+  }
+  const { request } = await response.json();
+  expect(request).toMatchObject({ state: "pending", note, requestedVia: "garden_detail" });
+  await expect(dialog.getByText("Waiting for a steward", { exact: true })).toBeVisible();
+  expect(qa.broadcasts).toHaveLength(0);
+}
+
 async function openQueue(
   qa: QaCase,
   kind: GardenJoinRequestKind,
@@ -338,6 +434,7 @@ async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
 test.describe("Submit the membership introduction", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-161 Request membership and check the applicant's pending status", async ({ qa }) => {
+    previewPassed("QA-JOIN-ASK-FORM");
     if (
       (["creating", "submitted", "reviewed"] as const).some((stage) =>
         existsSync(introductionReceipt(stage))
@@ -400,6 +497,7 @@ test.describe("Submit the membership introduction", () => {
 test.describe("Review the membership introduction", () => {
   test.use({ identity: "steward", writes: true });
   test("PWA-161 Review the same applicant's display name and note as steward", async ({ qa }) => {
+    previewPassed("QA-JOIN-APP-QUEUE");
     const expected = previousIntroduction("submitted");
     const q = await openQueue(qa, "garden_membership", "app");
     const { item, row } = ownRequest(
@@ -419,6 +517,7 @@ test.describe("Withdraw the reviewed introduction", () => {
   test("PWA-161 Withdraw only the reviewed introduction and verify the garden is requestable again", async ({
     qa,
   }) => {
+    previewPassed("QA-JOIN-ASK-FORM");
     const reviewed = previousIntroduction("reviewed");
     const { app, dialog } = await introductionDialog(qa);
     expect(await readIntroduction(qa, app, dialog)).toMatchObject({
@@ -468,6 +567,7 @@ test.describe("Submit a QA steward access request", () => {
   test("ADM-201 Cancel, submit and verify a pending request confers no Hub access", async ({
     qa,
   }) => {
+    previewPassed("QA-STEWARD-ENTRY");
     const { page, dialog } = await requesterDialog(qa);
     const { garden, gardener } = membershipTarget();
     const kind = "steward_access";
@@ -534,11 +634,51 @@ test.describe("Submit a QA steward access request", () => {
   });
 });
 
+test.describe("Read the App's join-request queue without listing it", () => {
+  test.use({ identity: "steward" });
+  test("QA-JOIN-APP-QUEUE The steward's App queue offers Check Who's Asking on the Gardeners tab", async ({
+    qa,
+  }) => {
+    if (!(await flags()).manager)
+      blocked("Needs a steward with manage rights in the designated QA garden.");
+    const { app, header } = await appGarden(qa);
+    await header.getByTestId("tab-gardeners").click();
+    const queue = app.getByRole("region", { name: "Asking to Join" });
+    await expect(queue).toBeVisible({ timeout: 45000 });
+    await expect(queue.getByRole("button", { name: /Check Who.s Asking/i })).toBeVisible();
+    expect(qa.broadcasts).toHaveLength(0);
+  });
+});
+
+test.describe("PWA-053 the gardener asks", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("PWA-053 The gardener asks to join with this job's note, for the steward to welcome", async ({
+    qa,
+  }) => {
+    previewPassed("QA-JOIN-ASK-FORM");
+    await askToJoin(qa, membershipTarget().gardener, "app welcome");
+  });
+});
+
+test.describe("PWA-053 the evaluator asks", () => {
+  test.use({ identity: "evaluator", writes: true });
+  test("PWA-053 The evaluator asks to join with this job's note, for the steward to decline", async ({
+    qa,
+  }) => {
+    previewPassed("QA-JOIN-ASK-FORM");
+    const evaluator = identityAddress("evaluator");
+    if (!evaluator || getAddress(evaluator) === membershipTarget().gardener)
+      blocked("Needs the QA evaluator separate from the QA gardener.");
+    await askToJoin(qa, getAddress(evaluator), "app decline");
+  });
+});
+
 test.describe("Resolve the current job's QA requests", () => {
   test.use({ identity: "steward", writes: true });
   test("PWA-053 Welcome and decline two distinct QA join requests from Gardeners", async ({
     qa,
   }) => {
+    previewPassed("QA-JOIN-APP-QUEUE");
     const q = await openQueue(qa, "garden_membership", "app"),
       { gardener, garden } = membershipTarget();
     const second = identityAddress("evaluator");
@@ -560,7 +700,22 @@ test.describe("Resolve the current job's QA requests", () => {
     await confirmDecline(qa, q, await prepareDecline(q, declined));
     expect(qa.broadcasts).toHaveLength(1);
   });
+});
+
+test.describe("ADM-054 the gardener asks", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("ADM-054 The gardener asks to join with this job's note, for the Hub to welcome", async ({
+    qa,
+  }) => {
+    previewPassed("QA-JOIN-ASK-FORM");
+    await askToJoin(qa, membershipTarget().gardener, "hub welcome");
+  });
+});
+
+test.describe("ADM-054 the steward welcomes", () => {
+  test.use({ identity: "steward", writes: true });
   test("ADM-054 Welcome the QA membership request and verify the directory", async ({ qa }) => {
+    previewPassed("QA-JOIN-QUEUE");
     const q = await openQueue(qa, "garden_membership", "hub"),
       { gardener } = membershipTarget();
     const target = ownRequest(q, "garden_membership", gardener, "hub welcome");
@@ -597,6 +752,7 @@ test.describe("Approve the linked stewardship", () => {
   test("ADM-202 Approve the linked QA steward request and confirm the Steward hat", async ({
     qa,
   }) => {
+    previewPassed("QA-STEWARD-QUEUE");
     const { gardener } = await requireStewardRoleCycle(2);
     await requireExistingProtocolHat(gardener);
     await requireStewardSubroles(gardener);
@@ -658,6 +814,7 @@ test.describe("Restore the steward access fixture", () => {
   test("ADM-202 Restore only this job's new Steward hat after the independent requester check", async ({
     qa,
   }) => {
+    previewPassed("QA-MEMBER-ROLES");
     const { garden, gardener, steward } = await requireStewardRoleCycle(1);
     const hashes = jobTxs("ADM-202", steward);
     if (hashes.length !== 1)

@@ -22,6 +22,7 @@ import {
   skipTermsWhenAsked,
   type QaCase,
 } from "./qa-test";
+import { previewVerdict } from "../fixtures/qa-write-safety";
 import {
   appGarden,
   flags,
@@ -58,7 +59,14 @@ test.describe("Membership fixtures", () => {
   });
 });
 
+/** A writing step runs only after QA-MEMBER-STATE, the fixture read, passed in this job. */
+function memberStatePassed() {
+  const decision = previewVerdict("QA-MEMBER-STATE", profile.evidenceDir);
+  if (!decision.passed) blocked(decision.reason ?? "QA-MEMBER-STATE did not pass in this job");
+}
+
 async function join(qa: QaCase) {
+  memberStatePassed();
   const state = await flags();
   if (!state.open || state.member || state.full)
     blocked(
@@ -199,6 +207,7 @@ test.describe("Take up immediately after joining", () => {
   test("PWA-162 Open both unpriced promises after joining and distinguish Offer and Request providers", async ({
     qa,
   }) => {
+    memberStatePassed();
     const { garden, gardener } = membershipTarget();
     const targets = await Promise.all([takeUpFixture("Offer"), takeUpFixture("Request")]);
     expect(targets[0].id).not.toBe(targets[1].id);

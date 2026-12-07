@@ -24,6 +24,13 @@ import {
   membershipTarget,
 } from "./qa-membership";
 import { canonicalReceipt } from "./qa-receipt";
+import { previewVerdict } from "../fixtures/qa-write-safety";
+
+/** A writing step runs only after its read-only preview passed in this job. */
+function previewPassed(preview: string) {
+  const decision = previewVerdict(preview, profile.evidenceDir);
+  if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
+}
 
 test("QA-MEMBER-PASTE Inspect multiline staging on the released Add Members dialog", async ({
   qa,
@@ -47,6 +54,37 @@ test("QA-MEMBER-PASTE Inspect multiline staging on the released Add Members dial
   expect(qa.broadcasts).toHaveLength(0);
 });
 
+test.describe("Read the role removal review without sending", () => {
+  test.use({ identity: "steward" });
+  test("QA-MEMBER-ROLES Review a Gardener removal in Manage Roles, go Back and send nothing", async ({
+    qa,
+  }) => {
+    if (!(await flags()).manager)
+      blocked("Needs a steward who can manage the designated QA garden.");
+    const { gardener } = membershipTarget();
+    const hub = await hubMembers(qa, "manage-members");
+    const rows = hub.locator('[data-component="ManageRolesPersonRow"]');
+    await expect(rows.first()).toBeVisible({ timeout: 45000 });
+    // The QA gardener's row when it holds a role, otherwise any member who holds Gardener.
+    const own = rows.filter({ has: hub.locator('[title$="' + gardener + '" i]') });
+    const row = (await own.count())
+      ? own
+      : rows.filter({ has: hub.getByRole("checkbox", { name: /^Remove Gardener from / }) }).first();
+    const chip = row.getByRole("checkbox", { name: /^Remove Gardener from / });
+    await expect(chip, "a member holds a Gardener role to review").toBeVisible();
+    await chip.check();
+    const review = hub.getByRole("button", { name: "Review Removal", exact: true });
+    await review.click();
+    const dialog = hub.getByRole("dialog");
+    await expect(dialog).toContainText(profile.gardenName!);
+    await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Remove 1 Role", exact: true })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(chip).toBeChecked();
+    expect(qa.broadcasts).toHaveLength(0);
+  });
+});
+
 test.describe("QA garden role removal", () => {
   test.use({ identity: "steward", writes: true });
   test("ADM-053 Review, cancel and remove just the QA gardener's newly granted role", async ({
@@ -58,6 +96,7 @@ test.describe("QA garden role removal", () => {
 });
 
 async function removeGardener(qa: QaCase, sole: boolean) {
+  previewPassed("QA-MEMBER-ROLES");
   const { garden, gardener, steward } = membershipTarget();
   if (sole) requireSoleGardenerReset();
   const state = await flags();
@@ -192,6 +231,7 @@ test.describe("Add QA gardeners one entry at a time", () => {
   test("ADM-215 Stage an address and ENS individually, verify both grants and reset only these new roles", async ({
     qa,
   }) => {
+    previewPassed("QA-MEMBER-PASTE");
     const { garden, steward, gardener, evaluator, ens } = batchFixture();
     const recipients = [gardener, evaluator];
     if (!(await flags()).manager || !(await exactRole(steward, "isGardenerOf")))
