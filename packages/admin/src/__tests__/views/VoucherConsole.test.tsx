@@ -74,11 +74,14 @@ const visit: VoucherBooking = {
   setupId: `0x${"a4".repeat(32)}`,
   issuer: ISSUER,
   voucherUnits: VOUCHER,
+  // A hub day under way: an undated pass whose report is due.
   service: {
     kind: "visit",
-    startsAt: NOW - 86_400,
-    endsAt: NOW - 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+    hours: 4,
+    report: null,
+    sent: false,
+    returnLimit: 1_000_000n,
+    returnCeiling: 0n,
   },
   stage: { kind: "in-progress" },
 };
@@ -219,15 +222,97 @@ describe("the issuer's acts in the Promises console", () => {
     expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
   });
 
-  it("offers Report Visit on a visit under way, and reports that booking", async () => {
+  // PRD-1668: Report Visit is the report form; it sends the report the steward entered.
+  it("offers Report Visit on a visit under way, and reports the day the steward entered", async () => {
     const reportVisit = vi.fn().mockResolvedValue(undefined);
     offers([visit], { reportVisit });
 
     fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Mara checked in")).toBeInTheDocument();
+    expect(within(dialog).getByText("4-hour hub day")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Day of the visit/), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Note/), { target: { value: "All day" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
-    await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visit));
+    await waitFor(() =>
+      expect(reportVisit).toHaveBeenCalledWith(visit, {
+        visitedOn: "2026-12-04",
+        checkedIn: true,
+        usableHours: 4,
+        photos: [],
+        note: "All day",
+      })
+    );
+  });
+
+  // The report landed but its send didn't: the dialog says so and why, and turns into the send.
+  it("says a report added but not sent, and offers its send in place of the report", async () => {
+    const notSent = Object.assign(
+      new Error("The report was added, but not sent for confirmation"),
+      { name: "ReportAddedNotSent", reason: "queued" }
+    );
+    const reportVisit = vi.fn().mockRejectedValueOnce(notSent).mockResolvedValue(undefined);
+    offers([visit], { reportVisit });
+
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Day of the visit/), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
+    expect(
+      await within(dialog).findByText(
+        "The report was added, but not sent for confirmation. Its send is waiting in this browser's queue. Send it for confirmation now."
+      )
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/nothing changed/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    // The second press sends only: no report entry goes with it.
+    await waitFor(() => expect(reportVisit).toHaveBeenCalledTimes(2));
+    expect(reportVisit.mock.lastCall?.[0]).toBe(visit);
+    expect(reportVisit.mock.lastCall?.[1]).toBeUndefined();
+  });
+
+  it("offers Propose Return in the same sheet when the day was cut short", async () => {
+    const proposeReturn = vi.fn().mockResolvedValue(undefined);
+    offers([visit], { proposeReturn });
+
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("The day was cut short")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Usable hours/), { target: { value: "2" } });
+    expect(within(dialog).getByText("The day was cut short")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Propose Return…" }));
+    const propose = await screen.findByRole("dialog");
+    expect(within(propose).getByText(/2 of 4 hours/)).toBeInTheDocument();
+  });
+
+  it("refuses a report of more hours than the day has", async () => {
+    const reportVisit = vi.fn().mockResolvedValue(undefined);
+    offers([visit], { reportVisit });
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Usable hours/), { target: { value: "5" } });
+    expect(within(dialog).getByText("From 0 to 4 hours")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Report Visit" })).toBeDisabled();
+  });
+
+  it("only sends a report already added whose send didn't go", async () => {
+    const reportVisit = vi.fn().mockResolvedValue(undefined);
+    const unsent: VoucherBooking = {
+      ...visit,
+      service: {
+        ...(visit.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 1 },
+      },
+    };
+    offers([unsent], { reportVisit });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Confirmation…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));
+    await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent, undefined));
   });
 
   // PRD-1462: a live units booking whose promise was canceled says so on its row, and waits on
@@ -275,7 +360,7 @@ describe("the issuer's acts in the Promises console", () => {
       ...visit,
       service: {
         ...(visit.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
-        report: { checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
       },
       stage: { kind: "ended-early", returnLimit: VOUCHER / 2n, returnCeiling: 0n },
     };

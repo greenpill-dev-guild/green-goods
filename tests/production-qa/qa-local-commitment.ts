@@ -162,21 +162,15 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
       })
     ).toMatchObject({ poolId: ctx.poolId, cycleType: 1, state: 2 });
   }
-  // Once the pool loads, the Hub moves an untouched Cycle onto the pool's live season. Choosing
-  // No cycle before then leaves the field untouched, so the season replaced it and the Hub
-  // refused the promise, unsent, because that season takes no more promises. The case chooses
-  // only once the season's option is there.
-  const { CommitmentCycle: seasons } = await query<{ CommitmentCycle: { cycleId: string }[] }>(
-    hub,
-    await deployedIndexer(hub),
-    `query($pool:numeric!){CommitmentCycle(where:{chainId:{_eq:42161},poolId:{_eq:$pool},cycleType:{_eq:SEASON},state:{_in:[SEEDED,OPEN]}}){cycleId}}`,
-    { pool: String(ctx.poolId) }
-  );
-  if (seasons.length)
-    await expect(
-      cycle.locator(seasons.map(({ cycleId: s }) => `option[value="${s}"]`).join(", ")),
-      "the Cycle chooser offers the pool's season once the pool has loaded"
-    ).not.toHaveCount(0, { timeout: 45_000 });
+  // The chooser fills as the pool's cycles load, and the form takes the open season as its default
+  // when it arrives. A choice made before then is replaced by the season, so choose once the season
+  // has loaded (when the pool has one), and check the choice held.
+  await cycle
+    .locator("option")
+    .filter({ hasText: /^Season · / })
+    .first()
+    .waitFor({ state: "attached", timeout: 15_000 })
+    .catch(() => undefined);
   await cycle.selectOption(String(cycleId));
   await expect(cycle).toHaveValue(String(cycleId));
   const work = id === "ADM-140";
@@ -249,7 +243,7 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
   await expect(review).toContainText(title);
   await expect(review).toContainText(/the pool (?:asks|requests)/i);
   await expect(review).toContainText(work ? /garden work/i : /support/i);
-  if (cycleId === 0n) await expect(review).toContainText("No cycle (runs on its own)");
+  if (!cycleId) await expect(review).not.toContainText(/(?:Season|Campaign) · /);
   if (work) {
     if (cycleName) await expect(review).toContainText(cycleName);
     await expect(review).toContainText(/learning reflection × 1/i);

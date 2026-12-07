@@ -99,12 +99,27 @@ export interface VoucherAsk {
   setup: VoucherAskSetup | null;
 }
 
-/** A visit as the steward reports it: evidence for the final split, never a transfer. */
+/**
+ * A visit as the steward reports it: evidence for the final split, never a transfer. Hub days
+ * are undated passes, so the day of the visit is the one the report records.
+ */
 export interface VoucherVisitReport {
+  /** The day of the visit, as the steward entered it: `YYYY-MM-DD`. */
+  visitedOn: string;
   checkedIn: boolean;
   usableHours: number;
   ofHours: number;
   photos: number;
+  note?: string;
+}
+
+/** What the steward enters to report a visit; the day's hours come from the booking. */
+export interface VoucherVisitReportEntry {
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  photos: readonly File[];
+  note?: string;
 }
 
 export type VoucherBookingService =
@@ -115,7 +130,26 @@ export type VoucherBookingService =
       returnLimit: bigint | null;
       returnCeiling?: bigint;
     }
-  | { kind: "visit"; startsAt: number; endsAt: number; report: VoucherVisitReport }
+  /**
+   * A hub day: an undated pass of `hours`, whose report is due once the booking has started and
+   * null until the steward reports it. `sent` is true once the promise is ReadyForConfirmation:
+   * only then is the visit fully reported, since a report whose send didn't go leaves the member
+   * unable to confirm. The return range is the escrow's, as on a units booking: a visit reported
+   * cut short waits on the issuer's Propose Return, which raises the ceiling within the limit.
+   */
+  | {
+      kind: "visit";
+      hours: number;
+      report: VoucherVisitReport | null;
+      sent: boolean;
+      returnLimit: bigint | null;
+      returnCeiling: bigint;
+      /**
+       * Whether the issuer authorized a return at all, even at zero (`RedemptionReturnAuthorized`):
+       * the escrow keeps only the ceiling. Absent where unread, when a ceiling above zero says it.
+       */
+      returnAuthorized?: boolean;
+    }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
 export type VoucherBookingStage =
@@ -124,7 +158,7 @@ export type VoucherBookingStage =
    * The service stopped early: the issuer proposes what comes back, within its terms. The
    * escrow keeps the most the issuer has let come back so far as a ceiling that only rises.
    */
-  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint }
+  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint; returnAuthorized?: boolean }
   /** A transfer after the final split didn't go through: anyone can retry the same one. */
   | { kind: "return-failed"; units: bigint }
   | { kind: "transfer-failed"; units: bigint }
@@ -140,6 +174,18 @@ export interface VoucherBooking {
   voucherUnits: bigint;
   service: VoucherBookingService;
   stage: VoucherBookingStage;
+  /**
+   * The promise's due date, in seconds: its own, or its cycle's end. Past it anyone may expire
+   * the promise (`TerminalLib.expireCommitment`). Null when it has none; absent when unread.
+   */
+  dueAt?: number | null;
+  /** The promise is Accepted or ReadyForConfirmation: the states `expireCommitment` ends. */
+  expirable?: boolean;
+  /**
+   * The promise is Accepted, the one state evidence and its send may land in. A disputed one
+   * (`raiseDispute`) refuses both, so neither is offered. Absent where unread.
+   */
+  accepted?: boolean;
 }
 
 export type VoucherReturnBasis =

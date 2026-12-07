@@ -72,6 +72,8 @@ export type { CommitmentProofDraftHandle, ProofDraftFiles } from "./useCommitmen
 export { useCommitmentReason } from "./useCommitmentReason";
 export { usePoolCharter } from "./usePoolCharter";
 export { usePoolClaimRequests } from "./usePoolClaimRequests";
+export { useOpenVoucherBookings } from "./useOpenVoucherBookings";
+export { useWaitingTakeUps } from "./useWaitingTakeUps";
 export { usePoolFunding } from "./usePoolFunding";
 export type { ProtocolPool } from "./useProtocolPool";
 export { useProtocolPool } from "./useProtocolPool";
@@ -160,6 +162,7 @@ export {
 } from "./useSettlement";
 
 export { useVoucherAwards } from "./useVoucherAwards";
+export { useVoucherVisitReport } from "./useVoucherVisitReport";
 export { useServiceIssuerDesk } from "./useServiceIssuerDesk";
 export type {
   ServiceIssuerDeskRecord,

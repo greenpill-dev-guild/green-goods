@@ -11,6 +11,7 @@ import { useCallback, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
 import { AdminCard } from "@/components/AdminCard";
+import { AdminUploadConsentDialog } from "@/components/AdminUploadConsentDialog";
 import { GroupDialogs } from "./Group/GroupDialogs";
 import { PoolClaimsCard } from "./PoolClaimsCard";
 import {
@@ -24,6 +25,8 @@ import { PoolFundingDialog } from "./PoolFundingDialog";
 import { PoolFundingSection } from "./PoolFundingSection";
 import { PoolNotReadyCard } from "./PoolNotReadyCard";
 import { PoolStatsCard } from "./PoolStatsCard";
+import { PoolPayoutsCard } from "./PoolPayoutsCard";
+import { PoolRefreshAlert } from "./PoolRefreshAlert";
 import { PoolStatusCard } from "./PoolStatusCard";
 import { PoolStatusCasts } from "./PoolStatusCasts";
 import { VoucherReserveCard } from "./VoucherReserveCard";
@@ -131,12 +134,20 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
       returnFocusRef={fundingDetailsButtonRef}
     />
   );
+  const refreshNote = pool.refreshFailed ? (
+    <PoolRefreshAlert subject="pool" readAt={pool.readAt} onRetry={() => void pool.refetch()} />
+  ) : null;
+  // Report Visit pins the steward's photos and report, so it asks the upload policy first. Review
+  // Promises, where stewards report, needs it as much as any other view of the pool.
+  const uploadConsent = <AdminUploadConsentDialog prompt={vouchers.uploadPolicy ?? null} />;
   if (!canManage) {
     return (
       <div className="space-y-4" data-component="GardenPoolReaderView">
+        {refreshNote}
         {casts}
         {fundingCard}
         {fundingDialog}
+        {uploadConsent}
       </div>
     );
   }
@@ -173,6 +184,12 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
     jumpTo("pool-commitments");
   };
   const openGroup = openGroupKey ? currentGroup(pool.commitments, pool.titles, openGroupKey) : null;
+  const payoutTitle = (commitmentId: bigint, metadataCID: string | null) =>
+    (metadataCID && pool.titles.get(metadataCID.trim())?.title) ||
+    formatMessage(
+      { id: "hub.garden.pool.row.untitled", defaultMessage: "Promise {id}" },
+      { id: commitmentId.toString() }
+    );
   const summary =
     !preOpen && !finished ? (
       <PoolStatsCard
@@ -237,23 +254,33 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
     <div className="garden-tab-layout" data-component="GardenPoolTab" data-region="garden-pool">
       {/* A voucher read that failed or came back short warns about what the queue shows, so it
           comes first of all on a phone; from two columns a grid area puts it atop the main column. */}
-      {voucherNotice ? <div className="garden-tab-notice">{voucherNotice}</div> : null}
+      {voucherNotice || refreshNote ? (
+        <div className="garden-tab-notice space-y-3">
+          {refreshNote}
+          {voucherNotice}
+        </div>
+      ) : null}
       {/* Everything that waits on the steward, first on a phone and atop the right column from
           two columns: its own cell, so reading order and the eye agree at every width. A closed
           pool keeps it while a booking still owes a transfer, which anyone may retry. */}
-      {!preOpen && (!finished || queueBookingsDue(vouchers, [], ["retry", "propose"]) > 0) ? (
-        <div className="garden-tab-lead">
-          <PoolClaimsCard
-            bookingsOnly={finished}
-            console={pool}
-            vouchers={vouchers}
-            target={target}
-            safe={issuerSafe}
-            tone={tone}
-            onDecline={(row) => setReasonDialog({ kind: "decline-claim", row })}
-            onOpen={(row) => openCommitment(row.commitment, "waiting")}
-            onOpenPromise={(commitment) => openCommitment(commitment)}
-          />
+      {(!preOpen && (!finished || queueBookingsDue(vouchers, [], ["retry", "propose"]) > 0)) ||
+      pool.payouts.available ||
+      pool.payouts.run ? (
+        <div className="garden-tab-lead space-y-4">
+          <PoolPayoutsCard console={pool} titleOf={payoutTitle} tone={tone} target={target} />
+          {!preOpen && (!finished || queueBookingsDue(vouchers, [], ["retry", "propose"]) > 0) ? (
+            <PoolClaimsCard
+              bookingsOnly={finished}
+              console={pool}
+              vouchers={vouchers}
+              target={target}
+              safe={issuerSafe}
+              tone={tone}
+              onDecline={(row) => setReasonDialog({ kind: "decline-claim", row })}
+              onOpen={(row) => openCommitment(row.commitment, "waiting")}
+              onOpenPromise={(commitment) => openCommitment(commitment)}
+            />
+          ) : null}
         </div>
       ) : null}
       <div className="garden-tab-main">
@@ -327,6 +354,7 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
         setCycleDialog={setCycleDialog}
       />
       {fundingDialog}
+      {uploadConsent}
       {openGroup ? (
         <GroupDialogs
           pool={pool}

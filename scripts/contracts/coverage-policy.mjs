@@ -24,6 +24,7 @@ const CRITICAL_TARGETS = [
   { file: "src/modules/VoucherRedemptionReceiver.sol", line: 85, branch: 60 },
   { file: "src/modules/GnosisVoucherEscrow.sol", line: 85, branch: 60 },
   { file: "src/lib/VoucherService/VoucherFinalAllocationLib.sol", line: 85, branch: 60 },
+  { file: "src/lib/VoucherService/VoucherEscrowLib.sol", line: 85, branch: 60 },
   { file: "src/lib/CommitmentPooling/ServiceOffersLib.sol", line: 85, branch: 60 },
   { file: "src/lib/CommitmentPooling/VoucherAcceptanceLib.sol", line: 85, branch: 60 },
   { file: "src/lib/Settlement/PersonalFundingLib.sol", line: 85, branch: 60 },

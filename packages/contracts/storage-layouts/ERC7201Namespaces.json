@@ -352,6 +352,18 @@
           "members": ["uint64 sequence", "bytes32 messageId", "bytes32 failureHash"]
         },
         {
+          "source": "src/libraries/VoucherServiceEscrowStorage.sol",
+          "struct": "StandingApproval",
+          "members": [
+            "address issuer",
+            "uint64 capacity",
+            "uint64 used",
+            "uint64 perBuyerLimit",
+            "uint64 expiresAt",
+            "bool revoked"
+          ]
+        },
+        {
           "source": "src/libraries/VoucherServiceCodec.sol",
           "struct": "SetupResult",
           "members": [
@@ -400,7 +412,10 @@
       "members": [
         "mapping(bytes32 setupId => Execution execution) executions",
         "mapping(bytes32 messageId => bytes32 payloadHash) transportPayloads",
-        "mapping(address token => uint256 unspentUnits) liabilities"
+        "mapping(address token => uint256 unspentUnits) liabilities",
+        "mapping(bytes32 templateId => StandingApproval approval) standingApprovals",
+        "mapping(bytes32 templateId => mapping(address buyer => uint64 bookings)) standingBuyerUsed",
+        "mapping(bytes32 setupId => bytes32 templateId) standingUse"
       ]
     }
   ]

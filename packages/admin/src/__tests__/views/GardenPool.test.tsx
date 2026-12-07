@@ -399,6 +399,91 @@ describe("GardenPoolTab (W7)", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps a read pool on screen with a refresh note when a refresh fails (PRD-1648)", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ refreshFailed: true, readAt: 1_771_800_000_000, refetch });
+    renderTab();
+    expect(screen.queryByText(/couldn.t load this pool/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("pool-refresh-alert")).toHaveTextContent(
+      /Couldn.t refresh this pool/
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read Again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("pays ticked kept promises together after a review read from the chain (PRD-1647)", async () => {
+    const G = 10n ** 18n;
+    const candidate = (commitmentId: bigint) => ({
+      commitmentId,
+      metadataCID: null,
+      kind: "CONTRIBUTOR_CONSIDERATION" as const,
+      amount: 160n * G,
+    });
+    const entry = (commitmentId: bigint, amount: bigint) => ({
+      candidate: candidate(commitmentId),
+      payment: {} as never,
+      lines: [{ recipient: null, amount, queued: null }],
+    });
+    // 41 has a plan on chain that sends 120 G$, not its declared 160 G$; 43 has too many payouts.
+    const plan = {
+      calls: [[entry(41n, 120n * G), entry(42n, 160n * G)]],
+      skipped: [{ candidate: candidate(43n), reason: "too-many-payouts" as const, payouts: 12 }],
+    };
+    const prepare = vi.fn(async () => plan);
+    const pay = vi.fn(async () => ({ calls: [], done: true }));
+    mocks.controller = controller({
+      payouts: {
+        available: true,
+        candidates: [candidate(41n), candidate(42n), candidate(43n)],
+        perCall: 10,
+        sponsored: false,
+        run: null,
+        isPaying: false,
+        prepare,
+        pay,
+      },
+    });
+    renderTab();
+    const card = screen.getByTestId("pool-payouts");
+    expect(within(card).getByText(/3 kept promises wait/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByLabelText("Select all"));
+    fireEvent.click(within(card).getByRole("button", { name: "Pay 3 Promises…" }));
+    await waitFor(() => expect(prepare).toHaveBeenCalledWith([41n, 42n, 43n]));
+    const review = await screen.findByTestId("pool-payouts-review");
+    expect(within(review).getByText("Paid by Green Goods")).toBeInTheDocument();
+    expect(screen.getByText(/Pay 280 G\$ for 2 promises/)).toBeInTheDocument();
+    expect(screen.getByTestId("pool-payouts-skipped")).toHaveTextContent(/Has 12 payouts/);
+    fireEvent.click(screen.getByRole("button", { name: "Send Payouts" }));
+    await waitFor(() => expect(pay).toHaveBeenCalledWith(plan));
+  });
+
+  it("says why a bulk payment stopped and what waits on the Safe (PRD-1647)", () => {
+    mocks.controller = controller({
+      payouts: {
+        available: true,
+        candidates: [],
+        perCall: 10,
+        sponsored: false,
+        run: {
+          done: false,
+          calls: [
+            { commitmentIds: [41n], status: "proposed", hash: `0x${"1".repeat(64)}` },
+            { commitmentIds: [42n], status: "failed", blocker: "funding-over-limit" },
+          ],
+        },
+        isPaying: false,
+        prepare: async () => ({ calls: [], skipped: [] }),
+        pay: async () => ({ calls: [], done: true }),
+      },
+    });
+    renderTab();
+    const status = screen.getByTestId("pool-payouts-status");
+    expect(status).toHaveTextContent(/more than the paying garden's Celo Safe can send/);
+    expect(status).toHaveTextContent(/1 promise waits for your Safe's other signers/);
+    // A proposal's hash is the Safe's, not an Arbitrum transaction.
+    expect(within(status).queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("says when the garden has no pool registered, without offering setup", () => {
     mocks.controller = controller({ pool: null, poolId: undefined, cycles: [], commitments: [] });
     renderTab();
@@ -799,9 +884,11 @@ describe("GardenPoolTab (W7)", () => {
             voucherUnits: 1_000_000n,
             service: {
               kind: "visit",
-              startsAt: observedAt - 86_400,
-              endsAt: observedAt - 72_000,
-              report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+              hours: 4,
+              report: null,
+              sent: false,
+              returnLimit: 1_000_000n,
+              returnCeiling: 0n,
             },
             stage: { kind: "in-progress" },
           },
@@ -873,9 +960,11 @@ describe("GardenPoolTab (W7)", () => {
       voucherUnits: 1_000_000n,
       service: {
         kind: "visit" as const,
-        startsAt: Number(NOW) - 86_400,
-        endsAt: Number(NOW) - 72_000,
-        report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+        hours: 4,
+        report: null,
+        sent: false,
+        returnLimit: 1_000_000n,
+        returnCeiling: 0n,
       },
       stage: { kind: "in-progress" as const },
     };
@@ -887,6 +976,31 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.queryByTestId("pool-claims")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
+  });
+
+  // Report Visit asks the upload policy before it pins photos: a steward with no stored acceptance
+  // (one who chose Skip at sign-in) must see the ask in Review Promises, or the report waits forever.
+  it("asks a steward with no stored acceptance for the upload policy where they report", async () => {
+    const { voucherConsoleViewFixture } = await import(
+      "@green-goods/shared/__tests__/test-utils/controller-fixtures"
+    );
+    const cancel = vi.fn();
+    mocks.controller = controller({ commitments: [commitment()] });
+    mocks.vouchers = {
+      ...voucherConsoleViewFixture({ now: Number(NOW) }),
+      uploadPolicy: {
+        reason: "upload",
+        checked: false,
+        saving: false,
+        saveFailed: false,
+        setChecked: vi.fn(),
+        accept: vi.fn(async () => undefined),
+        cancel,
+      },
+    };
+    renderTab();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("pool-claims")).toBeInTheDocument();
   });
 
   // The live read gives every booking under way a return ceiling before the final split; an

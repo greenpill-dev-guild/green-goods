@@ -422,3 +422,21 @@ describe("contract error recovery fields", () => {
     });
   });
 });
+
+// PRD-1668: Send for Confirmation's refusals read as what they mean, not a raw selector.
+describe("submitForConfirmation's refusals", () => {
+  it.each([
+    ["PoolNotInState(uint256,uint8)", "PoolNotInState", /pool isn't open/],
+    ["EvidenceRequired(uint256)", "EvidenceRequired", /needs its evidence/],
+    ["AssessmentRequired(uint256)", "AssessmentRequired", /needs an assessment/],
+    ["RecognitionPolicyUnavailable(uint256)", "RecognitionPolicyUnavailable", /recognition policy/],
+    ["NoEligibleContributors(uint256)", "NoEligibleContributors", /can be credited/],
+    ["NotConfirmer(address)", "NotConfirmer", /can't send this promise/],
+  ])("decodes %s", (signature, name, message) => {
+    const parsed = parseContractError(
+      new Error(`execution reverted: ${toFunctionSelector(signature)}`)
+    );
+    expect(parsed.name).toBe(name);
+    expect(parsed.message).toMatch(message);
+  });
+});

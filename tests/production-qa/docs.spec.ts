@@ -601,7 +601,16 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
   // Offline, the App's code comes from its service worker's precache, which is complete once the
   // worker is active and controls the page. Going offline sooner leaves screens it cannot load.
   const controlled = () => app.evaluate(() => Boolean(navigator.serviceWorker.controller));
-  await app.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  // Bounded, so a worker that never activates fails here by name instead of using the case's time.
+  await expect
+    .poll(
+      () =>
+        app.evaluate(() =>
+          navigator.serviceWorker.getRegistration().then((found) => Boolean(found?.active))
+        ),
+      { message: "the App's service worker activates", timeout: 90_000 }
+    )
+    .toBe(true);
   if (!(await controlled())) await app.reload();
   await expect
     .poll(controlled, { message: "the App's service worker controls the page", timeout: 60_000 })

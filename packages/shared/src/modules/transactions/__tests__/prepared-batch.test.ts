@@ -8,6 +8,7 @@ import { actionEditBudget } from "../../action/action-edit-batch";
 import { creationBudget } from "../../commitment-pooling/creation-send";
 import { poolSetupBudget } from "../../commitment-pooling/pool-setup";
 import { proofAndSendBudget } from "../../commitment-pooling/proof-and-send";
+import { settlementPaymentsBudget } from "../../commitment-pooling/settlement-payments";
 import { rewardEditBudget } from "../../commitment-pooling/reward-edit";
 import { campaignJarSyncBudget } from "../../garden/campaign-jar-sync-route";
 import { depositBudget } from "../../garden/deposit-route";
@@ -188,6 +189,8 @@ describe("isBatchEnabled", () => {
           return entry.rail === "passkey" ? proofAndSendBudget(passkey, entry.chainId) : null;
         case "marketplace-approvals":
           return marketplaceApprovalBudget(entry.rail, entry.chainId);
+        case "settlement-payouts":
+          return settlementPaymentsBudget(entry.rail, entry.chainId);
         case "karma-reconcile":
           return karmaReconcileBudget(entry.rail, entry.chainId);
         case "campaign-jar-sync":

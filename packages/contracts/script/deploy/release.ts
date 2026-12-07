@@ -438,7 +438,9 @@ Phase B boundary form (not authorized by Phase A):
         : "Current ceremony end state: paused and deployment-sender owned",
     );
     console.log(`CREATE2 salt base: ${manifest.create2.domain}:${manifest.create2.version}`);
-    console.log(`Deterministic identities: ${lock.identities.length} (21 libraries, 5 implementations, 5 proxies)`);
+    console.log(
+      `Deterministic identities: ${lock.identities.length} (${lock.identities.filter((identity) => identity.kind === "library").length} libraries, 5 implementations, 5 proxies)`,
+    );
     console.log(
       `TestimonyResolver preparation: ${manifest.schemaPreparation.expected.implementation} -> ` +
         manifest.schemaPreparation.expected.proxy,
