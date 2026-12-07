@@ -3,7 +3,8 @@ import {
   hasCommitmentRole,
   requireCurrentGrant,
   requireExistingProtocolHat,
-  requireStewardSubroles,
+  restoringChanges,
+  type RoleSnapshot,
 } from "../production-qa/qa-membership";
 
 const reader = vi.hoisted(() => ({
@@ -65,17 +66,6 @@ describe("membership role restoration", () => {
     );
   });
   it.each([
-    "isEvaluatorOf",
-    "isGardenerOf",
-  ])("blocks a Steward grant missing %s", async (missing) => {
-    reader.readContract.mockImplementation(({ functionName }) => functionName !== missing);
-    await expect(requireStewardSubroles(account)).rejects.toThrow(/both Gardener and Evaluator/);
-  });
-  it("accepts a Steward grant baseline with both exact subroles", async () => {
-    reader.readContract.mockResolvedValue(true);
-    await expect(requireStewardSubroles(account)).resolves.toBeUndefined();
-  });
-  it.each([
     "isGardenerOf",
     "isEvaluatorOf",
     "isOperatorOf",
@@ -110,5 +100,42 @@ describe("membership role restoration", () => {
   it("allows the clean join baseline when none of the six hats is held", async () => {
     reader.readContract.mockResolvedValue(false);
     expect(await hasCommitmentRole(account, 9n)).toBe(false);
+  });
+});
+
+describe("returning QA accounts to their starting roles", () => {
+  const start: RoleSnapshot = {
+    steward: ["Gardener", "Evaluator", "Steward"],
+    gardener: ["Gardener"],
+    evaluator: [],
+  };
+  it("changes nothing when every account holds its starting roles", () => {
+    expect(restoringChanges(start, start, { gardener: ["Gardener"] })).toEqual({
+      grant: [],
+      revoke: [],
+      outside: [],
+    });
+  });
+  it("grants a lost role back and removes a gained one within the scope", () => {
+    const now = { ...start, gardener: ["Community" as const] };
+    expect(restoringChanges(start, now, { gardener: ["Gardener", "Community"] })).toEqual({
+      grant: [{ account: "gardener", role: "Gardener" }],
+      revoke: [{ account: "gardener", role: "Community" }],
+      outside: [],
+    });
+  });
+  it("leaves a change outside the scope for the end check", () => {
+    const now = { ...start, gardener: [], evaluator: ["Gardener" as const] };
+    expect(restoringChanges(start, now, { gardener: ["Gardener"] })).toEqual({
+      grant: [{ account: "gardener", role: "Gardener" }],
+      revoke: [],
+      outside: [{ account: "evaluator", role: "Gardener" }],
+    });
+  });
+  it("never removes a starting role the account still holds", () => {
+    const now = { ...start, evaluator: ["Gardener" as const] };
+    expect(
+      restoringChanges(start, now, { gardener: ["Gardener"], evaluator: ["Gardener"] })
+    ).toEqual({ grant: [], revoke: [{ account: "evaluator", role: "Gardener" }], outside: [] });
   });
 });
