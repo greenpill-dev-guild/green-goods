@@ -591,9 +591,7 @@
         "VoucherAskSetup",
         "VoucherBookingService",
         "VoucherBookingStage",
-        "VoucherReturnBasis",
-        "VoucherTermsVersion",
-        "VoucherVisitReport"
+        "VoucherTermsVersion"
       ],
       "packages/shared/src/modules/commitment-pooling/voucher-outcomes.ts": ["VoucherIssuerName"],
       "packages/shared/src/modules/data/hypercerts.ts": ["BundledAttestationInfo"],

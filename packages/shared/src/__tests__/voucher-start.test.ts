@@ -150,8 +150,10 @@ describe("serviceLiveCall from someone other than the member", () => {
       setupId: row.setupId,
       expectedAuthorizationHash: row.authorizationHash,
     };
+    // A declined booking's abort is the steward's too (PRD-1599); the source still refuses it while
+    // the member's consent is pending and the deadline hasn't passed.
     expect(() =>
-      serviceLiveCall(s, { ...bound, action: "abortVoucherSetup" }, route, STEWARD)
+      serviceLiveCall(s, { ...bound, action: "presentVoucherSetup" }, route, STEWARD)
     ).toThrow(/member/);
     expect(() =>
       serviceLiveCall(

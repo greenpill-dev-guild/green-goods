@@ -74,11 +74,14 @@ const visit: VoucherBooking = {
   setupId: `0x${"a4".repeat(32)}`,
   issuer: ISSUER,
   voucherUnits: VOUCHER,
+  // A hub day under way: an undated pass whose report is due.
   service: {
     kind: "visit",
-    startsAt: NOW - 86_400,
-    endsAt: NOW - 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+    hours: 4,
+    report: null,
+    sent: false,
+    returnLimit: 1_000_000n,
+    returnCeiling: 0n,
   },
   stage: { kind: "in-progress" },
 };
@@ -178,7 +181,7 @@ const reserve = (left: bigint): VoucherIssuerReserve => ({
   issuer: ISSUER,
   inReserve: 8n * VOUCHER,
   promised: 3n * VOUCHER,
-  allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left },
+  allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left, ceiling: 8n * VOUCHER },
   openBookings: 3,
   terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
   cap: { issued: 20n * VOUCHER, ceiling: 20n * VOUCHER },
@@ -219,15 +222,97 @@ describe("the issuer's acts in the Promises console", () => {
     expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
   });
 
-  it("offers Report Visit on a visit under way, and reports that booking", async () => {
+  // PRD-1668: Report Visit is the report form; it sends the report the steward entered.
+  it("offers Report Visit on a visit under way, and reports the day the steward entered", async () => {
     const reportVisit = vi.fn().mockResolvedValue(undefined);
     offers([visit], { reportVisit });
 
     fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Mara checked in")).toBeInTheDocument();
+    expect(within(dialog).getByText("4-hour hub day")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Day of the visit/), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Note/), { target: { value: "All day" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
-    await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visit));
+    await waitFor(() =>
+      expect(reportVisit).toHaveBeenCalledWith(visit, {
+        visitedOn: "2026-12-04",
+        checkedIn: true,
+        usableHours: 4,
+        photos: [],
+        note: "All day",
+      })
+    );
+  });
+
+  // The report landed but its send didn't: the dialog says so and why, and turns into the send.
+  it("says a report added but not sent, and offers its send in place of the report", async () => {
+    const notSent = Object.assign(
+      new Error("The report was added, but not sent for confirmation"),
+      { name: "ReportAddedNotSent", reason: "queued" }
+    );
+    const reportVisit = vi.fn().mockRejectedValueOnce(notSent).mockResolvedValue(undefined);
+    offers([visit], { reportVisit });
+
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Day of the visit/), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
+    expect(
+      await within(dialog).findByText(
+        "The report was added, but not sent for confirmation. Its send is waiting in this browser's queue. Send it for confirmation now."
+      )
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/nothing changed/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    // The second press sends only: no report entry goes with it.
+    await waitFor(() => expect(reportVisit).toHaveBeenCalledTimes(2));
+    expect(reportVisit.mock.lastCall?.[0]).toBe(visit);
+    expect(reportVisit.mock.lastCall?.[1]).toBeUndefined();
+  });
+
+  it("offers Propose Return in the same sheet when the day was cut short", async () => {
+    const proposeReturn = vi.fn().mockResolvedValue(undefined);
+    offers([visit], { proposeReturn });
+
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("The day was cut short")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Usable hours/), { target: { value: "2" } });
+    expect(within(dialog).getByText("The day was cut short")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Propose Return…" }));
+    const propose = await screen.findByRole("dialog");
+    expect(within(propose).getByText(/2 of 4 hours/)).toBeInTheDocument();
+  });
+
+  it("refuses a report of more hours than the day has", async () => {
+    const reportVisit = vi.fn().mockResolvedValue(undefined);
+    offers([visit], { reportVisit });
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Usable hours/), { target: { value: "5" } });
+    expect(within(dialog).getByText("From 0 to 4 hours")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Report Visit" })).toBeDisabled();
+  });
+
+  it("only sends a report already added whose send didn't go", async () => {
+    const reportVisit = vi.fn().mockResolvedValue(undefined);
+    const unsent: VoucherBooking = {
+      ...visit,
+      service: {
+        ...(visit.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 1 },
+      },
+    };
+    offers([unsent], { reportVisit });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Confirmation…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));
+    await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent, undefined));
   });
 
   // PRD-1462: a live units booking whose promise was canceled says so on its row, and waits on
@@ -275,7 +360,7 @@ describe("the issuer's acts in the Promises console", () => {
       ...visit,
       service: {
         ...(visit.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
-        report: { checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
       },
       stage: { kind: "ended-early", returnLimit: VOUCHER / 2n, returnCeiling: 0n },
     };
@@ -548,7 +633,12 @@ describe("the issuer's acts in the Promises console", () => {
       issuer: ISSUER,
       inReserve: 8n * VOUCHER,
       promised: 3n * VOUCHER,
-      allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left: 0n },
+      allowance: {
+        garden: "Riverside Commons",
+        limit: 4n * VOUCHER,
+        left: 0n,
+        ceiling: 8n * VOUCHER,
+      },
       openBookings: 3,
       terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
       cap: { issued: 20n * VOUCHER, ceiling: 20n * VOUCHER },
@@ -596,6 +686,128 @@ describe("the issuer's acts in the Promises console", () => {
         )
       ).toBeInTheDocument();
       expect(screen.queryByText("is used up", { exact: false })).not.toBeInTheDocument();
+    });
+  });
+
+  // PRD-1671: Raise Allowance stays within the reserve and the policy's allowance ceiling.
+  describe("the published reserve policy", () => {
+    const ceilingAt = (ceiling: bigint | null) => ({
+      ...reserve(0n),
+      allowance: { ...reserve(0n).allowance, ceiling },
+    });
+
+    it("refuses a raise above the allowance ceiling or the reserve, and says why", async () => {
+      const onRaiseAllowance = vi.fn().mockResolvedValue(undefined);
+      const view = renderWithProviders(
+        <VoucherReserveCard
+          reserve={ceilingAt(5n * VOUCHER)}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Raise Allowance…" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "6" } });
+      expect(
+        within(dialog).getByText("No more than your published allowance ceiling of 5")
+      ).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
+      view.rerender(
+        <VoucherReserveCard
+          reserve={ceilingAt(20n * VOUCHER)}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "9" } });
+      expect(within(dialog).getByText("No more than the 8 in your reserve")).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
+      expect(onRaiseAllowance).not.toHaveBeenCalled();
+    });
+
+    // The Safe file reads the reserve again; a check that refuses there is said, not a generic
+    // failure.
+    it("says which check refused on the reserve as read again", async () => {
+      const refused = (reason: string) =>
+        Object.assign(new Error(`Voucher allowance refused: ${reason}`), {
+          name: "VoucherAllowanceRefused",
+          reason,
+        });
+      const onRaiseAllowance = vi
+        .fn()
+        .mockRejectedValueOnce(refused("above-reserve"))
+        .mockRejectedValueOnce(refused("reserve-changed"));
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={reserve(0n)}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Raise Allowance…" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "3" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Raise Allowance" }));
+      expect(await within(dialog).findByText("No more than the 8 in your reserve")).toBeVisible();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Try Again" }));
+      expect(
+        await within(dialog).findByText(
+          "Your reserve changed since this opened. Close it and open it again to see it now."
+        )
+      ).toBeVisible();
+    });
+
+    it("shows the allowance ceiling on its own line, and terms that vary by offer", () => {
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={{ ...reserve(0n), terms: "varies" }}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={vi.fn()}
+        />
+      );
+      const details = screen.getByText("Reserve details").closest("details")!;
+      expect(within(details).getByText("Allowance ceiling")).toBeInTheDocument();
+      expect(within(details).getByText("Varies by offer")).toBeInTheDocument();
+    });
+
+    it("shows the reserve without a policy, and says Raise Allowance waits on it", () => {
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={{
+            ...reserve(0n),
+            promised: null,
+            allowance: { garden: null, limit: null, left: 0n, ceiling: null },
+            terms: null,
+            cap: { issued: 20n * VOUCHER, ceiling: null },
+            policy: { state: "missing" },
+          }}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={vi.fn()}
+        />
+      );
+      const tiles = screen.getAllByTestId("voucher-reserve-stat");
+      expect(tiles.map((tile) => tile.textContent)).toEqual([
+        "In reserve8",
+        "PromisedNot read",
+        "Booked3",
+      ]);
+      expect(screen.getByTestId("voucher-reserve-policy-wait")).toHaveTextContent(
+        "Raise Allowance waits on your published reserve policy, which sets its allowance ceiling."
+      );
+      expect(screen.queryByRole("button", { name: "Raise Allowance…" })).not.toBeInTheDocument();
+      // Live, the allowance names no garden, and with no policy there is nothing to raise it to.
+      expect(
+        screen.getByText(
+          "The allowance for promised rewards is used up. It can be raised once your published reserve policy sets an allowance ceiling. Promised rewards don’t set vouchers aside."
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByText("20 issued")).toBeInTheDocument();
+      expect(screen.getByText("Allowance for promised rewards")).toBeInTheDocument();
     });
   });
 });

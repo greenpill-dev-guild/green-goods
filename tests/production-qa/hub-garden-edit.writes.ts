@@ -1,5 +1,6 @@
 // Lane B: Edit Garden saves in the designated QA garden: a banner set and removed (ADM-049), open
-// joining and the gardener cap (ADM-050), and a two-field save read row by row (ADM-179). Each
+// joining and the gardener cap (ADM-050), and a two-field save read row by row (ADM-179), on the
+// QA steward's wallet and again as the QA passkey account, which is a steward there too. Each
 // preview stages the change and reads the footer's count of wallet confirmations without saving.
 //
 // A write reads the garden's settings first and records them in its evidence. It hands the Hub's
@@ -18,6 +19,8 @@ import {
   type Address,
   type Hex,
 } from "viem";
+import { addQaPasskey } from "../fixtures/qa-passkey";
+import { appears } from "./qa-app-promise";
 import { holdSends, rpc, sendFromWallet, UPLOAD_REQUESTS } from "./qa-hub-acts";
 import { passUploadTerms } from "./qa-learning-reflection";
 import {
@@ -29,6 +32,7 @@ import {
   skipTermsWhenAsked,
   test,
   type QaCase,
+  type QaPasskeyGiven,
 } from "./qa-test";
 
 type Mode = "preview" | "write";
@@ -231,8 +235,156 @@ async function twoFieldSave(qa: QaCase, mode: Mode) {
     await restore(qa, garden, original, fields);
   }
   blocked(
-    "Plain-wallet save verified and restored (its rows read Confirm in your wallet, not the catalog's Waiting for your wallet). The passkey leg needs a legacy passkey on Arbitrum with a guarded batch signer."
+    "Plain-wallet save verified and restored (its rows read Confirm in your wallet, not the catalog's Waiting for your wallet). The passkey leg is its own test, as the QA passkey account."
   );
+}
+
+// ADM-179, passkey leg ---------------------------------------------------------------------
+// The QA passkey account is a steward of the test garden. Its save is one UserOperation that
+// batches both changes, which the passkey gate lets through as exactly those calls
+// (tests/fixtures/qa-passkey-gate.ts); the restore is a second save the same way.
+
+/** The Hub signed in with the QA passkey, and how to open Edit Garden on the test garden. */
+async function passkeyHub(qa: QaCase, given: QaPasskeyGiven) {
+  if (!given.passkey) return blocked(`Needs the QA passkey: ${given.problem}`);
+  if (profile.chainId !== 42161 || !profile.gardenAddress)
+    return blocked("Needs the designated Arbitrum QA garden.");
+  const garden = getAddress(profile.gardenAddress);
+  const hub = await qa.openHub("/");
+  await skipTermsWhenAsked(hub);
+  await addQaPasskey(hub, given.passkey);
+  await hub
+    .getByRole("button", { name: "Continue with Passkey", exact: true })
+    .click({ timeout: 45_000 });
+  const name = hub.getByLabel(/username or ens handle/i);
+  if (await appears(name, 15_000)) {
+    await name.fill(given.passkey.userName);
+    await hub.getByRole("button", { name: /^continue$/i }).click();
+  }
+  await expect(hub.getByTestId("main-sheet"), "the Hub signs in with the passkey").toBeVisible({
+    timeout: 60_000,
+  });
+  const open = async () => {
+    await hub.goto(new URL(`/garden/health?gardenId=${garden}`, profile.hubOrigin).href);
+    await hub.getByRole("button", { name: "Edit Garden", exact: true }).click({ timeout: 45_000 });
+    const dialog = hub.getByRole("dialog", { name: "Edit Garden", exact: true });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  return { hub, garden, open };
+}
+
+/** Stages the description and open joining as `target` in an open Edit Garden dialog. */
+async function stage(dialog: Locator, from: Settings, target: Settings) {
+  const field = dialog.locator("#garden-settings-description");
+  await expect(field).toHaveValue(from.description);
+  await field.fill(target.description);
+  const openJoining = toggle(dialog, "Open joining");
+  await expect(openJoining).toHaveAttribute("aria-checked", String(from.openJoining));
+  if (target.openJoining !== from.openJoining) await openJoining.click();
+}
+
+/** Notes, in the page, whether both rows ever read Waiting for your signature at the same time. */
+async function watchBothWaiting(hub: Page) {
+  await hub.evaluate(() => {
+    const flag = "__qaBothRowsWaiting";
+    (window as unknown as Record<string, boolean>)[flag] = false;
+    const check = () => {
+      const items = [
+        ...document.querySelectorAll(
+          '[data-testid="garden-settings-save"] [role="listitem"], [data-testid="garden-settings-save"] li'
+        ),
+      ];
+      if (
+        items.length === 2 &&
+        items.every((item) => item.textContent?.includes("Waiting for your signature"))
+      )
+        (window as unknown as Record<string, boolean>)[flag] = true;
+    };
+    new MutationObserver(check).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    hub.evaluate(() => (window as unknown as Record<string, boolean>).__qaBothRowsWaiting);
+}
+
+/** Saves the staged changes as one passkey prompt and waits until both rows read Confirmed. */
+async function passkeySave(qa: QaCase, dialog: Locator) {
+  const before = qa.broadcasts.length;
+  await dialog.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(rows(dialog)).toHaveCount(2, { timeout: 60_000 });
+  await expect
+    .poll(() => qa.broadcasts.length, { message: "one UserOperation saved both", timeout: 180_000 })
+    .toBe(before + 1);
+  await qa.confirmBroadcasts();
+  for (let i = 0; i < 2; i++) {
+    await expect(rows(dialog).nth(i)).toHaveAttribute("data-status", "saved", { timeout: 150_000 });
+    await expect(rows(dialog).nth(i)).toContainText("Confirmed");
+  }
+  await expect(dialog.getByText("All changes saved", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function passkeyTwoFieldSave(qa: QaCase, given: QaPasskeyGiven, mode: Mode) {
+  const { hub, garden, open } = await passkeyHub(qa, given);
+  // The passkey gate reads the account the Hub signed in as from the App's shared session key.
+  expect(
+    await hub.evaluate(() => localStorage.getItem("greengoods_smart_account_address")),
+    "the Hub names the passkey account it signed in as"
+  ).toBeTruthy();
+  const original = await readSettings(garden);
+  const changed: Settings = {
+    ...original,
+    description: original.description.endsWith(" (QA)")
+      ? original.description.slice(0, -5)
+      : original.description + " (QA)",
+    openJoining: !original.openJoining,
+  };
+  const dialog = await open();
+  await stage(dialog, original, changed);
+  // Read with time to spare: on beta the passkey session still read 2 wallet confirmations at 30 s.
+  await expect(footer(dialog)).toHaveText("2 changes · 1 signature", { timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "Save Changes", exact: true })).toBeEnabled();
+  if (mode === "preview") return;
+  recordOriginals("ADM-179-PASSKEY", original);
+  // The gate checks each call at every step of the operation, so the check holds no state: the two
+  // changes and the two calls that put them back, exactly, and nothing else.
+  const calls = new Set<Hex>([
+    setter("description", changed.description),
+    setter("openJoining", changed.openJoining),
+    setter("description", original.description),
+    setter("openJoining", original.openJoining),
+  ]);
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [garden],
+    requests: [],
+    acceptsCall: (data) => calls.has(data),
+  });
+  try {
+    const bothWaited = await watchBothWaiting(hub);
+    await passkeySave(qa, dialog);
+    expect(await bothWaited(), "both rows read Waiting for your signature together").toBe(true);
+    const saved = await readSettings(garden);
+    expect(saved.description).toBe(changed.description);
+    expect(saved.openJoining).toBe(changed.openJoining);
+    expect(qa.broadcasts, "one prompt saved both").toHaveLength(1);
+  } finally {
+    // Put back what it changed, by the same passkey, when anything differs.
+    const now = await readSettings(garden);
+    if (now.description !== original.description || now.openJoining !== original.openJoining) {
+      const back = await open();
+      await stage(back, now, original);
+      await passkeySave(qa, back);
+      const after = await readSettings(garden);
+      expect(after.description, "description is back").toBe(original.description);
+      expect(after.openJoining, "open joining is back").toBe(original.openJoining);
+      test.info().annotations.push({ type: "restored", description: "description, openJoining" });
+    }
+  }
 }
 
 // ADM-050 ----------------------------------------------------------------------------------
@@ -435,4 +587,22 @@ test.describe("Edit Garden writes", () => {
     joiningAndCap(qa, "write"));
   test("ADM-049 Upload a garden banner, then remove it with undo", async ({ qa }) =>
     banner(qa, "write"));
+});
+
+test.describe("Edit Garden with the QA passkey", () => {
+  test.use({ identity: "visitor" });
+  test("QA-GARDEN-TWO-FIELDS-PASSKEY Stage the same two changes signed in with the QA passkey and read the footer", async ({
+    qa,
+    qaPasskey,
+  }) => passkeyTwoFieldSave(qa, qaPasskey, "preview"));
+});
+
+test.describe("Edit Garden write with the QA passkey", () => {
+  test.use({ identity: "visitor", writes: true, passkey: true });
+  // A save and a restore, each confirmed on chain.
+  test.beforeEach(() => test.setTimeout(15 * 60_000));
+  test("ADM-179 Edit Garden saves two changes with one passkey signature and shows each landing", async ({
+    qa,
+    qaPasskey,
+  }) => passkeyTwoFieldSave(qa, qaPasskey, "write"));
 });

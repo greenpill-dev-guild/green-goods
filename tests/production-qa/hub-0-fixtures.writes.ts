@@ -18,6 +18,10 @@
 //   job's marker.
 // Later steps find what earlier ones made through this job's ledger receipts, never by guessing.
 // Every record is titled or noted SYNTHETIC QA ONLY, carries no reward and is cycle-less.
+// The "0" in this file's name is deliberate. The writes config runs one worker over the files in
+// name order, so these fixtures run before the Hub cases that use them in the same job
+// (hub-commitment-acts, hub-pool-lifecycle and hub-review-writes). A case that runs before its
+// fixture anyway stops Blocked: it finds no receipt for this job.
 import { createHash } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
@@ -410,6 +414,15 @@ test.describe("Steward fixture follow-ups", () => {
     await page.locator("#proof-note").fill(words);
     await page.getByRole("button", { name: "Review Proof", exact: true }).click();
     await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
+    // A lead keeping the promise alone is offered "Send for confirmation too", on by default, which
+    // turns the press into Add and Send. It is switched off: ADM-165 sends for confirmation itself.
+    // The offer waits on the pool's and cycle's reads (selectSendTooOffered), so Review can show
+    // Add This Proof alone first and the switch, already on, a moment later: wait for it.
+    const add = page.getByRole("button", { name: "Add This Proof", exact: true });
+    const sendToo = page.getByRole("switch", { name: "Send for confirmation too" });
+    const offered = await appears(sendToo, 30_000);
+    if (offered) await sendToo.uncheck();
+    await expect(add).toBeEnabled();
     const steward = role("steward");
     await qa.authorizeWrite(page, garden, {
       requests: UPLOADS,
@@ -427,7 +440,8 @@ test.describe("Steward fixture follow-ups", () => {
         );
       },
     });
-    await page.getByRole("button", { name: "Add This Proof", exact: true }).click();
+    if (offered) await expect(sendToo).not.toBeChecked();
+    await add.click();
     await passUploadTerms(page, qa);
     await landed(qa, 1, "the proof");
     expect((await readPromise(id)).evidenceCount).toBe(before.evidenceCount + 1);

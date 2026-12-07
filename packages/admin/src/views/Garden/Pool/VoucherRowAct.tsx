@@ -12,6 +12,7 @@ export interface VoucherRowActProps {
   /** Offline, or another act is with the wallet or the chain. */
   disabled: boolean;
   /** Open the act's dialog over the queue. */
+  /** Open the act's dialog; Send for Confirmation opens the visit's report to send it. */
   onOpen: (kind: "report" | "propose") => void;
   /** Reports its own failure (`VoucherConsoleActs.retryTransfer`). */
   onRetry: (booking: VoucherBooking) => Promise<void>;
@@ -65,16 +66,22 @@ export function VoucherRowAct({
             id: "hub.garden.pool.voucher.act.report",
             defaultMessage: "Report Visit…",
           })
-        : formatMessage({
-            id: "hub.garden.pool.voucher.act.propose",
-            defaultMessage: "Propose Return…",
-          });
-  const onClick = act === "retry" ? () => void retry() : () => onOpen(act);
+        : act === "send"
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.act.send",
+              defaultMessage: "Send for Confirmation…",
+            })
+          : formatMessage({
+              id: "hub.garden.pool.voucher.act.propose",
+              defaultMessage: "Propose Return…",
+            });
+  const onClick =
+    act === "retry" ? () => void retry() : () => onOpen(act === "send" ? "report" : act);
   if (variant === "row") {
     const glyph =
       act === "retry" ? (
         <RiRefreshLine aria-hidden="true" />
-      ) : act === "report" ? (
+      ) : act === "report" || act === "send" ? (
         <RiFileEditLine aria-hidden="true" />
       ) : (
         <RiArrowGoBackLine aria-hidden="true" />

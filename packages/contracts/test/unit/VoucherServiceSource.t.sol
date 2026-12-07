@@ -258,16 +258,19 @@ contract VoucherServiceSourceTest is VoucherServiceSourceTestBase {
         }
     }
 
-    function testVoucherSetup_immediateScheduledUpgradePreservesNamespaceAndEndpointIdentity() public {
+    function testVoucherSetup_scheduledUpgradeWaitsADayAndPreservesNamespaceAndEndpointIdentity() public {
         bytes32 id = _funded();
         bytes32 authHash = Codec.hash(source.getSetupAuthorization(id));
         source.pause();
         VoucherRedemptionModule next = new VoucherRedemptionModule(address(router));
         source.scheduleUpgrade(address(next));
-        uint256 scheduledAt = block.timestamp;
+        assertEq(source.upgradeAvailableAt(), block.timestamp + 24 hours);
+        vm.warp(source.upgradeAvailableAt() - 1);
+        vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         source.upgradeTo(address(next));
-        assertEq(block.timestamp, scheduledAt);
-        assertEq(source.UPGRADE_DELAY(), 0);
+        vm.warp(source.upgradeAvailableAt());
+        source.upgradeTo(address(next));
+        assertEq(source.UPGRADE_DELAY(), 24 hours);
         assertEq(source.owner(), address(this));
         assertTrue(source.paused());
         assertEq(Codec.hash(source.getSetupAuthorization(id)), authHash);
@@ -279,6 +282,7 @@ contract VoucherServiceSourceTest is VoucherServiceSourceTestBase {
         source.pause();
         VoucherRedemptionModule next = new VoucherRedemptionModule(address(0xBADD));
         source.scheduleUpgrade(address(next));
+        vm.warp(block.timestamp + 24 hours);
         vm.expectRevert(VoucherEndpoint.ImmutableEndpointMismatch.selector);
         source.upgradeTo(address(next));
     }

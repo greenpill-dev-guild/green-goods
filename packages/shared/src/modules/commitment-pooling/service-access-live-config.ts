@@ -39,6 +39,12 @@ export interface ServiceLiveRoute {
     decimals: number;
     issuerName?: string;
     garden?: Address;
+    /**
+     * The issuer's published reserve policy (its allowance ceiling and the terms it rests on),
+     * pinned with the go-live approval evidence: an HTTPS reference and the keccak256 of its
+     * exact bytes. Absent until published; Raise Allowance waits on it.
+     */
+    reservePolicy?: { reference: string; digest: Hex };
     runtimeCodeHash: Hex;
     implementation: { address: Address; runtimeCodeHash: Hex };
   }[];

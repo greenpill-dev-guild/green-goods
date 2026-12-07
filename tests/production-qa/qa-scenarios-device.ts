@@ -46,6 +46,8 @@ const asItIs: ScenarioBuilder = async () => ({ summary: "The indexer reads as it
 
 export const DEVICE_SCENARIOS: Record<string, ScenarioBuilder> = {
   "ADM-128": asItIs,
+  // PWA-134's send of a Work saved on this device, read as far as the upload rules.
+  "QA-SAVED-WORK-SEND": asItIs,
   // The guide's steps need work saved on the phone and an upload that failed; docs.spec.ts writes
   // both rows once the App has opened its queue.
   "DOCS-016": asItIs,

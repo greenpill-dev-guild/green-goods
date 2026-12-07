@@ -59,6 +59,12 @@ export function VoucherReserveCard({
   const { issuer, allowance, terms, cap, waitingReward } = reserve;
   const count = (units: bigint) => voucherCount(units, issuer.decimals);
   const short = waitingReward !== null && allowance.left < waitingReward.units;
+  // Raise Allowance stays within the issuer's published ceiling, so it waits on the policy.
+  const ceilingPublished = allowance.ceiling !== null;
+  const unread = formatMessage({
+    id: "hub.garden.pool.voucher.reserve.unread",
+    defaultMessage: "Not read",
+  });
 
   return (
     <AdminCard
@@ -119,7 +125,7 @@ export function VoucherReserveCard({
                 id: "hub.garden.pool.voucher.reserve.promisedShort",
                 defaultMessage: "Promised",
               }),
-              count(reserve.promised),
+              reserve.promised === null ? unread : count(reserve.promised),
             ],
             [
               formatMessage({
@@ -143,25 +149,71 @@ export function VoucherReserveCard({
         <div className="px-3 pb-3">
           <FactList frame="inset">
             <FactRow
-              label={formatMessage(
-                {
-                  id: "hub.garden.pool.voucher.reserve.allowance",
-                  defaultMessage: "Allowance for {garden}",
-                },
-                { garden: allowance.garden }
-              )}
+              label={
+                allowance.garden
+                  ? formatMessage(
+                      {
+                        id: "hub.garden.pool.voucher.reserve.allowance",
+                        defaultMessage: "Allowance for {garden}",
+                      },
+                      { garden: allowance.garden }
+                    )
+                  : formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.allowanceRewards",
+                      defaultMessage: "Allowance for promised rewards",
+                    })
+              }
               value={
                 <FactValue
-                  value={formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.allowanceLeft",
-                      defaultMessage: "{left} left of {of}",
-                    },
-                    { left: count(allowance.left), of: count(allowance.limit) }
-                  )}
+                  value={
+                    allowance.limit === null
+                      ? formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.allowanceLeftOnly",
+                            defaultMessage: "{left} left",
+                          },
+                          { left: count(allowance.left) }
+                        )
+                      : formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.allowanceLeft",
+                            defaultMessage: "{left} left of {of}",
+                          },
+                          { left: count(allowance.left), of: count(allowance.limit) }
+                        )
+                  }
+                  note={
+                    allowance.garden
+                      ? formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.allowanceNote",
+                          defaultMessage: "What their promised rewards can draw",
+                        })
+                      : formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.allowanceNoteRewards",
+                          defaultMessage: "What they can still draw from your reserve",
+                        })
+                  }
+                />
+              }
+            />
+            <FactRow
+              label={formatMessage({
+                id: "hub.garden.pool.voucher.reserve.allowanceCeiling",
+                defaultMessage: "Allowance ceiling",
+              })}
+              value={
+                <FactValue
+                  value={
+                    allowance.ceiling === null
+                      ? formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.allowanceCeilingUnset",
+                          defaultMessage: "Not set",
+                        })
+                      : count(allowance.ceiling)
+                  }
                   note={formatMessage({
-                    id: "hub.garden.pool.voucher.reserve.allowanceNote",
-                    defaultMessage: "What their promised rewards can draw",
+                    id: "hub.garden.pool.voucher.reserve.allowanceCeilingNote",
+                    defaultMessage: "Set by your published reserve policy",
                   })}
                 />
               }
@@ -172,29 +224,52 @@ export function VoucherReserveCard({
                 defaultMessage: "Service terms",
               })}
               value={
-                <FactValue
-                  value={formatMessage(
-                    { id: "hub.garden.pool.voucher.version", defaultMessage: "Version {version}" },
-                    { version: terms.version.toString() }
-                  )}
-                  note={
-                    terms.returns.kind === "usable-hours"
-                      ? formatMessage(
-                          {
-                            id: "hub.garden.pool.voucher.reserve.returnsByHours",
-                            defaultMessage: "Returns by usable time, out of {hours} hours",
-                          },
-                          { hours: terms.returns.of }
-                        )
-                      : formatMessage(
-                          {
-                            id: "hub.garden.pool.voucher.reserve.returnsByDays",
-                            defaultMessage: "Returns by days of access, out of {days}",
-                          },
-                          { days: terms.returns.of }
-                        )
-                  }
-                />
+                terms === null || terms === "varies" ? (
+                  <FactValue
+                    value={
+                      terms === "varies"
+                        ? formatMessage({
+                            id: "hub.garden.pool.voucher.reserve.termsVary",
+                            defaultMessage: "Varies by offer",
+                          })
+                        : formatMessage({
+                            id: "hub.garden.pool.voucher.reserve.termsUnread",
+                            defaultMessage: "No live offer read",
+                          })
+                    }
+                    note={formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.termsFromOffers",
+                      defaultMessage: "From your live offers",
+                    })}
+                  />
+                ) : (
+                  <FactValue
+                    value={formatMessage(
+                      {
+                        id: "hub.garden.pool.voucher.version",
+                        defaultMessage: "Version {version}",
+                      },
+                      { version: terms.version.toString() }
+                    )}
+                    note={
+                      terms.returns.kind === "usable-hours"
+                        ? formatMessage(
+                            {
+                              id: "hub.garden.pool.voucher.reserve.returnsByHours",
+                              defaultMessage: "Returns by usable time, out of {hours} hours",
+                            },
+                            { hours: terms.returns.of }
+                          )
+                        : formatMessage(
+                            {
+                              id: "hub.garden.pool.voucher.reserve.returnsByDays",
+                              defaultMessage: "Returns by days of access, out of {days}",
+                            },
+                            { days: terms.returns.of }
+                          )
+                    }
+                  />
+                )
               }
             />
             <FactRow
@@ -233,17 +308,39 @@ export function VoucherReserveCard({
               })}
               value={
                 <FactValue
-                  value={formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.capValue",
-                      defaultMessage: "{issued} of {ceiling}",
-                    },
-                    { issued: count(cap.issued), ceiling: count(cap.ceiling) }
-                  )}
-                  note={formatMessage({
-                    id: "hub.garden.pool.voucher.reserve.capNote",
-                    defaultMessage: "Published policy, monitored. Not enforced yet.",
-                  })}
+                  value={
+                    cap.ceiling === null
+                      ? formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.capIssued",
+                            defaultMessage: "{issued} issued",
+                          },
+                          { issued: count(cap.issued) }
+                        )
+                      : formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.capValue",
+                            defaultMessage: "{issued} of {ceiling}",
+                          },
+                          { issued: count(cap.issued), ceiling: count(cap.ceiling) }
+                        )
+                  }
+                  note={
+                    cap.ceiling === null
+                      ? reserve.policy?.state === "unreadable"
+                        ? formatMessage({
+                            id: "hub.garden.pool.voucher.reserve.capUnreadable",
+                            defaultMessage: "Your published policy can’t be read right now.",
+                          })
+                        : formatMessage({
+                            id: "hub.garden.pool.voucher.reserve.capMissing",
+                            defaultMessage: "No published ceiling yet.",
+                          })
+                      : formatMessage({
+                          id: "hub.garden.pool.voucher.reserve.capNote",
+                          defaultMessage: "Published policy, monitored. Not enforced yet.",
+                        })
+                  }
                 />
               }
             />
@@ -264,42 +361,84 @@ export function VoucherReserveCard({
                 { name, count: count(waitingReward.units) }
               )}
               action={
-                <Button
-                  ref={raiseButtonRef}
-                  type="button"
-                  emphasis="primary"
-                  size="compact"
-                  onClick={() => setRaising(true)}
-                  disabled={disabled}
-                >
-                  {formatMessage({
-                    id: "hub.garden.pool.voucher.act.raise",
-                    defaultMessage: "Raise Allowance…",
-                  })}
-                </Button>
+                ceilingPublished ? (
+                  <Button
+                    ref={raiseButtonRef}
+                    type="button"
+                    emphasis="primary"
+                    size="compact"
+                    onClick={() => setRaising(true)}
+                    disabled={disabled}
+                  >
+                    {formatMessage({
+                      id: "hub.garden.pool.voucher.act.raise",
+                      defaultMessage: "Raise Allowance…",
+                    })}
+                  </Button>
+                ) : undefined
               }
             >
-              {allowance.left === 0n
-                ? formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.shortBody",
+              {[
+                // Live, the allowance serves every pool's promised rewards, so it names no garden.
+                allowance.left === 0n
+                  ? allowance.garden
+                    ? formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.gardenUsedUp",
+                          defaultMessage: "The allowance for {garden} is used up.",
+                        },
+                        { garden: allowance.garden }
+                      )
+                    : formatMessage({
+                        id: "hub.garden.pool.voucher.reserve.rewardsUsedUp",
+                        defaultMessage: "The allowance for promised rewards is used up.",
+                      })
+                  : allowance.garden
+                    ? formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.gardenLeft",
+                          defaultMessage:
+                            "The allowance for {garden} has {left} left, less than the reward needs.",
+                        },
+                        { garden: allowance.garden, left: count(allowance.left) }
+                      )
+                    : formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.rewardsLeft",
+                          defaultMessage:
+                            "The allowance for promised rewards has {left} left, less than the reward needs.",
+                        },
+                        { left: count(allowance.left) }
+                      ),
+                // Without a published allowance ceiling there is nothing to raise it to yet.
+                ceilingPublished
+                  ? formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.raiseToSend",
+                      defaultMessage: "Raise it so the reward can be sent.",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.raiseAfterPolicy",
                       defaultMessage:
-                        "The allowance for {garden} is used up. Raise it so the reward can be sent. Promised rewards don’t set vouchers aside.",
-                    },
-                    { garden: allowance.garden }
-                  )
-                : formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.shortBodyLeft",
-                      defaultMessage:
-                        "The allowance for {garden} has {left} left, less than the reward needs. Raise it so the reward can be sent. Promised rewards don’t set vouchers aside.",
-                    },
-                    { garden: allowance.garden, left: count(allowance.left) }
-                  )}
+                        "It can be raised once your published reserve policy sets an allowance ceiling.",
+                    }),
+                formatMessage({
+                  id: "hub.garden.pool.voucher.reserve.noSetAside",
+                  defaultMessage: "Promised rewards don’t set vouchers aside.",
+                }),
+              ].join(" ")}
             </Alert>
           )}
         </WithPerson>
       ) : null}
+      {ceilingPublished ? null : (
+        <p className="type-meta text-text-soft" data-testid="voucher-reserve-policy-wait">
+          {formatMessage({
+            id: "hub.garden.pool.voucher.reserve.raiseWaits",
+            defaultMessage:
+              "Raise Allowance waits on your published reserve policy, which sets its allowance ceiling.",
+          })}
+        </p>
+      )}
       {awarding ? (
         <VoucherAwardDesk
           reserve={reserve}

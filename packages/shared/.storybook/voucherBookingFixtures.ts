@@ -141,7 +141,9 @@ export function bookingStoryCoreState(
   if (stage === "closed") return service === "hubDay" ? "FULFILLED" : "CANCELLED";
   if (service === "hubDay" && (stage === "transfersPending" || stage === "returnFailed"))
     return confirmed ? "FULFILLED" : "READY_FOR_CONFIRMATION";
-  if (stage === "readyToClose") return "READY_FOR_CONFIRMATION";
+  // A split is the member's once the promise went for confirmation (PRD-1670): a return is
+  // proposed on a report already sent.
+  if (stage === "readyToClose" || stage === "returnProposed") return "READY_FOR_CONFIRMATION";
   return "ACCEPTED";
 }
 
@@ -464,7 +466,12 @@ function bookingStorySetup(
         stage === "returnProposed" ? (service === "hubDay" ? units : split.refund) : final ? split.refund : 0n,
       pendingAction: ids.depositRetry ? "deposit" : null,
       holderAbortRequested: stage === "acceptedFirst",
-      allowance: deposited ? 0n : approved && stage !== "readyToDeposit" ? units : 0n,
+      // A kept deposit failed for another reason than its allowance, which still covers it (PRD-1599).
+      allowance: deposited
+        ? 0n
+        : (approved && stage !== "readyToDeposit") || ids.depositRetry
+          ? units
+          : 0n,
       holderBalance: deposited ? ids.held - units : ids.held,
       finalAllocation: final
         ? {

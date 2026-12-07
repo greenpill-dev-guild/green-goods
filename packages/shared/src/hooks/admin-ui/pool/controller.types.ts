@@ -37,10 +37,14 @@ import type {
   VoucherBooking,
   VoucherConsoleSnapshot,
   VoucherIssuerReserve,
+  VoucherVisitReportEntry,
 } from "../../../modules/commitment-pooling/voucher-console";
+import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
 import type { VoucherStartProgress } from "./useVoucherStart";
+import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
+import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
 
 /**
  * How an Accept and Start ended once the acceptance went: the start's own ending, or, when no
@@ -92,10 +96,9 @@ export interface PoolConsoleActs {
   expire: (commitmentId: bigint) => Promise<HexString>;
   acceptClaim: (commitmentId: bigint, claimant: Address) => Promise<HexString>;
   /**
-   * Accept a voucher booking through `acceptServiceClaim`, naming the member's
-   * exact consent. `now` is the clock the steward's checks were read against;
-   * the act reads them again on the chain's time as it starts, never earlier
-   * than `now`, and refuses before the wallet while one fails.
+   * Accept a voucher booking through `acceptServiceClaim`, naming the member's exact consent. `now`
+   * is the clock the steward's checks were read against; the act reads them again on the chain's
+   * time as it starts, never earlier than `now`, and refuses before the wallet while one fails.
    */
   acceptServiceClaim: (ask: VoucherAsk, now: number) => Promise<HexString>;
   /**
@@ -162,10 +165,7 @@ export interface PoolConsoleController {
   claimDecisions: ClaimDecisions;
   /** An approval is with the wallet or the chain, from this card or the inspector. */
   claimInFlight: boolean;
-  /**
-   * Where this ask's start stands after its Accept and Start: its two sends. Idle for any other
-   * ask, so one booking's sends never show on another's dialog.
-   */
+  /** This ask's two Accept and Start sends; idle for other asks, so sends never cross dialogs. */
   voucherStartFor: (commitmentId: bigint, buyer: Address) => VoucherStartProgress;
   /** Where Resume Pool stands. */
   resumePhase: TxActPhase;
@@ -178,14 +178,17 @@ export interface PoolConsoleController {
 }
 
 /**
- * The issuer's acts on its bookings and reserve. Each signs with the issuer's
- * Safe on the voucher network, except a retried transfer, which anyone may send.
+ * The issuer's acts on its bookings and reserve: Safe files for the issuer's Safe on the voucher
+ * network, a retried transfer anyone may send, and Report Visit from the steward's own account.
  */
 export interface VoucherConsoleActs {
-  /** `approveSetupAuthorization`: lets the member deposit; it is not acceptance. */
-  approveBooking: (ask: VoucherAsk) => Promise<void>;
-  /** Evidence for the final split; it moves no vouchers. */
-  reportVisit: (booking: VoucherBooking) => Promise<void>;
+  /** `setStandingApproval` for the ask's offer, up to its terms; it is not acceptance. */
+  approveOffer: (ask: VoucherAsk, terms: StandingApprovalTerms) => Promise<void>;
+  /**
+   * `attachEvidence` with the report, crediting the lead provider, then `submitForConfirmation`, as
+   * one request where the wallet allows. Any pool steward may report; an unsent report only sends.
+   */
+  reportVisit: (booking: VoucherBooking, entry?: VoucherVisitReportEntry) => Promise<void>;
   /** `authorizeReturn`: the most that can come back; the holder still decides the split. */
   proposeReturn: (booking: VoucherBooking, refund: bigint) => Promise<void>;
   /**
@@ -209,7 +212,9 @@ export interface VoucherConsoleView {
   askFor: (commitmentId: bigint, buyer: Address) => VoucherAsk | undefined;
   /** The booking under way on an offer, if one is. */
   bookingFor: (commitmentId: bigint) => VoucherBooking | undefined;
+  standingApprovalFor: StandingApprovalLookup;
   acts: VoucherConsoleActs;
+  uploadPolicy?: UploadPolicyPrompt | null; // Report Visit's upload-policy prompt
 }
 
 // The projection owns the list; re-exported so the queue's callers keep one import.

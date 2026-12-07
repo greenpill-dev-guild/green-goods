@@ -67,6 +67,12 @@ export interface ServiceLiveChain {
     transactionHash: Hex
   ): Promise<{ from: Address; to: Address | null; input: Hex; value: bigint }>;
   balance(chainId: number, account: Address): Promise<bigint>;
+  /**
+   * Whether the escrow ever emitted `RedemptionReturnAuthorized` for a setup, from `fromBlock`.
+   * The escrow keeps only the ceiling, so a return authorized at zero reads like none without it.
+   * Optional: a reader without it leaves that unknown.
+   */
+  returnAuthorized?(escrow: Address, setupId: Hex, fromBlock: bigint): Promise<boolean>;
 }
 
 export async function verifyServiceDeploymentState(
