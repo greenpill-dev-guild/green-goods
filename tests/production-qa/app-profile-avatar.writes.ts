@@ -23,13 +23,15 @@ const AVATAR_ENDPOINT =
 async function savedPhoto(page: Page): Promise<string | null> {
   const gardener = identityAddress("gardener")?.toLowerCase();
   if (!gardener || !profile.chainId) throw new Error("Needs the QA gardener and the run's chain");
+  // The agent answers only the App's origin, and keeps the photo in the record it returns.
   const reply = await page.request.get(
-    `${AGENT}/public/profile-avatars/${profile.chainId}/${gardener}`
+    `${AGENT}/public/profile-avatars/${profile.chainId}/${gardener}`,
+    { headers: { Origin: new URL(profile.appOrigin).origin } }
   );
   if (reply.status() === 404) return null;
   expect(reply.ok(), "the agent serves the profile photo record").toBe(true);
-  const body = (await reply.json()) as { avatarUri?: string | null };
-  return body.avatarUri ?? null;
+  const body = (await reply.json()) as { record?: { avatarUri?: string | null } };
+  return body.record?.avatarUri ?? null;
 }
 
 /** Opens the profile photo editor from the profile. */
@@ -62,6 +64,11 @@ test.describe("Avatar editor preview", () => {
       description: (await remove.isVisible())
         ? "set in the App: Remove Photo is offered"
         : "not set in the App: Remove Photo is not offered",
+    });
+    // The agent's record, read the way the catalog case reads it before and after each save.
+    test.info().annotations.push({
+      type: "agent record",
+      description: (await savedPhoto(app)) ? "a photo is saved" : "no photo is saved",
     });
     await app
       .getByTestId("profile-photo-input")
