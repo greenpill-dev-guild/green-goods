@@ -37,6 +37,7 @@ import {
   emptyQueueVisit,
   type QueueDone,
   queueBookedTag,
+  waitsOnMember,
   queueBookingTag,
   queueDoneLabel,
   queueDoneTag,
@@ -273,9 +274,9 @@ export function PoolClaimsCard({
     const done = queue.done.get(key);
     const doneHere = done && done.act !== "approve" ? done : undefined;
     if (booking && (due || doneHere || !item)) {
-      // A visit's report writes to the pool, so a paused or closed pool holds it; the escrow's
-      // acts go.
-      const held = due === "report" && (model.isPaused || bookingsOnly);
+      // A visit's report and its send for confirmation write to the pool, which must be Open, so a
+      // paused or closed pool holds them; the escrow's acts go.
+      const held = (due === "report" || due === "send") && (model.isPaused || bookingsOnly);
       const state =
         due && due !== doneHere?.act
           ? ({
@@ -296,9 +297,11 @@ export function PoolClaimsCard({
                 label: queueDoneLabel(doneHere.act, formatMessage),
                 at: doneHere.at,
               } as const)
-            : ({ status: "gone" } as const);
+            : waitsOnMember(booking)
+              ? ({ status: "member" } as const)
+              : ({ status: "gone" } as const);
       if (state.status === "waiting") waiting += 1;
-      else decidedCount += 1;
+      else if (state.status !== "member") decidedCount += 1;
       const promise = promiseOf(booking.commitmentId);
       return [
         <WaitingBookingRow
@@ -312,8 +315,8 @@ export function PoolClaimsCard({
               ? queueBookingTag(booking, due!, vouchers, intl, nowMs)
               : doneHere
                 ? queueDoneTag(booking, doneHere.act, name, formatMessage)
-                : // Settled elsewhere: a hub day reported and sent reads as ready for the member.
-                  booking.service.kind === "visit" && booking.service.sent
+                : // A hub day sent for confirmation reads as waiting on the member.
+                  waitsOnMember(booking)
                   ? queueBookedTag(booking, vouchers, intl, nowMs)
                   : null
           }

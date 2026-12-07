@@ -21,7 +21,7 @@ import type { GraphQLReader } from "../data/graphql-client";
 import { serviceTuple } from "./service-access-chain-values";
 import { SERVICE_ISSUER_ROUTES } from "./service-issuer-metadata";
 import type { ServiceIssuerRoute } from "./service-issuer-types";
-import type { CommitmentVisitRecord } from "./evidence";
+import { type CommitmentVisitRecord, parseCommitmentEvidenceDocument } from "./evidence";
 import type { VoucherVisitReport, VoucherVisitReportEntry } from "./voucher-console";
 
 /** The issuer catalog's unit for a voucher that redeems for visits to a hub (Tech and Sun's). */
@@ -49,7 +49,7 @@ const hours = (value: unknown, max: number): value is number =>
 export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null {
   if (!raw || typeof raw !== "object") return null;
   const doc = raw as Record<string, unknown>;
-  const visit = doc.visit as Record<string, unknown> | undefined;
+  const visit = doc.visit as { [K in keyof CommitmentVisitRecord]?: unknown } | undefined;
   if (
     doc.version !== 1 ||
     !visit ||
@@ -61,22 +61,15 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
     !hours(visit.usableHours, visit.ofHours)
   )
     return null;
-  // The report's photos are its media: every entry naming a CID that isn't a video.
-  const photos = Array.isArray(doc.media)
-    ? doc.media.filter(
-        (entry) =>
-          entry &&
-          typeof entry === "object" &&
-          typeof (entry as Record<string, unknown>).cid === "string" &&
-          (entry as Record<string, unknown>).kind !== "video"
-      ).length
-    : 0;
-  const note = typeof doc.note === "string" ? doc.note.trim().slice(0, MAX_NOTE) : "";
+  // The note and photos are the evidence document's own, read as every evidence reader reads them.
+  const evidence = parseCommitmentEvidenceDocument(raw);
+  const photos = evidence?.media?.filter((entry) => entry.kind !== "video").length ?? 0;
+  const note = evidence?.note?.slice(0, MAX_NOTE) ?? "";
   return {
     visitedOn: visit.visitedOn,
     checkedIn: visit.checkedIn,
-    usableHours: visit.usableHours,
-    ofHours: visit.ofHours,
+    usableHours: visit.usableHours as number,
+    ofHours: visit.ofHours as number,
     photos,
     ...(note ? { note } : {}),
   };
@@ -121,6 +114,44 @@ export function voucherVisitHours(
     return null;
   const day = Number(booking.serviceUnits);
   return Number.isInteger(day) && day > 0 && day <= MAX_HOURS ? day : null;
+}
+
+/** How long one evidence document may take: the console doesn't wait on a slow gateway. */
+const EVIDENCE_TIMEOUT_MS = 4000;
+const REPORT_CACHE_LIMIT = 200;
+const UNREADABLE = Symbol("unreadable");
+type ReadJson = (cid: string, options?: { timeoutMs?: number }) => Promise<unknown>;
+/** Parsed evidence by CID, per reader: a pinned document never changes, so it is read once. */
+const reportCaches = new WeakMap<ReadJson, Map<string, VoucherVisitReport | null>>();
+
+/**
+ * The CID evidence names, bare or as `ipfs://`: anything else, such as an https URL on some
+ * host, is never fetched. The document is read through the configured gateways.
+ */
+function evidenceCid(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const cid = value.trim().replace(/^ipfs:\/\//, "");
+  return /^(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{50,}|k[0-9a-z]{48,})$/.test(cid) ? cid : null;
+}
+
+async function readReport(
+  cid: string,
+  readJson: ReadJson
+): Promise<VoucherVisitReport | null | typeof UNREADABLE> {
+  const reportCache = reportCaches.get(readJson) ?? new Map<string, VoucherVisitReport | null>();
+  reportCaches.set(readJson, reportCache);
+  const cached = reportCache.get(cid);
+  if (cached !== undefined) return cached;
+  let report: VoucherVisitReport | null;
+  try {
+    report = parseVoucherVisitReport(await readJson(cid, { timeoutMs: EVIDENCE_TIMEOUT_MS }));
+  } catch (error) {
+    logger.warn("Visit evidence is unreadable", { error, cid });
+    return UNREADABLE;
+  }
+  if (reportCache.size >= REPORT_CACHE_LIMIT) reportCache.delete(reportCache.keys().next().value!);
+  reportCache.set(cid, report);
+  return report;
 }
 
 /** Garden roles whose holders steward a pool: `IHatsModule.GardenRole` Steward and Owner. */
@@ -172,17 +203,23 @@ export async function readVoucherVisitReports(
   input: {
     chainId: number;
     garden: Address;
-    promises: readonly { commitmentId: bigint; leadProvider: Address | null }[];
+    /** Each promise, its lead, and the hours its visit runs: a report for other hours isn't its. */
+    promises: readonly { commitmentId: bigint; leadProvider: Address | null; hours?: number }[];
   },
   deps: {
     reader: GraphQLReader;
-    readJson: (cid: string) => Promise<unknown>;
+    readJson: ReadJson;
     roleChanges?: (scope: { garden: Address; chainId: number }) => Promise<RoleChanges>;
   }
 ): Promise<{ reports: Map<bigint, VoucherVisitReport>; unreadable: boolean }> {
   const reports = new Map<bigint, VoucherVisitReport>();
   if (!input.promises.length) return { reports, unreadable: false };
   const leads = new Map(input.promises.map((p) => [p.commitmentId, p.leadProvider]));
+  const visitHours = new Map(
+    input.promises.flatMap((p) =>
+      p.hours === undefined ? [] : [[p.commitmentId, p.hours] as const]
+    )
+  );
   const result = await deps.reader.query<{ CommitmentEvent: unknown[] }>(
     `query VoucherVisitEvidence($keys: [String!]!) {
       CommitmentEvent(where: {commitmentEntityId: {_in: $keys}, eventType: {_in: [EVIDENCE_ATTACHED, READY_FOR_CONFIRMATION]}}, order_by: [{timestamp: desc}, {id: desc}], limit: ${EVIDENCE_LIMIT + 1}) {
@@ -218,7 +255,7 @@ export async function readVoucherVisitReports(
       return {
         commitmentId,
         type: row.eventType,
-        cid: typeof row.data === "string" && row.data.trim() ? row.data.trim() : null,
+        cid: typeof row.data === "string" ? row.data : null,
         actor:
           typeof row.actor === "string" && isAddress(row.actor) ? (row.actor as Address) : null,
         timestamp: row.timestamp,
@@ -250,27 +287,26 @@ export async function readVoucherVisitReports(
     [...byPromise].map(async ([commitmentId, timeline]) => {
       // Later first, so the first ReadyForConfirmation is the latest; evidence after it is no report.
       const ready = timeline.find((e) => e.type === "READY_FOR_CONFIRMATION");
-      for (const event of timeline) {
-        if (event.type !== "EVIDENCE_ATTACHED" || !event.cid || !event.actor) continue;
-        if (ready && later(ready, event) > 0) continue;
+      const candidates = timeline.flatMap((event) => {
+        if (event.type !== "EVIDENCE_ATTACHED" || !event.actor) return [];
+        if (ready && later(ready, event) > 0) return [];
         const reporter =
           sameLead(leads.get(commitmentId), event.actor) ||
           (roles !== null && stewardedAt(roles, event.actor, event.timestamp));
-        if (!reporter) continue;
-        let raw: unknown;
-        try {
-          raw = await deps.readJson(event.cid);
-        } catch (error) {
-          logger.warn("Visit evidence is unreadable", { error, cid: event.cid });
-          unreadable = true;
-          continue;
-        }
-        const report = parseVoucherVisitReport(raw);
-        if (report) {
-          reports.set(commitmentId, report);
-          return;
-        }
-      }
+        const cid = evidenceCid(event.cid);
+        return reporter && cid ? [cid] : [];
+      });
+      // Every candidate at once, then the latest that is a report for this visit's hours.
+      const read = await Promise.all(candidates.map((cid) => readReport(cid, deps.readJson)));
+      if (read.includes(UNREADABLE)) unreadable = true;
+      const hours = visitHours.get(commitmentId);
+      const report = read.find(
+        (entry): entry is VoucherVisitReport =>
+          typeof entry === "object" &&
+          entry !== null &&
+          (hours === undefined || entry.ofHours === hours)
+      );
+      if (report) reports.set(commitmentId, report);
     })
   );
   return { reports, unreadable };

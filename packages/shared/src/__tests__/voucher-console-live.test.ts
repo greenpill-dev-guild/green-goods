@@ -3,6 +3,10 @@ import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem"
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
+import {
+  hydrateLiveVoucherSnapshot,
+  type ServiceLiveChain,
+} from "../modules/commitment-pooling/service-access-live-chain";
 import { liveVoucherFixture } from "./fixtures/live-voucher";
 import { unavailableServiceAccess } from "../modules/commitment-pooling/data-service-access";
 import {
@@ -388,7 +392,12 @@ describe("live voucher steward integration", () => {
     });
 
     it("reads a started hub day as a visit whose report is due", async () => {
-      const f = hubDay(true, { "bafy-note": { version: 1, note: "Fixed the inverter" } });
+      const f = hubDay(true, {
+        bafybeiffffffffffffffffffffffffffffffffffffffffffffffffffff: {
+          version: 1,
+          note: "Fixed the inverter",
+        },
+      });
       const view = await readLiveVoucherConsole(f.input, f.deps);
       expect(view.bookings[0]!.service).toMatchObject({
         kind: "visit",
@@ -403,14 +412,18 @@ describe("live voucher steward integration", () => {
 
     // PRD-1668: a report whose send for confirmation didn't go still waits on the steward.
     it("reads a visit as sent once its promise went for the member's confirmation", async () => {
-      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
       f.snapshot.coreState = "READY_FOR_CONFIRMATION";
       const view = await readLiveVoucherConsole(f.input, f.deps);
       expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", sent: true });
     });
 
     it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
-      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
       const view = await readLiveVoucherConsole(f.input, f.deps);
       // Reported, but not yet ReadyForConfirmation: not fully reported until it is sent.
       expect(view.bookings[0]!.service).toMatchObject({
@@ -421,13 +434,17 @@ describe("live voucher steward integration", () => {
     });
 
     it("keeps a malformed report as ordinary evidence, so the report stays due", async () => {
-      const f = hubDay(true, { "bafy-bad": visitReport(3) });
+      const f = hubDay(true, {
+        bafybeigggggggggggggggggggggggggggggggggggggggggggggggggggg: visitReport(3),
+      });
       const view = await readLiveVoucherConsole(f.input, f.deps);
       expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
     });
 
     it("marks the read incomplete when the evidence can't be read", async () => {
-      const f = hubDay(true, { "bafy-report": visitReport(1) });
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
       f.readJson.mockRejectedValue(new Error("gateway timeout"));
       const view = await readLiveVoucherConsole(f.input, f.deps);
       expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
@@ -448,7 +465,38 @@ describe("live voucher steward integration", () => {
       kind: "ended-early",
       returnLimit: 1_000_000n,
       returnCeiling: 0n,
+      // No return authorized yet, not even at zero: it waits on the issuer's Propose Return.
+      returnAuthorized: false,
     });
+  });
+
+  // PRD-1670 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so whether one was authorized is read from its `RedemptionReturnAuthorized` event.
+  it("reads whether the issuer authorized a return, even at zero, from the escrow's event", async () => {
+    const f = fixture(true);
+    const destination = async (chain: ServiceLiveChain) => {
+      const snapshot = structuredClone(f.snapshot);
+      await hydrateLiveVoucherSnapshot(snapshot, f.route, chain);
+      return snapshot.voucherSetups[0]!.destination!;
+    };
+    const returnAuthorized = vi.fn(async () => true);
+    expect(await destination({ ...f.chain, returnAuthorized })).toMatchObject({
+      issuerReturnCeiling: 0n,
+      issuerReturnAuthorized: true,
+    });
+    expect(returnAuthorized).toHaveBeenCalledWith(
+      f.route.destination.address,
+      f.setup.setupId,
+      f.route.destination.receipt.blockNumber
+    );
+    const none = { ...f.chain, returnAuthorized: vi.fn(async () => false) };
+    expect(await destination(none)).toMatchObject({ issuerReturnAuthorized: false });
+    // A reader that can't say leaves it unknown, and the split keeps waiting.
+    const failing = {
+      ...f.chain,
+      returnAuthorized: vi.fn(async () => Promise.reject(new Error("logs capped"))),
+    };
+    expect(await destination(failing)).toMatchObject({ issuerReturnAuthorized: null });
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {

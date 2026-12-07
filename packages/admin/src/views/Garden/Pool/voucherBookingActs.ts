@@ -9,14 +9,19 @@ export const visitCutShort = (service: VoucherBooking["service"]) =>
   service.report !== null &&
   service.report.usableHours < service.report.ofHours;
 
+/** Whether the issuer authorized a return, even at zero: a ceiling above zero says it too. */
+const returnAuthorized = (range: { returnCeiling?: bigint; returnAuthorized?: boolean }) =>
+  range.returnAuthorized ?? (range.returnCeiling ?? 0n) > 0n;
+
 /**
  * The act a booking under way waits on the steward for, in Review Promises: the same transfer
  * again after a return failed, a proposed return once the service stopped early, and a hub day's
  * visit through its queue states (PRD-1669): Report Due, then Send for Confirmation while the
- * report is attached but not sent, then Propose Return when it was reported cut short and the
- * escrow has no return ceiling yet. Reported and ready, it waits on the member. Hub days are
- * undated passes (ruled 5 December 2026), so a started visit's report is due at once, with no
- * calendar gate; `_now`, the chain's time, gates nothing here.
+ * report is attached but not sent, then Propose Return when it was reported cut short and no
+ * return is authorized yet, even at zero. Reported and ready, it waits on the member. A visit
+ * sent with no report readable waits on the member too: its promise is frozen once it went for
+ * confirmation, so evidence can't be added. Hub days are undated passes (ruled 5 December 2026),
+ * so a started visit's report is due at once; `_now`, the chain's time, gates nothing here.
  */
 export function voucherBookingAct(booking: VoucherBooking, _now: number): VoucherBookingAct | null {
   const { service, stage } = booking;
@@ -26,33 +31,35 @@ export function voucherBookingAct(booking: VoucherBooking, _now: number): Vouche
     stage.kind === "transfer-pending"
   )
     return "retry";
-  // Once a return is proposed the booking waits on its holder's split, not on the steward.
-  if (stage.kind === "ended-early") return stage.returnCeiling === 0n ? "propose" : null;
+  // Once a return is authorized, even at zero, the booking waits on its holder's split.
+  if (stage.kind === "ended-early") return returnAuthorized(stage) ? null : "propose";
   if (service.kind !== "visit") return null;
-  if (service.report === null) return "report";
+  if (service.report === null) return service.sent ? null : "report";
   // Reported but not sent: the evidence landed and submitForConfirmation didn't, so the member
   // can't confirm until a pool steward sends it.
   if (!service.sent) return "send";
-  // Cut short with no return ceiling yet: the member's split waits on the issuer's return.
-  return visitCutShort(service) && service.returnLimit !== null && service.returnCeiling === 0n
+  // Cut short with no return authorized yet: the member's split waits on the issuer's return.
+  return visitCutShort(service) && service.returnLimit !== null && !returnAuthorized(service)
     ? "propose"
     : null;
 }
 
 /**
- * A return the issuer may still raise, within its limit, once one was proposed: optional, so it
- * waits on no one and stays on the offer's row. A units booking still running no longer offers
- * one; the return follows the visit's report.
+ * A return the issuer may propose or raise without anyone waiting on it, beside the offer's row:
+ * on a units booking still running (the live read gives each one a ceiling before the final
+ * split), and up to the limit once one was proposed on a booking that ended early or a visit cut
+ * short.
  */
 export function voucherBookingOptionalAct(booking: VoucherBooking): "propose" | null {
   const { service, stage } = booking;
   if (stage.kind === "ended-early")
-    return stage.returnCeiling > 0n && stage.returnCeiling < stage.returnLimit ? "propose" : null;
-  return stage.kind === "in-progress" &&
-    service.kind === "visit" &&
+    return returnAuthorized(stage) && stage.returnCeiling < stage.returnLimit ? "propose" : null;
+  if (stage.kind !== "in-progress") return null;
+  if (service.kind === "units") return service.returnLimit !== null ? "propose" : null;
+  return service.kind === "visit" &&
     visitCutShort(service) &&
     service.returnLimit !== null &&
-    service.returnCeiling > 0n &&
+    returnAuthorized(service) &&
     service.returnCeiling < service.returnLimit
     ? "propose"
     : null;
