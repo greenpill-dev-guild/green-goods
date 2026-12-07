@@ -233,6 +233,7 @@ describe("usePoolPayouts (PRD-1647)", () => {
           payoutPlanId: 7n,
           commitmentId: 1n,
           finalized: true,
+          payablePayoutCount: 0,
           rows: [{ id: "row-1", amount: 0n, recipient: MARIA, disbursementId: null }],
         },
       ],

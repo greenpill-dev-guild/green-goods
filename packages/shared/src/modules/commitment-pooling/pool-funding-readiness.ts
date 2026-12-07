@@ -347,7 +347,8 @@ export function selectQueuedTransferBlock(
  * they draw down the period allowance, the Roles allowance and the balance. `fee` is the sender-paid
  * G$ fee Celo quoted for the payouts already queued, which the period allowance and the balance
  * carry beside the amounts, as `selectExceededTransferLimit` counts a debit. A payout not queued yet
- * has no quote, so an amount within that fee of a limit fits here.
+ * has no quote, so an amount within that fee of a limit fits here. `pending` is what already left
+ * this Safe's queue and Celo hasn't debited yet; it draws on every limit but the per-transfer cap.
  */
 export function selectPaymentTransferBlock(
   funding: TransferFundingRead & {
@@ -357,7 +358,8 @@ export function selectPaymentTransferBlock(
     > | null;
   },
   amounts: readonly bigint[],
-  fee = 0n
+  fee = 0n,
+  pending = 0n
 ): PoolFundingTransferBlock | null {
   const { snapshot } = funding;
   if (!snapshot || funding.isError) return "limits_unread";
@@ -375,10 +377,10 @@ export function selectPaymentTransferBlock(
   const { limits, balance } = snapshot;
   return smallestExceeded([
     ["transfer_cap", limits.maxTransferAmount, largest],
-    ["period_allowance", limits.periodAllowanceRemaining, total + fee],
+    ["period_allowance", limits.periodAllowanceRemaining, total + fee + pending],
     // The Safe's allowance covers the transfers themselves, as the settlement readiness counts it.
-    ["roles_allowance", limits.rolesAllowanceRemaining, total],
-    ["balance", balance?.value ?? null, total + fee],
+    ["roles_allowance", limits.rolesAllowanceRemaining, total + pending],
+    ["balance", balance?.value ?? null, total + fee + pending],
   ]);
 }
 

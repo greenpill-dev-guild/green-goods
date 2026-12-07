@@ -450,4 +450,22 @@ describe("the paying Safe's limits for a payment not queued yet", () => {
     expect(selectPaymentFundingBlock(read as never, lines.slice(0, 1))).toBeNull();
     expect(selectPaymentFundingBlock(read as never, lines)).toBe("balance");
   });
+
+  it("counts payouts already sent that Celo hasn't run yet, from any earlier visit", () => {
+    // 600 G$ left this Safe's queue earlier and hasn't been debited on Celo: a new 500 G$ payout
+    // fits the 1,000 G$ balance alone, but not beside it.
+    const line = { recipient: MARIA, amount: 500n * G, queued: null };
+    const read = (dispatched: bigint) =>
+      funding({
+        balance: { value: 1_000n * G },
+        limits: {
+          maxTransferAmount: 1_000n * G,
+          periodAllowanceRemaining: 5_000n * G,
+          rolesAllowanceRemaining: 5_000n * G,
+        },
+        transit: { dispatched, executedAwaitingConfirmation: 0n, incoming: 0n },
+      });
+    expect(selectPaymentFundingBlock(read(0n) as never, [line])).toBeNull();
+    expect(selectPaymentFundingBlock(read(600n * G) as never, [line])).toBe("balance");
+  });
 });

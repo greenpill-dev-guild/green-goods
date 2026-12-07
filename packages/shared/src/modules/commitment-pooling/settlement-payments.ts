@@ -26,6 +26,7 @@ import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { queryRows } from "./data-core";
 import {
+  type PoolFundingSnapshot,
   type PoolFundingTransferBlock,
   selectPaymentTransferBlock,
   selectQueuedTransferBlock,
@@ -166,12 +167,14 @@ export function selectPaymentDraw(
 }
 
 /**
- * Why the paying Safe can't send these payouts as one payment yet; null when a whole read says they
- * fit. A queued payout is checked as a dispatch checks it, Celo's fee policy included; then all of
- * them, with what earlier calls of a run drew, count against the Safe's limits, quoted fees included.
+ * Why the paying Safe can't send these payouts as one payment yet; null when a whole read fits. A
+ * queued payout is checked as a dispatch checks it, fee policy included; all of them, with earlier
+ * calls of a run and what was dispatched but not yet run on Celo, count against the Safe's limits.
  */
 export function selectPaymentFundingBlock(
-  funding: Parameters<typeof selectQueuedTransferBlock>[0],
+  funding: Parameters<typeof selectQueuedTransferBlock>[0] & {
+    snapshot: Partial<Pick<PoolFundingSnapshot, "transit">> | null;
+  },
   lines: readonly PaymentLine[],
   earlier: readonly ReturnType<typeof selectPaymentDraw>[] = []
 ): PoolFundingTransferBlock | null {
@@ -190,7 +193,8 @@ export function selectPaymentFundingBlock(
   return selectPaymentTransferBlock(
     funding,
     draws.flatMap((draw) => draw.amounts),
-    draws.reduce((sum, draw) => sum + draw.fee, 0n)
+    draws.reduce((sum, draw) => sum + draw.fee, 0n),
+    funding.snapshot?.transit?.dispatched ?? 0n
   );
 }
 

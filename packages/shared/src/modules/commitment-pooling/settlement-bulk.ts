@@ -33,7 +33,7 @@ export interface BulkPayoutCandidate {
  * The garden's kept, G$-priced promises it pays itself and hasn't sent yet. A promise with any
  * transfer past the queue (sent, paid, failed or canceled) is left to its own page, where its
  * state and recovery are; one the index hasn't caught up on is held back by `sent` until it has.
- * A contributor plan finalized with no payable row has nothing to send and is left out too.
+ * A plan finalized with nothing payable has nothing to send and is left out too.
  * Nothing is offered while the paying Safe's transfers are unread: what was sent can't be told.
  */
 export function selectBulkPayoutCandidates(input: {
@@ -43,17 +43,17 @@ export function selectBulkPayoutCandidates(input: {
   disbursements: readonly PoolFundingDisbursement[] | null;
   /** The paying Safe's indexed payout plans. */
   payoutPlans?:
-    | readonly Pick<PoolFundingPayoutPlan, "commitmentId" | "finalized" | "rows">[]
+    | readonly Pick<PoolFundingPayoutPlan, "commitmentId" | "finalized" | "payablePayoutCount">[]
     | null;
   /** Commitments this visit already paid, by id. */
   sent?: ReadonlySet<string>;
 }): BulkPayoutCandidate[] {
   if (!input.disbursements) return [];
   const garden = input.garden.toLowerCase();
-  // A beneficiary plan pays through no contributor row, so only a contributor plan is judged here.
+  // The plan's own count, not its rows: a failed row read leaves rows empty on a plan that pays.
   const nothingPayable = new Set(
     (input.payoutPlans ?? [])
-      .filter((plan) => plan.finalized && !plan.rows.some((row) => row.amount > 0n))
+      .filter((plan) => plan.finalized && plan.payablePayoutCount === 0)
       .map((plan) => String(plan.commitmentId))
   );
   const touched = new Set(
@@ -76,7 +76,7 @@ export function selectBulkPayoutCandidates(input: {
       amount <= 0n ||
       touched.has(id) ||
       input.sent?.has(id) ||
-      (kind === "CONTRIBUTOR_CONSIDERATION" && nothingPayable.has(id))
+      nothingPayable.has(id)
     ) {
       return [];
     }

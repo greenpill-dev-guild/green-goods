@@ -116,6 +116,8 @@ export interface PoolFundingPayoutPlan {
   payoutPlanId: bigint;
   commitmentId: bigint;
   finalized: boolean;
+  /** Payouts the plan pays, as the module counted them; its rows may be unread when 0 is not. */
+  payablePayoutCount: number;
   rows: PoolFundingPayoutRow[];
 }
 

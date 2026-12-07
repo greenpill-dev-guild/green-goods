@@ -68,23 +68,18 @@ describe("bulk payout candidates (PRD-1647)", () => {
     expect(candidates.map((entry) => entry.commitmentId)).toEqual([1n, 5n]);
   });
 
-  it("leaves out a contributor plan finalized with nothing payable, but not a beneficiary plan", () => {
-    const zeroRow = { id: "row", amount: 0n, recipient: MARIA, disbursementId: null };
+  it("leaves out a plan finalized with nothing payable, judged by the plan's own count", () => {
     const candidates = selectBulkPayoutCandidates({
       garden: GARDEN,
-      commitments: [
-        kept(1n),
-        kept(2n),
-        kept(3n, { direction: "REQUEST", counterpartyKind: "GARDEN" }),
-      ],
+      commitments: [kept(1n), kept(2n), kept(3n)],
       disbursements: [],
       payoutPlans: [
         // The garden kept the whole amount, so the module completed the plan at finalization.
-        { commitmentId: 1n, finalized: true, rows: [zeroRow] },
-        { commitmentId: 2n, finalized: false, rows: [zeroRow] },
-        // A beneficiary plan carries no contributor rows and still has its payout to send.
-        { commitmentId: 3n, finalized: true, rows: [] },
-      ] as never,
+        { commitmentId: 1n, finalized: true, payablePayoutCount: 0 },
+        { commitmentId: 2n, finalized: false, payablePayoutCount: 0 },
+        // Its rows may fail to load; the plan still says it pays two gardeners.
+        { commitmentId: 3n, finalized: true, payablePayoutCount: 2 },
+      ],
     });
     expect(candidates.map((entry) => entry.commitmentId)).toEqual([2n, 3n]);
   });

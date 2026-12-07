@@ -133,6 +133,7 @@ function mapPayoutPlans(
       payoutPlanId: planId,
       commitmentId: integer(row.commitmentId),
       finalized: row.finalized === true,
+      payablePayoutCount: number(row.payablePayoutCount),
       rows,
     };
   });
