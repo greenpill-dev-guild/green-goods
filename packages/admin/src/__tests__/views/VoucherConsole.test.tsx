@@ -642,6 +642,39 @@ describe("the issuer's acts in the Promises console", () => {
       expect(onRaiseAllowance).not.toHaveBeenCalled();
     });
 
+    // The Safe file reads the reserve again; a check that refuses there is said, not a generic
+    // failure.
+    it("says which check refused on the reserve as read again", async () => {
+      const refused = (reason: string) =>
+        Object.assign(new Error(`Voucher allowance refused: ${reason}`), {
+          name: "VoucherAllowanceRefused",
+          reason,
+        });
+      const onRaiseAllowance = vi
+        .fn()
+        .mockRejectedValueOnce(refused("above-reserve"))
+        .mockRejectedValueOnce(refused("reserve-changed"));
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={reserve(0n)}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Raise Allowance…" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "3" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Raise Allowance" }));
+      expect(await within(dialog).findByText("No more than the 8 in your reserve")).toBeVisible();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Try Again" }));
+      expect(
+        await within(dialog).findByText(
+          "Your reserve changed since this opened. Close it and open it again to see it now."
+        )
+      ).toBeVisible();
+    });
+
     it("shows the allowance ceiling on its own line, and terms that vary by offer", () => {
       renderWithProviders(
         <VoucherReserveCard
@@ -682,6 +715,12 @@ describe("the issuer's acts in the Promises console", () => {
         "Raise Allowance waits on your published reserve policy, which sets its allowance ceiling."
       );
       expect(screen.queryByRole("button", { name: "Raise Allowance…" })).not.toBeInTheDocument();
+      // Live, the allowance names no garden, and with no policy there is nothing to raise it to.
+      expect(
+        screen.getByText(
+          "The allowance for promised rewards is used up. It can be raised once your published reserve policy sets an allowance ceiling. Promised rewards don’t set vouchers aside."
+        )
+      ).toBeInTheDocument();
       expect(screen.getByText("20 issued")).toBeInTheDocument();
       expect(screen.getByText("Allowance for promised rewards")).toBeInTheDocument();
     });

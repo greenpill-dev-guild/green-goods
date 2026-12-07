@@ -21,6 +21,7 @@ import type { CommitmentCycleRecord, CommitmentPoolRecord, CommitmentReadModel }
 // surface 6): its model sits beside this one and is published through it.
 export {
   parseVoucherAmount,
+  allowanceRefusalOf,
   selectAllowanceRaise,
   selectCanApproveBooking,
   selectReturnProposal,

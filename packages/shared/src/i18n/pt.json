@@ -8025,8 +8025,6 @@
   "hub.garden.pool.voucher.reserve.capValue": "{issued} de {ceiling}",
   "hub.garden.pool.voucher.reserve.capNote": "Política publicada e monitorada. Ainda não aplicada.",
   "hub.garden.pool.voucher.reserve.shortTitle": "A recompensa de {count, plural, one {# vale} other {# vales}} de {name} está aguardando.",
-  "hub.garden.pool.voucher.reserve.shortBody": "A permissão de {garden} acabou. Aumente-a para a recompensa poder ser enviada. Recompensas prometidas não separam vales.",
-  "hub.garden.pool.voucher.reserve.shortBodyLeft": "{left, plural, one {A permissão de {garden} tem # restante} other {A permissão de {garden} tem # restantes}}, menos do que a recompensa precisa. Aumente-a para a recompensa poder ser enviada. Recompensas prometidas não separam vales.",
   "hub.garden.pool.voucher.act.raise": "Aumentar permissão…",
   "hub.garden.pool.voucher.raise.title": "Aumentar a permissão de {garden}",
   "hub.garden.pool.voucher.fact.allowance": "Permissão",
@@ -9527,7 +9525,6 @@
   "app.work.mediaCount": "{count, plural, one {# arquivo de mídia} other {# arquivos de mídia}}",
   "hub.garden.pool.voucher.raise.titleRewards": "Aumentar a permissão para recompensas prometidas",
   "hub.garden.pool.voucher.reserve.allowanceLeftOnly": "Restam {left}",
-  "hub.garden.pool.voucher.fact.ceilingMissing": "Ainda não publicado",
   "hub.garden.pool.voucher.raise.policyMissing": "Para aumentar, falta o limite de permissão da sua política de reserva publicada",
   "hub.garden.pool.voucher.raise.aboveCeiling": "No máximo o seu limite de permissão publicado de {ceiling}",
   "hub.garden.pool.voucher.reserve.unread": "Não lido",
@@ -9545,5 +9542,13 @@
   "hub.garden.pool.voucher.reserve.allowanceCeilingNote": "Definido pela sua política de reserva publicada",
   "hub.garden.pool.voucher.reserve.termsVary": "Varia conforme a oferta",
   "hub.garden.pool.voucher.reserve.termsUnread": "Nenhuma oferta ativa lida",
-  "hub.garden.pool.voucher.reserve.termsFromOffers": "Das suas ofertas ativas"
+  "hub.garden.pool.voucher.reserve.termsFromOffers": "Das suas ofertas ativas",
+  "hub.garden.pool.voucher.reserve.gardenUsedUp": "A permissão de {garden} se esgotou.",
+  "hub.garden.pool.voucher.reserve.rewardsUsedUp": "A permissão para recompensas prometidas se esgotou.",
+  "hub.garden.pool.voucher.reserve.gardenLeft": "A permissão de {garden} tem {left} restantes, menos do que a recompensa precisa.",
+  "hub.garden.pool.voucher.reserve.rewardsLeft": "A permissão para recompensas prometidas tem {left} restantes, menos do que a recompensa precisa.",
+  "hub.garden.pool.voucher.reserve.raiseToSend": "Aumente-a para que a recompensa possa ser enviada.",
+  "hub.garden.pool.voucher.reserve.raiseAfterPolicy": "Poderá ser aumentada quando sua política de reserva publicada definir um limite de permissão.",
+  "hub.garden.pool.voucher.reserve.noSetAside": "As recompensas prometidas não separam vales.",
+  "hub.garden.pool.voucher.raise.reserveChanged": "Sua reserva mudou desde que isto foi aberto. Feche e abra de novo para vê-la agora."
 }

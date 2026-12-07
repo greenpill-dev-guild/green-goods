@@ -129,7 +129,7 @@ export async function readLiveVoucherConsole(
     const asks: VoucherAsk[] = [];
     const bookings: VoucherBooking[] = [];
     const seen = new Set<Hex>();
-    // The garden's live offers as read, for the terms its reserve's offers share.
+    // The issuer's live offers in this garden as read, for the terms they share.
     const offers = new Map<bigint, { revision: bigint; unitLabel: string; serviceUnits: bigint }>();
     // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
     let awaitingActivation = false;
@@ -165,7 +165,15 @@ export async function readLiveVoucherConsole(
         setupId
       );
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
-      if (source.offer)
+      // Only the offers paid in this garden's own issuer's vouchers say its reserve's terms.
+      const voucher = source.offer?.voucher;
+      if (
+        source.offer &&
+        voucher &&
+        asset &&
+        same(voucher.asset.token, asset.token) &&
+        same(voucher.issuer, asset.issuer)
+      )
         offers.set(serviceUint(BigInt(row.commitmentId)), {
           revision: source.offer.revision,
           unitLabel: source.offer.unitLabel,
@@ -437,7 +445,7 @@ export async function prepareVoucherAllowanceSafeFile(
     meta: {
       name: "Voucher allowance",
       createdFromSafeAddress: reserve.issuer.safe,
-      description: `Review current state in Safe before execution. Reserve ${reserve.issuer.safe}; token ${targets.token}; reward adapter ${targets.adapter}. Allowance now ${reserve.allowance.left} voucher units left${reserve.allowance.limit === null ? "" : ` of ${reserve.allowance.limit}`}; new allowance ${allowance}. Published ceiling ${reserve.cap.ceiling} (policy ${policy?.reference}, digest ${policy?.digest}). It creates no vouchers. No transaction has been submitted.`,
+      description: `Review current state in Safe before execution. Reserve ${reserve.issuer.safe}; token ${targets.token}; reward adapter ${targets.adapter}. Allowance now ${reserve.allowance.left} voucher units left${reserve.allowance.limit === null ? "" : ` of ${reserve.allowance.limit}`}; new allowance ${allowance}, bounded by the allowance ceiling ${reserve.allowance.ceiling} and In reserve ${reserve.inReserve} (policy ${policy?.reference}, digest ${policy?.digest}; issuance ceiling ${reserve.cap.ceiling}, monitored, not this bound). All amounts are voucher base units. It creates no vouchers. No transaction has been submitted.`,
     },
     transactions: [transaction],
   };

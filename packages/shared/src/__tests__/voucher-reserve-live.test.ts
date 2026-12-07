@@ -28,15 +28,19 @@ import {
 import type { Address } from "../types/domain";
 
 /** The Gnosis client the default Safe-approval read uses: its Approval logs and their txs. */
-const gnosis = vi.hoisted(() => ({
-  logs: [] as { transactionHash: string }[],
-  txs: new Map<string, { to: string | null; input: string }>(),
-}));
+const gnosis = vi.hoisted(() => {
+  const state = {
+    logs: [] as { transactionHash: string }[],
+    txs: new Map<string, { to: string | null; input: string }>(),
+    getTransaction: vi.fn(async ({ hash }: { hash: string }) => state.txs.get(hash)),
+  };
+  return state;
+});
 vi.mock("@wagmi/core", () => ({
   getPublicClient: () => ({
     chain: { id: 100 },
     getLogs: async () => gnosis.logs,
-    getTransaction: async ({ hash }: { hash: string }) => gnosis.txs.get(hash),
+    getTransaction: gnosis.getTransaction,
   }),
 }));
 vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
@@ -60,6 +64,7 @@ const policyBytes = (overrides: Record<string, unknown> = {}) =>
       chainId: 100,
       token: TSV.token,
       issuer: RESERVE,
+      decimals: TSV.decimals,
       ceiling: (12n * VOUCHER).toString(),
       allowanceCeiling: (6n * VOUCHER).toString(),
       ...overrides,
@@ -114,6 +119,20 @@ function indexer(
   return {
     query: vi.fn(async (query: string) => {
       if (overrides.fails) return { data: undefined, error: new Error("indexer down") };
+      if (query.includes("ReservePromisedDispatches"))
+        return {
+          data: {
+            EarnedVoucherDispatch: overrides.dispatched
+              ? [
+                  {
+                    chainId: 42161,
+                    moduleAddress: SOURCE_MODULE.toLowerCase(),
+                    distributionEntityId: "d-83",
+                  },
+                ]
+              : [],
+          },
+        };
       if (query.includes("ReservePromisedRevisions"))
         return {
           data: {
@@ -150,15 +169,6 @@ function indexer(
               preparedAt: overrides.preparedAt === undefined ? 1_765_000_000 : overrides.preparedAt,
             },
           ],
-          EarnedVoucherDispatch: overrides.dispatched
-            ? [
-                {
-                  chainId: 42161,
-                  moduleAddress: SOURCE_MODULE.toLowerCase(),
-                  distributionEntityId: "d-83",
-                },
-              ]
-            : [],
         },
       };
     }),
@@ -232,7 +242,9 @@ describe("the live reward reserve", () => {
     });
     expect(await terms([HOURS, { ...HOURS, serviceUnits: 8n }])).toBe("varies");
     expect(await terms([HOURS, { ...HOURS, revision: 3n }])).toBe("varies");
-    expect(await terms([{ ...HOURS, unitLabel: "session" }])).toBe("varies");
+    // An offer whose basis can't be read leaves the terms unknown, never "varies".
+    expect(await terms([HOURS, { ...HOURS, unitLabel: "session" }])).toBeNull();
+    expect(await terms([{ ...HOURS, unitLabel: "Sunday sessions" }])).toBeNull();
   });
 
   it("keeps the reserve when the Safe's approval can't be read", async () => {
@@ -270,6 +282,41 @@ describe("the live reward reserve", () => {
     expect(quiet).toMatchObject({ promised: 3n * VOUCHER, waitingReward: null });
   });
 
+  // Past one page of 100 revisions the read pages on; past its bound, promised is unknown.
+  it("pages through promised revisions, and stops at its bound", async () => {
+    const paged = (pages: number[]) => {
+      const base = indexer();
+      const query = vi.fn(async (q: string, variables: { offset?: number }) => {
+        if (!q.includes("ReservePromisedRevisions")) return base.query(q, variables as never);
+        const page = (variables.offset ?? 0) / 100;
+        const size = pages[page] ?? pages.at(-1)!;
+        return {
+          data: {
+            EarnedVoucherRevision: Array.from({ length: size }, (_, i) => ({
+              id: `rev-${page}-${i}`,
+              chainId: 42161,
+              module: SOURCE_MODULE.toLowerCase(),
+              commitmentId: page === 0 && i === 0 ? "83" : String(1000 + page * 100 + i),
+            })),
+          },
+        };
+      });
+      return { query } as unknown as GraphQLReader;
+    };
+    const two = paged([100, 1]);
+    const read = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      sources({ reader: two })
+    );
+    // Both pages: 101 promises, each agreed at 3 vouchers by the chain read.
+    expect(read?.promised).toBe(101n * 3n * VOUCHER);
+    const endless = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      sources({ reader: paged([100]) })
+    );
+    expect(endless?.promised).toBeNull();
+  });
+
   it("counts a delivered reward as sent, not promised", async () => {
     const reserve = await readLiveVoucherReserve(
       { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
@@ -294,8 +341,13 @@ describe("the live reward reserve", () => {
   });
 
   it("refuses a policy whose bytes don't match the pinned digest", async () => {
+    const pinned = route({
+      reference: REFERENCE,
+      digest: keccak256(policyBytes({ ceiling: "11000000" })),
+    });
     const reserve = await readLiveVoucherReserve(
-      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      { route: pinned, garden: GARDEN, openBookings: 0 },
+      // A digest no fetch has matched yet, so nothing kept stands in for the bytes.
       sources({ fetchPolicy: vi.fn(async () => policyBytes({ ceiling: "999000000" })) })
     );
     expect(reserve).toMatchObject({
@@ -306,7 +358,7 @@ describe("the live reward reserve", () => {
   });
 
   it("refuses a policy for another reserve, or one that is malformed", () => {
-    const asset = { token: TSV.token, issuer: RESERVE };
+    const asset = { token: TSV.token, issuer: RESERVE, decimals: TSV.decimals };
     const parse = (overrides: Record<string, unknown>) =>
       parseVoucherReservePolicy(
         JSON.parse(new TextDecoder().decode(policyBytes(overrides))),
@@ -319,6 +371,9 @@ describe("the live reward reserve", () => {
       allowanceCeiling: null,
     });
     expect(parse({ issuer: AUTHORITY })).toBeNull();
+    // Ceilings are base units, and the document says which: whole vouchers can't pass for them.
+    expect(parse({ decimals: 0 })).toBeNull();
+    expect(parse({ decimals: undefined })).toBeNull();
     expect(parse({ ceiling: "12.5" })).toBeNull();
     expect(parse({ ceiling: "0" })).toBeNull();
     expect(parse({ allowanceCeiling: "1.5" })).toBeNull();
@@ -339,9 +394,13 @@ describe("the reserve Safe's own approval", () => {
       args: [TSV.token, 0n, data, operation, 0n, 0n, 0n, AUTHORITY, AUTHORITY, "0x"],
     });
   const ZERO = "0x0000000000000000000000000000000000000000" as Address;
+  let run = 0;
+  /** Each call's own hashes, oldest first: the limit is cached by the newest log. */
   const limitAfter = async (...txs: { to: string | null; input: string }[]) => {
-    gnosis.logs = txs.map((_, i) => ({ transactionHash: `0x${i}` }));
-    gnosis.txs = new Map(txs.map((tx, i) => [`0x${i}`, tx]));
+    run += 1;
+    const hashes = txs.map((_, i) => `0x${run.toString(16)}${i.toString(16).padStart(4, "0")}`);
+    gnosis.logs = hashes.map((transactionHash) => ({ transactionHash }));
+    gnosis.txs = new Map(txs.map((tx, i) => [hashes[i]!, tx]));
     const { safeApproval: _, ...rest } = sources();
     const reserve = await readLiveVoucherReserve(
       { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
@@ -361,20 +420,52 @@ describe("the reserve Safe's own approval", () => {
   });
 
   // A spend emits an Approval too, carrying what is left, never the limit the Safe set.
-  it("passes over newer approvals that aren't the Safe's approve", async () => {
-    const spend = encodeFunctionData({
-      abi: erc20Abi,
-      functionName: "transferFrom",
-      args: [RESERVE, MEMBER, VOUCHER],
-    });
+  const spend = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: "transferFrom",
+    args: [RESERVE, MEMBER, VOUCHER],
+  });
+
+  it("passes over newer spends, the adapter's or the token's transferFrom", async () => {
     expect(
       await limitAfter(
         { to: RESERVE, input: exec(approve(5n * VOUCHER)) },
-        { to: ADAPTER, input: spend },
-        { to: RESERVE, input: exec(approve(5n * VOUCHER), 1) },
-        { to: RESERVE, input: exec(approve(5n * VOUCHER, MEMBER)) }
+        { to: ADAPTER, input: "0x1234" },
+        { to: TSV.token, input: spend }
       )
     ).toBe(5n * VOUCHER);
+  });
+
+  // A MultiSend, a module or 4337 route, or increaseAllowance may have set a newer limit: an
+  // older approve's amount would be stale, so the limit is unknown.
+  it("calls the limit unknown when a newer approval isn't a spend and won't decode", async () => {
+    for (const newer of [
+      { to: RESERVE, input: exec(approve(9n * VOUCHER), 1) },
+      { to: RESERVE, input: exec(approve(9n * VOUCHER, MEMBER)) },
+      { to: AUTHORITY, input: "0xabcdef" },
+    ])
+      expect(
+        await limitAfter({ to: RESERVE, input: exec(approve(5n * VOUCHER)) }, newer)
+      ).toBeNull();
+  });
+
+  it("reads at most 20 transactions back, and reads each newest log once", async () => {
+    const spends = Array.from({ length: 21 }, () => ({ to: ADAPTER, input: "0x1234" as const }));
+    expect(
+      await limitAfter({ to: RESERVE, input: exec(approve(5n * VOUCHER)) }, ...spends)
+    ).toBeNull();
+    const txs = [{ to: RESERVE, input: exec(approve(5n * VOUCHER)) }];
+    gnosis.getTransaction.mockClear();
+    const first = await limitAfter(...txs);
+    const calls = gnosis.getTransaction.mock.calls.length;
+    const { safeApproval: _, ...rest } = sources();
+    const again = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      rest
+    );
+    expect(first).toBe(5n * VOUCHER);
+    expect(again?.allowance.limit).toBe(5n * VOUCHER);
+    expect(gnosis.getTransaction.mock.calls.length).toBe(calls);
   });
 
   it("is 0 when the Safe never approved, and unknown when nothing decodes", async () => {

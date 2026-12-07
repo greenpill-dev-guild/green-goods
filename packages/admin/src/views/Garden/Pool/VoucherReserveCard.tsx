@@ -378,23 +378,54 @@ export function VoucherReserveCard({
                 ) : undefined
               }
             >
-              {allowance.left === 0n
-                ? formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.shortBody",
+              {[
+                // Live, the allowance serves every pool's promised rewards, so it names no garden.
+                allowance.left === 0n
+                  ? allowance.garden
+                    ? formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.gardenUsedUp",
+                          defaultMessage: "The allowance for {garden} is used up.",
+                        },
+                        { garden: allowance.garden }
+                      )
+                    : formatMessage({
+                        id: "hub.garden.pool.voucher.reserve.rewardsUsedUp",
+                        defaultMessage: "The allowance for promised rewards is used up.",
+                      })
+                  : allowance.garden
+                    ? formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.gardenLeft",
+                          defaultMessage:
+                            "The allowance for {garden} has {left} left, less than the reward needs.",
+                        },
+                        { garden: allowance.garden, left: count(allowance.left) }
+                      )
+                    : formatMessage(
+                        {
+                          id: "hub.garden.pool.voucher.reserve.rewardsLeft",
+                          defaultMessage:
+                            "The allowance for promised rewards has {left} left, less than the reward needs.",
+                        },
+                        { left: count(allowance.left) }
+                      ),
+                // Without a published allowance ceiling there is nothing to raise it to yet.
+                ceilingPublished
+                  ? formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.raiseToSend",
+                      defaultMessage: "Raise it so the reward can be sent.",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.voucher.reserve.raiseAfterPolicy",
                       defaultMessage:
-                        "The allowance for {garden} is used up. Raise it so the reward can be sent. Promised rewards don’t set vouchers aside.",
-                    },
-                    { garden: allowance.garden }
-                  )
-                : formatMessage(
-                    {
-                      id: "hub.garden.pool.voucher.reserve.shortBodyLeft",
-                      defaultMessage:
-                        "The allowance for {garden} has {left} left, less than the reward needs. Raise it so the reward can be sent. Promised rewards don’t set vouchers aside.",
-                    },
-                    { garden: allowance.garden, left: count(allowance.left) }
-                  )}
+                        "It can be raised once your published reserve policy sets an allowance ceiling.",
+                    }),
+                formatMessage({
+                  id: "hub.garden.pool.voucher.reserve.noSetAside",
+                  defaultMessage: "Promised rewards don’t set vouchers aside.",
+                }),
+              ].join(" ")}
             </Alert>
           )}
         </WithPerson>

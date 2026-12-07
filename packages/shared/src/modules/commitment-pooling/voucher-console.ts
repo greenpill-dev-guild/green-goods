@@ -416,6 +416,30 @@ export function selectAllowanceRaise(
   return { valid: refusal === null, refusal, coversWaiting };
 }
 
+const ALLOWANCE_REFUSALS = new Set<string>([
+  "not-a-raise",
+  "unlimited",
+  "above-reserve",
+  "policy-missing",
+  "above-ceiling",
+  "short-of-waiting",
+  "reserve-changed",
+]);
+
+/**
+ * Why the Safe file refused a raise on the reserve as read again (`VoucherAllowanceRefused`), or
+ * null for any other failure. Read by name, so the Hub needn't load the Gnosis reader to ask.
+ */
+export function allowanceRefusalOf(
+  error: unknown
+): VoucherAllowanceRefusal | "reserve-changed" | null {
+  if (!(error instanceof Error) || error.name !== "VoucherAllowanceRefused") return null;
+  const reason = (error as Error & { reason?: unknown }).reason;
+  return typeof reason === "string" && ALLOWANCE_REFUSALS.has(reason)
+    ? (reason as VoucherAllowanceRefusal | "reserve-changed")
+    : null;
+}
+
 /**
  * A steward's entry of a voucher amount, in token units: a plain decimal with
  * no more places than the token has. Anything else is no amount at all.

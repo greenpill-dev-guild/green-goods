@@ -10,41 +10,30 @@
  * @module modules/commitment-pooling/voucher-reserve-live
  */
 
-import { getPublicClient } from "@wagmi/core";
-import {
-  type Hex,
-  decodeFunctionData,
-  encodeFunctionData,
-  erc20Abi,
-  parseAbi,
-  parseAbiItem,
-} from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { encodeFunctionData, erc20Abi, type Hex } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
-import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
-import { serviceUint } from "./service-access-chain-values";
+import { type GraphQLReader, greenGoodsIndexer } from "../data/graphql-client";
 import type { ServiceChainRead } from "./service-access-chain";
-import type { ServiceLiveRoute } from "./service-access-live-config";
+import { serviceUint } from "./service-access-chain-values";
 import { serviceLiveChain } from "./service-access-live-chain";
+import type { ServiceLiveRoute } from "./service-access-live-config";
 import { SERVICE_ISSUER_ROUTES } from "./service-issuer-metadata";
 import type { ServiceIssuerRoute } from "./service-issuer-types";
-import { defaultFetchPolicy, readVoucherReservePolicy } from "./voucher-reserve-policy";
-import {
-  defaultReadTitle,
-  readPromisedRewards,
-  waitingRewardFor,
-} from "./voucher-reserve-promised";
 import {
   selectAllowanceRaise,
   type VoucherAllowanceRefusal,
   type VoucherIssuerReserve,
   type VoucherReturnBasis,
 } from "./voucher-console";
+import { defaultSafeApproval } from "./voucher-reserve-approval";
+import { defaultFetchPolicy, readVoucherReservePolicy } from "./voucher-reserve-policy";
+import {
+  defaultReadTitle,
+  readPromisedRewards,
+  waitingRewardFor,
+} from "./voucher-reserve-promised";
 
-const APPROVAL = parseAbiItem(
-  "event Approval(address indexed owner, address indexed spender, uint256 value)"
-);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Where the reserve read reaches beyond the voucher route's own reads; tests replace each. */
@@ -69,89 +58,38 @@ export interface VoucherReserveSources {
   issuerRoutes?: readonly ServiceIssuerRoute[];
 }
 
-const SAFE_EXEC = parseAbi([
-  "function execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)",
-]);
-
-/** The `approve(spender, amount)` in a call to the token, or null when it is something else. */
-function approvedAmount(data: Hex, spender: Address): bigint | null {
-  try {
-    const call = decodeFunctionData({ abi: erc20Abi, data });
-    return call.functionName === "approve" && same(call.args[0], spender) ? call.args[1] : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * The reserve Safe's own approve: newest `Approval` first, the transaction that emitted it is
- * decoded, a direct `approve` to the token or a Safe `execTransaction` calling it. An approval
- * that decodes neither way (a batch, or one a spend emitted) is passed over.
+ * The returns basis an offer's unit implies: hours come back by usable time, days by access. A
+ * whole word only, so "Sunday" is no day. Null for any other unit.
  */
-async function defaultSafeApproval(input: {
-  token: Address;
-  owner: Address;
-  spender: Address;
-  fromBlock: bigint;
-}): Promise<bigint | null> {
-  const client = getPublicClient(getWagmiConfig(), { chainId: 100 });
-  if (!client || client.chain?.id !== 100) throw new Error("Gnosis reader unavailable");
-  const logs = await client.getLogs({
-    address: input.token,
-    event: APPROVAL,
-    args: { owner: input.owner, spender: input.spender },
-    fromBlock: input.fromBlock,
-    toBlock: "latest",
-  });
-  if (!logs.length) return 0n;
-  for (const log of [...logs].reverse()) {
-    const tx = await client.getTransaction({ hash: log.transactionHash });
-    if (tx.to && same(tx.to, input.token)) {
-      const amount = approvedAmount(tx.input, input.spender);
-      if (amount !== null) return amount;
-    }
-    if (tx.to && same(tx.to, input.owner)) {
-      try {
-        const exec = decodeFunctionData({ abi: SAFE_EXEC, data: tx.input });
-        const [to, , data, operation] = exec.args;
-        if (same(to, input.token) && operation === 0) {
-          const amount = approvedAmount(data, input.spender);
-          if (amount !== null) return amount;
-        }
-      } catch {
-        // Not a Safe transaction: the next approval back may be.
-      }
-    }
-  }
-  return null;
-}
-
-/** The returns basis an offer's unit implies: hours come back by usable time, days by access. */
 function returnsOf(offer: { unitLabel: string; serviceUnits: bigint }): VoucherReturnBasis | null {
   const of = Number(offer.serviceUnits);
   if (!Number.isInteger(of) || of <= 0) return null;
   const unit = offer.unitLabel.toLowerCase();
-  return unit.includes("hour")
+  return /\bhours?\b/.test(unit)
     ? { kind: "usable-hours", of }
-    : unit.includes("day")
+    : /\bdays?\b/.test(unit)
       ? { kind: "access-days", of }
       : null;
 }
 
-/** The terms the issuer's live offers share, "varies" when they differ, null with none read. */
+/**
+ * The terms the issuer's live offers share; "varies" when they differ; null with none read or
+ * when any offer's basis is unknown, since then it can't be said that they share one.
+ */
 function sharedTerms(
   offers: readonly { revision: bigint; unitLabel: string; serviceUnits: bigint }[]
 ): VoucherIssuerReserve["terms"] {
-  if (!offers.length) return null;
-  const [first, ...rest] = offers.map((offer) => ({ offer, returns: returnsOf(offer) }));
-  if (!first!.returns) return "varies";
+  const read = offers.map((offer) => ({ offer, returns: returnsOf(offer) }));
+  if (!read.length || read.some((entry) => entry.returns === null)) return null;
+  const [first, ...rest] = read;
   const shared = rest.every(
     ({ offer, returns }) =>
-      returns?.kind === first!.returns!.kind &&
-      returns.of === first!.returns!.of &&
+      returns!.kind === first!.returns!.kind &&
+      returns!.of === first!.returns!.of &&
       offer.revision === first!.offer.revision
   );
-  return shared ? { version: first!.offer.revision, returns: first!.returns } : "varies";
+  return shared ? { version: first!.offer.revision, returns: first!.returns! } : "varies";
 }
 
 function issuerFor(
@@ -228,7 +166,7 @@ export async function readLiveVoucherReserve(
     }),
     readVoucherReservePolicy(
       asset.reservePolicy,
-      { token, issuer: reserve },
+      { token, issuer: reserve, decimals: asset.decimals },
       deps.fetchPolicy ?? defaultFetchPolicy
     ),
   ]);

@@ -1,6 +1,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import {
+  allowanceRefusalOf,
   type IssuerSafeThreshold,
   parseVoucherAmount,
   type VoucherAllowanceRefusal,
@@ -53,7 +54,10 @@ export function VoucherRaiseAllowanceDialog({
   const base = reserve ? (reserve.allowance.limit ?? reserve.allowance.left) : 0n;
   const ceiling = reserve?.allowance.ceiling ?? null;
   const proposed = base + (waiting?.units ?? 0n);
-  const suggested = ceiling !== null && proposed > ceiling ? ceiling : proposed;
+  // The suggestion never passes either bound: the allowance ceiling or what is in the reserve.
+  const inReserve = reserve?.inReserve ?? 0n;
+  const capped = ceiling !== null && proposed > ceiling ? ceiling : proposed;
+  const suggested = capped > inReserve ? inReserve : capped;
   const text = entry ?? formatUnits(suggested, decimals);
   const allowance = parseVoucherAmount(text, decimals);
   const raise = reserve && allowance !== null ? selectAllowanceRaise(reserve, allowance) : null;
@@ -147,6 +151,19 @@ export function VoucherRaiseAllowanceDialog({
             if (reserve && allowance !== null && valid) await onRaise(reserve, allowance);
           }}
           note={voucherSafeNote(safe, formatMessage)}
+          // The Safe file reads the reserve again; a check it refuses there is said as here.
+          describeFailure={(error) => {
+            const refusal = allowanceRefusalOf(error);
+            return refusal === null
+              ? null
+              : refusal === "reserve-changed"
+                ? formatMessage({
+                    id: "hub.garden.pool.voucher.raise.reserveChanged",
+                    defaultMessage:
+                      "Your reserve changed since this opened. Close it and open it again to see it now.",
+                  })
+                : refusalText(refusal);
+          }}
         >
           {reserve ? (
             <FactList frame="card">
@@ -192,8 +209,8 @@ export function VoucherRaiseAllowanceDialog({
                 value={
                   ceiling === null
                     ? formatMessage({
-                        id: "hub.garden.pool.voucher.fact.ceilingMissing",
-                        defaultMessage: "Not published yet",
+                        id: "hub.garden.pool.voucher.reserve.allowanceCeilingUnset",
+                        defaultMessage: "Not set",
                       })
                     : count(ceiling)
                 }
