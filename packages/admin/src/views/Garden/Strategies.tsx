@@ -198,6 +198,7 @@ export default function GardenStrategiesView({ layout = "page" }: GardenStrategi
               }}
               placeholder={formatMessage({ id: "app.conviction.strategyAddressPlaceholder" })}
               error={addressError || undefined}
+              reserveMessage
               className="mt-4"
               action={
                 <Button

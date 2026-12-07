@@ -234,6 +234,7 @@ export function CreateListingDialog({
                 defaultMessage: "Price per unit (ETH)",
               })}
               error={formErrors.pricePerUnit?.message}
+              reserveMessage
               placeholder="0.00001"
               {...register("pricePerUnit", {
                 required: formatMessage({

@@ -206,6 +206,7 @@ function AddGardenCreatorDialog({
           value={address.input}
           onChange={(event) => address.setInput(event.target.value)}
           error={address.error || undefined}
+          reserveMessage
           disabled={creators.isWriting}
           inputProps={{ autoCapitalize: "none", autoComplete: "off", spellCheck: false }}
         />

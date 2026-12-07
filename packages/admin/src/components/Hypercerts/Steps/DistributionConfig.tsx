@@ -193,6 +193,7 @@ export function DistributionConfig({
                             })
                           : undefined
                       }
+                      reserveMessage
                     />
                   ) : (
                     <EnsAddressWithCopy address={entry.address} labelClassName="type-meta" />

@@ -333,6 +333,7 @@ export function SeedStepHowMuch({
                         )
                       : undefined
                   }
+                  reserveMessage
                   onChange={(event) =>
                     form.setValue(`requirements.${index}.actionUID`, event.target.value, {
                       shouldDirty: true,
@@ -372,6 +373,7 @@ export function SeedStepHowMuch({
                         )
                       : undefined
                   }
+                  reserveMessage
                   onChange={(event) =>
                     form.setValue(
                       `requirements.${index}.requiredCount`,

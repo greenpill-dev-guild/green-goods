@@ -172,6 +172,7 @@ export function CampaignCookieJarSubmittedState({
               })
             : undefined
         }
+        reserveMessage
         action={
           <Button size="sm" type="button" onClick={onUseManualAddress} disabled={!manualAddress}>
             {formatMessage({
