@@ -40,9 +40,11 @@ library CommitmentPoolingCommonLib {
     ///      commitment. It bounds both the total `requiredCount` at creation and the active links.
     ///      The bound protects `CommitmentPoolingCreditLib.assertWorkDecisionsFresh`, the only
     ///      state-changing loop over a commitment's full list that every commitment passes: when the
-    ///      commitment is marked ready it makes one resolver read and one storage read per linked
-    ///      Work, a few million gas at worst on Arbitrum at 500 (`LinkedWorkFreeze500Test` measured
-    ///      4.85M gas cold on 7 Dec 2026, under the 10M per-transaction ceiling those cases hold).
+    ///      commitment freezes for confirmation (marked ready, by hand or automatically) and on the
+    ///      dispute-resolution confirm path, it makes one resolver read and one storage read per
+    ///      linked Work, a few million gas at worst on Arbitrum at 500 (`LinkedWorkFreeze500Test`
+    ///      measured 4.85M gas cold on 7 Dec 2026, under the 10M per-transaction ceiling those cases
+    ///      hold). `syncWorkDecisions` checks only the decisions it is given.
     ///      Unlinking scans the list once to swap-and-pop, and `getLinkedWorkUIDs` returns it whole;
     ///      both stay linear in the same bound.
     uint256 internal constant MAX_LINKED_WORKS_PER_COMMITMENT = 500;

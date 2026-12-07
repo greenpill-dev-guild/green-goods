@@ -6,7 +6,6 @@ import { Attestation } from "@eas/IEAS.sol";
 import { ICommitmentPoolingModule } from "../../interfaces/ICommitmentPoolingModule.sol";
 import { IWorkDecisionSequenceResolver } from "../../interfaces/IWorkDecisionSequenceResolver.sol";
 import { CommitmentPoolingCommonLib } from "./CommonLib.sol";
-import { CommitmentPoolingCreditLib } from "./CreditLib.sol";
 import { CommitmentPoolingGuardLib } from "./GuardLib.sol";
 import { CommitmentPoolingWorkCreditLib } from "./WorkCreditLib.sol";
 
@@ -16,8 +15,8 @@ import { CommitmentPoolingWorkCreditLib } from "./WorkCreditLib.sol";
 /// @dev The resolver hook is deliberately non-blocking, so a dropped call leaves a Work behind at
 ///      a stale local sequence. This is the recovery path, and it is fail-closed where the hook is
 ///      forgiving: every supplied decision must verify on EAS, carry a resolver-owned sequence,
-///      and belong to this commitment, and the caller cannot cherry-pick which linked Work to
-///      refresh. Runs via DELEGATECALL from `CommitmentPoolingModule`.
+///      and belong to this commitment, and no freeze can leave a linked Work stale. Runs via
+///      DELEGATECALL from `CommitmentPoolingModule`.
 library CommitmentPoolingSyncLib {
     /// @notice Detaches a Work whose credit is not currently active from its commitment.
     function unlinkWork(
@@ -115,11 +114,10 @@ library CommitmentPoolingSyncLib {
             counted = counted || applied;
         }
 
-        // The complete active-link set — not just the supplied subset — must be current before any
-        // freeze, so omitting a stale linked Work reverts the whole catch-up.
-        CommitmentPoolingCreditLib.assertWorkDecisionsFresh(
-            env, commitmentWorkUIDs, latestWorkDecisionSequence, commitmentId
-        );
+        // Only the supplied decisions are checked here, so a commitment with more stale links than
+        // one call carries catches up over several calls (PRD-1608). The complete active-link set
+        // must still be current before any freeze: `freezeAndReady` asserts it, so a batch that
+        // would freeze while another linked Work is stale reverts.
         if (counted) {
             CommitmentPoolingWorkCreditLib.evaluateAutomaticReady(
                 env,
