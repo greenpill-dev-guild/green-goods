@@ -209,7 +209,7 @@ export function approvedMembershipCycle(
     blocked(
       caseId + " needs remaining capacity for " + needed + " broadcasts, including restoration."
     );
-  return scoped;
+  return { ...scoped, remaining: scoped.maxBroadcasts - used };
 }
 
 export async function requireExistingProtocolHat(account: Address) {

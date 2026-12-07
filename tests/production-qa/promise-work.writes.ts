@@ -326,7 +326,21 @@ test.describe("Recovering the gardener's Work draft", () => {
     });
     await app.getByRole("button", { name: "Upload Work", exact: true }).click();
     await passUploadTerms(app, qa);
-    await expect(app.getByText(/wallet request expired/i).first()).toBeVisible({ timeout: 120000 });
+    // The catalog wants the expiry on the review step. Since the admitted send path counts an
+    // expired wallet request as possibly sent (classifySendFailure), the App may instead close the
+    // wizard and list the Work in Your Work as "Checking whether it was sent" until the chain
+    // settles it. Name that outcome rather than wait out the timeout.
+    const expiredNotice = app.getByText(/wallet request expired/i).first();
+    const checking = app
+      .getByRole("dialog", { name: "Your Work" })
+      .getByRole("button", { name: /Checking whether it was sent/i })
+      .first();
+    await expect(expiredNotice.or(checking)).toBeVisible({ timeout: 120000 });
+    expect(
+      await checking.isVisible(),
+      "The App closed the review step and listed the expired send as 'Checking whether it was sent' in Your Work, with no Submit Again on Review"
+    ).toBe(false);
+    await expect(expiredNotice).toBeVisible();
     const retry = app.getByRole("button", { name: "Submit Again", exact: true });
     await expect(retry).toBeEnabled();
     expect(qa.broadcasts).toHaveLength(0);
