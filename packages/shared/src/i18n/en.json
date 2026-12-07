@@ -9593,5 +9593,7 @@
   "hub.garden.pool.voucher.report.send": "Send for Confirmation",
   "hub.garden.pool.voucher.report.notSentTitle": "Reported, not sent yet",
   "hub.garden.pool.voucher.report.notSentBody": "The report is on the promise, but it hasn’t gone to {name} to confirm. Send it now.",
-  "hub.garden.pool.voucher.row.notSent": "Not sent"
+  "hub.garden.pool.voucher.row.notSent": "Not sent",
+  "app.voucher.rd.sh.awaitReturnT": "Waiting on {issuer}'s return",
+  "app.voucher.rd.sh.awaitReturnB": "Your visit was cut short, so {issuer} first sets what can come back to you. The split opens here once it has."
 }

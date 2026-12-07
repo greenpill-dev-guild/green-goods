@@ -114,14 +114,20 @@ export function ServiceSplitSheet({
           ? t("rd.sh.chkL", minutes)
           : `${t("rd.sh.delivered")}: ${deliveredValue}`;
   const total = Number(split.release + split.refund) || 1;
+  // A day the steward reported cut short waits for the issuer's authorizeReturn ceiling: until it
+  // lands there is no split to approve, only the report and what it waits on.
+  const awaitingReturn =
+    report !== null && report.usableHours < report.ofHours && (proposed?.ceiling ?? 0n) === 0n;
   // Delivered in full, nothing comes back: the question is the visit itself, not a split.
-  const plain = confirms && delivered && split.refund === 0n;
+  const plain = !awaitingReturn && confirms && delivered && split.refund === 0n;
   const hubDay = view.profile === "hubDay";
   const question = !confirms
     ? null
-    : plain
-      ? t(hubDay ? "rd.sh.visitAskS" : "rd.sh.visitAsk")
-      : t(hubDay ? "rd.sh.visitShortS" : "rd.sh.visitShort");
+    : awaitingReturn
+      ? t(hubDay ? "rd.sh.visitShortS" : "rd.sh.visitShort")
+      : plain
+        ? t(hubDay ? "rd.sh.visitAskS" : "rd.sh.visitAsk")
+        : t(hubDay ? "rd.sh.visitShortS" : "rd.sh.visitShort");
   return (
     <DialogShell
       open={open}
@@ -130,14 +136,14 @@ export function ServiceSplitSheet({
       title={t(confirms ? "rd.sh.visitTitle" : "rd.sh.splitTitle")}
       description={title}
       size="md"
-      sheetSize={plain ? "tall" : "full"}
+      sheetSize={plain || awaitingReturn ? "tall" : "full"}
       actions={{
         primary: {
           label: t(
             !confirms ? "rd.sh.approve" : plain ? "rd.sh.visitConfirm" : "rd.sh.visitConfirmSplit"
           ),
           loading: isPending,
-          disabled: (!plain && delivered && !received) || !refundValid,
+          disabled: awaitingReturn || (!plain && delivered && !received) || !refundValid,
           onClick: () => onApprove(split),
         },
         secondary: onReport
@@ -179,7 +185,12 @@ export function ServiceSplitSheet({
             {report.note ? <FactRow label={t("rd.vr.note")} value={report.note} /> : null}
           </FactList>
         ) : null}
-        {plain ? null : (
+        {awaitingReturn ? (
+          <Alert variant="info" title={t("rd.sh.awaitReturnT")} className="p-3">
+            {t("rd.sh.awaitReturnB")}
+          </Alert>
+        ) : null}
+        {plain || awaitingReturn ? null : (
           <div
             className="flex h-8 overflow-hidden rounded-[var(--radius-md)] border border-stroke-soft-200 text-xs font-bold"
             role="img"
@@ -204,43 +215,45 @@ export function ServiceSplitSheet({
             ) : null}
           </div>
         )}
-        <FactList frame="inset">
-          {delivered ? (
+        {awaitingReturn ? null : (
+          <FactList frame="inset">
+            {delivered ? (
+              <FactRow
+                label={t("rd.sh.delivered")}
+                value={detailed(deliveredValue, t("rd.sh.deliveredSub"))}
+              />
+            ) : null}
             <FactRow
-              label={t("rd.sh.delivered")}
-              value={detailed(deliveredValue, t("rd.sh.deliveredSub"))}
-            />
-          ) : null}
-          <FactRow
-            label={t("rd.sh.toSun")}
-            value={detailed(
-              t("rd.sh.toSunV", { rel, unit: w.unit(split.release) }),
-              split.release === 0n
-                ? null
-                : view.profile === "access"
-                  ? t("rd.sh.toSunC", { done })
-                  : view.profile === "hubDay"
-                    ? t("rd.sh.toSunS")
-                    : view.profile === "minutes"
-                      ? t("rd.sh.toSunL", { done })
-                      : null
-            )}
-          />
-          {plain ? null : (
-            <FactRow
-              label={t("rd.sh.toYou")}
+              label={t("rd.sh.toSun")}
               value={detailed(
-                t("rd.sh.toYouV", { back, unit: w.unit(split.refund) }),
-                split.refund > 0n
-                  ? t("rd.sh.toYouSub")
-                  : view.profile === "hubDay"
-                    ? t("rd.sh.toYouNone")
-                    : null
+                t("rd.sh.toSunV", { rel, unit: w.unit(split.release) }),
+                split.release === 0n
+                  ? null
+                  : view.profile === "access"
+                    ? t("rd.sh.toSunC", { done })
+                    : view.profile === "hubDay"
+                      ? t("rd.sh.toSunS")
+                      : view.profile === "minutes"
+                        ? t("rd.sh.toSunL", { done })
+                        : null
               )}
             />
-          )}
-        </FactList>
-        {proposed && proposed.ceiling > 0n ? (
+            {plain ? null : (
+              <FactRow
+                label={t("rd.sh.toYou")}
+                value={detailed(
+                  t("rd.sh.toYouV", { back, unit: w.unit(split.refund) }),
+                  split.refund > 0n
+                    ? t("rd.sh.toYouSub")
+                    : view.profile === "hubDay"
+                      ? t("rd.sh.toYouNone")
+                      : null
+                )}
+              />
+            )}
+          </FactList>
+        )}
+        {!awaitingReturn && proposed && proposed.ceiling > 0n ? (
           <FormField
             label={t("rd.sh.refundField")}
             htmlFor={refundId}
@@ -264,7 +277,7 @@ export function ServiceSplitSheet({
             />
           </FormField>
         ) : null}
-        {!plain && delivered ? (
+        {!awaitingReturn && !plain && delivered ? (
           <label
             htmlFor={checkboxId}
             className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-lg)] bg-bg-weak-50 p-3 text-sm text-text-strong-950"
@@ -280,7 +293,7 @@ export function ServiceSplitSheet({
             <span>{check}</span>
           </label>
         ) : null}
-        {plain ? null : (
+        {plain || awaitingReturn ? null : (
           <Alert variant="info" title={t("rd.sh.finalT")} className="p-3">
             {t("rd.sh.finalB")}
           </Alert>

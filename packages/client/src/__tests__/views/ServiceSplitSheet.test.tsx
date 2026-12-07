@@ -265,6 +265,34 @@ describe("Confirm Your Visit with the steward's report", () => {
     );
   });
 
+  // The split can't open before the issuer's authorizeReturn ceiling exists: a day cut short with no
+  // ceiling yet shows the report and waits on the issuer's return.
+  it("waits on the issuer's return before opening the split of a day cut short", async () => {
+    const onApprove = vi.fn();
+    renderWithProviders(
+      <ServiceSplitSheet
+        open
+        onOpenChange={() => undefined}
+        view={hubDay(null)}
+        title="Hub day, up to 4 hours"
+        confirms
+        isPending={false}
+        onApprove={onApprove}
+        onReport={null}
+        report={report}
+      />
+    );
+    expect(screen.getByText("2 of 4 hours")).toBeTruthy();
+    expect(screen.getByText("Waiting on Tech and Sun's return")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /back to you/i })).toBeNull();
+    expect(screen.queryByLabelText("Change what comes back")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const approve = screen.getByRole("button", { name: "Approve Split and Confirm" });
+    expect(approve).toBeDisabled();
+    await userEvent.click(approve);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
   it("lets the member change the split within the issuer's ceiling before approving", async () => {
     const onApprove = render(hubDay(vouchers(0.5)));
     const back = screen.getByLabelText("Change what comes back");

@@ -9593,5 +9593,7 @@
   "hub.garden.pool.voucher.report.send": "Enviar para confirmação",
   "hub.garden.pool.voucher.report.notSentTitle": "Informado, ainda não enviado",
   "hub.garden.pool.voucher.report.notSentBody": "O relatório está na promessa, mas ainda não chegou a {name} para confirmar. Envie agora.",
-  "hub.garden.pool.voucher.row.notSent": "Não enviado"
+  "hub.garden.pool.voucher.row.notSent": "Não enviado",
+  "app.voucher.rd.sh.awaitReturnT": "Aguardando a devolução de {issuer}",
+  "app.voucher.rd.sh.awaitReturnB": "Sua visita foi encurtada, então {issuer} primeiro define o que pode voltar para você. A divisão abre aqui quando isso acontecer."
 }
