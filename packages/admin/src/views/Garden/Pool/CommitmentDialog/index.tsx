@@ -161,6 +161,13 @@ function CommitmentRecord({
   const evidenceOnly =
     (detail?.requirements.length ?? 0) === 0 && commitment.commitmentType !== "DOMAIN_IMPACT";
   const blockedReason = dialog.isOnline ? undefined : offlineNote;
+  const markReadyBlockedReason = dialog.reconciliation.markReadyHistoryIncomplete
+    ? formatMessage({
+        id: "hub.garden.pool.commitment.markReady.historyIncomplete",
+        defaultMessage:
+          "The latest decisions for linked work must be recorded before you can mark this promise ready.",
+      })
+    : undefined;
   const closeDialog = () => setOpen(null);
 
   return (
@@ -221,6 +228,7 @@ function CommitmentRecord({
           can={can}
           actDisabled={actDisabled}
           blockedReason={blockedReason}
+          markReadyBlockedReason={markReadyBlockedReason}
           showAcceptedActs={commitment.onchainState === "ACCEPTED"}
           reconciliation={dialog.reconciliation}
           onOpenDialog={setOpen}
@@ -324,6 +332,7 @@ function CommitmentRecord({
         tone={tone}
         acts={acts}
         blockedReason={blockedReason}
+        markReadyBlockedReason={markReadyBlockedReason}
         target={target}
         untaken={untaken}
         escrowed={commitment.direction === "OFFER" && Boolean(voucherOutcomes?.payment)}

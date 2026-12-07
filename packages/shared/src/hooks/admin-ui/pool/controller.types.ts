@@ -265,6 +265,7 @@ export interface CommitmentDialogActs {
 }
 
 export interface CommitmentWorkReconciliation {
+  markReadyHistoryIncomplete?: boolean;
   candidates: CommitmentWorkDecision[];
   count: number;
   decisionUIDs: HexString[];

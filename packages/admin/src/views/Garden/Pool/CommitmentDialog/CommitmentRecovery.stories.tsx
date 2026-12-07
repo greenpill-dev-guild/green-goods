@@ -12,7 +12,7 @@ const meta: Meta<typeof CommitmentRecovery> = {
     docs: {
       description: {
         component:
-          "What a steward can do while a commitment sits accepted and the ordinary path has stalled: mark it ready, attach the assessment it waits on, or call it off. Each act records a reason, and the member reads that reason rather than the bare state. The override reads differently for a proof-only record than for a Work-backed one, but both are offered it.",
+          "What a steward can do while a commitment sits accepted and the ordinary path has stalled: mark it ready, attach the assessment it waits on, or call it off. Each act records a reason, and the member reads that reason rather than the bare state. The override reads differently for a proof-only record than for a Work-backed one. Linked-work decisions must be current for either override.",
       },
     },
   },
@@ -50,6 +50,16 @@ export const AssessmentRequired: Story = {
  */
 export const WorkBacked: Story = {
   args: { evidenceOnly: false },
+};
+
+export const DecisionHistoryIncomplete: Story = {
+  args: {
+    evidenceOnly: false,
+    can: { ...dialog.can, markReady: false, syncWorkDecisions: true },
+    markReadyBlockedReason:
+      "The latest decisions for linked work must be recorded before you can mark this promise ready.",
+    reconciliation: { ...dialog.reconciliation, count: 1 },
+  },
 };
 
 export const Offline: Story = {

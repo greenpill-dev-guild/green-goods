@@ -52,7 +52,10 @@ import { useClaimDecisions } from "./useClaimDecisions";
 import { useCommitmentQueuedSends } from "./useCommitmentQueuedSends";
 import { useEditsTermsFromGroup } from "./useEditsTermsFromGroup";
 import { claimActKey } from "../../../modules/transactions/act-phase";
-import { useCommitmentWorkDecisions } from "../../commitment-pooling/useCommitmentWorkDecisions";
+import {
+  useCommitmentWorkDecisions,
+  useMarkReadyHistoryIncomplete,
+} from "../../commitment-pooling/useCommitmentWorkDecisions";
 import {
   useCommitment,
   useCommitmentActivity,
@@ -279,6 +282,12 @@ export function useCommitmentDialogController(input: {
       !mutation.isPending,
   });
 
+  const markReadyHistoryIncomplete = useMarkReadyHistoryIncomplete({
+    chainId,
+    commitmentId,
+    account: viewer,
+    enabled: can.markReady && isOnline,
+  });
   const reconciliationDecisionUIDs = workDecisions.reconciliationCandidates.flatMap((row) =>
     row.currentDecisionUID ? [row.currentDecisionUID] : []
   );
@@ -445,8 +454,9 @@ export function useCommitmentDialogController(input: {
     confirmation,
     isDue,
     hasPendingJob,
-    can,
+    can: { ...can, markReady: can.markReady && !markReadyHistoryIncomplete },
     reconciliation: {
+      markReadyHistoryIncomplete,
       candidates: workDecisions.reconciliationCandidates,
       count: workDecisions.reconciliationCandidates.length,
       decisionUIDs: reconciliationDecisionUIDs,

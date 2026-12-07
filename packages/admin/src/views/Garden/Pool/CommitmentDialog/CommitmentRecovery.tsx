@@ -19,6 +19,7 @@ export function CommitmentRecovery({
   can,
   actDisabled,
   blockedReason,
+  markReadyBlockedReason,
   showAcceptedActs = true,
   reconciliation,
   onOpenDialog,
@@ -31,6 +32,7 @@ export function CommitmentRecovery({
   can: CommitmentDialogController["can"];
   actDisabled: boolean;
   blockedReason?: string;
+  markReadyBlockedReason?: string;
   /** Keep reconciliation read-back visible after the record advances. */
   showAcceptedActs?: boolean;
   reconciliation: CommitmentDialogController["reconciliation"];
@@ -174,16 +176,17 @@ export function CommitmentRecovery({
                     })}
               </span>{" "}
               <span className="text-text-soft">
-                {evidenceOnly
-                  ? formatMessage({
-                      id: "hub.garden.pool.commitment.accepted.cannotConfirmHint",
-                      defaultMessage: "A steward can mark it ready with a recorded reason.",
-                    })
-                  : formatMessage({
-                      id: "hub.garden.pool.commitment.accepted.workStalledHint",
-                      defaultMessage:
-                        "A steward can mark it ready with a recorded reason. The credit already verified still counts.",
-                    })}
+                {markReadyBlockedReason ??
+                  (evidenceOnly
+                    ? formatMessage({
+                        id: "hub.garden.pool.commitment.accepted.cannotConfirmHint",
+                        defaultMessage: "A steward can mark it ready with a recorded reason.",
+                      })
+                    : formatMessage({
+                        id: "hub.garden.pool.commitment.accepted.workStalledHint",
+                        defaultMessage:
+                          "A steward can mark it ready with a recorded reason. The credit already verified still counts.",
+                      }))}
               </span>
             </p>
             <Button

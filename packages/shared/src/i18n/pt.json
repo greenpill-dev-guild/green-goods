@@ -5150,6 +5150,8 @@
   "hub.garden.pool.commitment.loading": "Carregando a promessa",
   "hub.garden.pool.commitment.markReady.confirm": "Marcar pronto",
   "hub.garden.pool.commitment.markReady.description": "Uma anulação do responsável, separada do envio para confirmação. Passa a promessa para Pronto sem o envio do destinatário; o motivo fica salvo e aparece na linha do tempo do membro.",
+  "hub.garden.pool.commitment.markReady.error": "Não foi possível marcar esta promessa como pronta. Revise a promessa e tente novamente.",
+  "hub.garden.pool.commitment.markReady.historyIncomplete": "Para marcar esta promessa como pronta, é preciso registrar as decisões mais recentes sobre o trabalho vinculado.",
   "hub.garden.pool.commitment.markReady.suggestion.device": "O destinatário não tem dispositivo",
   "hub.garden.pool.commitment.markReady.suggestion.field": "Verificado em campo",
   "hub.garden.pool.commitment.markReady.suggestion.gathering": "Acordado no encontro",

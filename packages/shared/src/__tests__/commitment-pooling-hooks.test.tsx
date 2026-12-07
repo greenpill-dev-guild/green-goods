@@ -1,6 +1,8 @@
 /** @vitest-environment happy-dom */
 
 import { act, waitFor } from "@testing-library/react";
+import commitmentPoolingAbi from "@green-goods/contracts/abis/ICommitmentPoolingModule.json";
+import { ContractFunctionRevertedError, encodeErrorResult, type Abi } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../config/query-keys";
@@ -66,10 +68,21 @@ const mocks = await vi.hoisted(async () => ({
   getCommitmentActivity: vi.fn(),
   getPoolMemberHistory: vi.fn(),
   getViewerConfirmedCommitmentIds: vi.fn(),
+  simulateMarkReady: vi.fn(),
   viewer: "0x2222222222222222222222222222222222222222" as string | null,
   jobs: { enqueue: vi.fn(), isPending: false },
   queueState: { pendingCommitmentIds: new Set<string>() },
   protocolPool: { poolId: null as bigint | null, rootGarden: null, isRegistered: false },
+}));
+
+vi.mock("@wagmi/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@wagmi/core")>()),
+  simulateContract: mocks.simulateMarkReady,
+}));
+
+vi.mock("../config/appkit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/appkit")>()),
+  getWagmiConfig: () => ({}),
 }));
 
 vi.mock("../ontology/query", () => ({
@@ -1029,6 +1042,46 @@ describe("useCommitmentDialogController", () => {
     await waitFor(() => expect(closed.result.current.commitment).not.toBeNull());
     expect(closed.result.current.can.markReady).toBe(false);
     closed.unmount();
+  });
+
+  it("blocks Mark Ready for a confirmed history mismatch and recovers after a fresh read", async () => {
+    const abi = commitmentPoolingAbi as Abi;
+    const functionName = "markReadyForConfirmation";
+    const data = encodeErrorResult({
+      abi,
+      errorName: "IncompleteDecisionHistory",
+      args: [`0x${"ab".repeat(32)}`, 2n, 1n],
+    });
+    mocks.simulateMarkReady
+      .mockRejectedValueOnce(new ContractFunctionRevertedError({ abi, functionName, data }))
+      .mockRejectedValueOnce(new Error("RPC unavailable"))
+      .mockResolvedValueOnce(undefined);
+    const queryClient = createTestQueryClient();
+    const { result } = renderHookWithProviders(
+      () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+      { queryClient }
+    );
+
+    await waitFor(() =>
+      expect(result.current.reconciliation.markReadyHistoryIncomplete).toBe(true)
+    );
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.can.cancel).toBe(true);
+    expect(mocks.simulateMarkReady).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ account: STEWARD, chainId: 42161, functionName })
+    );
+
+    const refresh = () =>
+      act(() =>
+        queryClient.invalidateQueries({ queryKey: queryKeys.commitmentPooling.all(42161) })
+      );
+    await refresh();
+    await waitFor(() => expect(result.current.can.markReady).toBe(true));
+    expect(result.current.reconciliation.markReadyHistoryIncomplete).toBe(false);
+    await refresh();
+    expect(result.current.can.markReady).toBe(true);
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   // ConfirmLib.confirmFulfillment reverts AlreadyConfirmed on a repeat, and a

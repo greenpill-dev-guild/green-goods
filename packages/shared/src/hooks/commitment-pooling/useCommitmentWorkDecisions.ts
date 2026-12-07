@@ -1,4 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { simulateContract } from "@wagmi/core";
+import { BaseError, ContractFunctionRevertedError } from "viem";
+import { getWagmiConfig } from "../../config/appkit";
+import { isDemoPoolingActive } from "../../modules/commitment-pooling/demo/demo-mode";
+import { CommitmentPoolingModuleABI, getNetworkContracts } from "../../utils/blockchain/contracts";
+import { reviewRefreshOptions } from "./review-refresh";
 import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import {
@@ -44,4 +50,44 @@ export function useCommitmentWorkDecisions(input: {
     reconciliationCandidates: decisions.filter((row) => row.state === "readyToReconcile"),
     readAvailable: !query.isError && (workUIDs.length === 0 || query.isSuccess),
   };
+}
+
+/** The index exposes credit changes, while the module can apply a decision without changing credit. */
+export function useMarkReadyHistoryIncomplete(input: {
+  chainId: number;
+  commitmentId: bigint;
+  account?: Address;
+  enabled: boolean;
+}): boolean {
+  const { chainId, commitmentId, account } = input;
+  const enabled = input.enabled && Boolean(account) && !isDemoPoolingActive();
+  const query = useQuery({
+    queryKey: commitmentPoolingKeys.markReadyDecisionHistory(chainId, commitmentId, account),
+    queryFn: async () => {
+      if (!account) return null;
+      try {
+        await simulateContract(getWagmiConfig(), {
+          address: getNetworkContracts(chainId).commitmentPoolingModule,
+          abi: CommitmentPoolingModuleABI,
+          functionName: "markReadyForConfirmation",
+          args: [commitmentId, "Readiness check"],
+          chainId,
+          account,
+        });
+        return false;
+      } catch (error) {
+        const revert =
+          error instanceof BaseError
+            ? error.walk((cause) => cause instanceof ContractFunctionRevertedError)
+            : null;
+        return revert instanceof ContractFunctionRevertedError &&
+          revert.data?.errorName === "IncompleteDecisionHistory"
+          ? true
+          : null;
+      }
+    },
+    enabled,
+    ...reviewRefreshOptions(enabled),
+  });
+  return enabled && query.data === true;
 }

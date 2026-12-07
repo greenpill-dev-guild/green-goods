@@ -5150,6 +5150,8 @@
   "hub.garden.pool.commitment.loading": "Loading the promise",
   "hub.garden.pool.commitment.markReady.confirm": "Mark Ready",
   "hub.garden.pool.commitment.markReady.description": "A steward override, separate from sending for confirmation. Moves the promise to Ready without the recipient’s send; the reason is stored and shows in the member timeline.",
+  "hub.garden.pool.commitment.markReady.error": "Couldn’t mark this promise ready. Check the promise and try again.",
+  "hub.garden.pool.commitment.markReady.historyIncomplete": "The latest decisions for linked work must be recorded before you can mark this promise ready.",
   "hub.garden.pool.commitment.markReady.suggestion.device": "Recipient has no device",
   "hub.garden.pool.commitment.markReady.suggestion.field": "Checked in the field",
   "hub.garden.pool.commitment.markReady.suggestion.gathering": "Agreed at the gathering",
