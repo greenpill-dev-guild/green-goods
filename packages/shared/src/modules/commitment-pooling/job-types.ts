@@ -1,6 +1,6 @@
 import type { Hex } from "viem";
 import type { Address, WorkUploadConsent } from "../../types/domain";
-import type { CommitmentVisitReportRecord } from "./evidence";
+import type { CommitmentVisitRecord } from "./evidence";
 import type { CommitmentMetadataV1 } from "./metadata";
 import type { CommitmentCycleRecord } from "./types-core";
 
@@ -130,7 +130,7 @@ export interface EvidenceJobPayload extends MembershipGatedJobPayload {
   media?: File[];
   audioNotes?: File[];
   /** A hub day's visit report, pinned in the evidence document beside the note and photos. */
-  visitReport?: CommitmentVisitReportRecord;
+  visit?: CommitmentVisitRecord;
 }
 
 interface WorkLinkJobPayloadBase extends MembershipGatedJobPayload {

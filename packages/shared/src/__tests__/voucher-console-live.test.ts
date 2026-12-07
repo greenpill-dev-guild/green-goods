@@ -338,24 +338,41 @@ describe("live voucher steward integration", () => {
           ? {
               data: {
                 CommitmentEvent: Object.keys(evidence).map((cid, index) => ({
-                  id: `42161-${cid}`,
+                  id: `42161-0x${"e".repeat(64)}-${index}`,
                   chainId: 42161,
                   commitmentId: "7",
+                  eventType: "EVIDENCE_ATTACHED",
                   actor: f.wallet.account,
                   data: cid,
+                  txHash: `0x${String(index).repeat(64)}`,
                   timestamp: 1_000 - index,
                 })),
               },
             }
-          : setups
+          : query.includes("VoucherPromiseFacts")
+            ? {
+                data: {
+                  // The holder leads this promise in the fixture, so its evidence may report.
+                  Commitment: [
+                    {
+                      id: "42161-7",
+                      chainId: 42161,
+                      commitmentId: "7",
+                      leadProvider: f.wallet.account,
+                      dueDate: "1800000000",
+                      cycleEntityId: null,
+                    },
+                  ],
+                },
+              }
+            : setups
       ) as GraphQLReader["query"];
       const readJson = vi.fn(async (cid: string) => evidence[cid]);
       return { ...f, readJson, deps: { ...f.deps, issuerRoutes, readJson } };
     };
     const visitReport = (usableHours: number) => ({
       version: 1,
-      visitReport: {
-        version: 1,
+      visit: {
         visitedOn: "2026-12-04",
         checkedIn: true,
         usableHours,
@@ -378,7 +395,10 @@ describe("live voucher steward integration", () => {
         hours: 1,
         report: null,
         sent: false,
+        returnCeiling: 0n,
       });
+      // The promise's own due date, after which anyone may expire it.
+      expect(view.bookings[0]!.dueAt).toBe(1_800_000_000);
     });
 
     // PRD-1668: a report whose send for confirmation didn't go still waits on the steward.

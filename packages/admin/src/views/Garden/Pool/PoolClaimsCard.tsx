@@ -312,7 +312,10 @@ export function PoolClaimsCard({
               ? queueBookingTag(booking, due!, vouchers, intl, nowMs)
               : doneHere
                 ? queueDoneTag(booking, doneHere.act, name, formatMessage)
-                : null
+                : // Settled elsewhere: a hub day reported and sent reads as ready for the member.
+                  booking.service.kind === "visit" && booking.service.sent
+                  ? queueBookedTag(booking, vouchers, intl, nowMs)
+                  : null
           }
           nowMs={nowMs}
           onOpen={promise ? () => onOpenPromise(promise) : undefined}

@@ -7,7 +7,8 @@ import { expect, screen, userEvent, within } from "storybook/test";
 import { STORYBOOK_NOW_SECONDS } from "../../../../../shared/.storybook/fixtures";
 import { VoucherReportVisitDialog } from "./VoucherBookingDialogs";
 import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pooling/pool-console";
-import { STORY_MARA_REPORTED, STORY_MARA_VISIT, nameVoucherMembers } from "./poolStoryVouchers";
+import { STORY_MARA_REPORTED } from "./poolStoryHubDays";
+import { STORY_MARA_VISIT, nameVoucherMembers } from "./poolStoryVouchers";
 
 function inLocale(locale: "es" | "pt") {
   return (Story: ComponentType) => (

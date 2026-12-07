@@ -81,7 +81,7 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
         return;
       }
       if (!entry) throw new Error("Enter the visit's report first");
-      const visitReport = voucherVisitReportRecord(entry, visit.hours);
+      const visitRecord = voucherVisitReportRecord(entry, visit.hours);
       // The report credits the promise's lead provider, a service offer's only contributor.
       const promise = await getCommitmentDetail(chainId, commitmentId);
       const provider = promise?.commitment.leadProvider ?? promise?.commitment.creator ?? null;
@@ -98,7 +98,7 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
           gardenAddress: garden,
           creditedContributors: [provider],
           uploadConsent,
-          visitReport,
+          visit: visitRecord,
           ...(entry.note?.trim() ? { note: entry.note.trim() } : {}),
           ...(entry.photos.length > 0 ? { media: [...entry.photos] } : {}),
         },
@@ -108,7 +108,9 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
         },
       });
       if (proof !== "landed") throw new Error("The visit's report wasn't added");
-      // A wallet that can't send both as one request signs the send second, here.
+      // Add and Send is one request only from a passkey account (kernel 0.3.3 on Arbitrum,
+      // `batch-enablement.ts`). A wallet steward signs twice: the report, then its send here, so
+      // Send for Confirmation is a normal path for them, not only a recovery.
       if (!sendsProofWithItsSend && sendJobId)
         await sendQueued({ jobId: sendJobId, commitmentId }).catch((error: unknown) => {
           throw new Error("The report was added, but not sent for confirmation", {

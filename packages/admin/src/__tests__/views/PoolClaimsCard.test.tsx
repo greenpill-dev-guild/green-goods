@@ -544,7 +544,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
       it("lists each booking act that waits on the steward: a visit to report until it lands, a return to propose, a transfer to retry", () => {
         queue(bookingsFor([visited, reported, endedEarly, failed]));
         const report = screen.getByTestId("pool-booking-43");
-        expect(within(report).getByText("Visit to report")).toBeInTheDocument();
+        expect(within(report).getByText("Report due")).toBeInTheDocument();
         expect(within(report).getByRole("button", { name: "Report Visit…" })).toBeEnabled();
         expect(screen.queryByTestId("pool-booking-44")).not.toBeInTheDocument();
         expect(
@@ -570,6 +570,48 @@ describe("PoolClaimsCard (Review Promises)", () => {
         expect(within(row).getByText("Reported but not sent")).toBeInTheDocument();
         expect(within(row).getByRole("button", { name: "Send for Confirmation…" })).toBeEnabled();
         expect(screen.queryByTestId("pool-booking-46")).not.toBeInTheDocument();
+      });
+
+      // A visit reported short of its day waits on the issuer's return before the member can
+      // confirm the split; the promise's due date rides each row.
+      it("lists a visit reported cut short with no return yet as Propose Return, with its due date", () => {
+        const short = (commitmentId: bigint, returnCeiling: bigint): VoucherBooking => {
+          const base = started(commitmentId, LINA, true, true);
+          return {
+            ...base,
+            service: {
+              ...(base.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
+              report: {
+                visitedOn: "2026-12-04",
+                checkedIn: true,
+                usableHours: 2,
+                ofHours: 4,
+                photos: 1,
+              },
+              returnLimit: VOUCHER,
+              returnCeiling,
+            },
+            dueAt: NOW - 86_400,
+          };
+        };
+        queue(bookingsFor([short(45n, 0n), short(46n, VOUCHER / 2n)]));
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Cut short, return to propose")).toBeInTheDocument();
+        expect(within(row).getByRole("button", { name: "Propose Return…" })).toBeEnabled();
+        expect(
+          within(row).getByText(/2 of 4 hours reported · Past due .*, anyone can expire it/)
+        ).toBeInTheDocument();
+        // Once a return is proposed, it waits on the member's split.
+        expect(screen.queryByTestId("pool-booking-46")).not.toBeInTheDocument();
+      });
+
+      it("reads a visit sent elsewhere as reported and ready", () => {
+        const unsent = started(45n, LINA, true, false);
+        const view = queue(bookingsFor([unsent]));
+        view.rerender({}, bookingsFor([{ ...unsent, service: { ...unsent.service, sent: true } }]));
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Reported and ready")).toBeInTheDocument();
+        expect(within(row).getByText("4 of 4 hours reported")).toBeInTheDocument();
       });
 
       it("opens a report that wasn't sent to send it, not to report it again", async () => {

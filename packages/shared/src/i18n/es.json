@@ -7982,7 +7982,6 @@
   "hub.garden.pool.voucher.act.retry": "Reintentar transferencia",
   "hub.garden.pool.voucher.row.takes": "Requiere {vouchers}",
   "hub.garden.pool.voucher.row.holder": "reservó",
-  "hub.garden.pool.voucher.queue.visitToReport": "Visita por informar",
   "hub.garden.pool.voucher.queue.returnToPropose": "Devolución por proponer",
   "hub.garden.pool.voucher.queue.booked": "Reservado",
   "hub.garden.pool.voucher.queue.reported": "Informada",
@@ -9588,5 +9587,10 @@
   "public.reporting.pairing.copy": "Copiar código",
   "hub.garden.pool.voucher.act.send": "Enviar para confirmar…",
   "hub.garden.pool.voucher.queue.reportedNotSent": "Informado, sin enviar",
-  "hub.garden.pool.voucher.queue.sent": "Enviado"
+  "hub.garden.pool.voucher.queue.sent": "Enviado",
+  "hub.garden.pool.voucher.queue.reportDue": "Informe pendiente",
+  "hub.garden.pool.voucher.queue.cutShort": "Interrumpida, devolución por proponer",
+  "hub.garden.pool.voucher.queue.reportedReady": "Informado y listo",
+  "hub.garden.pool.voucher.queue.due": "Vence el {date}",
+  "hub.garden.pool.voucher.queue.pastDue": "Venció el {date}, cualquiera puede darla por vencida"
 }

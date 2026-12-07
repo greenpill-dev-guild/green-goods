@@ -174,8 +174,7 @@ describe("Report Visit", () => {
           creditedContributors: [PROVIDER],
           note: "Worked the whole day",
           media: [photo],
-          visitReport: {
-            version: 1,
+          visit: {
             visitedOn: "2026-12-04",
             checkedIn: true,
             usableHours: 4,
@@ -190,7 +189,7 @@ describe("Report Visit", () => {
 
   it("reports a day cut short with the hours it had", async () => {
     await render().reportVisit(visit(), entry(2));
-    expect(jobs.enqueue.mock.calls[0]![0].payload.visitReport).toMatchObject({
+    expect(jobs.enqueue.mock.calls[0]![0].payload.visit).toMatchObject({
       usableHours: 2,
       ofHours: 4,
     });

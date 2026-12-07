@@ -17,6 +17,7 @@ import { serviceLiveCall } from "./service-access-live-commands";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
 import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
+import { readVoucherPromiseFacts } from "./voucher-promise-facts";
 import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
@@ -279,11 +280,28 @@ export async function readLiveVoucherConsole(
               : { kind: "in-progress" },
       });
     }
+    // Each promise's lead and due date; without them a booking shows no due date and only a
+    // steward's evidence can be its report.
+    const facts = await readVoucherPromiseFacts(
+      { chainId: input.chainId, commitmentIds: bookings.map((booking) => booking.commitmentId) },
+      reader
+    ).catch((error: unknown) => {
+      logger.warn("Voucher bookings' promises are unreadable", { error, garden: input.garden });
+      return null;
+    });
+    for (const booking of bookings) booking.dueAt = facts?.get(booking.commitmentId)?.dueAt;
     // A hub day's report is evidence on its promise; reading it never decides custody.
     const visits = bookings.filter((booking) => booking.service.kind === "visit");
     const evidence = await readVoucherVisitReports(
-      { chainId: input.chainId, commitmentIds: visits.map((booking) => booking.commitmentId) },
-      { reader, readJson: deps.readJson ?? readEvidenceDocument }
+      {
+        chainId: input.chainId,
+        garden: input.garden,
+        promises: visits.map(({ commitmentId }) => ({
+          commitmentId,
+          leadProvider: facts?.get(commitmentId)?.leadProvider ?? null,
+        })),
+      },
+      { reader, readJson: deps.readJson ?? readEvidenceDocument, roleChanges: deps.roleChanges }
     ).catch((error: unknown) => {
       logger.warn("Hub-day visit reports are unavailable", { error, garden: input.garden });
       return { reports: new Map<bigint, never>(), unreadable: true };
@@ -298,6 +316,7 @@ export async function readLiveVoucherConsole(
     snapshot.incomplete =
       result.data.VoucherServiceSetup.length > 100 ||
       awaitingActivation ||
+      facts === null ||
       evidence.unreadable ||
       !(await current);
   } catch (error) {
