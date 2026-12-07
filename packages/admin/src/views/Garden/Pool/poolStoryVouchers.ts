@@ -34,13 +34,13 @@ import {
   STORYBOOK_NOW_SECONDS,
 } from "../../../../../shared/.storybook/fixtures";
 import { resetHookMocks } from "../../../../../shared/.storybook/moduleMocks";
-import { STORY_GARDEN, STORY_STEWARD } from "./poolStoryActors";
+import { STORY_GARDEN, STORY_NOW, STORY_STEWARD } from "./poolStoryActors";
 import { storyCommitment } from "./poolStoryCommitments";
 
 /** A voucher on the pilot's six-decimal tokens. */
 const VOUCHER = 1_000_000n;
 /** Yesterday in the viewer's own zone, as a steward enters a visit's day: `YYYY-MM-DD`. */
-const STORY_VISIT_DAY = (() => {
+export const STORY_VISIT_DAY = (() => {
   const day = new Date((STORYBOOK_NOW_SECONDS - 86_400) * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
@@ -207,32 +207,23 @@ export const STORY_KWESI_ASK = ask(42n, STORY_KWESI, {
   setup: { approvedAt: daysAgo(2) },
 });
 
-/** Mara's hub day is under way: an undated pass whose report is due. */
+/** Mara's hub day is under way: an undated pass whose report is due, its promise due in 6 days. */
 export const STORY_MARA_VISIT: VoucherBooking = {
   commitmentId: 43n,
   holder: STORY_MARA,
   setupId: `0x${"a4".repeat(32)}`,
   issuer: TECH_AND_SUN,
   voucherUnits: VOUCHER,
-  service: { kind: "visit", hours: 4, report: null, sent: false },
-  stage: { kind: "in-progress" },
-};
-
-/** Tech and Sun reported Mara's whole day yesterday: it waits on Mara to confirm. */
-export const STORY_MARA_REPORTED: VoucherBooking = {
-  ...STORY_MARA_VISIT,
   service: {
     kind: "visit",
     hours: 4,
-    sent: true,
-    report: {
-      visitedOn: STORY_VISIT_DAY,
-      checkedIn: true,
-      usableHours: 4,
-      ofHours: 4,
-      photos: 2,
-    },
+    report: null,
+    sent: false,
+    returnLimit: VOUCHER,
+    returnCeiling: 0n,
   },
+  stage: { kind: "in-progress" },
+  dueAt: Number(STORY_NOW) + 6 * 86_400,
 };
 
 const HUB_DAYS_CID = "bafy-hub-days";
@@ -361,6 +352,8 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    returnLimit: null,
+    returnCeiling: 0n,
     sent: true,
     report: {
       visitedOn: STORY_VISIT_DAY,

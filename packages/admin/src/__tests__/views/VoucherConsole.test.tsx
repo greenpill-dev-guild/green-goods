@@ -75,7 +75,14 @@ const visit: VoucherBooking = {
   issuer: ISSUER,
   voucherUnits: VOUCHER,
   // A hub day under way: an undated pass whose report is due.
-  service: { kind: "visit", hours: 4, report: null, sent: false },
+  service: {
+    kind: "visit",
+    hours: 4,
+    report: null,
+    sent: false,
+    returnLimit: null,
+    returnCeiling: 0n,
+  },
   stage: { kind: "in-progress" },
 };
 const endedEarly: VoucherBooking = {

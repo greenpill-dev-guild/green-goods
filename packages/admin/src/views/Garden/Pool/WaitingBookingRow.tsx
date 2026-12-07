@@ -29,7 +29,10 @@ export interface WaitingBookingRowProps {
   /** It came due after the visit's first read. */
   isNew: boolean;
   state: WaitingBookingState;
-  /** What it waits for, or who it waits on once done, given the holder's name; null for none. */
+  /**
+   * What it waits for, who it waits on once done, or where it stands once settled elsewhere, given
+   * the holder's name; null for none.
+   */
   tagFor: (name: string) => QueueBookingTag | null;
   nowMs: number;
   /** Open the booking's promise. */
@@ -100,7 +103,7 @@ export function WaitingBookingRow({
         { title }
       )}
       action={action}
-      tag={state.status === "gone" ? null : tagFor(name)}
+      tag={tagFor(name)}
     />
   );
 }

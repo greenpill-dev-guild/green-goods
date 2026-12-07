@@ -4,7 +4,8 @@ import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingF
 import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { IntlShape } from "react-intl";
-import { voucherBookingAct } from "./voucherBookingActs";
+import { dayText } from "./poolTime";
+import { visitCutShort, voucherBookingAct } from "./voucherBookingActs";
 import { voucherAmountWords, voucherCount, voucherOfferRow } from "./voucherPresentation";
 
 type Intl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatTime" | "formatDateToParts">;
@@ -140,8 +141,54 @@ export interface QueueBookingTag {
 const noteText = (note: NonNullable<ReturnType<typeof voucherOfferRow>>["note"]) =>
   typeof note === "string" ? note : note.text;
 
-/** The pill and line of a booking that waits on the steward's act. */
+/**
+ * A row's line with its promise's due date after it: past that day anyone may expire the promise
+ * (`TerminalLib.expireCommitment`), so the row says so.
+ */
+function withDue(detail: string, booking: VoucherBooking, intl: Intl, nowMs: number): string {
+  if (booking.dueAt === null || booking.dueAt === undefined) return detail;
+  const ms = booking.dueAt * 1000;
+  const due = intl.formatMessage(
+    ms < nowMs
+      ? {
+          id: "hub.garden.pool.voucher.queue.pastDue",
+          defaultMessage: "Past due {date}, anyone can expire it",
+        }
+      : { id: "hub.garden.pool.voucher.queue.due", defaultMessage: "Due {date}" },
+    { date: dayText(intl, ms, nowMs) }
+  );
+  return detail ? `${detail} · ${due}` : due;
+}
+
+/** "3 of 4 hours reported", for a reported visit; empty for any other booking. */
+function hoursReported(booking: VoucherBooking, formatMessage: IntlShape["formatMessage"]) {
+  return booking.service.kind === "visit" && booking.service.report
+    ? formatMessage(
+        {
+          id: "hub.garden.pool.voucher.queue.hoursReported",
+          defaultMessage: "{used} of {of} hours reported",
+        },
+        { used: booking.service.report.usableHours, of: booking.service.report.ofHours }
+      )
+    : "";
+}
+
+/**
+ * The pill and line of a booking that waits on the steward's act. A hub day reads as its queue
+ * state: Report due, Reported but not sent, or Cut short with its return to propose.
+ */
 export function queueBookingTag(
+  booking: VoucherBooking,
+  act: QueueBookingAct,
+  vouchers: Pick<VoucherConsoleView, "bookingFor" | "snapshot" | "now">,
+  intl: Intl,
+  nowMs: number
+): QueueBookingTag {
+  const tag = bookingTag(booking, act, vouchers, intl, nowMs);
+  return { ...tag, detail: withDue(tag.detail, booking, intl, nowMs) };
+}
+
+function bookingTag(
   booking: VoucherBooking,
   act: QueueBookingAct,
   vouchers: Pick<VoucherConsoleView, "bookingFor" | "snapshot" | "now">,
@@ -160,15 +207,15 @@ export function queueBookingTag(
         }),
         tone: "warning",
       },
-      detail,
+      detail: hoursReported(booking, formatMessage),
     };
   }
   if (act === "report" && booking.service.kind === "visit") {
     return {
       tag: {
         label: formatMessage({
-          id: "hub.garden.pool.voucher.queue.visitToReport",
-          defaultMessage: "Visit to report",
+          id: "hub.garden.pool.voucher.queue.reportDue",
+          defaultMessage: "Report due",
         }),
         tone: "warning",
       },
@@ -187,15 +234,21 @@ export function queueBookingTag(
     };
   }
   if (act === "propose") {
+    const cutShort = visitCutShort(booking.service);
     return {
       tag: {
-        label: formatMessage({
-          id: "hub.garden.pool.voucher.queue.returnToPropose",
-          defaultMessage: "Return to propose",
-        }),
+        label: cutShort
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.queue.cutShort",
+              defaultMessage: "Cut short, return to propose",
+            })
+          : formatMessage({
+              id: "hub.garden.pool.voucher.queue.returnToPropose",
+              defaultMessage: "Return to propose",
+            }),
         tone: "warning",
       },
-      detail,
+      detail: cutShort ? hoursReported(booking, formatMessage) : detail,
     };
   }
   return {
@@ -218,16 +271,7 @@ export function queueDoneTag(
   formatMessage: IntlShape["formatMessage"]
 ): QueueBookingTag | null {
   if (act === "report" || act === "send") {
-    const hours =
-      booking.service.kind === "visit" && booking.service.report
-        ? formatMessage(
-            {
-              id: "hub.garden.pool.voucher.queue.hoursReported",
-              defaultMessage: "{used} of {of} hours reported",
-            },
-            { used: booking.service.report.usableHours, of: booking.service.report.ofHours }
-          )
-        : "";
+    const hours = hoursReported(booking, formatMessage);
     return {
       tag: {
         label: formatMessage(
@@ -260,23 +304,38 @@ export function queueDoneTag(
   return null;
 }
 
-/** A booking's pill and line once it is under way and waits on no one: booked, and when. */
+/**
+ * A booking's pill and line once it is under way and waits on no one: booked, and when; or, for a
+ * hub day reported and sent, Reported and ready for the member to confirm.
+ */
 export function queueBookedTag(
   booking: VoucherBooking,
   vouchers: Pick<VoucherConsoleView, "bookingFor" | "snapshot" | "now">,
   intl: Intl,
   nowMs: number
 ): QueueBookingTag {
+  const { formatMessage } = intl;
+  if (booking.service.kind === "visit" && booking.service.report && booking.service.sent)
+    return {
+      tag: {
+        label: formatMessage({
+          id: "hub.garden.pool.voucher.queue.reportedReady",
+          defaultMessage: "Reported and ready",
+        }),
+        tone: "success",
+      },
+      detail: withDue(hoursReported(booking, formatMessage), booking, intl, nowMs),
+    };
   const note = voucherOfferRow(booking.commitmentId, vouchers, intl, nowMs)?.note;
   return {
     tag: {
-      label: intl.formatMessage({
+      label: formatMessage({
         id: "hub.garden.pool.voucher.queue.booked",
         defaultMessage: "Booked",
       }),
       tone: "success",
     },
-    detail: note ? noteText(note) : "",
+    detail: withDue(note ? noteText(note) : "", booking, intl, nowMs),
   };
 }
 
