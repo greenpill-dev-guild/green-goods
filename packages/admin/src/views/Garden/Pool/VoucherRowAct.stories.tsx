@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, userEvent, within } from "storybook/test";
 import { VoucherRowAct } from "./VoucherRowAct";
-import { STORY_LINA_ENDED, STORY_MARA_VISITED } from "./poolStoryVouchers";
+import { STORY_LINA_ENDED, STORY_MARA_VISIT } from "./poolStoryVouchers";
 
 const meta: Meta<typeof VoucherRowAct> = {
   title: "Admin/Pool/VoucherRowAct",
@@ -16,7 +16,7 @@ const meta: Meta<typeof VoucherRowAct> = {
     },
   },
   args: {
-    booking: STORY_MARA_VISITED,
+    booking: STORY_MARA_VISIT,
     act: "report",
     disabled: false,
     onOpen: () => undefined,
