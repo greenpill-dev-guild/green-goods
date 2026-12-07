@@ -391,6 +391,7 @@ export function CommitmentUsdcSharesSection({
   );
   // One section per payable part; the pilot declares only USDC.
   const [leg] = legs;
+  const selectable = leg?.usdCentsAsSet === null;
   // Until the settlement read answers, nobody can tell whether the plan is finalized.
   const splitFixed = settlement.chainRead === "ready" ? settlement.plan?.finalized === true : null;
   const rewardShares = useRewardShares({
@@ -405,6 +406,7 @@ export function CommitmentUsdcSharesSection({
         : [],
     garden: settlement.payerGarden,
     token: leg?.token ?? null,
+    selectable,
   });
   if (!leg) return null;
   const legShares = rewardShares.shares.filter(
@@ -437,6 +439,22 @@ export function CommitmentUsdcSharesSection({
       isOnline={settlement.isOnline}
       readFailed={rewardShares.readFailed}
       isPaying={rewardShares.isPaying}
+      independent={
+        selectable
+          ? {
+              summary: {
+                amount: leg.amount,
+                chainId: leg.chainId,
+                remaining: splitFixed === true ? rewardShares.remaining : undefined,
+              },
+              selection: {
+                ids: rewardShares.selectedIds,
+                change: rewardShares.select,
+                disabled: rewardShares.isPaying || !settlement.isOnline || rewardShares.readFailed,
+              },
+            }
+          : undefined
+      }
       onPay={(intent) => void pay(intent)}
       onSync={() => void sync()}
       onRecheck={rewardShares.recheckPayment}

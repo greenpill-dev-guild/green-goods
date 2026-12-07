@@ -335,7 +335,11 @@ function run(): void {
   for (const baseline of baselines) verifyNamespace(baseline);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === modulePath) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fs.realpathSync(modulePath)
+) {
   try {
     run();
   } catch (error) {

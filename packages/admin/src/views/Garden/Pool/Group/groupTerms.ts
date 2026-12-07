@@ -5,7 +5,11 @@
  * that G$ amount, and at today's rate, marked "about", after that (decision 15).
  */
 
-import { previewUsdcRequestTerms, type RewardLeg } from "@green-goods/shared/commitment-pooling";
+import {
+  previewUsdcRequestTerms,
+  promiseRewardLegsOf,
+  type RewardLeg,
+} from "@green-goods/shared/commitment-pooling";
 import { displayBucketOf } from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import {
   type CommitmentMetadataV1,
@@ -26,7 +30,7 @@ import { dayText, exactTime } from "../poolTime";
 type TermsIntl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatDateToParts" | "locale">;
 
 export interface GroupReward {
-  /** Per-copy terms for external groups containing an independent USDC Request. */
+  /** Per-copy exact USDC terms, on their own or beside a G$ reward. */
   usdcLegs?: readonly (RewardLeg | null)[];
   /** The G$ amount on a copy nobody has taken: what new copies take and Edit Reward changes. */
   currentWei: bigint | null;
@@ -63,18 +67,22 @@ export function groupReward(
       return bucket === "inProgress" || bucket === "kept";
     })
     .map(agreementOf);
-  if (source?.considerationRail === "ARBITRUM_EXTERNAL") {
-    const usdcLegs = children.map((child) =>
-      child.claimType === "INDIVIDUAL"
-        ? (previewUsdcRequestTerms({
-            request: child,
-            rewardVersion: metadataOf(child)?.rewardVersion ?? 0,
-          })?.leg ?? null)
-        : null
+  const usdcLegs = children.map((child) => {
+    if (child.claimType !== "INDIVIDUAL") return null;
+    const metadata = metadataOf(child);
+    if (child.considerationRail === "ARBITRUM_EXTERNAL")
+      return (
+        previewUsdcRequestTerms({ request: child, rewardVersion: metadata?.rewardVersion ?? 0 })
+          ?.leg ?? null
+      );
+    return (
+      promiseRewardLegsOf(child, metadata)?.legs.find(
+        (leg) => leg.rail === "garden-safe" && leg.usdCentsAsSet === null
+      ) ?? null
     );
-    if (usdcLegs.some((leg) => leg !== null))
-      return { usdcLegs, currentWei: null, centsAsSet: null, available, taken };
-  }
+  });
+  if (usdcLegs.some((leg) => leg !== null))
+    return { usdcLegs, currentWei: null, centsAsSet: null, available, taken };
   if (!source || !isGoodDollarReward(source))
     return { currentWei: null, centsAsSet: null, available, taken };
   const currentWei = source.considerationAmount ?? null;
@@ -126,17 +134,22 @@ function rewardLine(
 ): string {
   const [first] = children;
   if (reward.usdcLegs) {
-    const labels = reward.usdcLegs.map((leg, index) =>
-      leg
-        ? intl.formatMessage(
-            { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
-            {
-              amount: formatTokenAmount(leg.amount, leg.decimals, leg.decimals, intl.locale),
-              symbol: leg.symbol,
-            }
-          )
-        : railLabel(children[index]?.considerationRail, intl.formatMessage)
-    );
+    const labels = reward.usdcLegs.map((leg, index) => {
+      const child = children[index];
+      const goodDollars =
+        child && isGoodDollarReward(child)
+          ? `${formatGoodDollars(child.considerationAmount ?? 0n, intl.locale)} G$`
+          : null;
+      if (!leg) return goodDollars ?? railLabel(child?.considerationRail, intl.formatMessage);
+      const usdc = intl.formatMessage(
+        { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
+        {
+          amount: formatTokenAmount(leg.amount, leg.decimals, leg.decimals, intl.locale),
+          symbol: leg.symbol,
+        }
+      );
+      return goodDollars ? `${goodDollars} + ${usdc}` : usdc;
+    });
     return countedAmounts(labels);
   }
   if (!first || reward.currentWei === null) {

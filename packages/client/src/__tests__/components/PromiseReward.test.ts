@@ -59,6 +59,26 @@ describe("promise rewards", () => {
     expect(promiseRewardOf({ ...request, claimType: "GARDEN" }, { rewardVersion: 2 })).toBeNull();
   });
 
+  it("reads exact USDC independently of the G$ price and rejects WETH as a payout leg", () => {
+    const usdc = {
+      version: 2 as const,
+      chainId: 42161,
+      token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      amount: "20000001",
+    };
+    const reward = promiseRewardOf(onRail(SET_WEI), { ...METADATA, rewardLegs: [usdc] });
+    expect(reward).toMatchObject({
+      wei: SET_WEI,
+      centsAsSet: 2000n,
+      others: [{ symbol: "USDC", amount: 20_000_001n, usdCentsAsSet: null }],
+    });
+    const weth = { ...usdc, token: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1" };
+    expect(promiseRewardOf(onRail(SET_WEI), { ...METADATA, rewardLegs: [weth] })).toMatchObject({
+      wei: SET_WEI,
+      incomplete: true,
+    });
+  });
+
   it("reads only a G$ reward with an amount", () => {
     expect(promiseRewardOf(onRail(SET_WEI), METADATA)).toEqual({
       wei: SET_WEI,
