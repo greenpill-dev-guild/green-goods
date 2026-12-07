@@ -52,6 +52,7 @@ import { useCommitmentReason } from "../../commitment-pooling/useCommitmentReaso
 import { usePoolCharter } from "../../commitment-pooling/usePoolCharter";
 import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimRequests";
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
+import { selectConsoleRead } from "./console-read";
 import { usePoolPayouts } from "./usePoolPayouts";
 import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
@@ -454,20 +455,8 @@ export function usePoolConsoleController(input: {
     [poolsQuery, cyclesQuery, commitmentsQuery, claimsQuery, fundingView]
   );
 
-  const isLoading =
-    poolsQuery.isLoading ||
-    (hasPool && (cyclesQuery.isLoading || commitmentsQuery.isLoading || claimsQuery.isLoading));
-  const readFailed =
-    poolsQuery.isError ||
-    (hasPool && (cyclesQuery.isError || commitmentsQuery.isError || claimsQuery.isError));
-  // A failed refetch keeps the last good data beside its error, and the console refetches on its
-  // own: a pool already read stays on screen with a refresh note (PRD-1648). Only a read with
-  // nothing to show is an error.
-  const unread = (query: { isError: boolean; data: unknown }) =>
-    query.isError && query.data === undefined;
-  const isError =
-    unread(poolsQuery) ||
-    (hasPool && (unread(cyclesQuery) || unread(commitmentsQuery) || unread(claimsQuery)));
+  const dependents = hasPool ? [cyclesQuery, commitmentsQuery, claimsQuery] : [];
+  const read = selectConsoleRead(poolsQuery, dependents);
 
   return {
     chainId,
@@ -503,10 +492,7 @@ export function usePoolConsoleController(input: {
     resumePhase: actPhaseFor(poolAct.phase, RESUME_POOL_ACT_KEY),
     queuedPhase: (jobId: string) => actPhaseFor(queuedAct.phase, jobId),
     isActing: poolMutation.isPending || commitmentMutation.isPending,
-    isLoading,
-    isError,
-    /** A refresh failed while an earlier read is still on screen. */
-    refreshFailed: readFailed && !isError,
+    ...read,
     /** When the pool on screen was read, in milliseconds since the epoch. */
     readAt: poolsQuery.dataUpdatedAt,
     refetch,
