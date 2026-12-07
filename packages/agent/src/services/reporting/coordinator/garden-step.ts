@@ -274,7 +274,7 @@ export function askGarden(
  * can be joined from the link's page, where the chain decides whether it takes the account; any
  * other garden needs one of its stewards.
  */
-function joinGuidance(
+export function joinGuidance(
   writer: ConversationWriter,
   account: Address
 ): { none: boolean; community: OutboundMessage["link"] | null } {

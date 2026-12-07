@@ -184,7 +184,7 @@ export function flushCrashReports(): void {
       sink.capture(
         "error_tracked",
         { ...report.properties, ...delay },
-        { timestamp: new Date(report.occurredAt), uuid: report.id }
+        { timestamp: new Date(report.occurredAt), uuid: report.id, sendInstantly: true }
       );
     } catch {
       refused.push(report);

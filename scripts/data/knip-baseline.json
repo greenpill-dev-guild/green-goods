@@ -568,7 +568,6 @@
       "packages/shared/src/lib/hypercerts/merkle.ts": ["MerkleLeaf"],
       "packages/shared/src/modules/app/crash-reports.ts": ["CrashReport"],
       "packages/shared/src/modules/app/share-target.ts": ["ShareTargetFileEntry"],
-      "packages/shared/src/modules/app/telemetry-sink.ts": ["RecordedEventTiming"],
       "packages/shared/src/modules/app/update-handover.ts": ["UpdateDeferralReason"],
       "packages/shared/src/modules/commitment-pooling/creation-send.ts": ["CreationQueue"],
       "packages/shared/src/modules/commitment-pooling/data-service-access.ts": [

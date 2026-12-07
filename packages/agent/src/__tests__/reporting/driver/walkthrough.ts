@@ -64,7 +64,7 @@ export class Browser {
   }
 
   async open(link: string) {
-    const requestId = link.split("/").at(-1);
+    const requestId = new URL(link).pathname.split("/").at(-1);
     const opened = await this.call("POST", "/api/messaging/challenges", { requestId }, true);
     this.csrf = String(opened.body.csrfToken ?? "");
     this.challengeId = String(opened.body.challengeId ?? "");

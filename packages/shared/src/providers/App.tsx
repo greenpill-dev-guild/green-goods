@@ -12,10 +12,12 @@ import {
   loadLocaleCatalogue,
   type LocaleCatalogue,
   readStoredLanguage,
+  readStoredLanguageAt,
   resolveRequestedLocale,
   storeLanguage,
   supportedLanguages,
 } from "../modules/app/locale-messages";
+import { type LinkLanguage, resolveLinkedLocale } from "../modules/agent-reporting/link-language";
 import { track } from "../modules/app/posthog";
 import { useInstalledAppEvidence } from "../hooks/app/useInstalledAppEvidence";
 import type { InstalledAppEvidence } from "../hooks/app/useInstallGuidance";
@@ -67,9 +69,27 @@ export interface AppDataProps {
   switchLanguage: (lang: Locale) => void;
 }
 
-function readRequestedLocale(): Locale {
+/**
+ * The language this visit opens in, and the linked choice to keep, if any: a language the page's
+ * link names is weighed against the stored choice (`resolveLinkedLocale`), and otherwise the stored
+ * language, else the browser's, applies.
+ */
+function readRequestedLocale(linked?: LinkLanguage | null): {
+  locale: Locale;
+  keep: { locale: Locale; at: number } | null;
+} {
+  const stored = readStoredLanguage();
+  const named = resolveLinkedLocale(
+    linked,
+    { locale: stored, at: readStoredLanguageAt() },
+    Date.now()
+  );
+  if (named) {
+    const at = linked?.chosenAt ?? 0;
+    return { locale: named.locale, keep: named.keep ? { locale: named.locale, at } : null };
+  }
   const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return resolveRequestedLocale(readStoredLanguage(), browserLanguages);
+  return { locale: resolveRequestedLocale(stored, browserLanguages), keep: null };
 }
 
 /** What the page shows until a catalogue lands, or when none can: each component's English copy. */
@@ -106,6 +126,8 @@ interface AppProviderProps {
   scheduleTelemetry?: (start: () => void) => () => void;
   /** Public websites can load a smaller catalogue with the same fallback rules. */
   importCatalogue?: (locale: Locale) => Promise<LocaleCatalogue>;
+  /** A language the page's link names; read once, when the provider mounts. */
+  linkedLanguage?: LinkLanguage | null;
 }
 
 export const AppProvider = ({
@@ -114,10 +136,19 @@ export const AppProvider = ({
   allowPosthogKeyFallback = true,
   scheduleTelemetry,
   importCatalogue,
+  linkedLanguage,
 }: AppProviderProps) => {
   // Use provided key or fall back to default client key
   const apiKey = posthogKey || (allowPosthogKeyFallback ? import.meta.env.VITE_POSTHOG_KEY : "");
-  const [locale, setLocale] = useState<Locale>(readRequestedLocale);
+  const [requested] = useState(() => readRequestedLocale(linkedLanguage));
+  const [locale, setLocale] = useState<Locale>(requested.locale);
+  // A language the reader chose in a chat, later than any stored choice, becomes their language
+  // here too, with the time they chose it. A guess the link names holds for this visit only.
+  // A choice stored since this page opened (another tab, another site) is later, so it stays.
+  useEffect(() => {
+    const keep = requested.keep;
+    if (keep && keep.at > readStoredLanguageAt()) storeLanguage(keep.locale, keep.at);
+  }, [requested]);
   // Null until the first catalogue lands; components show their English fallback copy meanwhile.
   const [catalogue, setCatalogue] = useState<LocaleCatalogue | null>(null);
   const shownCatalogue = catalogue ?? ENGLISH_FALLBACK;

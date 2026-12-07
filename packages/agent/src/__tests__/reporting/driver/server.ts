@@ -162,6 +162,22 @@ export async function startDriver(
     return runtime;
   };
   let runtime = openRuntime();
+  // Ada's passkey account has published before, so her next report offers the permission rather
+  // than signing by itself as a first report does.
+  if (delegation)
+    runtime.core.db
+      .query(
+        `INSERT INTO work_records (chain_id, work_uid, garden_address, action_uid, attester, observed_at)
+         VALUES ($chain, $uid, $garden, $action, $attester, $now)`
+      )
+      .run({
+        chain: runtime.core.settings.chainId,
+        uid: `0x${"ee".repeat(32)}`,
+        garden: "0x00000000000000000000000000000000000000ee",
+        action: `0x${"00".repeat(32)}`,
+        attester: WALLETS.ada.address.toLowerCase(),
+        now: runtime.core.clock.now(),
+      });
 
   const messagingFor = (current: ReportingRuntime) => {
     const api = new Hono().basePath("/api");

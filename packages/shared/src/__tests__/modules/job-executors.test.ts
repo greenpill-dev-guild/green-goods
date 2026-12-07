@@ -186,15 +186,20 @@ describe("work and approval job executors", () => {
     const simulate = vi.fn().mockResolvedValue(undefined);
     const encodeWork = vi.fn().mockResolvedValue(HASH);
     const sender = createMockTransactionSender();
-    const work = job<WorkJobPayload>("work", {
-      title: "",
-      actionUID: 7,
-      gardenAddress: GARDEN,
-      feedback: "Done",
-      details: {},
-      timeSpentMinutes: 30,
-      tags: ["soil"],
-    });
+    const work = job<WorkJobPayload>(
+      "work",
+      {
+        title: "",
+        actionUID: 7,
+        gardenAddress: GARDEN,
+        feedback: "Done",
+        details: {},
+        timeSpentMinutes: 30,
+        tags: ["soil"],
+      },
+      // The Submit's attempt rides on the job, so an automatic retry's uploads name it (PRD-1601).
+      { meta: { attemptId: "submit-attempt-1" } }
+    );
 
     await expect(
       executeWorkJob("job-work", work, 11155111, sender, {
@@ -220,6 +225,7 @@ describe("work and approval job executors", () => {
       expect.objectContaining({
         gardenAddress: GARDEN,
         authMode: "passkey",
+        attemptId: "submit-attempt-1",
         onCheckpoint: expect.any(Function),
       })
     );

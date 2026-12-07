@@ -108,12 +108,17 @@ export function tagExternalExceptions(event: CaptureResult | null): CaptureResul
 /**
  * Stamp every event with this build's segmentation (PRD-1560), autocaptured ones included.
  * PostHog captures the first `$pageview` inside `init`, before the app registers its super
- * properties, and a returning browser still holds the last visit's release and account flag.
+ * properties, and a returning browser still holds the last visit's release. It may also hold the
+ * test flags earlier builds registered, which nothing sets now: they are dropped.
  */
 export function segmentEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
-  const properties = event.properties ?? {};
-  return { ...event, properties: { ...properties, ...getTelemetrySegmentation(properties) } };
+  const {
+    is_test_account: _account,
+    is_test_garden: _garden,
+    ...properties
+  } = event.properties ?? {};
+  return { ...event, properties: { ...properties, ...getTelemetrySegmentation() } };
 }
 
 /** Development hosts whose exceptions must never reach the shared production project. */
@@ -171,9 +176,15 @@ export function protectReportingCeremonies(event: CaptureResult | null): Capture
   const onCeremony =
     typeof window !== "undefined" && isReportingCeremonyPath(window.location.pathname);
   if (onCeremony && CEREMONY_ELEMENT_EVENTS.has(event.event)) return null;
+  // A page view sends its query apart from its path. On a ceremony page that query is the chat's
+  // language and when the person chose it, the same on every link they get, so it goes too.
+  const path = event.properties?.path;
+  const ceremonyView = onCeremony || (typeof path === "string" && isReportingCeremonyPath(path));
+  const properties = ceremonyView ? { ...event.properties } : event.properties;
+  if (ceremonyView) delete properties.search;
   return {
     ...event,
-    properties: redactStrings(event.properties, 0) as CaptureResult["properties"],
+    properties: redactStrings(properties, 0) as CaptureResult["properties"],
     ...(event.$set ? { $set: redactStrings(event.$set, 0) as CaptureResult["$set"] } : {}),
     ...(event.$set_once
       ? { $set_once: redactStrings(event.$set_once, 0) as CaptureResult["$set_once"] }
@@ -201,10 +212,23 @@ export function initializePostHog(apiKey: string): void {
   });
 
   registerTelemetrySink({
-    // An event recorded earlier is a crash report, and the page showing a crash screen is about
-    // to be reloaded: it goes out at once instead of waiting in the batch.
+    // An event recorded earlier keeps its own time and id. Such events arrive together (up to
+    // the held limit, then the kept crash reports), so they pass posthog-js's own burst limit of
+    // 100, which would drop them silently. A crash report also goes out at once instead of
+    // waiting in the batch, since the page showing a crash screen is about to reload.
     capture: (event, properties, timing) =>
-      posthog.capture(event, properties, timing ? { ...timing, send_instantly: true } : undefined),
+      posthog.capture(
+        event,
+        properties,
+        timing
+          ? {
+              timestamp: timing.timestamp,
+              uuid: timing.uuid,
+              skip_client_rate_limiting: true,
+              ...(timing.sendInstantly ? { send_instantly: true } : {}),
+            }
+          : undefined
+      ),
     captureException: (error, properties) => posthog.captureException(error, properties),
     identify: (distinctId, properties) => posthog.identify(distinctId, properties),
     reset: () => posthog.reset(),

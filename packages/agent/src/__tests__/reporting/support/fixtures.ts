@@ -68,6 +68,11 @@ export function fixedGardens(
   let read = new Map(chain?.roles);
   let readAt: number | null = null;
   let failedAt: number | null = null;
+  /** The roles a read now finds: the last good read's while it is down or cached, else the chain's. */
+  const granted = () =>
+    directory.unavailable || failedAt !== null || directory.cached ? read : chain?.roles;
+  const rolesIn = (garden: ReportingGarden, account: string) =>
+    granted()?.get(`${garden.address}:${account.toLowerCase()}`);
   const directory: FixedGardens = {
     unavailable: false,
     cached: false,
@@ -76,15 +81,19 @@ export function fixedGardens(
     membershipsOf(account) {
       // With no current read the last good one answers, and only for an account it placed.
       const down = directory.unavailable || failedAt !== null;
-      const granted = down || directory.cached ? read : chain?.roles;
       const own = gardens.filter((garden) => {
-        const roles = granted?.get(`${garden.address}:${account.toLowerCase()}`);
+        const roles = rolesIn(garden, account);
         return Boolean(roles && (roles.gardener || roles.operator || roles.owner));
       });
       return own.length > 0 || !down
         ? { ok: true, gardens: own }
         : { ok: false, reason: "unavailable" };
     },
+    isSteward: (account) =>
+      gardens.some((garden) => {
+        const roles = rolesIn(garden, account);
+        return Boolean(roles?.operator || roles?.owner);
+      }),
     async refresh(nowMs, maxAgeMs = 5 * 60 * 1000, retryAfterMs = 30_000) {
       if (failedAt !== null && nowMs - failedAt < retryAfterMs) return;
       if (directory.unavailable) {

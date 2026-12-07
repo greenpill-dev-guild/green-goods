@@ -85,6 +85,10 @@ test("DOCS-025 The endowment guide matches entry and review on Fund and Vaults",
     "Manage Endowments",
   ]);
   const { page, cards } = await fund(qa);
+  // An environment can pause new deposits (beta does while its vaults are updated); Fund then
+  // offers Donate only, so the Endow entry the guide walks through is not there to compare.
+  if (await page.getByText("New endowment deposits are paused", { exact: true }).isVisible())
+    blocked("New endowment deposits are paused here, so Fund offers no Endow entry to compare.");
   const endow = cards.getByRole("button", { name: "Endow", exact: true }).first();
   await expect(endow, base + slug + " describes the Endow action on Fund").toBeVisible();
   await endow.click();
@@ -99,8 +103,14 @@ test("DOCS-025 The endowment guide matches entry and review on Fund and Vaults",
   await expect(browse.or(campaign).first()).toBeVisible(catalogWait);
   if (await browse.isVisible()) await browse.click();
   await campaign.click();
-  await expect(page.getByLabel(/amount to endow/i)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect Wallet", exact: true })).toBeVisible();
+  const campaignAmount = page.getByLabel(/amount to endow/i);
+  await expect(campaignAmount).toBeVisible();
+  // As the guide orders it, the amount comes first: until one is entered (and priced, for an ETH
+  // campaign), the campaign's button reads "Enter an amount" rather than Connect Wallet.
+  await campaignAmount.fill("10");
+  await expect(page.getByRole("button", { name: "Connect Wallet", exact: true })).toBeVisible(
+    catalogWait
+  );
 });
 
 const removalReason =

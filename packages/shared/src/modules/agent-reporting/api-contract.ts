@@ -76,6 +76,11 @@ export const challengeResponseSchema = z.object({
     .regex(/^\d{6}$/)
     .optional(),
   account: address.optional(),
+  /**
+   * A page that linked the account for a confirmed report carries on to that report's signing:
+   * `waiting` until the chat confirms it, then `ready`. Absent where the page ends at linking.
+   */
+  carriesOn: z.enum(["waiting", "ready"]).optional(),
 });
 
 export const proofRequestSchema = z.object({
@@ -158,7 +163,13 @@ const operationViewSchema = z.object({
   attemptVersion: z.number().int(),
   envelope: envelopeSchema.nullable(),
   attempt: z
-    .object({ attemptId: z.string(), attemptNumber: z.number().int(), state: z.string() })
+    .object({
+      attemptId: z.string(),
+      attemptNumber: z.number().int(),
+      state: z.string(),
+      /** A sent owner attempt waiting on a Safe's other signers; older Agents omit it. */
+      awaitingSigners: z.boolean().optional(),
+    })
     .nullable(),
   transactionHash: hex.nullable(),
   attestationUid: hex.nullable(),
