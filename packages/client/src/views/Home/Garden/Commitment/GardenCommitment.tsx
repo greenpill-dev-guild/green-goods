@@ -396,9 +396,12 @@ export function GardenCommitment() {
             !controller.queue.hasPendingJob &&
             !controller.queue.isUnavailable
           }
-          onOpenWork={(workUID) =>
-            dashboardNavigation.forward(`../../work/${workUID}`, { relative: "path" })
-          }
+          onOpenWork={(workUID) => {
+            const openLinkedWork = dashboardNavigation.canGoBack
+              ? dashboardNavigation.forward
+              : dashboardNavigation.open;
+            return openLinkedWork(`../../work/${workUID}`, { relative: "path" });
+          }}
           onLink={(workUID, requirementIndex) => setLinkOpen({ workUID, requirementIndex })}
         />
         {service.booking || bookingUnread ? null : (
