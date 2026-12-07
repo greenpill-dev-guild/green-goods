@@ -217,6 +217,8 @@ export interface IndexedPromise {
   requirementCount: number;
   evidenceCount: number;
   dueDate: string | null;
+  /** The Work linked to the promise, as the indexer has it. */
+  workUIDs: string[];
 }
 
 /** The pool's promises, newest first, from the indexer the Hub itself reads. */
@@ -228,7 +230,7 @@ export async function poolPromises(hub: Page, poolId: bigint): Promise<IndexedPr
     `query QaPoolPromises($pool: numeric!) {
       Commitment(where: {poolId: {_eq: $pool}}, order_by: {commitmentId: desc}, limit: 200) {
         commitmentId cycleId state direction commitmentType claimMode creator leadProvider
-        requirementCount evidenceCount dueDate
+        requirementCount evidenceCount dueDate workUIDs
       }
     }`,
     { pool: poolId.toString() }

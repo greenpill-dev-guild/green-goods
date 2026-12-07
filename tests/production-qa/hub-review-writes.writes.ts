@@ -7,7 +7,7 @@ import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, formatEther, getAddress, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { appears } from "./qa-app-promise";
-import { holdSends, rpc, UPLOAD_REQUESTS } from "./qa-hub-acts";
+import { holdSends, jobWork, rpc, UPLOAD_REQUESTS } from "./qa-hub-acts";
 import { passUploadTerms } from "./qa-learning-reflection";
 import {
   blocked,
@@ -81,6 +81,22 @@ async function closeDetail(hub: Page) {
 }
 const staged = (hub: Page, chip: string) =>
   hub.locator("section.review-results-shell").locator("button, a").filter({ hasText: chip });
+
+/**
+ * Opens the Work this job's QA-FIXTURE-PENDING-WORK submitted, found through its receipt, once the
+ * Hub's index shows it pending: a Work submitted moments earlier can take minutes to reach Review.
+ * The existing synthetic Work is never opened here.
+ */
+async function openJobWork(hub: Page, garden: string) {
+  const gardener = identityAddress("gardener");
+  if (!gardener) return blocked("Needs the QA gardener, who submitted this job's Work.");
+  const work = await jobWork("QA-FIXTURE-PENDING-WORK", getAddress(gardener));
+  await expect(async () => {
+    await hub.goto(new URL(`/review/work/${work}?gardenId=${garden}`, profile.hubOrigin).href);
+    await expect(detail(hub).getByText(MARKER)).toBeVisible({ timeout: 20_000 });
+  }).toPass({ timeout: 240_000, intervals: [10_000] });
+  return detail(hub);
+}
 
 /**
  * Reopens a rejected Work and reads its Review Summary: the decision and the reason the gardener
@@ -179,13 +195,11 @@ async function rejectWork(qa: QaCase, mode: Mode) {
   const { hub, garden } = await review(qa);
   const open =
     mode === "write"
-      ? await openPending(hub, garden, ours)
+      ? await openJobWork(hub, garden)
       : await openPending(hub, garden, async () => true);
   if (!open)
     return blocked(
-      mode === "write"
-        ? "Needs a pending submission from this job that is safe to reject (PWA-077's write first); the existing synthetic Work stays Pending."
-        : "Needs a pending submission in the designated garden to read the Reject Work dialog."
+      "Needs a pending submission in the designated garden to read the Reject Work dialog."
     );
   const note = "QA reject note " + job.slice(-8);
   await open.locator("#feedback").fill(note);
