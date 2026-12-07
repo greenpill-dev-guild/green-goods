@@ -115,7 +115,7 @@ export const StewardAttaches: Story = {
     reward: base,
     availability: availability({
       attach: ok,
-      prepare: no("no-terms"),
+      prepare: no("not-fulfilled"),
       dispatch: no("not-prepared"),
     }),
   },

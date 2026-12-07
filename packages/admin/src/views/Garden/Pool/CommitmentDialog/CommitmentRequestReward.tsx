@@ -104,7 +104,12 @@ export function CommitmentRequestReward({
         value={
           <FactValue
             value={
-              <StatusBadge variant={badge.tone} size="sm" showIcon={false}>
+              <StatusBadge
+                variant={badge.tone}
+                size="sm"
+                showIcon={false}
+                className="whitespace-nowrap"
+              >
                 {badge.label}
               </StatusBadge>
             }
@@ -183,7 +188,12 @@ export function CommitmentRequestReward({
           value={
             <FactValue
               value={
-                <StatusBadge variant={arrived.badge.tone} size="sm" showIcon={false}>
+                <StatusBadge
+                  variant={arrived.badge.tone}
+                  size="sm"
+                  showIcon={false}
+                  className="whitespace-nowrap"
+                >
                   {arrived.badge.label}
                 </StatusBadge>
               }
