@@ -1,4 +1,9 @@
 import type { Job, SendCheckpoint, WorkJobPayload } from "../../types/job-queue";
+import {
+  canonicalJobPayload,
+  commitmentJobIdentity,
+  isSameCreationPlacedAgain,
+} from "../commitment-pooling/job-identity";
 
 export const MAX_RETRIES = 5;
 export const COMMITMENT_WAITING_REPROBE_MS = 30_000;
@@ -30,6 +35,21 @@ export function isOfflineTxHash(txHash: string): boolean {
 
 export function isTerminallyFailedJob(job: Job): boolean {
   return !job.synced && job.attempts >= MAX_RETRIES;
+}
+
+export function matchingCommitmentJob(jobs: readonly Job[], kind: string, payload: unknown) {
+  const identity = commitmentJobIdentity(kind, payload);
+  if (!identity) return null;
+  const job = jobs.find(
+    (row) =>
+      !isTerminallyFailedJob(row) && commitmentJobIdentity(row.kind, row.payload) === identity
+  );
+  if (!job) return null;
+  const queued = payloadWithoutSendRecord(job);
+  const same =
+    canonicalJobPayload(queued) === canonicalJobPayload(payload) ||
+    isSameCreationPlacedAgain(job.kind, queued, payload);
+  return { job, same, identity };
 }
 
 /** Whether a failed attempt was the last: the job will not be tried again on its own. */

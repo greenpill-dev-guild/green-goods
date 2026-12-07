@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import type {
   Job,
   JobKindMap,
@@ -55,8 +56,8 @@ export interface FlushContext extends ProcessJobContext {
 
 export interface AddJobOptions {
   /**
-   * False leaves the background flush asleep, for a caller that admits another
-   * job with this one and wakes it once both are in (`requestSync`).
+   * False suppresses this admission's wake while a foreground tap owns the send.
+   * Call `requestSync` to hand queued work back to the automatic flush.
    */
   wake?: boolean;
 }
@@ -93,10 +94,23 @@ export interface JobQueueEvents {
   ): () => void;
 }
 
+export interface ProofAndSendAdmission {
+  proof: JobKindMap["evidence"];
+  send: JobKindMap["confirmation"];
+  owner: Address;
+  chainId: number;
+}
+
+export interface AdmittedProofAndSend {
+  proofJobId: string;
+  followUpJobId?: string;
+}
+
 export interface JobQueueStore {
   addJob<T = unknown>(
     job: Omit<Job<T>, "id" | "createdAt" | "attempts" | "synced">
   ): Promise<string>;
+  addProofAndSend(input: ProofAndSendAdmission): Promise<AdmittedProofAndSend & { added: Job[] }>;
   getJob(id: string): Promise<Job | undefined>;
   getJobs(filter: { userAddress: string; kind?: string; synced?: boolean }): Promise<Job[]>;
   /** Writes a whole job back. A job that is no longer stored is left deleted. */
@@ -289,6 +303,12 @@ export interface JobQueueHandle {
     meta?: Record<string, unknown>,
     options?: AddJobOptions
   ): Promise<string>;
+  /** Admit the proof and its dependent send before either is visible to a flush. */
+  addProofAndSend(
+    proof: JobKindMap["evidence"],
+    owner: Address,
+    chainId: number
+  ): Promise<AdmittedProofAndSend>;
   processJob(jobId: string, context: ProcessJobContext): Promise<ProcessJobResult>;
   /**
    * Send a job and the one that waits on it as one atomic request, the lead's

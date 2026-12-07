@@ -19,9 +19,7 @@
  */
 
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
-import type { Address } from "../../types/domain";
 import type { Job } from "../../types/job-queue";
-import { logger } from "../app/logger";
 import type {
   FlushContext,
   JobQueueHandle,
@@ -32,7 +30,6 @@ import { type BatchRail, isBatchEnabled } from "../transactions/batch-enablement
 import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { commitmentJobPrerequisite } from "./job-identity";
-import type { EvidenceJobPayload } from "./job-types";
 
 const ARBITRUM_CEILINGS = {
   maxCalls: 2,
@@ -137,45 +134,4 @@ export async function sendWithItsPartner(
   await queue.retryJob(pair.send.id);
   const sent = await queue.processTogether(pair.proof.id, pair.send.id, context, budget);
   return jobId === pair.send.id ? sent.follower : sent.lead;
-}
-
-/**
- * Add and Send's second act, queued behind the proof it goes after: two calls,
- * which a listed passkey or atomic wallet sends as one request and anyone else
- * with two signatures. Queued now rather than once the proof lands, so the send
- * is kept whatever happens to the screen: an offline add, a reload, a try the
- * queue repeats. The queue refuses a second, different send for the same
- * promise, so a send already queued there stands and this one is left out.
- *
- * Any other refusal takes the proof back out of the queue and rejects, so Add
- * and Send never quietly becomes Add: the form stays with its draft. Only a
- * proof already on its way, which can't be taken back, goes on alone, and the
- * promise then offers the send.
- */
-export async function queueSendAfterProof(
-  queue: Pick<JobQueueHandle, "addJob" | "discardJob">,
-  input: { proof: EvidenceJobPayload; proofJobId: string; owner: Address; chainId: number }
-): Promise<string | undefined> {
-  const { proof, proofJobId, owner, chainId } = input;
-  try {
-    return await queue.addJob(
-      "confirmation",
-      {
-        action: "submit",
-        commitmentId: proof.commitmentId,
-        gardenAddress: proof.gardenAddress,
-        afterEvidenceJobId: proofJobId,
-      },
-      owner,
-      { chainId }
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.startsWith("offline_job_identity_conflict:")) return undefined;
-    if (await queue.discardJob(proofJobId).catch(() => false)) throw error;
-    logger.warn("[proof-and-send] Add and Send's send was not queued; the proof goes alone", {
-      error: message,
-    });
-    return undefined;
-  }
 }

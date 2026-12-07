@@ -29,6 +29,7 @@ const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as Address;
 // Hoisted factories run before the consts above them, so the address is inline.
 const mocks = vi.hoisted(() => ({
   addJob: vi.fn(),
+  addProofAndSend: vi.fn(),
   getJobs: vi.fn(),
   processJob: vi.fn(),
   processTogether: vi.fn(),
@@ -53,6 +54,7 @@ vi.mock("../modules/commitment-pooling/proof-and-send", async (importOriginal) =
 vi.mock("../modules/job-queue/default-instance", () => ({
   jobQueue: {
     addJob: mocks.addJob,
+    addProofAndSend: mocks.addProofAndSend,
     getJobs: mocks.getJobs,
     processJob: mocks.processJob,
     processTogether: mocks.processTogether,
@@ -378,32 +380,22 @@ describe("useCommitmentJobs", () => {
         sendToo: true,
       } as const;
 
+      beforeEach(() => {
+        mocks.addProofAndSend.mockResolvedValue({ proofJobId: "job-1", followUpJobId: "job-2" });
+      });
+
       it("queues the send with the proof, to go after it, before any prompt opens", async () => {
         mocks.sender = { authMode: "wallet" };
-        mocks.addJob.mockResolvedValueOnce("job-1").mockResolvedValueOnce("job-2");
         const report = vi.fn();
 
         await jobs().current.enqueue({ ...proof, report });
 
-        expect(mocks.addJob).toHaveBeenLastCalledWith(
-          "confirmation",
-          {
-            action: "submit",
-            commitmentId: 9n,
-            gardenAddress: GARDEN,
-            afterEvidenceJobId: "job-1",
-          },
-          VIEWER,
-          { chainId: 42161 }
-        );
+        expect(mocks.addProofAndSend).toHaveBeenCalledWith(proof.payload, VIEWER, 42161);
         expect(report.mock.calls[0]?.[0]).toEqual({
           stage: "admitted",
           jobId: "job-1",
           followUpJobId: "job-2",
         });
-        // The proof wakes no flush; the send's own admission does, once both are in.
-        expect(mocks.addJob.mock.calls[0]?.[4]).toEqual({ wake: false });
-        expect(mocks.requestSync).not.toHaveBeenCalled();
         // A plain wallet signs twice: only the proof goes from this tap.
         expect(mocks.processJob).toHaveBeenCalledOnce();
         expect(mocks.processJob).toHaveBeenCalledWith("job-1", expect.anything());
@@ -419,7 +411,6 @@ describe("useCommitmentJobs", () => {
       ] as const)("sends the proof and its send as one request from a %o where the rail can", async (sender, ended, sends) => {
         mocks.sender = sender;
         mocks.proofAndSendBudget.mockResolvedValue(BUDGET);
-        mocks.addJob.mockResolvedValueOnce("job-1").mockResolvedValueOnce("job-2");
         mocks.processTogether.mockResolvedValue({
           lead: { success: true, txHash: "0xabc" },
           follower: { success: true, txHash: "0xabc" },
@@ -443,7 +434,6 @@ describe("useCommitmentJobs", () => {
       it("keeps the proof and its send queued when their one request is declined", async () => {
         mocks.sender = { authMode: "wallet" };
         mocks.proofAndSendBudget.mockResolvedValue(BUDGET);
-        mocks.addJob.mockResolvedValueOnce("job-1").mockResolvedValueOnce("job-2");
         const declined = { success: false, error: "User rejected the request." };
         mocks.processTogether.mockResolvedValue({ lead: declined, follower: declined });
         const report = vi.fn();
@@ -454,38 +444,21 @@ describe("useCommitmentJobs", () => {
         expect(mocks.discardJob).not.toHaveBeenCalled();
       });
 
-      it.each([
-        // That send stands, so there is nothing to take back.
-        [
-          "the queue already holds another send for the promise",
-          "offline_job_identity_conflict:confirmation:submit:9",
-          0,
-        ],
-        ["the proof is already on its way and can't be taken back", "QuotaExceededError", 1],
-      ] as const)("still adds the proof alone when %s", async (_case, refusal, takeBacks) => {
-        mocks.addJob.mockResolvedValueOnce("job-1").mockRejectedValueOnce(new Error(refusal));
-        mocks.discardJob.mockResolvedValue(false);
+      it("reports the proof alone when the queue already holds another send", async () => {
+        mocks.addProofAndSend.mockResolvedValue({ proofJobId: "job-1" });
         const report = vi.fn();
 
         await expect(jobs().current.enqueue({ ...proof, report })).resolves.toBe("job-1");
         expect(report.mock.calls[0]?.[0]).toEqual({ stage: "admitted", jobId: "job-1" });
-        expect(mocks.discardJob).toHaveBeenCalledTimes(takeBacks);
-        // Alone, the proof still wakes the flush it skipped waking when it was admitted.
-        expect(mocks.requestSync).toHaveBeenCalledOnce();
       });
 
-      it("takes the proof back out when its send can't be queued, so Add and Send never quietly becomes Add", async () => {
-        mocks.addJob
-          .mockResolvedValueOnce("job-1")
-          .mockRejectedValueOnce(new Error("QuotaExceededError"));
-        mocks.discardJob.mockResolvedValue(true);
+      it("keeps the draft when paired admission fails", async () => {
+        mocks.addProofAndSend.mockRejectedValue(new Error("QuotaExceededError"));
         const report = vi.fn();
 
         await expect(jobs().current.enqueue({ ...proof, report })).rejects.toThrow(
           "QuotaExceededError"
         );
-        // Never admitted: the form keeps its draft.
-        expect(mocks.discardJob).toHaveBeenCalledWith("job-1");
         expect(report).not.toHaveBeenCalled();
         expect(mocks.processJob).not.toHaveBeenCalled();
       });
@@ -541,12 +514,14 @@ describe("useCommitmentJobs", () => {
         "claim",
         payload,
         VIEWER,
-        expect.objectContaining({ chainId: 42161 })
+        expect.objectContaining({ chainId: 42161 }),
+        { wake: false }
       );
       expect(mocks.retryJob).toHaveBeenCalledWith("job-1");
       expect(mocks.processJob).toHaveBeenCalledWith("job-1", {
         transactionSender: mocks.sender,
         explicit: true,
+        assertOwnership: expect.any(Function),
       });
     });
 
@@ -563,6 +538,7 @@ describe("useCommitmentJobs", () => {
         reason: "membership-unavailable",
       });
       expect(mocks.discardJob).not.toHaveBeenCalled();
+      expect(mocks.requestSync).toHaveBeenCalledOnce();
     });
 
     it.each([

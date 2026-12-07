@@ -390,34 +390,36 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
       }
     };
 
-    const requestFlush = (fromAdmission = false) => {
+    const requestFlush = () => {
       if (!canAutoFlush()) return;
-      if (fromAdmission && isFlushInProgressRef.current) {
-        // A job admitted after the running flush took its snapshot needs another pass.
-        pendingWakeRef.current = handleLocalWake;
-        return;
-      }
-      void connectivityStore.confirmOnline().then((confirmed) => {
-        if (confirmed) void attemptFlush();
-      });
+      const flushIfIdle = () => {
+        if (!canAutoFlush()) return;
+        // A wake after the running flush took its snapshot needs another pass.
+        if (isFlushInProgressRef.current) pendingWakeRef.current = requestFlush;
+        else void attemptFlush();
+      };
+      if (isFlushInProgressRef.current) pendingWakeRef.current = requestFlush;
+      else
+        void connectivityStore.confirmOnline().then((confirmed) => {
+          if (confirmed) flushIfIdle();
+        });
     };
-    const handleLocalWake = () => requestFlush(true);
     const handleConnectivity = () => {
       if (connectivityStore.isConfirmedOnline()) void attemptFlush();
     };
 
     const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
-    const unsubscribeLocalSync = queue.onSyncRequested(handleLocalWake);
+    const unsubscribeLocalSync = queue.onSyncRequested(requestFlush);
     const unsubscribeBackgroundSync = queue.onBackgroundSyncRequested(() => {
       scheduleUploadPreparation();
       requestFlush();
     });
-    if (isFlushInProgressRef.current) handleLocalWake();
+    if (isFlushInProgressRef.current) requestFlush();
     else handleConnectivity();
 
     return () => {
       abortController.abort();
-      if (pendingWakeRef.current === handleLocalWake) pendingWakeRef.current = null;
+      if (pendingWakeRef.current === requestFlush) pendingWakeRef.current = null;
       unsubscribeConnectivity();
       unsubscribeLocalSync();
       unsubscribeBackgroundSync();

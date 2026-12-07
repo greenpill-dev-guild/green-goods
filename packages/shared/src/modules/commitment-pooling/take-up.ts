@@ -19,7 +19,11 @@ import type { Address } from "../../types/domain";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import type { JobQueueHandle } from "../job-queue/ports";
+import { claimScope } from "../job-queue/take-up-hold";
+import { holdWorkClaims } from "../job-queue/work-claims";
 import type { TransactionSender } from "../transactions/types";
+import { acquireWorkJobs } from "../work/work-confirmation";
+import { commitmentJobIdentity } from "./job-identity";
 import type { ClaimJobPayload } from "./job-types";
 
 /** How the take-up a work goes after ended in the tap. */
@@ -54,7 +58,7 @@ export class TakeUpNotSent extends Error {
 
 type TakeUpQueue = Pick<
   JobQueueHandle,
-  "addJob" | "getJobs" | "retryJob" | "processJob" | "discardJob"
+  "addJob" | "getJobs" | "retryJob" | "processJob" | "discardJob" | "requestSync"
 >;
 
 export async function takeUpBeforeWork(
@@ -66,30 +70,64 @@ export async function takeUpBeforeWork(
   },
   queue: TakeUpQueue
 ): Promise<TakeUpOutcome> {
-  // The queue answers a repeated take-up with the job it already holds, which keeps its token.
-  const admissionToken = crypto.randomUUID();
-  const jobId = await queue.addJob("claim", input.payload, input.owner, {
-    chainId: input.chainId,
-    admissionToken,
-  });
-  if (!input.sender) return { status: "queued" };
-  const queued = await queue.getJobs(input.owner, { kind: "claim", synced: false });
-  const queuedHere = queued.some(
-    (job) => job.id === jobId && job.meta?.admissionToken === admissionToken
-  );
-  // Every tap starts the take-up on a fresh run of tries, as Send Now does.
-  await queue.retryJob(jobId);
-  const result = await queue.processJob(jobId, {
-    transactionSender: input.sender,
-    explicit: true,
-  });
-  if (result.success) return { status: "landed" };
-  if (result.skipped)
-    return { status: "queued", ...(result.error ? { reason: result.error } : {}) };
-  // A take-up queued before this tap is left as it was: its own page offers its recovery.
-  if (queuedHere) await queue.discardJob(jobId);
-  throw new TakeUpNotSent(
-    result.error ?? "The take-up could not be sent",
-    isCancelledTxError(result.error)
-  );
+  const { payload, owner, chainId, sender } = input;
+  if (!sender) {
+    await queue.addJob("claim", payload, owner, { chainId });
+    return { status: "queued" };
+  }
+
+  const claim = await acquireWorkJobs([claimScope(owner, payload)]);
+  if (!claim) {
+    const queued = await queue.getJobs(owner, { kind: "claim", synced: false });
+    const identity = commitmentJobIdentity("claim", payload);
+    if (queued.some((job) => commitmentJobIdentity(job.kind, job.payload) === identity))
+      return { status: "queued", reason: "already-processing" };
+    // Another tap can hold the scope before its claim is durable. Work must not go yet.
+    throw new TakeUpNotSent("The take-up could not be sent", false);
+  }
+
+  const stopHolding = holdWorkClaims([claim]);
+  let wake = false;
+  try {
+    // The queue answers a repeated take-up with the job it already holds, which keeps its token.
+    const admissionToken = crypto.randomUUID();
+    const jobId = await queue.addJob(
+      "claim",
+      payload,
+      owner,
+      { chainId, admissionToken },
+      {
+        wake: false,
+      }
+    );
+    const queued = await queue.getJobs(owner, { kind: "claim", synced: false });
+    const queuedHere = queued.some(
+      (job) => job.id === jobId && job.meta?.admissionToken === admissionToken
+    );
+    // Every tap starts the take-up on a fresh run of tries, as Send Now does.
+    await queue.retryJob(jobId);
+    const result = await queue.processJob(jobId, {
+      transactionSender: sender,
+      explicit: true,
+      assertOwnership: claim.assertOwned,
+    });
+    if (result.success) return { status: "landed" };
+    if (result.skipped) {
+      wake = true;
+      return { status: "queued", ...(result.error ? { reason: result.error } : {}) };
+    }
+    // A take-up queued before this tap is left as it was: its own page offers its recovery.
+    if (queuedHere) {
+      await claim.assertOwned();
+      await queue.discardJob(jobId);
+    }
+    throw new TakeUpNotSent(
+      result.error ?? "The take-up could not be sent",
+      isCancelledTxError(result.error)
+    );
+  } finally {
+    stopHolding();
+    await claim.release();
+    if (wake) queue.requestSync();
+  }
 }

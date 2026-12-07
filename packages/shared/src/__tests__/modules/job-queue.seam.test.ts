@@ -4,6 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlushResult, JobQueueDependencies } from "../../modules/job-queue/ports";
+import { takeUpBeforeWork } from "../../modules/commitment-pooling/take-up";
 import { createJobQueue } from "../../modules/job-queue/queue";
 import type { ContractCall, TransactionSender } from "../../modules/transactions/types";
 import type { Job, JobKindMap, QueueEvent, WorkJobPayload } from "../../types/job-queue";
@@ -64,18 +65,50 @@ describe("createJobQueue", () => {
     );
   });
 
-  it("wakes the background flush once for jobs admitted together", async () => {
+  it("can defer its wake until a foreground tap hands the job back", async () => {
     const backgroundSync = { request: vi.fn() };
     const { queue } = setup({ backgroundSync });
     const wakeApp = vi.fn();
     queue.onSyncRequested(wakeApp);
 
-    await queue.addJob("evidence", {} as JobKindMap["evidence"], USER, {}, { wake: false });
+    await queue.addJob("claim", queuedTakeUpChain().claim.payload, USER, {}, { wake: false });
     expect(wakeApp).not.toHaveBeenCalled();
     expect(backgroundSync.request).not.toHaveBeenCalled();
     queue.requestSync();
     expect(wakeApp).toHaveBeenCalledOnce();
     expect(backgroundSync.request).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the take-up for the tap while the queue prepares its retry", async () => {
+    const store = createInMemoryJobQueueStore();
+    const { promise: retryEntered, resolve: retrying } = Promise.withResolvers<void>();
+    const { promise: canRetry, resolve: resumeRetry } = Promise.withResolvers<void>();
+    const amendJob = store.amendJob;
+    vi.spyOn(store, "amendJob").mockImplementationOnce(async (...args) => {
+      retrying();
+      await canRetry;
+      await amendJob(...args);
+    });
+    const execute = vi.fn().mockRejectedValue(new Error("User rejected the request."));
+    const { queue } = setup({ store, executors: { execute } });
+    const { claim } = queuedTakeUpChain();
+    const sender = { authMode: "passkey" } as TransactionSender;
+    const tap = takeUpBeforeWork(
+      { payload: claim.payload, owner: USER, chainId: 11155111, sender },
+      queue
+    );
+    const tapEnd = expect(tap).rejects.toMatchObject({ declined: true });
+    await retryEntered;
+    const background = await queue.flush({ userAddress: USER, transactionSender: sender });
+    try {
+      expect(background).toMatchObject({ processed: 0, failed: 0 });
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      resumeRetry();
+      await tapEnd;
+    }
+    expect(execute).toHaveBeenCalledOnce();
+    expect(await queue.getPendingCount(USER)).toBe(0);
   });
 
   it("caches quota reads and tolerates background-sync registration failure", async () => {

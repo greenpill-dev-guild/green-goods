@@ -4,7 +4,8 @@ import { deserializeFile } from "../../utils/storage/file-serialization";
 import { createLogger } from "../app/logger";
 import { restoreWorkFile } from "../work/work-attachments";
 import { serializeJobPayload } from "./db-media";
-import { admitStoredJob } from "./db-admission";
+import { admitStoredJob, admitStoredProofAndSend } from "./db-admission";
+import type { ProofAndSendAdmission } from "./ports";
 import { JobQueueDatabase, type WorkCompletion } from "./db-schema";
 import { isTerminalDatabaseOpenError, openDexieDatabase } from "./database-open";
 import { loadFailedDeleteIds, saveFailedDeleteIds } from "./failed-delete-storage";
@@ -84,6 +85,10 @@ class JobQueueStore {
     job: Omit<Job<T>, "id" | "createdAt" | "attempts" | "synced">
   ): Promise<string> {
     return admitStoredJob(await this.init(), job);
+  }
+
+  async addProofAndSend(input: ProofAndSendAdmission) {
+    return admitStoredProofAndSend(await this.init(), input);
   }
 
   async getJobs(filter: JobFilter): Promise<Job[]> {

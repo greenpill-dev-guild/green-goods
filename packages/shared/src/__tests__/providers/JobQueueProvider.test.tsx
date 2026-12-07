@@ -712,7 +712,10 @@ describe("providers/JobQueueProvider", () => {
   });
 
   describe("auto-flush behavior", () => {
-    it("wakes on a passkey take-up and drains later admissions once despite a worker wake", async () => {
+    it.each([
+      true,
+      false,
+    ])("drains a later admission on a worker wake (local wake: %s)", async (localWake) => {
       const { claim } = queuedTakeUpChain();
       mockUsePrimaryAddress.mockReturnValue(claim.userAddress);
       let finishFirstSend: (() => void) | undefined;
@@ -744,7 +747,9 @@ describe("providers/JobQueueProvider", () => {
           secondId = await queue.addJob(
             "claim",
             queuedTakeUpChain(10n).claim.payload,
-            claim.userAddress
+            claim.userAddress,
+            undefined,
+            { wake: localWake }
           );
           deps.events.emit("background:sync-requested", { source: "service-worker", timestamp: 1 });
         });
@@ -755,7 +760,7 @@ describe("providers/JobQueueProvider", () => {
 
       await waitFor(async () => expect(await queue.getPendingCount(claim.userAddress)).toBe(0));
       expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId, secondId]);
-      expect(deps.backgroundSync.request).toHaveBeenCalledTimes(2);
+      expect(deps.backgroundSync.request).toHaveBeenCalledTimes(localWake ? 2 : 1);
     });
 
     it("auto-sends only a passkey's commitment acts; work and decisions wait for Upload all", async () => {

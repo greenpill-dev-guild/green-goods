@@ -1,10 +1,8 @@
 import type { Address } from "../../types/domain";
 import type { Job, JobKindMap } from "../../types/job-queue";
 import {
-  canonicalJobPayload,
   commitmentJobIdentity,
   commitmentJobPrerequisite,
-  isSameCreationPlacedAgain,
 } from "../commitment-pooling/job-identity";
 import { JobMaintenance } from "./job-maintenance";
 import { createJobProcessor } from "./process-job";
@@ -17,9 +15,10 @@ import type {
   JobQueueHandle,
   ProcessJobResult,
 } from "./ports";
-import { isTerminallyFailedJob, payloadWithoutSendRecord } from "./queue-policy";
+import { matchingCommitmentJob } from "./queue-policy";
 import { createQueueReaders } from "./queue-readers";
 import { createJobRecovery } from "./job-recovery";
+import { claimScope } from "./take-up-hold";
 
 export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   const readers = createQueueReaders(deps.store, deps.events);
@@ -122,7 +121,17 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
             count(job, pair.lead);
             count(follower, pair.follower);
           } else {
-            count(job, await deps.scheduler.schedule(() => processJob(job.id, context)));
+            const scope =
+              job.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
+            count(
+              job,
+              await deps.scheduler.schedule(() =>
+                processJob(job.id, context, {
+                  claimScope: scope,
+                  ...(job.kind === "evidence" ? { observedFollower: follower?.id ?? null } : {}),
+                })
+              )
+            );
           }
         } catch (error) {
           failed += 1;
@@ -152,19 +161,10 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       const identity = commitmentJobIdentity(kind, persistedPayload);
       if (identity) {
         const existingJobs = await deps.store.getJobs({ userAddress, kind: String(kind) });
-        const existing = existingJobs.find(
-          (job) =>
-            !isTerminallyFailedJob(job) && commitmentJobIdentity(job.kind, job.payload) === identity
-        );
+        const existing = matchingCommitmentJob(existingJobs, kind, persistedPayload);
         if (existing) {
-          const queued = payloadWithoutSendRecord(existing);
-          if (
-            canonicalJobPayload(queued) !== canonicalJobPayload(persistedPayload) &&
-            !isSameCreationPlacedAgain(existing.kind, queued, persistedPayload)
-          ) {
-            throw new Error(`offline_job_identity_conflict:${identity}`);
-          }
-          return existing.id;
+          if (!existing.same) throw new Error(`offline_job_identity_conflict:${existing.identity}`);
+          return existing.job.id;
         }
       }
 
@@ -206,6 +206,40 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       deps.events.emit("job:added", { jobId, job });
       if (options?.wake !== false) requestSync();
       return jobId;
+    },
+
+    async addProofAndSend(proof, owner, chainId) {
+      if (!owner) throw new Error("userAddress is required when adding a job");
+      const prepared = deps.admission.prepare({
+        kind: "evidence",
+        payload: proof,
+        chainId,
+        userAddress: owner,
+      });
+      const send = deps.admission.prepare({
+        kind: "confirmation",
+        payload: {
+          action: "submit",
+          commitmentId: proof.commitmentId,
+          gardenAddress: proof.gardenAddress,
+        },
+        chainId,
+        userAddress: owner,
+      });
+      const isOnline = deps.connectivity.isOnline();
+      deps.analytics.storageWarning("evidence", await getCachedStorageQuota(), isOnline);
+      const { added, ...admitted } = await deps.store.addProofAndSend({
+        proof: prepared,
+        send,
+        owner,
+        chainId,
+      });
+      for (const job of added) {
+        deps.analytics.jobCreated(job.kind, isOnline, chainId);
+        deps.events.emit("job:added", { jobId: job.id, job });
+      }
+      requestSync();
+      return admitted;
     },
 
     processJob,

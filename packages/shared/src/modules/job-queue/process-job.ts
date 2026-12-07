@@ -176,7 +176,8 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
   async function processJob(
     jobId: string,
     context: ProcessJobContext,
-    reopened = false
+    reopened = false,
+    observedFollower?: string | null
   ): Promise<ProcessJobResult> {
     const job = await deps.store.getJob(jobId);
     if (!job) return { success: true, skipped: true };
@@ -192,6 +193,15 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       if (started || explicit) deps.analytics.jobSkipped(job.kind, error, { explicit, started });
       return { success: false, error, skipped: true, ...(txHash ? { txHash } : {}) };
     };
+    const follower = job.meta?.followUpJobId;
+    if (
+      observedFollower !== undefined &&
+      typeof follower === "string" &&
+      follower !== observedFollower
+    ) {
+      const paired = await deps.store.getJob(follower);
+      if (paired && !paired.synced) return skipped("proof-follower-changed");
+    }
     const sendBlocked = await deps.connectivity.canSend();
     if (sendBlocked) return skipped(sendBlocked);
 
@@ -312,7 +322,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           !reopened &&
           sendsOnReopen(job.kind)
         )
-          return processJob(jobId, context, true);
+          return processJob(jobId, context, true, observedFollower);
         return waiting;
       }
       if (execution.status === "already-done") {
@@ -435,8 +445,12 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       reportStage(null);
     }
   }
-  return async (jobId: string, context: ProcessJobContext): Promise<ProcessJobResult> => {
-    const claim = await acquireWorkJobs([jobId]);
+  return async (
+    jobId: string,
+    context: ProcessJobContext,
+    { claimScope, observedFollower }: { claimScope?: string; observedFollower?: string | null } = {}
+  ): Promise<ProcessJobResult> => {
+    const claim = await acquireWorkJobs(claimScope ? [claimScope, jobId] : [jobId]);
     if (!claim) {
       // Another holder, such as another tab, is sending it: a tap that sends nothing says why.
       // The record is best effort, so a read that fails never changes what the tap returns.
@@ -459,13 +473,18 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // let another tab discard or resend a job whose transaction may still go out.
     const stopHolding = holdWorkClaims([claim]);
     try {
-      return await processJob(jobId, {
-        ...context,
-        assertOwnership: async () => {
-          await claim.assertOwned();
-          await context.assertOwnership?.();
+      return await processJob(
+        jobId,
+        {
+          ...context,
+          assertOwnership: async () => {
+            await claim.assertOwned();
+            await context.assertOwnership?.();
+          },
         },
-      });
+        false,
+        observedFollower
+      );
     } finally {
       stopHolding();
       await claim.release();

@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 // Ensure fake-indexeddb is loaded before job-queue module
 import "fake-indexeddb/auto";
 
-// Import directly from db.ts to avoid EAS SDK dependency chain
+import { createJobQueue } from "../../modules/job-queue/queue";
+import type { TransactionSender } from "../../modules/transactions/types";
+import { createJobQueueDependencies } from "../test-utils/job-queue-fakes";
 import { jobQueueDB } from "../../modules/job-queue/db";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
 import { resolveDeferredWorkIdentity } from "../../modules/commitment-pooling/work-identity";
@@ -68,6 +70,104 @@ describe("modules/job-queue/db", () => {
     await jobQueueDB.deleteJob(id);
     const after = await jobQueueDB.getJob(id);
     expect(after).toBeUndefined();
+  });
+
+  describe("Add and Send admission", () => {
+    const owner = "0x1111111111111111111111111111111111111111";
+    const chainId = 42161;
+    const proof = {
+      commitmentId: 9n,
+      clientEvidenceId: "proof-1",
+      creditedContributors: [],
+      gardenAddress: owner,
+    };
+    const send = { action: "submit", commitmentId: 9n, gardenAddress: owner } as const;
+
+    async function setupAdmission() {
+      const db = await jobQueueDB.init();
+      onTestFinished(async () => {
+        await db.jobs.where("userAddress").equals(owner).delete();
+      });
+      const deps = createJobQueueDependencies({ store: jobQueueDB });
+      return { db, deps, queue: createJobQueue(deps) };
+    }
+
+    it("rolls back the proof when the send cannot be written", async () => {
+      const { db, deps, queue } = await setupAdmission();
+      const add = db.jobs.add.bind(db.jobs);
+      const write = vi.spyOn(db.jobs, "add").mockImplementation((job) => {
+        if (job.kind === "confirmation") throw new Error("Follower write failed");
+        return add(job);
+      });
+      try {
+        await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
+          "Follower write failed"
+        );
+      } finally {
+        write.mockRestore();
+      }
+      expect(await queue.getJobs(owner)).toEqual([]);
+      expect(deps.backgroundSync.request).not.toHaveBeenCalled();
+    });
+
+    it("commits one pair under concurrent admission and keeps the same IDs on retry", async () => {
+      const { queue } = await setupAdmission();
+      const [first, second] = await Promise.all([
+        queue.addProofAndSend(proof, owner, chainId),
+        queue.addProofAndSend(proof, owner, chainId),
+      ]);
+      expect(second).toEqual(first);
+      const stored = await queue.getJobs(owner);
+      expect(stored).toHaveLength(2);
+      expect(stored.find((job) => job.id === first.followUpJobId)?.payload).toEqual({
+        ...send,
+        afterEvidenceJobId: first.proofJobId,
+      });
+    });
+
+    it("keeps a previously queued send when the proof's follower would conflict", async () => {
+      const { queue } = await setupAdmission();
+      const standalone = await queue.addJob("confirmation", send, owner, { chainId });
+      const admitted = await queue.addProofAndSend(proof, owner, chainId);
+      const stored = await queue.getJobs(owner);
+      expect(admitted.followUpJobId).toBeUndefined();
+      expect(stored.map((job) => job.id).sort()).toEqual([standalone, admitted.proofJobId].sort());
+      expect(stored.find((job) => job.id === standalone)?.payload).toEqual(send);
+    });
+
+    it("holds a stale flush's standalone proof once its follower commits", async () => {
+      const { deps, queue } = await setupAdmission();
+      const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      const { promise: snapshot, resolve: sawProof } = Promise.withResolvers<void>();
+      const { promise: continueFlush, resolve: resumeFlush } = Promise.withResolvers<void>();
+      const getJobs = jobQueueDB.getJobs.bind(jobQueueDB);
+      const read = vi.spyOn(jobQueueDB, "getJobs").mockImplementationOnce(async (filter) => {
+        const jobs = await getJobs(filter);
+        sawProof();
+        await continueFlush;
+        return jobs;
+      });
+      onTestFinished(() => read.mockRestore());
+      const sender = { authMode: "passkey" } as TransactionSender;
+      const stale = queue.flush({ userAddress: owner, transactionSender: sender });
+      await snapshot;
+      try {
+        const admitted = await queue.addProofAndSend(proof, owner, chainId);
+        expect(admitted.proofJobId).toBe(proofJobId);
+        expect(admitted.followUpJobId).toEqual(expect.any(String));
+      } finally {
+        resumeFlush();
+      }
+      await expect(stale).resolves.toEqual({ processed: 0, skipped: 1, failed: 0 });
+      expect(deps.executors.execute).not.toHaveBeenCalled();
+      await expect(queue.flush({ userAddress: owner, transactionSender: sender })).resolves.toEqual(
+        {
+          processed: 2,
+          skipped: 0,
+          failed: 0,
+        }
+      );
+    });
   });
 
   it("does not count a retained synced job as failed", async () => {
