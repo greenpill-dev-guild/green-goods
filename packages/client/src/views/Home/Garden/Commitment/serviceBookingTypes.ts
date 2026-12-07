@@ -4,6 +4,7 @@ import type {
   ServiceVoucherSetup,
   VoucherIssuer,
   VoucherIssuerApproval,
+  useVoucherVisitReport,
 } from "@green-goods/shared/commitment-pooling";
 
 /**
@@ -246,6 +247,11 @@ export interface ServiceBookingInput {
    * unread. The member's Start the Booking waits fifteen minutes from it for the steward's start.
    */
   acceptedAt?: number | null;
+  /**
+   * A hub day's visit report, when the page read one (PRD-1670). A day reported cut short whose
+   * return the issuer hasn't proposed waits on the issuer, not on the reader.
+   */
+  visitReport?: ReturnType<typeof useVoucherVisitReport>["report"];
 }
 
 /** What the page's copy and steps read from one booking, worked out once. */

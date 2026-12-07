@@ -17,6 +17,7 @@ import {
   recoveryAct,
   same,
   serviceBookingStage,
+  SPLIT_STAGES,
   WAITING,
 } from "./serviceBookingStage";
 import {
@@ -95,6 +96,15 @@ export function catalogVoucherIssuer(
 export const SERVICE_ACCEPTANCE_WINDOW_SECONDS = 7n * 86_400n;
 
 /** The offer's unit label names the pilot's service until its terms carry a kind. */
+/** The visit report the promise page reads: a hub-day booking's (PRD-1670), no other's. */
+export function visitReportRead(snapshot: ServiceAccessSnapshot | null) {
+  return {
+    chainId: snapshot?.key.sourceChainId ?? 0,
+    commitmentId: snapshot?.key.commitmentId ?? null,
+    enabled: snapshot !== null && serviceProfile(snapshot.offer?.unitLabel) === "hubDay",
+  };
+}
+
 function serviceProfile(unitLabel: string | null | undefined): ServiceProfile {
   const unit = unitLabel?.trim().toLocaleLowerCase() ?? "";
   if (unit.includes("hub")) return "hubDay";
@@ -214,7 +224,7 @@ export function bookingNeedsYouOf(
 ): boolean {
   if (!snapshot || !coreState) return false;
   const stage = serviceBookingStage({ snapshot, coreState, held: null, acceptedAt });
-  return stage !== null && bookingNeedsYou(stage, currentVoucherSetup(snapshot));
+  return stage !== null && bookingNeedsYou(stage, currentVoucherSetup(snapshot), coreState);
 }
 
 /** Everything the promise page draws for one voucher offer or booking. */
@@ -336,12 +346,15 @@ export function serviceBookingView(
   };
   // A stage that waits on others still needs the reader when an act of theirs stopped partway.
   const recovery = recoveryAct(stage, setup);
-  const needsYou = bookingNeedsYou(stage, setup);
+  // A hub day reported cut short has no split to approve until the issuer's return lands.
+  const report = profile === "hubDay" ? (input.visitReport ?? null) : null;
+  const returnAwaited = report !== null && report.usableHours < report.ofHours && ceiling === 0n;
+  const needsYou = bookingNeedsYou(stage, setup, coreState, returnAwaited);
   const tone: ServiceBandTone = needsYou
     ? "attention"
     : kept
       ? "kept"
-      : WAITING.has(stage)
+      : WAITING.has(stage) || SPLIT_STAGES.has(stage)
         ? "waiting"
         : "neutral";
   const act = (kind: ServiceActKind): ServiceAct => ({

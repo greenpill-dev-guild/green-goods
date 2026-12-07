@@ -831,6 +831,81 @@ describe("voucher booking on the promise page", () => {
     expect(view("hubDay", stage).band.needsYou).toBe(needsYou);
   });
 
+  // PRD-1670: Ready to Close and Return Proposed wait on the member only when it's their turn:
+  // once the promise is ReadyForConfirmation, after it ended with a return proposed, or after it
+  // was kept with the escrow's split still open. Before then, the split waits on others.
+  describe("when the split needs the member", () => {
+    const at = (
+      stage: BookingStoryStage,
+      coreState: CommitmentDerivedState,
+      visitReport?: { usableHours: number; ofHours: number }
+    ) => {
+      const snapshot = bookingStorySnapshot("hubDay", stage);
+      const booking = serviceBookingView(
+        {
+          snapshot,
+          coreState,
+          issuer: ISSUER.hubDay,
+          approval: APPROVAL.hubDay,
+          held: vouchers(10),
+          visitReport: visitReport && {
+            visitedOn: "2026-12-04",
+            checkedIn: true,
+            photos: 1,
+            ...visitReport,
+          },
+        },
+        intl
+      )!;
+      return {
+        stage: booking.stage,
+        needsYou: booking.band.needsYou,
+        tone: booking.band.tone,
+        row: bookingNeedsYouOf(snapshot, coreState),
+      };
+    };
+
+    it.each([
+      ["readyToClose", "READY_FOR_CONFIRMATION", true],
+      ["readyToClose", "EVIDENCE_SUBMITTED", false],
+      ["readyToClose", "FULFILLED", true],
+      ["readyToClose", "RECONCILED", true],
+      ["returnProposed", "READY_FOR_CONFIRMATION", true],
+      ["returnProposed", "ACCEPTED", false],
+      ["returnProposed", "EVIDENCE_SUBMITTED", false],
+      ["returnProposed", "CANCELLED", true],
+      ["returnProposed", "EXPIRED", true],
+      ["returnProposed", "FULFILLED", true],
+      ["returnProposed", "RECONCILED", true],
+    ] as const)("%s at %s needs the member: %s", (stage, coreState, needsYou) => {
+      expect(at(stage, coreState)).toEqual({
+        stage,
+        needsYou,
+        tone: needsYou ? "attention" : "waiting",
+        row: needsYou,
+      });
+    });
+
+    // A kept promise whose escrow split never closed used to read as still under way.
+    it("reads a kept promise with its split still open as ready to close, not in progress", () => {
+      expect(at("readyToClose", "FULFILLED").stage).toBe("readyToClose");
+      expect(at("inProgress", "ACCEPTED")).toMatchObject({ stage: "inProgress", needsYou: false });
+    });
+
+    it("waits on the issuer's return for a day reported cut short, not on the member", () => {
+      expect(
+        at("readyToClose", "READY_FOR_CONFIRMATION", { usableHours: 2, ofHours: 4 })
+      ).toMatchObject({ stage: "readyToClose", needsYou: false, tone: "waiting" });
+      expect(
+        at("readyToClose", "READY_FOR_CONFIRMATION", { usableHours: 4, ofHours: 4 })
+      ).toMatchObject({ needsYou: true });
+      // Once the issuer proposed a return, the split is the member's again.
+      expect(
+        at("returnProposed", "READY_FOR_CONFIRMATION", { usableHours: 2, ofHours: 4 })
+      ).toMatchObject({ needsYou: true });
+    });
+  });
+
   // One voucher, one name: the catalog names a live issuer before the wallet does, and an asset
   // the catalog doesn't know never borrows a symbol for its unit.
   it("names the issuer from the live catalog when the wallet hasn't matched it", () => {
