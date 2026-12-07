@@ -11,6 +11,7 @@ import type {
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useRequestVoucherReward } from "@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController";
 import type { Address } from "@green-goods/shared/types/domain";
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
 import { FactValue } from "../VoucherActDialog";
@@ -22,6 +23,32 @@ import {
   STEP_LABEL,
   stepBadge,
 } from "./requestRewardPresentation";
+
+/** A step's state, with its button under it: a 375px row has no room beside the state. */
+function StepRow({
+  step,
+  label,
+  value,
+  action,
+}: {
+  step: RequestRewardAct | "arrival";
+  label: ReactNode;
+  value: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <FactRow
+      data-step={step}
+      label={label}
+      value={
+        <div className="flex flex-col items-start gap-2">
+          <div>{value}</div>
+          {action}
+        </div>
+      }
+    />
+  );
+}
 
 export interface CommitmentRequestRewardProps {
   reward: RequestVoucherReward | null;
@@ -97,9 +124,9 @@ export function CommitmentRequestReward({
         : undefined;
     const retry = act === "dispatch" && reward.distribution?.state === "failed";
     return (
-      <FactRow
+      <StepRow
         key={act}
-        data-step={act}
+        step={act}
         label={formatMessage(STEP_LABEL[act])}
         value={
           <FactValue
@@ -179,8 +206,8 @@ export function CommitmentRequestReward({
       </h5>
       <FactList frame="inset">
         {(["prepare", "dispatch"] as const).map(row)}
-        <FactRow
-          data-step="arrival"
+        <StepRow
+          step="arrival"
           label={formatMessage({
             id: "hub.garden.pool.requestReward.step.arrival",
             defaultMessage: "Arrived on Gnosis",
