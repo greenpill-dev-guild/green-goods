@@ -856,6 +856,14 @@ describe("useCommitmentDialogController", () => {
     );
   }
 
+  function pendingReadinessCheck() {
+    let finish: () => void = () => undefined;
+    const response = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    return { response, finish };
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     setAvailable();
@@ -1089,27 +1097,24 @@ describe("useCommitmentDialogController", () => {
         () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
         { queryClient }
       );
-    let finishCheck: () => void = () => undefined;
-    const pendingCheck = () =>
-      new Promise<void>((resolve) => {
-        finishCheck = resolve;
-      });
-    mocks.simulateMarkReady.mockImplementationOnce(pendingCheck);
+    const firstCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(firstCheck.response);
     const first = open();
     await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
     expect(first.result.current.can.markReady).toBe(false);
     expect(first.result.current.markReadyStatus).toBe("checking");
     await expect(first.result.current.acts.markReady("Reviewed")).rejects.toThrow();
-    finishCheck();
+    firstCheck.finish();
     await waitFor(() => expect(first.result.current.can.markReady).toBe(true));
     first.unmount();
 
-    mocks.simulateMarkReady.mockImplementationOnce(pendingCheck);
+    const reopenedCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(reopenedCheck.response);
     const reopened = open();
     expect(reopened.result.current.can.markReady).toBe(false);
     await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
     expect(reopened.result.current.can.markReady).toBe(false);
-    finishCheck();
+    reopenedCheck.finish();
     await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
 
     mocks.simulateMarkReady.mockRejectedValueOnce(new Error("RPC unavailable"));
@@ -1117,6 +1122,56 @@ describe("useCommitmentDialogController", () => {
     await waitFor(() => expect(reopened.result.current.markReadyStatus).toBe("unavailable"));
     expect(reopened.result.current.can.markReady).toBe(false);
     expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("discards an in-flight Mark Ready check when the inspector reopens", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockReturnValueOnce(fresh.response);
+
+    const closed = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    closed.unmount();
+    const reopened = open();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.markReadyStatus).toBe("checking");
+    expect(reopened.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+  });
+
+  it("discards an in-flight Mark Ready check after switching away and back", async () => {
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(fresh.response);
+    const view = render();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+
+    mocks.viewer = TAKER;
+    view.rerender();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+    mocks.viewer = STEWARD;
+    view.rerender();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(3));
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    expect(view.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
   });
 
   it.each([
@@ -1131,13 +1186,8 @@ describe("useCommitmentDialogController", () => {
     );
     await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
 
-    let finishCheck: () => void = () => undefined;
-    mocks.simulateMarkReady.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finishCheck = resolve;
-        })
-    );
+    const check = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(check.response);
     mocks.viewer = scope.account;
     view.rerender(scope);
     expect(view.result.current.can.markReady).toBe(false);
@@ -1152,7 +1202,7 @@ describe("useCommitmentDialogController", () => {
       )
     );
     expect(view.result.current.markReadyStatus).toBe("checking");
-    finishCheck();
+    check.finish();
     await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
   });
 

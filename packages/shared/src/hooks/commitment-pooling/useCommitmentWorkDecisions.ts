@@ -70,7 +70,9 @@ export function useMarkReadyCheck(input: {
   const enabled = input.enabled && Boolean(account) && !isDemoPoolingActive();
   const query = useQuery({
     queryKey: commitmentPoolingKeys.markReadyDecisionHistory(chainId, commitmentId, account),
-    queryFn: async () => {
+    // The RPC may finish after this inspector leaves the scope. Consuming the signal
+    // tells TanStack Query to cancel the read when its last observer leaves.
+    queryFn: async ({ signal }) => {
       try {
         await simulateContract(getWagmiConfig(), {
           address: getNetworkContracts(chainId).commitmentPoolingModule,
@@ -80,8 +82,8 @@ export function useMarkReadyCheck(input: {
           chainId,
           account,
         });
-        return "eligible";
       } catch (error) {
+        signal.throwIfAborted();
         const revert =
           error instanceof BaseError
             ? error.walk((cause) => cause instanceof ContractFunctionRevertedError)
@@ -95,6 +97,8 @@ export function useMarkReadyCheck(input: {
         // Retain the last confirmed chain result when the check cannot complete.
         throw error;
       }
+      signal.throwIfAborted();
+      return "eligible";
     },
     enabled,
     staleTime: 0,
