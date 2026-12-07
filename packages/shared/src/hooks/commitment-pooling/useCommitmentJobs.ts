@@ -1,17 +1,7 @@
 /**
- * useCommitmentJobs Hook
- *
- * The member's write path for commitment pooling. Every one of these acts is
- * something a gardener does in a field with no signal, so all of them go
- * through the offline queue rather than straight to the chain.
- *
- * The queue already owns the hard parts: it refuses a chain where pooling is
- * unavailable, materializes the creator-scoped request key from a stable client
- * id, and returns the existing job when the same act is enqueued twice, so a
- * double tap can never become two commitments. What this hook adds is the seam
- * a view can call, and the stable client ids the queue's dedupe depends on.
- *
- * @module hooks/commitment-pooling/useCommitmentJobs
+ * Queues commitment pooling writes, including field work on an offline device.
+ * The queue checks chain support and deduplicates by a stable, creator-scoped
+ * request key. This hook provides the view's write API and stable client IDs.
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
