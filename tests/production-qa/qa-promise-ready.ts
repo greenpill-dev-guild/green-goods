@@ -2,7 +2,7 @@
 // words and send it for confirmation. The READY fixtures (app-promise-fixtures.writes.ts) and the
 // dispute fixtures (app-dispute-fixtures.writes.ts) share it.
 import type { Page } from "@playwright/test";
-import { decodeFunctionData, getAddress, type Hex } from "viem";
+import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import {
   actButton,
   appears,
@@ -43,10 +43,18 @@ export async function placedRequest(ctx: LocalContext, fixture: string): Promise
   return id;
 }
 
-/** Takes up the request from its page, in the App, as the signed-in member. */
-export async function takeUpInApp(app: Page, ctx: LocalContext, id: bigint) {
+/**
+ * Takes up the request from its page, in the App, as the signed-in member: at once, or, on an
+ * approval-gated request, as an ask that waits for a steward.
+ */
+export async function takeUpInApp(
+  app: Page,
+  ctx: LocalContext,
+  id: bigint,
+  act: "takeUp" | "askToTakeUp" = "takeUp"
+) {
   await openPromise(app, ctx, id);
-  await actButton(app, "takeUp").click({ timeout: 45_000 });
+  await actButton(app, act).click({ timeout: 45_000 });
   const review = app.getByRole("dialog", { name: "Review This Promise" });
   await review.getByRole("button", { name: "Confirm", exact: true }).click({ timeout: 30_000 });
 }
@@ -107,6 +115,38 @@ export async function reviewProofAndSend(app: Page, ctx: LocalContext, id: bigin
   return addAndSend;
 }
 
+/** The same review with "Send for confirmation too" switched off: Add This Proof adds it alone. */
+export async function reviewProofOnly(app: Page, ctx: LocalContext, id: bigint, words: string) {
+  await reviewProofAndSend(app, ctx, id, words);
+  const sendToo = app.getByRole("switch", { name: "Send for confirmation too" });
+  await sendToo.click();
+  await expect(sendToo).not.toBeChecked();
+  const add = app.getByRole("button", { name: "Add This Proof", exact: true });
+  await expect(add).toBeEnabled();
+  return add;
+}
+
+/** The proof's words, naming the fixture and this job. */
+export function proofWords(fixture: string): string {
+  const job = process.env.GREEN_GOODS_QA_JOB;
+  if (!job) blocked("Needs the private QA job identifier for the proof's words.");
+  return `SYNTHETIC QA ONLY - ${fixture} proof, Jarvis automated QA job ${job}`;
+}
+
+/** Whether a call adds one proof to promise `id`, crediting `gardener` alone. */
+export const attachesProofOf = (id: bigint, gardener: Address) => (data: Hex) => {
+  const { functionName, args } = decodeFunctionData({ abi, data });
+  return (
+    functionName === "attachEvidence" &&
+    args?.[0] === id &&
+    typeof args[1] === "string" &&
+    CID.test(args[1]) &&
+    Array.isArray(args[2]) &&
+    args[2].length === 1 &&
+    getAddress(String(args[2][0])) === gardener
+  );
+};
+
 /**
  * The oldest promise in the test garden as a READY fixture leaves it before its proof: a service
  * request from the QA steward that the QA gardener has taken up, with no proof yet.
@@ -139,24 +179,11 @@ export async function takeUpAndSend(qa: QaCase, fixture: string): Promise<bigint
   const ctx = await memberContext();
   const id = await placedRequest(ctx, fixture);
   const app = await openWatchedApp(qa, ["pass", "pass", "pass"]);
-  const job = process.env.GREEN_GOODS_QA_JOB;
-  if (!job) blocked("Needs the private QA job identifier for the proof's words.");
-  const words = `SYNTHETIC QA ONLY - ${fixture} proof, Jarvis automated QA job ${job}`;
+  const words = proofWords(fixture);
   const takeUp = call("claimCommitment", [id, 1, ctx.garden]);
   const submit = call("submitForConfirmation", [id]);
   // The calls in order: the take-up, one proof crediting the gardener alone, then the send.
-  const attachesProof = (data: Hex) => {
-    const { functionName, args } = decodeFunctionData({ abi, data });
-    return (
-      functionName === "attachEvidence" &&
-      args?.[0] === id &&
-      typeof args[1] === "string" &&
-      CID.test(args[1]) &&
-      Array.isArray(args[2]) &&
-      args[2].length === 1 &&
-      getAddress(String(args[2][0])) === ctx.gardener
-    );
-  };
+  const attachesProof = attachesProofOf(id, ctx.gardener);
   await qa.authorizeWrite(app, ctx.garden, {
     requests: UPLOADS,
     contracts: [moduleAddress],

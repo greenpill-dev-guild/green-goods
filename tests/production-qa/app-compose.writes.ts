@@ -9,7 +9,8 @@
 // The QA-FIXTURE-* cases place, as the QA steward, the open Requests later cases take up: one or two
 // Learning Reflections for linked Work (app-linked-work.writes.ts), and one help request for each of
 // the QA passkey account's take-ups (app-passkey-queue.writes.ts), and the service requests the
-// dispute cases dispute (app-dispute-fixtures.writes.ts). They lapse after thirty days.
+// dispute cases dispute (app-dispute-fixtures.writes.ts). They lapse after thirty days. The promise
+// cases' own fixtures (CASE_FIXTURES in qa-app-promise.ts) are placed here too.
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseEventLogs, zeroAddress, type Hex } from "viem";
 import { arbitrum } from "viem/chains";
@@ -49,6 +50,7 @@ type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
 const PASSKEY_FIXTURE_IDS = Object.values(PASSKEY_FIXTURES);
 type PasskeyFixture = (typeof PASSKEY_FIXTURE_IDS)[number];
 /**
+/**
  * The service requests the dispute cases dispute. Kept's names a confirmer, which only the Hub's
  * seed can (app-dispute-fixtures.writes.ts).
  */
@@ -59,9 +61,22 @@ const DISPUTE_PLACEMENT_IDS = [
   NOT_YET_FIXTURE,
 ] as const;
 type DisputePlacement = (typeof DISPUTE_PLACEMENT_IDS)[number];
-/** The passkey's requests need no seat of the QA gardener's. */
-const needsSeat = (id: Placed) => !(PASSKEY_FIXTURE_IDS as readonly string[]).includes(id);
-type Fixture = WorkFixture | ServiceFixture | PasskeyFixture | DisputePlacement;
+/**
+ * The promise cases' own fixtures (CASE_FIXTURES in qa-app-promise.ts) that are not service
+ * requests: a request the gardener asks to take up, one the gardener places themself, and two
+ * garden-work requests for one Learning Reflection.
+ */
+type CaseFixture =
+  | "QA-FIXTURE-PENDING-CLAIM"
+  | "QA-FIXTURE-OWN-REQUEST"
+  | "QA-FIXTURE-WORK-REQUEST"
+  | "QA-FIXTURE-PENDING-LINK";
+/** The QA gardener places these themself (the rest are the steward's). */
+const GARDENER_PLACES: readonly Placed[] = ["QA-FIXTURE-OWN-REQUEST"];
+/** The passkey's requests, and the gardener's own, need no take-up seat of the QA gardener's. */
+const needsSeat = (id: Placed) =>
+  !(PASSKEY_FIXTURE_IDS as readonly string[]).includes(id) && !GARDENER_PLACES.includes(id);
+type Fixture = WorkFixture | ServiceFixture | PasskeyFixture | DisputePlacement | CaseFixture;
 type Placed = Composed | Fixture;
 
 interface Spec {
@@ -144,6 +159,13 @@ const SPECS: Record<Placed, Spec> = {
     DisputePlacement,
     Spec
   >),
+  // Approval-gated, so only the gardener's ask waits on it (PWA-086).
+  "QA-FIXTURE-PENDING-CLAIM": { ...SERVICE_REQUEST, claim: "APPROVAL_GATED" },
+  // The gardener's own, approval-gated so nobody takes it up before PWA-156 withdraws it.
+  "QA-FIXTURE-OWN-REQUEST": { ...SERVICE_REQUEST, claim: "APPROVAL_GATED" },
+  // Open garden work for one Learning Reflection, which the gardener takes up (PWA-158, PWA-160).
+  "QA-FIXTURE-WORK-REQUEST": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
+  "QA-FIXTURE-PENDING-LINK": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
@@ -451,6 +473,43 @@ test.describe("Fixture service requests for the dispute cases", () => {
   for (const id of DISPUTE_PLACEMENT_IDS)
     test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
       place(qa, id));
+});
+
+test.describe("Promise case fixture previews", () => {
+  test.use({ identity: "steward" });
+  test("QA-FIXTURE-GATED-FORM Walk the steward's approval-gated service request to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-PENDING-CLAIM"));
+  test("QA-FIXTURE-WORK-FORM Walk the steward's open one-Work garden request to an enabled Ask for This Work", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-WORK-REQUEST"));
+});
+
+test.describe("Promise case fixture preview, the gardener's own", () => {
+  test.use({ identity: "gardener" });
+  test("QA-FIXTURE-OWN-FORM Walk the gardener's own approval-gated service request to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-OWN-REQUEST"));
+});
+
+test.describe("Fixture requests for the promise cases", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-FIXTURE-PENDING-CLAIM Place an approval-gated service request the gardener will ask to take up, as the steward", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-PENDING-CLAIM"));
+  test("QA-FIXTURE-WORK-REQUEST Place an open garden-work request for one Learning Reflection, for PWA-158, as the steward", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-WORK-REQUEST"));
+  test("QA-FIXTURE-PENDING-LINK Place an open garden-work request for one Learning Reflection, for PWA-160, as the steward", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-PENDING-LINK"));
+});
+
+test.describe("Fixture request of the gardener's own", () => {
+  test.use({ identity: "gardener", writes: true });
+  test("QA-FIXTURE-OWN-REQUEST Place an approval-gated service request of the gardener's own, for PWA-156 to withdraw", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-OWN-REQUEST"));
 });
 
 test.describe("Fixture requests for the passkey's take-ups", () => {

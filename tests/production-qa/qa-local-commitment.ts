@@ -26,7 +26,8 @@ import {
   type QaCase,
 } from "./qa-test";
 
-export type SeedCase = "ADM-125" | "ADM-140";
+/** A Hub seed: ADM-125's support request, ADM-140's garden work, or PWA-118's two-confirmer fixture. */
+export type SeedCase = "ADM-125" | "ADM-140" | "QA-FIXTURE-TWO-CONFIRMERS";
 export const moduleAddress = getAddress(release.commitmentPoolingModule);
 export const abi = pooling as Abi;
 export const rpc = createPublicClient({ chain: arbitrum, transport: http() });
@@ -35,13 +36,20 @@ const gardenAbi = parseAbi([
   "function isOperator(address) view returns (bool)",
   "function isGardener(address) view returns (bool)",
 ]);
-export function titleFor(caseId: SeedCase) {
+/**
+ * One title per job and case (and copy, for a case that places several), so a rerun never mistakes
+ * another job's record for its own. The App's composer and the Hub's seed form keep 60 characters
+ * (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the job token.
+ */
+function fixtureTitle(id: string, copy?: number): string {
+  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
-    .slice(0, 16);
-  return "SYNTHETIC QA ONLY - " + caseId + " " + token;
+    .slice(0, Math.min(16, 60 - head.length - 1));
+  return `${head} ${token}`;
 }
+export const titleFor = (caseId: SeedCase) => fixtureTitle(caseId);
 export async function context() {
   const configured = identityAddress("steward"),
     member = identityAddress("gardener");
@@ -166,6 +174,10 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
   await cycle.selectOption(String(cycleId));
   await expect(cycle).toHaveValue(String(cycleId));
   const work = id === "ADM-140";
+  // PWA-118's fixture names the steward and the evaluator, and needs both to confirm.
+  const named = id === "QA-FIXTURE-TWO-CONFIRMERS";
+  const evaluator = identityAddress("evaluator");
+  if (named && !evaluator) blocked("Needs the QA evaluator's address in the private settings.");
   await form.getByRole("radio", { name: work ? /garden work/i : /^support/i }).click();
   await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
   const next = form.getByRole("button", { name: "Next", exact: true });
@@ -216,6 +228,16 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
     await expect(form.getByText("Already named.")).toBeVisible();
     await input.fill("");
   }
+  if (named) {
+    const input = form.getByLabel(/^add a confirmer/i),
+      add = form.getByRole("button", { name: "Add", exact: true });
+    for (const who of [ctx.creator, getAddress(evaluator!)]) {
+      await input.fill(who);
+      await add.click();
+    }
+    await expect(form.getByRole("button", { name: /^remove /i })).toHaveCount(2);
+    await form.getByLabel("How many must confirm", { exact: true }).fill("2");
+  }
   await next.click();
   const review = form.getByTestId("seed-review");
   await expect(review).toContainText(title);
@@ -227,6 +249,7 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
     await expect(review).toContainText(/learning reflection × 1/i);
     await expect(review).toContainText(/1 must confirm/i);
   }
+  if (named) await expect(review).toContainText(/2 must confirm/i);
   await expect(form.getByRole("button", { name: "Create Promise", exact: true })).toBeEnabled();
   const acceptsCall = (data: Hex) => {
     const decoded = decodeFunctionData({ abi, data });
@@ -247,14 +270,19 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
       p.counterCommitmentId === 0n &&
       p.consideration.amount === 0n &&
       p.consideration.rail === 0 &&
-      p.confirmationThreshold === 1 &&
-      (work
-        ? p.requirements.length === 1 &&
-          p.requirements[0].actionUID === actionUID &&
-          p.requirements[0].requiredCount === 1 &&
-          p.confirmers.length === 1 &&
-          getAddress(p.confirmers[0]) === ctx.creator
-        : !p.requirements.length && !p.confirmers.length)
+      p.confirmationThreshold === (named ? 2 : 1) &&
+      (named
+        ? !p.requirements.length &&
+          p.confirmers.length === 2 &&
+          new Set(p.confirmers.map((c) => getAddress(c))).size === 2 &&
+          p.confirmers.every((c) => [ctx.creator, getAddress(evaluator!)].includes(getAddress(c)))
+        : work
+          ? p.requirements.length === 1 &&
+            p.requirements[0].actionUID === actionUID &&
+            p.requirements[0].requiredCount === 1 &&
+            p.confirmers.length === 1 &&
+            getAddress(p.confirmers[0]) === ctx.creator
+          : !p.requirements.length && !p.confirmers.length)
     );
   };
   return { hub, form, title, cycleId, acceptsCall };

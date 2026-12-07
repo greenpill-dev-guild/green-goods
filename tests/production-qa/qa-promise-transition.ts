@@ -11,6 +11,7 @@ import {
 } from "viem";
 import { arbitrum } from "viem/chains";
 import { abi, actors, event, hashes, landed, pooling, read } from "./qa-request-journey";
+import { CASE_FIXTURES } from "./qa-app-promise";
 import {
   blocked,
   expect,
@@ -86,7 +87,7 @@ export async function fixture(caseId: string, need: string, source?: string) {
     expect(seeded).toHaveLength(1);
     [hash] = seeded;
     creator = a;
-    title = "SYNTHETIC QA ONLY - " + caseId + " " + tag;
+    title = syntheticTitle(caseId);
   } else if (designated) {
     expect(designated.job).toBe(job);
     expect(getAddress(designated.garden)).toBe(garden);
@@ -95,6 +96,15 @@ export async function fixture(caseId: string, need: string, source?: string) {
     expect(designated.creationHash).toMatch(/^0x[0-9a-f]{64}$/i);
     hash = designated.creationHash;
     title = syntheticTitle(caseId);
+  } else if (CASE_FIXTURES[caseId]) {
+    // This job's own fixture for the case, from its placer's creation receipt in the ledger.
+    const { fixture: placed, placer } = CASE_FIXTURES[caseId];
+    creator = placer === "steward" ? a : b;
+    const receipts = hashes(placed, garden, creator);
+    if (!receipts.length) return blocked(need);
+    expect(receipts).toHaveLength(1);
+    [hash] = receipts;
+    title = syntheticTitle(placed);
   } else {
     if (!source) return blocked(need);
     const receipts = hashes(source, garden, a);
@@ -185,9 +195,32 @@ export async function metadata(page: Page, cid: string) {
     await page.waitForTimeout(3_000 * attempt);
   }
 }
-export async function inbox(page: Page, f: PromiseFixture, tab: "To confirm" | "Live" | "History") {
+/**
+ * Opens Home in the QA test garden. Home offers its launchers only once a garden is chosen, and a
+ * fresh browser signed in to an account in several gardens shows the account's gardens first.
+ */
+async function homeInTestGarden(page: Page) {
   await page.goto(new URL("/home", profile.appOrigin).href);
-  await page.getByTestId("commitments-sheet-button").click();
+  const name = profile.gardenName;
+  if (!name) throw new Error("The private QA settings name no test garden.");
+  const chip = page.locator('[data-component="GardenChip"]:visible');
+  const chooser = page
+    .getByRole("region", { name: "Your Gardens" })
+    .getByRole("button")
+    .filter({ hasText: name });
+  await expect(chip.or(chooser).first()).toBeVisible({ timeout: 45_000 });
+  if (await chooser.isVisible()) await chooser.click();
+  else if (!(await chip.innerText()).includes(name)) {
+    await chip.click();
+    await page.getByRole("dialog").getByRole("button").filter({ hasText: name }).click();
+  }
+  await expect(chip).toContainText(name, { timeout: 30_000 });
+}
+export async function inbox(page: Page, f: PromiseFixture, tab: "To confirm" | "Live" | "History") {
+  if (f.garden.toLowerCase() === profile.gardenAddress?.toLowerCase()) await homeInTestGarden(page);
+  else await page.goto(new URL("/home", profile.appOrigin).href);
+  // The launcher stays disabled until the sheet's code has loaded.
+  await page.getByTestId("commitments-sheet-button").click({ timeout: 45_000 });
   const sheet = page.getByRole("dialog");
   await sheet
     .getByTestId(
