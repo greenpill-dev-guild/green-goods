@@ -374,7 +374,7 @@ export function ManageMembersDialog({
         open={open}
         onOpenChange={handleOpenChange}
         preventClose={running}
-        size="lg"
+        size="medium"
         height="stable"
         tone={tone}
         title={formatMessage({

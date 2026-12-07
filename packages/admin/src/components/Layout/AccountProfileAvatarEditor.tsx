@@ -161,7 +161,7 @@ export function AccountProfileAvatarEditor({ fallbackInitials }: AccountProfileA
           defaultMessage: "Photos stay public on IPFS, even after replacement or removal.",
         })}
         icon={RiCameraLine}
-        size="md"
+        size="small"
         tone="review"
         preventClose={busy}
         actions={{

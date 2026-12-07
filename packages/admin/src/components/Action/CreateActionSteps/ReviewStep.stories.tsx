@@ -127,7 +127,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
   return (
     <AdminDialog
       open
-      size="lg"
+      size="flow"
       variant="flow"
       tone="actions"
       className={ADMIN_FLOW_DIALOG_CLASS}

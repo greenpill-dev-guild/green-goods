@@ -390,7 +390,7 @@ export function AddMembersDialog({
       <AdminDialog
         open={open}
         onOpenChange={handleOpenChange}
-        size="md"
+        size="small"
         tone={tone}
         preventClose={busy}
         title={formatMessage({

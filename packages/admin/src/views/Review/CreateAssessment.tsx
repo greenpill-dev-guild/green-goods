@@ -183,7 +183,7 @@ export default function CreateAssessment() {
     <>
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="review"
         className={ADMIN_FLOW_DIALOG_CLASS}

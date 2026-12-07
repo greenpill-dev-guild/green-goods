@@ -92,7 +92,7 @@ export function ActionsSheetDescriptor({
             closeTo: routeState.closeTo,
             // Action create/detail/edit inspectors carry forms — render at the
             // richer `lg` dialog tier with the Actions workspace tone.
-            size: "lg" as const,
+            size: "medium" as const,
             tone: "actions" as const,
           }
         : null,

@@ -172,7 +172,7 @@ function AddGardenCreatorDialog({
       onOpenChange={(next) => {
         if (!next && !creators.isWriting) onClose();
       }}
-      size="sm"
+      size="small"
       tone="community"
       preventClose={creators.isWriting}
       title={formatMessage({ id: "hub.community.gardenCreators.addDialog.title" })}

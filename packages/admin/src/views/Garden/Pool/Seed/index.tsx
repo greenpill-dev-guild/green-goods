@@ -422,7 +422,7 @@ export function SeedCommitmentDialog({
     <>
       <AdminDialog
         open={open}
-        size="lg"
+        size="flow"
         variant="flow"
         tone="garden"
         className={ADMIN_FLOW_DIALOG_CLASS}

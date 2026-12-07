@@ -158,7 +158,7 @@ export function CreateListingDialog({
       <AdminDialog
         open={open}
         onOpenChange={dirtyClose.onOpenChange}
-        size="lg"
+        size="medium"
         // Workspace tone — mounted from the garden hypercert inspector.
         tone="garden"
         title={formatMessage({ id: "app.listing.title", defaultMessage: "List for Yield" })}
