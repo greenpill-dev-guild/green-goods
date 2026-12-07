@@ -4,7 +4,7 @@ import { isHex, type Hex } from "viem";
 import { getWagmiConfig } from "../../config/appkit";
 import type { EASWorkApproval } from "../../types/eas-responses";
 import { getWorkApprovalsForWork } from "../data/eas";
-import { MAX_LINKED_WORKS_PER_COMMITMENT } from "./acts";
+import { MAX_LINKED_WORKS_PER_COMMITMENT, MAX_WORK_DECISIONS_PER_SYNC } from "./acts";
 import type { CommitmentWorkAttributionRecord } from "./types-relations";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 
@@ -54,6 +54,21 @@ function unavailable(attribution: CommitmentWorkAttributionRecord): CommitmentWo
     currentDecisionUID: null,
     currentDecisionSequence: null,
   };
+}
+
+/**
+ * The decisions the next steward catch-up call replays. The contract takes at
+ * most MAX_WORK_DECISIONS_PER_SYNC per call, however many works the
+ * commitment links, so a longer list waits for the next call.
+ */
+export function selectNextWorkDecisionSyncBatch(
+  candidates: readonly Pick<CommitmentWorkDecision, "workUID" | "currentDecisionUID">[]
+): Array<{ workUID: Hex; decisionUID: Hex }> {
+  return candidates
+    .flatMap((row) =>
+      row.currentDecisionUID ? [{ workUID: row.workUID, decisionUID: row.currentDecisionUID }] : []
+    )
+    .slice(0, MAX_WORK_DECISIONS_PER_SYNC);
 }
 
 /**
