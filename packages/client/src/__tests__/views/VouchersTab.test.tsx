@@ -201,7 +201,8 @@ describe("VouchersTab", () => {
   it.each([
     ["awaiting-deposit", "readyToDeposit", "OFFERED", "Needs you", "to deposit"],
     ["held", "readyToClose", "READY_FOR_CONFIRMATION", "Needs you", "in a booking"],
-    ["held", "returnProposed", "ACCEPTED", "Needs you", "in a booking"],
+    // A proposed return needs the reader once the promise went for confirmation (PRD-1670).
+    ["held", "returnProposed", "READY_FOR_CONFIRMATION", "Needs you", "in a booking"],
     ["held", "inProgress", "ACCEPTED", "Booked", "in a booking"],
   ] as const)("marks a %s booking at %s with what it needs from the reader", async (escrowStage, stage, state, pill, caption) => {
     const { bookingStorySnapshot } = await import(

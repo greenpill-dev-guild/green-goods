@@ -373,6 +373,7 @@ describe("live voucher steward integration", () => {
                       chainId: 42161,
                       commitmentId: "7",
                       leadProvider: f.wallet.account,
+                      garden: null,
                       dueDate: "1800000000",
                       cycleEntityId: null,
                     },
