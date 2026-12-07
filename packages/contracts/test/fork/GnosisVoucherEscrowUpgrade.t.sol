@@ -42,7 +42,6 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
     }
 
     address internal holder = makeAddr("fictional voucher holder");
-    address internal buyer = makeAddr("fictional garden member");
     uint256 internal messages;
 
     function setUp() public {
@@ -105,14 +104,15 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         ICLCGiftableToken(GGV).approve(address(ESCROW), 3 * UNITS);
         uint256 custody = ICLCGiftableToken(GGV).balanceOf(address(ESCROW));
 
-        // The authorization's arrival takes the deposit from the capped allowance (PRD-1599).
+        // The member books with their own voucher, so the authorization's arrival takes the deposit from
+        // their capped allowance (PRD-1599).
         bytes32 setup = _deliverAuthorization(a);
         Codec.SetupResult memory r = ESCROW.getSetupResult(setup);
         assertTrue(r.issuerApproved);
         assertEq(r.depositedUnits, UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(address(ESCROW)), custody + UNITS);
         assertEq(ICLCGiftableToken(GGV).allowance(holder, address(ESCROW)), 2 * UNITS, "capped allowance decrements");
-        (Store.StandingApproval memory approval, uint64 buyerUsed) = ESCROW.getStandingApproval(template, buyer);
+        (Store.StandingApproval memory approval, uint64 buyerUsed) = ESCROW.getStandingApproval(template, holder);
         assertEq(approval.used, 1);
         assertEq(buyerUsed, 1);
 
@@ -122,7 +122,7 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         assertEq(r.setupRefundedUnits, UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(holder), 3 * UNITS);
         assertEq(ICLCGiftableToken(GGV).balanceOf(address(ESCROW)), custody);
-        (approval, buyerUsed) = ESCROW.getStandingApproval(template, buyer);
+        (approval, buyerUsed) = ESCROW.getStandingApproval(template, holder);
         assertEq(approval.used, 0, "abort refund gives capacity back");
         assertEq(buyerUsed, 0);
     }
@@ -164,7 +164,7 @@ contract GnosisVoucherEscrowUpgradeForkTest is Test {
         a.termsHash = keccak256("fictional hub day terms");
         a.claimHash = keccak256(abi.encode("fictional pending consent", commitmentId));
         a.requestNonce = 1;
-        a.buyer = buyer;
+        a.buyer = holder;
         a.holder = holder;
         a.buyerGarden = address(0xB0B);
         a.providerGarden = address(0xF00D);

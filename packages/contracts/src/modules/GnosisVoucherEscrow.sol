@@ -211,13 +211,22 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
     ///      a failed transfer leaves it pending for `retrySetupAction`; without an approval nothing is queued
     ///      and the issuer approves the booking itself.
     function _onAuthorized(bytes32 id) internal override {
-        if (!EscrowLib.usable(id)) return _changedSetup(id);
+        // The buyer names the holder, so only a member's own booking draws that member's allowance;
+        // a booking naming someone else waits for that holder's presentSetup.
+        Codec.SetupAuthorization memory a = _setupAuthorization(id);
+        if (a.holder != a.buyer || !EscrowLib.usable(id)) return _changedSetup(id);
         Store.state().executions[id].pendingAction = Codec.SetupAction.Deposit;
         _attemptSetup(id);
     }
 
     function retrySetupAction(bytes32 id) external nonReentrant {
-        if (_knownSetup(id).pendingAction == Codec.SetupAction.None) revert NoRetryableAction();
+        Codec.SetupAction action = _knownSetup(id).pendingAction;
+        if (action == Codec.SetupAction.None) revert NoRetryableAction();
+        // Retries stay permissionless, but a deposit still waiting past its booking's deadline is never
+        // taken: the source aborts that booking, and the holder's allowance may now stand for another.
+        if (action == Codec.SetupAction.Deposit && block.timestamp > _setupAuthorization(id).acceptanceDeadline) {
+            revert NoRetryableAction();
+        }
         _attemptSetup(id);
     }
 
