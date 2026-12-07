@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useIntl } from "react-intl";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
+import { recordSendAct } from "../../../modules/app/sendActAnalytics";
 import { readSettlementFunction } from "../../../modules/commitment-pooling/data-settlement-chain";
 import { readRequestVoucherReward } from "../../../modules/commitment-pooling/request-voucher-reward-read";
 import {
@@ -104,7 +105,16 @@ export function useRequestVoucherReward(input: {
           ],
         });
       }
-      await sender.sendContractCall(requestRewardCall(fresh, act, viewer, recognition));
+      const call = requestRewardCall(fresh, act, viewer, recognition);
+      await recordSendAct(
+        {
+          act: "pool_voucher_award",
+          operation: call.functionName,
+          authMode: sender.authMode,
+          chainId: call.chainId,
+        },
+        () => sender.sendContractCall(call)
+      );
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
     onError: (error, act) =>
