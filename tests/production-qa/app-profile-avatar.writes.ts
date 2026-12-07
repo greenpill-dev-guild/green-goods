@@ -5,13 +5,15 @@
 // The read-only preview (QA-AVATAR-EDITOR) opens the editor, picks a photo and stops at the upload
 // rules, which it closes: the draft the case recovers is saved only after they are accepted.
 // The catalog case runs under Afo's approval (tests/production-qa/qa-test.ts): the approval names
-// the two messages ("set", then "clear", tests/fixtures/qa-profile-avatar.ts), the uploads and the
-// agent's profile photo endpoint. It interrupts the first save by failing the App's first read of
-// the endpoint, reopens the App, recovers the draft and saves it, then removes the photo.
+// the messages in order (tests/fixtures/qa-profile-avatar.ts), the uploads and the agent's profile
+// photo endpoint. The messages are "set", then "clear"; when an earlier run left a photo, the case
+// removes it first, so they are "clear", "set", "clear". It interrupts the first save by failing
+// the App's first read of the endpoint, reopens the App, recovers the draft and saves it, then
+// removes the photo, so the gardener ends with none.
 import type { Page } from "@playwright/test";
-import { memberContext, openWatchedApp } from "./qa-app-promise";
+import { appears, memberContext, openWatchedApp } from "./qa-app-promise";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
-import { blocked, expect, identityAddress, profile, test } from "./qa-test";
+import { expect, identityAddress, profile, test } from "./qa-test";
 import { photo } from "./qa-work-draft";
 
 const AGENT = "https://agent.greengoods.app";
@@ -59,12 +61,24 @@ test.describe("Avatar editor preview", () => {
       })
     ).toBeVisible();
     const remove = sheet.getByRole("button", { name: "Remove Photo", exact: true });
+    const shown = await appears(remove, 15_000);
     test.info().annotations.push({
       type: "current photo",
-      description: (await remove.isVisible())
+      description: shown
         ? "set in the App: Remove Photo is offered"
         : "not set in the App: Remove Photo is not offered",
     });
+    if (shown) {
+      // The removal path up to its signature: Remove Photo asks first, and Keep Photo changes nothing.
+      await remove.click();
+      const confirm = app.getByTestId("confirm-dialog");
+      await expect(confirm).toContainText("Remove profile photo?");
+      await expect(
+        confirm.getByRole("button", { name: "Remove Photo", exact: true })
+      ).toBeEnabled();
+      await confirm.getByRole("button", { name: "Keep Photo", exact: true }).click();
+      await expect(confirm).toBeHidden();
+    }
     // The agent's record, read the way the catalog case reads it before and after each save.
     test.info().annotations.push({
       type: "agent record",
@@ -86,6 +100,27 @@ test.describe("Avatar editor preview", () => {
   });
 });
 
+/**
+ * Removes the QA gardener's published photo through the editor, as a person does: Remove Photo,
+ * confirm, and the App signs the removal and posts it to the agent. The editor closes once it is
+ * done, and the agent's record then holds no photo.
+ */
+async function removePhoto(app: Page) {
+  const sheet = await openEditor(app);
+  const remove = sheet.getByRole("button", { name: "Remove Photo", exact: true });
+  await expect(remove, "the editor offers Remove Photo for the published photo").toBeVisible({
+    timeout: 60_000,
+  });
+  await remove.click();
+  const confirm = app.getByTestId("confirm-dialog");
+  await expect(confirm).toContainText("Remove profile photo?");
+  await confirm.getByRole("button", { name: "Remove Photo", exact: true }).click();
+  await expect(sheet, "the editor closes once the removal is signed").toBeHidden({
+    timeout: 120_000,
+  });
+  await expect.poll(() => savedPhoto(app), { timeout: 120_000 }).toBeNull();
+}
+
 test.describe("Avatar save and removal", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-060 Edit and remove the profile avatar, recovering an interrupted edit", async ({
@@ -93,13 +128,20 @@ test.describe("Avatar save and removal", () => {
   }) => {
     const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
-    if (await savedPhoto(app))
-      blocked("The QA gardener already has a profile photo; this case starts from none.");
+    // A photo an earlier run left is removed first, so the case starts from none and ends there.
+    const left = Boolean(await savedPhoto(app));
     await qa.authorizeWrite(app, ctx.garden, {
       contracts: [],
       requests: [...UPLOADS, AVATAR_ENDPOINT],
-      profileAvatar: ["set", "clear"],
+      profileAvatar: left ? ["clear", "set", "clear"] : ["set", "clear"],
     });
+    if (left) {
+      await removePhoto(app);
+      test.info().annotations.push({
+        type: "cleared first",
+        description: "the profile photo an earlier run left",
+      });
+    }
     // The first read of the photo record fails, as a dropped connection would, after the draft is kept.
     let interrupted = false;
     await app.route(AVATAR_ENDPOINT, async (route) => {
@@ -119,7 +161,7 @@ test.describe("Avatar save and removal", () => {
       { timeout: 60_000 }
     );
     expect(interrupted).toBe(true);
-    // Reopened, the App offers the unpublished draft, and Try Again publishes it.
+    // Reopened, the App offers the unpublished draft, and Try Again publishes it and closes.
     await app.reload();
     sheet = await openEditor(app);
     await expect(sheet.getByText("Unpublished draft", { exact: true })).toBeVisible({
@@ -129,19 +171,12 @@ test.describe("Avatar save and removal", () => {
       sheet.getByText("This draft photo has not been published.", { exact: true })
     ).toBeVisible();
     await sheet.getByRole("button", { name: "Try Again", exact: true }).click();
-    await expect(sheet.getByText("Unpublished draft", { exact: true })).toHaveCount(0, {
-      timeout: 120_000,
-    });
+    await expect(sheet, "publishing the draft closes the editor").toBeHidden({ timeout: 120_000 });
     await expect.poll(() => savedPhoto(app), { timeout: 60_000 }).toMatch(/^ipfs:\/\//);
-    // Remove: confirm, sign the removal, and the photo is gone.
-    const remove = sheet.getByRole("button", { name: "Remove Photo", exact: true });
-    await expect(remove).toBeVisible({ timeout: 30_000 });
-    await remove.click();
-    const confirm = app.getByTestId("confirm-dialog");
-    await expect(confirm).toContainText("Remove profile photo?");
-    await confirm.getByRole("button", { name: "Remove Photo", exact: true }).click();
-    await expect.poll(() => savedPhoto(app), { timeout: 120_000 }).toBeNull();
-    await expect(sheet.getByRole("button", { name: "Remove Photo", exact: true })).toHaveCount(0, {
+    // Remove: reopened, the editor offers Remove Photo; confirm, sign, and the photo is gone.
+    await removePhoto(app);
+    const after = await openEditor(app);
+    await expect(after.getByRole("button", { name: "Remove Photo", exact: true })).toHaveCount(0, {
       timeout: 60_000,
     });
     expect(qa.broadcasts, "a profile photo is signed, never broadcast").toEqual([]);
