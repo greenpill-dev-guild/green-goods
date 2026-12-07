@@ -37,6 +37,17 @@ export function clockTime(intl: Pick<IntlShape, "formatTime">, ms: number): stri
   return intl.formatTime(ms, { hour: "numeric", minute: "2-digit" });
 }
 
+/** A reported visit's day (`YYYY-MM-DD`) as local midnight, so it reads as that same day. */
+export function visitDayMs(visitedOn: string): number {
+  const [year, month, day] = visitedOn.split("-").map(Number);
+  return new Date(year!, month! - 1, day!).getTime();
+}
+
+/** A whole day with its weekday and year, as a reported visit's day reads on hover. */
+export function fullDay(intl: Pick<IntlShape, "formatDate">, ms: number): string {
+  return intl.formatDate(ms, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+
 /** The machine-readable moment a `<time>` carries. */
 export function isoTime(ms: number): string {
   return new Date(ms).toISOString();

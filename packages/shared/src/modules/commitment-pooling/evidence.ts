@@ -46,8 +46,22 @@ export interface CommitmentEvidenceDocumentFile {
   size?: number;
 }
 
+/**
+ * A hub day's visit, carried as the document's typed `visit` field beside its note and media
+ * (PRD-1668); the photos are the document's media. Readers that predate it skip it;
+ * `voucher-visit-report.ts` reads it.
+ */
+export interface CommitmentVisitRecord {
+  /** The day of the visit, `YYYY-MM-DD`: hub days are undated passes. */
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  ofHours: number;
+}
+
 export interface CommitmentEvidenceDocumentV1 {
   version: number;
+  visit?: CommitmentVisitRecord;
   note?: string;
   links?: CommitmentMetadataLink[];
   media?: CommitmentEvidenceMedia[];

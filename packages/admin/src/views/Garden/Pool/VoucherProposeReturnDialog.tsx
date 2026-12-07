@@ -72,7 +72,7 @@ export function VoucherProposeReturnDialog({
   const days = service?.kind === "access" ? service.daysUsed : 0;
   // A visit stops on its usable hours, as reported, and its words count hours.
   const hours =
-    service?.kind === "visit"
+    service?.kind === "visit" && service.report
       ? { used: service.report.usableHours, of: service.report.ofHours }
       : null;
   const limitCount = voucherCount(limit, decimals);
@@ -197,7 +197,10 @@ export function VoucherProposeReturnDialog({
                                 id: "hub.garden.pool.voucher.fact.usableHours",
                                 defaultMessage: "{used} of {of} hours",
                               },
-                              { used: service.report.usableHours, of: service.report.ofHours }
+                              {
+                                used: service.report?.usableHours ?? 0,
+                                of: service.report?.ofHours ?? service.hours,
+                              }
                             )
                           : formatMessage(
                               {

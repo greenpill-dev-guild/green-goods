@@ -54,10 +54,10 @@ describe("live voucher console query lifecycle", () => {
     hook.unmount();
     queryClient.clear();
   });
-  // A visit's report waits in Review Promises from the visit's start (PR #1740, Codex).
-  it("ticks its clock when a booked visit starts, so the visit's report comes due on screen", async () => {
+  // Hub days are undated passes (ruled 5 December 2026): a booked visit sets no deadline, so the
+  // console's clock ticks only past its asks' acceptance deadlines.
+  it("sets no deadline for a booked visit, whose report is due once it starts", async () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
-    const startsAt = 1_800_000_060;
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(key, {
       ...observed,
@@ -78,20 +78,22 @@ describe("live voucher console query lifecycle", () => {
           voucherUnits: 1_000_000n,
           service: {
             kind: "visit",
-            startsAt,
-            endsAt: startsAt + 14_400,
-            report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+            hours: 4,
+            report: null,
+            sent: false,
+            returnLimit: null,
+            returnCeiling: 0n,
           },
           stage: { kind: "in-progress" },
         },
       ],
     } satisfies VoucherConsoleSnapshot);
     const hook = renderHookWithProviders(() => useVoucherConsole(input), { queryClient });
-    expect(hook.result.current.now).toBeLessThan(startsAt);
+    const before = hook.result.current.now;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(61_000);
     });
-    expect(hook.result.current.now).toBeGreaterThanOrEqual(startsAt);
+    expect(hook.result.current.now).toBe(before);
     hook.unmount();
     queryClient.clear();
   });

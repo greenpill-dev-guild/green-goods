@@ -8,6 +8,8 @@ import type {
   ServiceAccessSnapshot,
 } from "@green-goods/shared/commitment-pooling";
 import { identicalOpenCopyKey } from "@green-goods/shared/modules/commitment-pooling/display-groups";
+import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import { bookingNeedsYouOf, mayBeBooking } from "../Garden/Commitment/serviceBooking";
 
 /**
@@ -25,9 +27,22 @@ export interface GardenGroup {
   rows: InboxCommitment[];
 }
 
+/** Whom and where a list's booking reads are for: the reader, on the chain the list reads. */
+export function bookingReadScope(
+  viewer: Address | null,
+  chainId: number
+): { viewer: Address | null; sourceChainId: number; coreModule: Address } {
+  return {
+    viewer,
+    sourceChainId: chainId,
+    coreModule: getNetworkContracts(chainId).commitmentPoolingModule as Address,
+  };
+}
+
 /**
  * The rows that may be the reader's booking of a service, keyed as the promise page reads them:
- * an approval-gated offer one person takes up, made by someone else.
+ * an approval-gated offer one person takes up, made by someone else, and taken up by nobody yet
+ * or by the reader.
  */
 export function bookingReadKeys(
   rows: readonly InboxCommitment[],
@@ -38,7 +53,9 @@ export function bookingReadKeys(
   const seen = new Set<string>();
   return rows.flatMap(({ commitment }) => {
     const id = commitment.commitmentId.toString();
-    if (!mayBeBooking(commitment, viewer) || seen.has(id)) return [];
+    const takenByAnother =
+      Boolean(commitment.counterparty) && !compareAddresses(commitment.counterparty, viewer);
+    if (!mayBeBooking(commitment, viewer) || takenByAnother || seen.has(id)) return [];
     seen.add(id);
     return [{ sourceChainId, coreModule, commitmentId: commitment.commitmentId, buyer: viewer }];
   });
@@ -62,16 +79,38 @@ function withBookingNeedsYou(
 }
 
 /**
- * The Live list's rows with each answered booking read's own Needs you added, and how many rows
- * need the reader: the Live tab's count, so the tab says what its rows say (DL-129). Each read
- * names its own promise; the row knows the promise's state.
+ * The settled rows whose booking's escrow may still owe the reader an act
+ * (`useOpenVoucherBookings`): the only settled rows read as bookings.
+ */
+export function openSettledBookings(
+  settled: readonly InboxCommitment[],
+  open: ReadonlySet<string>
+): InboxCommitment[] {
+  return settled.filter((row) => open.has(row.commitment.commitmentId.toString()));
+}
+
+/**
+ * The list's rows with each answered booking read's own Needs you added, and how many rows need
+ * the reader on each tab: Live (its own rows and the waiting requests) and Over time (settled
+ * promises whose booking still needs the reader), so each tab says what its rows say (DL-129).
+ * Each read names its own promise; the row knows the promise's state.
  */
 export function withBookingReads(
-  rows: { live: readonly InboxCommitment[]; waiting: readonly InboxCommitment[] },
+  rows: {
+    live: readonly InboxCommitment[];
+    waiting: readonly InboxCommitment[];
+    settled: readonly InboxCommitment[];
+  },
   reads: readonly { data?: ServiceAccessSnapshot | null }[]
-): { live: InboxCommitment[]; waiting: InboxCommitment[]; actCount: number } {
+): {
+  live: InboxCommitment[];
+  waiting: InboxCommitment[];
+  settled: InboxCommitment[];
+  liveActCount: number;
+  settledActCount: number;
+} {
   const promiseOf = new Map(
-    [...rows.live, ...rows.waiting].map(({ commitment }) => [
+    [...rows.live, ...rows.waiting, ...rows.settled].map(({ commitment }) => [
       commitment.commitmentId.toString(),
       commitment,
     ])
@@ -87,7 +126,15 @@ export function withBookingReads(
   );
   const live = withBookingNeedsYou(rows.live, needs);
   const waiting = withBookingNeedsYou(rows.waiting, needs);
-  return { live, waiting, actCount: [...live, ...waiting].filter((row) => row.needsYou).length };
+  const settled = withBookingNeedsYou(rows.settled, needs);
+  const count = (list: readonly InboxCommitment[]) => list.filter((row) => row.needsYou).length;
+  return {
+    live,
+    waiting,
+    settled,
+    liveActCount: count(live) + count(waiting),
+    settledActCount: count(settled),
+  };
 }
 
 /** One line of the Live list: a promise, or its identical open copies as one (DL-150). */
