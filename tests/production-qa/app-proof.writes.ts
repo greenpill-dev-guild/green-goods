@@ -126,7 +126,11 @@ async function walkGates(app: Page, ctx: LocalContext, id: bigint): Promise<stri
   await app.getByRole("button", { name: "Add Link", exact: true }).click();
   await b.review.click();
   await expect(app.getByText(words, { exact: true }).first()).toBeVisible();
-  await expect(app.getByText(LINK).first()).toBeVisible();
+  // Review shows a link without its scheme and keeps the whole address as its title.
+  await expect(
+    app.getByTitle(LINK, { exact: true }).first(),
+    "Review lists the link"
+  ).toBeVisible();
   await expect(b.add).toBeEnabled();
   return words;
 }
