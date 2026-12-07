@@ -9190,19 +9190,23 @@
       "platform": "Chromium Desktop",
       "priority": "P0",
       "kind": "transaction",
-      "area": "Garden · Settlement",
+      "area": "Protocol · Settlement",
       "scenario": "Prepare the garden payout on a garden-beneficiary plan",
       "preconditions": [
-        "A finalized payout plan of the garden-beneficiary kind (ADM-118, then ADM-119)"
+        "An existing steward or owner of the protocol garden is signed in to the Hub on Arbitrum",
+        "A fulfilled protocol-pool Request claimed by another garden has a finalized garden-beneficiary plan with a positive G$ payout and no prepared disbursement",
+        "Settlement is unpaused, and the payer and beneficiary Celo accounts are active and match the accounts saved on the plan"
       ],
       "steps": [
+        "Select the protocol garden in the Hub header and open its pool",
+        "Open the fulfilled Request with the eligible plan",
         "Press Prepare Garden Payout…, read 'Review Before Sending', and press Send Transaction",
         "Read the Disbursements table"
       ],
       "expected": "The prepare step reviews before sending and is one transaction; the table lists the garden's disbursement with its amount and status; no contributor action is offered on this plan kind",
       "evidence": "Screenshot of the disbursements table",
       "role": "steward",
-      "tags": ["settlement", "tx"],
+      "tags": ["protocol-pool", "settlement", "tx"],
       "requiresProduction": false,
       "status": "active",
       "source": "qa-runs-catalog-third-pass-2026-09-07"
