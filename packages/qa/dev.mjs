@@ -23,9 +23,9 @@
  */
 
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import {
   FIRST_RUN_ID,
@@ -493,4 +493,8 @@ function main() {
 }
 
 // Run only when invoked directly; the merge helpers above are imported by tests.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) main();

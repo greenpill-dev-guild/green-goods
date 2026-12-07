@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
 import {
   createPublicClient,
   decodeEventLog,
@@ -589,7 +588,11 @@ async function main() {
   if (output.readChecksPassed === false) process.exitCode = 2;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   main().catch((error) => {
     // RPC errors can contain credential-bearing URLs; never print SDK errors or input data.
     const message =
