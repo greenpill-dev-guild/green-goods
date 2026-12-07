@@ -81,7 +81,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
   return (
     <AdminDialog
       open
-      size="lg"
+      size="flow"
       variant="flow"
       tone="community"
       className={ADMIN_FLOW_DIALOG_CLASS}
@@ -95,6 +95,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         title="Create Cookie Jar"
         steps={steps}
         currentStep={steps.length}
+        stepTitle={review?.title}
         complete={args.phase === "sent"}
         footer={
           <FlowSendFooter

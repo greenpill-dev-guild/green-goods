@@ -13,7 +13,7 @@ export function AdminUploadConsentDialog({ prompt, kind }: ConsentProps) {
       render={({ title, description, actions, content }) => (
         <AdminDialog
           open
-          size="md"
+          size="small"
           tone="home"
           title={title}
           description={description}

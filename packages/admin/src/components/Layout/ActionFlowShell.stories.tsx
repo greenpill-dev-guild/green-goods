@@ -55,12 +55,11 @@ const meta: Meta<typeof ActionFlowShell> = {
   component: ActionFlowShell,
   tags: ["autodocs"],
   decorators: [
-    // Height-bounded box at the desktop dialog max width (lg:max-w-5xl) so the
-    // pinned footer + the lg step-rail behave as they do inside the centered 2xl
-    // AdminDialog (flow variant). Switch the viewport toolbar to Mobile to see the
-    // full-width bottom-sheet width (rail collapses to the header stepper).
+    // Height-bounded box at the 1024px Flow dialog width (`max-w-5xl`, DL-215)
+    // so the pinned header, step rail, step title, and footer behave as inside
+    // `AdminDialog` (`variant="flow"`, 1024px wide and 85dvh tall on desktop).
     (Story) => (
-      <div className="h-[640px] w-full max-w-3xl overflow-hidden rounded-xl border border-stroke-soft bg-bg-white lg:max-w-5xl">
+      <div className="h-[640px] w-full max-w-5xl overflow-hidden rounded-xl border border-stroke-soft bg-bg-white">
         <Story />
       </div>
     ),
@@ -134,25 +133,65 @@ export const PageLayout: Story = {
 };
 
 const STEPS = [
-  { id: "action", title: "Action" },
-  { id: "media", title: "Media" },
-  { id: "details", title: "Details" },
-  { id: "review", title: "Review" },
+  { id: "what", title: "What", description: "Cycle, direction, and promise details" },
+  { id: "how-much", title: "How Much", description: "Units, reward, and copies" },
+  { id: "who", title: "Who Confirms", description: "Proof rules and confirmers" },
+  { id: "review", title: "Review", description: "Check everything before seeding" },
 ];
 
-// Multi-step: a labelled vertical step-rail on the left at lg+ (uses the width to
-// show every step), the form in the right column. Switch the viewport toolbar to
-// Mobile to see the rail collapse into the compact stepper in the header.
+// Multi-step: labelled vertical step rail on the left (descriptions live here
+// only), pinned 16px/600 step title above the scrolling fields, pinned footer.
 export const TwoColumnRail: Story = {
   args: {
-    title: "Submit Work",
+    title: "Seed Promises",
     context: "Tech and Sun Hub",
     steps: STEPS,
-    currentStep: 2,
+    currentStep: 1,
+    stepTitle: "What",
     onStepClick: fn(),
     layout: "dialog",
     children: <FormPreview rows={6} />,
     footer: <ProgressFooter />,
+  },
+};
+
+/** Pinned step title stays fixed while only the form fields scroll (DL-219). */
+export const PinnedStepTitle: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    title: "Seed Promises",
+    context: "Tech and Sun Hub",
+    steps: STEPS,
+    currentStep: 2,
+    stepTitle: "How Much",
+    onStepClick: fn(),
+    layout: "dialog",
+    children: <FormPreview rows={14} />,
+    footer: <ProgressFooter />,
+  },
+  play: async ({ canvasElement }) => {
+    const stepHeader = canvasElement.querySelector<HTMLElement>(
+      '[data-region="action-flow-step-header"]'
+    );
+    const scrollBody = canvasElement.querySelector<HTMLElement>('[data-component="SheetBody"]');
+    const footer = canvasElement.querySelector<HTMLElement>('[data-component="SheetFooter"]');
+    await expect(stepHeader).not.toBeNull();
+    await expect(scrollBody).not.toBeNull();
+    await expect(footer).not.toBeNull();
+    if (!stepHeader || !scrollBody || !footer) return;
+
+    const heading = within(stepHeader).getByRole("heading", { level: 2, name: "How Much" });
+    await expect(getComputedStyle(heading).fontSize).toBe("16px");
+    await expect(getComputedStyle(heading).fontWeight).toBe("600");
+
+    await expect(scrollBody.scrollHeight).toBeGreaterThan(scrollBody.clientHeight);
+    const stepTopBefore = stepHeader.getBoundingClientRect().top;
+    const footerTopBefore = footer.getBoundingClientRect().top;
+
+    scrollBody.scrollTop = 300;
+    await expect(scrollBody.scrollTop).toBeGreaterThan(0);
+    await expect(stepHeader.getBoundingClientRect().top).toBe(stepTopBefore);
+    await expect(footer.getBoundingClientRect().top).toBe(footerTopBefore);
   },
 };
 

@@ -49,8 +49,8 @@ describe("AdminFieldGroup", () => {
     expect(screen.getByText("Forms of capital").className).toContain("--m3-error");
   });
 
-  it("labels a div group via aria-labelledby for composite widgets", () => {
-    render(
+  it("labels a div group via aria-labelledby for composite widgets and omits empty message space (DL-216)", () => {
+    const { container } = render(
       <AdminFieldGroup as="div" label="Media (images)">
         <div>uploader</div>
       </AdminFieldGroup>
@@ -58,5 +58,15 @@ describe("AdminFieldGroup", () => {
 
     const group = screen.getByRole("group", { name: "Media (images)" });
     expect(group.tagName).toBe("DIV");
+    expect(container.querySelector(".gg-field-message")).toBeNull();
+  });
+
+  it("reserves a message line for required or validated groups without a hint", () => {
+    const { container } = render(
+      <AdminFieldGroup label="Domains" required>
+        <input type="checkbox" aria-label="Agroforestry" />
+      </AdminFieldGroup>
+    );
+    expect(container.querySelector(".gg-field-message")).not.toBeNull();
   });
 });

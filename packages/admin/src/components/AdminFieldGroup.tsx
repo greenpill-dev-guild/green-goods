@@ -9,6 +9,8 @@ export interface AdminFieldGroupProps {
   /** Error message — recolors the legend and takes the message line, matching the field family. */
   error?: string;
   required?: boolean;
+  /** Reserve one 16px message line even when optional and without a hint (DL-216). */
+  reserveMessage?: boolean;
   /**
    * Grouping element. Fieldset+legend is the accessible default for control
    * groups (checkbox grids, shot lists); "div" labels composite widgets that
@@ -36,6 +38,7 @@ export function AdminFieldGroup({
   hint,
   error,
   required,
+  reserveMessage = false,
   as = "fieldset",
   id,
   className,
@@ -48,6 +51,7 @@ export function AdminFieldGroup({
   const messageId = `${groupId}-message`;
   const Root = as;
   const message = error ?? hint;
+  const showMessageLine = Boolean(message || required || reserveMessage);
   // Margins, not a flex gap: a fieldset's legend is not one of its flex items.
   const labelClasses = cn("gg-field-label mb-1", error && "[color:rgb(var(--m3-error))]");
 
@@ -74,16 +78,18 @@ export function AdminFieldGroup({
         </p>
       )}
       <div className={contentClassName}>{children}</div>
-      <p
-        id={messageId}
-        role={error ? "alert" : undefined}
-        className={cn(
-          "gg-field-help gg-field-message mt-1",
-          error ? "[color:rgb(var(--m3-error))]" : "text-text-sub"
-        )}
-      >
-        {message}
-      </p>
+      {showMessageLine ? (
+        <p
+          id={messageId}
+          role={error ? "alert" : undefined}
+          className={cn(
+            "gg-field-help gg-field-message mt-1",
+            error ? "[color:rgb(var(--m3-error))]" : "text-text-sub"
+          )}
+        >
+          {message}
+        </p>
+      ) : null}
     </Root>
   );
 }

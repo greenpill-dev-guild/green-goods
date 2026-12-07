@@ -251,6 +251,28 @@
   }
 }
 
+/* ============================================================================
+ * Hub loading skeletons (DL-218)
+ * Fill uses --admin-skeleton-fill (light #ECE9E2, dark #4A4138) with a 1.6s
+ * opacity pulse that stops under prefers-reduced-motion. Imported by both the
+ * Hub runtime and Storybook so placeholder bars match across both.
+ * ============================================================================ */
+@keyframes adminSkeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.admin-skeleton-bar {
+  background-color: rgb(var(--admin-skeleton-fill));
+  animation: adminSkeletonPulse var(--admin-skeleton-pulse-duration, 1.6s) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-skeleton-bar {
+    animation: none;
+  }
+}
+
 /* AdminTabRail overflow cue (D18). A rail wider than its box has no scrollbar
  * chrome, so the edge that clips tabs fades out, and tabs snap as the rail
  * scrolls. AdminTabRail sets data-overflow from its scroll position. The

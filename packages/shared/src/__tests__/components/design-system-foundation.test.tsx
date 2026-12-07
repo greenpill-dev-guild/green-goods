@@ -99,4 +99,15 @@ describe("design system foundation", () => {
     expect(arrows).toHaveClass("absolute");
     expect(title?.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
   });
+
+  it("reserves the message line on default DatePicker and only when needed on surface='admin' (DL-216)", () => {
+    const { container, rerender } = render(<DatePicker id="app-date" label="Start date" />);
+    expect(container.querySelector(".gg-field-message")).not.toBeNull();
+
+    rerender(<DatePicker id="hub-date" label="Start date" surface="admin" />);
+    expect(container.querySelector(".gg-field-message")).toBeNull();
+
+    rerender(<DatePicker id="hub-date" label="Start date" surface="admin" required />);
+    expect(container.querySelector(".gg-field-message")).not.toBeNull();
+  });
 });

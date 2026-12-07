@@ -37,11 +37,18 @@ const adminCardVariants = tv({
       true: ["m3-state-layer", "cursor-pointer", "[--state-layer-color:var(--m3-on-surface)]"],
       false: [],
     },
+    // Scroll-inside list card (DL-217): flex column clipped to the card's
+    // corners so header, filters, and search stay pinned while the list scrolls.
+    scrollable: {
+      true: "flex flex-col overflow-hidden",
+      false: [],
+    },
   },
   defaultVariants: {
     variant: "elevated",
     density: "default",
     interactive: false,
+    scrollable: false,
   },
 });
 
@@ -55,6 +62,12 @@ export interface AdminCardProps
   extends React.HTMLAttributes<HTMLDivElement>,
     AdminCardVariantProps {
   interactive?: boolean;
+  /**
+   * Lay the card out as a fixed-height container whose header, filters, and
+   * search stay pinned while `<AdminCardBody scrollable>` scrolls inside with
+   * the scrollbar hidden (DL-217).
+   */
+  scrollable?: boolean;
 }
 
 // ============================================================================
@@ -78,6 +91,7 @@ export function AdminCard({
   variant,
   density,
   interactive = false,
+  scrollable = false,
   children,
   style,
   ...props
@@ -88,7 +102,12 @@ export function AdminCard({
   return (
     <div
       data-component="AdminCard"
-      className={cn("relative", adminCardVariants({ variant, density, interactive }), className)}
+      data-scrollable={scrollable ? "true" : undefined}
+      className={cn(
+        "relative",
+        adminCardVariants({ variant, density, interactive, scrollable }),
+        className
+      )}
       style={style}
       {...props}
     >
@@ -114,7 +133,7 @@ export function AdminCardHeader({ className, ...props }: React.HTMLAttributes<HT
     <div
       data-component="AdminCardHeader"
       className={cn(
-        "flex items-center justify-between gap-3 border-b border-stroke-soft px-4 py-3",
+        "flex shrink-0 items-center justify-between gap-3 border-b border-stroke-soft px-4 py-3",
         className
       )}
       {...props}
@@ -133,6 +152,25 @@ export function AdminCardTitle({
   );
 }
 
-export function AdminCardBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div data-component="AdminCardBody" className={cn("p-4", className)} {...props} />;
+export interface AdminCardBodyProps extends React.HTMLAttributes<HTMLDivElement> {
+  /**
+   * Scroll the card body inside a bounded height with the scrollbar hidden
+   * while the card header, filters, and search stay pinned (DL-217).
+   */
+  scrollable?: boolean;
+}
+
+export function AdminCardBody({ scrollable = false, className, ...props }: AdminCardBodyProps) {
+  return (
+    <div
+      data-component="AdminCardBody"
+      data-scrollable={scrollable ? "true" : undefined}
+      className={cn(
+        "p-4",
+        scrollable && "min-h-0 flex-1 overflow-y-auto admin-scroll-hidden",
+        className
+      )}
+      {...props}
+    />
+  );
 }

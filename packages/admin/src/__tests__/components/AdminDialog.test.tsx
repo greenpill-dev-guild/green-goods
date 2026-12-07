@@ -141,14 +141,14 @@ describe("AdminDialog", () => {
     expect(screen.getByTestId("admin-dialog-body")).toHaveAttribute("data-scroll-edge", "top");
   });
 
-  it("uses full-width mobile geometry for flow action dialogs", () => {
+  it("uses full-width mobile geometry and 1024px / 85dvh desktop sizing for flow dialogs", () => {
     renderWithProviders(
       <AdminDialog
         open
         onOpenChange={vi.fn()}
         title="Submit Work"
         variant="flow"
-        size="lg"
+        size="flow"
         className={ADMIN_FLOW_DIALOG_CLASS}
       >
         <p>Flow body</p>
@@ -157,16 +157,53 @@ describe("AdminDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Submit Work" });
     expect(dialog).toHaveAttribute("data-variant", "flow");
-    expect(dialog).toHaveAttribute("data-size", "lg");
+    expect(dialog).toHaveAttribute("data-size", "flow");
     expect(dialog.className).toContain("inset-x-0");
     expect(dialog.className).toContain("w-[100dvw]");
     expect(dialog.className).toContain("max-w-none");
     expect(dialog.className).toContain("sm:-translate-x-1/2");
-    expect(dialog.className).toContain("sm:!max-w-3xl");
+    expect(dialog.className).toContain("sm:!max-w-5xl");
+    expect(dialog.className).toContain("sm:h-[85dvh]");
     expect(dialog.className).not.toContain("max-w-[calc(100vw-1rem)]");
   });
 
-  it("uses the palette variant for command search surfaces", () => {
+  it("maps Small (448px), Medium (672px), and Flow (1024px) desktop widths with an 85dvh cap", () => {
+    const { rerender } = renderWithProviders(
+      <AdminDialog open onOpenChange={vi.fn()} title="Small dialog" size="small">
+        <p>Short form</p>
+      </AdminDialog>
+    );
+    const small = screen.getByRole("dialog", { name: "Small dialog" });
+    expect(small).toHaveAttribute("data-size", "small");
+    expect(small).toHaveClass("sm:max-w-md", "sm:max-h-[85dvh]");
+
+    rerender(
+      <AdminDialog open onOpenChange={vi.fn()} title="Medium dialog" size="medium">
+        <p>Details list</p>
+      </AdminDialog>
+    );
+    const medium = screen.getByRole("dialog", { name: "Medium dialog" });
+    expect(medium).toHaveAttribute("data-size", "medium");
+    expect(medium).toHaveClass("sm:max-w-2xl", "sm:max-h-[85dvh]");
+
+    rerender(
+      <AdminDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Flow dialog"
+        size="flow"
+        variant="flow"
+        className={ADMIN_FLOW_DIALOG_CLASS}
+      >
+        <p>Wizard</p>
+      </AdminDialog>
+    );
+    const flow = screen.getByRole("dialog", { name: "Flow dialog" });
+    expect(flow).toHaveAttribute("data-size", "flow");
+    expect(flow).toHaveClass("sm:max-w-5xl", "sm:h-[85dvh]", "sm:max-h-[85dvh]");
+  });
+
+  it("uses the palette variant for command search surfaces (Medium, pinned 96px from top)", () => {
     renderWithProviders(
       <AdminDialog
         open
@@ -182,10 +219,18 @@ describe("AdminDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Command palette" });
     expect(dialog).toHaveAttribute("data-variant", "palette");
+    expect(dialog).toHaveAttribute("data-size", "medium");
     expect(dialog).toHaveClass("admin-dialog--palette");
     expect(dialog.className).toContain("left-1/2");
     expect(dialog.className).toContain("-translate-x-1/2");
-    expect(dialog).toHaveClass("inset-x-0", "w-[100dvw]", "max-w-none", "sm:max-w-2xl");
+    expect(dialog).toHaveClass(
+      "inset-x-0",
+      "w-[100dvw]",
+      "max-w-none",
+      "sm:max-w-2xl",
+      "sm:top-24",
+      "sm:translate-y-0"
+    );
     expect(screen.getByLabelText("Search commands")).toBeInTheDocument();
   });
 
@@ -261,6 +306,60 @@ describe("AdminDialog on phones (F5)", () => {
     );
     expect(screen.getByRole("dialog", { name: "Edit Domains" })).toHaveAccessibleDescription(
       "Edit Domains"
+    );
+  });
+
+  it("assigns the shared DL-014 sheet tiers below 640px (confirm compact, small/medium tall, flow full)", () => {
+    const { rerender } = renderWithProviders(
+      <AdminConfirmDialog
+        isOpen
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        title="Decline Membership"
+        description="Decline this request?"
+      />
+    );
+    expect(screen.getByRole("dialog", { name: "Decline Membership" })).toHaveAttribute(
+      "data-sheet-size",
+      "compact"
+    );
+
+    rerender(
+      <AdminDialog open onOpenChange={vi.fn()} title="Manage Roles" size="small" tone="community">
+        <p>Short form</p>
+      </AdminDialog>
+    );
+    expect(screen.getByRole("dialog", { name: "Manage Roles" })).toHaveAttribute(
+      "data-sheet-size",
+      "tall"
+    );
+
+    rerender(
+      <AdminDialog open onOpenChange={vi.fn()} title="Pool Details" size="medium" tone="garden">
+        <p>Details</p>
+      </AdminDialog>
+    );
+    expect(screen.getByRole("dialog", { name: "Pool Details" })).toHaveAttribute(
+      "data-sheet-size",
+      "tall"
+    );
+
+    rerender(
+      <AdminDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Seed Promises"
+        size="flow"
+        variant="flow"
+        tone="garden"
+        className={ADMIN_FLOW_DIALOG_CLASS}
+      >
+        <p>Flow</p>
+      </AdminDialog>
+    );
+    expect(screen.getByRole("dialog", { name: "Seed Promises" })).toHaveAttribute(
+      "data-sheet-size",
+      "full"
     );
   });
 });

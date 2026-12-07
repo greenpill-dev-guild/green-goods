@@ -237,7 +237,7 @@ export function AddToGroupDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      size="lg"
+      size="medium"
       tone="garden"
       preventClose={status.busy}
       title={formatMessage({

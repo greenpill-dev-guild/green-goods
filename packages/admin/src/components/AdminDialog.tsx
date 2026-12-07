@@ -44,10 +44,10 @@ export interface AdminDialogProps {
   children: ReactNode;
   /** The footer, as the shared action bar's props: the dialog draws the bar (DL-189). */
   actions?: SheetActionsProps;
-  size?: "sm" | "md" | "lg";
+  size?: "small" | "medium" | "flow";
   /** Keep a single-purpose flow stable across steps; the body scrolls inside. */
   height?: "content" | "stable";
-  /** Shared mobile sheet tier (DL-014); desktop uses the dialog's own sizing. */
+  /** Shared mobile sheet tier (DL-014); defaults by variant/size below 640px. */
   sheetSize?: SheetSize;
   variant?: "standard" | "confirm" | "palette" | "flow";
   bodyClassName?: string;
@@ -96,49 +96,39 @@ export interface AdminConfirmDialogProps {
   children?: ReactNode;
 }
 
-// Three tiers by action weight (not five — a modal's size should read as a
-// signal of what kind of action it is, not an arbitrary per-modal choice):
-//   sm — reserved for variant="confirm"/alert dialogs, which already get a
-//        fixed width from variantClasses.confirm below, independent of size.
-//   md — a simple, single-purpose action: one form, one concern (add a
-//        member, deposit/withdraw, edit one field).
-//   lg — richer single-view content: lists with per-item actions, multi-field
-//        forms, or multi-column layouts. Multi-step flows (Submit Work,
-//        Create Assessment, Create Hypercert) are a category of their own —
-//        see ADMIN_FLOW_DIALOG_CLASS below, not this scale.
+// Three desktop widths (DL-215):
+//   small  — 448px (confirms and short forms: Decline Membership, Manage Roles).
+//   medium — 672px (details, lists, and search: Promise, Pool Details, Reserve
+//            Details, Campaigns, Search).
+//   flow   — 1024px (multi-step work: Seed Promises, Submit Work, Create
+//            Assessment, Create Hypercert). Always 85dvh tall on desktop.
 const sizeClasses: Record<NonNullable<AdminDialogProps["size"]>, string> = {
-  sm: "sm:max-w-sm",
-  md: "sm:max-w-md",
-  lg: "sm:max-w-2xl lg:max-w-[880px]",
+  small: "sm:max-w-md",
+  medium: "sm:max-w-2xl",
+  flow: "sm:max-w-5xl",
 };
 
 const variantClasses: Record<NonNullable<AdminDialogProps["variant"]>, string> = {
   standard: "",
   confirm: "sm:max-w-md",
-  // Palette is top-anchored on desktop (not centered): with a fixed-height
-  // results list the input must never move while typing, and a centered,
-  // content-sized panel drifts its top edge as results narrow (AD-6).
+  // Palette is Medium (672px) and top-anchored 96px from the top on desktop:
+  // with a fixed-height results list the input must never move while typing.
   palette: "admin-dialog--palette sm:max-w-2xl p-0 sm:top-24 sm:translate-y-0",
-  // Full-surface action flow (Submit Work, Create Assessment, Create Hypercert):
-  // the consumer (ActionFlowShell / wizard) owns the visible header + scrolling
-  // body + pinned footer, so the structured header and inner padding are
-  // suppressed. `overflow-hidden` clips the inner square chrome to the dialog's
-  // corner radius. A centered, bounded card — not a fullscreen takeover.
-  flow: "overflow-hidden",
+  // Full-surface action flow (Seed Promises, Submit Work, Create Assessment,
+  // Create Hypercert): always 85dvh tall on desktop and the full sheet tier
+  // (85dvh) on phones. The consumer (ActionFlowShell) owns the header, pinned
+  // step title, scrolling fields, and pinned footer.
+  flow: "overflow-hidden sm:h-[85dvh] sm:max-h-[85dvh]",
 };
 
-// Shared sizing for the full-surface action-flow dialogs (Submit Work, Create
-// Assessment, Create Hypercert): a ~90dvh full-width bottom-sheet on mobile, a
-// centered max-w-3xl→5xl card on desktop with a STABLE 85dvh height so async content
-// (e.g. the hypercert attestation list resolving on step 1) can't resize the
-// dialog mid-open — the body scrolls inside and the footer stays pinned, the way
-// ActionFlowShell is designed. Centralized so the three flows can't drift.
-const flowHeightClasses = "[--admin-flow-height:90dvh] sm:[--admin-flow-height:85dvh]";
-export const ADMIN_FLOW_DIALOG_CLASS = `${flowHeightClasses} min-h-[var(--admin-flow-height)] sm:min-h-0 sm:h-[var(--admin-flow-height)] sm:!max-w-3xl lg:!max-w-5xl`;
+// Shared sizing for the full-surface action-flow dialogs: 1024px wide and
+// always 85dvh tall on desktop; below 640px AdminDialog applies the shared
+// `full` sheet tier (85dvh, DL-014). Centralized so flows cannot drift.
+export const ADMIN_FLOW_DIALOG_CLASS = "sm:h-[85dvh] sm:max-h-[85dvh] sm:!max-w-5xl";
 
 const mobileSheetClasses = cn(
-  "fixed inset-x-0 bottom-0 z-modal flex max-h-[calc(100dvh-1rem)] w-[100dvw] max-w-none flex-col",
-  "sm:inset-x-auto sm:left-1/2 sm:bottom-auto sm:top-1/2 sm:w-full sm:max-h-[calc(100dvh-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2"
+  "fixed inset-x-0 bottom-0 z-modal flex w-[100dvw] max-w-none flex-col",
+  "sm:inset-x-auto sm:left-1/2 sm:bottom-auto sm:top-1/2 sm:w-[calc(100vw-2rem)] sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2"
 );
 
 // The centered dialog's own surface: page-container corners, the warm
@@ -200,7 +190,7 @@ export function AdminDialog({
   description,
   children,
   actions,
-  size = "md",
+  size,
   height = "content",
   sheetSize,
   variant = "standard",
@@ -219,8 +209,16 @@ export function AdminDialog({
 }: AdminDialogProps) {
   const { formatMessage } = useIntl();
   const closeLabel = formatMessage({ id: "app.common.close" });
+  const resolvedSize: NonNullable<AdminDialogProps["size"]> =
+    size ?? (variant === "flow" ? "flow" : variant === "palette" ? "medium" : "small");
+  const defaultSheetSize: SheetSize =
+    variant === "confirm"
+      ? "compact"
+      : variant === "flow" || resolvedSize === "flow"
+        ? "full"
+        : "tall";
   const rendersAsSheet = useMediaQuery("(max-width: 639px)");
-  const mobileSheetSize = rendersAsSheet ? sheetSize : undefined;
+  const mobileSheetSize = rendersAsSheet ? (sheetSize ?? defaultSheetSize) : undefined;
   // The control that had focus when the dialog opened. Radix hands focus back
   // only to a Dialog.Trigger, which these controlled dialogs do not have.
   const openedFrom = useRef<HTMLElement | null>(null);
@@ -286,12 +284,14 @@ export function AdminDialog({
           data-mobile="sheet"
           data-sheet-surface={rendersAsSheet ? "" : undefined}
           data-sheet-size={mobileSheetSize}
-          data-size={size}
+          data-size={resolvedSize}
           data-instant-exit={instantExit || undefined}
           role={role}
           className={cn(
             // Every mobile variant spans the viewport; desktop sizing remains variant-specific.
             mobileSheetClasses,
+            // Fallback viewport cap when not on a named mobile sheet tier.
+            !mobileSheetSize && "max-h-[85dvh]",
             // Below 640px the shared sheet material paints the surface instead.
             !rendersAsSheet && dialogSurfaceClasses,
             // Enter/exit motion (mobile sheet slide-up, desktop zoom) is driven by
@@ -306,8 +306,8 @@ export function AdminDialog({
             // overflow-hidden clips the footer's raised background to the
             // rounded corners. Body scrolling happens inside the body slot.
             "overflow-hidden p-0",
-            height === "stable" && cn(!mobileSheetSize && "h-[90dvh]", "sm:h-[min(75dvh,42rem)]"),
-            sizeClasses[size],
+            height === "stable" && cn(!mobileSheetSize && "h-[85dvh]", "sm:h-[min(75dvh,42rem)]"),
+            sizeClasses[resolvedSize],
             variantClasses[variant],
             className
           )}

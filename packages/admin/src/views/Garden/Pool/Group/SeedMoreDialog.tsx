@@ -56,7 +56,7 @@ export function SeedMoreDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      size="md"
+      size="small"
       tone="garden"
       title={formatMessage({
         id: "hub.garden.pool.seedMore.title",

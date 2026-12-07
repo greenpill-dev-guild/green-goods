@@ -170,7 +170,7 @@ export function EditGardenDialog({
         open={open}
         onOpenChange={settingsDirtyClose.onOpenChange}
         preventClose={settingsForm.isSaving}
-        size="lg"
+        size="medium"
         tone="garden"
         title={formatMessage({
           id: "app.garden.profile.modal.title",

@@ -1340,7 +1340,6 @@
   "app.admin.work.submit.another": "Submit Another",
   "app.admin.work.submit.backToGarden": "Back to Garden",
   "app.admin.work.submit.changeAction": "Change Action",
-  "app.admin.work.submit.chooseActionDescription": "Pick the action this work documents.",
   "app.admin.work.submit.chooseActionTitle": "Choose an Action",
   "app.admin.work.submit.connectWallet": "Please connect your wallet to submit work",
   "app.admin.work.submit.description": "Submit work on behalf of a gardener for this garden",

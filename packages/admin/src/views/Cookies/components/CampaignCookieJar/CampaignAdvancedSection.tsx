@@ -116,6 +116,7 @@ export function CampaignAdvancedSection(props: CampaignCookieJarCreateFormProps)
                     })
                   : undefined
               }
+              reserveMessage
             />
             <AdminTextArea
               id="campaign-cookie-jar-extra-addresses"
@@ -140,6 +141,7 @@ export function CampaignAdvancedSection(props: CampaignCookieJarCreateFormProps)
                     )
                   : undefined
               }
+              reserveMessage
             />
           </div>
         ) : null}

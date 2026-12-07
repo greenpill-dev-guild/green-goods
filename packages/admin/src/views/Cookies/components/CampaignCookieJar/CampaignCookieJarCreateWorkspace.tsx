@@ -433,7 +433,7 @@ export function CampaignCookieJarCreateWorkspace({
     <>
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="community"
         className={ADMIN_FLOW_DIALOG_CLASS}
@@ -447,6 +447,7 @@ export function CampaignCookieJarCreateWorkspace({
           title={title}
           steps={steps}
           currentStep={stepIndex + 1}
+          stepTitle={activeStep?.title}
           complete={phase === "sent"}
           onStepClick={editable ? (step) => setStepIndex(step - 1) : undefined}
           footer={
