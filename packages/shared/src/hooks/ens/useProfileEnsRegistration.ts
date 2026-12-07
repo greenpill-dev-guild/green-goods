@@ -4,6 +4,7 @@ import { isAddressEqual, type Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { readEnsNameRegistration } from "../../config/passkeyServer";
 import { ensKeys } from "../../config/query-keys/identity";
+import { recordSendAct, sendActEnding } from "../../modules/app/sendActAnalytics";
 import { TransactionRevertedError } from "../../modules/transactions/types";
 import { isEnsRegistrationEnabled } from "../../modules/ens/registration-rollout";
 import {
@@ -59,25 +60,43 @@ export function useProfileEnsRegistration(account: Address, userName: string) {
       )
         throw new Error("Username registration grant no longer matches this account");
 
+      let broadcastStarted = false;
       try {
-        await sender.sendContractCall(
+        await recordSendAct(
           {
-            address: grant.registrar,
-            account,
+            act: "ens_registration",
+            operation: "claimName",
+            authMode: "passkey",
             chainId: grant.chainId,
-            abi: memberNameRegistrarAbi,
-            functionName: "claimName",
-            args: [grant.name, BigInt(grant.deadline), grant.signature],
-            value: 0n,
           },
-          {
-            onBeforeBroadcast: async () => {
-              if (!isEnsRegistrationEnabled() || queryClient.getQueryData(pendingKey)) {
-                throw new Error("Username registration is no longer available");
+          () =>
+            sender.sendContractCall(
+              {
+                address: grant.registrar,
+                account,
+                chainId: grant.chainId,
+                abi: memberNameRegistrarAbi,
+                functionName: "claimName",
+                args: [grant.name, BigInt(grant.deadline), grant.signature],
+                value: 0n,
+              },
+              {
+                onBeforeBroadcast: async () => {
+                  if (!isEnsRegistrationEnabled() || queryClient.getQueryData(pendingKey)) {
+                    throw new Error("Username registration is no longer available");
+                  }
+                  broadcastStarted = true;
+                  queryClient.setQueryData(pendingKey, true);
+                  setSubmitted(true);
+                },
               }
-              queryClient.setQueryData(pendingKey, true);
-              setSubmitted(true);
-            },
+            ),
+          undefined,
+          (error) => {
+            const ending = sendActEnding(error);
+            return broadcastStarted && !(error instanceof TransactionRevertedError)
+              ? { ...ending, outcome: "confirming" }
+              : ending;
           }
         );
         queryClient.setQueryData(pendingKey, true);

@@ -2,6 +2,7 @@ import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensKeys } from "../../../config/query-keys/identity";
 import { useProfileEnsRegistration } from "../../../hooks/ens/useProfileEnsRegistration";
+import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
 import { setEnsRegistrationEnabled } from "../../../modules/ens/registration-rollout";
 import type { TransactionSendOptions } from "../../../modules/transactions/types";
 import { createTestQueryClient } from "../../test-utils/query-client";
@@ -45,12 +46,20 @@ function grant(account = ACCOUNT) {
 }
 
 describe("Profile username registration", () => {
+  const capture = vi.fn();
+  let unregister = () => {};
+
   beforeEach(() => {
     directory.mockReset().mockResolvedValue(ready);
     send.mockReset();
+    capture.mockClear();
+    unregister = registerTelemetrySink({ capture });
     setEnsRegistrationEnabled(true);
   });
-  afterEach(() => setEnsRegistrationEnabled(false));
+  afterEach(() => {
+    unregister();
+    setEnsRegistrationEnabled(false);
+  });
 
   it("never requests a grant if the runtime flag is off when the user acts", async () => {
     const { result } = setup();
@@ -111,5 +120,13 @@ describe("Profile username registration", () => {
     await waitFor(() => expect(result.current.stillConfirming).toBe(true));
     await act(() => result.current.claim.mutateAsync());
     expect(send).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls.map(([event]) => event)).toEqual([
+      "send_act_started",
+      "send_act_ended",
+    ]);
+    const ended = capture.mock.calls[1]?.[1];
+    expect(ended).toMatchObject({ act: "ens_registration", outcome: "confirming" });
+    expect(JSON.stringify(ended)).not.toContain(ACCOUNT);
+    expect(JSON.stringify(ended)).not.toContain("alice");
   });
 });
