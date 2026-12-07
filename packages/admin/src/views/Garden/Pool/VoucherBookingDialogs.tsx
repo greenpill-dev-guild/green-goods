@@ -45,6 +45,8 @@ export function VoucherReportVisitDialog({
   const intl = useIntl();
   const { formatMessage } = intl;
   const visit = booking?.service.kind === "visit" ? booking.service : null;
+  // A report already on the promise only needs its send (Reported but not sent).
+  const sendOnly = Boolean(visit?.report) && visit?.sent === false;
   return (
     <WithPerson address={booking?.holder}>
       {(name) => (
@@ -61,10 +63,17 @@ export function VoucherReportVisitDialog({
           )}
           description={title}
           target={<PoolTarget target={target} />}
-          confirmLabel={formatMessage({
-            id: "hub.garden.pool.voucher.report.confirm",
-            defaultMessage: "Report Visit",
-          })}
+          confirmLabel={
+            sendOnly
+              ? formatMessage({
+                  id: "hub.garden.pool.voucher.report.send",
+                  defaultMessage: "Send for Confirmation",
+                })
+              : formatMessage({
+                  id: "hub.garden.pool.voucher.report.confirm",
+                  defaultMessage: "Report Visit",
+                })
+          }
           confirmDisabled={disabled}
           act={async () => {
             if (booking) await onReport(booking);
@@ -161,6 +170,24 @@ export function VoucherReportVisitDialog({
                 />
               )}
             </FactList>
+          ) : null}
+          {sendOnly ? (
+            <Alert
+              variant="warning"
+              title={formatMessage({
+                id: "hub.garden.pool.voucher.report.notSentTitle",
+                defaultMessage: "Reported, not sent yet",
+              })}
+            >
+              {formatMessage(
+                {
+                  id: "hub.garden.pool.voucher.report.notSentBody",
+                  defaultMessage:
+                    "The report is on the promise, but it hasn’t gone to {name} to confirm. Send it now.",
+                },
+                { name }
+              )}
+            </Alert>
           ) : null}
           <Alert
             variant="info"

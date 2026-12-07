@@ -9582,5 +9582,16 @@
   "app.voucher.rd.vr.note": "Nota de {issuer}",
   "app.voucher.rd.sh.refundHint": "Hasta {most}. Cámbialo si la división debe ser otra.",
   "app.voucher.rd.sh.refundInvalid": "De 0 a {most}",
-  "app.voucher.rd.sh.refundField": "Cambiar lo que vuelve"
+  "app.voucher.rd.sh.refundField": "Cambiar lo que vuelve",
+  "public.home.proof.across": "En {gardens, plural, one {# jardín} other {# jardines}} con trabajo aprobado, y {assessments, plural, =0 {ninguna evaluación publicada todavía} one {# evaluación publicada} other {# evaluaciones publicadas}}.",
+  "public.home.proof.acrossGardens": "En {gardens, plural, one {# jardín} other {# jardines}} con trabajo aprobado.",
+  "public.reporting.linked.continues": "Pulsa Publicar en tu chat. Luego vuelve aquí: esta página abre tu reporte para firmarlo.",
+  "public.reporting.pairing.copy": "Copiar código",
+  "hub.garden.pool.voucher.act.send": "Enviar para confirmar…",
+  "hub.garden.pool.voucher.queue.reportedNotSent": "Informado, sin enviar",
+  "hub.garden.pool.voucher.queue.sent": "Enviado",
+  "hub.garden.pool.voucher.report.send": "Enviar para confirmar",
+  "hub.garden.pool.voucher.report.notSentTitle": "Informado, aún sin enviar",
+  "hub.garden.pool.voucher.report.notSentBody": "El informe está en la promesa, pero aún no le llegó a {name} para confirmar. Envíalo ahora.",
+  "hub.garden.pool.voucher.row.notSent": "Sin enviar"
 }

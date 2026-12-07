@@ -77,6 +77,11 @@ export interface ApprovedCase {
   maxFeeWei: string;
   /** Signatures this case may make besides its sends; none when absent. */
   signatures?: ApprovedSignature[];
+  /**
+   * The App's profile photo messages this case may sign ("set" to save a photo, "clear" to remove
+   * it), each once, in this order; none when absent. They are signatures, never broadcasts.
+   */
+  profileAvatar?: ("set" | "clear")[];
   /** Specific garden request signatures permitted for this QA case. */
   joinProofs?: {
     kind: "garden_membership" | "steward_access";

@@ -1,7 +1,7 @@
 import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 
 /** What a booking under way can ask of the steward. */
-export type VoucherBookingAct = "report" | "propose" | "retry";
+export type VoucherBookingAct = "report" | "send" | "propose" | "retry";
 
 /**
  * The act a booking under way waits on the steward for, in Review Promises: the same transfer
@@ -19,7 +19,11 @@ export function voucherBookingAct(booking: VoucherBooking, _now: number): Vouche
     return "retry";
   // Once a return is proposed the booking waits on its holder's split, not on the steward.
   if (stage.kind === "ended-early") return stage.returnCeiling === 0n ? "propose" : null;
-  return service.kind === "visit" && service.report === null ? "report" : null;
+  if (service.kind !== "visit") return null;
+  if (service.report === null) return "report";
+  // Reported but not sent: the evidence landed and submitForConfirmation didn't, so the member
+  // can't confirm until a pool steward sends it.
+  return service.sent ? null : "send";
 }
 
 /**

@@ -2,7 +2,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { lazy, Suspense, useState } from "react";
 import { useIntl } from "react-intl";
 import { useSearchParams } from "react-router-dom";
-import { EditorialHeading, EditorialKicker, EditorialTitleAccent } from "@/components/Public/atoms";
+import { EditorialHeading, EditorialTitleAccent } from "@/components/Public/atoms";
 import { PublicEditorialHero } from "@/components/Public/PublicEditorialHero";
 import { PublicFooter } from "@/components/Public/PublicFooter";
 import { getPublicHeroImage, publicCuration } from "@/content/publicCuration";
@@ -47,19 +47,13 @@ export default function VaultsPage() {
       />
       <section className="bg-bg-weak-50 px-6 py-24 sm:px-10 md:py-32">
         <div className="mx-auto max-w-3xl border-t border-stroke-soft-200 pt-8">
-          <EditorialKicker>
-            {formatMessage({
-              id: "public.vaults.hero.kicker",
-              defaultMessage: "Octant V2 Ethereum vaults",
-            })}
-          </EditorialKicker>
-          <EditorialHeading className="mt-3">
+          <EditorialHeading>
             {formatMessage({
               id: "public.vaults.strategy.title",
               defaultMessage: "How yield support works",
             })}
           </EditorialHeading>
-          <p className="mt-5 text-base leading-[1.6] text-text-sub-600 md:text-lg">
+          <p className="mt-4 text-base leading-[1.6] text-text-sub-600 md:text-lg">
             {formatMessage({
               id: "public.vaults.strategy.body",
               defaultMessage:

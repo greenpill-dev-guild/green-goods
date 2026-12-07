@@ -26,6 +26,7 @@ const STILL_CONFIRMING =
 beforeEach(() => {
   harness = new Harness();
   harness.chain.kernels.add(KERNEL);
+  harness.reportedBefore(KERNEL);
   harness.chain.grantRole(TAS.address, KERNEL, { gardener: true });
   harness.delegationModules.push({
     moduleRef: "kernel-0.3.1-permission-v0.0.4",

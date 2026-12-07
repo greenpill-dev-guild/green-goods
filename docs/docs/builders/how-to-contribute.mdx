@@ -143,8 +143,9 @@ mock auth on localhost, Storybook, CI Playwright, or a real signed-in browser.
 Open the PR into `develop` and say three things: what changed, why, and how you validated it.
 Then expect some robot company:
 
-- **CI Gate** is the required check. It aggregates every workflow your change triggered, and the
-  PR merges only when it's green.
+- **CI Gate** and **Merge Gate** are the required checks. CI Gate aggregates every workflow your
+  change triggered. Merge Gate waits for a maintainer's recorded review when your change touches
+  sensitive paths or comes from a fork. The PR merges only when both are green.
 - **CodeRabbit and Codex review every push.** Respond to what's right, explain what isn't, and
   they re-review each time you push.
 - Merging to `develop` deploys to staging. Your change reaches production with the next

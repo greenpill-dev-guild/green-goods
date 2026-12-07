@@ -124,6 +124,8 @@ async function requestSignedUploadUrl(
     category?: UploadErrorCategory;
     source?: string;
     gardenAddress?: string;
+    /** The attempt this upload belongs to, for the signer's record (PRD-1601). */
+    attemptId?: string;
   }
 ): Promise<string> {
   const signUrl = getPinataUploadSignUrl();
@@ -143,6 +145,7 @@ async function requestSignedUploadUrl(
         category: options.category,
         source: options.source,
         gardenAddress: options.gardenAddress,
+        ...(options.attemptId ? { attemptId: options.attemptId } : {}),
       }),
     },
     PINATA_UPLOAD_SIGN_TIMEOUT_MS,
@@ -175,6 +178,8 @@ async function uploadFileWithSignedPinataUrl(
     category?: UploadErrorCategory;
     source?: string;
     gardenAddress?: string;
+    /** The attempt this upload belongs to, for the signer's record (PRD-1601). */
+    attemptId?: string;
   }
 ): Promise<string> {
   const signedUrl = await requestSignedUploadUrl(file, options);
@@ -206,6 +211,8 @@ export async function uploadFileWithPinata(
     category?: UploadErrorCategory;
     source?: string;
     gardenAddress?: string;
+    /** The attempt this upload belongs to, for the signer's record (PRD-1601). */
+    attemptId?: string;
   } = {}
 ): Promise<string> {
   if (getPinataUploadSignUrl()) {

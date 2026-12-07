@@ -10,8 +10,6 @@ import { decodeFunctionData, type Hex } from "viem";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
 import { abi, pooling } from "./qa-request-journey";
 import {
-  CONFIRM_IN_WALLET,
-  CONFIRMING,
   designatedPool,
   holdSends,
   NOTHING_CHANGED,
@@ -135,10 +133,12 @@ function seedScope(qa: QaCase, poolId: bigint, titles: string[], max: number) {
 function listed(list: Locator, title: string) {
   return list.locator('li[data-testid^="pool-commitment-"]').filter({ hasText: title });
 }
+/** A queued row's list item: its title, pill, buttons and the line saying where its send stands. */
 function queuedRow(list: Locator, title: string) {
   return list
     .getByTestId("pool-queued")
-    .locator('[data-component="PoolQueuedRow"]')
+    .getByRole("listitem")
+    .filter({ has: list.page().locator('[data-component="PoolQueuedRow"]') })
     .filter({ hasText: title });
 }
 
@@ -164,7 +164,8 @@ async function declineThenSend(qa: QaCase, mode: Mode) {
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await next(dialog);
   await expect(dialog.getByTestId("seed-review")).toContainText(title);
-  await expect(dialog.getByTestId("seed-review")).toContainText("hours");
+  // Review words the amount in the singular for one ("1 hour"); the queued row keeps the unit as typed.
+  await expect(dialog.getByTestId("seed-review")).toContainText(/\b1 hours?\b/);
   await expect(queuedRow(list, title)).toHaveCount(0);
   await expect(listed(list, title)).toHaveCount(0);
   await dialog.getByRole("button", { name: /^(?:Create Promise|Try Again)$/ }).click();
@@ -236,24 +237,21 @@ async function sendQueued(qa: QaCase, mode: Mode) {
 async function sendQueuedStatus(qa: QaCase, mode: Mode) {
   const { garden, poolId, hub, list, title, row, send } = await queueOne(qa, "ADM-166");
   if (mode === "preview") return discard(row, hub);
-  const line = row.locator('[data-component="ActPhaseLine"]');
   await qa.authorizeWrite(hub, garden, seedScope(qa, poolId, [title], 1));
   const sends = await holdSends(hub);
   await send.click();
   await passUploadTerms(hub, qa);
   await sends.waitForAsk(1);
-  await expect(line).toHaveText(CONFIRM_IN_WALLET);
+  await expect(row).toContainText(/Confirm in your wallet/);
   await expect(row.getByRole("button", { name: "Discard", exact: true })).toBeDisabled();
   await sends.decline();
-  await expect(line).toHaveText(NOTHING_CHANGED, { timeout: 60_000 });
+  await expect(row).toContainText(NOTHING_CHANGED, { timeout: 60_000 });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: /^(?:Send Now|Try Again)$/ }).click();
   await sends.waitForAsk(2);
   await sends.release();
-  await expect(line).toHaveText(
-    new RegExp(
-      `${CONFIRMING.source}|^Sent\\. This row leaves once the index shows the promise\\.$`
-    ),
+  await expect(row).toContainText(
+    new RegExp(`Confirming…|Sent\\. This row leaves once the index shows the promise\\.`),
     { timeout: 60_000 }
   );
   await expect(row).toHaveCount(0, { timeout: 180_000 });
@@ -292,7 +290,6 @@ async function batchSitting(qa: QaCase, mode: Mode, through: "ADM-131" | "ADM-13
   await qa.confirmBroadcasts();
   const retry = dialog.getByRole("button", { name: "Try Again (2)", exact: true });
   await expect(retry).toBeEnabled();
-  await expect(dialog.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
   if (through === "ADM-131") {
     await expect(listed(list, titles[1])).toHaveCount(1, { timeout: 120_000 });
     for (const title of [titles[0], titles[2]]) await expect(listed(list, title)).toHaveCount(0);

@@ -18,18 +18,9 @@ import { getAddress } from "viem";
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
-import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
-import { chainHandler } from "../fixtures/qa-injection-chain";
-import { easHandler } from "../fixtures/qa-injection-eas";
-import { receiptHandler } from "../fixtures/qa-injection-receipt";
-import { QA_SCENARIOS } from "./qa-scenarios";
-import { APP_POOLS_SCENARIOS } from "./qa-scenarios-app-pools";
-import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
-import { DEVICE_SCENARIOS } from "./qa-scenarios-device";
-import { DOCS_MEMBERSHIP_SCENARIOS } from "./qa-scenarios-docs-membership";
-import { EAS_SCENARIOS } from "./qa-scenarios-eas";
-import { FUNDS_SCENARIOS } from "./qa-scenarios-funds";
-import { HUB_GARDEN_SCENARIOS } from "./qa-scenarios-hub-garden";
+import { takeWriteSafety } from "../fixtures/qa-write-safety";
+import { type Injection, installInjection } from "../fixtures/qa-injection";
+import { loadInjectedState } from "../fixtures/qa-registries";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -108,22 +99,13 @@ export function identityAddress(identity: Identity): string | undefined {
 /** beta or production, from the App origin the run targets. */
 const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
 
-/** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
-const SCENARIOS: Record<string, ScenarioBuilder> = {};
-for (const registry of [
-  QA_SCENARIOS,
-  EAS_SCENARIOS,
-  CHAIN_SCENARIOS,
-  DEVICE_SCENARIOS,
-  FUNDS_SCENARIOS,
-  HUB_GARDEN_SCENARIOS,
-  APP_POOLS_SCENARIOS,
-  DOCS_MEMBERSHIP_SCENARIOS,
-])
-  for (const [caseId, build] of Object.entries(registry)) {
-    if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
-    SCENARIOS[caseId] = build;
-  }
+/**
+ * Every case's injected-state scenario, from each `qa-scenarios*.ts` registry, and the request
+ * handlers that answer outside the indexer, from each `qa-injection-*.ts` module: found by file and
+ * export name (tests/fixtures/qa-registries.ts), so a new registry or handler changes no list here.
+ * A case ID two registries claim stops the suite, naming both.
+ */
+const { scenarios: SCENARIOS, handlers: HANDLERS } = await loadInjectedState();
 
 /**
  * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
@@ -143,6 +125,8 @@ export type QaPasskeyGiven =
 /** What a write case may do once authorized: the requests that write, and the contracts it calls. */
 interface WriteScope {
   joinProof?: JoinIntent;
+  /** The App's profile photo messages the case signs, in order ("set" saves, "clear" removes). */
+  profileAvatar?: ("set" | "clear")[];
   requests: RegExp[];
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
@@ -200,6 +184,8 @@ export const test = base.extend<
     testInfo
   ) => {
     const startedAt = new Date();
+    // The write-safety helpers record into the case that calls them; drop any earlier case's record.
+    takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
     // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
@@ -396,7 +382,7 @@ export const test = base.extend<
               evaluator: identityAddress("evaluator"),
             },
           },
-          [easHandler, chainHandler, receiptHandler]
+          HANDLERS
         );
       } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
         testInfo.annotations.push({
@@ -447,7 +433,8 @@ export const test = base.extend<
               scope.contracts,
               scope.calldata,
               scope.acceptsCall,
-              scope.joinProof
+              scope.joinProof,
+              scope.profileAvatar
             );
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
@@ -505,6 +492,7 @@ export const test = base.extend<
             : testInfo.status === "passed"
               ? "pass"
               : "fail";
+      const writeSafety = takeWriteSafety();
       try {
         writeReceipt(profile.evidenceDir, receiptName, {
           kind: caseId,
@@ -521,6 +509,8 @@ export const test = base.extend<
           analyticsKeptLocal: keptLocal,
           refusedWrites: refused,
           ...(injection ? { injectedState: injection } : {}),
+          ...(process.env.GREEN_GOODS_QA_JOB ? { job: process.env.GREEN_GOODS_QA_JOB } : {}),
+          ...(writeSafety ? { writeSafety } : {}),
           ...(writeCase
             ? {
                 allowedWrites,

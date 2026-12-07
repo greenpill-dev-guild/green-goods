@@ -50,6 +50,11 @@ export type PublicUploadSignRequest = {
   source?: string;
   category?: PublicUploadSignCategory;
   gardenAddress?: string;
+  /**
+   * The App's attempt this upload belongs to (PRD-1601). Optional: older App builds send none,
+   * and one that is not an id is dropped, never refused.
+   */
+  attemptId?: string;
 };
 
 export type PublicUploadSignResponse =

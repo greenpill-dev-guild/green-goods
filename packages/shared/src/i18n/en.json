@@ -9582,5 +9582,16 @@
   "app.voucher.rd.vr.note": "{issuer}’s note",
   "app.voucher.rd.sh.refundHint": "Up to {most}. Change it if the split should be different.",
   "app.voucher.rd.sh.refundInvalid": "From 0 to {most}",
-  "app.voucher.rd.sh.refundField": "Change what comes back"
+  "app.voucher.rd.sh.refundField": "Change what comes back",
+  "public.home.proof.across": "Across {gardens, plural, one {# garden} other {# gardens}} with approved work, and {assessments, plural, =0 {no published assessments yet} one {# published assessment} other {# published assessments}}.",
+  "public.home.proof.acrossGardens": "Across {gardens, plural, one {# garden} other {# gardens}} with approved work.",
+  "public.reporting.linked.continues": "Press Publish in your chat. Then come back here: this page opens your report to sign.",
+  "public.reporting.pairing.copy": "Copy Code",
+  "hub.garden.pool.voucher.act.send": "Send for Confirmation…",
+  "hub.garden.pool.voucher.queue.reportedNotSent": "Reported but not sent",
+  "hub.garden.pool.voucher.queue.sent": "Sent",
+  "hub.garden.pool.voucher.report.send": "Send for Confirmation",
+  "hub.garden.pool.voucher.report.notSentTitle": "Reported, not sent yet",
+  "hub.garden.pool.voucher.report.notSentBody": "The report is on the promise, but it hasn’t gone to {name} to confirm. Send it now.",
+  "hub.garden.pool.voucher.row.notSent": "Not sent"
 }

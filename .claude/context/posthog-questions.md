@@ -83,6 +83,17 @@ Each question has:
 
 Reviewing an agent workflow: any HogQL block must match a HogQL block in this file verbatim.
 
+## Test traffic
+
+Test traffic is left out in PostHog itself: each project's test account filter (Project settings,
+"Filter out internal and test users", on by default) drops the test gardens by address
+(`gardenAddress`, `garden_address`, `gardenId`, `garden_id`), internal emails, localhost, and the
+`development`, `test`, `staging`, `preview` and `testnet` environments. Keep that list in PostHog;
+no deployment variable lists test accounts or gardens. A HogQL block reads the filter only through
+the query tools' test-account switch, so a block run as raw SQL leaves the test gardens out itself
+with a `garden_address` condition. Until December 2026 events also carried `is_test_account` and
+`is_test_garden`, which always said `unknown` because no deployment listed its test traffic.
+
 ## Privacy boundary
 
 > ⚠️ **Hard boundary — non-negotiable.** Applies to every question below and every consumer (routine, skill, agent), on every shared surface (Linear body, Discord, PR, doc). A question's `public-safe` default never overrides this table. When unsure, treat a field as private.
@@ -116,8 +127,9 @@ What each event about uploading work means, so a question counts the ending it i
 records `work_submission_started` and then one ending. The queue records `offline_job_*` events for
 each try its processor runs, such as the send when the App opens or a passkey Submit's send. A
 batched Upload all or Upload now sends its items in one call outside the processor: the tap is
-recorded (`queued_upload_started`, `queued_upload_finished`), and a job gets its own event only where
-the processor runs, such as `offline_job_processed` when the queue settles an item that was sent. A
+recorded (`queued_upload_started`, `queued_upload_finished`), and so is each item it tried
+(`queued_upload_item_*`); the processor's own events follow, such as `offline_job_processed` when the
+queue settles an item that was sent. A
 wallet Submit also sends outside the processor, and records `offline_job_processed` when its work
 lands.
 
@@ -136,7 +148,9 @@ lands.
 | `offline_job_processed` | A queued job reached the chain. |
 | `offline_job_failed` | A try failed and will be retried; `offline_job_permanently_failed` when it will not be. |
 | `offline_job_discarded` | A job left the queue unsent because it was thrown away. `reason` is `discarded` for the job a discard was called on (a person's tap, or the app rolling back an act that didn't go) or `with-another` for one that went with it; `attempts` and `parsed_error_family` say after what. Recorded from builds after 2026-11-21 (PRD-1478). |
-| `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). |
+| `offline_job_awaiting_index` | A queued send went out and reached the chain, and the indexer has not shown its record yet (PRD-1508). Before, it was `offline_job_skipped` with `reason: pending_materialization`, which reads as nothing sent. |
+| `queued_upload_started`, `queued_upload_finished` | An Upload all or Upload now tap, and how it ended (`status`, `sent`, `flagged`). `scope` is `all`, `garden` (a garden's list) or `selected`; `item_count` is how many items in scope were ready to send, or for `selected` how many were picked. Both carry the tap's `attempt_id`; the start of the same account's tap on the same set of items again names the one before in `retry_of_attempt_id`. The ending is recorded only while the account that tapped is still signed in. |
+| `queued_upload_item_started`, `queued_upload_item_ended` | Each item a batched tap tried, under the tap's `attempt_id`, before anything is signed, then its `ending`: `sent`, `flagged` (the chain would refuse it), `declined`, `failed`, `unconfirmed` (it went out and its receipt has not come) or `reverted`. Only `job_kind` names the item, each item gets one ending, and both are recorded only under the account that tapped (PRD-1508). An item the queue finds already done elsewhere is settled by the queue's own events, so a tap's `sent` can exceed its items' `sent` endings. An embedded wallet's tap sends one item at a time through the queue, which records `offline_job_*` without the tap's id. |
 
 Every Submit event, the wallet request events included, carries `attempt_id`, one per press, and
 `garden_address`, the garden the press was for; `work_submission_started` also carries
@@ -179,10 +193,11 @@ Events from before that change have none of these. Read App acts in the App proj
 | `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. |
 
 The events carry no address, hash, amount, or text a person typed. A question that counts failed
-sends reads `outcome = 'failed'` only: a `confirming` send may still land. A join refused because
-the person is already a member ends `failed` with `parsed_error_family: AlreadyGardener`. Two
-`failed` endings sent nothing and are not failed sends, so leave them out of a failure count: an
-act refused because an earlier send of the same thing still holds it (`HeldByAnotherSend`; the
+sends reads `outcome = 'failed'` only: a `confirming` send may still land. Three `failed` endings
+are not failed sends, so leave them out of a failure count: a join refused because the person is
+already a member (`AlreadyGardener`, which also records `garden_join_already_member`; the root
+garden's automatic join records only the act), an act refused because an earlier send of the same
+thing still holds it (`HeldByAnotherSend`; the
 earlier send keeps its own record), and a batched save the wallet cannot batch (`NotBatchable`;
 its changes then go out one write at a time, each recorded as its own act). Only builds that
 carry PRD-1553 record these events.
@@ -200,12 +215,12 @@ address, amount or email.
 | `funding_intent_ended` | The intent's status first settled. `outcome` is `confirmed` (`funded` or `funded_late`), `failed` (`failed` or `refunded`) or `cancelled` (`expired`: an abandoned checkout, never a technical failure). `funding_status` and `failure_code` give the detail. A provider that funds an intent after it expired records a second ending with `funding_status: funded_late`; count the latest ending per `attempt_id`. |
 | `report_stage_changed` | A chat report's publication (`report_kind: work`) or decision (`review`) entered a stage: `preparing`, `prepared`, `preparation_failed`, `sending`, `reconciling`, `published`, `failed` or `cancelled` (PRD-1508). Recorded once its write commits. `operation_id` is a keyed id for the report, so its stages join, and it cannot be joined to the work's public metadata, where the Agent's own operation id is published; `previous_stage` is the stage it left, or null when it was created or a newer revision superseded it; `failure_code` says why it failed or was cancelled. A write that keeps the stage records nothing. Nothing names the reporter, the chat or what was reported. |
 | `reports_stuck_counted` | Every 15 minutes, the number of reports sitting longer than 30 minutes in a stage they should pass on their own (`created`, `preparing`, `sending`, `reconciling`, and `prepared` when the Agent signs it): `stuck_total`, `stuck_after_ms`, `count_slot` (the 15-minute slot, so a count a restart repeated can be dropped), and `stuck_<kind>_<stage>` for each group with any. An owner's prepared report waits on their signature, a Safe proposal in `reconciling` waits on its co-signers, and a report whose draft or review was cancelled or expired is abandoned; none of them counts. A count of zero is recorded too. The clock is the report's last write, so a report rewritten in the same stage, such as a reconciliation retrying, counts only after 30 minutes without a write. |
-| `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. It carries no attempt id yet: joining it to the App's upload attempt waits for uploads to carry one. |
+| `upload_sign_ended` | One upload signing request's outcome: `confirmed` with a signed URL, or `failed` with `reason` `invalid_request` or `provider_unavailable`. A request from an origin we don't serve, or one past its rate limit, records nothing, so a flood cannot inflate the records. `category` and `mime_type` say what was to be uploaded. `attempt_id` is the App's Submit attempt the upload belongs to, from App builds made in December 2026 on (PRD-1601): a work's photos, audio and metadata uploaded during the Submit, or later by the queue's preparation or its automatic retries, all name the Submit's press, or the later press that sent the held work again. Other uploads, and older builds, send none. |
 
 Both funding events carry `payment_method`, `funding_intent` (`donate` or `endow`),
-`destination_type`, `source_route` and `chain_id`. Their `is_test_garden` is `unknown` today: the
-funding record keys a garden by its campaign slug, not its address, so it cannot be placed against
-the test garden records.
+`destination_type`, `source_route` and `chain_id`. A Card Endow funding keys its garden by the
+campaign's name, not an address, so it carries `campaign`; one named by a garden address carries
+`garden_address`, which the test account filter reads (PRD-1601).
 
 ## Signing page events
 
@@ -230,12 +245,13 @@ breaks (PRD-1561). This table is the mapping a question uses to read the plan's 
 
 | Plan lifecycle | Current events | `attempt_id` today |
 |---|---|---|
-| `sign_in_*` | Passkey: `auth_passkey_login_started`, `_success`, `_failed` (a `reason` of `cancelled` is the cancellation), and `auth_passkey_register_*` for a new account. Wallet: `auth_wallet_connect_started`, `_success`, `_failed` (`reason` `rejected` or `cancelled` is the cancellation; the events are anonymized, so they never join a person). `auth_login_success` marks the application session, the plan's success, and also fires on a restored session. | None yet |
+| `sign_in_*` | `sign_in_started` at a passkey or wallet press (the wallet button, or a wallet picked in a chooser that also offers an email code), then one ending: `sign_in_succeeded` when a session of the same method begins (never just a wallet connecting), `sign_in_failed`, or `sign_in_cancelled` (a declined wallet or passkey, or a chooser closed). A press that creates an account is one sign-in with `is_new_account: true`. A wallet's failures inside its chooser are not endings: the press ends when the chooser closes unconnected, with `reason` the current choice's failure (`cancelled` when the person closed it mid-choice), and a wallet session within five minutes after that records a late `sign_in_succeeded` with `late: true`, so read the latest ending per attempt. A press still waiting when the person moves on ends as `sign_in_cancelled` with `reason` `pressed_again` (a new press began) or `another_way` (a session of another method, such as an email code, began). A session restored without a press records none, and a session or a sign-out leaves no press to name as retried. They go under the device's anonymous id, which the session's identify joins to the person. The older `auth_passkey_*`, `auth_wallet_connect_*` and `auth_login_success` events continue; an email (Openfort) sign-in records none yet. | Yes: `attempt_id` per press, `retry_of_attempt_id` on the start of a press after one that did not get in, `schema_version: 1` (from builds made in December 2026) |
 | `work_submission_*` | `work_submission_started`; endings `work_submission_success` (succeeded), `work_submission_queued` (still confirming), `work_submission_offline` (kept to send later), `work_submission_failed`, `work_submission_cancelled`, `work_submission_stopped` (a step before admission stopped it; neither failed nor cancelled). | Yes: `attempt_id` per press; the start of the same account's press again for the same garden and action in the journey names the press before in `retry_of_attempt_id`. `work_submission_journey_id` still groups a flow's presses |
 | `work_review_*` | `work_approval_started`; endings `work_approval_success`, `work_rejection_success`, `work_approval_failed`; `work_approval_lifecycle` for the stages. | Yes for a single decision: `attempt_id` per press, kept by a wallet decision resumed after a reload; the same account's second press on the same work names the press before in `retry_of_attempt_id`. Not yet on batch review or on the queue's own job events |
-| `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act |
+| `garden_join_*` | `garden_join_started`; endings `garden_join_success`, `garden_join_failed`, `garden_join_cancelled`, `garden_join_already_member`. Three cases need the send act: a join that may still land has no `garden_join_*` ending, only `send_act_ended` with `confirming`; a wallet or embedded join records `garden_join_success` once it is broadcast while its send act ends `confirming`, so that success does not yet mean the join landed; and the root garden's automatic join records only the send act (`operation: root_garden`). | Yes: every join event carries the `attempt_id` of the `garden_join` send act, so read the join's outcome from that act. An already-member press ends that act `failed` with `AlreadyGardener`; its `garden_join_already_member` takes precedence, and it is not a failed join |
 | `media_upload_*` | `media_upload_started`, `_complete`, `_failed`, `_cancelled` (choosing and preparing photos on the device); `upload_success` and `error_tracked` with category `storage` for the transfer to IPFS. | None yet |
-| `upload_signing_*` | `upload_sign_ended` (Agent). | None yet |
+| Upload all and Upload now | `queued_upload_started`, `queued_upload_finished`, and `queued_upload_item_started`, `queued_upload_item_ended` for each item a batched tap tried. | Yes: each tap is one attempt, and the items of a batched tap carry its `attempt_id` (an embedded wallet's do not) |
+| `upload_signing_*` | `upload_sign_ended` (Agent). | Yes for a work's uploads: the Submit's `attempt_id`, which the queued job keeps, so it joins `work_submission_*` |
 | `card_funding_*` | `funding_intent_started`, `funding_intent_ended` (Agent). | Yes: the intent's id |
 | Any other act that signs or sends | `send_act_started`, `send_act_ended`. | Yes |
 
@@ -266,10 +282,8 @@ this, those calls were dropped: about three in four first-screen events over the
 when PostHog connects. A page closed before PostHog connects still loses what it held, except a
 crash report, which the device keeps.
 
-Still to come, tracked on the follow-up to PRD-1561: one `sign_in_*` family with an attempt id and
-an anonymous id reconciled at sign-in; attempt ids on uploads and the queue's jobs (the upload's id
-passed to the Agent's signing request); funding events by garden address; and `sentry_event_id` on
-unhandled errors.
+Still to come, tracked on the follow-up to PRD-1561: attempt ids on the queue's own job events;
+funding events by garden address; and `sentry_event_id` on unhandled errors.
 
 ---
 

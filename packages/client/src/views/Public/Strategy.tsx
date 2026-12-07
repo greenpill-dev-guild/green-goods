@@ -122,12 +122,6 @@ export default function Strategy() {
           </p>
 
           <section className="mt-12" aria-labelledby="strategy-priorities">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.strategy.priorities.kicker",
-                defaultMessage: "§ 01: Priorities",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="strategy-priorities">
               {formatMessage({
                 id: "public.strategy.priorities.title",
@@ -181,12 +175,6 @@ export default function Strategy() {
           </section>
 
           <section className="mt-16" aria-labelledby="strategy-roadmap">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.strategy.roadmap.kicker",
-                defaultMessage: "§ 02: Q4 roadmap",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="strategy-roadmap">
               {formatMessage({
                 id: "public.strategy.roadmap.title",
@@ -232,12 +220,6 @@ export default function Strategy() {
           </section>
 
           <section className="mt-16" aria-labelledby="strategy-materials">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.strategy.materials.kicker",
-                defaultMessage: "§ 03: Reviewed materials",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="strategy-materials">
               {formatMessage({
                 id: "public.strategy.materials.title",

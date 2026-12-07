@@ -155,6 +155,8 @@
         "scripts/harness/agent-hooks.test.mjs",
         "scripts/contracts/check-solhint-baseline.mjs",
         "scripts/contracts/check-solhint-baseline.test.mjs",
+        "scripts/contracts/check-cheatcode-block-reads.mjs",
+        "scripts/contracts/check-cheatcode-block-reads.test.mjs",
         "scripts/data/solhint-baseline.json",
         "scripts/quality/check-knip-baseline.mjs",
         "scripts/quality/check-knip-baseline.test.mjs",
@@ -262,6 +264,7 @@
         "packages/agent/scripts/chat-copy.mjs",
         "packages/agent/src/i18n.ts",
         "packages/agent/src/platforms/telegram-commands.ts",
+        "packages/agent/src/platforms/telegram-profile.ts",
         "packages/agent/src/services/reporting/copy/en.ts",
         "packages/agent/src/services/reporting/copy/es.ts",
         "packages/agent/src/services/reporting/copy/pt.ts",
@@ -661,12 +664,19 @@
         "scripts/quality/check-test-quality.sh",
         "scripts/quality/check-test-query-setup.mjs",
         "scripts/contracts/check-solidity-test-names.mjs",
+        "scripts/contracts/check-cheatcode-block-reads.mjs",
         "packages/shared/vitest.config.ts",
         "scripts/lib/vitest-shared-graph.mjs",
         "scripts/quality/check-shared-graph-tests.mjs",
         "scripts/quality/check-small-test-files.mjs",
         "scripts/quality/check-test-utils-barrel.mjs"
       ]
+    },
+    {
+      "check": "seam-fingerprints",
+      "intents": ["release"],
+      "note": "Every release, whatever changed, an empty diff included. A pull request's test-quality run only warns on a stale certified seam fingerprint, so parallel pull requests stop conflicting on the registry. The release refreshes them all at once: review each stale seam, then copy `check-direct-tested-seams.mjs --print-fingerprints` into scripts/data/module-seam-registry.json.",
+      "always": true
     },
     {
       "check": "docs-generated",
@@ -1012,6 +1022,16 @@
       "budgetSeconds": 2,
       "stopRule": "stop-dependent-checks",
       "capabilities": ["dependencies"]
+    },
+    {
+      "id": "seam-fingerprints",
+      "command": "node scripts/quality/check-direct-tested-seams.mjs --require-fresh-fingerprints",
+      "risk": "a certified seam reaches a release with evidence nobody reviewed since it changed",
+      "expectedSignal": "every certified seam fingerprint matches its current evidence",
+      "freshness": "exact-inputs",
+      "budgetSeconds": 2,
+      "stopRule": "stop-dependent-checks",
+      "capabilities": []
     },
     {
       "id": "comment-policy-test",
@@ -1648,7 +1668,7 @@
     },
     {
       "id": "review-guardrails-test",
-      "command": "node scripts/dev/node-cli.js node --test scripts/harness/agent-hooks.test.mjs scripts/quality/check-codex-docs.test.mjs scripts/quality/check-guidance-links.test.mjs scripts/quality/check-skill-behavior-contracts.test.mjs scripts/quality/task-routing-contract.test.mjs scripts/quality/check-immutable-plan-reports.test.mjs scripts/quality/check-qa-id-ledger.test.mjs scripts/quality/lint-linear-issue.test.mjs scripts/design/check-guidance-examples.test.mjs scripts/contracts/check-foundry-version.test.mjs scripts/contracts/check-solidity-test-names.test.mjs scripts/contracts/check-solhint-baseline.test.mjs scripts/quality/check-knip-baseline.test.mjs",
+      "command": "node scripts/dev/node-cli.js node --test scripts/harness/agent-hooks.test.mjs scripts/quality/check-codex-docs.test.mjs scripts/quality/check-guidance-links.test.mjs scripts/quality/check-skill-behavior-contracts.test.mjs scripts/quality/task-routing-contract.test.mjs scripts/quality/check-immutable-plan-reports.test.mjs scripts/quality/check-qa-id-ledger.test.mjs scripts/quality/lint-linear-issue.test.mjs scripts/design/check-guidance-examples.test.mjs scripts/contracts/check-foundry-version.test.mjs scripts/contracts/check-solidity-test-names.test.mjs scripts/contracts/check-cheatcode-block-reads.test.mjs scripts/contracts/check-solhint-baseline.test.mjs scripts/quality/check-knip-baseline.test.mjs",
       "risk": "Independently selectable repository verification must retain its behavior.",
       "expectedSignal": "review-guardrails-test completes successfully",
       "freshness": "exact-inputs-and-toolchain",
@@ -1842,6 +1862,7 @@
         "packages/shared/src/hooks/admin-ui/pool/useSettlementOperationsController.ts",
         "packages/shared/src/hooks/admin-ui/pool/useVoucherStart.ts",
         "packages/shared/src/hooks/admin-ui/useAdminAccessState.ts",
+        "packages/shared/src/hooks/agent-reporting/useAccountStepChoice.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingCeremony.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingPermissions.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingRecovery.ts",

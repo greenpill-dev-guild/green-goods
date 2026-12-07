@@ -2,8 +2,10 @@ import { hashSecret, type ContinuationRequest } from "./continuations";
 import type { ReportingCore } from "./runtime";
 
 /** A short browser-only proof memory. The bearer value stays in an HttpOnly cookie; the database
- * keeps only its digest and checks the live chat binding again for every new link. */
-export const RECOGNITION_TTL_MS = 15 * 60_000;
+ * keeps only its digest and checks the live chat binding again for every new link. An hour covers
+ * a first report: the proof, the code sent in chat, the Publish pressed there and the return to
+ * sign, without a second proof. */
+export const RECOGNITION_TTL_MS = 60 * 60_000;
 
 export interface RecognizedAccount {
   address: string;
