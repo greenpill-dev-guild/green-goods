@@ -557,7 +557,7 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
         vouchers.ccipReceive(message);
     }
 
-    function testVoucherEntitlement_guardianCanOnlyPauseAndOwnerUpgradesWithoutWaiting() public {
+    function testVoucherEntitlement_guardianCanOnlyPauseAndOwnerUpgradesAfterADay() public {
         VoucherEntitlementModule replacement = new VoucherEntitlementModule(address(router));
         vm.prank(GUARDIAN);
         vouchers.pause();
@@ -571,16 +571,19 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
         vouchers.upgradeTo(address(replacement));
         uint256 scheduledAt = block.timestamp;
         vouchers.scheduleUpgrade(address(replacement));
-        assertEq(vouchers.upgradeAvailableAt(), scheduledAt);
+        assertEq(vouchers.upgradeAvailableAt(), scheduledAt + 24 hours);
         vm.expectRevert("Ownable: caller is not the owner");
         vm.prank(GUARDIAN);
         vouchers.cancelUpgrade();
+        vm.warp(scheduledAt + 24 hours - 1);
+        vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
+        vouchers.upgradeTo(address(replacement));
+        vm.warp(scheduledAt + 24 hours);
         vm.expectRevert("Ownable: caller is not the owner");
         vm.prank(GUARDIAN);
         vouchers.upgradeTo(address(replacement));
         vouchers.upgradeTo(address(replacement));
-        assertEq(block.timestamp, scheduledAt);
-        assertEq(vouchers.UPGRADE_DELAY(), 0);
+        assertEq(vouchers.UPGRADE_DELAY(), 24 hours);
         assertTrue(vouchers.paused());
         assertEq(vouchers.owner(), address(this));
         assertEq(vouchers.guardian(), GUARDIAN);
@@ -591,6 +594,7 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
     function testVoucherEntitlement_upgradeBindsCodehashRouterAndPause() public {
         VoucherEntitlementModule wrongRouter = new VoucherEntitlementModule(address(0xBAAD));
         vouchers.scheduleUpgrade(address(wrongRouter));
+        vm.warp(block.timestamp + 24 hours);
         vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         vouchers.upgradeTo(address(wrongRouter));
         vouchers.pause();
@@ -598,6 +602,7 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
         vouchers.upgradeTo(address(wrongRouter));
         VoucherEntitlementModule changedCode = new VoucherEntitlementModule(address(router));
         vouchers.scheduleUpgrade(address(changedCode));
+        vm.warp(block.timestamp + 24 hours);
         vm.etch(address(changedCode), hex"00");
         vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         vouchers.upgradeTo(address(changedCode));
@@ -608,6 +613,7 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
         VoucherEntitlementModule different = new VoucherEntitlementModule(address(router));
         vouchers.pause();
         vouchers.scheduleUpgrade(address(replacement));
+        vm.warp(block.timestamp + 24 hours);
         vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         vouchers.upgradeTo(address(different));
         assertEq(vouchers.scheduledImplementation(), address(replacement));
@@ -628,6 +634,7 @@ contract VoucherEntitlementTest is CommitmentPoolingFixture {
         vm.chainId(localChain);
         vouchers.pause();
         vouchers.scheduleUpgrade(address(replacement));
+        vm.warp(block.timestamp + 24 hours);
         vm.expectRevert(VoucherEndpoint.ImmutableEndpointMismatch.selector);
         vouchers.upgradeTo(address(replacement));
         assertEq(vouchers.scheduledImplementation(), address(replacement));

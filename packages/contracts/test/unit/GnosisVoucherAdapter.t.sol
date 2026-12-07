@@ -686,7 +686,7 @@ contract VoucherAdapterToken is IERC20 {
             _adapter.retryAcknowledgment(bytes32(uint256(1)));
         }
 
-        function testGnosisVoucherAdapter_upgradeRequiresPausedOwnerWithoutWaitingAndPreservesReplay() public {
+        function testGnosisVoucherAdapter_upgradeRequiresPausedOwnerAfterADayAndPreservesReplay() public {
             VoucherMessageCodec.Command memory command = _command();
             _deliver(command, bytes32(uint256(1)));
             GnosisVoucherAdapter replacement = new GnosisVoucherAdapter(address(_router));
@@ -695,13 +695,17 @@ contract VoucherAdapterToken is IERC20 {
             vm.prank(_COMMUNITY_SAFE);
             _adapter.scheduleUpgrade(address(replacement));
             uint256 scheduledAt = block.timestamp;
+            assertEq(_adapter.UPGRADE_DELAY(), 24 hours);
+            vm.warp(scheduledAt + 24 hours - 1);
+            vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
+            vm.prank(_COMMUNITY_SAFE);
+            _adapter.upgradeTo(address(replacement));
+            vm.warp(scheduledAt + 24 hours);
             vm.expectRevert("Ownable: caller is not the owner");
             vm.prank(_GUARDIAN);
             _adapter.upgradeTo(address(replacement));
             vm.prank(_COMMUNITY_SAFE);
             _adapter.upgradeTo(address(replacement));
-            assertEq(block.timestamp, scheduledAt);
-            assertEq(_adapter.UPGRADE_DELAY(), 0);
             assertEq(_adapter.owner(), _COMMUNITY_SAFE);
             assertEq(_adapter.guardian(), _GUARDIAN);
             assertTrue(_adapter.paused());
