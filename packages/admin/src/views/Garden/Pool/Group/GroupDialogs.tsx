@@ -146,7 +146,17 @@ export function GroupDialogs({
   });
   const unsent = pool.queuedGroupCopies.get(group.displayGroupId)?.length ?? 0;
   const edit = selectRewardEdit(group.children, { unsent });
-  const canEditReward = SETTLEMENT_ENABLED && reward.currentWei !== null && edit.open;
+  const canEditReward =
+    SETTLEMENT_ENABLED &&
+    reward.currentWei !== null &&
+    edit.open &&
+    group.children.every((child) => {
+      if (!child.metadataCID) return true;
+      const terms = pool.titles.get(child.metadataCID.trim());
+      return (
+        terms && !terms.rewardLegsUnreadable && !terms.rewardLegs?.some((leg) => leg.version === 2)
+      );
+    });
   const confirmerEdit = selectConfirmerEdit(group.children, { unsent });
   const cycle = pool.cycles.find((row) => row.cycleId === first.cycleId);
   const dueMs = Number(first.dueDate ?? 0n) * 1000;

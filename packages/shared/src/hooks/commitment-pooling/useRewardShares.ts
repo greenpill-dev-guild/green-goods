@@ -119,10 +119,38 @@ export function useRewardShares(
     garden: Address | null;
     /** The part being paid, by its token. */
     token: Address | null;
+    /** An independently set USDC amount can be paid in selected shares. */
+    selectable?: boolean;
   }
 ) {
   const state = useRewardShareStates(input);
-  return useRewardSharePayment({ ...input, ...state });
+  const selection = input.selectable
+    ? {
+        source: "settlement" as const,
+        verify: async () => {
+          const plan = await readPayoutShareRecipients(input);
+          if (!plan?.finalized) return false;
+          const { chainId, commitmentId } = input;
+          const currentIds = input.legs.flatMap((leg) =>
+            rewardLegShares({
+              promiseChainId: chainId,
+              promiseModule: getNetworkContracts(chainId).commitmentPoolingModule,
+              commitmentId,
+              leg,
+              recipients: plan.recipients,
+            }).map(rewardPayerShareId)
+          );
+          return (
+            currentIds.slice().sort().join(",") ===
+            state.shares
+              .map((share) => share.shareId)
+              .sort()
+              .join(",")
+          );
+        },
+      }
+    : undefined;
+  return useRewardSharePayment({ ...input, ...state, selection });
 }
 
 /** Approve or pay the selected, verified shares from the garden's Safe. */
@@ -137,7 +165,7 @@ export function useRewardSharePayment(input: {
   isReading: boolean;
   readFailed: boolean;
   selection?: {
-    ids: readonly string[];
+    source: "settlement" | "recognition";
     verify: () => Promise<boolean>;
   };
 }) {
@@ -155,11 +183,19 @@ export function useRewardSharePayment(input: {
     : [];
   // A share whose paid state hasn't answered is neither owed nor paid yet.
   const answered = part.length > 0 && part.every((share) => share.paidBy !== undefined);
-  const selected = input.selection
-    ? part.filter((share) => input.selection?.ids.includes(share.shareId))
-    : part;
-  const owed = answered && !readFailed ? rewardSharesOwed(selected, safe) : [];
-  const independent = input.selection !== undefined;
+  const allOwed = answered && !readFailed ? rewardSharesOwed(part, safe) : [];
+  const owedIdsNow = allOwed.map((share) => share.shareId);
+  const selectionKey = `${chainId}:${commitmentId}:${token}`;
+  const [selection, setSelection] = useState<{ key: string; ids: readonly string[] } | null>(null);
+  const selectedIds =
+    selection?.key === selectionKey
+      ? owedIdsNow.filter((id) => selection.ids.includes(id))
+      : owedIdsNow;
+  const owed = input.selection
+    ? allOwed.filter((share) => selectedIds.includes(share.shareId))
+    : allOwed;
+  const selected = input.selection ? owed : part;
+  const recognition = input.selection?.source === "recognition";
   const owedIds = owed.map((share) => share.shareId).join(",");
   // Keyed on the reader too: the read says whether they wear the garden's steward hat.
   const paymentKey = commitmentPoolingKeys.rewardSafePayment(
@@ -197,11 +233,11 @@ export function useRewardSharePayment(input: {
   useEffect(() => {
     if (!stale) return;
     void queryClient.invalidateQueries({
-      queryKey: independent
+      queryKey: recognition
         ? commitmentPoolingKeys.usdcRequestReward(chainId, commitmentId)
         : commitmentPoolingKeys.rewardShares(chainId, commitmentId, shareIds),
     });
-  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient, independent]);
+  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient, recognition]);
 
   /**
    * The connected owner's step towards paying every share still owed in the part: their approval
@@ -274,6 +310,15 @@ export function useRewardSharePayment(input: {
     shares: states,
     /** The part's shares still owed, once every share's paid state has answered. */
     owed,
+    remaining:
+      answered && !readFailed ? allOwed.reduce((total, share) => total + share.amount, 0n) : null,
+    selectedIds,
+    select: (id: string, checked: boolean) =>
+      setSelection((previous) => {
+        const prior = previous?.key === selectionKey ? previous.ids : owedIdsNow;
+        const ids = prior.filter((value) => value !== id);
+        return { key: selectionKey, ids: checked ? [...ids, id] : ids };
+      }),
     isReading,
     readFailed,
     /** Where the Safe's payment of the owed shares stands, read afresh. */

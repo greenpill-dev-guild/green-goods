@@ -7875,6 +7875,7 @@
   "hub.garden.pool.seed.rewardPaidInMatchedHint": "La misma cantidad otra vez en USDC, desde el Safe de este jardín",
   "hub.garden.pool.seed.rewardMatchedSummary": "Cada una paga {amount} en G$ y {amount} en USDC cuando se cumpla, repartidos entre quienes la cumplan. Los USDC se pagan desde el Safe de este jardín en ese momento. Aquí no se reserva ni se paga nada.",
   "hub.garden.pool.seed.review.rewardDollarsMatched": "{amount} en G$ y {amount} en USDC, pagados cuando se cumpla",
+  "hub.garden.pool.seed.review.rewardMixedTotal": "{goodDollars} en G$ + {usdc}",
   "hub.garden.pool.seed.review.rewardInUsdc": "En USDC",
   "hub.garden.pool.seed.review.rewardUsdcFromSafe": "{amount} USDC cada una, pagados desde el Safe del jardín cuando se cumpla",
   "hub.garden.pool.seed.amountEach": "Cantidad",

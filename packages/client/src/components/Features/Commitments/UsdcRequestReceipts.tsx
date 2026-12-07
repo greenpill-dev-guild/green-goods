@@ -32,7 +32,12 @@ function RecipientReceipt({ leg, share }: { leg: RewardLeg; share: RewardShareSt
 export function UsdcRequestReceiptRows({
   reward,
 }: {
-  reward: NonNullable<ReturnType<typeof useUsdcRequestReward>["reward"]>;
+  reward: {
+    leg: RewardLeg;
+    shares: readonly RewardShareState[];
+    remaining: bigint | null;
+    needsReconciliation?: boolean;
+  };
 }) {
   const { formatMessage, locale } = useIntl();
   const { leg, shares, remaining, needsReconciliation } = reward;

@@ -23,7 +23,7 @@ const meta: Meta<typeof SeedRewardSection> = {
     docs: {
       description: {
         component:
-          "An eligible individual Request can promise native USDC from the garden’s Arbitrum Safe. G$ uses the active settlement account and its current price. Where the garden supports both, a G$ reward can also carry a USDC match.",
+          "An eligible individual Request can promise native USDC from the garden’s Arbitrum Safe. G$ uses the active settlement account and its current price. Where the garden supports both, the steward can choose separate G$ and USDC amounts.",
       },
     },
   },
@@ -161,5 +161,26 @@ export const AmountMissing: Story = {
       field === "considerationUsd"
         ? "Enter an amount in dollars above zero, like 5.00."
         : undefined,
+  },
+};
+
+/** The steward can state a different dollar-equivalent G$ amount and exact token amount. */
+export const CreateMixedRequest: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    values: { ...COMMITMENT_COMPOSER_DEFAULTS, direction: "REQUEST" },
+    usdcSafe: usdcOnlyTermsFixture().safe,
+    count: 1,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("radio", { name: "G$ + USDC" }));
+    const goodDollars = canvas.getByRole("textbox", { name: "Amount for each (USD)" });
+    const usdc = canvas.getByRole("textbox", { name: "Amount for each (USDC)" });
+    await userEvent.type(goodDollars, "5");
+    await userEvent.type(usdc, "20");
+    await expect(goodDollars).toHaveValue("5");
+    await expect(usdc).toHaveValue("20");
+    await expect(canvas.queryByRole("radio", { name: /WETH|DAI/ })).toBeNull();
   },
 };

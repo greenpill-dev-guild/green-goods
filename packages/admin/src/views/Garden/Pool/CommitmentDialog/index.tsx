@@ -148,10 +148,7 @@ function CommitmentRecord({
   // Hide both edits while group membership is unknown or after take-up locks the reward.
   const rewardWei = commitment.considerationAmount ?? 0n;
   // Who confirms follows the same rule: from the group for a copy, here for one alone.
-  const editsTermsHere =
-    dialog.isLocalSteward &&
-    dialog.editsTermsFromGroup === false &&
-    (commitment.onchainState === "OFFERED" || commitment.onchainState === "REQUESTED");
+  const editsTermsHere = dialog.isLocalSteward && dialog.editsTermsFromGroup === false && untaken;
   // The edit writes the team fallback too, so it waits until that is read.
   const canEditConfirmers =
     editsTermsHere && typeof commitment.protocolFallbackEnabled === "boolean";
@@ -159,7 +156,11 @@ function CommitmentRecord({
     SETTLEMENT_ENABLED &&
     editsTermsHere &&
     commitment.considerationRail === "CELO_SETTLEMENT" &&
-    rewardWei > 0n;
+    rewardWei > 0n &&
+    (!commitment.metadataCID ||
+      (dialog.metadata &&
+        !dialog.metadata.rewardLegsUnreadable &&
+        !dialog.metadata.rewardLegs?.some((leg) => leg.version === 2)));
   const fallbackPath =
     confirmation.allowed && confirmation.path !== "ORDINARY" ? confirmation.path : null;
   const evidenceOnly =

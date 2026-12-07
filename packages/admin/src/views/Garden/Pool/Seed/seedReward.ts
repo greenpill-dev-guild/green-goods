@@ -66,6 +66,13 @@ export function withoutUnavailableReward(
 ): Partial<CommitmentComposerValues> {
   if (!values) return {};
   if (
+    values.considerationRail === "CELO_SETTLEMENT" &&
+    values.rewardUsdcAmount !== undefined &&
+    !usdcSafe
+  ) {
+    return { ...values, rewardUsdcAmount: undefined };
+  }
+  if (
     values.considerationRail === "ARBITRUM_EXTERNAL" &&
     values.rewardUsdcAmount !== undefined &&
     usdcSafe &&
@@ -165,14 +172,16 @@ export function rewardFacts(input: {
   chainId?: number;
 }): Array<[string, string]> {
   const { values, count, price, locale, formatMessage } = input;
-  if (values.rewardUsdcAmount !== undefined) {
-    const amount = parseUsdcRewardAmount(values.rewardUsdcAmount);
+  const exactUsdc =
+    values.rewardUsdcAmount === undefined ? null : parseUsdcRewardAmount(values.rewardUsdcAmount);
+  const tokenAmount = (units: bigint) =>
+    formatMessage(
+      { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
+      { amount: formatTokenAmount(units, 6, 6, locale), symbol: "USDC" }
+    );
+  if (values.considerationRail === "ARBITRUM_EXTERNAL" && values.rewardUsdcAmount !== undefined) {
+    const amount = exactUsdc;
     if (amount === null || !input.usdcSafe || !input.chainId) return [];
-    const tokenAmount = (units: bigint) =>
-      formatMessage(
-        { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
-        { amount: formatTokenAmount(units, 6, 6, locale), symbol: "USDC" }
-      );
     const facts: Array<[string, string]> = [
       [
         formatMessage({ id: "hub.garden.pool.seed.review.rewardEach", defaultMessage: "Each" }),
@@ -278,6 +287,28 @@ export function rewardFacts(input: {
       ),
     ]);
   }
+  if (exactUsdc !== null && input.usdcSafe && input.chainId) {
+    rows.push(
+      [
+        formatMessage({
+          id: "hub.garden.pool.seed.review.rewardInUsdc",
+          defaultMessage: "In USDC",
+        }),
+        tokenAmount(exactUsdc),
+      ],
+      [
+        formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
+        getChainName(input.chainId),
+      ],
+      [
+        formatMessage({
+          id: "hub.garden.pool.safeShares.payingSafe",
+          defaultMessage: "Paying Safe",
+        }),
+        input.usdcSafe,
+      ]
+    );
+  }
   if (count > 1) {
     rows.push([
       formatMessage(
@@ -289,7 +320,21 @@ export function rewardFacts(input: {
       ),
       formatMessage(
         { id: "hub.garden.pool.seed.review.rewardUpTo", defaultMessage: "Up to {amount}" },
-        { amount: formatUsd(cents * BigInt(count) * (matched ? 2n : 1n), locale) }
+        {
+          amount:
+            exactUsdc === null
+              ? formatUsd(cents * BigInt(count) * (matched ? 2n : 1n), locale)
+              : formatMessage(
+                  {
+                    id: "hub.garden.pool.seed.review.rewardMixedTotal",
+                    defaultMessage: "{goodDollars} in G$ + {usdc}",
+                  },
+                  {
+                    goodDollars: formatUsd(cents * BigInt(count), locale),
+                    usdc: tokenAmount(exactUsdc * BigInt(count)),
+                  }
+                ),
+        }
       ),
     ]);
   }

@@ -1,4 +1,4 @@
-// TEST-QUALITY: allow-small-test-file - This React selection test mocks the receipt reader and payment hook. The receipt and payment suites exercise those implementations directly.
+// TEST-QUALITY: allow-small-test-file - This React regression drives selection through a receipt read failure. The sender tests do not render hooks.
 import { act, waitFor } from "@testing-library/react";
 import { zeroAddress } from "viem";
 import { expect, it, vi } from "vitest";
@@ -13,8 +13,14 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 vi.mock("../../../modules/commitment-pooling/data-usdc-request", () => ({
   readUsdcRequestReward: vi.fn(),
 }));
-vi.mock("../../../hooks/commitment-pooling/useRewardShares", () => ({
-  useRewardSharePayment: vi.fn(),
+vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
+  usePrimaryAddress: () => null,
+}));
+vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
+  useTransactionSender: () => null,
+}));
+vi.mock("../../../modules/commitment-pooling/reward-pay-send", () => ({
+  readRewardSafePayment: async () => ({ status: "refused", refusal: "not-a-steward" }),
 }));
 
 it("keeps an excluded share unchecked across a read failure and another steward paying the selection", async () => {
