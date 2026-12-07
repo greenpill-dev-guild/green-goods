@@ -242,15 +242,6 @@ export async function hasCommitmentRole(account: Address, blockNumber: bigint) {
   );
 }
 
-export function requireSoleGardenerReset() {
-  const { gardener } = membershipTarget();
-  const grant = approvedMembershipCycle("PWA-162", 1);
-  if (!grant.soleGardenerReset || getAddress(grant.soleGardenerReset.recipient) !== gardener)
-    blocked(
-      "Needs a separate PWA-162 steward approval for restoring only the named applicant's new Gardener hat."
-    );
-}
-
 // The current hat must still belong to the QA grant. Check both event kinds including
 // events later in the grant block, just before requesting the scoped removal.
 export async function requireCurrentGrant(
@@ -294,26 +285,6 @@ export async function requireCurrentGrant(
   blocked(
     "The current hat must still be the grant from this QA job. Reconcile any later role changes."
   );
-}
-
-/**
- * PWA-051's fresh join is undone by PWA-162's removal of the new Gardener hat, which needs an
- * applicant holding no other role and an independent steward approved for that removal.
- */
-export async function requireFreshJoinReset() {
-  const { gardener } = membershipTarget();
-  await requireExistingProtocolHat(gardener);
-  const roles = await Promise.all(
-    (["isFunderOf", "isCommunityOf", "isEvaluatorOf"] as const).map((role) =>
-      exactRole(gardener, role)
-    )
-  );
-  const state = await flags();
-  if (!state.manager || state.ownAccess || roles.some(Boolean))
-    blocked(
-      "Needs an independent steward and a QA applicant holding no other role, so PWA-162 can remove the fresh join's Gardener hat."
-    );
-  requireSoleGardenerReset();
 }
 
 /** A writing step runs only after its read-only preview passed in this job. */

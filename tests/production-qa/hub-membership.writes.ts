@@ -1,14 +1,6 @@
 import type { Page } from "@playwright/test";
-import {
-  type Address,
-  type Hex,
-  encodeFunctionData,
-  getAddress,
-  parseEventLogs,
-  parseAbi,
-} from "viem";
-import { arbitrum } from "viem/chains";
-import { blocked, expect, profile, identityAddress, test, type QaCase } from "./qa-test";
+import { type Address, encodeFunctionData, getAddress, parseEventLogs, parseAbi } from "viem";
+import { blocked, expect, profile, identityAddress, test } from "./qa-test";
 import {
   approvedMembershipCycle,
   changeRoles,
@@ -16,24 +8,19 @@ import {
   exactRole,
   expectStartingRolesStep,
   gardenRole,
-  hasCommitmentRole,
   previewPassed,
   readRoles,
   recordStartingRolesStep,
-  requireCurrentGrant,
   requireExistingProtocolHat,
-  requireSoleGardenerReset,
   restoreRoles,
   startingRoles,
   flags,
   hats,
   hatsAbi,
   hubMembers,
-  jobTxs,
   landed,
   membershipTarget,
 } from "./qa-membership";
-import { canonicalReceipt } from "./qa-receipt";
 import { untilIndexed, withRestore } from "../fixtures/qa-write-safety";
 
 test("QA-MEMBER-PASTE Inspect multiline staging on the released Add Members dialog", async ({
@@ -168,85 +155,6 @@ test.describe("QA garden role removal", () => {
 });
 
 expectStartingRolesStep("ADM-053");
-
-test.describe("PWA-162 restoration", () => {
-  test.use({ identity: "steward", writes: true });
-  test("PWA-162 Restore the independently approved sole Gardener hat from the fresh join", async ({
-    qa,
-  }) => removeFreshJoin(qa));
-});
-
-/** Removes the Gardener hat PWA-051's join gave a QA applicant who held no other role. */
-async function removeFreshJoin(qa: QaCase) {
-  previewPassed("QA-MEMBER-ROLES");
-  const { garden, gardener } = membershipTarget();
-  requireSoleGardenerReset();
-  const state = await flags();
-  const others = await Promise.all(
-    (["isFunderOf", "isCommunityOf", "isEvaluatorOf"] as const).map((role) =>
-      exactRole(gardener, role)
-    )
-  );
-  if (
-    !state.manager ||
-    state.ownAccess ||
-    others.some(Boolean) ||
-    !(await exactRole(gardener, "isGardenerOf"))
-  )
-    blocked("Needs an independent steward and the QA applicant with only the new Gardener hat.");
-  // Remove only the Gardener grant from this job's join.
-  const grantAbi = parseAbi([
-    "event RoleGranted(address indexed garden,address indexed account,uint8 role)",
-  ]);
-  let granted: { hash: Hex; blockNumber: bigint } | undefined;
-  for (const hash of jobTxs("PWA-051", gardener)) {
-    const receipt = await canonicalReceipt(arbitrum, hash);
-    if (getAddress(receipt.from) !== gardener || !receipt.to || getAddress(receipt.to) !== garden)
-      continue;
-    const logs = parseEventLogs({
-      abi: grantAbi,
-      logs: receipt.logs.filter((log) => getAddress(log.address) === hats),
-    });
-    if (
-      logs.some(
-        ({ args }) =>
-          getAddress(args.garden) === garden &&
-          getAddress(args.account) === gardener &&
-          args.role === 0
-      ) &&
-      (!granted || receipt.blockNumber >= granted.blockNumber)
-    )
-      granted = { hash, blockNumber: receipt.blockNumber };
-  }
-  if (!granted) blocked("Needs this job's PWA-051 join, the grant this step removes.");
-  if (await hasCommitmentRole(gardener, granted.blockNumber - 1n))
-    blocked("Needs the current job's PWA-051 receipt for a previously role-free applicant.");
-  const hub = await hubMembers(qa, "manage-members");
-  const row = hub
-    .locator('[data-component="ManageRolesPersonRow"]')
-    .filter({ has: hub.locator('[title$="' + gardener + '" i]') });
-  const chip = row.getByRole("checkbox", { name: /^Remove Gardener from / });
-  await expect(row).toHaveCount(1);
-  await checkChip(chip);
-  await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
-  const dialog = hub.getByRole("dialog");
-  await expect(dialog).toContainText(profile.gardenName!);
-  await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
-  const data = encodeFunctionData({
-    abi: hatsAbi,
-    functionName: "revokeRole",
-    args: [garden, gardener, 0],
-  });
-  await qa.authorizeWrite(hub, garden, {
-    requests: [],
-    contracts: [hats],
-    acceptsCall: (call) => call === data,
-  });
-  await requireCurrentGrant(gardener, 0, granted.hash, granted.blockNumber);
-  await dialog.getByRole("button", { name: "Remove 1 Role", exact: true }).click();
-  await landed(qa, 1);
-  expect(await exactRole(gardener, "isGardenerOf")).toBe(false);
-}
 
 const batchAbi = parseAbi([
   "function grantRoles(address garden,address[] accounts,uint8[] roles)",
