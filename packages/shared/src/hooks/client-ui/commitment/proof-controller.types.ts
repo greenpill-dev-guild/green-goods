@@ -18,6 +18,7 @@ export type ProofComposerStatus =
   | "error"
   | "notYours"
   | "closed"
+  | "proofIn"
   | "restoringDraft"
   | "draftRestoreFailed"
   | "ready";
@@ -70,6 +71,8 @@ export interface ProofComposerController {
   /** Saves current edits; never reloads older durable files over this form. */
   retryDraftSave: () => void;
   landing: ProofLanding | null;
+  /** Proof has landed and the lead can choose Send for Confirmation on the promise. */
+  canSendForConfirmation: boolean;
   /**
    * D19: whether Review may offer "Send for confirmation too": the reader leads,
    * the promise is kept by proof, and the chain would take the send once this

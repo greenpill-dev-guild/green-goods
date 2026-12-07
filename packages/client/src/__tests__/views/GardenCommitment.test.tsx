@@ -28,7 +28,7 @@ import type {
 import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import type { Action, Work } from "@green-goods/shared/types/domain";
 import userEvent from "@testing-library/user-event";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import {
   createMemoryRouter,
   Link,
@@ -1029,8 +1029,17 @@ describe("GardenCommitment", () => {
     true,
     false,
   ])("reviews personal take-up before queuing (sendsFromTap=%s)", async (sendsFromTap) => {
+    if (!sendsFromTap) {
+      mockUseServiceAccess.mockReturnValue({
+        data: null,
+        status: "success",
+        fetchStatus: "paused",
+        refetch: vi.fn(),
+      });
+    }
     mockUseController.mockReturnValue(
       controller({
+        isOnline: sendsFromTap,
         detail: detail({
           commitment: {
             derivedState: "OFFERED",
@@ -1056,6 +1065,11 @@ describe("GardenCommitment", () => {
     expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument();
     await waitFor(() => expect(opener).toHaveFocus());
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
+    let finishSave!: (jobId: string) => void;
+    const savedClaim = new Promise<string>((resolve) => {
+      finishSave = resolve;
+    });
+    mockActs.claimPersonal.mockReturnValueOnce(savedClaim);
     await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Review This Promise" })).getByRole(
@@ -1064,6 +1078,8 @@ describe("GardenCommitment", () => {
       )
     );
     await waitFor(() => expect(mockActs.claimPersonal).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("dialog", { name: "Review This Promise" })).toBeVisible();
+    await act(async () => finishSave("claim-job"));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument()
     );

@@ -173,6 +173,12 @@ export const commitmentPoolingKeys = {
       commitmentId === null ? null : String(commitmentId),
       workUIDs.join(","),
     ] as const,
+  markReadyDecisionHistory: (chainId: number, commitmentId: bigint, account?: Address) =>
+    [
+      ...commitmentPoolingKeys.commitment(chainId, commitmentId),
+      "mark-ready-decision-history",
+      normalizeAddress(account),
+    ] as const,
   /** The account's promises it can work on in a garden: the Start step's list and the link check. */
   workablePromises: (
     chainId: number,

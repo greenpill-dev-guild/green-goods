@@ -214,6 +214,7 @@ export function proofComposerControllerFixture(
     draftPersistence: "saved",
     retryDraftRestore: () => undefined,
     retryDraftSave: () => undefined,
+    canSendForConfirmation: false,
     canSendToo: false,
     sendToo: false,
     sendsProofWithItsSend: false,
@@ -534,6 +535,7 @@ export function commitmentDialogControllerFixture(
     isDue: false,
     hasPendingJob: false,
     can,
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,
