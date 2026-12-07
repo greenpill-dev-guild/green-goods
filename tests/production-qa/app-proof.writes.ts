@@ -135,7 +135,12 @@ async function walkGates(app: Page, ctx: LocalContext, id: bigint): Promise<stri
   ).toBeVisible();
   const sendToo = app.getByRole("switch", { name: "Send for confirmation too" });
   await expect(b.add.or(sendToo).first()).toBeVisible();
-  if (await sendToo.isVisible()) await sendToo.uncheck();
+  const offered = await sendToo.isVisible();
+  if (offered) await sendToo.uncheck();
+  test.info().annotations.push({
+    type: "send for confirmation too",
+    description: offered ? "offered and switched off" : "not offered",
+  });
   await expect(b.add).toBeEnabled();
   return words;
 }
