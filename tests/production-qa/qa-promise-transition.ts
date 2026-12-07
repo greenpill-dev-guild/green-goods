@@ -63,7 +63,15 @@ export async function fixture(caseId: string, need: string, source?: "ADM-125" |
     ? JSON.parse(readFileSync(file, "utf8"))[caseId]
     : undefined;
   let hash: Hex, creator: Address, title: string;
-  if (designated) {
+  // This job's own fixture step (QA-FIXTURE-<caseId> in hub-0-fixtures.writes.ts) seeds the record
+  // as the steward, under the same title, when no manifest entry or source names one.
+  const seeded = designated || source ? [] : hashes("QA-FIXTURE-" + caseId, garden, a);
+  if (seeded.length) {
+    expect(seeded).toHaveLength(1);
+    [hash] = seeded;
+    creator = a;
+    title = "SYNTHETIC QA ONLY - " + caseId + " " + tag;
+  } else if (designated) {
     expect(designated.job).toBe(job);
     expect(getAddress(designated.garden)).toBe(garden);
     creator = getAddress(designated.creator);

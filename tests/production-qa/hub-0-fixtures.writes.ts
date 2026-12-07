@@ -27,7 +27,15 @@ import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
-import { actButton, appears, call } from "./qa-app-promise";
+import {
+  actButton,
+  appears,
+  call,
+  memberContext,
+  poolPromises,
+  readPromise as chainPromise,
+  watchIndexer,
+} from "./qa-app-promise";
 import {
   designatedPool,
   jobPromise,
@@ -56,9 +64,15 @@ const tag = createHash("sha256").update(job).digest("hex").slice(0, 12);
 /** The marker ADM-012, ADM-177 and ADM-198 look for in this job's pending Work. */
 const MARKER = `SYNTHETIC QA ONLY: Jarvis automated QA, job ${job}`;
 const titleFor = (caseId: string) => `SYNTHETIC QA ONLY - ${caseId} ${tag}`;
+/**
+ * The title a target case's own promise carries, as `fixture()` (qa-promise-transition.ts) expects
+ * it: the case and the first 16 hex characters of sha256(job).
+ */
+const promiseTitle = (target: string) =>
+  `SYNTHETIC QA ONLY - ${target} ${createHash("sha256").update(job).digest("hex").slice(0, 16)}`;
 const CID = /^(?:ipfs:\/\/)?(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/;
 
-function role(identity: "steward" | "gardener") {
+function role(identity: "steward" | "gardener" | "evaluator") {
   const address = identityAddress(identity);
   if (!address) return blocked(`The private QA settings name no ${identity} address.`);
   return getAddress(address);
@@ -94,7 +108,14 @@ interface SeedSpec {
   kind: "Support" | "Garden work";
   direction: "offer" | "request";
   claim: "open" | "gated";
+  /** The case this promise is made for, when `fixture()` finds it: its title names that case. */
+  target?: string;
+  /** A confirmer the promise names, instead of the ordinary default. */
+  confirmer?: "evaluator";
 }
+
+const specTitle = (spec: SeedSpec) =>
+  spec.target ? promiseTitle(spec.target) : titleFor(spec.caseId);
 
 const next = (dialog: Locator) => dialog.getByRole("button", { name: "Next", exact: true }).click();
 
@@ -119,7 +140,7 @@ async function seedReview(hub: Page, spec: SeedSpec) {
       name: spec.direction === "offer" ? /^The pool offers/ : /^The pool asks/,
     })
     .click();
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill(titleFor(spec.caseId));
+  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill(specTitle(spec));
   await next(dialog);
   const unit = dialog.getByRole("textbox", { name: "Unit", exact: true });
   if ((await unit.count()) && !(await unit.inputValue())) await unit.fill("hours");
@@ -140,9 +161,14 @@ async function seedReview(hub: Page, spec: SeedSpec) {
     .getByRole("radiogroup", { name: "Claim mode" })
     .getByRole("radio", { name: spec.claim === "open" ? /^Open/ : /^Steward-reviewed/ })
     .click();
+  if (spec.confirmer) {
+    await dialog.getByLabel(/^add a confirmer/i).fill(role(spec.confirmer));
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: /^remove /i })).toHaveCount(1);
+  }
   await next(dialog);
   const review = dialog.getByTestId("seed-review");
-  await expect(review).toContainText(titleFor(spec.caseId));
+  await expect(review).toContainText(specTitle(spec));
   await expect(dialog.getByTestId("seed-prompt-count")).toHaveText(
     "Your wallet will ask you once.",
     {
@@ -160,7 +186,8 @@ async function seed(qa: QaCase, spec: SeedSpec, mode: "preview" | "write") {
   const { hub } = await poolConsole(qa, garden);
   const { dialog, create } = await seedReview(hub, spec);
   if (mode === "preview") return;
-  const title = titleFor(spec.caseId);
+  const title = specTitle(spec);
+  const confirmers = spec.confirmer ? [role(spec.confirmer)] : [];
   await qa.authorizeWrite(hub, garden, {
     contracts: [pooling],
     requests: UPLOAD_REQUESTS,
@@ -175,6 +202,8 @@ async function seed(qa: QaCase, spec: SeedSpec, mode: "preview" | "write") {
         p.commitmentType !== (spec.kind === "Garden work" ? 0 : 1) ||
         p.claimMode !== (spec.claim === "open" ? 0 : 1) ||
         p.consideration.amount !== 0n ||
+        p.confirmers.length !== confirmers.length ||
+        p.confirmers.some((who, i) => getAddress(who) !== confirmers[i]) ||
         !CID.test(p.metadataCID)
       )
         return false;
@@ -303,6 +332,126 @@ async function approveWork(qa: QaCase, work: Hex) {
   await landed(qa, 1, "the approval");
 }
 
+/**
+ * Adds one item of proof, words only, to this job's taken-up promise as its lead, in the App's proof
+ * flow. A lead keeping the promise alone is offered "Send for confirmation too", on by default,
+ * which turns the press into Add and Send; it is switched off, since sending is its own step. The
+ * offer waits on the pool's and cycle's reads (selectSendTooOffered), so Review can show Add This
+ * Proof alone first and the switch, already on, a moment later: it is waited for.
+ */
+async function addProof(
+  qa: QaCase,
+  seededBy: string,
+  caseId: string,
+  lead: "steward" | "gardener"
+) {
+  const { garden } = await designatedPool();
+  const id = await jobPromise(seededBy, role("steward"));
+  const before = await readPromise(id);
+  expect(before.state, "the promise has been taken up").toBe(3);
+  const page = await app(qa);
+  const { add, sendToo, offered } = await reviewProof(
+    page,
+    garden,
+    id,
+    `${titleFor(caseId)}: proof`
+  );
+  const credited = role(lead);
+  await qa.authorizeWrite(page, garden, {
+    requests: UPLOADS,
+    contracts: [pooling],
+    acceptsCall: (data) => {
+      const { functionName, args } = decodeFunctionData({ abi, data });
+      return (
+        qa.broadcasts.length === 0 &&
+        functionName === "attachEvidence" &&
+        args?.[0] === id &&
+        CID.test(String(args[1])) &&
+        Array.isArray(args[2]) &&
+        args[2].length === 1 &&
+        getAddress(String(args[2][0])) === credited
+      );
+    },
+  });
+  if (offered) await expect(sendToo).not.toBeChecked();
+  await add.click();
+  await passUploadTerms(page, qa);
+  await landed(qa, 1, "the proof");
+  expect((await readPromise(id)).evidenceCount).toBe(before.evidenceCount + 1);
+}
+
+/** Walks the App's proof flow for one promise, words only, to an enabled Add This Proof. */
+async function reviewProof(page: Page, garden: Address, id: bigint, words: string) {
+  await page.goto(new URL(`/home/${garden}/commitments/${id}/proof`, profile.appOrigin).href);
+  await expect(page.getByRole("heading", { name: "Show What Was Done" })).toBeVisible({
+    timeout: 90_000,
+  });
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.locator("#proof-note").fill(words);
+  await page.getByRole("button", { name: "Review Proof", exact: true }).click();
+  await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
+  const add = page.getByRole("button", { name: "Add This Proof", exact: true });
+  const sendToo = page.getByRole("switch", { name: "Send for confirmation too" });
+  const offered = await appears(sendToo, 30_000);
+  if (offered) await sendToo.uncheck();
+  await expect(add).toBeEnabled();
+  return { add, sendToo, offered };
+}
+
+/**
+ * The read-only half of a gardener's proof: a support promise in the QA pool that the gardener
+ * leads with no proof yet, walked to an enabled Add This Proof with send-too off. Nothing is added.
+ */
+async function proofPreview(qa: QaCase) {
+  const ctx = await memberContext({ seat: false });
+  // poolPromises reads the indexer the App itself queries, noted from the page's own requests.
+  watchIndexer(qa.browser.context);
+  const page = await app(qa);
+  const gardener = role("gardener");
+  for (const id of await poolPromises(page, ctx, "state:{_eq:ACCEPTED}")) {
+    const row = await chainPromise(id);
+    if (row.state !== 3 || row.commitmentType !== 1 || row.evidenceCount !== 0) continue;
+    if (getAddress(row.leadProvider) !== gardener) continue;
+    const { sendToo, offered } = await reviewProof(
+      page,
+      ctx.garden,
+      id,
+      `${titleFor("QA-PREVIEW-GARDENER-PROOF")}: never added`
+    );
+    if (offered) await expect(sendToo).not.toBeChecked();
+    return;
+  }
+  return blocked(
+    "Needs a support promise in the QA pool that the QA gardener leads, with no proof yet."
+  );
+}
+
+/**
+ * Sends this job's promise, with its proof in, for confirmation as its lead gardener, from the
+ * promise's page in the App. The App offers Send for Confirmation once its reads show the proof,
+ * so the page is opened again until it does.
+ */
+async function sendInApp(qa: QaCase, seededBy: string) {
+  const { garden } = await designatedPool();
+  const id = await jobPromise(seededBy, role("steward"));
+  expect((await readPromise(id)).evidenceCount, "the promise has its proof").toBeGreaterThan(0);
+  const page = await app(qa);
+  const send = page.getByRole("button", { name: "Send for Confirmation", exact: true });
+  await expect(async () => {
+    await openPromise(page, garden, id);
+    await expect(send).toBeEnabled({ timeout: 20_000 });
+  }).toPass({ timeout: 180_000, intervals: [10_000] });
+  await qa.authorizeWrite(page, garden, {
+    contracts: [pooling],
+    requests: [],
+    acceptsCall: (data) =>
+      qa.broadcasts.length === 0 && data === call("submitForConfirmation", [id]),
+  });
+  await send.click();
+  await landed(qa, 1, "the send for confirmation");
+  expect((await readPromise(id)).state, "the promise waits for confirmation").toBe(4);
+}
+
 // The fixture cases ---------------------------------------------------------------------------
 
 const GATED_OFFER: SeedSpec = {
@@ -324,6 +473,39 @@ const COUNT_REQUEST: SeedSpec = {
   claim: "open",
 };
 
+// P0 1a: each target case's own promise, which `fixture()` finds through this job's
+// QA-FIXTURE-<case> receipt and its title.
+/** ADM-065 declines the gardener's ask on an approval-gated request. */
+const ADM_065: SeedSpec = {
+  caseId: "QA-FIXTURE-ADM-065",
+  target: "ADM-065",
+  kind: "Support",
+  direction: "request",
+  claim: "gated",
+};
+/** ADM-075 sends, as its lead steward, an offer naming the evaluator as its confirmer. */
+const ADM_075: SeedSpec = {
+  caseId: "QA-FIXTURE-ADM-075",
+  target: "ADM-075",
+  kind: "Support",
+  direction: "offer",
+  claim: "open",
+  confirmer: "evaluator",
+};
+/**
+ * ADM-145 and ADM-200 confirm, and ADM-077 disputes, a request the gardener delivered: the steward
+ * asked for it, so the steward is its ordinary confirmer and outside its team.
+ */
+const DELIVERED = ["ADM-145", "ADM-200", "ADM-077"].map(
+  (target): SeedSpec => ({
+    caseId: `QA-FIXTURE-${target}`,
+    target,
+    kind: "Support",
+    direction: "request",
+    claim: "open",
+  })
+);
+
 test.describe("Fixture previews", () => {
   test.use({ identity: "steward" });
   test("QA-PREVIEW-GATED-OFFER Seed an approval-gated offer to Review and send nothing", async ({
@@ -334,6 +516,15 @@ test.describe("Fixture previews", () => {
   test("QA-PREVIEW-COUNT-REQUEST Seed an open Learning Reflection request to Review and send nothing", async ({
     qa,
   }) => seed(qa, COUNT_REQUEST, "preview"));
+  test("QA-PREVIEW-ADM-065 Seed ADM-065's approval-gated request to Review and send nothing", async ({
+    qa,
+  }) => seed(qa, ADM_065, "preview"));
+  test("QA-PREVIEW-ADM-075 Seed ADM-075's offer naming the evaluator to Review and send nothing", async ({
+    qa,
+  }) => seed(qa, ADM_075, "preview"));
+  test("QA-PREVIEW-DELIVERED Seed an open request for ADM-145, ADM-200 or ADM-077 to Review and send nothing", async ({
+    qa,
+  }) => seed(qa, DELIVERED[0], "preview"));
 });
 
 test.describe("Fixture Work preview", () => {
@@ -341,6 +532,9 @@ test.describe("Fixture Work preview", () => {
   test("QA-PREVIEW-PENDING-WORK Walk a Learning Reflection to an enabled Upload Work", async ({
     qa,
   }) => workPreview(qa));
+  test("QA-PREVIEW-GARDENER-PROOF Walk a promise the gardener leads to an enabled Add This Proof", async ({
+    qa,
+  }) => proofPreview(qa));
 });
 
 test.describe("Steward fixture seeds", () => {
@@ -352,6 +546,14 @@ test.describe("Steward fixture seeds", () => {
   test("QA-FIXTURE-COUNT-REQUEST Seed an open Learning Reflection request for ADM-082", async ({
     qa,
   }) => seed(qa, COUNT_REQUEST, "write"));
+  test("QA-FIXTURE-ADM-065 Seed ADM-065's approval-gated support request", async ({ qa }) =>
+    seed(qa, ADM_065, "write"));
+  test("QA-FIXTURE-ADM-075 Seed ADM-075's open support offer naming the evaluator as confirmer", async ({
+    qa,
+  }) => seed(qa, ADM_075, "write"));
+  for (const spec of DELIVERED)
+    test(`${spec.caseId} Seed ${spec.target}'s open support request`, async ({ qa }) =>
+      seed(qa, spec, "write"));
 });
 
 test.describe("Gardener fixture acts", () => {
@@ -390,6 +592,30 @@ test.describe("Gardener fixture acts", () => {
   test("QA-FIXTURE-PENDING-WORKS Submit three Learning Reflections with the job's marker for ADM-198", async ({
     qa,
   }) => submitWork(qa, () => MARKER, 3));
+  test("QA-FIXTURE-ADM-065-ASK Ask to take up ADM-065's gated request, leaving the ask pending", async ({
+    qa,
+  }) => {
+    const { id } = await takeUp(qa, ADM_065.caseId, "askToTakeUp");
+    const pending = (await rpc.readContract({
+      address: pooling,
+      abi,
+      functionName: "getPendingClaim",
+      args: [id, role("gardener")],
+    })) as { active: boolean };
+    expect(pending.active, "the ask waits for a steward").toBe(true);
+    expect((await readPromise(id)).state, "the request is still untaken").toBe(2);
+  });
+  test("QA-FIXTURE-ADM-075-TAKEUP Take up ADM-075's offer, so its lead steward can add proof", async ({
+    qa,
+  }) => {
+    const { id } = await takeUp(qa, ADM_075.caseId, "takeUp");
+    expect(await readPromise(id)).toMatchObject({ state: 3, leadProvider: role("steward") });
+  });
+  for (const spec of DELIVERED)
+    test(`${spec.caseId}-TAKEUP Take up ${spec.target}'s request as its lead`, async ({ qa }) => {
+      const { id } = await takeUp(qa, spec.caseId, "takeUp");
+      expect(await readPromise(id)).toMatchObject({ state: 3, leadProvider: role("gardener") });
+    });
 });
 
 test.describe("Steward fixture follow-ups", () => {
@@ -399,53 +625,20 @@ test.describe("Steward fixture follow-ups", () => {
   }) => approveWork(qa, await jobWork("QA-FIXTURE-COUNT-WORK", role("gardener"))));
   test("QA-FIXTURE-PROOF-ADD Add proof to the taken-up offer as its provider for ADM-165", async ({
     qa,
-  }) => {
-    const { garden } = await designatedPool();
-    const id = await jobPromise(PROOF_OFFER.caseId, role("steward"));
-    const before = await readPromise(id);
-    expect(before.state, "the offer has been taken up").toBe(3);
-    const page = await app(qa);
-    const words = `${titleFor("QA-FIXTURE-PROOF-ADD")}: proof`;
-    await page.goto(new URL(`/home/${garden}/commitments/${id}/proof`, profile.appOrigin).href);
-    await expect(page.getByRole("heading", { name: "Show What Was Done" })).toBeVisible({
-      timeout: 90_000,
-    });
-    await page.getByRole("button", { name: "Details", exact: true }).click();
-    await page.locator("#proof-note").fill(words);
-    await page.getByRole("button", { name: "Review Proof", exact: true }).click();
-    await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
-    // A lead keeping the promise alone is offered "Send for confirmation too", on by default, which
-    // turns the press into Add and Send. It is switched off: ADM-165 sends for confirmation itself.
-    // The offer waits on the pool's and cycle's reads (selectSendTooOffered), so Review can show
-    // Add This Proof alone first and the switch, already on, a moment later: wait for it.
-    const add = page.getByRole("button", { name: "Add This Proof", exact: true });
-    const sendToo = page.getByRole("switch", { name: "Send for confirmation too" });
-    const offered = await appears(sendToo, 30_000);
-    if (offered) await sendToo.uncheck();
-    await expect(add).toBeEnabled();
-    const steward = role("steward");
-    await qa.authorizeWrite(page, garden, {
-      requests: UPLOADS,
-      contracts: [pooling],
-      acceptsCall: (data) => {
-        const { functionName, args } = decodeFunctionData({ abi, data });
-        return (
-          qa.broadcasts.length === 0 &&
-          functionName === "attachEvidence" &&
-          args?.[0] === id &&
-          CID.test(String(args[1])) &&
-          Array.isArray(args[2]) &&
-          args[2].length === 1 &&
-          getAddress(String(args[2][0])) === steward
-        );
-      },
-    });
-    if (offered) await expect(sendToo).not.toBeChecked();
-    await add.click();
-    await passUploadTerms(page, qa);
-    await landed(qa, 1, "the proof");
-    expect((await readPromise(id)).evidenceCount).toBe(before.evidenceCount + 1);
-  });
+  }) => addProof(qa, PROOF_OFFER.caseId, "QA-FIXTURE-PROOF-ADD", "steward"));
+  test("QA-FIXTURE-ADM-075-PROOF Add proof to ADM-075's taken-up offer as its lead steward", async ({
+    qa,
+  }) => addProof(qa, ADM_075.caseId, "QA-FIXTURE-ADM-075-PROOF", "steward"));
+});
+
+test.describe("Gardener fixture deliveries", () => {
+  test.use({ identity: "gardener", writes: true });
+  for (const spec of DELIVERED) {
+    test(`${spec.caseId}-PROOF Add proof to ${spec.target}'s request as its lead`, async ({ qa }) =>
+      addProof(qa, spec.caseId, `${spec.caseId}-PROOF`, "gardener"));
+    test(`${spec.caseId}-SEND Send ${spec.target}'s request for confirmation`, async ({ qa }) =>
+      sendInApp(qa, spec.caseId));
+  }
 });
 
 test.describe("Gardener fixture link", () => {
