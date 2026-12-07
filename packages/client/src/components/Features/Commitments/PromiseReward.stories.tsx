@@ -1,8 +1,7 @@
-import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
+import { FactList } from "@green-goods/shared/components/Cards/FactRow";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import type { CommitmentMetadataV1 } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
-import { getChain } from "@green-goods/shared/utils/blockchain/contracts";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,13 +13,14 @@ import {
   usdcOnlyRewardFixture,
 } from "../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import {
-  PromiseRewardPartFact,
   PromiseRewardParts,
   PromiseRewardRow,
   promisePayoutOf,
   promiseRewardOf,
   promiseRewardText,
 } from "./PromiseReward";
+
+import { UsdcRequestReceiptRows } from "./UsdcRequestReceipts";
 
 const G = 10n ** 18n;
 /** $20.00 set at Create, which became 160,000 G$. */
@@ -172,37 +172,27 @@ export const PartCantBeShown: Story = {
 /** Both gardeners' receipt rows together, using the same frozen split as the Hub. */
 function UsdcOnlyReward({ scenario }: { scenario: UsdcReceiptScenario }) {
   const { formatMessage, locale } = useIntl();
-  const { leg, shares, remaining, needsReconciliation } = usdcOnlyRewardFixture(scenario);
+  const reward = usdcOnlyRewardFixture(scenario);
+  const { leg } = reward;
+  const queryClient = useQueryClient();
+  useState(() => {
+    for (const share of reward.shares) {
+      if (share.paidBy)
+        queryClient.setQueryData(
+          queryKeys.commitmentPooling.rewardShareTransaction(leg.chainId, share.shareId),
+          null
+        );
+    }
+  });
   const tokenAmount = (amount: bigint) =>
     formatMessage(
       { id: "app.commitment.reward.tokenAmount" },
       { amount: formatTokenAmount(amount, leg.decimals, leg.decimals, locale), symbol: leg.symbol }
     );
-  const network = getChain(leg.chainId)?.name ?? String(leg.chainId);
-  const remainingText = needsReconciliation
-    ? formatMessage({ id: "app.commitment.reward.receiptsDisagree" })
-    : remaining !== null
-      ? tokenAmount(remaining)
-      : null;
   return (
     <FactList>
       <PromiseRewardRow text={tokenAmount(leg.amount)} />
-      {shares.map((share) => (
-        <PromiseRewardPartFact
-          key={share.shareId}
-          recipient={share.recipient}
-          leg={leg}
-          amount={share.amount}
-          network={network}
-          state={share.paidBy === undefined ? "unknown" : share.paidBy ? "paid" : "notPaidYet"}
-        />
-      ))}
-      {remainingText !== null ? (
-        <FactRow
-          label={formatMessage({ id: "app.commitment.reward.remaining" })}
-          value={remainingText}
-        />
-      ) : null}
+      <UsdcRequestReceiptRows reward={reward} />
     </FactList>
   );
 }

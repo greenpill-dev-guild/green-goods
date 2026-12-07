@@ -181,6 +181,69 @@ Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopba
 
 For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
 
+## Write cases
+
+Lane B's live write cases are the `*.writes.ts` files in `tests/production-qa`, run with `playwright.writes.config.ts`. A write case sets `test.use({ writes: true })` and calls `qa.authorizeWrite` before its first upload or broadcast. Without Afo's approval file, the claim ledger and a job id, it is Blocked. Approvals are single-use, so a case must fail on the product, never on its own timing, its cleanup or a path nobody had walked. Every new write case uses the helpers in `tests/fixtures/qa-write-safety.ts`.
+
+**Walk the read-only preview first.** Each live case has a read-only preview in the same file: a `QA-*` case that walks the same screens without writing. Before `qa.authorizeWrite`, the live case asks whether that preview passed in this job, and is Blocked if it did not:
+
+```ts
+const preview = previewVerdict("QA-BADGE-FEEDBACK", profile.evidenceDir);
+if (!preview.passed) blocked(preview.reason ?? "its preview did not pass");
+```
+
+The gate reads the preview's receipt for the run's `GREEN_GOODS_QA_JOB`, so the preview's final verdict counts, including its teardown checks; pass `{ environment }` to require the same environment as well. Run the previews before the live cases, in the same job and evidence folder. The write config runs one worker in file order, so previews placed first run first; otherwise run `--grep '^QA-'` before the live pass.
+
+**Wait for the indexer instead of looking once.** After a write, check what the indexer shows with `untilIndexed`. It reloads the page and looks again until the check passes or five minutes pass, then fails with what the last look saw:
+
+```ts
+await untilIndexed(
+  app,
+  async (page) => {
+    await expect(page.getByText("Taken up", { exact: true })).toBeVisible({ timeout: 5_000 });
+  },
+  { label: "the taken-up promise" }
+);
+```
+
+Keep the check short: one look at the page as it stands. The App and the Hub can show a saved reading again after a reload until it goes stale. When the case needs a fresh read, pass `beforeReload` to drop it (`forgetQueueReading` in `qa-injection-device.ts` does this for the commitment queue).
+
+**Restore what the case changes.** A case that changes a setting in order to test it wraps the change in `withRestore`:
+
+```ts
+await withRestore({
+  name: "open joining",
+  read: () => readOpenJoining(garden),
+  change: () => toggleOpenJoining(hub),
+  restore: (original) => setOpenJoining(hub, original),
+  verify: async (changed) => {
+    // the case's checks on the changed setting
+  },
+});
+```
+
+It reads the setting first, makes the change and runs the checks. Whenever the change landed it then restores the original, even when a check failed or the change threw after it reached the chain. Whether the change landed is read again, not assumed, so a change that never landed costs no restore. The restore is a write too, so the case's approval must cover it. A restore that fails or leaves another value fails the case, and the case's own failure is kept in the message.
+
+The QA signer (`tests/fixtures/qa-signer.ts`) keeps each account's next nonce and sends from one account in turn, so a second send right after a first never reuses the nonce a lagging node still reports.
+
+The case's receipt carries what the helpers did as `writeSafety`: each wait for the indexer, each restore with its original, changed and restored values, and the preview decision. It also names the job.
+
+## Injected state for deployed reads
+
+A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its test report notes that no scenario applied.
+
+```sh
+GREEN_GOODS_QA_INJECT=1 bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts --grep 'ADM-141'
+```
+
+The case's scenario changes named fields on real QA records, or copies a real record with a new key. Scenarios live in registries: each `tests/production-qa/qa-scenarios*.ts` file exports one or more records of scenario builders keyed by case ID, each named `<NAME>_SCENARIOS`. Scenarios whose missing state lives in EAS attestations or contract reads go in `qa-scenarios-eas.ts` or `qa-scenarios-chain.ts`, and the matching handler in `tests/fixtures/qa-injection-eas.ts` or `qa-injection-chain.ts` answers those requests from the scenario's `extensions`.
+
+To add scenarios, add a `tests/production-qa/qa-scenarios-<name>.ts` that exports `<NAME>_SCENARIOS`. No other file changes: `qa-test.ts` finds every `qa-scenarios*.ts` file and merges its `_SCENARIOS` exports (`tests/fixtures/qa-registries.ts`). A case ID that two registries claim stops the suite, and the error names both. A handler for a new kind of request is found the same way: a `tests/fixtures/qa-injection-<name>.ts` that exports it under a name ending in `Handler`.
+
+`tests/fixtures/qa-injection.ts` applies the scenario to every indexer query the page and the test send. Each query's filters, ordering and limit are re-applied, so the answer is the one the indexer would give if it held that state. The deployed build, chain reads and all other records stay real. A query the injector cannot answer faithfully, or a scenario it cannot build, fails the case rather than guessing. The receipt carries `injectedState`, and a pass needs the page itself to have received injected answers, or rows written to the device that the case then saw it show. Record the verdict as proof of the build's behaviour on that state, separately from the live-data verdict. Write cases never use injected state.
+
+Some cases need state that lives only on the device, such as work queued for upload, a creation queued offline or an act that gave up. Their specs write that state into the page's own job queue with `tests/fixtures/qa-injection-device.ts`, once the app has created its database. The rows use the queue's own types, and none can send: work carries no upload consent, a creation waits for Send Now, and an act that gave up is skipped by the background send. The App and the Hub keep their last reading of the queue across a reload, so the spec also clears that saved reading before it reloads. Their scenarios are in `qa-scenarios-device.ts`, or in `qa-scenarios.ts` when the case also needs indexer records.
+
 ## Deployed Hats rollout checks
 
 Set `GREEN_GOODS_QA_CONFIG` to the absolute path of the private beta or production QA profile for the environment you want to check. Use its designated garden, steward and gardener. Run the following command from the repository root.

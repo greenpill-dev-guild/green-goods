@@ -4,6 +4,7 @@ import { getChainName } from "@green-goods/shared/config/chains";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useIntl } from "react-intl";
+import { AdminCheckbox } from "@/components/AdminCheckbox";
 import { shortAddress } from "../poolFundingPresentation";
 
 interface ReceiptListProps {
@@ -12,6 +13,11 @@ interface ReceiptListProps {
   symbol: string;
   decimals: number;
   readFailed?: boolean;
+  selection?: {
+    ids: readonly string[];
+    change: (id: string, checked: boolean) => void;
+    disabled: boolean;
+  };
   summary?: Pick<RewardLeg, "chainId" | "amount"> & {
     remaining?: bigint | null;
     needsReconciliation?: boolean;
@@ -25,6 +31,7 @@ export function CommitmentUsdcReceiptList({
   symbol,
   decimals,
   readFailed,
+  selection,
   summary,
 }: ReceiptListProps) {
   const { formatMessage, locale } = useIntl();
@@ -104,7 +111,25 @@ export function CommitmentUsdcReceiptList({
         <FactRow
           key={share.shareId}
           label={<span title={share.recipient}>{shortAddress(share.recipient)}</span>}
-          value={readFailed ? amountText(share.amount) : shareValue(share)}
+          value={readFailed && !summary ? amountText(share.amount) : shareValue(share)}
+          action={
+            selection && share.paidBy === null ? (
+              <>
+                <span id={`select-${share.shareId}`} className="sr-only">
+                  {formatMessage(
+                    { id: "hub.garden.pool.safeShares.selectShare" },
+                    { amount: amountText(share.amount), recipient: share.recipient }
+                  )}
+                </span>
+                <AdminCheckbox
+                  aria-labelledby={`select-${share.shareId}`}
+                  checked={selection.ids.includes(share.shareId)}
+                  disabled={selection.disabled}
+                  onChange={(event) => selection.change(share.shareId, event.target.checked)}
+                />
+              </>
+            ) : undefined
+          }
         />
       ))}
       {remainingText !== null ? (

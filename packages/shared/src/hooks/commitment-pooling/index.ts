@@ -141,6 +141,7 @@ export type {
 } from "./useCommitmentPoolSetupSequence";
 export { useCommitmentPoolSetupSequence } from "./useCommitmentPoolSetupSequence";
 export type { RewardShareState } from "./useRewardShares";
+export { useUsdcRequestPayment, useUsdcRequestReward } from "./useUsdcRequestReward";
 export {
   usePromiseRewardShares,
   useRewardShares,

@@ -19,6 +19,7 @@ import { reconcileOperation } from "../../../services/reporting/reconciliation";
 import { executeDelegated } from "../../../services/reporting/delegated";
 import { reconcileGrant } from "../../../services/reporting/grants";
 import { purgePrivateContent, sweepRetention } from "../../../services/reporting/retention";
+import { countStuckReports } from "../../../services/reporting/report-records";
 import {
   listPendingReviews,
   openReview,
@@ -259,6 +260,7 @@ export class Harness {
         purge_private_content: (job) =>
           purgePrivateContent({ core: this.core, media: this.media() }, job),
         retention_sweep: (job) => sweepRetention({ core: this.core, media: this.media() }, job),
+        report_stuck_count: (job) => countStuckReports(this.core, job),
         reconcile_operation: (job) =>
           reconcileOperation(
             { core: this.core, chain: this.chain, scanWindowBlocks: 10_000n },

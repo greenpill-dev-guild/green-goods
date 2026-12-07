@@ -226,7 +226,14 @@ describe("PublicInstallAction", () => {
     await waitFor(() =>
       expect(write).toHaveBeenCalledWith("https://www.greengoods.app/?install=1")
     );
-    expect(await screen.findByRole("button", { name: "Link copied" })).toBeInTheDocument();
+    // The field keeps its Copy action; the line under it says the link was copied.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Link copied"));
+    expect(screen.getByRole("button", { name: "Copy Link" })).toBeInTheDocument();
+
+    // A failed attempt right after a success says it failed, not that the link was copied.
+    write.mockRejectedValueOnce(new Error("denied"));
+    fireEvent.click(screen.getByRole("button", { name: "Copy Link" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn’t copy"));
     write.mockRestore();
   });
 

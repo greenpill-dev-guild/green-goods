@@ -3,7 +3,7 @@ import {
   useCommitmentComposerForm,
 } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { usdcOnlyTermsFixture } from "../../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import { CommitmentUsdcReceiptList } from "../CommitmentDialog/CommitmentUsdcReceiptList";
 import { STORY_PRICE_STATE } from "../poolStoryFixtures";
@@ -23,7 +23,7 @@ const meta: Meta<typeof SeedRewardSection> = {
     docs: {
       description: {
         component:
-          "The reward, asked as a question (PRD-1022 D9, D13). Yes pays in G$ through the garden's settlement account and waits, with its reason, until that account is active. The steward types dollars; the field shows the G$ amount at today's rate, and that amount is fixed when the promises are created. When today's price can't be read, the field says why and waits.",
+          "An eligible individual Request can promise native USDC from the garden’s Arbitrum Safe. G$ uses the active settlement account and its current price. Where the garden supports both, a G$ reward can also carry a USDC match.",
       },
     },
   },
@@ -50,6 +50,27 @@ export default meta;
 type Story = StoryObj<typeof SeedRewardSection>;
 
 export const NoReward: Story = {};
+
+/** The normal steward form can denominate an individual Request in USDC without a G$ price. */
+export const CreateUsdcOnlyRequest: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    values: { ...COMMITMENT_COMPOSER_DEFAULTS, direction: "REQUEST" },
+    usdcSafe: usdcOnlyTermsFixture().safe,
+    settlementActive: false,
+    price: { status: "unavailable", reason: "stale" },
+    count: 1,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("radio", { name: /^USDC/ }));
+    const amount = canvas.getByRole("textbox", { name: "Amount for each (USDC)" });
+    await userEvent.type(amount, "20.000001");
+    await expect(amount).toHaveValue("20.000001");
+    await expect(canvas.queryByRole("textbox", { name: "Amount for each (USD)" })).toBeNull();
+    await expect(canvas.queryByText(/today's G\$ price/i)).toBeNull();
+  },
+};
 
 /** Review the Request's declared terms before anyone has earned a share. */
 export const UsdcOnlyRequestTerms: Story = {

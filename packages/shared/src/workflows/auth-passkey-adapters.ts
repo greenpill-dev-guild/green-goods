@@ -1,3 +1,4 @@
+import { beginSignIn, endSignInWithout, markSignInNewAccount } from "../modules/app/signInAttempts";
 import type { SmartAccountClient } from "permissionless";
 import type { Hex } from "viem";
 import { createWebAuthnCredential, type P256Credential } from "viem/account-abstraction";
@@ -166,12 +167,30 @@ export const defaultPasskeyAdapters: PasskeyAdapters = {
   },
   telemetry: {
     restore: trackAuthSessionRestored,
-    registerStarted: trackAuthPasskeyRegisterStarted,
+    // Each press is also one sign-in attempt; its success is the session, not the passkey.
+    registerStarted: (event) => {
+      trackAuthPasskeyRegisterStarted(event);
+      markSignInNewAccount("passkey");
+    },
     registerSucceeded: trackAuthPasskeyRegisterSuccess,
-    registerFailed: trackAuthPasskeyRegisterFailed,
-    loginStarted: trackAuthPasskeyLoginStarted,
+    registerFailed: (event) => {
+      trackAuthPasskeyRegisterFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+        fromRegistration: true,
+      });
+    },
+    loginStarted: (event) => {
+      trackAuthPasskeyLoginStarted(event);
+      beginSignIn("passkey");
+    },
     loginSucceeded: trackAuthPasskeyLoginSuccess,
-    loginFailed: trackAuthPasskeyLoginFailed,
+    loginFailed: (event) => {
+      trackAuthPasskeyLoginFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+      });
+    },
   },
   isServerEnabled: isPasskeyServerEnabled,
   buildRecoveryContext: buildPasskeyRecoveryContext,

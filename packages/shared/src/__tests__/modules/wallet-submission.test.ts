@@ -203,7 +203,8 @@ describe("wallet-submission", () => {
         123,
         "Test Action",
         mockChainId,
-        mockImages
+        mockImages,
+        { attemptId: "submit-attempt-1" }
       );
 
       // Verify
@@ -229,6 +230,8 @@ describe("wallet-submission", () => {
         expect.objectContaining({
           authMode: "wallet",
           gardenAddress: "0xGardenAddress",
+          // Each upload's signing request names the Submit's attempt (PRD-1601).
+          attemptId: "submit-attempt-1",
         })
       );
       expect(mockWalletClient.sendTransaction).toHaveBeenCalledWith(

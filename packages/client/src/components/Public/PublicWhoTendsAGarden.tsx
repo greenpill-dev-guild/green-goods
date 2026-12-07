@@ -2,7 +2,7 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { useState } from "react";
 import { useIntl } from "react-intl";
-import { EditorialHeading, EditorialKicker, EditorialLede, EditorialLinkArrow } from "./atoms";
+import { EditorialHeading, EditorialLede, EditorialLinkArrow } from "./atoms";
 import { PublicInstallAction } from "./PublicInstallAction";
 
 type PersonaId = "gardener" | "steward" | "evaluator" | "funder" | "community";
@@ -241,12 +241,6 @@ export function PublicWhoTendsAGarden() {
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
         <header className="border-b border-stroke-soft-200 pb-6">
-          <EditorialKicker className="mb-3">
-            {formatMessage({
-              id: "public.home.personas.kicker",
-              defaultMessage: "§ 04: Who tends a garden",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-home-personas-title">
             {formatMessage({
               id: "public.home.personas.title",

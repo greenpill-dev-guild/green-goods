@@ -72,18 +72,34 @@ for (const role of ["gardener", "steward"] as const) {
           );
         if (role === "steward" && !(await duties.isVisible()))
           blocked("Needs at least one open steward duty in the garden.");
+        // The work's page is titled for its reader: a steward reads the action's name, which the
+        // row shows too, and a gardener reads their own submission under its own title.
+        const workTitle = (
+          await workRow.locator(".gg-item-row-title").first().innerText({ timeout: 10_000 })
+        ).trim();
         await workRow.click();
-        await expect(app).toHaveURL((url) => url.pathname.startsWith("/home/" + garden + "/work/"));
-        await expect(app.getByRole("heading", { name: "View Work", exact: true })).toBeVisible();
+        // The App links a garden by its checksummed address; the profile keeps it lowercase.
+        await expect(app).toHaveURL((url) =>
+          url.pathname.toLowerCase().startsWith("/home/" + garden + "/work/")
+        );
+        await expect(
+          app.getByRole(
+            "heading",
+            role === "steward"
+              ? { name: workTitle, exact: true }
+              : { name: /^(?:View Work|Your work submission|Your submission has been approved)$/ }
+          )
+        ).toBeVisible();
         await returnHome(app, work);
         await promise.click();
         await expect(app).toHaveURL((url) =>
-          url.pathname.startsWith("/home/" + garden + "/commitments/")
+          url.pathname.toLowerCase().startsWith("/home/" + garden + "/commitments/")
         );
         await returnHome(app, promises);
         await about.getByRole("button", { name: /^Insights/ }).click();
+        // The sheet names its garden under the title, as "In <garden>" (app.common.inGarden).
         await expect(
-          app.getByRole("dialog").getByText(profile.gardenName, { exact: true })
+          app.getByRole("dialog").getByText("In " + profile.gardenName, { exact: true })
         ).toBeVisible();
         await app.keyboard.press("Escape");
         await expect(app.getByRole("dialog")).toBeHidden();
@@ -98,6 +114,11 @@ for (const role of ["gardener", "steward"] as const) {
         await desired.click();
         await app.getByRole("button", { name: "Details", exact: true }).click();
         await app.locator("textarea").last().fill(draft);
+        // The App writes the draft 500 ms after typing stops and says "Saving…" to screen readers
+        // until it has; Home lists the draft only once it is written.
+        const saving = app.getByRole("status").filter({ hasText: /^Saving…$/ });
+        await expect(saving).toHaveCount(1);
+        await expect(saving).toHaveCount(0, { timeout: 15_000 });
         await app.goto(home.href);
         await expect(pending.getByText(/Learning Reflection/).first()).toBeVisible({
           timeout: 30_000,

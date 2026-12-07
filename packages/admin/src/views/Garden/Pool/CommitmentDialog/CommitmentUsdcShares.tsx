@@ -13,6 +13,7 @@ import {
 import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
+import type { ComponentProps } from "react";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
@@ -42,6 +43,7 @@ export interface CommitmentUsdcSharesProps {
   viewer: Address | null;
   isOnline: boolean;
   readFailed: boolean;
+  independent?: Pick<ComponentProps<typeof CommitmentUsdcReceiptList>, "selection" | "summary">;
   isPaying: boolean;
   /** The owner pressed Approve, or Pay when their call completes the approvals. */
   onPay: (intent: "approve" | "pay") => void;
@@ -77,6 +79,7 @@ export function CommitmentUsdcShares({
   viewer,
   isOnline,
   readFailed,
+  independent,
   isPaying,
   onPay,
   onSync,
@@ -86,7 +89,7 @@ export function CommitmentUsdcShares({
   const amountText = (amount: bigint) =>
     formatMessage(
       { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
-      { amount: formatTokenAmount(amount, decimals, 2, locale), symbol }
+      { amount: formatTokenAmount(amount, decimals, independent ? decimals : 2, locale), symbol }
     );
   const owedTotal = owed.reduce((sum, share) => sum + share.amount, 0n);
   const allPaid = shares.length > 0 && shares.every((share) => Boolean(share.paidBy));
@@ -178,13 +181,17 @@ export function CommitmentUsdcShares({
           <AdminCardTitle as="h4" id="commitment-safe-shares-title">
             {title}
           </AdminCardTitle>
-          <p className="mt-1 type-body text-text-soft">
-            {formatMessage({
-              id: "hub.garden.pool.safeShares.description",
-              defaultMessage:
-                "Matched to the G$ reward and paid from this garden's Safe once its owners approve. Each share can be paid only once.",
-            })}
-          </p>
+          {(!independent || shares.some((share) => share.paidBy === null)) && (
+            <p className="mt-1 type-body text-text-soft">
+              {independent
+                ? formatMessage({ id: "hub.garden.pool.safeShares.independentDescription" })
+                : formatMessage({
+                    id: "hub.garden.pool.safeShares.description",
+                    defaultMessage:
+                      "Matched to the G$ reward and paid from this garden's Safe once its owners approve. Each share can be paid only once.",
+                  })}
+            </p>
+          )}
         </div>
         {allPaid ? (
           <StatusBadge variant="success" size="sm">
@@ -195,7 +202,7 @@ export function CommitmentUsdcShares({
 
       {notice ? <Alert variant="info">{notice}</Alert> : null}
       {readFailed ? (
-        <Alert variant="error">
+        <Alert variant="error" action={independent ? recheck : undefined}>
           {formatMessage({
             id: "hub.garden.pool.safeShares.readError",
             defaultMessage:
@@ -204,8 +211,9 @@ export function CommitmentUsdcShares({
         </Alert>
       ) : null}
 
-      {payerAvailable && shares.length > 0 ? (
+      {payerAvailable && (shares.length > 0 || independent) ? (
         <CommitmentUsdcReceiptList
+          {...independent}
           shares={shares}
           safe={safe}
           symbol={symbol}
@@ -346,11 +354,13 @@ export function CommitmentUsdcShares({
               <p className="type-meta text-text-soft">
                 {formatMessage(
                   viewerCompletes
-                    ? {
-                        id: "hub.garden.pool.safeShares.payNote",
-                        defaultMessage:
-                          "One signature from your account pays every share at once from the garden's Safe.",
-                      }
+                    ? independent
+                      ? { id: "hub.garden.pool.safeShares.paySelectedNote" }
+                      : {
+                          id: "hub.garden.pool.safeShares.payNote",
+                          defaultMessage:
+                            "One signature from your account pays every share at once from the garden's Safe.",
+                        }
                     : {
                         id: "hub.garden.pool.safeShares.approveNote",
                         defaultMessage:

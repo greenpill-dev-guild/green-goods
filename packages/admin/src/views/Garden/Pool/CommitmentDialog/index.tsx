@@ -32,6 +32,7 @@ import { GardenPoolTarget } from "../PoolTarget";
 import { CommitmentRecovery } from "./CommitmentRecovery";
 import { CommitmentResolveDialog } from "./CommitmentResolveDialog";
 import { CommitmentSettlementSection, showsSettlement } from "./CommitmentSettlement";
+import { CommitmentUsdcRequestPayment } from "./CommitmentUsdcRequestPayment";
 import { CommitmentSummary } from "./CommitmentSummary";
 import { CommitmentTimeline } from "./CommitmentTimeline";
 import { CommitmentVoucherOutcomes } from "./CommitmentVoucherOutcomes";
@@ -194,7 +195,15 @@ function CommitmentRecord({
 
       {voucherOutcomes ? <CommitmentVoucherOutcomes outcomes={voucherOutcomes} /> : null}
 
-      {showsSettlement(commitment) ? (
+      {dialog.metadata?.rewardVersion === 2 ? (
+        <CommitmentUsdcRequestPayment
+          key={commitment.id}
+          commitment={commitment}
+          contributors={detail?.contributors}
+          rewardVersion={dialog.metadata.rewardVersion}
+          isOnline={dialog.isOnline}
+        />
+      ) : showsSettlement(commitment) ? (
         <CommitmentSettlementSection
           chainId={chainId}
           commitment={commitment}

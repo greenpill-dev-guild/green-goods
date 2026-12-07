@@ -160,6 +160,43 @@ describe("GroupInspector", () => {
 describe("the group's reward line", () => {
   const intl = createIntl({ locale: "en", messages: {} });
   const now = Number(STORY_NOW) * 1000;
+  it("keeps exact USDC amounts per copy and distinguishes legacy external terms", () => {
+    const request = {
+      ...GROUP.children[0]!,
+      chainId: 42161,
+      direction: "REQUEST",
+      claimType: "INDIVIDUAL",
+      payerGarden: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      considerationSource: "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8",
+      considerationToken: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      considerationAmount: 20_000_001n,
+      metadataCID: "usdc",
+    } as const;
+    const children = [
+      request,
+      { ...request, commitmentId: 2n },
+      { ...request, commitmentId: 3n, considerationAmount: 8_000_000n },
+      { ...request, commitmentId: 4n, metadataCID: "legacy" },
+    ];
+    const metadata = new Map([["usdc", { ...STORY_GROUP_METADATA, rewardVersion: 2 as const }]]);
+    const reward = groupReward(children, metadata);
+    expect(reward.currentWei).toBeNull();
+    const terms = groupTerms({
+      intl,
+      children,
+      metadata: null,
+      reward,
+      price: STORY_PRICE_STATE,
+      setAt: null,
+      now,
+    });
+    expect(terms.find(([label]) => label === "Reward")?.[1]).toBe(
+      "2 × 20.000001 USDC · 1 × 8 USDC · 1 × External payout record"
+    );
+    expect(groupReward([{ ...request, claimType: "GARDEN" }], metadata).usdcLegs).toBeUndefined();
+  });
+
   it("reads different available rewards from each child's own CID after a partial edit", () => {
     const children = [
       { ...GROUP.children[0]!, metadataCID: "five", considerationAmount: 5n },

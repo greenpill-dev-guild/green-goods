@@ -1,3 +1,4 @@
+import { arbitrum } from "viem/chains";
 import { gardenRewardPayment, matchedUsdcLegs } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { usePoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
@@ -89,9 +90,9 @@ export function SeedCommitmentDialog({
   const protocolContext = pool.pool?.poolType === "PROTOCOL";
   const protocolPool = useProtocolPool({ chainId });
   const settlement = useSettlementAccount({ chainId, garden });
-  // A USDC part is offered only where this garden can pay it: USDC on this chain, the payer
-  // recorded, and the garden's Safe recorded there to hold and pay the USDC.
-  const usdcMatchAvailable = gardenRewardPayment(chainId, garden) !== null;
+  const payment = gardenRewardPayment(chainId, garden);
+  const usdcMatchAvailable = payment !== null;
+  const usdcSafe = chainId === arbitrum.id ? payment?.safe : undefined;
   const { data: actions = [] } = useActions(chainId);
   const { data: gardens } = useGardens(chainId);
   const [windowNow, setWindowNow] = useState(() => Date.now());
@@ -124,11 +125,11 @@ export function SeedCommitmentDialog({
       cycleId: pool.model.season ? pool.model.season.cycleId.toString() : "0",
       claimMode: (protocolContext ? "APPROVAL_GATED" : "OPEN") as "APPROVAL_GATED" | "OPEN",
       protocolFallbackEnabled: protocolPool.isRegistered,
-      ...withoutUnavailableReward(again),
+      ...withoutUnavailableReward(again, usdcSafe),
       // Earlier campaign promises may be copied as support; their cycle stays separate.
       kind: again?.kind === "GARDEN_WORK" ? ("GARDEN_WORK" as const) : ("SERVICE" as const),
     }),
-    [pool.model.season, protocolContext, protocolPool.isRegistered, again]
+    [pool.model.season, protocolContext, protocolPool.isRegistered, again, usdcSafe]
   );
   const form = useCommitmentComposerForm(initial);
   const requirements = useFieldArray({ control: form.control, name: "requirements" });
@@ -139,12 +140,9 @@ export function SeedCommitmentDialog({
   const poolDefaultsPending = pool.isLoading || protocolPool.isLoading;
   const settlementActive = Boolean(settlement.detail?.account?.active);
   const price = useGoodDollarPrice({ enabled: open && settlementActive });
-  // The rate read just before this Create: each copy's G$ amount is fixed from it.
   const createPrice = useRef<bigint | null>(null);
 
-  // A copy of an answer, built once at its first Create and sent as it is by
-  // every retry: its own id, the set's deadline and group, and G$ converted
-  // from the dollars at the rate read for this Create.
+  // A retry reuses the first copy’s id, terms, deadline and group.
   const buildCopy: SeedCopyBuilder = (row, copy) => {
     if (pool.poolId === undefined || !jobs.viewer) throw new Error("No pool or viewer to seed as");
     if (closedSeedActions(row, actions, chainId, Date.now()).length > 0)
@@ -152,6 +150,7 @@ export function SeedCommitmentDialog({
     const answers = protocolRegistered ? row : { ...row, protocolFallbackEnabled: false };
     return buildCommitmentCreationPayload({
       values: { ...answers, considerationAmount: rewardAmountAtCreate(row, createPrice.current) },
+      chainId,
       clientCommitmentId: copy.clientCommitmentId,
       poolId: pool.poolId,
       protocolPool: protocolContext,
@@ -163,7 +162,6 @@ export function SeedCommitmentDialog({
       allowGatedOffers: true,
       allowRequestReward: true,
       ...(createPrice.current ? { goodDollarPrice: createPrice.current } : {}),
-      // Declared only where this chain can pay it, whatever a saved answer carries.
       rewardLegs: usdcMatchAvailable ? matchedUsdcLegs(row, chainId) : undefined,
     });
   };
@@ -361,6 +359,7 @@ export function SeedCommitmentDialog({
           canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           settlementActive={settlementActive}
           usdcMatchAvailable={usdcMatchAvailable}
+          usdcSafe={usdcSafe}
           price={price.state}
         />
       );
@@ -383,6 +382,7 @@ export function SeedCommitmentDialog({
           canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           price={price.state}
           usdcMatchAvailable={usdcMatchAvailable}
+          usdcSafe={usdcSafe}
           capacity={{ cap, room, full: capacity.full, over: capacity.over }}
           submitError={submitError}
           queueUnavailable={pool.queueUnavailable}

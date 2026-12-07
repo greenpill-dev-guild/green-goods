@@ -11,6 +11,12 @@ import { describe, expect, it, vi } from "vitest";
 import { FocusedShell } from "../../components/Navigation/FocusedSiteHeader";
 import { CeremonyView } from "../../views/Public/AgentReporting/CeremonyView";
 
+const clipboard = vi.hoisted(() => ({ copy: vi.fn<(text: string) => Promise<boolean>>() }));
+vi.mock("@green-goods/shared/utils/app/clipboard", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  copyToClipboard: (text: string) => clipboard.copy(text),
+}));
+
 type Props = Parameters<typeof CeremonyView>[0];
 const ACCOUNT = "0x1f3a9c2b7d4e5f60718293a4b5c6d7e8f9012345";
 const envelope = buildEnvelope(resolveReportingDeployment(42161), {
@@ -451,6 +457,17 @@ describe("linking an account", () => {
     expect(
       screen.queryByRole("button", { name: /Use a different account$/i })
     ).not.toBeInTheDocument();
+  });
+
+  it("copies the code to send in the chat, and says so when the browser cannot", async () => {
+    clipboard.copy.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(view({ ...link(), stage: "pairing", account: ACCOUNT, pairingCode: "481516" }));
+    // The code stays on screen to read or type whether or not it copies.
+    expect(screen.getByLabelText("4 8 1 5 1 6")).toHaveTextContent("481516");
+    fireEvent.click(screen.getByRole("button", { name: "Copy Code" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy failed" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(clipboard.copy.mock.calls).toEqual([["481516"], ["481516"]]);
   });
 
   it("offers no search by name where there is nothing to search", () => {

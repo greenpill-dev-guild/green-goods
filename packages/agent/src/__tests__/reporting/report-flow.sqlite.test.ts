@@ -392,8 +392,9 @@ describe("linking an account before reporting", () => {
     const welcome = await started();
     expect(welcome[1]).toBe(OFFER);
     expect(await harness.press(ADA, "Connect account")).toEqual([CONNECT_LINK, PAIR_HINT]);
+    // With nothing under way, the reply says what to do next.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.`,
+      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.\nNow tell me what you worked on, in your own words, and send photos if you have them.`,
     ]);
 
     // The account's only garden is taken without a question, and so is that garden's one activity.
@@ -556,8 +557,10 @@ describe("linking an account before reporting", () => {
     );
     // A plain CONNECT replaces the link that was limited to the named account.
     await harness.say(ADA, "CONNECT");
+    // An account that can report nowhere is shown how to join a garden instead of asked for work,
+    // in the same message.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nI don't see it in a garden yet. A garden you just joined can take a few minutes to show here.`,
+      `Your account ${ada} is now linked.\nI don't see it in a garden yet. To report, ask a steward of your garden to add this account. It can take a few minutes to show here once they do.`,
     ]);
   });
 });
@@ -645,5 +648,36 @@ describe("commands at an open question", () => {
     expect(await harness.say(ADA, "HELP")).toEqual(only("help"));
     expect(openQuestion()).toEqual({ kind: "processing_consent" });
     expect((await harness.press(ADA, "I agree")).at(-1)).toBe(GARDEN_QUESTION);
+  });
+});
+
+describe("the language a reporting page opens in", () => {
+  /** The language a link names, and when it says the person chose it. */
+  const languageOf = (url: string) => {
+    const query = new URL(url).searchParams;
+    return { lang: query.get("lang"), chosen: query.get("chosen") };
+  };
+
+  it("names the chat's language on its links, with the time the person chose it once they did", async () => {
+    // The person's app reports Brazilian Portuguese, which they never chose here.
+    const ana = { ...ADA, locale: "pt-BR" };
+    await harness.say(ana, "START");
+    await harness.press(ana, "Concordo");
+    await harness.say(ana, "CONNECT");
+    expect(languageOf(latestLink(harness))).toEqual({ lang: "pt", chosen: null });
+
+    harness.clock.advance(90_000);
+    const choseAt = harness.clock.now();
+    await harness.say(ana, "LANG ES");
+    harness.clock.advance(60_000);
+    await harness.say(ana, "CONNECT");
+    // The time of the choice, in whole seconds, not of the link.
+    expect(languageOf(latestLink(harness))).toEqual({
+      lang: "es",
+      chosen: String(Math.floor(choseAt / 1000)),
+    });
+    // The page still opens from the link: its language rides in the query, not the path.
+    const opened = await new TestBrowser(harness.app).open(latestLink(harness));
+    expect(opened.status).toBe(201);
   });
 });

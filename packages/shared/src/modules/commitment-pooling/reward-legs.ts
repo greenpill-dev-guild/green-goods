@@ -16,6 +16,7 @@
  * @module modules/commitment-pooling/reward-legs
  */
 
+import { maxUint256, parseUnits } from "viem";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import { CELO_G_DOLLAR_TOKEN, getStablecoinSendableTokens } from "../../config/tokens";
 import type { Address } from "../../types/domain";
@@ -153,6 +154,14 @@ export function rewardCentsAsSetTotal(reward: Pick<PromiseRewardLegs, "legs">): 
     total += leg.usdCentsAsSet;
   }
   return reward.legs.length > 0 ? total : null;
+}
+
+/** Native USDC has six decimal places. Never round a steward's stated reward. */
+export function parseUsdcRewardAmount(text: string): bigint | null {
+  const value = text.trim();
+  if (!/^(?:\d{1,78}(?:\.\d{0,6})?|\.\d{1,6})$/.test(value)) return null;
+  const amount = parseUnits(value, 6);
+  return amount > 0n && amount <= maxUint256 ? amount : null;
 }
 
 /** USDC on a chain, as the registry lists it; null where the app has none to pay in. */

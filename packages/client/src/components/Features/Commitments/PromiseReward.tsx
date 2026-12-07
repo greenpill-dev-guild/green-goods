@@ -2,6 +2,7 @@ import { FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import {
   type DueClock,
   isOpenToTakeUp,
+  previewUsdcRequestTerms,
   promiseRewardLegsOf,
   type RewardLeg,
   type RewardShareState,
@@ -17,12 +18,11 @@ import {
 } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import { formatUsdCents } from "@green-goods/shared/utils/blockchain/price-feeds";
 import type { Address } from "@green-goods/shared/types/domain";
-import { truncateAddress } from "@green-goods/shared/utils/blockchain/address";
-import { getBlockExplorer } from "@green-goods/shared/utils/blockchain/chain-registry";
 import { getChain } from "@green-goods/shared/utils/blockchain/contracts";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { RiCoinsLine } from "@remixicon/react";
 import { type IntlShape, useIntl } from "react-intl";
+import { PART_MESSAGE_ID, PromiseRewardPartFact } from "./PromiseRewardPartFact";
 
 /** A reward as one promise's record holds it: its G$ part, and any part paid from the steward's wallet. */
 export interface PromiseReward {
@@ -44,10 +44,17 @@ type RewardPayout = "afterKept" | "notPaidYet" | "paid" | "unstated";
 
 type RewardRecord = Pick<
   CommitmentReadModel,
-  "chainId" | "considerationRail" | "considerationAmount"
+  | "chainId"
+  | "considerationRail"
+  | "considerationAmount"
+  | "considerationSource"
+  | "considerationToken"
+  | "direction"
+  | "payerGarden"
+  | "claimType"
 >;
 type RewardMetadata =
-  | Pick<CommitmentMetadataV1, "reward" | "rewardLegs" | "rewardLegsUnreadable">
+  | Pick<CommitmentMetadataV1, "reward" | "rewardLegs" | "rewardLegsUnreadable" | "rewardVersion">
   | null
   | undefined;
 
@@ -62,6 +69,12 @@ export function promiseRewardOf(
   commitment: RewardRecord,
   metadata: RewardMetadata
 ): PromiseReward | null {
+  if (metadata?.rewardVersion === 2) {
+    const terms = previewUsdcRequestTerms({ rewardVersion: 2, request: commitment });
+    return terms && commitment.claimType === "INDIVIDUAL"
+      ? { wei: 0n, centsAsSet: null, others: [terms.leg] }
+      : null;
+  }
   const read = promiseRewardLegsOf(commitment, metadata);
   if (!read) return null;
   const goodDollar = read.legs.find((leg) => leg.rail === "celo-settlement");
@@ -146,7 +159,8 @@ function shownCents(reward: PromiseReward, price: GoodDollarPriceState): bigint 
       ? 0n
       : (reward.centsAsSet ??
         (price.status === "ready" ? goodDollarWeiToUsdCents(reward.wei, price.price) : null));
-  if (goodDollarCents === null) return null;
+  if (goodDollarCents === null || reward.others?.some((leg) => leg.usdCentsAsSet === null))
+    return null;
   return (reward.others ?? []).reduce(
     (total, leg) => total + (leg.usdCentsAsSet ?? 0n),
     goodDollarCents
@@ -190,7 +204,15 @@ function tokensAmountText(intl: RewardIntl, reward: PromiseReward): string {
     parts.push(
       intl.formatMessage(
         { id: "app.commitment.reward.tokenAmount" },
-        { amount: formatTokenAmount(leg.amount, leg.decimals, 2, intl.locale), symbol: leg.symbol }
+        {
+          amount: formatTokenAmount(
+            leg.amount,
+            leg.decimals,
+            leg.usdCentsAsSet === null ? leg.decimals : 2,
+            intl.locale
+          ),
+          symbol: leg.symbol,
+        }
       )
     );
   }
@@ -228,8 +250,11 @@ function rewardAmountText(
     .filter((reward) => reward.wei > 0n || (reward.others?.length ?? 0) > 0)
     .map((reward) => ({ reward, cents: shownCents(reward, price) }));
   const inDollars = shown.every(({ cents }) => cents !== null);
+  const nativeAmount = (reward: PromiseReward) => reward.wei || reward.others?.[0]?.amount || 0n;
   const ranked = [...shown].sort((a, b) =>
-    inDollars ? ascending(a.cents ?? 0n, b.cents ?? 0n) : ascending(a.reward.wei, b.reward.wei)
+    inDollars
+      ? ascending(a.cents ?? 0n, b.cents ?? 0n)
+      : ascending(nativeAmount(a.reward), nativeAmount(b.reward))
   );
   const low = ranked[0];
   const high = ranked[ranked.length - 1];
@@ -293,13 +318,6 @@ export function PromiseRewardRow({ text }: { text: string }) {
   );
 }
 
-const PART_MESSAGE_ID = {
-  afterKept: "app.commitment.reward.part.afterKept",
-  notPaidYet: "app.commitment.reward.part.notPaidYet",
-  paid: "app.commitment.reward.part.paid",
-  unknown: "app.commitment.reward.part.goodDollars",
-} as const;
-
 /**
  * The payout a reward's one line reads: for a reward paid in more than one token,
  * once it's kept the line leaves where it stands to the part rows below it, so it
@@ -362,63 +380,6 @@ function RewardPartRow({
       network={network}
       state={state}
       transactionHash={transaction.data ?? undefined}
-    />
-  );
-}
-
-/** A reward receipt row, given the delivery state and any observed transaction. */
-export function PromiseRewardPartFact({
-  leg,
-  amount,
-  network,
-  state,
-  recipient,
-  transactionHash,
-}: {
-  leg: RewardLeg;
-  amount: bigint;
-  network: string;
-  state: keyof typeof PART_MESSAGE_ID;
-  recipient?: Address;
-  transactionHash?: `0x${string}`;
-}) {
-  const { formatMessage, locale } = useIntl();
-  const tokenAmount = formatMessage(
-    { id: "app.commitment.reward.tokenAmount" },
-    {
-      amount: formatTokenAmount(
-        amount,
-        leg.decimals,
-        leg.usdCentsAsSet === null ? leg.decimals : 2,
-        locale
-      ),
-      symbol: leg.symbol,
-    }
-  );
-  return (
-    <FactRow
-      data-component="PromiseRewardPart"
-      icon={recipient ? undefined : <RiCoinsLine />}
-      label={
-        recipient ? (
-          <span title={recipient}>{truncateAddress(recipient)}</span>
-        ) : (
-          formatMessage({ id: "app.commitment.reward.part.label" }, { symbol: leg.symbol })
-        )
-      }
-      value={formatMessage({ id: PART_MESSAGE_ID[state] }, { amount: tokenAmount, network })}
-      action={
-        transactionHash ? (
-          <a
-            className="type-label text-primary-base underline"
-            href={`${getBlockExplorer(leg.chainId)}/tx/${transactionHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {formatMessage({ id: "app.commitment.reward.part.viewTransaction" })}
-          </a>
-        ) : undefined
-      }
     />
   );
 }

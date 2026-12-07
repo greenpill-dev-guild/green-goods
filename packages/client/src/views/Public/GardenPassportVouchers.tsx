@@ -39,10 +39,6 @@ export function PassportVouchersSection({
   return (
     <Section
       id="public-passport-vouchers"
-      kicker={formatMessage({
-        id: "public.passport.vouchers.kicker",
-        defaultMessage: "§ 01: Vouchers",
-      })}
       heading={formatMessage({
         id: "public.passport.vouchers.heading",
         defaultMessage: "Vouchers for services",
