@@ -694,13 +694,13 @@ contract VoucherAdapterToken is IERC20 {
             _adapter.pause();
             vm.prank(_COMMUNITY_SAFE);
             _adapter.scheduleUpgrade(address(replacement));
-            uint256 scheduledAt = block.timestamp;
             assertEq(_adapter.UPGRADE_DELAY(), 24 hours);
-            vm.warp(scheduledAt + 24 hours - 1);
+            assertEq(_adapter.upgradeAvailableAt(), block.timestamp + 24 hours);
+            vm.warp(_adapter.upgradeAvailableAt() - 1);
             vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
             vm.prank(_COMMUNITY_SAFE);
             _adapter.upgradeTo(address(replacement));
-            vm.warp(scheduledAt + 24 hours);
+            vm.warp(_adapter.upgradeAvailableAt());
             vm.expectRevert("Ownable: caller is not the owner");
             vm.prank(_GUARDIAN);
             _adapter.upgradeTo(address(replacement));

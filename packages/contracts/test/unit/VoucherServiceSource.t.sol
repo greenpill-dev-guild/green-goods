@@ -264,11 +264,11 @@ contract VoucherServiceSourceTest is VoucherServiceSourceTestBase {
         source.pause();
         VoucherRedemptionModule next = new VoucherRedemptionModule(address(router));
         source.scheduleUpgrade(address(next));
-        uint256 scheduledAt = block.timestamp;
-        vm.warp(scheduledAt + 24 hours - 1);
+        assertEq(source.upgradeAvailableAt(), block.timestamp + 24 hours);
+        vm.warp(source.upgradeAvailableAt() - 1);
         vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         source.upgradeTo(address(next));
-        vm.warp(scheduledAt + 24 hours);
+        vm.warp(source.upgradeAvailableAt());
         source.upgradeTo(address(next));
         assertEq(source.UPGRADE_DELAY(), 24 hours);
         assertEq(source.owner(), address(this));
