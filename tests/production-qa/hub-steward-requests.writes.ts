@@ -158,7 +158,12 @@ async function send(qa: QaCase, page: Page, dialog: Locator, account: Address, p
   return request;
 }
 
-/** Withdraws the requester's current request, then reads that nothing is pending. */
+/**
+ * Withdraws the requester's current request, then reads that the requester can ask again. A
+ * withdraw removes the request, so what the service reads back is nothing or the requester's
+ * latest earlier request: a decline, which still lets them ask again (`canAskAgain`, true for every
+ * state but pending, packages/agent/src/services/garden-join-requests.ts).
+ */
 async function withdraw(
   qa: QaCase,
   page: Page,
@@ -175,7 +180,8 @@ async function withdraw(
   );
   await dialog.getByRole("button", { name: "Withdraw", exact: true }).click();
   expect((await removed).ok()).toBe(true);
-  expect(await readOwn(qa, page, dialog)).toBeNull();
+  const left = await readOwn(qa, page, dialog);
+  if (left) expect(left).toMatchObject({ state: "declined", canAskAgain: true });
   await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeVisible();
 }
 
