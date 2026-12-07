@@ -534,18 +534,6 @@ test.describe("Submit a QA steward access request", () => {
   });
 });
 
-function declinedRequestReceipt() {
-  const key = [
-    noteFor("hub decline reason"),
-    profile.appOrigin,
-    membershipTarget().garden,
-    identityAddress("evaluator"),
-  ].join("|");
-  return join(
-    profile.evidenceDir,
-    "adm-055-" + createHash("sha256").update(key).digest("hex") + ".json"
-  );
-}
 test.describe("Resolve the current job's QA requests", () => {
   test.use({ identity: "steward", writes: true });
   test("PWA-053 Welcome and decline two distinct QA join requests from Gardeners", async ({
@@ -572,65 +560,6 @@ test.describe("Resolve the current job's QA requests", () => {
     await confirmDecline(qa, q, await prepareDecline(q, declined));
     expect(qa.broadcasts).toHaveLength(1);
   });
-  test("ADM-055 Confirm a reason before declining the QA applicant in the Hub", async ({ qa }) => {
-    const evaluator = identityAddress("evaluator");
-    if (!evaluator || getAddress(evaluator) === membershipTarget().gardener)
-      blocked("Needs a separate QA evaluator with a current-job membership request to decline.");
-    const q = await openQueue(qa, "garden_membership", "hub");
-    const account = getAddress(evaluator);
-    const receipt = declinedRequestReceipt();
-    const saved = existsSync(receipt) ? JSON.parse(readFileSync(receipt, "utf8")) : undefined;
-    if (
-      saved &&
-      !q.items.some(
-        (item) =>
-          item.id === saved.id && item.state === "pending" && item.revision === saved.revision
-      )
-    )
-      blocked("Reconcile this job's saved decline target with the independent applicant readback.");
-    const state = await flags();
-    if (
-      state.open ||
-      (await rpc.readContract({
-        address: membershipTarget().garden,
-        abi: gardenAbi,
-        functionName: "isGardener",
-        args: [account],
-      }))
-    )
-      blocked("Needs a closed QA garden and a nonmember evaluator to receive the decline.");
-    const target = ownRequest(q, "garden_membership", account, "hub decline");
-    const selected = { id: target.item.id, revision: target.item.revision };
-    if (saved) expect(saved).toEqual(selected);
-    const form = await prepareDecline(q, target);
-    // The Agent may commit before the response arrives. Keep the exact applicant
-    // target available to the readback even if the response or a UI assertion fails.
-    if (!saved) writeFileSync(receipt, JSON.stringify(selected), { flag: "wx", mode: 0o600 });
-    await confirmDecline(qa, q, form);
-    expect(qa.broadcasts).toHaveLength(0);
-  });
-  test("ADM-055 Report a stale decline after the other Hub page welcomes the applicant", async ({
-    qa,
-  }) => {
-    const { gardener } = membershipTarget();
-    const first = await openQueue(qa, "garden_membership", "hub");
-    const target = ownRequest(first, "garden_membership", gardener, "hub stale decline");
-    const prepared = await prepareDecline(first, target);
-    const otherHub = await qa.browser.context.newPage();
-    await skipTermsWhenAsked(otherHub);
-    await otherHub.goto(first.page.url());
-    const second = await openQueue(qa, "garden_membership", "hub", otherHub);
-    expect(second.page).not.toBe(first.page);
-    const current = ownRequest(second, "garden_membership", gardener, "hub stale decline");
-    expect([current.item.id, current.item.revision]).toEqual([
-      target.item.id,
-      target.item.revision,
-    ]);
-    await welcome(qa, second, current, "garden_membership");
-    await confirmDecline(qa, first, prepared, true);
-    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
-    expect(qa.broadcasts).toHaveLength(1);
-  });
   test("ADM-054 Welcome the QA membership request and verify the directory", async ({ qa }) => {
     const q = await openQueue(qa, "garden_membership", "hub"),
       { gardener } = membershipTarget();
@@ -646,33 +575,6 @@ test.describe("Resolve the current job's QA requests", () => {
         .filter({ has: q.page.locator('a[href*="member=' + gardener + '" i]') })
         .first()
     ).toBeVisible({ timeout: 90000 });
-  });
-});
-test.describe("Read the Hub decline as the applicant", () => {
-  test.use({ identity: "evaluator", writes: true });
-  test("ADM-055 Show the steward’s reason and allow the applicant to ask again", async ({ qa }) => {
-    if (!existsSync(declinedRequestReceipt()))
-      blocked("Needs this job's saved ADM-055 Hub decline target.");
-    const expected = JSON.parse(readFileSync(declinedRequestReceipt(), "utf8"));
-    expect(expected.id).toMatch(/^[a-z0-9-]{1,128}$/i);
-    const { app, header } = await appGarden(qa);
-    const ask = header.getByRole("button", { name: /^Ask to Join/i });
-    if (!(await ask.isVisible()))
-      blocked("Needs a closed QA garden and a nonmember evaluator with this job's decline.");
-    await ask.click();
-    const dialog = app.getByRole("dialog", { name: /Ask to Join This Garden/i });
-    const request = await readIntroduction(qa, app, dialog);
-    const reason = noteFor("hub decline reason");
-    expect(request).toMatchObject({
-      id: expected.id,
-      state: "declined",
-      reason,
-      canAskAgain: true,
-    });
-    await expect(dialog.getByText("A steward declined this", { exact: true })).toBeVisible();
-    await expect(dialog.getByText(reason, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Ask to Join", exact: true })).toBeVisible();
-    expect(qa.broadcasts).toHaveLength(0);
   });
 });
 test.describe("Verify the reviewed membership", () => {

@@ -6,6 +6,10 @@
 // at the end so both requesters are fresh for the next run. Every step is a signed request to the
 // Agent's request service: nothing is broadcast and no role is assigned. Each step is its own test
 // with its own identity, run in order in one job, as the suite's other multi-person cases are.
+// A full run makes two creates from requester A (its ask and its resubmission) and one from B,
+// against the Agent's 3 creates per account and garden in 24 hours (`join_request_create_account`,
+// packages/agent/src/api/public-protection.ts). So a second full run within a day reaches that limit
+// at A's resubmission, and the step stops Blocked with the time the window clears.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +19,7 @@ import type {
   GardenJoinRequestQueueItem,
   GardenJoinRequestSelfRecord,
 } from "../../packages/shared/src/public-contracts/join-requests";
+import { appears } from "./qa-app-promise";
 import { exactRole, hubMembers, membershipTarget } from "./qa-membership";
 import {
   blocked,
@@ -88,10 +93,9 @@ async function requesterDialog(qa: QaCase) {
   await skipTermsWhenAsked(page);
   await connectHubWallet(page);
   const noAccess = page.getByTestId("canvas-no-garden-access");
-  await expect(noAccess.or(page.getByTestId("main-sheet")).first()).toBeVisible({
-    timeout: 45_000,
-  });
-  if (!(await noAccess.isVisible()))
+  await expect(page.getByTestId("main-sheet")).toBeVisible({ timeout: 45_000 });
+  // The no-access state draws inside the main sheet, after it; isVisible() would not wait for it.
+  if (!(await appears(noAccess, 30_000)))
     blocked("Needs a QA requester without access to any Hub workspace.");
   await serviceReady(page);
   await noAccess
@@ -99,7 +103,11 @@ async function requesterDialog(qa: QaCase) {
     .click();
   const dialog = page.getByRole("dialog", { name: /Steward (?:Access|Request)/ });
   const search = dialog.getByRole("textbox", { name: "Garden name or link" });
-  if (await search.isVisible().catch(() => false)) {
+  const check = dialog.getByRole("button", { name: "Check Status", exact: true });
+  // The dialog opens on its garden chooser, or straight on the garden when the Hub already knows
+  // a request there: its review, or the request's status. Both of those offer Check Status.
+  await expect(search.or(check).first()).toBeVisible({ timeout: 45_000 });
+  if (await search.isVisible()) {
     await search.fill(garden);
     const option = dialog
       .getByRole("listitem")
@@ -108,7 +116,7 @@ async function requesterDialog(qa: QaCase) {
     await expect(option).toBeVisible({ timeout: 45_000 });
     await option.click();
   }
-  await expect(dialog.getByRole("heading", { name: "Review Your Request" })).toBeVisible();
+  await expect(check).toBeVisible({ timeout: 45_000 });
   return { page, dialog };
 }
 
@@ -146,7 +154,22 @@ async function send(qa: QaCase, page: Page, dialog: Locator, account: Address, p
   );
   await dialog.getByRole("button", { name: "Send Request", exact: true }).click();
   const response = await created;
-  expect(response.ok()).toBe(true);
+  if (!response.ok()) {
+    // The Agent answers a refusal with { errorCode, params } (packages/agent/src/api/http/public.ts).
+    const refusal = (await response.json().catch(() => ({}))) as {
+      errorCode?: string;
+      params?: { retryAfterSeconds?: number };
+    };
+    const code = refusal.errorCode ?? "no error code";
+    if (response.status() === 429) {
+      const wait = refusal.params?.retryAfterSeconds;
+      const clears = wait ? new Date(Date.now() + wait * 1000).toISOString() : "an unknown time";
+      blocked(
+        `The Agent refused this create with 429 ${code}; its window clears at ${clears}. A full ADM-203 run makes 2 creates from requester A against 3 per account and garden in 24 hours (join_request_create_account).`
+      );
+    }
+    expect(response.ok(), `the create answered ${response.status()} ${code}`).toBe(true);
+  }
   const request = (await response.json()).request as GardenJoinRequestSelfRecord;
   expect(request).toMatchObject({ state: "pending", kind: KIND });
   remember(purpose, request.id);
@@ -154,7 +177,12 @@ async function send(qa: QaCase, page: Page, dialog: Locator, account: Address, p
   return request;
 }
 
-/** Withdraws the requester's current request, then reads that nothing is pending. */
+/**
+ * Withdraws the requester's current request, then reads that the requester can ask again. A
+ * withdraw removes the request, so what the service reads back is nothing or the requester's
+ * latest earlier request: a decline, which still lets them ask again (`canAskAgain`, true for every
+ * state but pending, packages/agent/src/services/garden-join-requests.ts).
+ */
 async function withdraw(
   qa: QaCase,
   page: Page,
@@ -171,7 +199,8 @@ async function withdraw(
   );
   await dialog.getByRole("button", { name: "Withdraw", exact: true }).click();
   expect((await removed).ok()).toBe(true);
-  expect(await readOwn(qa, page, dialog)).toBeNull();
+  const left = await readOwn(qa, page, dialog);
+  if (left) expect(left).toMatchObject({ state: "declined", canAskAgain: true });
   await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeVisible();
 }
 
@@ -220,8 +249,13 @@ test.describe("Read the steward request form without sending", () => {
   }) => {
     requesters();
     const { dialog } = await requesterDialog(qa);
-    await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeEnabled();
-    await expect(dialog.getByRole("button", { name: "Check Status", exact: true })).toBeVisible();
+    // A request left from an earlier run shows its status (with Withdraw) instead of the form.
+    await expect(
+      dialog
+        .getByRole("button", { name: "Send Request", exact: true })
+        .or(dialog.getByRole("button", { name: "Withdraw", exact: true }))
+        .first()
+    ).toBeEnabled();
   });
 });
 
@@ -241,9 +275,9 @@ test.describe("ADM-203 requester A asks", () => {
     const { a, b } = requesters();
     await expectNoRole(a, b);
     const { page, dialog } = await requesterDialog(qa);
+    // A pending request left by an earlier run is withdrawn first, so this job starts clean.
     const current = await readOwn(qa, page, dialog);
-    if (current?.state === "pending")
-      blocked("Requester A already has a pending steward request. Reconcile it before this job.");
+    if (current?.state === "pending") await withdraw(qa, page, dialog, current);
     await send(qa, page, dialog, a, "decline");
     expect(qa.broadcasts).toHaveLength(0);
   });
@@ -254,9 +288,9 @@ test.describe("ADM-203 requester B asks", () => {
   test("ADM-203 Requester B sends the steward request it will withdraw", async ({ qa }) => {
     const { b } = requesters();
     const { page, dialog } = await requesterDialog(qa);
+    // A pending request left by an earlier run is withdrawn first, so this job starts clean.
     const current = await readOwn(qa, page, dialog);
-    if (current?.state === "pending")
-      blocked("Requester B already has a pending steward request. Reconcile it before this job.");
+    if (current?.state === "pending") await withdraw(qa, page, dialog, current);
     await send(qa, page, dialog, b, "withdraw");
     expect(qa.broadcasts).toHaveLength(0);
   });

@@ -14,6 +14,13 @@ import readOnly from "./playwright.config";
 const profile = loadQaProfile(process.env, { needsCdp: false });
 const out = join(profile.evidenceDir, "production-qa-writes");
 
+/**
+ * A fixture step's title starts with its QA-FIXTURE- id. Playwright matches a project's grep against
+ * the project name, file name, describe titles and test title joined by spaces, so the id is matched
+ * as a word of its own.
+ */
+const FIXTURE_STEP = /(?:^| )QA-FIXTURE-[A-Z0-9-]+ /;
+
 export default defineConfig({
   ...readOnly,
   testMatch: "*.writes.ts",
@@ -21,4 +28,14 @@ export default defineConfig({
   timeout: 300_000,
   outputDir: join(out, "artifacts"),
   reporter: [["list"], ["json", { outputFile: join(out, "results.json") }]],
+  // A case finds its fixture through this run's job in the claim ledger, so every fixture step the
+  // run selects goes before any case it selects, whatever the files' names. With one worker the
+  // projects run in this order, and each runs its tests in file order. They are not linked as
+  // dependencies: Playwright runs a dependency project's tests whatever --grep says, which would
+  // spend approvals for fixture steps the run never asked for. A case whose fixture failed finds it
+  // missing or unready and is Blocked by its own checks.
+  projects: [
+    { name: "fixtures", grep: FIXTURE_STEP },
+    { name: "cases", grepInvert: FIXTURE_STEP },
+  ],
 });
