@@ -19,6 +19,25 @@ import {
 } from "./poolStoryVouchers";
 
 const NOW_MS = STORYBOOK_NOW_SECONDS * 1000;
+/** The offer's standing approval as the escrow reads it (PRD-1598). */
+const STANDING_APPROVAL = {
+  templateId: `0x${"5a".repeat(32)}` as const,
+  exists: true,
+  capacity: 12,
+  used: 9,
+  remaining: 3,
+  perBuyerLimit: 2,
+  buyerUsed: 0,
+  expiresAt: STORYBOOK_NOW_SECONDS + 20 * 86_400,
+  revoked: false,
+};
+const NO_STANDING_APPROVAL = {
+  ...STANDING_APPROVAL,
+  exists: false,
+  capacity: 0,
+  used: 0,
+  remaining: 0,
+};
 const TARGET = { gardenName: "Tech and Sun", isProtocol: false };
 /** Green Goods' own pool is the protocol pool, the Green Goods Community Garden's. */
 const GREEN_GOODS_TARGET = { gardenName: "Green Goods Community Garden", isProtocol: true };
@@ -38,7 +57,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "The two dialogs a voucher booking's ask opens from Review Promises (PRD-1297 surface 6, `SIssuer`), on the Hub's confirm dialog. Approve Booking is the issuer Safe's approval of the exact booking: an escrow write, so a plain description rather than the pool's target line, its facts, a note that approving isn't accepting, and the Safe's signature count read from the Safe. Accept and Start is the pool steward's `acceptServiceClaim` followed by the booking's start from their own wallet (DL-193): it names the pool, lists the four checks the contract enforces (current consent, the Safe's approval, the confirmed deposit, the deadline), keeps Accept and Start off while any fails, says the wallet asks three times and what the start's network fee is, and fills in each send as it lands. A member issuer's booking (slice 2) names the member's own terms and their approval from their own account, and says the steward couldn't have given it. The people, addresses and moments are fictional.",
+          "The two dialogs a voucher booking's ask opens from Review Promises (PRD-1297 surface 6, `SIssuer`), on the Hub's confirm dialog. Approve Bookings is the issuer Safe's standing approval of the offer's bookings, up to a capacity, a per-member limit and an end date (PRD-1598): an escrow write, so a plain description rather than the pool's target line, what any current approval has used, a note that approving isn't accepting, and the Safe's signature count read from the Safe. Accept and Start is the pool steward's `acceptServiceClaim` followed by the booking's start from their own wallet (DL-193): it names the pool, lists the four checks the contract enforces (current consent, the Safe's approval, the confirmed deposit, the deadline), keeps Accept and Start off while any fails, says the wallet asks three times and what the start's network fee is, and fills in each send as it lands. A member issuer's booking (slice 2) names the member's own terms and their approval from their own account, and says the steward couldn't have given it. The people, addresses and moments are fictional.",
       },
     },
   },
@@ -53,6 +72,7 @@ const approve = (overrides: Partial<Parameters<typeof VoucherApproveDialog>[0]> 
     ask={STORY_LINA_ASK}
     title="Hub day, up to 4 hours"
     safe={STORY_TECH_AND_SUN_SAFE}
+    standing={NO_STANDING_APPROVAL}
     nowMs={NOW_MS}
     disabled={false}
     tone="garden"
@@ -79,19 +99,29 @@ const accept = (overrides: Partial<Parameters<typeof VoucherAcceptDialog>[0]> = 
   />
 );
 
-/** Tech and Sun approves Lina's hub day; its Safe needs one signature, read from the Safe. */
+/** Tech and Sun approves its hub day's bookings once; its Safe needs one signature, read from the Safe. */
 export const ApproveBooking: Story = {
   render: () => approve(),
   play: async () => {
     const dialog = within(await screen.findByRole("dialog"));
-    await expect(dialog.getByText("Approve Lina’s Booking?")).toBeVisible();
+    await expect(dialog.getByText("Approve Bookings for This Offer?")).toBeVisible();
     await expect(dialog.getByText("It isn’t acceptance.", { exact: false })).toBeVisible();
     await expect(dialog.getByText("Your Safe needs 1 signature.")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Approve Booking" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Approve Bookings" })).toBeEnabled();
   },
 };
 
 /** Green Goods' Safe signs two of five, so the dialog says so. */
+/** The offer already has an approval: the dialog shows what it used and what is left. */
+export const ApproveOfferPartlyUsed: Story = {
+  render: () => approve({ standing: STANDING_APPROVAL }),
+};
+
+/** Every booking the approval allowed is taken: approving again needs more than 12. */
+export const ApproveOfferUsedUp: Story = {
+  render: () => approve({ standing: { ...STANDING_APPROVAL, used: 12, remaining: 0 } }),
+};
+
 export const ApproveTwoOfFive: Story = {
   render: () => approve({ safe: STORY_GREEN_GOODS_SAFE }),
   play: async () => {
@@ -114,12 +144,12 @@ export const ApproveSafeUnread: Story = {
     }),
 };
 
-/** The console went offline with the dialog open: Approve Booking waits, as the row's act does. */
+/** The console went offline with the dialog open: Approve Bookings waits, as the row's act does. */
 export const ApproveOffline: Story = {
   render: () => approve({ disabled: true }),
   play: async () => {
     const dialog = within(await screen.findByRole("dialog"));
-    await expect(dialog.getByRole("button", { name: "Approve Booking" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Approve Bookings" })).toBeDisabled();
   },
 };
 

@@ -596,7 +596,7 @@ function HubJourneyPage({ journey, start }: { journey: FlowId; start: number }) 
   } as unknown as ReturnType<typeof useVoucherAwards>);
   mocked(useVoucherConsole).mockReturnValue(
     storyVoucherConsole(step.vouchers, {
-      approveBooking: (ask) => lead("approve")(ask.buyer),
+      approveOffer: (ask) => lead("approve")(ask.buyer),
       reportVisit: (booking) => lead("report")(booking.holder),
       proposeReturn: (booking) => lead("propose")(booking.holder),
       retryTransfer: (booking) => lead("retry")(booking.holder),
@@ -797,8 +797,8 @@ export const ApproveMovesTheWalkOn: Story = {
   tags: ["storybook-ci"],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Approve…" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Approve Booking" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Approve Offer…" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve Bookings" }));
     await expect(await canvas.findByText("Step 2 of 9", { exact: false })).toBeVisible();
   },
 };
