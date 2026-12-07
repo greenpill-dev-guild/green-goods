@@ -119,6 +119,11 @@ export interface ServiceVoucherSetup {
     evidence: "onchain" | "indexed" | "local-rehearsal";
     result: VoucherSetupResult;
     issuerReturnCeiling: bigint | null;
+    /**
+     * Whether the issuer authorized a return at all (`RedemptionReturnAuthorized`), even at zero,
+     * where nothing comes back. A ceiling above zero implies it; null or absent while unread.
+     */
+    issuerReturnAuthorized?: boolean | null;
     pendingAction: "deposit" | "abort-refund" | "unknown" | null;
     holderAbortRequested: boolean;
     allowance: bigint | null;

@@ -1,9 +1,10 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import { getPublicClient } from "@wagmi/core";
-import { type Abi, erc20Abi } from "viem";
+import { type Abi, erc20Abi, parseAbiItem } from "viem";
 import { getWagmiConfig } from "../../config/appkit";
 import type { Address } from "../../types/domain";
+import { scanLogsBack } from "./chain-log-scan";
 import {
   serviceFlag as flag,
   serviceHash as hash,
@@ -22,6 +23,9 @@ import {
 export { type ServiceLiveChain, verifyServiceLiveRoute } from "./service-access-live-route";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const RETURN_AUTHORIZED = parseAbiItem(
+  "event RedemptionReturnAuthorized(bytes32 indexed redemptionId, address indexed issuer, uint256 cumulativeReturnCeiling)"
+);
 
 function publicClient(chainId: number) {
   const client = getPublicClient(getWagmiConfig(), { chainId });
@@ -39,6 +43,22 @@ export const serviceLiveChain: ServiceLiveChain = {
   transaction: (chain, transactionHash) =>
     publicClient(chain).getTransaction({ hash: transactionHash }),
   balance: (chain, address) => publicClient(chain).getBalance({ address }),
+  returnAuthorized: async (escrow, setupId, fromBlock) => {
+    const client = publicClient(100);
+    // Searched back in bounded spans, as one query from the deploy block outgrows what RPCs allow.
+    const found = await scanLogsBack({
+      client,
+      fromBlock,
+      read: (range) =>
+        client.getLogs({
+          address: escrow,
+          event: RETURN_AUTHORIZED,
+          args: { redemptionId: setupId },
+          ...range,
+        }),
+    });
+    return found !== null;
+  },
 };
 
 /** Destination decisions, custody, allowance, fees and immutable allocation come from RPC, never the index. */
@@ -127,10 +147,11 @@ export async function hydrateLiveVoucherSnapshot(
           );
     if (typeof execution.pendingAction !== "number" || ![0, 1, 2].includes(execution.pendingAction))
       throw new Error("Unknown voucher recovery action");
+    const ceiling = uint(execution.issuerReturnCeiling);
     row.destination = {
       evidence: "onchain",
       result,
-      issuerReturnCeiling: uint(execution.issuerReturnCeiling),
+      issuerReturnCeiling: ceiling,
       pendingAction: ([null, "deposit", "abort-refund"] as const)[execution.pendingAction]!,
       holderAbortRequested: flag(execution.holderAbortRequested),
       allowance: uint(allowance),

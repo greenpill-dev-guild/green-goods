@@ -1,5 +1,11 @@
-import { useCommitmentPools } from "@green-goods/shared/commitment-pooling";
+import {
+  useCommitmentPools,
+  useCommitments,
+  useServiceAccessReads,
+} from "@green-goods/shared/commitment-pooling";
 import { getDefaultChain } from "@green-goods/shared/config/blockchain";
+import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useArrivalState } from "@green-goods/shared/hooks/app/useArrivalState";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
@@ -28,15 +34,17 @@ import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewpor
 import en from "@green-goods/shared/i18n/en";
 import es from "@green-goods/shared/i18n/es";
 import pt from "@green-goods/shared/i18n/pt";
-import type { Garden } from "@green-goods/shared/types/domain";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
-import { expect, fn, mocked, screen, userEvent, within } from "storybook/test";
+import { expect, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   withClientAppRuntime,
   withInstalledPwa,
   withQueueFailureToast,
   withRouter,
+  withSeededQueryClient,
 } from "../../../../shared/.storybook/decorators";
 import {
   AIYELOJA,
@@ -58,6 +66,11 @@ import {
   recentActivityFixture,
 } from "../../../../shared/.storybook/homeJournalFixtures";
 import { resetHookMocks } from "../../../../shared/.storybook/moduleMocks";
+import {
+  bookingStoryController,
+  bookingStorySnapshot,
+} from "../../../../shared/.storybook/voucherBookingFixtures";
+import { VOUCHER_STORY_SCOPE } from "../../../../shared/.storybook/voucherPilotFixtures";
 import { notificationEvents } from "../../../../shared/.storybook/notificationFixtures";
 import { AppBar } from "../../components/Layout/AppBar";
 import Home from "./index";
@@ -344,6 +357,96 @@ export const SeveralGardensNoneRemembered: Story = {
     await expect(canvas.getByRole("heading", { level: 1, name: "Choose a Garden" })).toBeVisible();
     await userEvent.click(gardens.getByRole("button", { name: /Aiyeloja Family Garden/ }));
     await expect(NONE_REMEMBERED.selectGarden).toHaveBeenCalledWith(AIYELOJA.id);
+  },
+};
+
+/** The fictional Tech and Sun hub day the member asked to book, in TAS HUB's pool. */
+const HUB_DAY_BOOKING = {
+  ...bookingStoryController("hubDay", "OFFERED").detail!.commitment,
+  poolId: 7n,
+};
+const BOOKER = VOUCHER_STORY_SCOPE.account;
+
+/**
+ * A member whose hub-day booking waits on them before the steward accepts it: the issuer
+ * approved it and its deposit is due. Until then it is a request, so the member's own list is
+ * empty and the booking reaches Home only through their waiting take-up request.
+ */
+function bookingNeedsYouState() {
+  const resetHome = homeState(
+    activeGarden("ready", [memberGarden(TAS_HUB, ["gardener"])], TAS_HUB.id)
+  )();
+  mocked(usePrimaryAddress).mockReturnValue(BOOKER);
+  mocked(useCommitmentPools).mockReturnValue({
+    pools: [{ poolId: 7n, garden: TAS_HUB.id.toLowerCase(), state: "OPEN", poolType: "GARDEN" }],
+    availability: { status: "available" },
+  } as unknown as ReturnType<typeof useCommitmentPools>);
+  mocked(useCommitments).mockReturnValue({
+    commitments: [],
+    availability: { status: "available" },
+    isLoading: false,
+    isError: false,
+    refetch: () => Promise.resolve(),
+  } as unknown as ReturnType<typeof useCommitments>);
+  // Each booking read answers for the promise it was asked about, as the live read does.
+  mocked(useServiceAccessReads).mockImplementation(
+    (keys) =>
+      keys.map((key) => ({
+        data: { ...bookingStorySnapshot("hubDay", "readyToDeposit"), key },
+      })) as unknown as ReturnType<typeof useServiceAccessReads>
+  );
+  const resetBooking = resetHookMocks(useCommitments, useServiceAccessReads);
+  return () => {
+    resetHome();
+    resetBooking();
+  };
+}
+
+/**
+ * A booking that needs the member (PRD-1600, section 4): Home's Promises badge counts it before
+ * the sheet opens, and the sheet's Live tab and the booking's row say the same.
+ */
+export const BookingNeedsYou: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: bookingNeedsYouState,
+  decorators: [
+    withSeededQueryClient([
+      [
+        queryKeys.commitmentPooling.memberPendingClaims(DEFAULT_CHAIN_ID, BOOKER),
+        [
+          {
+            claim: { requestedBy: BOOKER, claimant: BOOKER, gardenContext: TAS_HUB.id },
+            commitment: HUB_DAY_BOOKING,
+          },
+        ],
+      ],
+      // No settled booking of the member's is still open.
+      [
+        queryKeys.commitmentPooling.openVoucherBookings(
+          DEFAULT_CHAIN_ID,
+          getNetworkContracts(DEFAULT_CHAIN_ID).commitmentPoolingModule as Address,
+          BOOKER
+        ),
+        [],
+      ],
+    ]),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The launcher's reads mount at idle; the count lands with them.
+    const badge = await canvas.findByTestId(
+      "commitments-notification-badge",
+      {},
+      { timeout: 5000 }
+    );
+    await expect(badge).toHaveTextContent("1");
+    // The launcher opens the sheet only once the sheet's code has loaded.
+    const launcher = canvas.getByTestId("commitments-sheet-button");
+    await waitFor(() => expect(launcher).toBeEnabled());
+    await userEvent.click(launcher);
+    const sheet = within(await screen.findByRole("dialog", { name: /Your Promises/ }));
+    await expect(sheet.getByTestId("tab-live")).toHaveTextContent("1");
+    await expect(await sheet.findByText("Needs you")).toBeVisible();
   },
 };
 

@@ -22,6 +22,7 @@
 import { encodeAbiParameters, getAddress, type Hex, keccak256, type PublicClient } from "viem";
 import type { Address } from "../../types/domain";
 import { getGardenRewardSafe, getRewardPayerDeployment } from "../../utils/blockchain/contracts";
+import { scanLogsBack } from "./chain-log-scan";
 import { type RewardLeg, rewardUsdcToken } from "./reward-legs";
 import type { SettlementChainPlan, SettlementChainRow } from "./settlement-workflow-types";
 
@@ -215,11 +216,6 @@ export function gardenRewardPayment(
   return token && payer && reward ? { payer, ...reward, token: token.address as Address } : null;
 }
 
-/** How many blocks one log query spans at first; public Arbitrum RPCs refuse much wider ranges. */
-const RECEIPT_SCAN_SPAN = 500_000n;
-/** The narrowest span tried when a provider refuses a wider one. */
-const RECEIPT_SCAN_MIN_SPAN = 10_000n;
-
 /**
  * The transaction that paid one share, found from the payer's `RewardSharePaid`
  * event for that share id. It searches back from the latest block in bounded
@@ -234,28 +230,18 @@ export async function readRewardShareTransaction(input: {
   shareId: Hex;
 }): Promise<Hex | null> {
   const [event] = REWARD_PAYER_ABI.filter((entry) => entry.type === "event");
-  let span = RECEIPT_SCAN_SPAN;
-  let toBlock = await input.client.getBlockNumber();
-  while (toBlock >= input.fromBlock) {
-    const fromBlock = toBlock - input.fromBlock >= span ? toBlock - span + 1n : input.fromBlock;
-    let logs: Awaited<ReturnType<typeof input.client.getLogs>>;
-    try {
-      logs = await input.client.getLogs({
-        address: input.payer,
-        event: event as Extract<(typeof REWARD_PAYER_ABI)[number], { type: "event" }>,
-        args: { shareId: input.shareId },
-        fromBlock,
-        toBlock,
-      });
-    } catch (error) {
-      if (span <= RECEIPT_SCAN_MIN_SPAN) throw error;
-      span = span / 2n > RECEIPT_SCAN_MIN_SPAN ? span / 2n : RECEIPT_SCAN_MIN_SPAN;
-      continue;
-    }
-    const found = logs.find((log) => log.transactionHash);
-    if (found?.transactionHash) return found.transactionHash;
-    if (fromBlock === input.fromBlock) break;
-    toBlock = fromBlock - 1n;
-  }
-  return null;
+  const found = await scanLogsBack({
+    client: input.client,
+    fromBlock: input.fromBlock,
+    read: async (range) =>
+      (
+        await input.client.getLogs({
+          address: input.payer,
+          event: event as Extract<(typeof REWARD_PAYER_ABI)[number], { type: "event" }>,
+          args: { shareId: input.shareId },
+          ...range,
+        })
+      ).filter((log) => log.transactionHash),
+  });
+  return found?.transactionHash ?? null;
 }

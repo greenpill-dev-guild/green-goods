@@ -336,6 +336,132 @@ describe("live voucher steward integration", () => {
     ).rejects.toThrow("pending or failed frozen transfer");
   });
 
+  // PRD-1669: hub days are undated passes. A started hub-day booking reads as a visit whose report
+  // is due, a report is the promise's evidence that parses as one, and other evidence stays
+  // ordinary.
+  describe("hub-day visits", () => {
+    const hubDay = (active: boolean, evidence: Record<string, unknown>) => {
+      const f = fixture(active);
+      f.snapshot.offer!.unitLabel = "hours";
+      const issuerRoutes = structuredClone(f.issuerRoutes);
+      for (const route of issuerRoutes)
+        for (const asset of route.assets) asset.service.unit = "hub visits";
+      const setups = { data: { VoucherServiceSetup: [f.row] } };
+      f.reader.query = vi.fn(async (query: string) =>
+        query.includes("VoucherVisitEvidence")
+          ? {
+              data: {
+                CommitmentEvent: Object.keys(evidence).map((cid, index) => ({
+                  id: `42161-0x${"e".repeat(64)}-${index}`,
+                  chainId: 42161,
+                  commitmentId: "7",
+                  eventType: "EVIDENCE_ATTACHED",
+                  actor: f.wallet.account,
+                  data: cid,
+                  txHash: `0x${String(index).repeat(64)}`,
+                  timestamp: 1_000 - index,
+                })),
+              },
+            }
+          : query.includes("VoucherPromiseFacts")
+            ? {
+                data: {
+                  // The holder leads this promise in the fixture, so its evidence may report.
+                  Commitment: [
+                    {
+                      id: "42161-7",
+                      chainId: 42161,
+                      commitmentId: "7",
+                      leadProvider: f.wallet.account,
+                      dueDate: "1800000000",
+                      cycleEntityId: null,
+                    },
+                  ],
+                },
+              }
+            : setups
+      ) as GraphQLReader["query"];
+      const readJson = vi.fn(async (cid: string) => evidence[cid]);
+      return { ...f, readJson, deps: { ...f.deps, issuerRoutes, readJson } };
+    };
+    const visitReport = (usableHours: number) => ({
+      version: 1,
+      visit: {
+        visitedOn: "2026-12-04",
+        checkedIn: true,
+        usableHours,
+        ofHours: 1,
+      },
+    });
+
+    it("reads no visit for a booking not yet started", async () => {
+      const f = hubDay(false, {});
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings).toEqual([]);
+      expect(f.readJson).not.toHaveBeenCalled();
+    });
+
+    it("reads a started hub day as a visit whose report is due", async () => {
+      const f = hubDay(true, {
+        bafybeiffffffffffffffffffffffffffffffffffffffffffffffffffff: {
+          version: 1,
+          note: "Fixed the inverter",
+        },
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        hours: 1,
+        report: null,
+        sent: false,
+        returnCeiling: 0n,
+      });
+      // The promise's own due date, after which anyone may expire it.
+      expect(view.bookings[0]!.dueAt).toBe(1_800_000_000);
+    });
+
+    // PRD-1668: a report whose send for confirmation didn't go still waits on the steward.
+    it("reads a visit as sent once its promise went for the member's confirmation", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", sent: true });
+    });
+
+    it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      // Reported, but not yet ReadyForConfirmation: not fully reported until it is sent.
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 1, ofHours: 1 },
+        sent: false,
+      });
+    });
+
+    it("keeps a malformed report as ordinary evidence, so the report stays due", async () => {
+      const f = hubDay(true, {
+        bafybeigggggggggggggggggggggggggggggggggggggggggggggggggggg: visitReport(3),
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+    });
+
+    it("marks the read incomplete when the evidence can't be read", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      f.readJson.mockRejectedValue(new Error("gateway timeout"));
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+      expect(view.incomplete).toBe(true);
+    });
+  });
+
   // PRD-1462: a booking whose promise was canceled or expired keeps its vouchers in escrow until
   // the issuer proposes a return, so the console says it ended early, not that it is under way.
   it.each([
@@ -350,6 +476,65 @@ describe("live voucher steward integration", () => {
       returnLimit: 1_000_000n,
       returnCeiling: 0n,
     });
+    // Ended, the promise can't be expired again, and takes no evidence or send.
+    expect(view.bookings[0]).toMatchObject({ expirable: false, accepted: false });
+  });
+
+  it("reads a live promise as expirable and accepting evidence, a disputed one as neither", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "ACCEPTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: true,
+    });
+    f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: false,
+    });
+    f.snapshot.coreState = "DISPUTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: false,
+      accepted: false,
+    });
+  });
+
+  // PRD-1669 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so where a zero decides the row, the console reads `RedemptionReturnAuthorized`.
+  // A failed lookup comes first here, since a found authorization is kept for the session.
+  it("marks the read incomplete when the authorization can't be read", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "CANCELLED";
+    const failing = vi.fn(async () => Promise.reject(new Error("logs capped")));
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      chain: { ...f.chain, returnAuthorized: failing },
+    });
+    expect(view.bookings[0]!.stage).toMatchObject({ kind: "ended-early", returnCeiling: 0n });
+    expect(view.incomplete).toBe(true);
+  });
+
+  it("reads an authorization only where it decides the row, and keeps one found", async () => {
+    const f = fixture(true);
+    const returnAuthorized = vi.fn(async () => true);
+    const deps = { ...f.deps, chain: { ...f.chain, returnAuthorized } };
+    // A booking under way decides nothing by it.
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).not.toHaveBeenCalled();
+    f.snapshot.coreState = "CANCELLED";
+    const view = await readLiveVoucherConsole(f.input, deps);
+    expect(view.bookings[0]!.stage).toMatchObject({
+      kind: "ended-early",
+      returnCeiling: 0n,
+      returnAuthorized: true,
+    });
+    expect(returnAuthorized).toHaveBeenCalledWith(
+      f.route.destination.address,
+      f.setup.setupId,
+      f.route.destination.receipt.blockNumber
+    );
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {
