@@ -269,6 +269,7 @@ export interface CommitmentDialogActs {
 export interface CommitmentWorkReconciliation {
   candidates: CommitmentWorkDecision[];
   count: number;
+  /** The next catch-up call: at most MAX_WORK_DECISIONS_PER_SYNC decisions. */
   decisionUIDs: HexString[];
   readAvailable: boolean;
   isLoading: boolean;
