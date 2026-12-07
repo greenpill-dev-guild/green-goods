@@ -168,7 +168,7 @@ export const SHARDS = {
     description:
       "Gnosis voucher journeys and dual-chain steward Safes against published CLC, Hats, HSG and Safe bytecode",
     // Each suite selects its own fork; no older process-wide block overrides the current source hook proof.
-    glob: "test/fork/{ArbitrumStewardSafe,GnosisStewardSafe,GnosisVoucherEscrowUpgrade,GnosisVoucherPilot,GnosisVoucherPurchase,GnosisVoucherRedemption,GnosisVoucherReserve}.t.sol",
+    glob: "test/fork/{ArbitrumStewardSafe,GnosisStewardSafe,GnosisVoucherEscrowUpgrade,GnosisVoucherGoLivePacket,GnosisVoucherPilot,GnosisVoucherPurchase,GnosisVoucherRedemption,GnosisVoucherReserve}.t.sol",
     productionTargets: VOUCHER_PRODUCTION_TARGETS,
     extraRuns: [{
       profile: "production",

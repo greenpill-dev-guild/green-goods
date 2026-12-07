@@ -32,6 +32,7 @@ import { EditRewardDialog } from "../Group/EditRewardDialog";
 import { GardenPoolTarget } from "../PoolTarget";
 import { PoolRefreshAlert } from "../PoolRefreshAlert";
 import { CommitmentRecovery } from "./CommitmentRecovery";
+import { CommitmentRequestRewardSection } from "./CommitmentRequestReward";
 import { CommitmentResolveDialog } from "./CommitmentResolveDialog";
 import { CommitmentSettlementSection, showsSettlement } from "./CommitmentSettlement";
 import { CommitmentUsdcRequestPayment } from "./CommitmentUsdcRequestPayment";
@@ -204,6 +205,8 @@ function CommitmentRecord({
       />
 
       {voucherOutcomes ? <CommitmentVoucherOutcomes outcomes={voucherOutcomes} /> : null}
+
+      <CommitmentRequestRewardSection garden={garden} dialog={dialog} />
 
       {dialog.metadata?.rewardVersion === 2 ? (
         <CommitmentUsdcRequestPayment

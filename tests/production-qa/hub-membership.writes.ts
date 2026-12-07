@@ -76,7 +76,7 @@ test.describe("Read the role removal review without sending", () => {
   });
 });
 
-recordStartingRolesStep("ADM-053");
+recordStartingRolesStep("ADM-053", { gardener: ["Gardener", "Community"] });
 
 test.describe("QA garden role removal", () => {
   test.use({ identity: "steward", writes: true });
@@ -180,7 +180,7 @@ function batchFixture() {
   expect(fixture.ens).toMatch(/^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.eth$/u);
   return { garden, steward, gardener, evaluator: target, ens: fixture.ens };
 }
-recordStartingRolesStep("ADM-215");
+recordStartingRolesStep("ADM-215", { gardener: ["Gardener"], evaluator: ["Gardener"] });
 
 test.describe("Add QA gardeners one entry at a time", () => {
   test.use({ identity: "steward", writes: true });

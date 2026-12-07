@@ -11,6 +11,7 @@ import type {
   CommitmentCycleRecord,
   CommitmentReadModel,
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
+import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 
 type FormatMessage = (
   descriptor: { id: string; defaultMessage: string },
@@ -428,7 +429,10 @@ export function queuedCreationPill(
   phase: TxActPhase["status"],
   formatMessage: FormatMessage
 ): { pending?: CommitmentRowPending; status?: { label: string; tone: ChipVariant } } {
-  if (phase === "signing" || phase === "confirming") return { pending: "confirming" };
+  if (phase === "signing") {
+    return { status: { label: formatMessage(SEND_STAGE_WORDS.wallet.label), tone: "info" } };
+  }
+  if (phase === "confirming") return { pending: "confirming" };
   if (phase === "confirmed") {
     return {
       status: {

@@ -113,7 +113,7 @@ interface SeedSpec {
   /** The case this promise is made for, when `fixture()` finds it: its title names that case. */
   target?: string;
   /** A confirmer the promise names, instead of the ordinary default. */
-  confirmer?: "evaluator" | "gardener";
+  confirmer?: "evaluator" | "gardener" | "steward";
   /**
    * An open team, so a garden member can join it, and the Green Goods team fallback on, which lets
    * the team take in its own named confirmer (AcceptanceLib.addContributor).
@@ -472,7 +472,7 @@ async function sendInApp(qa: QaCase, seededBy: string) {
  * Join the Team to garden members once its reads show the membership, which can lag a new role, so
  * the page is opened again until it does.
  */
-async function joinTeam(qa: QaCase, seededBy: string, who: "gardener" | "evaluator") {
+async function joinTeam(qa: QaCase, seededBy: string, who: "gardener" | "evaluator" | "steward") {
   const { garden } = await designatedPool();
   const id = await jobPromise(seededBy, role("steward"));
   const member = role(who);
@@ -552,6 +552,24 @@ const ADM_213: SeedSpec = {
   openTeam: true,
 };
 /**
+ * ADM-214 confirms for the Green Goods team, as a protocol steward outside the QA garden, a ready
+ * request nobody on the ordinary path can confirm. Its signer is the QA evaluator, holding a
+ * temporary Steward role in the protocol (root) garden and no QA-garden role, so the QA garden's
+ * own fallback is out of its reach. The steward asks for it with the Green Goods team fallback on
+ * and names itself its one confirmer; the gardener takes it up as lead and the steward, a gardener
+ * of the QA garden, joins the open team, so its one named confirmer is on the team. The gardener
+ * adds proof and sends it. The evaluator stays off the team.
+ */
+const ADM_214: SeedSpec = {
+  caseId: "QA-FIXTURE-ADM-214",
+  target: "ADM-214",
+  kind: "Support",
+  direction: "request",
+  claim: "open",
+  confirmer: "steward",
+  openTeam: true,
+};
+/**
  * ADM-145 and ADM-200 confirm, and ADM-077 disputes, a request the gardener delivered: the steward
  * asked for it, so the steward is its ordinary confirmer and outside its team.
  */
@@ -587,6 +605,9 @@ test.describe("Fixture previews", () => {
   test("QA-PREVIEW-ADM-213 Seed ADM-213's request naming the evaluator to Review and send nothing", async ({
     qa,
   }) => seed(qa, ADM_213, "preview"));
+  test("QA-PREVIEW-ADM-214 Seed ADM-214's request naming the steward to Review and send nothing", async ({
+    qa,
+  }) => seed(qa, ADM_214, "preview"));
   test("QA-PREVIEW-ADM-213-GRANT Stage the evaluator's Gardener role to Add 1 Gardener and send nothing", async ({
     qa,
   }) => grantQaRole(qa, role("evaluator"), "gardener", "preview"));
@@ -622,6 +643,9 @@ test.describe("Steward fixture seeds", () => {
   test("QA-FIXTURE-ADM-213 Seed ADM-213's open-team request naming the evaluator as confirmer", async ({
     qa,
   }) => seed(qa, ADM_213, "write"));
+  test("QA-FIXTURE-ADM-214 Seed ADM-214's open-team request naming the steward as confirmer", async ({
+    qa,
+  }) => seed(qa, ADM_214, "write"));
   test("QA-FIXTURE-ADM-213-GRANT Give the evaluator the QA garden's Gardener role, so it can join ADM-213's team", async ({
     qa,
   }) => grantQaRole(qa, role("evaluator"), "gardener", "write"));
@@ -686,6 +710,10 @@ test.describe("Gardener fixture acts", () => {
     const { id } = await takeUp(qa, ADM_213.caseId, "takeUp");
     expect(await readPromise(id)).toMatchObject({ state: 3, leadProvider: role("gardener") });
   });
+  test("QA-FIXTURE-ADM-214-TAKEUP Take up ADM-214's request as its lead", async ({ qa }) => {
+    const { id } = await takeUp(qa, ADM_214.caseId, "takeUp");
+    expect(await readPromise(id)).toMatchObject({ state: 3, leadProvider: role("gardener") });
+  });
   for (const spec of DELIVERED)
     test(`${spec.caseId}-TAKEUP Take up ${spec.target}'s request as its lead`, async ({ qa }) => {
       const { id } = await takeUp(qa, spec.caseId, "takeUp");
@@ -698,6 +726,13 @@ test.describe("Evaluator fixture joins", () => {
   test("QA-FIXTURE-ADM-213-JOIN Join ADM-213's open team, so its one named confirmer is on it", async ({
     qa,
   }) => joinTeam(qa, ADM_213.caseId, "evaluator"));
+});
+
+test.describe("Steward fixture joins", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-FIXTURE-ADM-214-JOIN Join ADM-214's open team as the steward, so its one named confirmer is on it", async ({
+    qa,
+  }) => joinTeam(qa, ADM_214.caseId, "steward"));
 });
 
 test.describe("Steward fixture restores", () => {
@@ -727,6 +762,11 @@ test.describe("Gardener fixture deliveries", () => {
   test("QA-FIXTURE-ADM-213-SEND Send ADM-213's request for confirmation as its lead", async ({
     qa,
   }) => sendInApp(qa, ADM_213.caseId));
+  test("QA-FIXTURE-ADM-214-PROOF Add proof to ADM-214's request as its lead", async ({ qa }) =>
+    addProof(qa, ADM_214.caseId, "QA-FIXTURE-ADM-214-PROOF", "gardener", [role("steward")]));
+  test("QA-FIXTURE-ADM-214-SEND Send ADM-214's request for confirmation as its lead", async ({
+    qa,
+  }) => sendInApp(qa, ADM_214.caseId));
   for (const spec of DELIVERED) {
     test(`${spec.caseId}-PROOF Add proof to ${spec.target}'s request as its lead`, async ({ qa }) =>
       addProof(qa, spec.caseId, `${spec.caseId}-PROOF`, "gardener"));

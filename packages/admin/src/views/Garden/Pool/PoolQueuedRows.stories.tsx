@@ -57,6 +57,22 @@ export const NotSent: Story = {
   },
 };
 
+export const WaitingForWallet: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "signing", key: jobId }),
+    }),
+  },
+};
+
+export const Confirming: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "confirming", key: jobId, hash: "0x1234" }),
+    }),
+  },
+};
+
 /** Its send gave up: Try Again in Send Now's place. */
 export const SendFailed: Story = {
   args: { rows: [{ ...QUEUED, failed: true }] },

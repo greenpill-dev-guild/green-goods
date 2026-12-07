@@ -43,6 +43,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController", () => ({
   useCommitmentDialogController: () => mocks.controller!,
+  // A request's TSV reward section has its own coverage; these records show none.
+  useRequestVoucherReward: () => null,
 }));
 
 // A promise's voucher outcomes come from the member's service read, proven where it is built.

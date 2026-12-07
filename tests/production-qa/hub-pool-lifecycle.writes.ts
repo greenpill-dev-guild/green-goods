@@ -453,6 +453,89 @@ async function archiveSeason(qa: QaCase, mode: Mode) {
   await expect(archived.getByRole("button")).toHaveCount(0);
 }
 
+/**
+ * Leaves the next season prepared, not open, for ADM-209: Start Season's first prompt (seedCycle)
+ * goes to the QA wallet and its second (openCycle) is declined in the page, as a steward who stops
+ * after preparing it would. Runs only when no season is running or prepared, so after ADM-151 and
+ * ADM-153 in the same job. One broadcast.
+ */
+async function seedNextSeason(qa: QaCase, mode: Mode) {
+  const { garden, poolId, pool, hub, cycles, slot } = await seasonSlot(qa);
+  if (pool.openSeasonCycleId)
+    return blocked("Needs no running season. ADM-151 ends the open one first.");
+  if (await slot.getByText("Prepared, not open yet", { exact: true }).isVisible())
+    return blocked("A season is already prepared; ADM-209 opens it.");
+  if (pool.state !== 3) return blocked("Needs the QA pool open.");
+  const name = "SYNTHETIC QA ONLY - " + marker("QA-SEED-NEXT-SEASON");
+  await cycles.getByRole("button", { name: "Start Season", exact: true }).click();
+  const dialog = hub.getByRole("dialog", { name: "Start a Season" });
+  await dialog.getByRole("textbox", { name: /^Name(?:\s*\*)?$/i }).fill(name);
+  // The page's own calendar days, as the date fields read them: today through two weeks on, so
+  // the relay Campaigns (ADM-038, ADM-212) fit inside it.
+  const [first, last] = await hub.evaluate(() => {
+    const day = (offset: number) => {
+      const d = new Date(Date.now() + offset * 86_400_000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+    return [day(0), day(14)];
+  });
+  await dialog.getByLabel(/^Starts(?:\s*\*)?$/i).fill(first);
+  await dialog.getByLabel(/^Runs through(?:\s*\*)?$/i).fill(last);
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await dialog.getByText("Garden-led (standard)", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    dialog.getByText("Your wallet will ask you twice, one after the other.", { exact: true })
+  ).toBeVisible();
+  await expect(dialog).toContainText(name);
+  const submit = dialog.getByRole("button", { name: "Open to the Garden", exact: true });
+  await expect(submit).toBeEnabled();
+  if (mode === "preview") {
+    await hub.keyboard.press("Escape");
+    return;
+  }
+  const sends = await holdSends(hub);
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [pooling],
+    requests: UPLOAD_REQUESTS,
+    acceptsCall: async (data) => {
+      const call = decodeFunctionData({ abi, data });
+      const live = await readPool(poolId);
+      return (
+        qa.broadcasts.length === 0 &&
+        call.functionName === "seedCycle" &&
+        call.args?.[0] === poolId &&
+        call.args?.[1] === 0 &&
+        live.openSeasonCycleId === 0n
+      );
+    },
+  });
+  await submit.click();
+  expect(poolingCall(await sends.waitForAsk(1)).functionName).toBe("seedCycle");
+  await sends.release();
+  await expect.poll(() => qa.broadcasts.length, { timeout: 120_000 }).toBe(1);
+  await qa.confirmBroadcasts();
+  // The second prompt opens it: the steward stops here, so the season stays prepared.
+  expect(poolingCall(await sends.waitForAsk(2)).functionName).toBe("openCycle");
+  expect(await sends.decline()).toBe(1);
+  expect(await sends.failures()).toEqual([]);
+  expect(qa.broadcasts).toHaveLength(1);
+  await hub.keyboard.press("Escape");
+  const [, after] = (await rpc.readContract({
+    address: pooling,
+    abi,
+    functionName: "getPoolByGarden",
+    args: [garden],
+  })) as [bigint, { openSeasonCycleId: bigint }];
+  expect(after.openSeasonCycleId, "the season is prepared, not open").toBe(0n);
+  await hub.reload();
+  await expect(slot.getByText("Prepared, not open yet", { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(slot).toContainText(name);
+}
+
 async function openSeeded(qa: QaCase, mode: Mode) {
   const { garden, poolId, pool, hub, slot } = await seasonSlot(qa);
   const open = slot.getByRole("button", { name: "Open to the Garden", exact: true });
@@ -629,6 +712,9 @@ test.describe("Pool lifecycle previews", () => {
     endSeason(qa, "preview"));
   test("QA-ARCHIVE-SEASON Read the final archive warning on a reconciled season", async ({ qa }) =>
     archiveSeason(qa, "preview"));
+  test("QA-SEED-PREVIEW Read Start Season through its two-prompt count once no season runs", async ({
+    qa,
+  }) => seedNextSeason(qa, "preview"));
   test("QA-OPEN-SEEDED Read the seeded season's opening flow through its prompt count", async ({
     qa,
   }) => openSeeded(qa, "preview"));
@@ -651,6 +737,9 @@ test.describe("Pool lifecycle writes", () => {
   test("ADM-153 Archive… on a finished season warns that no impact certificate can be made afterwards", async ({
     qa,
   }) => archiveSeason(qa, "write"));
+  test("QA-SEED-NEXT-SEASON Prepare the next season and leave it unopened for ADM-209", async ({
+    qa,
+  }) => seedNextSeason(qa, "write"));
   test("ADM-209 Open an already seeded season with Open to the Garden", async ({ qa }) =>
     openSeeded(qa, "write"));
   test("ADM-159 Accept names who asks and says where it stands on its own row", async ({ qa }) =>
