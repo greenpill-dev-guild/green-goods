@@ -21,6 +21,8 @@ const posthogMock = vi.hoisted(() => ({
   get_distinct_id: vi.fn(() => "test-distinct-id"),
   identify: vi.fn(),
   init: vi.fn(),
+  getFeatureFlag: vi.fn(),
+  onFeatureFlags: vi.fn(),
   register: vi.fn(),
   reset: vi.fn(),
 }));
@@ -319,6 +321,31 @@ describe("initializePostHog", () => {
       expect.objectContaining({ garden_address: "0x1" }),
       { timestamp: expect.any(Date), uuid: expect.any(String), skip_client_rate_limiting: true }
     );
+  });
+});
+
+describe("Profile username rollout", () => {
+  it("opens only on a fresh boolean enable and closes on an evaluation failure", async () => {
+    vi.resetModules();
+    const { initializePostHog } = await import("../../modules/app/posthog-browser");
+    const rollout = await import("../../modules/ens/registration-rollout");
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
+
+    initializePostHog("username-rollout-test");
+    const notify = posthogMock.onFeatureFlags.mock.calls.at(-1)?.[0];
+    expect(notify).toBeTypeOf("function");
+    posthogMock.getFeatureFlag.mockReturnValue("control");
+    notify([], {}, { errorsLoading: false });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
+    posthogMock.getFeatureFlag.mockReturnValue(true);
+    notify(["profile-ens-registration"], {}, { errorsLoading: false });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(true);
+    expect(posthogMock.getFeatureFlag).toHaveBeenCalledWith("profile-ens-registration", {
+      send_event: false,
+      fresh: true,
+    });
+    notify([], {}, { errorsLoading: true });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
   });
 });
 

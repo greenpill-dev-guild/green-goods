@@ -5,6 +5,8 @@ import { getAppContext, restoreExceptionTopLevelProps, track } from "./posthog";
 import { isReportingCeremonyPath, redactPrivatePaths } from "./private-paths";
 import { getTelemetrySegmentation } from "./telemetry-context";
 import { registerTelemetrySink } from "./telemetry-sink";
+import { setEnsRegistrationEnabled } from "../ens/registration-rollout";
+import { ENS_REGISTRATION_FLAG } from "../../public-contracts/ens-registration";
 
 const POSTHOG_API_HOST = "https://us.i.posthog.com";
 const EXTENSION_TAB_ERROR = /^No tab with id: \d+\.$/;
@@ -209,6 +211,13 @@ export function initializePostHog(apiKey: string): void {
       segmentEvent,
     ],
     debug: import.meta.env.VITE_POSTHOG_DEBUG === "true",
+  });
+
+  posthog.onFeatureFlags((_flags, _variants, context) => {
+    setEnsRegistrationEnabled(
+      context?.errorsLoading !== true &&
+        posthog.getFeatureFlag(ENS_REGISTRATION_FLAG, { send_event: false, fresh: true }) === true
+    );
   });
 
   registerTelemetrySink({

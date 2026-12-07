@@ -32,7 +32,7 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:0e8c89730dbd60c6dbb84c4a767ac439a7b8130492ddb767f46e40d973a028b7"
+source_digest: "sha256:33329b831540629b1423a83355f2c7ecd2a16bc7308bb04bed633ffb457d2f33"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
@@ -112,7 +112,7 @@ The route constants are exported by these Shared files:
 
 ## Package exports
 
-551 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
+555 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
 
 ### @green-goods/contracts
 
@@ -123,18 +123,18 @@ The route constants are exported by these Shared files:
 
 ### @green-goods/shared
 
-549 specifiers. Open a group to see its specifiers.
+553 specifiers. Open a group to see its specifiers.
 
 | Group | Specifiers |
 |---|---|
 | `./__tests__` | 5 |
 | `./components` | 77 |
 | `./config` | 17 |
-| `./hooks` | 267 |
+| `./hooks` | 269 |
 | `./i18n` | 8 |
-| `./modules` | 62 |
+| `./modules` | 63 |
 | `./providers` | 10 |
-| `./public-contracts` | 8 |
+| `./public-contracts` | 9 |
 | `./stores` | 10 |
 | `./styles` | 4 |
 | `./types` | 10 |
@@ -342,7 +342,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./hooks` (267)</summary>
+<summary>`./hooks` (269)</summary>
 
 **`./hooks`** (2)
 
@@ -554,13 +554,15 @@ The route constants are exported by these Shared files:
 | `./hooks/cookie-jar/useCookieJarWithdraw` | `./src/hooks/cookie-jar/useCookieJarWithdraw.ts` |
 | `./hooks/cookie-jar/useGardenCookieJars` | `./src/hooks/cookie-jar/useGardenCookieJars.ts` |
 
-**`./hooks/ens`** (5)
+**`./hooks/ens`** (7)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/ens/useAddressDisplayName` | `./src/hooks/ens/useAddressDisplayName.ts` |
+| `./hooks/ens/useEnsRegistrationEnabled` | `./src/hooks/ens/useEnsRegistrationEnabled.ts` |
 | `./hooks/ens/useENSRegistrationStatus` | `./src/hooks/ens/useENSRegistrationStatus.ts` |
 | `./hooks/ens/useGreenGoodsEnsName` | `./src/hooks/ens/useGreenGoodsEnsName.ts` |
+| `./hooks/ens/useProfileEnsRegistration` | `./src/hooks/ens/useProfileEnsRegistration.ts` |
 | `./hooks/ens/useProtocolMemberStatus` | `./src/hooks/ens/useProtocolMemberStatus.ts` |
 | `./hooks/ens/useSlugAvailability` | `./src/hooks/ens/useSlugAvailability.ts` |
 
@@ -770,7 +772,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./modules` (62)</summary>
+<summary>`./modules` (63)</summary>
 
 **`./modules`** (4)
 
@@ -839,6 +841,12 @@ The route constants are exported by these Shared files:
 | `./modules/data/ipfs/client` | `./src/modules/data/ipfs/client.ts` |
 | `./modules/data/ipfs/resolve` | `./src/modules/data/ipfs/resolve.ts` |
 | `./modules/data/ipfs/upload` | `./src/modules/data/ipfs/upload.ts` |
+
+**`./modules/ens`** (1)
+
+| Specifier | Target |
+|---|---|
+| `./modules/ens/slug` | `./src/modules/ens/slug.ts` |
 
 **`./modules/job-queue`** (4)
 
@@ -925,12 +933,13 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./public-contracts` (8)</summary>
+<summary>`./public-contracts` (9)</summary>
 
 | Specifier | Target |
 |---|---|
 | `./public-contracts` | `./src/public-contracts/index.ts` |
 | `./public-contracts/core` | `./src/public-contracts/core.ts` |
+| `./public-contracts/ens-registration` | `./src/public-contracts/ens-registration.ts` |
 | `./public-contracts/garden-slug` | `./src/public-contracts/garden-slug.ts` |
 | `./public-contracts/join-requests` | `./src/public-contracts/join-requests.ts` |
 | `./public-contracts/public-impact` | `./src/public-contracts/public-impact.ts` |
