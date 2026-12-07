@@ -646,8 +646,12 @@ export async function myGardenCard(qa: QaCase) {
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
-  await app.getByRole("link", { name: "Profile", exact: true }).click();
-  await expect(app.getByRole("heading", { name: "My gardens", exact: true })).toBeVisible();
+  // A click while the App is still settling can leave it on Home, so press Profile until it opens.
+  const mine = app.getByRole("heading", { name: "My gardens", exact: true });
+  await expect(async () => {
+    await app.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(mine).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
   const card = app.getByRole("listitem").filter({ has: app.getByText(name, { exact: true }) });
   const none = app.getByText("No gardens yet", { exact: true });
   await expect(card.or(none).first()).toBeVisible({ timeout: 45_000 });
