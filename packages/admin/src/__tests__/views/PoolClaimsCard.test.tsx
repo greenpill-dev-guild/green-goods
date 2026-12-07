@@ -580,7 +580,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));
-        await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent));
+        await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent, undefined));
       });
 
       // DL-195: in a pool with voucher bookings the subline names every kind of row it can hold.

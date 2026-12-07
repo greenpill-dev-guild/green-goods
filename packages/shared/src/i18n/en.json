@@ -9570,7 +9570,6 @@
   "hub.garden.pool.voucher.fact.visit": "Visit",
   "hub.garden.pool.voucher.fact.hubDay": "{hours}-hour hub day",
   "hub.garden.pool.voucher.row.notSent": "Not sent",
-  "hub.garden.pool.voucher.queue.reportToSend": "Report to send",
   "hub.garden.pool.voucher.report.send": "Send for Confirmation",
   "hub.garden.pool.voucher.report.notSentTitle": "Reported, not sent yet",
   "hub.garden.pool.voucher.report.notSentBody": "The report is on the promise, but it hasn’t gone to {name} to confirm. Send it now.",

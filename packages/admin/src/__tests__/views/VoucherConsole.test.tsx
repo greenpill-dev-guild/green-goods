@@ -280,7 +280,7 @@ describe("the issuer's acts in the Promises console", () => {
       },
     };
     offers([unsent], { reportVisit });
-    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send for Confirmation…" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));

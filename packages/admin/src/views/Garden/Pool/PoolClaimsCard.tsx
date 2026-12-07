@@ -189,7 +189,8 @@ export function PoolClaimsCard({
       // A report goes from the steward's own account (PRD-1668), never as a Safe file.
       reportVisit: async (booking, entry) => {
         await vouchers.acts.reportVisit(booking, entry);
-        record(bookingRowKey(booking), "report");
+        // With no entry the report was already on the promise: only its send went out.
+        record(bookingRowKey(booking), entry ? "report" : "send");
       },
       proposeReturn: async (booking, ceiling) => {
         await vouchers.acts.proposeReturn(booking, ceiling);
