@@ -28,7 +28,7 @@ export interface SourceUpgradeCompilerJob {
 export type SourceUpgradeCompilerJobs = Record<string, SourceUpgradeCompilerJob>;
 const UUPS_SELF =
   "lib/tokenbound/lib/openzeppelin-contracts/contracts/proxy/utils/UUPSUpgradeable.sol:UUPSUpgradeable.__self";
-const RECEIVER_ROUTER =
+export const RECEIVER_ROUTER =
   "node_modules/@chainlink/contracts-ccip/contracts/applications/CCIPReceiver.sol:CCIPReceiver.i_ccipRouter";
 const SETTLEMENT_STORAGE = "src/modules/Settlement/Storage.sol:SettlementModuleStorage.";
 function requireProof(condition: unknown, label: string): asserts condition {
@@ -179,28 +179,14 @@ function artifactProof(key: string, artifact: VoucherArtifact, job: SourceUpgrad
     same(keccak256(toUtf8Bytes(content)), object(pin).keccak256, `source content ${path}`);
   }
 }
-function materialize(
-  tx: SourceUpgradeDeployment,
-  m: SourceUpgradeManifest,
+function writeRuntimeImmutables(
+  runtimeTemplate: string,
   artifact: VoucherArtifact,
   names: Map<string, string>,
+  expected: Map<string, string>,
 ) {
-  requireProof(/^0x(?:[0-9a-fA-F]{2})+$/.test(tx.runtimeTemplate), "invalid linked runtime");
-  const bytes = Buffer.from(tx.runtimeTemplate.slice(2), "hex");
-  const expected = new Map<string, string>(
-    tx.kind === "library"
-      ? Object.keys(tx.immutableReferences ?? {}).length
-        ? [["library_deploy_address", tx.address]]
-        : []
-      : [[UUPS_SELF, tx.address]],
-  );
-  if (tx.key === SOURCE_UPGRADE_TARGETS.settlement) {
-    requireProof(m.settlement, "missing Settlement constructor values");
-    expected.set(RECEIVER_ROUTER, m.settlement.router);
-    expected.set(`${SETTLEMENT_STORAGE}CCIP_ROUTER`, m.settlement.router);
-    expected.set(`${SETTLEMENT_STORAGE}SOURCE_CHAIN_SELECTOR`, m.settlement.sourceSelector);
-    expected.set(`${SETTLEMENT_STORAGE}DESTINATION_EVM_CHAIN_ID`, m.settlement.destinationChainId);
-  }
+  requireProof(/^0x(?:[0-9a-fA-F]{2})+$/.test(runtimeTemplate), "invalid linked runtime");
+  const bytes = Buffer.from(runtimeTemplate.slice(2), "hex");
   const occupied = new Set<number>();
   const occupy = (start: number, length: number) => {
     requireProof(
@@ -215,8 +201,8 @@ function materialize(
   for (const libs of Object.values(artifact.deployedBytecode.linkReferences ?? {}))
     for (const refs of Object.values(libs)) for (const ref of refs) occupy(ref.start, ref.length);
   const seen = new Set<string>();
-  for (const [id, ranges] of Object.entries(tx.immutableReferences ?? {})) {
-    const identity = id === "library_deploy_address" && tx.kind === "library" ? id : names.get(id);
+  for (const [id, ranges] of Object.entries(artifact.deployedBytecode.immutableReferences ?? {})) {
+    const identity = id === "library_deploy_address" ? id : names.get(id);
     requireProof(identity && expected.has(identity), `unknown immutable identity ${id}`);
     requireProof(ranges.length > 0, "empty immutable ranges");
     const constructorValue = expected.get(identity);
@@ -235,6 +221,41 @@ function materialize(
   }
   for (const identity of expected.keys()) requireProof(seen.has(identity), `missing required immutable ${identity}`);
   return `0x${bytes.toString("hex")}`;
+}
+
+/** Bind the linked runtime to the original compiler job and the exact constructor values. */
+export function materializeCreateRuntime(
+  key: string,
+  runtimeTemplate: string,
+  artifact: VoucherArtifact,
+  job: SourceUpgradeCompilerJob,
+  immutables: Record<string, string>,
+) {
+  artifactProof(key, artifact, job);
+  return writeRuntimeImmutables(runtimeTemplate, artifact, declarations(job), new Map(Object.entries(immutables)));
+}
+
+function materialize(
+  tx: SourceUpgradeDeployment,
+  m: SourceUpgradeManifest,
+  artifact: VoucherArtifact,
+  names: Map<string, string>,
+) {
+  const expected = new Map<string, string>(
+    tx.kind === "library"
+      ? Object.keys(tx.immutableReferences ?? {}).length
+        ? [["library_deploy_address", tx.address]]
+        : []
+      : [[UUPS_SELF, tx.address]],
+  );
+  if (tx.key === SOURCE_UPGRADE_TARGETS.settlement) {
+    requireProof(m.settlement, "missing Settlement constructor values");
+    expected.set(RECEIVER_ROUTER, m.settlement.router);
+    expected.set(`${SETTLEMENT_STORAGE}CCIP_ROUTER`, m.settlement.router);
+    expected.set(`${SETTLEMENT_STORAGE}SOURCE_CHAIN_SELECTOR`, m.settlement.sourceSelector);
+    expected.set(`${SETTLEMENT_STORAGE}DESTINATION_EVM_CHAIN_ID`, m.settlement.destinationChainId);
+  }
+  return writeRuntimeImmutables(tx.runtimeTemplate, artifact, names, expected);
 }
 /** The host supplies untouched compiler output and binds this evidence into the rehearsal/envelope. */
 export function materializeSourceUpgradeRuntimes(

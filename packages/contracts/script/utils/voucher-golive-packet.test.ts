@@ -4,6 +4,7 @@ import { getAddress, Interface } from "ethers";
 import { describe, expect, it } from "vitest";
 import clc from "../../config/clc-garden-exchanges.json";
 import packet from "../../config/voucher-golive-packet.json";
+import { reviewedEndpointDeployments } from "./voucher-golive-endpoints";
 import {
   buildVoucherGoLivePlan,
   inspectVoucherGoLiveManifest,
@@ -38,6 +39,20 @@ describe("voucher go-live packet (PRD-1100)", () => {
   it("matches the committed transaction plan", () => {
     const committed = JSON.parse(readFileSync(path.join(__dirname, "../..", VOUCHER_GOLIVE_PLAN), "utf8"));
     expect(committed).toEqual(buildVoucherGoLivePlan(packet, clc));
+  });
+
+  it("binds the deploy command's CREATE predictions to the committed endpoint addresses", () => {
+    const committed: VoucherGoLivePlan = JSON.parse(
+      readFileSync(path.join(__dirname, "../..", VOUCHER_GOLIVE_PLAN), "utf8"),
+    );
+    const reviewed = reviewedEndpointDeployments(committed);
+    expect(reviewed.deployments.map(({ nonce, address }) => [nonce, address])).toEqual([
+      [37, "0xdCF7480809a0b98609343EB6dEa62A79e72e2525"],
+      [38, "0x32B06BdD3084A5252FFb700f270795ad410d6a1f"],
+      [39, "0xfdBe5e8FCb4a2B2F79BBdf4F5aa1F5334726B069"],
+    ]);
+    reviewed.deployments[1].address = reviewed.deployments[2].address;
+    expect(() => reviewedEndpointDeployments(committed)).toThrow("Predicted address differs");
   });
 
   it("sends the six TAS pool deployments, then the escrow library and both implementations, from one nonce run", () => {
