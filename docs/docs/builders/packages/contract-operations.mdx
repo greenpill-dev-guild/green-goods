@@ -8,7 +8,7 @@ generated: true
 generator: scripts/docs/generate.mjs
 generated_from:
   - packages/contracts/script/cli/operations.mjs
-source_digest: "sha256:07857528166edbbd86a0cc789942ed8661b8b2a496fd865195e1f389f28911da"
+source_digest: "sha256:d0b8045b4c4bfc02e9b1abb0dbae33089036a4eaafdb4f1bb3a969aa7c9f0d4a"
 source_of_truth:
   - packages/contracts/script/cli/operations.mjs
 ---
@@ -18,7 +18,7 @@ import {CopyCommand} from "@site/src/components/docs";
 
 # Contract operations
 
-Generated from the package-owned CLI definitions: 104 operations in 15 groups. Every command runs as `bun run contracts -- <command>` from the repository root; `bun run contracts -- help` lists them and `--help` after any command explains it. Deployments, upgrades, migrations, and repairs require an explicit network and execution mode.
+Generated from the package-owned CLI definitions: 105 operations in 15 groups. Every command runs as `bun run contracts -- <command>` from the repository root; `bun run contracts -- help` lists them and `--help` after any command explains it. Deployments, upgrades, migrations, and repairs require an explicit network and execution mode.
 
 `--explain --json` describes resolution without credentials, service access, or execution. Broadcasts require release authorization. Planning, compilation, simulation, and upload can write artifacts. Read the owning runbook before executing an operation.
 
@@ -137,7 +137,7 @@ No options beyond the command itself.
 |---|---|---|
 | <CopyCommand command="bun run contracts -- status --network &lt;network&gt;" /> | localhost, sepolia, arbitrum, celo, mainnet | none |
 
-### Release (16)
+### Release (17)
 
 Run a release session step by step with its transaction boundaries.
 
@@ -206,6 +206,12 @@ Options: `--manifest <value> (required)`, `--plan <value> (required)`, `--rehear
 | Command | Networks | Modes |
 |---|---|---|
 | <CopyCommand command="bun run contracts -- release steward-safe-execution --mode verify --manifest &lt;value&gt; --plan &lt;value&gt; --rehearsal &lt;value&gt; --roster &lt;value&gt; --output &lt;value&gt;" /> | not network-scoped | prepare, broadcast, adopt, activation, verify |
+
+Options: `--receipt <value>`.
+
+| Command | Networks | Modes |
+|---|---|---|
+| <CopyCommand command="bun run contracts -- release voucher-endpoints --mode &lt;mode&gt;" /> | not network-scoped | simulate, broadcast, verify |
 
 ### Settlement (23)
 
