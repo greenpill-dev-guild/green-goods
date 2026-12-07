@@ -30,6 +30,14 @@ describe("the pilot's live service route", () => {
     expect(same(route.core.owner, arbitrumPilot.endpointOwner)).toBe(true);
   });
 
+  // An upgrade recorded without a re-pin, or a re-pin without its record, would fail every
+  // voucher read closed in the Hub while this suite stayed green (PRD-1676).
+  it("pins the core implementation the Arbitrum record names", () => {
+    expect(
+      same(route.core.implementation.address, arbitrumLatest.commitmentPoolingModuleImpl)
+    ).toBe(true);
+  });
+
   it("names the access manager on each Safe-owned deployment pin, and never on a voucher token", () => {
     const issuer = GREEN_GOODS_ISSUER_DEPLOYMENT;
     const managed = [

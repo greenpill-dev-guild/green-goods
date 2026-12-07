@@ -2,6 +2,7 @@ import { encodeFunctionData, getAddress, parseEventLogs, type Address, type Hex 
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { hashes } from "./qa-request-journey";
+import { passUploadTerms } from "./qa-learning-reflection";
 import { canonicalReceipt } from "./qa-receipt";
 import {
   abi,
@@ -60,6 +61,8 @@ async function seed(qa: QaCase, id: SeedCase) {
     acceptsCall,
   });
   await form.getByRole("button", { name: "Create Promise", exact: true }).click();
+  // The first upload of a session asks for the Terms of Use, before the wallet is asked.
+  await passUploadTerms(hub, qa);
   const created = await creation(await sent(qa), ctx.creator);
   expect(created).toMatchObject({ poolId: ctx.poolId, cycleId });
   await expect(form.getByText("The promise is created", { exact: true })).toBeVisible({

@@ -133,6 +133,7 @@ function mapPayoutPlans(
       payoutPlanId: planId,
       commitmentId: integer(row.commitmentId),
       finalized: row.finalized === true,
+      payablePayoutCount: number(row.payablePayoutCount),
       rows,
     };
   });
@@ -248,6 +249,10 @@ export async function getPoolFundingLedger(
               status: String(row.status),
               createdAt: number(row.createdAt),
               acknowledgmentSent: row.acknowledgmentSent === true,
+              txHash:
+                typeof row.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(row.txHash)
+                  ? (row.txHash.toLowerCase() as `0x${string}`)
+                  : null,
             },
           ]
         : []

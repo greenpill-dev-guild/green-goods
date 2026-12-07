@@ -512,6 +512,13 @@ contract LinkedWorkAdd40Test is LinkedWorkAddBoundCase {
     }
 }
 
+/// @dev PRD-1608 raised the linked-works bound to 500; this case measures the new ceiling.
+contract LinkedWorkAdd500Test is LinkedWorkAddBoundCase {
+    function _size() internal pure override returns (uint256) {
+        return 500;
+    }
+}
+
 contract LinkedWorkFreeze8Test is LinkedWorkFreezeBoundCase {
     function _size() internal pure override returns (uint256) {
         return 8;
@@ -539,6 +546,13 @@ contract LinkedWorkFreeze32Test is LinkedWorkFreezeBoundCase {
 contract LinkedWorkFreeze40Test is LinkedWorkFreezeBoundCase {
     function _size() internal pure override returns (uint256) {
         return 40;
+    }
+}
+
+/// @dev PRD-1608 raised the linked-works bound to 500; this case measures the new ceiling.
+contract LinkedWorkFreeze500Test is LinkedWorkFreezeBoundCase {
+    function _size() internal pure override returns (uint256) {
+        return 500;
     }
 }
 

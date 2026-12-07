@@ -380,7 +380,8 @@ describe("live service access", () => {
     expect(proofs).toHaveLength(2);
   });
 
-  it("sends one exact finite approval with a member-owned EOA and confirmed Gnosis readback", async () => {
+  // PRD-1599: one capped allowance (what the member holds, never unlimited) serves later bookings too.
+  it("sends one capped finite approval with a member-owned EOA and confirmed Gnosis readback", async () => {
     const f = fixture();
     const result = await f.adapter().execute(key, f.action);
     expect(result.kind).toBe("onchain");
@@ -392,7 +393,7 @@ describe("live service access", () => {
         chainId: 100,
         address: f.row.authorization.token,
         functionName: "approve",
-        args: [f.route.destination.address, 100n],
+        args: [f.route.destination.address, 200n],
         value: 0n,
       }),
       expect.anything()
@@ -466,7 +467,7 @@ describe("live service access", () => {
     f.setFailReceipt(false);
     const restored = await f.adapter().read(key);
     expect(f.storage.size).toBe(0);
-    expect(restored.voucherSetups[0]!.destination!.allowance).toBe(100n);
+    expect(restored.voucherSetups[0]!.destination!.allowance).toBe(200n);
     expect(f.sender.sendContractCall).toHaveBeenCalledOnce();
   });
 
@@ -480,7 +481,7 @@ describe("live service access", () => {
     f.setFailReceipt(false);
     const restored = await f.adapter().read(key);
     expect(f.storage.size).toBe(0);
-    expect(restored.voucherSetups[0]!.destination!.allowance).toBe(100n);
+    expect(restored.voucherSetups[0]!.destination!.allowance).toBe(200n);
     expect(f.sender.sendContractCall).toHaveBeenCalledOnce();
   });
 

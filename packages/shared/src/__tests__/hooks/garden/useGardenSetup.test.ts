@@ -66,7 +66,8 @@ function chainAnswers(overrides: Record<string, unknown> = {}) {
     getGardenCommunity: SOMEONE,
     getGardenSignalPools: [SOMEONE],
     getGardenJars: [SOMEONE],
-    getPoolByGarden: 3n,
+    // The contract answers `(uint256 poolId, Pool pool)`, which viem decodes as a pair.
+    getPoolByGarden: [3n, { garden: GARDEN, state: 3 }],
     gardenNameReserve: 0n,
     getRegistrationFee: 1n,
     token: [42161n, TOKEN, 18n],
@@ -94,6 +95,20 @@ describe("useGardenSetup", () => {
   beforeEach(() => {
     mockReadContract.mockReset();
     warn.mockClear();
+  });
+
+  it("reads a garden with a pool as having its commitment pool, and one without as missing it", async () => {
+    chainAnswers();
+    const pooled = await readSteps();
+    expect(pooled.steps.find((step) => step.id === "commitmentPool")).toMatchObject({
+      status: "done",
+    });
+
+    chainAnswers({ getPoolByGarden: [0n, { garden: ZERO, state: 0 }] });
+    const unpooled = await readSteps();
+    expect(unpooled.steps.find((step) => step.id === "commitmentPool")).toMatchObject({
+      status: "missing",
+    });
   });
 
   it("waits for a Green Goods update, not the team, while no mint opens a settlement account", async () => {

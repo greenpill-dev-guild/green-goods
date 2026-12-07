@@ -17,6 +17,7 @@ export const VOUCHER_CONTRACTS = [
   { name: "VoucherServiceConsentLib", source: "src/lib/VoucherService/VoucherServiceConsentLib.sol" },
   { name: "VoucherServiceResultLib", source: "src/lib/VoucherService/VoucherServiceResultLib.sol" },
   { name: "VoucherRedemptionTransfers", source: "src/libraries/VoucherRedemptionTransfers.sol" },
+  { name: "VoucherEscrowLib", source: "src/lib/VoucherService/VoucherEscrowLib.sol" },
   ...["VoucherEntitlementModule", "VoucherRedemptionModule", "GnosisVoucherAdapter", "GnosisVoucherEscrow"].map(
     (name) => ({ name, source: `src/modules/${name}.sol` }),
   ),
@@ -269,6 +270,7 @@ export function buildVoucherPlan(input: unknown, artifacts: VoucherArtifacts, so
     ],
     gnosis: [
       ["VoucherRedemptionTransfers", "library"],
+      ["VoucherEscrowLib", "library"],
       ["GnosisVoucherAdapter", "implementation"],
       ["GnosisVoucherAdapter", "proxy"],
       ["GnosisVoucherEscrow", "implementation"],

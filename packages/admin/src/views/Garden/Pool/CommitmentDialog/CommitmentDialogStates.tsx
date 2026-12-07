@@ -88,6 +88,66 @@ export function CommitmentDialogNotFound({
 }
 
 /**
+ * The panel when the first read of the commitment failed, so there is nothing to show yet. Nothing
+ * about the promise changed because a read failed, and it tries again on its own (PRD-1648).
+ */
+export function CommitmentDialogReadError({
+  garden,
+  onRetry,
+}: {
+  garden: Address;
+  onRetry: () => void;
+}) {
+  const { formatMessage } = useIntl();
+  const navigate = useNavigate();
+
+  return (
+    <div className="p-4" data-component="CommitmentDialogPanel" data-state="read-error">
+      <EmptyState
+        tone="error"
+        icon={<RiErrorWarningLine />}
+        title={formatMessage({
+          id: "hub.garden.pool.commitment.readError.title",
+          defaultMessage: "Couldn’t reach the promise’s records",
+        })}
+        description={formatMessage({
+          id: "hub.garden.pool.commitment.readError.body",
+          defaultMessage:
+            "The read failed, so nothing is shown yet. Nothing about the promise or its payout changed. It tries again on its own.",
+        })}
+        action={
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              emphasis="secondary"
+              size="compact"
+              leadingIcon={<RiRefreshLine className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => onRetry()}
+            >
+              {formatMessage({
+                id: "hub.garden.pool.commitment.notFound.retry",
+                defaultMessage: "Retry",
+              })}
+            </Button>
+            <Button
+              type="button"
+              emphasis="tertiary"
+              size="compact"
+              onClick={() => navigate(adminRoutes.gardenPool({ gardenId: garden }))}
+            >
+              {formatMessage({
+                id: "hub.garden.pool.commitment.notFound.back",
+                defaultMessage: "Back to Pool",
+              })}
+            </Button>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
+/**
  * The panel on a chain that does not serve pooling yet. No query ever ran, so
  * there is nothing to retry — only a way back to the pool.
  */

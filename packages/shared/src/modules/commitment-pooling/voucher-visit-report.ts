@@ -22,7 +22,7 @@ import { serviceTuple } from "./service-access-chain-values";
 import { SERVICE_ISSUER_ROUTES } from "./service-issuer-metadata";
 import type { ServiceIssuerRoute } from "./service-issuer-types";
 import { type CommitmentVisitRecord, parseCommitmentEvidenceDocument } from "./evidence";
-import type { VoucherVisitReport } from "./voucher-console";
+import type { VoucherVisitReport, VoucherVisitReportEntry } from "./voucher-console";
 
 /** The issuer catalog's unit for a voucher that redeems for visits to a hub (Tech and Sun's). */
 const VISIT_SERVICE_UNIT = "hub visits";
@@ -73,6 +73,32 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
     photos,
     ...(note ? { note } : {}),
   };
+}
+
+/**
+ * The report record the steward's entry pins as evidence, checked as a reader will check it: a
+ * day that exists, attendance, and usable hours within the visit's hours. It also refuses a day
+ * after `today` (`YYYY-MM-DD`, the steward's own), and a member who never checked in yet had the
+ * whole day. Throws on anything else, so a malformed report is never sent.
+ */
+export function voucherVisitReportRecord(
+  entry: Pick<VoucherVisitReportEntry, "visitedOn" | "checkedIn" | "usableHours">,
+  ofHours: number,
+  today?: string
+): CommitmentVisitRecord {
+  if (today !== undefined && entry.visitedOn > today)
+    throw new Error("A visit can't be reported before its day");
+  if (!entry.checkedIn && entry.usableHours >= ofHours)
+    throw new Error("A visit without a check-in can't have had the whole day");
+  const record = {
+    visitedOn: entry.visitedOn,
+    checkedIn: entry.checkedIn,
+    usableHours: entry.usableHours,
+    ofHours,
+  } as const;
+  if (!parseVoucherVisitReport({ version: 1, visit: record }))
+    throw new Error("Visit report is malformed");
+  return record;
 }
 
 /**
@@ -138,6 +164,18 @@ async function readReport(
 const POOL_STEWARD_ROLES = new Set(["steward", "owner"]);
 
 type RoleChanges = Awaited<ReturnType<typeof getGardenRoleChanges>>;
+
+/**
+ * An evidence document by CID. The document store loads only when a visit's evidence is read: it
+ * binds the IPFS gateway as it loads, which most readers of this module never need.
+ */
+export async function readVisitEvidenceDocument(
+  cid: string,
+  options?: { timeoutMs?: number }
+): Promise<unknown> {
+  const { commitmentDocumentStore } = await import("./document-store");
+  return commitmentDocumentStore.readJson(cid, options);
+}
 
 /**
  * Whether `account` held a pool steward's role when the evidence landed, at `at` seconds. The

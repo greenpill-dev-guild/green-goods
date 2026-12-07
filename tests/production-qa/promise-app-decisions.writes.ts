@@ -11,6 +11,7 @@ import {
   metadata,
   type PromiseFixture,
 } from "./qa-promise-transition";
+import { NOT_YET_FIXTURE } from "./qa-app-promise";
 import { UPLOADS } from "./qa-learning-reflection";
 import { blocked, expect, profile, test, type QaCase } from "./qa-test";
 
@@ -65,14 +66,20 @@ test.describe("Withdraw before take-up", () => {
     await expect(app.getByRole("region", { name: "History", exact: true })).toContainText(reason, {
       timeout: 90000,
     });
-    await app.goto(new URL("/home/" + f.garden, profile.appOrigin).href);
-    await app.getByTestId("tab-pool").click();
-    const status = app.getByRole("combobox", { name: "Status", exact: true });
-    await expect(status.or(app.getByText("No promises yet", { exact: true })).first()).toBeVisible({
-      timeout: 45000,
-    });
-    if (await status.isVisible()) await status.selectOption("live");
-    await expect(app.getByRole("button").filter({ hasText: f.title })).toHaveCount(0);
+    // The pool tab reads its list from the indexer once per page load, so a list read just after
+    // the withdraw can still show the promise as live. Each look loads the tab again.
+    await expect(async () => {
+      await app.goto(new URL("/home/" + f.garden, profile.appOrigin).href);
+      await app.getByTestId("tab-pool").click();
+      const status = app.getByRole("combobox", { name: "Status", exact: true });
+      await expect(
+        status.or(app.getByText("No promises yet", { exact: true })).first()
+      ).toBeVisible({ timeout: 45000 });
+      if (await status.isVisible()) await status.selectOption("live");
+      await expect(app.getByRole("button").filter({ hasText: f.title })).toHaveCount(0, {
+        timeout: 15000,
+      });
+    }, "the withdrawn promise leaves the pool's live list").toPass({ timeout: 180_000 });
     await inbox(app, f, "History");
   });
 });
@@ -84,7 +91,8 @@ test.describe("Dispute authority", () => {
   }) => {
     const f = await fixture(
         "PWA-157",
-        "Needs the ready PWA-157 promise and a garden member outside all dispute roles."
+        "Needs the ready PWA-157 promise and a garden member outside all dispute roles.",
+        NOT_YET_FIXTURE
       ),
       { b } = actors();
     const named = await read("getConfirmers", f.id);
@@ -113,7 +121,8 @@ test.describe("Independent App decisions", () => {
   }) => {
     const f = await fixture(
         "PWA-157",
-        "Needs a separate ready, zero-reward promise the QA steward may dispute."
+        "Needs a separate ready, zero-reward promise the QA steward may dispute.",
+        NOT_YET_FIXTURE
       ),
       { a } = actors();
     if (f.row.state !== 4 || !(await steward(f.garden, a)))

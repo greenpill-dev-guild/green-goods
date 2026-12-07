@@ -20,7 +20,7 @@
  * @module modules/commitment-pooling/voucher-console
  */
 
-import { parseUnits, type Hex } from "viem";
+import { type Hex, parseUnits } from "viem";
 import type { Address } from "../../types/domain";
 import type { IssuerSafeThreshold } from "./service-access-wallet-types";
 
@@ -110,6 +110,15 @@ export interface VoucherVisitReport {
   usableHours: number;
   ofHours: number;
   photos: number;
+  note?: string;
+}
+
+/** What the steward enters to report a visit; the day's hours come from the booking. */
+export interface VoucherVisitReportEntry {
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  photos: readonly File[];
   note?: string;
 }
 
@@ -241,6 +250,8 @@ export interface VoucherConsoleSnapshot {
   incomplete?: boolean;
   /** Unavailable until the voucher pilot deployment is adopted and its reads are wired. */
   status: "observed" | "unavailable";
+  /** Why a live read is unavailable (see VoucherConsoleUnavailableReason); absent otherwise. */
+  reason?: "route-changed" | "chain-unreadable" | "index-unavailable";
   /** The source time the read was taken at; checks never trust a device clock alone. */
   observedAt: number;
   asks: readonly VoucherAsk[];
