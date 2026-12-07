@@ -671,11 +671,16 @@ test.describe("Read-only inspection of the Work start screen", () => {
     await expect(start).toHaveAttribute("data-screen", "promises");
     const own = start.getByRole("button", { name: /Log Work on Its Own/i });
     await expect(own).toBeVisible();
+    // A promise that only takes proof opens Add Proof at once; one with an action to choose opens
+    // its own step, which is what this reads. Its card names the action it needs.
     const card = start
       .locator('[data-component="PromiseCard"]:not([data-component="StartAsks"] *)')
+      .filter({ hasText: /Learning Reflection/i })
       .first();
     if (!(await card.isVisible()))
-      blocked("Needs an active promise for this QA gardener, distinct from an open ask.");
+      blocked(
+        "Needs an active garden-work promise for this QA gardener that asks for a Learning Reflection, distinct from an open ask."
+      );
     await card.click();
     await expect(start).toHaveAttribute("data-screen", "promise");
     await expect(start.getByRole("heading", { name: /action/i }).first()).toBeVisible();
