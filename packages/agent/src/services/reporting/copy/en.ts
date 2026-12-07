@@ -276,6 +276,8 @@ export const EN_REPORTING_COPY = {
   "publish.signLabel": "Review and publish",
   "publish.grantOffer":
     "Your passkey account can let Green Goods publish your future reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. Or publish just this report.",
+  "publish.grantLater":
+    "Next time, your passkey account can let Green Goods publish your reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. I'll ask with your next report.",
   "publish.allowReporting": "Allow reporting in chat",
   "publish.thisReportOnly": "Publish this report only",
   "publish.roleMissing":

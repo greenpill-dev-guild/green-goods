@@ -59,6 +59,10 @@ export class FakeAgent {
   /** The account this browser's challenge has proven, or was recognized for when it opened. */
   verifiedAccount: `0x${string}` | null = null;
   pairingCode = "481516";
+  /** Linked for a confirmed report: whether that report's signing is ready to open here. */
+  carriesOn: "waiting" | "ready" | null = null;
+  /** The challenge has run out, so reading it is refused. */
+  challengeGone = false;
   recovery: RecoveryStep["state"] = "started";
   recoveryCode = "271828";
   /** Outcome POSTs to lose before they reach the Agent, as a dropped connection would. */
@@ -116,6 +120,7 @@ export class FakeAgent {
       },
       ...(this.challengeState === "proof_verified" ? { pairingCode: this.pairingCode } : {}),
       ...(this.verifiedAccount ? { account: this.verifiedAccount } : {}),
+      ...(this.carriesOn ? { carriesOn: this.carriesOn } : {}),
     };
   }
 
@@ -147,7 +152,17 @@ export class FakeAgent {
       value: { ok: false, errorCode },
     });
     if (method === "POST" && path === "/challenges") return ok(this.challenge(), 201);
-    if (method === "GET" && path === "/challenges/ch-1") return ok(this.challenge());
+    if (method === "GET" && path === "/challenges/ch-1") {
+      return this.challengeGone ? refuse("access_required", 401) : ok(this.challenge());
+    }
+    if (method === "POST" && path === "/challenges/ch-1/continue") {
+      if (this.carriesOn !== "ready") return refuse("unavailable", 404);
+      // The report's own signing request, opened recognized as its link would be.
+      this.purpose = "publish_work";
+      this.challengeState = "paired";
+      this.carriesOn = null;
+      return ok(this.challenge(), 201);
+    }
     if (method === "POST" && path === "/challenges/ch-1/proof") {
       if (this.boundAccount && body?.account !== this.boundAccount) return refuse("forbidden", 403);
       this.verifiedAccount = body?.account as `0x${string}`;

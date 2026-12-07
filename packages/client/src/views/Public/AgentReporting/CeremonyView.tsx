@@ -30,6 +30,7 @@ type CeremonyViewProps = Pick<
   | "channelLabel"
   | "pairingCode"
   | "linkedAccount"
+  | "continuesToSigning"
   | "inAppBrowser"
   | "passkeyUnavailable"
   | "linkCopied"

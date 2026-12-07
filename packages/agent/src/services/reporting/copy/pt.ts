@@ -283,6 +283,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.signLabel": "Revisar e publicar",
   "publish.grantOffer":
     "Sua conta com passkey pode permitir que o Green Goods publique seus próximos relatos em {garden} depois que você confirmar cada um aqui: até {count} relatos em 24 horas, só relatos, revogável a qualquer momento. Ou publique só este relato.",
+  "publish.grantLater":
+    "Da próxima vez, sua conta com passkey pode permitir que o Green Goods publique seus relatos em {garden} depois que você confirmar cada um aqui: até {count} relatos em 24 horas, só relatos, revogável a qualquer momento. Vou perguntar no seu próximo relato.",
   "publish.allowReporting": "Permitir relatos no chat",
   "publish.thisReportOnly": "Publicar só este relato",
   "publish.roleMissing":
