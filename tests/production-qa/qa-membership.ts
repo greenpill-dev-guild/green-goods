@@ -1,9 +1,9 @@
 import { GuardRefusal, preflight } from "../fixtures/production-qa-guard";
 import { loadApproval, QA_APPROVAL_ENV } from "../fixtures/qa-signer";
-import { previewVerdict, untilIndexed } from "../fixtures/qa-write-safety";
+import { gatePreviewVerdict, untilIndexed } from "../fixtures/qa-write-safety";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import {
   createPublicClient,
@@ -289,7 +289,7 @@ export async function requireCurrentGrant(
 
 /** A writing step runs only after its read-only preview passed in this job. */
 export function previewPassed(preview: string) {
-  const decision = previewVerdict(preview, profile.evidenceDir);
+  const decision = gatePreviewVerdict(preview, profile.evidenceDir);
   if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
 }
 
@@ -369,34 +369,64 @@ function describeRoles(roles: RoleSnapshot) {
   return QA_ACCOUNTS.map((a) => `${a}: ${roles[a].join(", ") || "none"}`).join("; ");
 }
 
-function snapshotFile(caseId: string) {
+/**
+ * A case's starting roles, kept where the next job can find them. In a guarded job they go to the
+ * persistent claim ledger, keyed by case and garden rather than job: a job that changed roles and
+ * could not confirm them back leaves its record open, and the next job restores to it instead of
+ * reading the changed roles as its start. A read-only run keeps its own record in the evidence
+ * folder. Delete an open record by hand only when a person changed those roles on purpose.
+ */
+interface Baseline {
+  caseId: string;
+  /** The job that last adopted the record. */
+  job: string;
+  recordedAt: string;
+  roles: RoleSnapshot;
+  /** True until the end check finds every account holding exactly these roles. */
+  open: boolean;
+}
+
+function baselineFile(key: string) {
+  const ledger = process.env.GREEN_GOODS_QA_LEDGER;
+  const guarded = Boolean(process.env.GREEN_GOODS_QA_JOB && ledger);
   const tag = createHash("sha256")
-    .update([process.env.GREEN_GOODS_QA_JOB ?? "", caseId, membershipTarget().garden].join("|"))
+    .update([guarded ? "" : "preview", key, membershipTarget().garden].join("|"))
     .digest("hex")
     .slice(0, 16);
-  return join(profile.evidenceDir, `starting-roles-${caseId.toLowerCase()}-${tag}.json`);
+  const name = `${key.toLowerCase()}-${tag}.json`;
+  return guarded
+    ? join(ledger!, "role-baselines", name)
+    : join(profile.evidenceDir, `starting-roles-${name}`);
 }
+function readBaseline(key: string): Baseline | undefined {
+  const file = baselineFile(key);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+}
+function writeBaseline(key: string, baseline: Baseline) {
+  const file = baselineFile(key);
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  writeFileSync(file, JSON.stringify(baseline), { mode: 0o600 });
+}
+
+/** The roles each case's restoration may change, as its record step declared them. */
+const RESTORE_SCOPES = new Map<string, RoleScope>();
 
 /**
- * Records each QA account's roles before `caseId` changes any, in the private evidence folder. A
- * job keeps its first record, so a case run again in the same job still restores to where the job
- * began; a run without a job (read-only) records afresh.
+ * The roles recorded before `caseId` changed any, adopted by this job's record step. A case's own
+ * steps read this; without it they stop Blocked rather than change roles from an unknown start.
  */
-async function recordStartingRoles(caseId: string): Promise<RoleSnapshot> {
-  const file = snapshotFile(caseId);
-  if (process.env.GREEN_GOODS_QA_JOB && existsSync(file))
-    return JSON.parse(readFileSync(file, "utf8"));
-  const roles = await readRoles();
-  writeFileSync(file, JSON.stringify(roles), { mode: 0o600 });
-  return roles;
+export function startingRoles(caseId: string): RoleSnapshot {
+  const baseline = readBaseline(caseId);
+  if (!baseline || baseline.job !== (process.env.GREEN_GOODS_QA_JOB ?? ""))
+    return blocked(`Needs the QA accounts' roles recorded before ${caseId} in this job.`);
+  return baseline.roles;
 }
 
-/** The roles recorded before `caseId` changed any. */
-export function startingRoles(caseId: string): RoleSnapshot {
-  const file = snapshotFile(caseId);
-  if (!existsSync(file))
-    return blocked(`Needs the QA accounts' roles recorded before ${caseId} in this job.`);
-  return JSON.parse(readFileSync(file, "utf8"));
+/** The roles to put back after `caseId`: its open record from whichever job made it. */
+function rolesToRestore(caseId: string): RoleSnapshot {
+  const baseline = readBaseline(caseId);
+  if (!baseline) return blocked(`No starting roles were ever recorded for ${caseId}.`);
+  return baseline.roles;
 }
 
 /** One role of one QA account, to grant or to remove. */
@@ -564,18 +594,49 @@ export async function restoreRoles(qa: QaCase, target: RoleSnapshot, scope: Role
 export const rolesStepId = (caseId: string) => `QA-ROLES-${caseId}`;
 
 /**
- * Declares the read-only step that records each QA account's roles before `caseId` changes any.
- * Place it before the case's first step.
+ * Declares the step that records each QA account's roles before `caseId` changes any. Place it
+ * before the case's first step. When an earlier job left this case's record open (it changed roles
+ * and never confirmed them back), the step first returns the accounts in `scope` to that record, as
+ * the steward, under the QA-ROLES-<caseId> approval, and keeps it as this job's start. Otherwise it
+ * reads the roles now, and a rerun in the same job keeps the job's first record.
  */
-export function recordStartingRolesStep(caseId: string) {
+export function recordStartingRolesStep(caseId: string, scope: RoleScope) {
+  RESTORE_SCOPES.set(caseId, scope);
   test.describe(`${rolesStepId(caseId)} starting roles`, () => {
-    test.use({ identity: "steward" });
+    test.use({ identity: "steward", writes: true });
     test(`${rolesStepId(caseId)} Record each QA account's roles before ${caseId} changes any`, async ({
       qa,
     }) => {
-      const roles = await recordStartingRoles(caseId);
+      const job = process.env.GREEN_GOODS_QA_JOB ?? "";
+      const earlier = readBaseline(caseId);
+      let roles: RoleSnapshot;
+      if (earlier?.open && earlier.job !== job) {
+        test.info().annotations.push({
+          type: "recovered starting roles",
+          description: `left open by job ${earlier.job}: ${describeRoles(earlier.roles)}`,
+        });
+        await restoreRoles(qa, earlier.roles, scope);
+        const now = await readRoles();
+        const { outside } = restoringChanges(earlier.roles, now, scope);
+        if (outside.length)
+          throw new Error(
+            `${caseId}'s accounts differ from the roles job ${earlier.job} recorded outside what its restore may change: ${outside.map((c) => `${c.account} ${c.role}`).join(", ")}`
+          );
+        roles = earlier.roles;
+        writeBaseline(caseId, { ...earlier, job });
+      } else if (earlier?.open) {
+        roles = earlier.roles;
+      } else {
+        roles = await readRoles();
+        writeBaseline(caseId, {
+          caseId,
+          job,
+          recordedAt: new Date().toISOString(),
+          roles,
+          open: true,
+        });
+      }
       test.info().annotations.push({ type: "starting roles", description: describeRoles(roles) });
-      expect(qa.broadcasts).toHaveLength(0);
     });
   });
 }
@@ -615,7 +676,8 @@ export function restoreStartingRolesStep(caseId: string, scope: RoleScope) {
     test(`${rolesStepId(caseId)} Restore each QA account's roles from before ${caseId}`, async ({
       qa,
     }) => {
-      await restoreRoles(qa, startingRoles(caseId), scope);
+      expect(RESTORE_SCOPES.get(caseId), "the record step declares the same scope").toEqual(scope);
+      await restoreRoles(qa, rolesToRestore(caseId), scope);
     });
   });
 }
@@ -627,12 +689,15 @@ export function expectStartingRolesStep(caseId: string) {
     test(`${rolesStepId(caseId)} Each QA account ends ${caseId} holding exactly its starting roles`, async ({
       qa,
     }) => {
-      const start = startingRoles(caseId);
+      const baseline = readBaseline(caseId);
+      const start = rolesToRestore(caseId);
       const now = await readRoles();
       test.info().annotations.push({ type: "ending roles", description: describeRoles(now) });
       for (const account of QA_ACCOUNTS)
         expect(now[account], `the QA ${account}'s roles after ${caseId}`).toEqual(start[account]);
       expect(qa.broadcasts).toHaveLength(0);
+      // Every account is back where the case began, so the record is closed.
+      if (baseline?.open) writeBaseline(caseId, { ...baseline, open: false });
     });
   });
 }
@@ -744,6 +809,16 @@ export async function grantQaRole(
   const add = dialog.getByRole("button", { name: `Add 1 ${label}`, exact: true });
   await expect(add).toBeEnabled();
   if (mode === "preview") return;
+  // The roles before the grant, kept in the ledger, so a later job's revoke can take back a grant
+  // this job could not (revokeQaRole).
+  const grantCaseId = test.info().title.split(" ")[0];
+  writeBaseline(grantKey(grantCaseId), {
+    caseId: grantCaseId,
+    job: process.env.GREEN_GOODS_QA_JOB ?? "",
+    recordedAt: new Date().toISOString(),
+    roles: await readRoles(),
+    open: true,
+  });
   const calls = [
     encodeFunctionData({ abi: grantAbi, functionName: "grantRole", args: [garden, account, code] }),
     encodeFunctionData({
@@ -762,17 +837,29 @@ export async function grantQaRole(
   expect(await exactRole(account, check), `the account holds the ${label} role`).toBe(true);
 }
 
+const grantKey = (grantCaseId: string) => `grant-${grantCaseId}`;
+
 /**
- * Removes the QA garden `role` that this job's `grantCaseId` gave `account`, from the Hub's Manage
- * Roles. A role held before this job stays: without that grant's receipt the case is Blocked.
+ * Removes the QA garden `role` that `grantCaseId` gave `account`, from the Hub's Manage Roles: this
+ * job's grant, or an earlier job's grant whose ledger record shows the account without the role
+ * before it and was never revoked. A role held before any such grant stays: the case is Blocked.
  */
 export async function revokeQaRole(qa: QaCase, account: Address, role: Grant, grantCaseId: string) {
   const { garden, steward } = membershipTarget();
   const { code, label, check } = GRANTS[role];
   if (!(await exactRole(account, check)))
     blocked(`The account holds no ${label} role in the QA garden; nothing to remove.`);
-  if (!jobTxs(grantCaseId, steward).length)
-    blocked(`Needs this job's ${grantCaseId} receipt; a role held before this job stays.`);
+  const record = readBaseline(grantKey(grantCaseId));
+  const holder = (Object.entries(qaAccounts()) as [QaAccount, Address][]).find(
+    ([, address]) => address === getAddress(account)
+  )?.[0];
+  const grantedEarlier = Boolean(
+    record?.open && holder && !record.roles[holder].includes(label as RoleName)
+  );
+  if (!jobTxs(grantCaseId, steward).length && !grantedEarlier)
+    blocked(
+      `Needs ${grantCaseId}'s receipt from this job, or its open record from an earlier one; a role held before the grant stays.`
+    );
   const hub = await hubMembers(qa, "manage-members");
   const row = hub
     .locator('[data-component="ManageRolesPersonRow"]')
@@ -802,6 +889,7 @@ export async function revokeQaRole(qa: QaCase, account: Address, role: Grant, gr
   await remove.click();
   await landed(qa, 1);
   expect(await exactRole(account, check), `the ${label} role is gone again`).toBe(false);
+  if (record?.open) writeBaseline(grantKey(grantCaseId), { ...record, open: false });
   if (role !== "steward") {
     const left = await Promise.all(MANAGEMENT.map((name) => exactRole(account, name)));
     expect(left.some(Boolean), "the account is a non-member again").toBe(false);
