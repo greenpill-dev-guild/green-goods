@@ -40,13 +40,17 @@ test.describe("Read the Leave Garden sheet without leaving", () => {
   });
 });
 
-recordStartingRolesStep("PWA-139");
+recordStartingRolesStep("PWA-139", { gardener: ["Gardener"] });
 
 test.describe("PWA-139 the member leaves", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-139 A member confirms Leave Garden and every role in the garden goes", async ({
     qa,
   }) => {
+    // Run 20261207-013907 spent all of the suite's 300 s here: the departure landed, then My
+    // gardens kept listing the garden. The case gets its own budget, and the indexed wait its own
+    // bound inside it, so a slow index fails with its own message and the restore step still runs.
+    test.setTimeout(15 * 60_000);
     previewPassed("QA-DEPARTURE-SHEET");
     // The restoration grants back the Gardener hat alone, so that must be all the gardener holds.
     if (startingRoles("PWA-139").gardener.join() !== "Gardener")
@@ -65,7 +69,7 @@ test.describe("PWA-139 the member leaves", () => {
           page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) })
         ).toHaveCount(0, { timeout: 5_000 });
       },
-      { label: "My gardens without the garden" }
+      { label: "My gardens without the garden", timeoutMs: 10 * 60_000 }
     );
     await expect(card).toHaveCount(0);
   });

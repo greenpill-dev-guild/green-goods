@@ -32,6 +32,11 @@ import type {
   ClaimDecision,
   ClaimDecisions,
 } from "../../../modules/commitment-pooling/waiting-for-approval";
+import type {
+  RequestRewardAct,
+  RequestRewardAvailability,
+  RequestVoucherReward,
+} from "../../../modules/commitment-pooling/request-voucher-reward";
 import type { Address } from "../../../types/domain";
 import type { EASGardenAssessment } from "../../../types/eas-responses";
 import type {
@@ -269,6 +274,7 @@ export interface CommitmentDialogActs {
 export interface CommitmentWorkReconciliation {
   candidates: CommitmentWorkDecision[];
   count: number;
+  /** The next catch-up call: at most MAX_WORK_DECISIONS_PER_SYNC decisions. */
   decisionUIDs: HexString[];
   readAvailable: boolean;
   isLoading: boolean;
@@ -394,4 +400,24 @@ export interface ProtocolFundingOperationsController {
   requeue: (disbursementId: bigint) => Promise<HexString>;
   cancel: (disbursementId: bigint, reason: string) => Promise<HexString>;
   refetch: () => Promise<unknown>;
+}
+
+export type {
+  RequestRewardAct,
+  RequestRewardAvailability,
+  RequestRewardBlock,
+  RequestVoucherReward,
+} from "../../../modules/commitment-pooling/request-voucher-reward";
+
+/** A request's TSV reward in its inspector, and the viewer's acts on it (PRD-1678). */
+export interface RequestVoucherRewardView {
+  reward: RequestVoucherReward | null;
+  isReading: boolean;
+  readFailed: boolean;
+  refetch: () => void;
+  viewer: Address | null;
+  availability: Record<RequestRewardAct, RequestRewardAvailability>;
+  /** Sends `act` from the viewer's wallet; resolves once it lands, or a Safe proposal is made. */
+  run: (act: RequestRewardAct) => Promise<void>;
+  running: RequestRewardAct | null;
 }
