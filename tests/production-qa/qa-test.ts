@@ -9,6 +9,9 @@
 // signer with the identity's key (tests/fixtures/qa-signer.ts), and before its first upload or
 // queue admission it calls qa.authorizeWrite with the requests it will make. Only after Afo's
 // approval file accepts the case do those requests go through; every other write stays refused.
+// A case that acts as the QA passkey account sets test.use({ identity: "visitor", writes: true,
+// passkey: true }) instead: it signs in with the QA passkey, and the passkey gate lets its bundler
+// requests through as the approved UserOperation only (tests/fixtures/qa-passkey-gate.ts).
 import type { JoinIntent } from "../fixtures/qa-join-proof";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -30,6 +33,7 @@ import {
   writeReceipt,
 } from "../fixtures/qa-cdp";
 import { type QaPasskey, refusePasskeyCreation, takeQaPasskey } from "../fixtures/qa-passkey";
+import { PASSKEY_BUNDLER, PasskeyGate, publicChainReads } from "../fixtures/qa-passkey-gate";
 import {
   loadApproval,
   QA_APPROVAL_ENV,
@@ -74,7 +78,7 @@ export interface QaCase {
    * Without an approval in force the case is Blocked; a refused target fails it.
    */
   authorizeWrite(page: Page, gardenAddress: string, writes: WriteScope): Promise<void>;
-  /** Transaction hashes the case broadcast, in order. */
+  /** Transaction hashes the case broadcast, in order; UserOperation hashes for a passkey case. */
   broadcasts: string[];
   cancelledJoinProofs(): number;
   /** Waits until every broadcast landed on chain and fails on a revert. */
@@ -87,7 +91,18 @@ export interface QaCase {
    * the next sign-in reads the new account. The browser's storage stays: one device, two accounts.
    */
   switchWallet(identity: Exclude<Identity, "visitor">): Promise<void>;
+  /**
+   * For a passkey write case: holds the App's bundler unreachable, or lets it be reached again.
+   * While it is down every request to it fails as a lost connection would, before anything is
+   * signed, so nothing is sent.
+   */
+  setBundlerDown(down: boolean): void;
+  /** Requests to the bundler that failed while the case held it down. */
+  bundlerOutages(): number;
 }
+
+/** Where the App keeps the passkey account it signed in as (packages/shared/src/modules/auth/session.ts). */
+const SMART_ACCOUNT_KEY = "greengoods_smart_account_address";
 
 /** The address a wallet identity answers with, from the private settings. */
 export function identityAddress(identity: Identity): string | undefined {
@@ -142,6 +157,8 @@ export const test = base.extend<
   {
     identity: Identity;
     writes: boolean;
+    /** A write case that acts as the QA passkey account, through the passkey gate. */
+    passkey: boolean;
     webMcpBrave: boolean;
     /** Lets the case switch the wallet's account with qa.switchWallet; read cases only. */
     switchableWallet: boolean;
@@ -152,6 +169,7 @@ export const test = base.extend<
 >({
   identity: ["steward", { option: true }],
   writes: [false, { option: true }],
+  passkey: [false, { option: true }],
   walletListing: [undefined, { option: true }],
   webMcpBrave: [false, { option: true }],
   switchableWallet: [false, { option: true }],
@@ -179,7 +197,7 @@ export const test = base.extend<
   ],
 
   qa: async (
-    { identity, writes: writeCase, walletListing, webMcpBrave, switchableWallet, qaKeys },
+    { identity, writes: writeCase, passkey, walletListing, webMcpBrave, switchableWallet, qaKeys },
     provide,
     testInfo
   ) => {
@@ -219,7 +237,34 @@ export const test = base.extend<
     let selectedAddress = address;
     const walletSwitches: string[] = [];
     let signer: QaSigner | undefined;
-    if (writeCase) {
+    // A passkey write case's gate, which lets its bundler requests through as the approved operation.
+    let gate: PasskeyGate | undefined;
+    if (passkey && (!writeCase || identity !== "visitor"))
+      throw new Error("A passkey case is a write case that runs as the visitor, with no QA wallet");
+    if (writeCase && passkey) {
+      const approvalPath = process.env[QA_APPROVAL_ENV];
+      const ledgerDir = process.env.GREEN_GOODS_QA_LEDGER;
+      const jobId = process.env.GREEN_GOODS_QA_JOB;
+      if (!approvalPath || !existsSync(approvalPath) || !ledgerDir || !jobId) {
+        blocked("no write approval is in force for this environment");
+      }
+      if (!profile.chainId) throw new Error("The private QA settings must name the run's chainId");
+      gate = new PasskeyGate(
+        {
+          caseId,
+          machine: profile.machine,
+          chainId: profile.chainId,
+          ledgerDir,
+          jobId,
+          approval: loadApproval(approvalPath),
+        },
+        async () => {
+          if (!writePage) throw new Error("The case wrote before qa.authorizeWrite named its page");
+          return { origin: writePage.page.url(), gardenAddress: writePage.gardenAddress };
+        },
+        publicChainReads(publicRpcUrl(profile.chainId))
+      );
+    } else if (writeCase) {
       const role = identity as SignerRole;
       const account = identity === "visitor" ? undefined : qaKeys[role];
       const approvalPath = process.env[QA_APPROVAL_ENV];
@@ -341,6 +386,16 @@ export const test = base.extend<
           keptLocal++;
           return route.fulfill({ status: 204, body: "" });
         }
+        // A passkey case's bundler requests that carry a UserOperation are the gate's to answer.
+        if (
+          gate &&
+          PASSKEY_BUNDLER.test(request.url()) &&
+          (await gate.route(route, {
+            refused: (why) => writes.push(why),
+            allowed: (why) => allowedWrites.push(why),
+          }))
+        )
+          return;
         const reason = writeReason({
           method: request.method(),
           url: request.url(),
@@ -348,7 +403,7 @@ export const test = base.extend<
         });
         if (
           reason &&
-          signer?.isAuthorized &&
+          (signer?.isAuthorized || gate?.isAuthorized) &&
           allowed.some((pattern) => pattern.test(request.url()))
         ) {
           allowedWrites.push(reason);
@@ -406,13 +461,19 @@ export const test = base.extend<
         openApp: () => browser.openInstalledApp(profile.appOrigin),
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
-        broadcasts: signer?.sent ?? [],
+        broadcasts: signer?.sent ?? gate?.sent ?? [],
         cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
         confirmBroadcasts: async () => {
+          if (gate) return gate.confirm();
           if (!signer) throw new Error("Only a write case broadcasts");
           await signer.confirm();
         },
-        acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? false,
+        acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? gate?.acceptsUploadTerms ?? false,
+        setBundlerDown: (down) => {
+          if (!gate) throw new Error("Only a passkey write case holds the bundler down");
+          gate.setBundlerDown(down);
+        },
+        bundlerOutages: () => gate?.outages ?? 0,
         switchWallet: async (next) => {
           if (!switchableWallet)
             throw new Error(
@@ -426,6 +487,24 @@ export const test = base.extend<
           await switchAccount(browser.context, getAddress(nextAddress));
         },
         authorizeWrite: async (page, gardenAddress, scope) => {
+          if (gate) {
+            if (scope.calldata?.length || scope.joinProof || scope.profileAvatar?.length)
+              throw new Error("A passkey case checks its calls with acceptsCall alone");
+            writePage = { page, gardenAddress };
+            const account = await page.evaluate(
+              (key) => localStorage.getItem(key),
+              SMART_ACCOUNT_KEY
+            );
+            try {
+              await gate.authorize(scope.contracts, account, scope.acceptsCall);
+            } catch (error) {
+              if (error instanceof GuardRefusal && ["not-approved", "expired"].includes(error.code))
+                blocked(`the write approval does not cover this run (${error.code})`);
+              throw error;
+            }
+            allowed = scope.requests;
+            return;
+          }
           if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
           writePage = { page, gardenAddress };
           try {
@@ -503,7 +582,7 @@ export const test = base.extend<
           sessionType: observeSessionType(),
           browserChannel: "playwright-chromium",
           browserApp: browser.label,
-          wallet: address ? QA_WALLET_NAME : "none",
+          wallet: address ? QA_WALLET_NAME : gate ? "QA passkey" : "none",
           url: profile.appOrigin,
           deployedBuild: await readDeployedRelease(profile.appOrigin),
           analyticsKeptLocal: keptLocal,
@@ -514,10 +593,11 @@ export const test = base.extend<
           ...(writeCase
             ? {
                 allowedWrites,
-                broadcasts: signer?.sent ?? [],
+                broadcasts: signer?.sent ?? gate?.sent ?? [],
+                ...(gate ? { landed: gate.landed, bundlerOutages: gate.outages } : {}),
                 cancelledJoinProofs: () => signer?.cancelledJoinProofs ?? 0,
                 signatures: [...signedIn, ...(signer?.signed ?? [])],
-                approvalId: signer ? signer.approvalId : undefined,
+                approvalId: signer?.approvalId ?? gate?.approvalId,
               }
             : {}),
           verdict,

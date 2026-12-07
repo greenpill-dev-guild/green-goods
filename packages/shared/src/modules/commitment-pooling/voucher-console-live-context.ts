@@ -12,6 +12,7 @@ import { createServiceAccessReadRepository } from "./service-access-read-reposit
 import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";
 import type { VoucherIssuer } from "./voucher-console";
+import type { VoucherReserveSources } from "./voucher-reserve-live";
 
 export interface Dependencies {
   routes?: readonly ServiceLiveRoute[];
@@ -22,6 +23,8 @@ export interface Dependencies {
   createClient?: (chainId: number) => PublicClient;
   /** Seconds since the epoch; the device clock by default. */
   now?: number;
+  /** The reserve's sources beyond the route's own reads (PRD-1671). */
+  reserve?: VoucherReserveSources;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (

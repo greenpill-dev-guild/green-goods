@@ -1,8 +1,10 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import {
+  allowanceRefusalOf,
   type IssuerSafeThreshold,
   parseVoucherAmount,
+  type VoucherAllowanceRefusal,
   selectAllowanceRaise,
   type VoucherIssuerReserve,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
@@ -48,11 +50,61 @@ export function VoucherRaiseAllowanceDialog({
   const decimals = reserve?.issuer.decimals ?? 0;
   const count = (units: bigint) => voucherCount(units, decimals);
   const waiting = reserve?.waitingReward ?? null;
-  const suggested = reserve ? reserve.allowance.limit + (waiting?.units ?? 0n) : 0n;
+  // Without a readable last approval, what is left now stands in for it.
+  const base = reserve ? (reserve.allowance.limit ?? reserve.allowance.left) : 0n;
+  const ceiling = reserve?.allowance.ceiling ?? null;
+  const proposed = base + (waiting?.units ?? 0n);
+  // The suggestion never passes either bound: the allowance ceiling or what is in the reserve.
+  const inReserve = reserve?.inReserve ?? 0n;
+  const capped = ceiling !== null && proposed > ceiling ? ceiling : proposed;
+  const suggested = capped > inReserve ? inReserve : capped;
   const text = entry ?? formatUnits(suggested, decimals);
   const allowance = parseVoucherAmount(text, decimals);
   const raise = reserve && allowance !== null ? selectAllowanceRaise(reserve, allowance) : null;
   const valid = raise?.valid === true;
+  // The check selectAllowanceRaise refused, said plainly: the Safe file refuses the same one.
+  const refusalText = (refusal: VoucherAllowanceRefusal) =>
+    refusal === "unlimited"
+      ? formatMessage({
+          id: "hub.garden.pool.voucher.raise.unlimited",
+          defaultMessage: "Enter a set amount; the reward adapter refuses an unlimited allowance",
+        })
+      : refusal === "above-reserve"
+        ? formatMessage(
+            {
+              id: "hub.garden.pool.voucher.raise.aboveReserve",
+              defaultMessage: "No more than the {count} in your reserve",
+            },
+            { count: count(reserve?.inReserve ?? 0n) }
+          )
+        : refusal === "policy-missing"
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.raise.policyMissing",
+              defaultMessage: "Raising waits on your published reserve policy's allowance ceiling",
+            })
+          : refusal === "above-ceiling" && ceiling !== null
+            ? formatMessage(
+                {
+                  id: "hub.garden.pool.voucher.raise.aboveCeiling",
+                  defaultMessage: "No more than your published allowance ceiling of {ceiling}",
+                },
+                { ceiling: count(ceiling) }
+              )
+            : refusal === "short-of-waiting" && waiting
+              ? formatMessage(
+                  {
+                    id: "hub.garden.pool.voucher.raise.belowWaiting",
+                    defaultMessage: "At least {count}, so the waiting reward can be sent",
+                  },
+                  { count: count(waiting.units) }
+                )
+              : formatMessage(
+                  {
+                    id: "hub.garden.pool.voucher.raise.tooLow",
+                    defaultMessage: "More than the {left} left now",
+                  },
+                  { left: count(reserve?.allowance.left ?? 0n) }
+                );
 
   return (
     <WithPerson address={waiting?.recipient}>
@@ -64,13 +116,20 @@ export function VoucherRaiseAllowanceDialog({
             onClose();
           }}
           tone={tone}
-          title={formatMessage(
-            {
-              id: "hub.garden.pool.voucher.raise.title",
-              defaultMessage: "Raise the Allowance for {garden}",
-            },
-            { garden: reserve?.allowance.garden ?? "" }
-          )}
+          title={
+            reserve?.allowance.garden
+              ? formatMessage(
+                  {
+                    id: "hub.garden.pool.voucher.raise.title",
+                    defaultMessage: "Raise the Allowance for {garden}",
+                  },
+                  { garden: reserve.allowance.garden }
+                )
+              : formatMessage({
+                  id: "hub.garden.pool.voucher.raise.titleRewards",
+                  defaultMessage: "Raise the Allowance for Promised Rewards",
+                })
+          }
           description={
             waiting
               ? formatMessage(
@@ -92,6 +151,19 @@ export function VoucherRaiseAllowanceDialog({
             if (reserve && allowance !== null && valid) await onRaise(reserve, allowance);
           }}
           note={voucherSafeNote(safe, formatMessage)}
+          // The Safe file reads the reserve again; a check it refuses there is said as here.
+          describeFailure={(error) => {
+            const refusal = allowanceRefusalOf(error);
+            return refusal === null
+              ? null
+              : refusal === "reserve-changed"
+                ? formatMessage({
+                    id: "hub.garden.pool.voucher.raise.reserveChanged",
+                    defaultMessage:
+                      "Your reserve changed since this opened. Close it and open it again to see it now.",
+                  })
+                : refusalText(refusal);
+          }}
         >
           {reserve ? (
             <FactList frame="card">
@@ -101,24 +173,46 @@ export function VoucherRaiseAllowanceDialog({
                   defaultMessage: "Allowance",
                 })}
                 value={
-                  reserve.allowance.left === 0n
+                  reserve.allowance.limit === null
                     ? formatMessage(
                         {
-                          id: "hub.garden.pool.voucher.fact.allowanceUsed",
-                          defaultMessage: "{count}, all used",
+                          id: "hub.garden.pool.voucher.reserve.allowanceLeftOnly",
+                          defaultMessage: "{left} left",
                         },
-                        { count: count(reserve.allowance.limit) }
+                        { left: count(reserve.allowance.left) }
                       )
-                    : formatMessage(
-                        {
-                          id: "hub.garden.pool.voucher.reserve.allowanceLeft",
-                          defaultMessage: "{left} left of {of}",
-                        },
-                        {
-                          left: count(reserve.allowance.left),
-                          of: count(reserve.allowance.limit),
-                        }
-                      )
+                    : reserve.allowance.left === 0n
+                      ? formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.fact.allowanceUsed",
+                            defaultMessage: "{count}, all used",
+                          },
+                          { count: count(reserve.allowance.limit) }
+                        )
+                      : formatMessage(
+                          {
+                            id: "hub.garden.pool.voucher.reserve.allowanceLeft",
+                            defaultMessage: "{left} left of {of}",
+                          },
+                          {
+                            left: count(reserve.allowance.left),
+                            of: count(reserve.allowance.limit),
+                          }
+                        )
+                }
+              />
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.voucher.fact.allowanceCeiling",
+                  defaultMessage: "Allowance ceiling",
+                })}
+                value={
+                  ceiling === null
+                    ? formatMessage({
+                        id: "hub.garden.pool.voucher.reserve.allowanceCeilingUnset",
+                        defaultMessage: "Not set",
+                      })
+                    : count(ceiling)
                 }
               />
               {waiting ? (
@@ -164,25 +258,7 @@ export function VoucherRaiseAllowanceDialog({
             })}
             value={text}
             onChange={(event) => setEntry(event.target.value)}
-            error={
-              valid
-                ? undefined
-                : waiting && raise?.coversWaiting === false
-                  ? formatMessage(
-                      {
-                        id: "hub.garden.pool.voucher.raise.belowWaiting",
-                        defaultMessage: "At least {count}, so the waiting reward can be sent",
-                      },
-                      { count: count(waiting.units) }
-                    )
-                  : formatMessage(
-                      {
-                        id: "hub.garden.pool.voucher.raise.tooLow",
-                        defaultMessage: "More than the {left} left now",
-                      },
-                      { left: count(reserve?.allowance.left ?? 0n) }
-                    )
-            }
+            error={valid || !raise?.refusal ? undefined : refusalText(raise.refusal)}
             helperText={formatMessage({
               id: "hub.garden.pool.voucher.raise.hint",
               defaultMessage: "Vouchers still come from your reserve",

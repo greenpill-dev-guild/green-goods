@@ -6,6 +6,9 @@
 // (tests/production-qa/qa-test.ts): one upload of the words and one createCommitment call whose
 // every field the case checks. The records are titled "SYNTHETIC QA ONLY", carry no reward, and
 // lapse after seven days; the two Requests are approval-gated, so nobody takes them up unasked.
+// The QA-FIXTURE-* cases place, as the QA steward, the open Requests later cases take up: one or two
+// Learning Reflections for linked Work (app-linked-work.writes.ts), and one help request for each of
+// the QA passkey account's take-ups (app-passkey-queue.writes.ts). They lapse after thirty days.
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseEventLogs, zeroAddress, type Hex } from "viem";
@@ -13,7 +16,13 @@ import { arbitrum } from "viem/chains";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
-import { appears, memberContext, readPromise, SERVICE_FIXTURES } from "./qa-app-promise";
+import {
+  appears,
+  memberContext,
+  PASSKEY_FIXTURES,
+  readPromise,
+  SERVICE_FIXTURES,
+} from "./qa-app-promise";
 import { metadata } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
@@ -34,7 +43,12 @@ type WorkFixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS";
 /** The service requests the Lane B App cases start from (qa-app-promise.ts). */
 const SERVICE_FIXTURE_IDS = Object.values(SERVICE_FIXTURES);
 type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
-type Fixture = WorkFixture | ServiceFixture;
+/** The help requests the passkey's PWA-112, PWA-120 and PWA-121 take up (qa-app-promise.ts). */
+const PASSKEY_FIXTURE_IDS = Object.values(PASSKEY_FIXTURES);
+type PasskeyFixture = (typeof PASSKEY_FIXTURE_IDS)[number];
+/** The passkey's requests need no seat of the QA gardener's. */
+const needsSeat = (id: Placed) => !(PASSKEY_FIXTURE_IDS as readonly string[]).includes(id);
+type Fixture = WorkFixture | ServiceFixture | PasskeyFixture;
 type Placed = Composed | Fixture;
 
 interface Spec {
@@ -98,20 +112,7 @@ const SPECS: Record<Placed, Spec> = {
   },
   // Approval-gated, so a synthetic Request waits for a steward instead of a stranger.
   "PWA-108": { ...WORK_REQUEST, rows: 1, claim: "APPROVAL_GATED", days: 7 },
-  "PWA-109": {
-    direction: "request",
-    kind: "Help or a service",
-    work: false,
-    unit: "sessions",
-    place: "Make This Request",
-    confirmer: "You confirm it, because you asked.",
-    consequence:
-      /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
-    doneBody: "Neighbors can see it and offer to help once it lands.",
-    rows: 1,
-    claim: "APPROVAL_GATED",
-    days: 7,
-  },
+  "PWA-109": { ...SERVICE_REQUEST, claim: "APPROVAL_GATED", days: 7 },
   // Open, so the QA gardener takes them up at once; a month, so the linked Work has time.
   "QA-FIXTURE-LINKED-WORK": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
   "QA-FIXTURE-TWO-WORKS": { ...WORK_REQUEST, rows: 2, claim: "OPEN", days: 30 },
@@ -120,19 +121,29 @@ const SPECS: Record<Placed, Spec> = {
     ServiceFixture,
     Spec
   >),
+  // The same, for the passkey account's take-ups.
+  ...(Object.fromEntries(PASSKEY_FIXTURE_IDS.map((id) => [id, SERVICE_REQUEST])) as Record<
+    PasskeyFixture,
+    Spec
+  >),
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
 const note = (days: number) =>
   `Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own ${days === 7 ? "seven" : "thirty"} days after it was placed.`;
 
-/** One title per job and case, so a rerun never mistakes another job's record for its own. */
-function titleFor(id: Placed): string {
+/**
+ * One title per job and case (and copy, for a case that places several), so a rerun never
+ * mistakes another job's record for its own.
+ */
+function titleFor(id: Placed, copy?: number): string {
+  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
+  // The composer keeps 60 characters (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the token.
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
-    .slice(0, 16);
-  return `SYNTHETIC QA ONLY - ${id} ${token}`;
+    .slice(0, Math.min(16, 60 - head.length - 1));
+  return `${head} ${token}`;
 }
 
 /** Opens the composer from the garden's Promises tab through Offer or Request. */
@@ -311,7 +322,7 @@ async function compose(app: Page, ctx: LocalContext, id: Placed) {
 }
 
 async function preview(qa: QaCase, id: Placed) {
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: needsSeat(id) });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
@@ -320,7 +331,8 @@ async function preview(qa: QaCase, id: Placed) {
 }
 
 async function place(qa: QaCase, id: Placed) {
-  const ctx = await memberContext();
+  // The passkey's requests need no seat of the QA gardener's.
+  const ctx = await memberContext({ seat: needsSeat(id) });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
@@ -387,6 +399,18 @@ test.describe("Placing promises", () => {
   test("PWA-109 Place a help-or-service request", async ({ qa }) => place(qa, "PWA-109"));
 });
 
+// The longest fixture ID leaves the least room for the title's job token.
+const LONGEST_SERVICE_FIXTURE = SERVICE_FIXTURE_IDS.reduce((longest, id) =>
+  id.length > longest.length ? id : longest
+);
+
+test.describe("Fixture title preview", () => {
+  test.use({ identity: "steward" });
+  test("QA-FIXTURE-SERVICE-TITLE Walk the service request with the longest fixture title to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, LONGEST_SERVICE_FIXTURE));
+});
+
 test.describe("Fixture request preview", () => {
   test.use({ identity: "steward" });
   test("QA-FIXTURE-REQUEST-FORM Walk the steward's open two-Work garden request to an enabled Ask for This Work", async ({
@@ -395,6 +419,9 @@ test.describe("Fixture request preview", () => {
   test("QA-FIXTURE-SERVICE-FORM Walk the steward's open service request to an enabled Make This Request", async ({
     qa,
   }) => preview(qa, "QA-FIXTURE-PROOF"));
+  test("QA-FIXTURE-PASSKEY-FORM Walk the steward's open help request for a passkey take-up to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, PASSKEY_FIXTURES["PWA-112"]));
 });
 
 test.describe("Fixture requests for linked Work", () => {
@@ -411,5 +438,12 @@ test.describe("Fixture service requests for the Lane B App cases", () => {
   test.use({ identity: "steward", writes: true });
   for (const id of SERVICE_FIXTURE_IDS)
     test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
+      place(qa, id));
+});
+
+test.describe("Fixture requests for the passkey's take-ups", () => {
+  test.use({ identity: "steward", writes: true });
+  for (const id of PASSKEY_FIXTURE_IDS)
+    test(`${id} Place an open help request for a passkey take-up as the steward`, async ({ qa }) =>
       place(qa, id));
 });

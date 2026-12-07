@@ -183,7 +183,7 @@ export const Ready: Story = {
     const chip = await canvas.findByRole("button", { name: /TAS HUB/ });
     const header = chip.closest<HTMLElement>("[data-component='HomeHeader']");
     await expect(header).not.toBeNull();
-    await expect(getComputedStyle(header as HTMLElement).position).toBe("sticky");
+    await expect(getComputedStyle(header as HTMLElement).position).toBe("fixed");
     await expect(chip.getBoundingClientRect().height).toBeCloseTo(32, 0);
     await expect(canvas.queryByRole("button", { name: "Filters" })).toBeNull();
     // The bell is the last launcher; its count lands once the header's reads mount at idle.
