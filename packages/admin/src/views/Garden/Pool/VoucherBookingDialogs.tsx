@@ -10,7 +10,7 @@ import type { AdminDialogProps } from "@/components/AdminDialog";
 import { PoolTarget, type PoolWriteTarget } from "./PoolTarget";
 import { VoucherActDialog, WithPerson } from "./VoucherActDialog";
 import { VoucherProposeReturnDialog } from "./VoucherProposeReturnDialog";
-import { dayText, exactTime } from "./poolTime";
+import { dayText, visitDayMs } from "./poolTime";
 
 export interface VoucherReportVisitDialogProps {
   /** The visit to report; the dialog is open while one is set. */
@@ -45,6 +45,8 @@ export function VoucherReportVisitDialog({
   const intl = useIntl();
   const { formatMessage } = intl;
   const visit = booking?.service.kind === "visit" ? booking.service : null;
+  // A report already on the promise only needs its send (Reported but not sent).
+  const sendOnly = Boolean(visit?.report) && visit?.sent === false;
   return (
     <WithPerson address={booking?.holder}>
       {(name) => (
@@ -61,10 +63,17 @@ export function VoucherReportVisitDialog({
           )}
           description={title}
           target={<PoolTarget target={target} />}
-          confirmLabel={formatMessage({
-            id: "hub.garden.pool.voucher.report.confirm",
-            defaultMessage: "Report Visit",
-          })}
+          confirmLabel={
+            sendOnly
+              ? formatMessage({
+                  id: "hub.garden.pool.voucher.report.send",
+                  defaultMessage: "Send for Confirmation",
+                })
+              : formatMessage({
+                  id: "hub.garden.pool.voucher.report.confirm",
+                  defaultMessage: "Report Visit",
+                })
+          }
           confirmDisabled={disabled}
           act={async () => {
             if (booking) await onReport(booking);
@@ -78,62 +87,107 @@ export function VoucherReportVisitDialog({
             <FactList frame="card">
               <FactRow
                 label={formatMessage({
-                  id: "hub.garden.pool.voucher.fact.date",
-                  defaultMessage: "Date",
-                })}
-                valueTitle={exactTime(intl, visit.startsAt * 1000)}
-                value={dayText(intl, visit.startsAt * 1000, nowMs)}
-              />
-              <FactRow
-                label={formatMessage({
-                  id: "hub.garden.pool.voucher.fact.attendance",
-                  defaultMessage: "Attendance",
-                })}
-                value={
-                  visit.report.checkedIn
-                    ? formatMessage(
-                        {
-                          id: "hub.garden.pool.voucher.fact.checkedIn",
-                          defaultMessage: "{name} checked in",
-                        },
-                        { name }
-                      )
-                    : formatMessage(
-                        {
-                          id: "hub.garden.pool.voucher.fact.noCheckIn",
-                          defaultMessage: "{name} didn’t check in",
-                        },
-                        { name }
-                      )
-                }
-              />
-              <FactRow
-                label={formatMessage({
-                  id: "hub.garden.pool.voucher.fact.usableTime",
-                  defaultMessage: "Usable time",
+                  id: "hub.garden.pool.voucher.fact.visit",
+                  defaultMessage: "Visit",
                 })}
                 value={formatMessage(
                   {
-                    id: "hub.garden.pool.voucher.fact.usableHours",
-                    defaultMessage: "{used} of {of} hours",
+                    id: "hub.garden.pool.voucher.fact.hubDay",
+                    defaultMessage: "{hours}-hour hub day",
                   },
-                  { used: visit.report.usableHours, of: visit.report.ofHours }
+                  { hours: visit.hours }
                 )}
               />
-              <FactRow
-                label={formatMessage({
-                  id: "hub.garden.pool.voucher.fact.evidence",
-                  defaultMessage: "Evidence",
-                })}
-                value={formatMessage(
-                  {
-                    id: "hub.garden.pool.voucher.fact.photos",
-                    defaultMessage: "{count, plural, one {# photo} other {# photos}}",
-                  },
-                  { count: visit.report.photos }
-                )}
-              />
+              {visit.report ? (
+                <>
+                  <FactRow
+                    label={formatMessage({
+                      id: "hub.garden.pool.voucher.fact.date",
+                      defaultMessage: "Date",
+                    })}
+                    value={dayText(intl, visitDayMs(visit.report.visitedOn), nowMs)}
+                  />
+                  <FactRow
+                    label={formatMessage({
+                      id: "hub.garden.pool.voucher.fact.attendance",
+                      defaultMessage: "Attendance",
+                    })}
+                    value={
+                      visit.report.checkedIn
+                        ? formatMessage(
+                            {
+                              id: "hub.garden.pool.voucher.fact.checkedIn",
+                              defaultMessage: "{name} checked in",
+                            },
+                            { name }
+                          )
+                        : formatMessage(
+                            {
+                              id: "hub.garden.pool.voucher.fact.noCheckIn",
+                              defaultMessage: "{name} didn’t check in",
+                            },
+                            { name }
+                          )
+                    }
+                  />
+                  <FactRow
+                    label={formatMessage({
+                      id: "hub.garden.pool.voucher.fact.usableTime",
+                      defaultMessage: "Usable time",
+                    })}
+                    value={formatMessage(
+                      {
+                        id: "hub.garden.pool.voucher.fact.usableHours",
+                        defaultMessage: "{used} of {of} hours",
+                      },
+                      { used: visit.report.usableHours, of: visit.report.ofHours }
+                    )}
+                  />
+                  <FactRow
+                    label={formatMessage({
+                      id: "hub.garden.pool.voucher.fact.evidence",
+                      defaultMessage: "Evidence",
+                    })}
+                    value={formatMessage(
+                      {
+                        id: "hub.garden.pool.voucher.fact.photos",
+                        defaultMessage: "{count, plural, one {# photo} other {# photos}}",
+                      },
+                      { count: visit.report.photos }
+                    )}
+                  />
+                </>
+              ) : (
+                <FactRow
+                  label={formatMessage({
+                    id: "hub.garden.pool.voucher.fact.report",
+                    defaultMessage: "Report",
+                  })}
+                  value={formatMessage({
+                    id: "hub.garden.pool.voucher.fact.notReported",
+                    defaultMessage: "Not reported yet",
+                  })}
+                />
+              )}
             </FactList>
+          ) : null}
+          {sendOnly ? (
+            <Alert
+              variant="warning"
+              title={formatMessage({
+                id: "hub.garden.pool.voucher.report.notSentTitle",
+                defaultMessage: "Reported, not sent yet",
+              })}
+            >
+              {formatMessage(
+                {
+                  id: "hub.garden.pool.voucher.report.notSentBody",
+                  defaultMessage:
+                    "The report is on the promise, but it hasn’t gone to {name} to confirm. Send it now.",
+                },
+                { name }
+              )}
+            </Alert>
           ) : null}
           <Alert
             variant="info"

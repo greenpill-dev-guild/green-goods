@@ -31,7 +31,9 @@ import type {
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
 import { describe, expect, it, vi } from "vitest";
+import { createIntl } from "react-intl";
 import { PoolClaimsCard } from "@/views/Garden/Pool/PoolClaimsCard";
+import { visitBookingRow } from "@/views/Garden/Pool/voucherVisitRow";
 import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 // The card proves decisions; names resolve under their own tests.
@@ -529,7 +531,8 @@ describe("PoolClaimsCard (Review Promises)", () => {
     describe("booking acts", () => {
       const MARA = "0x6666666666666666666666666666666666666666" as Address;
       const VOUCHER = 1_000_000n;
-      const started = (commitmentId: bigint, holder: Address, startsAt = NOW - 86_400) =>
+      // Hub days are undated passes: a started visit's report is due until it lands.
+      const started = (commitmentId: bigint, holder: Address, reported = false, sent = reported) =>
         ({
           commitmentId,
           holder,
@@ -538,14 +541,18 @@ describe("PoolClaimsCard (Review Promises)", () => {
           voucherUnits: VOUCHER,
           service: {
             kind: "visit",
-            startsAt,
-            endsAt: startsAt + 4 * 3_600,
-            report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+            hours: 4,
+            returnLimit: null,
+            returnCeiling: 0n,
+            report: reported
+              ? { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 }
+              : null,
+            sent,
           },
           stage: { kind: "in-progress" },
         }) satisfies VoucherBooking;
       const visited = started(43n, MARA);
-      const upcoming = started(44n, MARA, NOW + 86_400);
+      const reported = started(44n, MARA, true);
       const endedEarly: VoucherBooking = {
         ...started(51n, LINA),
         voucherUnits: 10n * VOUCHER,
@@ -593,12 +600,17 @@ describe("PoolClaimsCard (Review Promises)", () => {
           safeOwnedBy(VIEWER)
         );
 
-      it("lists each booking act that waits on the steward: a visit to report once it has begun, a return to propose, a transfer to retry", () => {
-        queue(bookingsFor([visited, upcoming, endedEarly, failed]));
+      it("lists each booking act that waits on the steward: a visit to report until it lands, a return to propose, a transfer to retry", () => {
+        queue(bookingsFor([visited, reported, endedEarly, failed]));
         const report = screen.getByTestId("pool-booking-43");
-        expect(within(report).getByText("Visit to report")).toBeInTheDocument();
+        expect(within(report).getByText("Report due")).toBeInTheDocument();
         expect(within(report).getByRole("button", { name: "Report Visit…" })).toBeEnabled();
-        expect(screen.queryByTestId("pool-booking-44")).not.toBeInTheDocument();
+        // Reported and sent, it waits on the member: a row that opens its promise, with no act.
+        expect(
+          within(screen.getByTestId("pool-booking-44")).queryByRole("button", {
+            name: /Report Visit|Send for Confirmation|Propose Return/,
+          })
+        ).not.toBeInTheDocument();
         expect(
           within(screen.getByTestId("pool-booking-51")).getByRole("button", {
             name: "Propose Return…",
@@ -611,6 +623,160 @@ describe("PoolClaimsCard (Review Promises)", () => {
         ).toBeEnabled();
         // A booking is the member's already: there is nothing to decline.
         expect(screen.queryByRole("button", { name: "Decline…" })).not.toBeInTheDocument();
+      });
+
+      // A report whose submitForConfirmation didn't land leaves the member unable to confirm: it
+      // has its own row, and a booking counts as reported only once the promise was sent.
+      it("lists a visit reported but not sent with Send for Confirmation, and a sent one with no act", () => {
+        const unsent = started(45n, LINA, true, false);
+        queue(bookingsFor([unsent, started(46n, MARA, true, true)]));
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Reported but not sent")).toBeInTheDocument();
+        expect(within(row).getByRole("button", { name: "Send for Confirmation…" })).toBeEnabled();
+        // Reported and sent, it shows on a fresh load as waiting on the member, with no act.
+        const ready = screen.getByTestId("pool-booking-46");
+        expect(within(ready).getByText("Reported and ready")).toBeInTheDocument();
+        expect(within(ready).queryByRole("button")).not.toBeInTheDocument();
+      });
+
+      // A promise sent for confirmation is frozen, so evidence can't be attached: a visit sent with
+      // no report the read can find waits on the member, never on a Report Visit that would revert.
+      it("lists a visit sent with no report as waiting on the member, with no Report Visit", () => {
+        queue(bookingsFor([started(48n, MARA, false, true)]));
+        const row = screen.getByTestId("pool-booking-48");
+        expect(within(row).getByText("Sent to confirm")).toBeInTheDocument();
+        expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+      });
+
+      // A disputed promise refuses evidence and its send (`raiseDispute`): no act that reverts.
+      it("offers no Report or Send on a disputed hub day", () => {
+        const disputed = (commitmentId: bigint, reported: boolean): VoucherBooking => ({
+          ...started(commitmentId, MARA, reported, false),
+          accepted: false,
+        });
+        queue(bookingsFor([disputed(48n, false), disputed(49n, true)]));
+        expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: "Send for Confirmation…" })
+        ).not.toBeInTheDocument();
+      });
+
+      // Only an Accepted or ReadyForConfirmation promise can be expired: an ended one's row
+      // keeps its due date without the clause.
+      it("drops the expire clause from a past-due row whose promise can't be expired", () => {
+        queue(
+          bookingsFor([
+            { ...endedEarly, dueAt: NOW - 86_400, expirable: false },
+            { ...failed, dueAt: NOW - 86_400, expirable: false },
+          ])
+        );
+        for (const id of [51, 52]) {
+          const row = screen.getByTestId(`pool-booking-${id}`);
+          expect(within(row).getByText(/Due /)).toBeInTheDocument();
+          expect(within(row).queryByText(/anyone can expire it/)).not.toBeInTheDocument();
+        }
+      });
+
+      // A return authorized at zero is a return: the booking waits on the holder's split.
+      it("clears Propose Return on an ended booking once a return is authorized at zero", () => {
+        queue(
+          bookingsFor([
+            {
+              ...endedEarly,
+              stage: {
+                kind: "ended-early",
+                returnLimit: 6n * VOUCHER,
+                returnCeiling: 0n,
+                returnAuthorized: true,
+              },
+            },
+          ])
+        );
+        expect(screen.queryByRole("button", { name: "Propose Return…" })).not.toBeInTheDocument();
+      });
+
+      it("reads a visit sent with no report as sent on its offer's row, not report due", () => {
+        const intl = createIntl({ locale: "en", messages: {} });
+        const visit = started(48n, MARA, false, true).service as Extract<
+          VoucherBooking["service"],
+          { kind: "visit" }
+        >;
+        expect(visitBookingRow(visit, intl, NOW * 1000).note).toBe(
+          "4-hour hub day · sent to confirm"
+        );
+        expect(visitBookingRow({ ...visit, sent: false }, intl, NOW * 1000).note).toBe(
+          "4-hour hub day · report due"
+        );
+      });
+
+      // A visit reported short of its day waits on the issuer's return before the member can
+      // confirm the split; the promise's due date rides each row.
+      it("lists a visit reported cut short with no return yet as Propose Return, with its due date", () => {
+        const short = (
+          commitmentId: bigint,
+          returnCeiling: bigint,
+          returnAuthorized?: boolean
+        ): VoucherBooking => {
+          const base = started(commitmentId, LINA, true, true);
+          return {
+            ...base,
+            service: {
+              ...(base.service as Extract<VoucherBooking["service"], { kind: "visit" }>),
+              report: {
+                visitedOn: "2026-12-04",
+                checkedIn: true,
+                usableHours: 2,
+                ofHours: 4,
+                photos: 1,
+              },
+              returnLimit: VOUCHER,
+              returnCeiling,
+              ...(returnAuthorized === undefined ? {} : { returnAuthorized }),
+            },
+            dueAt: NOW - 86_400,
+            expirable: true,
+          };
+        };
+        queue(
+          bookingsFor([
+            short(45n, 0n, false),
+            short(46n, VOUCHER / 2n),
+            // Authorized at zero: nothing comes back, and the split is the member's.
+            short(47n, 0n, true),
+          ])
+        );
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Cut short, return to propose")).toBeInTheDocument();
+        expect(within(row).getByRole("button", { name: "Propose Return…" })).toBeEnabled();
+        expect(
+          within(row).getByText(/2 of 4 hours reported · Past due .*, anyone can expire it/)
+        ).toBeInTheDocument();
+        // Once a return is authorized, at zero too, it waits on the member's split.
+        for (const id of [46, 47]) {
+          const waits = screen.getByTestId(`pool-booking-${id}`);
+          expect(within(waits).queryByText("Cut short, return to propose")).not.toBeInTheDocument();
+          expect(within(waits).queryByRole("button")).not.toBeInTheDocument();
+        }
+      });
+
+      it("reads a visit sent elsewhere as reported and ready", () => {
+        const unsent = started(45n, LINA, true, false);
+        const view = queue(bookingsFor([unsent]));
+        view.rerender({}, bookingsFor([{ ...unsent, service: { ...unsent.service, sent: true } }]));
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Reported and ready")).toBeInTheDocument();
+        expect(within(row).getByText("4 of 4 hours reported")).toBeInTheDocument();
+      });
+
+      it("opens a report that wasn't sent to send it, not to report it again", async () => {
+        const reportVisit = vi.fn().mockResolvedValue(undefined);
+        const unsent = started(45n, LINA, true, false);
+        queue(bookingsFor([unsent], { reportVisit }));
+        fireEvent.click(screen.getByRole("button", { name: "Send for Confirmation…" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));
+        await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent));
       });
 
       // DL-195: in a pool with voucher bookings the subline names every kind of row it can hold.
@@ -628,7 +794,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
         const view = queue(bookingsFor([visited], { reportVisit }));
         fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
         const dialog = await screen.findByRole("dialog");
-        expect(within(dialog).getByText("Mara checked in")).toBeInTheDocument();
+        expect(within(dialog).getByText("Not reported yet")).toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
         await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(visited));
 
@@ -734,7 +900,8 @@ describe("PoolClaimsCard (Review Promises)", () => {
       // While the pool is paused, only the acts that write to the pool wait (PR #1740 review).
       it("keeps the escrow's acts while the pool is paused, and holds the ones that write to the pool", () => {
         const paused = { ...poolConsoleControllerFixture().model, isPaused: true };
-        queue(bookingsFor([visited, endedEarly, failed], {}, [linaAsk, kwesiAsk]), {
+        const unsent = started(45n, MARA, true, false);
+        queue(bookingsFor([visited, unsent, endedEarly, failed], {}, [linaAsk, kwesiAsk]), {
           claims: [linaRow, kwesiRow],
           titles: bookingTitles,
           model: paused,
@@ -744,6 +911,10 @@ describe("PoolClaimsCard (Review Promises)", () => {
         expect(screen.getByRole("button", { name: "Retry Transfer" })).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Accept and Start…" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
+        // submitForConfirmation needs the pool Open too.
+        expect(
+          screen.queryByRole("button", { name: "Send for Confirmation…" })
+        ).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Decline…" })).not.toBeInTheDocument();
       });
 

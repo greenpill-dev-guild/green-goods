@@ -12,7 +12,8 @@ import {
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { IntlShape } from "react-intl";
 import { formatUnits } from "viem";
-import { clockTime, dayText, dueDateText, exactTime, isoTime } from "./poolTime";
+import { dayText, dueDateText } from "./poolTime";
+import { visitBookingRow } from "./voucherVisitRow";
 import { type VoucherBookingAct, voucherBookingAct } from "./voucherBookingActs";
 
 type Intl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatTime" | "formatDateToParts">;
@@ -247,7 +248,7 @@ export function voucherAskAct(
   return null;
 }
 
-interface VoucherBookingRowView {
+export interface VoucherBookingRowView {
   /** What leads the row's detail line, in the due date's place. */
   note: ItemRowDetail;
   /** A pill that replaces the promise's state while the booking needs someone. */
@@ -308,7 +309,10 @@ function voucherBookingRow(
                 id: "hub.garden.pool.voucher.row.endedEarlyHours",
                 defaultMessage: "Ended early · {used} of {of} hours",
               },
-              { used: service.report.usableHours, of: service.report.ofHours }
+              {
+                used: service.report?.usableHours ?? 0,
+                of: service.report?.ofHours ?? service.hours,
+              }
             )
           : service.kind === "units"
             ? formatMessage(
@@ -354,28 +358,7 @@ function voucherBookingRow(
       act,
     };
   }
-  if (service.kind === "visit") {
-    const start = service.startsAt * 1000;
-    return {
-      note: {
-        text: formatMessage(
-          {
-            id: "hub.garden.pool.voucher.row.visit",
-            defaultMessage: "Visit {date}, {start} to {end}",
-          },
-          {
-            date: dayText(intl, start, nowMs),
-            start: clockTime(intl, start),
-            end: clockTime(intl, service.endsAt * 1000),
-          }
-        ),
-        dateTime: isoTime(start),
-        title: exactTime(intl, start),
-      },
-      status: null,
-      act,
-    };
-  }
+  if (service.kind === "visit") return { ...visitBookingRow(service, intl, nowMs), act };
   return {
     note: formatMessage(
       { id: "hub.garden.pool.voucher.row.day", defaultMessage: "Day {done} of {of}" },

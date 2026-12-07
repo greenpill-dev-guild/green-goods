@@ -64,7 +64,6 @@ import {
   STORY_MARA_ACCESS_ASK,
   STORY_HUB_DAY_TITLES,
   STORY_MARA_VISIT,
-  STORY_MARA_VISITED,
   STORY_MAYA_ASK,
   STORY_TECH_AND_SUN_CLAIMS,
   STORY_TECH_AND_SUN_COMMITMENTS,
@@ -75,6 +74,7 @@ import {
   storyVoucherConsole,
   voucherConsoleSeeds,
 } from "./poolStoryVouchers";
+import { STORY_MARA_REPORTED } from "./poolStoryHubDays";
 import { awardStoryRecord } from "./voucherAwardStoryFixtures";
 
 const VOUCHER = 1_000_000n;
@@ -131,9 +131,9 @@ const linaBooking = (visit: VoucherBooking): VoucherBooking => ({
   holder: LINA,
   setupId: `0x${"d7".repeat(32)}`,
 });
-/** Lina's hub day, four days out, then once it has happened. */
+/** Lina's hub day, an undated pass whose report is due, then once Tech and Sun reported it. */
 const LINA_VISIT = linaBooking(STORY_MARA_VISIT);
-const LINA_VISITED = linaBooking(STORY_MARA_VISITED);
+const LINA_REPORTED = linaBooking(STORY_MARA_REPORTED);
 /** Two neighbors booked earlier, beside Mara: the list counts them, and they wait on no one. */
 const OTHERS_BOOKED = [STORY_GREEN_GOODS_CLAIMS[0]!.claim.claimant, STORY_MAYA_ASK.buyer];
 /**
@@ -161,7 +161,7 @@ const hubDayRead = (
 ): HubStep["vouchers"] => ({
   ...TAS,
   asks: [...(lina.ask ? [lina.ask] : []), KWESI_ASK],
-  bookings: [STORY_MARA_VISITED, ...(lina.booking ? [lina.booking] : [])],
+  bookings: [STORY_MARA_VISIT, ...(lina.booking ? [lina.booking] : [])],
   reserve,
 });
 /** Lina's and Kwesi's asks, on the hub days as the list has them. */
@@ -201,22 +201,22 @@ const HUB_DAY: HubStep[] = [
   },
   {
     caption:
-      "Accepted. Her booking is under way, and the list counts it booked. Nothing more is yours until her visit.",
+      "Accepted. Her booking is under way, and the list counts it booked. Hub days are undated passes: its report is yours once she visits.",
     ...HUB_DAY_BOOKED,
     vouchers: hubDayRead({ booking: LINA_VISIT }),
     next: "Lina visits the hub",
   },
   {
     caption:
-      "The visit day has passed. Report Visit waits in Review Promises with the other acts, not in the list.",
+      "Lina has visited. Report Visit waits in Review Promises with the other acts, not in the list.",
     ...HUB_DAY_BOOKED,
-    vouchers: hubDayRead({ booking: LINA_VISITED }),
+    vouchers: hubDayRead({ booking: LINA_VISIT }),
     acts: { report: 5 },
   },
   {
     caption: "Reported. Nothing moves until Lina confirms her visit.",
     ...HUB_DAY_BOOKED,
-    vouchers: hubDayRead({ booking: LINA_VISITED }),
+    vouchers: hubDayRead({ booking: LINA_REPORTED }),
     next: "Lina confirms her visit",
   },
   {
@@ -239,7 +239,7 @@ const HUB_DAY: HubStep[] = [
       "Side state. The transfer to your reserve didn't go through. Anyone can retry the same one.",
     ...HUB_DAY_BOOKED,
     vouchers: hubDayRead({
-      booking: { ...LINA_VISITED, stage: { kind: "transfer-failed", units: VOUCHER } },
+      booking: { ...LINA_REPORTED, stage: { kind: "transfer-failed", units: VOUCHER } },
     }),
     acts: { retry: 6 },
   },

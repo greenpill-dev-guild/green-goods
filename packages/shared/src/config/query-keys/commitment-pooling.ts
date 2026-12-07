@@ -205,6 +205,21 @@ export const commitmentPoolingKeys = {
   /** Every claim across a pool, joined through its commitments (the steward's queue). */
   poolClaims: (chainId: number, poolId: bigint | string | number, state?: string) =>
     [...commitmentPoolingKeys.all(chainId), "pool-claims", String(poolId), state] as const,
+  /** One member's own pending take-up requests, with their promises (Home and the sheet). */
+  memberPendingClaims: (chainId: number, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "member-pending-claims",
+      account.toLowerCase(),
+    ] as const,
+  /** The promises whose voucher booking a member made and whose escrow has not closed its books. */
+  openVoucherBookings: (chainId: number, module: Address, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "open-voucher-bookings",
+      module.toLowerCase(),
+      account.toLowerCase(),
+    ] as const,
   /** Ready-for-confirmation rows with their rosters, by pool, garden, or protocol opt-in. */
   fallbackCandidates: (chainId: number, scope: CommitmentFilters = {}) =>
     [...commitmentPoolingKeys.all(chainId), "fallback-candidates", stableFilters(scope)] as const,
