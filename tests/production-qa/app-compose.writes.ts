@@ -126,13 +126,18 @@ const SPECS: Record<Placed, Spec> = {
 const note = (days: number) =>
   `Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own ${days === 7 ? "seven" : "thirty"} days after it was placed.`;
 
-/** One title per job and case, so a rerun never mistakes another job's record for its own. */
-function titleFor(id: Placed): string {
+/**
+ * One title per job and case (and copy, for a case that places several), so a rerun never
+ * mistakes another job's record for its own.
+ */
+function titleFor(id: Placed, copy?: number): string {
+  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
+  // The composer keeps 60 characters (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the token.
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
-    .slice(0, 16);
-  return `SYNTHETIC QA ONLY - ${id} ${token}`;
+    .slice(0, Math.min(16, 60 - head.length - 1));
+  return `${head} ${token}`;
 }
 
 /** Opens the composer from the garden's Promises tab through Offer or Request. */
@@ -385,6 +390,18 @@ test.describe("Placing promises", () => {
   test("PWA-108 Place a garden-work request with action rows", async ({ qa }) =>
     place(qa, "PWA-108"));
   test("PWA-109 Place a help-or-service request", async ({ qa }) => place(qa, "PWA-109"));
+});
+
+// The longest fixture ID leaves the least room for the title's job token.
+const LONGEST_SERVICE_FIXTURE = SERVICE_FIXTURE_IDS.reduce((longest, id) =>
+  id.length > longest.length ? id : longest
+);
+
+test.describe("Fixture title preview", () => {
+  test.use({ identity: "steward" });
+  test("QA-FIXTURE-SERVICE-TITLE Walk the service request with the longest fixture title to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, LONGEST_SERVICE_FIXTURE));
 });
 
 test.describe("Fixture request preview", () => {
