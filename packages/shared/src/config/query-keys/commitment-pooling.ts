@@ -121,6 +121,8 @@ export const commitmentPoolingKeys = {
           normalizeAddress(safe),
         ] as const),
   /** A garden pool's voucher bookings, its voucher issuer and that issuer's reserve. */
+  voucherVisitReport: (chainId: number, commitmentId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "voucher-visit-report", commitmentId] as const,
   voucherConsole: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "voucher-console", normalizeAddress(garden)] as const,
   issuerOperations: (
@@ -288,6 +290,24 @@ export const commitmentPoolingKeys = {
    */
   settlementChain: (chainId: number, commitmentId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-chain", String(commitmentId)] as const,
+  /** Whether the deployed settlement module takes a whole payout as one call (`payCommitments`). */
+  settlementPaymentsSupport: (chainId: number) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-payments-support"] as const,
+  /** What one commitment's payment would cost its steward in Arbitrum gas, for the review. */
+  settlementPaymentFee: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    account: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "settlement-payment-fee",
+      String(commitmentId),
+      account.toLowerCase(),
+    ] as const,
+  /** The Arbitrum transactions that sent each CCIP message, from the index, by message id. */
+  settlementMessageTxs: (chainId: number, messageIds: string) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-message-txs", messageIds] as const,
   /** Whether a wallet has run one settlement proposal, by the identifier it returned for it. */
   settlementProposal: (chainId: number, proposal: string) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-proposal", proposal] as const,
@@ -301,6 +321,13 @@ export const commitmentPoolingKeys = {
     ] as const,
   usdcRequestReward: (chainId: number, commitmentId: bigint) =>
     [...commitmentPoolingKeys.all(chainId), "usdc-request-reward", String(commitmentId)] as const,
+  /** A request's TSV reward on its reward module, and whether it arrived on Gnosis (PRD-1678). */
+  requestVoucherReward: (chainId: number, commitmentId: bigint) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "request-voucher-reward",
+      String(commitmentId),
+    ] as const,
   /** Who one commitment's G$ payout plan pays, for splitting its wallet-paid parts the same way. */
   rewardShareRecipients: (chainId: number, commitmentId: bigint | string | number) =>
     [

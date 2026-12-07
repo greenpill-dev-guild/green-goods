@@ -16,6 +16,7 @@ import { CommitmentClaims, CommitmentRoster } from "./CommitmentClaims";
 import {
   CommitmentDialogLoading,
   CommitmentDialogNotFound,
+  CommitmentDialogReadError,
   CommitmentDialogUnavailable,
 } from "./CommitmentDialogStates";
 import { CommitmentFacts } from "./CommitmentFacts";
@@ -29,7 +30,9 @@ import { CommitmentExpireDialog } from "../CommitmentExpireDialog";
 import { EditConfirmersDialog } from "../Group/EditConfirmersDialog";
 import { EditRewardDialog } from "../Group/EditRewardDialog";
 import { GardenPoolTarget } from "../PoolTarget";
+import { PoolRefreshAlert } from "../PoolRefreshAlert";
 import { CommitmentRecovery } from "./CommitmentRecovery";
+import { CommitmentRequestRewardSection } from "./CommitmentRequestReward";
 import { CommitmentResolveDialog } from "./CommitmentResolveDialog";
 import { CommitmentSettlementSection, showsSettlement } from "./CommitmentSettlement";
 import { CommitmentUsdcRequestPayment } from "./CommitmentUsdcRequestPayment";
@@ -120,7 +123,11 @@ function CommitmentRecord({
     return <CommitmentDialogLoading />;
   }
 
-  if (dialog.isError || dialog.notFound || !dialog.commitment) {
+  if (dialog.isError) {
+    return <CommitmentDialogReadError garden={garden} onRetry={() => void dialog.refetch()} />;
+  }
+
+  if (dialog.notFound || !dialog.commitment) {
     return <CommitmentDialogNotFound garden={garden} onRetry={() => void dialog.refetch()} />;
   }
 
@@ -169,6 +176,13 @@ function CommitmentRecord({
       data-component="CommitmentDialogPanel"
       data-state={commitment.onchainState.toLowerCase()}
     >
+      {dialog.refreshFailed ? (
+        <PoolRefreshAlert
+          subject="promise"
+          readAt={dialog.readAt}
+          onRetry={() => void dialog.refetch()}
+        />
+      ) : null}
       <CommitmentSummary
         commitment={commitment}
         title={title}
@@ -194,6 +208,8 @@ function CommitmentRecord({
       />
 
       {voucherOutcomes ? <CommitmentVoucherOutcomes outcomes={voucherOutcomes} /> : null}
+
+      <CommitmentRequestRewardSection garden={garden} dialog={dialog} />
 
       {dialog.metadata?.rewardVersion === 2 ? (
         <CommitmentUsdcRequestPayment

@@ -17,6 +17,12 @@ import { CommitmentSchemaRecovery } from "../../script/lib/CommitmentSchemaRecov
 import { CommitmentSchemaLane } from "../../script/lib/CommitmentSchemaLane.sol";
 import { TestimonyResolverDeployment } from "../../script/lib/TestimonyResolverDeployment.sol";
 
+/// @dev The pinned forge-std `Vm` predates these cheatcodes; the Foundry runtime serves them.
+interface IGasMeteringCheats {
+    function pauseGasMetering() external;
+    function resumeGasMetering() external;
+}
+
 /// @title ArbitrumCommitmentPoolingForkTest
 /// @notice Production rehearsal for the Commitment Pooling release, on an Arbitrum One fork.
 /// @dev This replaces the planned Arbitrum Sepolia rehearsal. Hats Protocol has no Arbitrum Sepolia
@@ -903,6 +909,85 @@ contract ArbitrumCommitmentPoolingForkTest is ForkTestBase {
         assertTrue(commitment.contributorsFrozen);
     }
 
+    /// @notice PRD-1608: a 120-work goal is one commitment. Its works link and count in batches of 40.
+    /// @dev Round one links 40 works and approves them through the live resolver bridge. The other
+    ///      80 are approved before they are linked, so the bridge no-ops and all 80 sit stale at
+    ///      once, more than one catch-up call carries. Two 40-decision `syncWorkDecisions` calls
+    ///      count them; the last completes the requirement and runs the full freshness scan.
+    ///      Creating 240 real EAS attestations through the live resolvers costs more than the fork
+    ///      profile's 120M test gas limit, so gas metering pauses around attestation setup only;
+    ///      every link, sync and the freeze are metered.
+    function testCommitmentPooling_linksAndCountsA120WorkCommitmentInBatchesOfFortyOnFork() public {
+        uint32 target = 120;
+        uint256 batch = 40;
+        assertGe(pooling.MAX_LINKED_WORKS_PER_COMMITMENT(), target, "the bound must admit the pilot goal");
+
+        ICommitmentPoolingModule.CreateCommitmentParams memory params = _baseOfferParams(keccak256("fork-offer-120"));
+        params.requirements = new ICommitmentPoolingModule.CommitmentRequirementInput[](1);
+        params.requirements[0] =
+            ICommitmentPoolingModule.CommitmentRequirementInput({ actionUID: actionUID, requiredCount: target });
+        vm.prank(provider);
+        uint256 commitmentId = pooling.createCommitment(params);
+        vm.prank(recipient);
+        pooling.claimCommitment(commitmentId, ICommitmentPoolingModule.ClaimType.Individual, gardenAccount);
+
+        // Round one: link first, then approve live, so the resolver bridge counts each decision.
+        bytes32[] memory liveWorks = _submitWorks(batch);
+        _linkWorks(commitmentId, liveWorks, 0);
+        IGasMeteringCheats(address(vm)).pauseGasMetering();
+        for (uint256 i = 0; i < batch; i++) {
+            _submitWorkApproval(forkOperator, gardenAccount, actionUID, liveWorks[i]);
+        }
+        IGasMeteringCheats(address(vm)).resumeGasMetering();
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, batch);
+
+        // Rounds two and three: approved before they are linked, so 80 links are stale at once.
+        bytes32[] memory lateWorks = _submitWorks(2 * batch);
+        bytes32[] memory lateDecisions = new bytes32[](2 * batch);
+        IGasMeteringCheats(address(vm)).pauseGasMetering();
+        for (uint256 i = 0; i < lateWorks.length; i++) {
+            lateDecisions[i] = _submitWorkApproval(forkOperator, gardenAccount, actionUID, lateWorks[i]);
+        }
+        IGasMeteringCheats(address(vm)).resumeGasMetering();
+        _linkWorks(commitmentId, lateWorks, 1);
+        assertEq(pooling.getLinkedWorkUIDs(commitmentId).length, target);
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, batch, "pre-link approvals wait for sync");
+
+        bytes32[] memory firstSync = new bytes32[](batch);
+        bytes32[] memory secondSync = new bytes32[](batch);
+        for (uint256 i = 0; i < batch; i++) {
+            firstSync[i] = lateDecisions[i];
+            secondSync[i] = lateDecisions[batch + i];
+        }
+        vm.prank(forkOperator);
+        pooling.syncWorkDecisions(commitmentId, firstSync);
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, 2 * batch);
+        assertEq(
+            uint256(pooling.getCommitment(commitmentId).state),
+            uint256(ICommitmentPoolingModule.CommitmentState.Accepted),
+            "80 of 120 must not flip readiness"
+        );
+
+        vm.prank(forkOperator);
+        uint256 gasBefore = gasleft();
+        pooling.syncWorkDecisions(commitmentId, secondSync);
+        emit log_named_uint("sync 40 and freeze 120 linked works, gas", gasBefore - gasleft());
+
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, target);
+        assertEq(pooling.getContributor(commitmentId, provider).approvedWorkCredits, target);
+        assertEq(pooling.getContributor(commitmentId, provider).uncountedLinkedWorkCount, 0);
+        ICommitmentPoolingModule.Commitment memory ready = pooling.getCommitment(commitmentId);
+        assertEq(uint256(ready.state), uint256(ICommitmentPoolingModule.CommitmentState.ReadyForConfirmation));
+        assertTrue(ready.contributorsFrozen);
+        assertEq(ready.totalVerifiedCredits, target);
+
+        vm.prank(recipient);
+        pooling.confirmFulfillment(commitmentId);
+        assertEq(
+            uint256(pooling.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
     /// @notice Recognition over credits earned from real attestations, not seeded counters.
     function testRecognitionSnapshotOverRealCredits() public {
         uint256 commitmentId = _fulfilledCommitment();
@@ -1151,6 +1236,24 @@ contract ArbitrumCommitmentPoolingForkTest is ForkTestBase {
             ICommitmentPoolingModule.CommitmentRequirementInput({ actionUID: actionUID, requiredCount: 1 });
         vm.prank(provider);
         return pooling.createCommitment(params);
+    }
+
+    /// @dev Real Work attestations from the lead provider. Unmetered: attestation setup is not
+    ///      what the 120-work rehearsal measures.
+    function _submitWorks(uint256 count) private returns (bytes32[] memory works) {
+        works = new bytes32[](count);
+        IGasMeteringCheats(address(vm)).pauseGasMetering();
+        for (uint256 i = 0; i < count; i++) {
+            works[i] = _submitWorkAttestation(provider, gardenAccount, actionUID);
+        }
+        IGasMeteringCheats(address(vm)).resumeGasMetering();
+    }
+
+    function _linkWorks(uint256 commitmentId, bytes32[] memory works, uint256 round) private {
+        for (uint256 i = 0; i < works.length; i++) {
+            vm.prank(provider);
+            pooling.linkWork(commitmentId, works[i], 0, keccak256(abi.encode("fork-link-120", round, i)));
+        }
     }
 
     function _fulfilledCommitment() private returns (uint256 commitmentId) {

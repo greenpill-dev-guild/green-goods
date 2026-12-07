@@ -26,6 +26,7 @@ import { SettlementCommandLib } from "../src/lib/Settlement/CommandLib.sol";
 import { SettlementConfigurationLib } from "../src/lib/Settlement/ConfigurationLib.sol";
 import { SettlementFundingLib } from "../src/lib/Settlement/FundingLib.sol";
 import { SettlementLifecycleLib } from "../src/lib/Settlement/LifecycleLib.sol";
+import { SettlementPaymentLib } from "../src/lib/Settlement/PaymentLib.sol";
 import { SettlementLoanLib } from "../src/lib/Settlement/LoanLib.sol";
 import { SettlementPlanLib } from "../src/lib/Settlement/PlanLib.sol";
 import { CeloSettlementExecutor } from "../src/modules/CeloSettlementExecutor.sol";
@@ -180,6 +181,7 @@ contract DeployCommitmentRelease is Script {
         _deploy(type(SettlementLoanLib).creationCode, "library:SettlementLoanLib");
         _deploy(type(SettlementPlanLib).creationCode, "library:SettlementPlanLib");
         _deploy(type(SettlementFundingLib).creationCode, "library:SettlementFundingLib");
+        _deploy(type(SettlementPaymentLib).creationCode, "library:SettlementPaymentLib");
         _deploy(type(SettlementAcknowledgmentLib).creationCode, "library:SettlementAcknowledgmentLib");
 
         address router = vm.envAddress("RELEASE_ROUTER");

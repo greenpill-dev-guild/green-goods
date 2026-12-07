@@ -12,6 +12,7 @@ import {
   type Hex,
 } from "viem";
 import { UPLOADS, passUploadTerms, prepareLearningReflection } from "./qa-learning-reflection";
+import { grantQaRole, revokeQaRole, rpc } from "./qa-membership";
 import {
   abi,
   actors,
@@ -109,12 +110,13 @@ test.describe("Protocol Request creator", () => {
 
 async function seedRequest(
   qa: QaCase,
-  cent?: { cycleId: bigint; actionUID: bigint; price: bigint }
+  cent?: { cycleId: bigint; actionUID: bigint; price: bigint },
+  preview = false
 ) {
   const { a } = actors();
   if (!(await steward(root, a)))
     blocked("Tester A needs existing protocol steward or owner authority.");
-  if (requestCreationHashes(a).length)
+  if (!preview && requestCreationHashes(a).length)
     blocked("This job already seeded its Request. Use the original receipt for downstream cases.");
   const poolId = await read("protocolPoolId");
   const pool = await read("getPool", poolId);
@@ -130,7 +132,19 @@ async function seedRequest(
       nodes.map((n) => (n as HTMLOptionElement).value).filter((v) => /^[1-9]\d*$/.test(v))
     );
   if (!cycles.length) blocked("Needs an open protocol cycle offered by the composer.");
-  const cycleId = cent?.cycleId ?? BigInt(cycles[0]);
+  // A season past its end date stays open on chain until a steward ends it, and the composer may
+  // still list it; the Request's 14-day deadline must fall inside the cycle it ties to.
+  const { timestamp } = await rpc.getBlock();
+  const current: string[] = [];
+  for (const value of cycles) {
+    const listed = await read("getCycle", BigInt(value));
+    if (listed.state === 2 && listed.endTime > timestamp + 14n * 86_400n) current.push(value);
+  }
+  if (!cent && !current.length)
+    blocked(
+      "Needs an open protocol cycle ending more than 14 days from now; the composer lists only cycles past or near their end date."
+    );
+  const cycleId = cent?.cycleId ?? BigInt(current[0]);
   expect(cycles).toContain(String(cycleId));
   expect(await read("getCycle", cycleId)).toMatchObject({ poolId, state: 2 });
   await cycle.selectOption(String(cycleId));
@@ -169,6 +183,10 @@ async function seedRequest(
   await expect(review).toContainText(/ordinary rule/i);
   await expect(review).toContainText(/steward-reviewed/i);
   await expect(review.getByText("A garden", { exact: true })).toBeVisible();
+  if (preview) {
+    await expect(dialog.getByRole("button", { name: /^create promise$/i })).toBeEnabled();
+    return;
+  }
   // The composer fixes its default 14-day deadline when Create builds the copy.
   const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
   const earliest = deadline();
@@ -208,6 +226,18 @@ async function seedRequest(
     timeout: 90_000,
   });
 }
+// PWA-047's garden claim must come from a steward of the delivering garden (AcceptanceLib,
+// isGardenSteward), and the QA gardener is not one. QA-GARDENER-STEWARD-GRANT gives it the QA
+// garden's Steward role just before PWA-047, and QA-GARDENER-STEWARD-REVOKE removes only that job's
+// grant just after; nothing later in the journey needs it. Both are cases, so they run in file order
+// around PWA-047. Only the QA garden is touched (qa-membership.ts).
+const gardener = () => actors().b;
+test.describe("Gardener's Steward role for PWA-047", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-GARDENER-STEWARD-GRANT Give the QA gardener the QA garden's Steward role for PWA-047's garden claim", async ({
+    qa,
+  }) => grantQaRole(qa, gardener(), "steward", "write"));
+});
 test.describe("Delivering garden claimant", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-047 Ask to take up the protocol Request for the delivering garden", async ({ qa }) => {
@@ -241,6 +271,21 @@ test.describe("Delivering garden claimant", () => {
     });
     expect(await read("getCommitment", id)).toMatchObject({ poolId: row.poolId, state: 2 });
   });
+});
+test.describe("Gardener back to a gardener", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-GARDENER-STEWARD-REVOKE Remove the Steward role QA-GARDENER-STEWARD-GRANT gave", async ({
+    qa,
+  }) => revokeQaRole(qa, gardener(), "steward", "QA-GARDENER-STEWARD-GRANT"));
+});
+test.describe("Read the gardener's Steward grant without sending", () => {
+  test.use({ identity: "steward" });
+  test("QA-PREVIEW-PROTOCOL-REQUEST Seed ADM-139's protocol Request to Review and send nothing", async ({
+    qa,
+  }) => seedRequest(qa, undefined, true));
+  test("QA-PREVIEW-GARDENER-STEWARD-GRANT Stage the QA gardener's Steward role to Add 1 Steward and send nothing", async ({
+    qa,
+  }) => grantQaRole(qa, gardener(), "steward", "preview"));
 });
 test.describe("Protocol claim review", () => {
   test.use({ identity: "steward", writes: true });

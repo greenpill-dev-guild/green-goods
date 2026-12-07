@@ -357,9 +357,9 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    sent: true,
     returnLimit: null,
     returnCeiling: 0n,
-    sent: true,
     report: {
       visitedOn: STORY_VISIT_DAY,
       checkedIn: true,
@@ -455,8 +455,9 @@ export function storyVoucherConsole(
       ),
     bookingFor: (commitmentId) =>
       snapshot.bookings.find((booking) => booking.commitmentId === commitmentId),
+    standingApprovalFor: () => null,
     acts: {
-      approveBooking: resolve,
+      approveOffer: resolve,
       reportVisit: resolve,
       proposeReturn: resolve,
       retryTransfer: resolve,

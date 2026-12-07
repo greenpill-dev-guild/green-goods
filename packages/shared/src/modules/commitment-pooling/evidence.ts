@@ -189,13 +189,16 @@ export function buildCommitmentEvidenceDocument(input: {
   media?: CommitmentEvidenceMedia[];
   audio?: CommitmentEvidenceAudio[];
   documents?: CommitmentEvidenceDocumentFile[];
+  visit?: CommitmentVisitRecord;
 }): CommitmentEvidenceDocumentV1 {
   const note = cleanNote(input.note, MAX_NOTE);
   const links = cleanLinks(input.links);
   const media = cleanMedia(input.media);
   const audio = cleanAudio(input.audio);
   const documents = cleanDocuments(input.documents);
+  // A visit report is proof on its own: the day, attendance and hours are what it records.
   if (
+    !input.visit &&
     !note &&
     links.length === 0 &&
     media.length === 0 &&
@@ -206,6 +209,7 @@ export function buildCommitmentEvidenceDocument(input: {
   }
   return {
     version: COMMITMENT_EVIDENCE_VERSION,
+    ...(input.visit ? { visit: input.visit } : {}),
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),
     ...(media.length > 0 ? { media } : {}),

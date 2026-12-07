@@ -1,6 +1,18 @@
+import { getAddress } from "viem";
 import { actors, read, root, steward } from "./qa-request-journey";
 import { currentRow, exact, fixture, hubPage, oneEvent } from "./qa-promise-transition";
-import { blocked, expect, test, type QaCase } from "./qa-test";
+import { blocked, expect, identityAddress, test, type QaCase } from "./qa-test";
+
+/**
+ * Who confirms: ADM-213's garden fallback is the QA steward; ADM-214's Green Goods team fallback is
+ * the QA evaluator, a protocol (root) garden steward for the run and no steward of the QA garden.
+ */
+function signerFor(caseId: "ADM-213" | "ADM-214") {
+  if (caseId === "ADM-213") return actors().a;
+  const evaluator = identityAddress("evaluator");
+  if (!evaluator) return blocked("Needs the QA evaluator's address in the private settings.");
+  return getAddress(evaluator);
+}
 
 async function fallback(qa: QaCase, caseId: "ADM-213" | "ADM-214") {
   const team = caseId === "ADM-214",
@@ -9,7 +21,7 @@ async function fallback(qa: QaCase, caseId: "ADM-213" | "ADM-214") {
     ? "Needs a job-owned, zero-reward local promise ready for confirmation, with ordinary confirmation unreachable and protocol fallback enabled. The signer must be a protocol steward outside the local steward and contributor roles."
     : "Needs a job-owned, zero-reward local promise ready for confirmation with ordinary confirmation unreachable and a local steward outside the frozen team.";
   const f = await fixture(caseId, need),
-    { a } = actors();
+    a = signerFor(caseId);
   if (
     f.row.state !== 4 ||
     (await read("getPool", f.row.poolId)).state !== 3 ||
@@ -97,6 +109,9 @@ test.describe("Fallback confirmation authority and reason", () => {
   test("ADM-213 The garden steward confirms an unreachable local promise and Facts preserves the reason", async ({
     qa,
   }) => fallback(qa, "ADM-213"));
+});
+test.describe("Green Goods team fallback", () => {
+  test.use({ identity: "evaluator", writes: true });
   test("ADM-214 A protocol-only steward confirms an opted-in garden promise and Facts preserves the reason", async ({
     qa,
   }) => fallback(qa, "ADM-214"));

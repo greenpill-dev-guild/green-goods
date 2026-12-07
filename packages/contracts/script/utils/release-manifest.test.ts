@@ -346,11 +346,11 @@ describe("combined commitment release manifest", () => {
     const implementations = lock.identities.filter((identity) => identity.kind === "implementation");
     const proxies = lock.identities.filter((identity) => identity.kind === "proxy");
 
-    expect(libraries).toHaveLength(21);
+    expect(libraries).toHaveLength(22);
     expect(implementations).toHaveLength(5);
     expect(proxies).toHaveLength(5);
     expect(new Set(lock.identities.map((identity) => identity.address)).size).toBe(lock.identities.length);
-    expect(Object.keys(lock.libraryMap)).toHaveLength(21);
+    expect(Object.keys(lock.libraryMap)).toHaveLength(22);
     expect(buildReleaseLock()).toEqual(lock);
     const claimsLibrary = libraries.find((identity) => identity.name === "CommitmentPoolingClaimsLib");
     if (!claimsLibrary) throw new Error("Release lock must include the Claims library");
@@ -363,6 +363,9 @@ describe("combined commitment release manifest", () => {
       getCreate2Address(lock.create2.factory, claimsLibrary.salt, claimsLibrary.creationCodeHash),
     );
     expect(libraries.find((identity) => identity.name === "SettlementFundingLib")).toBeDefined();
+    expect(libraries.find((identity) => identity.name === "SettlementPaymentLib")?.libraries).toHaveProperty(
+      "src/lib/Settlement/PlanLib.sol:SettlementPlanLib",
+    );
     expect(libraries.find((identity) => identity.name === "SettlementLifecycleLib")?.libraries).toHaveProperty(
       "src/lib/Settlement/CommandLib.sol:SettlementCommandLib",
     );
