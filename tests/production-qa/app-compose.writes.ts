@@ -8,8 +8,8 @@
 // lapse after seven days; the two Requests are approval-gated, so nobody takes them up unasked.
 // The QA-FIXTURE-* cases place, as the QA steward, the open Requests later cases take up: one or two
 // Learning Reflections for linked Work (app-linked-work.writes.ts), and one help request for each of
-// the QA passkey account's take-ups (app-passkey-queue.writes.ts). They lapse after thirty days.
-import { createHash } from "node:crypto";
+// the QA passkey account's take-ups (app-passkey-queue.writes.ts), and the service requests the
+// dispute cases dispute (app-dispute-fixtures.writes.ts). They lapse after thirty days.
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseEventLogs, zeroAddress, type Hex } from "viem";
 import { arbitrum } from "viem/chains";
@@ -18,12 +18,14 @@ import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
 import {
   appears,
+  DISPUTE_FIXTURES,
   memberContext,
+  NOT_YET_FIXTURE,
   PASSKEY_FIXTURES,
   readPromise,
   SERVICE_FIXTURES,
 } from "./qa-app-promise";
-import { metadata } from "./qa-promise-transition";
+import { metadata, syntheticTitle } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
   blocked,
@@ -46,9 +48,20 @@ type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
 /** The help requests the passkey's PWA-112, PWA-120 and PWA-121 take up (qa-app-promise.ts). */
 const PASSKEY_FIXTURE_IDS = Object.values(PASSKEY_FIXTURES);
 type PasskeyFixture = (typeof PASSKEY_FIXTURE_IDS)[number];
+/**
+ * The service requests the dispute cases dispute. Kept's names a confirmer, which only the Hub's
+ * seed can (app-dispute-fixtures.writes.ts).
+ */
+const DISPUTE_PLACEMENT_IDS = [
+  DISPUTE_FIXTURES["ADM-113"].placed,
+  DISPUTE_FIXTURES["ADM-115"].placed,
+  DISPUTE_FIXTURES["ADM-116"].placed,
+  NOT_YET_FIXTURE,
+] as const;
+type DisputePlacement = (typeof DISPUTE_PLACEMENT_IDS)[number];
 /** The passkey's requests need no seat of the QA gardener's. */
 const needsSeat = (id: Placed) => !(PASSKEY_FIXTURE_IDS as readonly string[]).includes(id);
-type Fixture = WorkFixture | ServiceFixture | PasskeyFixture;
+type Fixture = WorkFixture | ServiceFixture | PasskeyFixture | DisputePlacement;
 type Placed = Composed | Fixture;
 
 interface Spec {
@@ -126,25 +139,16 @@ const SPECS: Record<Placed, Spec> = {
     PasskeyFixture,
     Spec
   >),
+  // The same, for the dispute cases.
+  ...(Object.fromEntries(DISPUTE_PLACEMENT_IDS.map((id) => [id, SERVICE_REQUEST])) as Record<
+    DisputePlacement,
+    Spec
+  >),
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
 const note = (days: number) =>
   `Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own ${days === 7 ? "seven" : "thirty"} days after it was placed.`;
-
-/**
- * One title per job and case (and copy, for a case that places several), so a rerun never
- * mistakes another job's record for its own.
- */
-function titleFor(id: Placed, copy?: number): string {
-  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
-  // The composer keeps 60 characters (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the token.
-  const token = createHash("sha256")
-    .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
-    .digest("hex")
-    .slice(0, Math.min(16, 60 - head.length - 1));
-  return `${head} ${token}`;
-}
 
 /** Opens the composer from the garden's Promises tab through Offer or Request. */
 async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "request") {
@@ -178,7 +182,8 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
  */
 async function compose(app: Page, ctx: LocalContext, id: Placed) {
   const spec = SPECS[id];
-  const title = titleFor(id);
+  // One title per job and case, so a rerun never mistakes another job's record for its own.
+  const title = syntheticTitle(id);
   await openComposer(app, ctx, spec.direction);
   const next = app.getByRole("button", { name: "Next", exact: true });
   const reason = app.locator("#compose-blocked");
@@ -400,8 +405,8 @@ test.describe("Placing promises", () => {
 });
 
 // The longest fixture ID leaves the least room for the title's job token.
-const LONGEST_SERVICE_FIXTURE = SERVICE_FIXTURE_IDS.reduce((longest, id) =>
-  id.length > longest.length ? id : longest
+const LONGEST_SERVICE_FIXTURE = [...SERVICE_FIXTURE_IDS, ...DISPUTE_PLACEMENT_IDS].reduce(
+  (longest, id) => (id.length > longest.length ? id : longest)
 );
 
 test.describe("Fixture title preview", () => {
@@ -437,6 +442,13 @@ test.describe("Fixture requests for linked Work", () => {
 test.describe("Fixture service requests for the Lane B App cases", () => {
   test.use({ identity: "steward", writes: true });
   for (const id of SERVICE_FIXTURE_IDS)
+    test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
+      place(qa, id));
+});
+
+test.describe("Fixture service requests for the dispute cases", () => {
+  test.use({ identity: "steward", writes: true });
+  for (const id of DISPUTE_PLACEMENT_IDS)
     test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
       place(qa, id));
 });
