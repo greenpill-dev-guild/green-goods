@@ -1,18 +1,23 @@
 // DOCS-021's decisions, sent: the Review Work guide's dashboard approval, its dashboard rejection
 // and its phone approval (docs/docs/community/steward-guide/reviewing-work.mdx), each by the QA
-// steward on its own Work that the QA gardener sent in this job. docs-review-work.spec.ts walks the
-// same screens with nothing sent; this file sends what the guide says to send and reads what it
-// says shows afterwards.
+// steward on its own Work that the QA gardener sent in the same job. docs-review-work.spec.ts walks
+// the same screens with nothing sent; this file sends what the guide says to send and reads what
+// it says shows afterwards.
 //
-// The three Works come from this job's QA-FIXTURE-PENDING-WORKS step (hub-0-fixtures.writes.ts:
-// three Learning Reflections carrying the job's marker), found through its receipts in the claim
-// ledger: the first is approved in the dashboard, the second rejected there, the third approved on
-// the phone. ADM-198 uses the same fixture, so the two never run in one job. A Work that already
-// carries a decision is left alone and its step is Blocked: decisions are permanent.
+// A write case's approval names one origin for the steward, so the dashboard decisions and the
+// phone decision run in two jobs:
+// - dashboard (Hub origin): QA-FIXTURE-DOCS-021-PAIR below sends two Learning Reflections carrying
+//   the job's marker; the first is approved, the second rejected;
+// - phone (App origin): QA-FIXTURE-PENDING-WORK (hub-0-fixtures.writes.ts) sends one, which is
+//   approved.
+// Each Work is found through this job's receipts in the claim ledger. A Work that already carries a
+// decision is left alone and its step is Blocked: decisions are permanent.
 //
 // The guide's chat steps run in the Telegram bot; docs-review-work.spec.ts names them Blocked.
 import type { Locator, Page } from "@playwright/test";
 import { getAddress, type Address, type Hex } from "viem";
+import { appears } from "./qa-app-promise";
+import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
 import { eas, event, hashes } from "./qa-request-journey";
 import {
   blocked,
@@ -28,7 +33,10 @@ import {
 import { untilIndexed } from "../fixtures/qa-write-safety";
 
 const GUIDE = "/community/steward-guide/reviewing-work";
-const FIXTURE = "QA-FIXTURE-PENDING-WORKS";
+/** The dashboard job's two Works, sent by the fixture step below. */
+const PAIR = "QA-FIXTURE-DOCS-021-PAIR";
+/** The phone job's one Work, sent by hub-0-fixtures.writes.ts. */
+const SINGLE = "QA-FIXTURE-PENDING-WORK";
 const job = process.env.GREEN_GOODS_QA_JOB ?? "preview";
 /** The marker the fixture's Works carry in their notes. */
 const MARKER = `SYNTHETIC QA ONLY: Jarvis automated QA, job ${job}`;
@@ -45,13 +53,13 @@ function garden(): Address {
   return getAddress(profile.gardenAddress);
 }
 
-/** The UID of this job's nth fixture Work (0, 1 or 2), from the gardener's receipts. */
-async function fixtureWork(index: 0 | 1 | 2): Promise<Hex> {
+/** The UID of the nth Work this job's `fixture` step sent, from the gardener's receipts. */
+async function fixtureWork(fixture: typeof PAIR | typeof SINGLE, index: 0 | 1): Promise<Hex> {
   const gardener = identityAddress("gardener");
   if (!gardener) blocked("Needs the QA gardener, who sends the Work the steward decides.");
-  const sent = hashes(FIXTURE, garden(), getAddress(gardener));
-  if (sent.length < 3)
-    blocked(`Needs this job's ${FIXTURE} step first: three pending Works from the QA gardener.`);
+  const sent = hashes(fixture, garden(), getAddress(gardener));
+  if (sent.length <= index)
+    blocked(`Needs this job's ${fixture} step first: the QA gardener's pending Work to decide.`);
   const attested = await event(sent[index], eas, getAddress(gardener), "Attested");
   return attested.uid as Hex;
 }
@@ -126,6 +134,39 @@ async function openInApp(qa: QaCase, work: Hex) {
   return { app, bar };
 }
 
+test.describe("Review Work fixture", () => {
+  test.use({ identity: "gardener", writes: true });
+
+  test(`${PAIR} Submit two Learning Reflections with the job's marker for DOCS-021's dashboard decisions`, async ({
+    qa,
+  }) => {
+    test.setTimeout(600_000);
+    const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
+    await signInApp(app);
+    await qa.authorizeWrite(app, garden(), {
+      requests: UPLOADS,
+      contracts: [eas],
+      calldata: [garden().slice(2).toLowerCase()],
+    });
+    const upload = app.getByRole("button", { name: /^upload work$/i });
+    for (const n of [1, 2]) {
+      // Work for no promise: with promises in progress, Start asks which one first.
+      await prepareLearningReflection(app, `${MARKER} DOCS-021 ${n}`, {
+        beforeAction: async () => {
+          const own = app.getByRole("button", { name: /^Log Work on Its Own/ });
+          if (await appears(own, 5_000)) await own.click();
+        },
+      });
+      await upload.click();
+      await passUploadTerms(app, qa);
+      await expect.poll(() => qa.broadcasts.length, { timeout: 180_000 }).toBe(n);
+      await expect(upload).toBeHidden({ timeout: 60_000 });
+    }
+    await qa.confirmBroadcasts();
+  });
+});
+
 test.describe("Review Work decisions, sent", () => {
   test.use({ identity: "steward", writes: true });
 
@@ -133,7 +174,7 @@ test.describe("Review Work decisions, sent", () => {
     qa,
   }) => {
     test.setTimeout(600_000);
-    const work = await fixtureWork(0);
+    const work = await fixtureWork(PAIR, 0);
     const { hub, open } = await openInHub(qa, work);
     const approve = open.locator('[data-action="approve"]');
     await expect(approve, "Approve waits for a confidence level").toBeDisabled();
@@ -158,7 +199,7 @@ test.describe("Review Work decisions, sent", () => {
     qa,
   }) => {
     test.setTimeout(600_000);
-    const work = await fixtureWork(1);
+    const work = await fixtureWork(PAIR, 1);
     const { hub, open } = await openInHub(qa, work);
     await open.getByRole("button", { name: "Reject", exact: true }).click();
     const dialog = hub.getByRole("dialog", { name: "Reject Work" });
@@ -183,7 +224,7 @@ test.describe("Review Work decisions, sent", () => {
   }) => {
     test.setTimeout(600_000);
     const drift: string[] = [];
-    const work = await fixtureWork(2);
+    const work = await fixtureWork(SINGLE, 0);
     const { app, bar } = await openInApp(qa, work);
     await bar.getByRole("button", { name: "Approve", exact: true }).click();
     const feedback = app.getByTestId("work-feedback-sheet");
