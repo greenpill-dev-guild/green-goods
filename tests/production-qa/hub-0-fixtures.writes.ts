@@ -23,6 +23,7 @@
 // (hub-commitment-acts, hub-pool-lifecycle and hub-review-writes). A case that runs before its
 // fixture anyway stops Blocked: it finds no receipt for this job.
 import { createHash } from "node:crypto";
+import { addQaPasskey } from "../fixtures/qa-passkey";
 import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
@@ -31,6 +32,7 @@ import {
   actButton,
   appears,
   call,
+  isContributor,
   memberContext,
   poolPromises,
   readPromise as chainPromise,
@@ -57,6 +59,7 @@ import {
   skipTermsWhenAsked,
   test,
   type QaCase,
+  type QaPasskeyGiven,
 } from "./qa-test";
 
 const job = process.env.GREEN_GOODS_QA_JOB ?? "preview";
@@ -111,7 +114,12 @@ interface SeedSpec {
   /** The case this promise is made for, when `fixture()` finds it: its title names that case. */
   target?: string;
   /** A confirmer the promise names, instead of the ordinary default. */
-  confirmer?: "evaluator";
+  confirmer?: "evaluator" | "gardener";
+  /**
+   * An open team, so a garden member can join it, and the Green Goods team fallback on, which lets
+   * the team take in its own named confirmer (AcceptanceLib.addContributor).
+   */
+  openTeam?: true;
 }
 
 const specTitle = (spec: SeedSpec) =>
@@ -202,6 +210,7 @@ async function seed(qa: QaCase, spec: SeedSpec, mode: "preview" | "write") {
         p.commitmentType !== (spec.kind === "Garden work" ? 0 : 1) ||
         p.claimMode !== (spec.claim === "open" ? 0 : 1) ||
         p.consideration.amount !== 0n ||
+        (spec.openTeam && (p.contributorPolicy !== 0 || !p.protocolFallbackEnabled)) ||
         p.confirmers.length !== confirmers.length ||
         p.confirmers.some((who, i) => getAddress(who) !== confirmers[i]) ||
         !CID.test(p.metadataCID)
@@ -244,10 +253,15 @@ async function openPromise(page: Page, garden: Address, id: bigint) {
 }
 
 /** Takes up (open) or asks to take up (approval-gated) this job's seeded offer as the gardener. */
-async function takeUp(qa: QaCase, seededBy: string, act: "takeUp" | "askToTakeUp") {
+async function takeUp(
+  qa: QaCase,
+  seededBy: string,
+  act: "takeUp" | "askToTakeUp",
+  open: () => Promise<Page> = () => app(qa)
+) {
   const { garden } = await designatedPool();
   const id = await jobPromise(seededBy, role("steward"));
-  const page = await app(qa);
+  const page = await open();
   await openPromise(page, garden, id);
   const button = actButton(page, act);
   await expect(button).toBeEnabled({ timeout: 45_000 });
@@ -343,7 +357,9 @@ async function addProof(
   qa: QaCase,
   seededBy: string,
   caseId: string,
-  lead: "steward" | "gardener"
+  author: "steward" | "gardener",
+  /** Who else the proof may credit beside its author: the team it is added for. */
+  team: Address[] = []
 ) {
   const { garden } = await designatedPool();
   const id = await jobPromise(seededBy, role("steward"));
@@ -356,7 +372,8 @@ async function addProof(
     id,
     `${titleFor(caseId)}: proof`
   );
-  const credited = role(lead);
+  const credited = role(author);
+  const allowed = new Set([credited, ...team]);
   await qa.authorizeWrite(page, garden, {
     requests: UPLOADS,
     contracts: [pooling],
@@ -368,8 +385,9 @@ async function addProof(
         args?.[0] === id &&
         CID.test(String(args[1])) &&
         Array.isArray(args[2]) &&
-        args[2].length === 1 &&
-        getAddress(String(args[2][0])) === credited
+        args[2].length >= 1 &&
+        args[2].some((who) => getAddress(String(who)) === credited) &&
+        args[2].every((who) => allowed.has(getAddress(String(who))))
       );
     },
   });
@@ -431,11 +449,11 @@ async function proofPreview(qa: QaCase) {
  * promise's page in the App. The App offers Send for Confirmation once its reads show the proof,
  * so the page is opened again until it does.
  */
-async function sendInApp(qa: QaCase, seededBy: string) {
+async function sendInApp(qa: QaCase, seededBy: string, open: () => Promise<Page> = () => app(qa)) {
   const { garden } = await designatedPool();
   const id = await jobPromise(seededBy, role("steward"));
   expect((await readPromise(id)).evidenceCount, "the promise has its proof").toBeGreaterThan(0);
-  const page = await app(qa);
+  const page = await open();
   const send = page.getByRole("button", { name: "Send for Confirmation", exact: true });
   await expect(async () => {
     await openPromise(page, garden, id);
@@ -448,8 +466,55 @@ async function sendInApp(qa: QaCase, seededBy: string) {
       qa.broadcasts.length === 0 && data === call("submitForConfirmation", [id]),
   });
   await send.click();
+  // Sending settles the team and its credit; with a team the App may ask to confirm that first.
+  const settle = page.getByRole("dialog").getByRole("button", { name: /^Send/ });
+  if (await appears(settle, 5_000)) await settle.click();
   await landed(qa, 1, "the send for confirmation");
   expect((await readPromise(id)).state, "the promise waits for confirmation").toBe(4);
+}
+
+/** Opens the installed App signed in with the QA passkey, as app-passkey-queue.writes.ts does. */
+async function passkeyApp(qa: QaCase, given: QaPasskeyGiven): Promise<Page> {
+  if (!given.passkey) return blocked(`Needs the QA passkey: ${given.problem}`);
+  const page = await qa.openApp();
+  await skipTermsWhenAsked(page);
+  await addQaPasskey(page, given.passkey);
+  await page.getByRole("button", { name: /^continue with passkey$/i }).click({ timeout: 45_000 });
+  await page.getByLabel(/username or ens handle/i).fill(given.passkey.userName);
+  await page.getByRole("button", { name: /^continue$/i }).click();
+  await expect(page.getByTestId("authenticated-nav"), "the QA passkey signs in").toBeVisible({
+    timeout: 60_000,
+  });
+  return page;
+}
+
+/** The passkey account the App signed in as (packages/shared/src/modules/auth/session.ts). */
+async function passkeyAccount(page: Page): Promise<Address> {
+  const account = await page.evaluate(() =>
+    localStorage.getItem("greengoods_smart_account_address")
+  );
+  if (!account) throw new Error("The App names no passkey account after sign-in");
+  return getAddress(account);
+}
+
+/** Joins this job's accepted promise's open team as the gardener, from its page in the App. */
+async function joinTeam(qa: QaCase, seededBy: string) {
+  const { garden } = await designatedPool();
+  const id = await jobPromise(seededBy, role("steward"));
+  const gardener = role("gardener");
+  expect(await isContributor(id, gardener), "the gardener is not on the team yet").toBe(false);
+  const page = await app(qa);
+  await openPromise(page, garden, id);
+  const join = page.getByRole("button", { name: "Join the Team", exact: true });
+  await expect(join).toBeEnabled({ timeout: 60_000 });
+  await qa.authorizeWrite(page, garden, {
+    contracts: [pooling],
+    requests: [],
+    acceptsCall: (data) => qa.broadcasts.length === 0 && data === call("joinCommitment", [id]),
+  });
+  await join.click();
+  await landed(qa, 1, "the join");
+  expect(await isContributor(id, gardener), "the gardener is on the team").toBe(true);
 }
 
 // The fixture cases ---------------------------------------------------------------------------
@@ -493,6 +558,23 @@ const ADM_075: SeedSpec = {
   confirmer: "evaluator",
 };
 /**
+ * ADM-213 confirms as the garden's fallback a ready request nobody on the ordinary path can confirm.
+ * It names the gardener as its one confirmer; the QA passkey account takes it up as lead (the
+ * contract drops only the lead from the named confirmers, AcceptanceLib); the gardener joins the
+ * open team, so its one named confirmer is on the team (CreditLib.isOrdinaryConfirmer,
+ * assertConfirmationReachable); the gardener adds proof and the passkey account sends it. The
+ * steward, who asked for it, stays outside the team.
+ */
+const ADM_213: SeedSpec = {
+  caseId: "QA-FIXTURE-ADM-213",
+  target: "ADM-213",
+  kind: "Support",
+  direction: "request",
+  claim: "open",
+  confirmer: "gardener",
+  openTeam: true,
+};
+/**
  * ADM-145 and ADM-200 confirm, and ADM-077 disputes, a request the gardener delivered: the steward
  * asked for it, so the steward is its ordinary confirmer and outside its team.
  */
@@ -525,6 +607,9 @@ test.describe("Fixture previews", () => {
   test("QA-PREVIEW-DELIVERED Seed an open request for ADM-145, ADM-200 or ADM-077 to Review and send nothing", async ({
     qa,
   }) => seed(qa, DELIVERED[0], "preview"));
+  test("QA-PREVIEW-ADM-213 Seed ADM-213's request naming the gardener to Review and send nothing", async ({
+    qa,
+  }) => seed(qa, ADM_213, "preview"));
 });
 
 test.describe("Fixture Work preview", () => {
@@ -554,6 +639,9 @@ test.describe("Steward fixture seeds", () => {
   for (const spec of DELIVERED)
     test(`${spec.caseId} Seed ${spec.target}'s open support request`, async ({ qa }) =>
       seed(qa, spec, "write"));
+  test("QA-FIXTURE-ADM-213 Seed ADM-213's open-team request naming the gardener as confirmer", async ({
+    qa,
+  }) => seed(qa, ADM_213, "write"));
 });
 
 test.describe("Gardener fixture acts", () => {
@@ -618,6 +706,22 @@ test.describe("Gardener fixture acts", () => {
     });
 });
 
+test.describe("Passkey fixture take-ups", () => {
+  test.use({ identity: "visitor", writes: true, passkey: true });
+  test("QA-FIXTURE-ADM-213-TAKEUP Take up ADM-213's request as the QA passkey account", async ({
+    qa,
+    qaPasskey,
+  }) => {
+    let account: Address | undefined;
+    const { id } = await takeUp(qa, ADM_213.caseId, "takeUp", async () => {
+      const page = await passkeyApp(qa, qaPasskey);
+      account = await passkeyAccount(page);
+      return page;
+    });
+    expect(await readPromise(id)).toMatchObject({ state: 3, leadProvider: account });
+  });
+});
+
 test.describe("Steward fixture follow-ups", () => {
   test.use({ identity: "steward", writes: true });
   test("QA-FIXTURE-COUNT-APPROVE Approve the unlinked Learning Reflection for ADM-082", async ({
@@ -633,12 +737,30 @@ test.describe("Steward fixture follow-ups", () => {
 
 test.describe("Gardener fixture deliveries", () => {
   test.use({ identity: "gardener", writes: true });
+  test("QA-FIXTURE-ADM-213-JOIN Join ADM-213's open team, so its one named confirmer is on it", async ({
+    qa,
+  }) => joinTeam(qa, ADM_213.caseId));
+  test("QA-FIXTURE-ADM-213-PROOF Add proof to ADM-213's request as its team member", async ({
+    qa,
+  }) => {
+    const id = await jobPromise(ADM_213.caseId, role("steward"));
+    const lead = getAddress((await readPromise(id)).leadProvider);
+    await addProof(qa, ADM_213.caseId, "QA-FIXTURE-ADM-213-PROOF", "gardener", [lead]);
+  });
   for (const spec of DELIVERED) {
     test(`${spec.caseId}-PROOF Add proof to ${spec.target}'s request as its lead`, async ({ qa }) =>
       addProof(qa, spec.caseId, `${spec.caseId}-PROOF`, "gardener"));
     test(`${spec.caseId}-SEND Send ${spec.target}'s request for confirmation`, async ({ qa }) =>
       sendInApp(qa, spec.caseId));
   }
+});
+
+test.describe("Passkey fixture sends", () => {
+  test.use({ identity: "visitor", writes: true, passkey: true });
+  test("QA-FIXTURE-ADM-213-SEND Send ADM-213's request for confirmation as its passkey lead", async ({
+    qa,
+    qaPasskey,
+  }) => sendInApp(qa, ADM_213.caseId, () => passkeyApp(qa, qaPasskey)));
 });
 
 test.describe("Gardener fixture link", () => {

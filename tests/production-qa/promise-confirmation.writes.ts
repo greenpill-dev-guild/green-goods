@@ -1,4 +1,4 @@
-import { getAddress, type Address } from "viem";
+import { encodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem";
 import { actors, event, hashes, pooling, read, steward } from "./qa-request-journey";
 import {
   appPage,
@@ -11,6 +11,7 @@ import {
   oneEvent,
   type PromiseFixture,
 } from "./qa-promise-transition";
+import { exactRole, hats, hubMembers, jobTxs, landed, membershipTarget } from "./qa-membership";
 import { blocked, expect, identityAddress, profile, test, type QaCase } from "./qa-test";
 
 function eligible(f: PromiseFixture, state: number, need: string) {
@@ -228,9 +229,14 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
   eligible(f, 4, "Needs the submitted promise still awaiting confirmation.");
   const { gardenConfirms, confirmingGarden } = await ordinaryObserver(f, caseId, signer);
   if (caseId === "ADM-075") {
-    const hub = await hubPage(qa, "/review/confirm?gardenId=" + confirmingGarden);
+    const path = "/review/confirm?gardenId=" + confirmingGarden;
+    const hub = await hubPage(qa, path);
     const row = hub.getByTestId("review-confirm-" + f.id);
-    await expect(row).toContainText(f.title, { timeout: 90000 });
+    // The evaluator's Hub opens the garden once QA-EVALUATOR-GRANT's role reads back, which can lag.
+    await expect(async () => {
+      await hub.goto(new URL(path, profile.hubOrigin).href);
+      await expect(row).toContainText(f.title, { timeout: 30_000 });
+    }).toPass({ timeout: 240_000, intervals: [10_000] });
     await expect(row.getByText(/^(Ready to confirm|Yours to confirm)$/)).toBeVisible();
     await expect(row.getByRole("button", { name: /^Confirm Kept/ })).toBeEnabled();
   } else {
@@ -241,6 +247,107 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
     ).toBeEnabled();
   }
 }
+// ADM-075's second step reads the confirmer's queue as the evaluator, who has no Hub access of its
+// own. QA-EVALUATOR-GRANT gives it the QA garden's Evaluator role (GardenRole 1) just before that
+// step, and QA-EVALUATOR-REVOKE removes the role just after, so the evaluator is a non-member again
+// (ADM-055 and PWA-054 need it so). Both are cases, not fixture steps, so they run in file order
+// around the step. Only the designated QA garden is touched.
+const EVALUATOR_ROLE = 1;
+const roleAbi = parseAbi([
+  "function grantRole(address garden,address account,uint8 role)",
+  "function grantRoles(address garden,address[] accounts,uint8[] roles)",
+  "function revokeRole(address garden,address account,uint8 role)",
+]);
+
+function evaluatorTarget() {
+  const { garden, steward } = membershipTarget();
+  const configured = identityAddress("evaluator");
+  if (!configured) return blocked("The private QA settings name no evaluator address.");
+  const evaluator = getAddress(configured);
+  return { garden, steward, evaluator };
+}
+
+/** Whether the evaluator holds any role in the QA garden. */
+async function evaluatorRoles(evaluator: Address) {
+  const held = await Promise.all(
+    (["isGardenerOf", "isEvaluatorOf", "isOperatorOf", "isOwnerOf"] as const).map((check) =>
+      exactRole(evaluator, check)
+    )
+  );
+  return { any: held.some(Boolean), evaluator: held[1] };
+}
+
+async function grantEvaluator(qa: QaCase, mode: "preview" | "write") {
+  const { garden, evaluator } = evaluatorTarget();
+  if ((await evaluatorRoles(evaluator)).any)
+    blocked("The evaluator already holds a QA garden role. Restore it to a non-member first.");
+  const hub = await hubMembers(qa, "add-member");
+  const dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
+  await dialog.getByLabel("Role", { exact: true }).selectOption("evaluator");
+  await dialog.getByLabel(/Ethereum Address or ENS Name/i).fill(evaluator);
+  await dialog.getByRole("button", { name: /^(Add to list|Add)$/ }).click();
+  await expect(
+    dialog.getByRole("group", { name: "Members to add" }).getByRole("listitem")
+  ).toHaveCount(1);
+  const add = dialog.getByRole("button", { name: "Add 1 Evaluator", exact: true });
+  await expect(add).toBeEnabled();
+  if (mode === "preview") return;
+  const single = encodeFunctionData({
+    abi: roleAbi,
+    functionName: "grantRole",
+    args: [garden, evaluator, EVALUATOR_ROLE],
+  });
+  const batch = encodeFunctionData({
+    abi: roleAbi,
+    functionName: "grantRoles",
+    args: [garden, [evaluator], [EVALUATOR_ROLE]],
+  });
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    acceptsCall: (data) => qa.broadcasts.length === 0 && (data === single || data === batch),
+  });
+  await add.click();
+  await landed(qa, 1);
+  expect(await exactRole(evaluator, "isEvaluatorOf"), "the evaluator holds the role").toBe(true);
+}
+
+async function revokeEvaluator(qa: QaCase) {
+  const { garden, steward, evaluator } = evaluatorTarget();
+  if (!(await evaluatorRoles(evaluator)).evaluator)
+    blocked("The evaluator holds no Evaluator role in the QA garden; nothing to remove.");
+  // Only the role this job granted is removed, never one held before it.
+  if (!jobTxs("QA-EVALUATOR-GRANT", steward).length)
+    blocked("Needs this job's QA-EVALUATOR-GRANT receipt; a role held before this job stays.");
+  const hub = await hubMembers(qa, "manage-members");
+  const row = hub
+    .locator('[data-component="ManageRolesPersonRow"]')
+    .filter({ has: hub.locator('[title$="' + evaluator + '" i]') });
+  // The roster reads the new role back from the index, which can lag the grant.
+  await expect(async () => {
+    await hub.reload();
+    await expect(row).toHaveCount(1, { timeout: 20_000 });
+  }).toPass({ timeout: 180_000, intervals: [10_000] });
+  await row.getByRole("checkbox", { name: /^Remove Evaluator from / }).check();
+  await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
+  const dialog = hub.getByRole("dialog");
+  const remove = dialog.getByRole("button", { name: "Remove 1 Role", exact: true });
+  await expect(remove).toBeEnabled();
+  const data: Hex = encodeFunctionData({
+    abi: roleAbi,
+    functionName: "revokeRole",
+    args: [garden, evaluator, EVALUATOR_ROLE],
+  });
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    acceptsCall: (call) => qa.broadcasts.length === 0 && call === data,
+  });
+  await remove.click();
+  await landed(qa, 1);
+  expect((await evaluatorRoles(evaluator)).any, "the evaluator is a non-member again").toBe(false);
+}
+
 test.describe("Steward confirmation queue", () => {
   test.use({ identity: "steward", writes: true });
   test("ADM-145 Review a promise and confirm it from the Hub queue", async ({ qa }) =>
@@ -264,10 +371,21 @@ test.describe("Provider and second confirmer", () => {
       appConfirmation(qa, 1));
   });
 });
+test.describe("Evaluator's Hub access for ADM-075", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-EVALUATOR-GRANT Give the evaluator the QA garden's Evaluator role for ADM-075's read", async ({
+    qa,
+  }) => grantEvaluator(qa, "write"));
+});
 test.describe("Hub confirmation inbox after provider submission", () => {
   test.use({ identity: "evaluator" });
   test("ADM-075 Independent confirmer finds the submitted promise in the Hub", async ({ qa }) =>
     queueAfterSend(qa, "ADM-075"));
+});
+test.describe("Evaluator back to a non-member", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-EVALUATOR-REVOKE Remove the Evaluator role QA-EVALUATOR-GRANT gave", async ({ qa }) =>
+    revokeEvaluator(qa));
 });
 test.describe("App confirmation inbox after provider submission", () => {
   test.use({ identity: "steward" });
@@ -278,6 +396,9 @@ test.describe("App confirmation inbox after provider submission", () => {
 
 test.describe("Read-only confirmation discovery", () => {
   test.use({ identity: "steward" });
+  test("QA-PREVIEW-EVALUATOR-GRANT Stage the evaluator's Evaluator role to Add 1 Evaluator and send nothing", async ({
+    qa,
+  }) => grantEvaluator(qa, "preview"));
   test("QA-PROMISE-QUEUE Inspect the designated garden's confirmation queue", async ({ qa }) => {
     const { garden } = actors();
     const hub = await hubPage(qa, "/review/confirm?gardenId=" + garden);
