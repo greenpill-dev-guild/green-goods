@@ -206,12 +206,8 @@ test.describe("member", () => {
     await skipTermsWhenAsked(app);
     await signInApp(app);
     if ((await homeState(app)) === "choose") {
-      // Several gardens and none remembered: Home offers them under Your Gardens.
-      await app
-        .getByRole("region", { name: "Your Gardens" })
-        .locator('button[data-pressable="row"]')
-        .first()
-        .click();
+      // Several gardens and none remembered: Home offers them under Your Gardens, one row each.
+      await app.getByRole("region", { name: "Your Gardens" }).getByRole("button").first().click();
       await expect(gardenChip(app), "choosing a garden opens its journal").toBeVisible({
         timeout: 30_000,
       });
