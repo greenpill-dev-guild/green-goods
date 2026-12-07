@@ -218,8 +218,15 @@ export function signingAfterLink(
 ): { status: "waiting" } | { status: "ready"; request: ContinuationRequest } | null {
   if (link.purpose !== "link_account" || link.resourceKind !== "draft" || !link.resourceId)
     return null;
+  // Only a report still on its way to its owner's signature carries on: one that waits for its
+  // authority, its signing request or the choice in chat. A report that is sent by a permission,
+  // missing its garden role (it stays waiting for authority, and the page then waits until its
+  // own time is up), done or cancelled has nothing for this page to sign.
   const open = core.db
-    .query("SELECT 1 FROM work_drafts WHERE id = $draft AND lifecycle = 'open'")
+    .query(
+      `SELECT 1 FROM work_drafts WHERE id = $draft AND lifecycle = 'open'
+         AND json_extract(machine_snapshot, '$.value') IN ('authority','grantChoice','preparing','awaitingWallet')`
+    )
     .get({ draft: link.resourceId });
   if (!open) return null;
   const row = core.db

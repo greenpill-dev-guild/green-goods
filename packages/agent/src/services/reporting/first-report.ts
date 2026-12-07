@@ -12,9 +12,10 @@ import { accountById } from "./participants";
 import type { ReportingCore } from "./runtime";
 
 /**
- * A passkey account's first report is signed for that report alone: the choice of how to publish
- * comes after it lands, when the person has seen one report through. Any work the account is
- * known to have published counts, whether it came through a chat or the app.
+ * A passkey account's first report from chat is signed for that report alone: the choice of how
+ * to publish in chat comes after it lands, when the person has seen one report through. Only work
+ * the Agent recorded counts, a chat publication or a work a steward reviewed in chat: the Agent
+ * cannot read what the account published in the app, and the permission offered is a chat one.
  */
 export function isFirstReport(
   core: ReportingCore,

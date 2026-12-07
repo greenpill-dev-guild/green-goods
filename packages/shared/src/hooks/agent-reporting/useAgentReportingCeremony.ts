@@ -170,7 +170,6 @@ export function useAgentReportingCeremony(
         purpose: challenge.purpose,
         channelLabel: challenge.channelLabel,
         error: null,
-        carriesOn: null,
       });
       if (!PURPOSES.has(challenge.purpose)) return update({ stage: "unsupported" });
       const linkedAccount = (challenge.account as Address | undefined) ?? null;
@@ -268,8 +267,11 @@ export function useAgentReportingCeremony(
         return null;
       }
       try {
+        // The note stays until signing has loaded: no "Go back to your chat" on the way.
         await afterChallenge(next);
+        update({ carriesOn: null });
       } catch (error) {
+        update({ carriesOn: null });
         fail(error);
       }
       return "continued";

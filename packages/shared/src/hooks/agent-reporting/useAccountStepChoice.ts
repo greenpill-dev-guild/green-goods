@@ -64,6 +64,10 @@ export function useAccountStepChoice({
   // its Sign to Continue, as before. Checked after every commit, not on a change of account: the
   // sign-in can reach this page in a render React drops, which records the new account without
   // running the effects that depend on it. `prove` owns its own failures and later state.
+  //
+  // An account new to this device remounts every screen right after the commit that brings it,
+  // and this page's effects still run once before it goes. The proof waits a microtask and is
+  // dropped if the page is gone by then: the remounted page reads the mark and proves instead.
   useEffect(() => {
     if (!proveOnConnectRef.current) return;
     const { stage } = stageRef.current;
@@ -73,8 +77,15 @@ export function useAccountStepChoice({
       return;
     }
     if (!account.account || !challengeRef.current) return;
-    proveOnConnectRef.current = false;
-    void prove();
+    let current = true;
+    queueMicrotask(() => {
+      if (!current || !proveOnConnectRef.current) return;
+      proveOnConnectRef.current = false;
+      void prove();
+    });
+    return () => {
+      current = false;
+    };
   });
 
   // Only the account step is returned to: its challenge is still unused. Anywhere else the page

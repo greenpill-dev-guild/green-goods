@@ -1,4 +1,5 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createElement, Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { encodeFunctionData } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReportingProofMessage } from "../../../modules/agent-reporting/proof";
@@ -9,7 +10,7 @@ import { resumeGrantInstallation } from "../../../hooks/agent-reporting/useGrant
 import type { ContractCall, TransactionSender } from "../../../modules/transactions/types";
 import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
 import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
-import { renderHookWithProviders } from "../../test-utils/render-helpers";
+import { createTestWrapper, renderHookWithProviders } from "../../test-utils/render-helpers";
 import { ACCOUNT, FakeAgent, OTHER_ACCOUNT, TX_HASH, workEnvelope } from "./fake-agent";
 
 const mocks = vi.hoisted(() => ({
@@ -120,6 +121,30 @@ let agent: FakeAgent;
 function render() {
   return renderHookWithProviders(() =>
     useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 })
+  );
+}
+
+/**
+ * As the app does when an account new to this device signs in: the page is remounted from a
+ * layout effect, after the commit that brought the account, so its own effects run once first.
+ */
+function renderRemounting() {
+  const Providers = createTestWrapper();
+  function Remount({ children }: { children: ReactNode }) {
+    const account = mocks.account;
+    const seen = useRef(account);
+    const [generation, setGeneration] = useState(0);
+    useLayoutEffect(() => {
+      if (seen.current === account) return;
+      seen.current = account;
+      setGeneration((current) => current + 1);
+    }, [account]);
+    return createElement(Providers, null, createElement(Fragment, { key: generation }, children));
+  }
+  return renderHook(
+    () =>
+      useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 }),
+    { wrapper: Remount }
   );
 }
 
@@ -441,6 +466,23 @@ describe("reporting ceremony page", () => {
     await act(async () => {});
     expect(other.result.current.stage).toBe("connect");
     expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("proves once, from the remounted page, when the passkey is an account new to this device", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    mocks.account = null;
+    const { result, rerender } = renderRemounting();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = OTHER_ACCOUNT;
+    });
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    // The page that was about to go asks for nothing; the remounted one proves, with no Continue.
+    await waitFor(() => expect(result.current.stage).toBe("pairing"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
   });
 
   it("leaves Sign to Continue on the step when the browser refuses the second passkey prompt", async () => {
