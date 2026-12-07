@@ -18,6 +18,10 @@
 //   job's marker.
 // Later steps find what earlier ones made through this job's ledger receipts, never by guessing.
 // Every record is titled or noted SYNTHETIC QA ONLY, carries no reward and is cycle-less.
+// The "0" in this file's name is deliberate. The writes config runs one worker over the files in
+// name order, so these fixtures run before the Hub cases that use them in the same job
+// (hub-commitment-acts, hub-pool-lifecycle and hub-review-writes). A case that runs before its
+// fixture anyway stops Blocked: it finds no receipt for this job.
 import { createHash } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
