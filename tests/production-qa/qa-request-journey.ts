@@ -56,7 +56,7 @@ interface Requirement {
 interface Reads {
   protocolPoolId: bigint;
   getPool: { garden: Address; state: number };
-  getCycle: { poolId: bigint; state: number };
+  getCycle: { poolId: bigint; state: number; endTime: bigint };
   getCommitment: {
     poolId: bigint;
     cycleId: bigint;
