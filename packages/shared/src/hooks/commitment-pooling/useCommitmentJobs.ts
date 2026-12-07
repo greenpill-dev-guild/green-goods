@@ -355,6 +355,7 @@ export function useCommitmentJobs(
   const foreground = options.execution === "foreground";
   const viewer = usePrimaryAddress();
   const sender = useTransactionSender();
+  const sendsFromTap = foreground || sender?.authMode === "wallet";
   const queryClient = useQueryClient();
   const { formatMessage } = useIntl();
   const handleError = useMemo(
@@ -408,7 +409,15 @@ export function useCommitmentJobs(
       return jobId;
     },
     onSuccess: async (_jobId, input) => {
-      await queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });
+      const refresh = queryClient.invalidateQueries({
+        queryKey: commitmentPoolingKeys.all(chainId),
+      });
+      // A background take-up is already saved. Its read can pause until reconnect.
+      if (input.act === "claim" && !sendsFromTap) {
+        void refresh;
+        return;
+      }
+      await refresh;
       const commitmentId = subjectCommitmentId(input);
       if (commitmentId !== null) {
         await queryClient.invalidateQueries({
@@ -491,7 +500,7 @@ export function useCommitmentJobs(
     isPending: mutation.isPending,
     error: mutation.error,
     /** Admin sends from the tap in every auth mode; the client retains its background policy. */
-    sendsFromTap: foreground || sender?.authMode === "wallet",
+    sendsFromTap,
     /** Add and Send goes as one request here, so it asks for one signature, not two. */
     sendsProofWithItsSend,
     /** Absent until somebody is signed in; every act needs an owner. */

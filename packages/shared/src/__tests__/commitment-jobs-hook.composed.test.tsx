@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 
 /**
- * useCommitmentJobs over the real queue, for a wallet reader.
+ * useCommitmentJobs over the real queue.
  *
  * The unit test beside this one scripts `processJob`'s answers, so it would stay
  * green if the queue ever answered a submitted creation or a failed send in
@@ -11,19 +11,24 @@
  */
 
 import "fake-indexeddb/auto";
+import { onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
+import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toastService } from "../components/toast";
+import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
 import {
   retryQueuedCommitmentJob,
   useCommitmentJobs,
 } from "../hooks/commitment-pooling/useCommitmentJobs";
+import { jobQueueDB } from "../modules/job-queue/db";
 import type { JobExecution, JobQueueHandle } from "../modules/job-queue/ports";
 import { createJobQueue } from "../modules/job-queue/queue";
 import type { Address } from "../types/domain";
 import type { Job } from "../types/job-queue";
 import { renderHookWithProviders } from "./test-utils/render-helpers";
 import {
+  createFakeJobQueueConnectivity,
   createInMemoryJobQueueStore,
   createJobQueueDependencies,
 } from "./test-utils/job-queue-fakes";
@@ -72,6 +77,78 @@ function setUp(
   const jobs = renderHookWithProviders(() => useCommitmentJobs(options)).result;
   return { store, executors, jobs };
 }
+
+it("returns a saved passkey claim while its read retry is paused", async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0, staleTime: Infinity },
+      mutations: { networkMode: "offlineFirst" },
+    },
+  });
+  const read = new QueryObserver(queryClient, {
+    queryKey: commitmentPoolingKeys.commitment(42161, 9n),
+    initialData: "cached",
+    queryFn: async () => {
+      if (!navigator.onLine) throw new TypeError("Offline");
+      return "refreshed";
+    },
+  });
+  const unsubscribe = read.subscribe(() => undefined);
+  const wasOnline = onlineManager.isOnline();
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
+  const executors = { execute: vi.fn() };
+  harness.queue = createJobQueue(
+    createJobQueueDependencies({
+      connectivity: createFakeJobQueueConnectivity(false),
+      executors,
+      store: jobQueueDB,
+    })
+  );
+  harness.sender.authMode = "passkey";
+  const { result, unmount } = renderHookWithProviders(() => useCommitmentJobs(), { queryClient });
+  const claim = {
+    act: "claim",
+    payload: { commitmentId: 9n, kind: 1, gardenContext: GARDEN, gardenAddress: GARDEN },
+  } as const;
+  const pendingClaims = { userAddress: VIEWER, kind: "claim", synced: false };
+  const released = vi.fn();
+  const save = result.current.enqueue(claim);
+  void save.then(released, () => undefined);
+
+  try {
+    await waitFor(() => expect(read.getCurrentResult().fetchStatus).toBe("paused"));
+    expect(await jobQueueDB.getJobs(pendingClaims)).toHaveLength(1);
+    await waitFor(() => {
+      expect(released).toHaveBeenCalledOnce();
+      expect(result.current.isPending).toBe(false);
+    });
+
+    const jobId = await save;
+    await act(async () => {
+      await expect(result.current.enqueue(claim)).resolves.toBe(jobId);
+    });
+    expect(await jobQueueDB.getJobs(pendingClaims)).toEqual([
+      expect.objectContaining({ id: jobId }),
+    ]);
+
+    online.mockReturnValue(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(read.getCurrentResult().data).toBe("refreshed"));
+    expect(executors.execute).not.toHaveBeenCalled();
+  } finally {
+    unsubscribe();
+    await queryClient.cancelQueries();
+    await save.catch(() => undefined);
+    unmount();
+    queryClient.clear();
+    online.mockRestore();
+    onlineManager.setOnline(wasOnline);
+    for (const job of await jobQueueDB.getJobs(pendingClaims)) {
+      await jobQueueDB.deleteJob(job.id);
+    }
+  }
+});
 
 describe("useCommitmentJobs over the real queue, signed in with a wallet", () => {
   beforeEach(() => {
