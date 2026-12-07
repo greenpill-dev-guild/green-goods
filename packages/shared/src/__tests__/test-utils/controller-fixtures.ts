@@ -535,6 +535,7 @@ export function commitmentDialogControllerFixture(
     isDue: false,
     hasPendingJob: false,
     can,
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,

@@ -4,6 +4,7 @@ import type { PoolPayouts } from "./usePoolPayouts";
 import type { CommitmentMetadataMap } from "../../commitment-pooling/useCommitmentMetadata";
 import type { CommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import type { CommitmentReasonResolution } from "../../commitment-pooling/useCommitmentReason";
+import type { MarkReadyStatus } from "../../commitment-pooling/useCommitmentWorkDecisions";
 import type { PoolCharterResolution } from "../../commitment-pooling/usePoolCharter";
 import type { selectCommitmentActPermissions } from "../../../modules/commitment-pooling/commitment-act-permissions";
 import type {
@@ -324,6 +325,7 @@ export interface CommitmentDialogController {
   isDue: boolean;
   hasPendingJob: boolean;
   can: ReturnType<typeof selectCommitmentActPermissions>;
+  markReadyStatus: MarkReadyStatus;
   reconciliation: CommitmentWorkReconciliation;
   acts: CommitmentDialogActs;
   /** Where an Approve started from this claimant's row stands, here or on the Pool tab. */
