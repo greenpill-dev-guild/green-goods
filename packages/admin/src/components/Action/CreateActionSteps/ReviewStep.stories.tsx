@@ -11,7 +11,6 @@ import {
   type FlowSendStatus,
   SingleSendNote,
 } from "../../Layout/FlowSendFooter";
-import { FlowStepHeader } from "../../Layout/FlowStepHeader";
 import { ReviewStep } from "./ReviewStep";
 import { actionSendStatus } from "./reviewStatus";
 
@@ -142,6 +141,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         title="Create Action"
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter
@@ -159,10 +159,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
           />
         }
       >
-        <div className="space-y-4">
-          <FlowStepHeader title="Review" description="Confirm and submit" />
-          <ReviewStepHarness {...args} />
-        </div>
+        <ReviewStepHarness {...args} />
       </ActionFlowShell>
     </AdminDialog>
   );

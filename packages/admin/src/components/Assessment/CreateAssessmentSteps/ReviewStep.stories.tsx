@@ -18,7 +18,6 @@ import {
   type FlowSendStatus,
   SingleSendNote,
 } from "../../Layout/FlowSendFooter";
-import { FlowStepHeader } from "../../Layout/FlowStepHeader";
 import { ReviewStep } from "./ReviewStep";
 import { assessmentSendStatus } from "./reviewStatus";
 
@@ -103,6 +102,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         context={args.form.location}
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter
@@ -120,10 +120,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
           />
         }
       >
-        <div className="space-y-4">
-          <FlowStepHeader title="Review" description="Check everything before submitting" />
-          <ReviewAt {...args} />
-        </div>
+        <ReviewAt {...args} />
       </ActionFlowShell>
     </AdminDialog>
   );

@@ -95,6 +95,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         title="Create Cookie Jar"
         steps={steps}
         currentStep={steps.length}
+        stepTitle={review?.title}
         complete={args.phase === "sent"}
         footer={
           <FlowSendFooter

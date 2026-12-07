@@ -118,6 +118,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         context="Rio Rainforest Lab"
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter

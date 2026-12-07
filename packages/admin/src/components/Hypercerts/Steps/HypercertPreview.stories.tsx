@@ -19,7 +19,6 @@ import { ADMIN_FLOW_DIALOG_CLASS, AdminDialog } from "../../AdminDialog";
 import { ActionFlowShell } from "../../Layout/ActionFlowShell";
 import { FlowSendFooter, flowSendPhase } from "../../Layout/FlowSendFooter";
 import { FlowStatusRow } from "../../Layout/FlowStatusRow";
-import { FlowStepHeader } from "../../Layout/FlowStepHeader";
 import { hypercertSendStatus } from "../HypercertWizard/reviewStatus";
 import { HypercertPreview } from "./HypercertPreview";
 
@@ -204,6 +203,7 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
         context="Rio Rainforest Lab"
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter
@@ -223,7 +223,6 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
         }
       >
         <div className="space-y-4">
-          <FlowStepHeader title="Review" description="Check everything before minting" />
           <FlowStatusRow
             tone={status.tone}
             busy={status.busy}

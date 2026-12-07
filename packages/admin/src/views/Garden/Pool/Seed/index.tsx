@@ -29,7 +29,6 @@ import { useIntl } from "react-intl";
 import { ADMIN_FLOW_DIALOG_CLASS, AdminDialog } from "@/components/AdminDialog";
 import { DiscardChangesDialog } from "@/components/DiscardChangesDialog";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import { cycleName } from "../poolPresentation";
 import { GardenPoolTarget } from "../PoolTarget";
 import { SeedFlowFooter } from "./SeedFlowFooter";
@@ -445,6 +444,7 @@ export function SeedCommitmentDialog({
           }
           steps={stepConfigs}
           currentStep={stepIndex + 1}
+          stepTitle={stepConfigs[stepIndex]?.title ?? title}
           focusBodyOnStepChange
           aria-label={stepConfigs[stepIndex]?.title}
           complete={finished}
@@ -472,10 +472,6 @@ export function SeedCommitmentDialog({
             {protocolContext && currentStep !== "review" ? (
               <GardenPoolTarget chainId={chainId} garden={garden} isProtocol />
             ) : null}
-            <FlowStepHeader
-              title={stepConfigs[stepIndex]?.title ?? title}
-              description={stepConfigs[stepIndex]?.description}
-            />
             {pool.model.status !== "open" && pool.poolId !== undefined ? (
               <Alert variant="warning">
                 {formatMessage({
