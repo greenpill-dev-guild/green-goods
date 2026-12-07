@@ -7,8 +7,8 @@
 // every field the case checks. The records are titled "SYNTHETIC QA ONLY", carry no reward, and
 // lapse after seven days; the two Requests are approval-gated, so nobody takes them up unasked.
 // The QA-FIXTURE-* cases place, as the QA steward, the open Requests later cases take up: one or two
-// Learning Reflections for linked Work (app-linked-work.writes.ts), and three help requests for the
-// QA passkey account's take-ups (app-passkey-queue.writes.ts). They lapse after thirty days.
+// Learning Reflections for linked Work (app-linked-work.writes.ts), and one help request for each of
+// the QA passkey account's take-ups (app-passkey-queue.writes.ts). They lapse after thirty days.
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseEventLogs, zeroAddress, type Hex } from "viem";
@@ -16,7 +16,13 @@ import { arbitrum } from "viem/chains";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
-import { appears, memberContext, readPromise, SERVICE_FIXTURES } from "./qa-app-promise";
+import {
+  appears,
+  memberContext,
+  PASSKEY_FIXTURES,
+  readPromise,
+  SERVICE_FIXTURES,
+} from "./qa-app-promise";
 import { metadata } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
@@ -37,8 +43,11 @@ type WorkFixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS";
 /** The service requests the Lane B App cases start from (qa-app-promise.ts). */
 const SERVICE_FIXTURE_IDS = Object.values(SERVICE_FIXTURES);
 type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
-/** The help requests the passkey's PWA-112, PWA-120 and PWA-121 take up (app-passkey-queue.writes.ts). */
-type PasskeyFixture = "QA-FIXTURE-PASSKEY-REQUEST";
+/** The help requests the passkey's PWA-112, PWA-120 and PWA-121 take up (qa-app-promise.ts). */
+const PASSKEY_FIXTURE_IDS = Object.values(PASSKEY_FIXTURES);
+type PasskeyFixture = (typeof PASSKEY_FIXTURE_IDS)[number];
+/** The passkey's requests need no seat of the QA gardener's. */
+const needsSeat = (id: Placed) => !(PASSKEY_FIXTURE_IDS as readonly string[]).includes(id);
 type Fixture = WorkFixture | ServiceFixture | PasskeyFixture;
 type Placed = Composed | Fixture;
 
@@ -113,7 +122,10 @@ const SPECS: Record<Placed, Spec> = {
     Spec
   >),
   // The same, for the passkey account's take-ups.
-  "QA-FIXTURE-PASSKEY-REQUEST": SERVICE_REQUEST,
+  ...(Object.fromEntries(PASSKEY_FIXTURE_IDS.map((id) => [id, SERVICE_REQUEST])) as Record<
+    PasskeyFixture,
+    Spec
+  >),
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
@@ -164,9 +176,9 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
  * Walks the composer to Review with every gate the case names, and returns the place button
  * once the review has been read to the end, with what the call must carry.
  */
-async function compose(app: Page, ctx: LocalContext, id: Placed, copy?: number) {
+async function compose(app: Page, ctx: LocalContext, id: Placed) {
   const spec = SPECS[id];
-  const title = titleFor(id, copy);
+  const title = titleFor(id);
   await openComposer(app, ctx, spec.direction);
   const next = app.getByRole("button", { name: "Next", exact: true });
   const reason = app.locator("#compose-blocked");
@@ -310,7 +322,7 @@ async function compose(app: Page, ctx: LocalContext, id: Placed, copy?: number) 
 }
 
 async function preview(qa: QaCase, id: Placed) {
-  const ctx = await memberContext({ seat: id !== "QA-FIXTURE-PASSKEY-REQUEST" });
+  const ctx = await memberContext({ seat: needsSeat(id) });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
@@ -318,13 +330,13 @@ async function preview(qa: QaCase, id: Placed) {
   expect(qa.broadcasts).toEqual([]);
 }
 
-async function place(qa: QaCase, id: Placed, copy?: number) {
+async function place(qa: QaCase, id: Placed) {
   // The passkey's requests need no seat of the QA gardener's.
-  const ctx = await memberContext({ seat: id !== "QA-FIXTURE-PASSKEY-REQUEST" });
+  const ctx = await memberContext({ seat: needsSeat(id) });
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
   await signInApp(app);
-  const { title, place, acceptsCall } = await compose(app, ctx, id, copy);
+  const { title, place, acceptsCall } = await compose(app, ctx, id);
   await qa.authorizeWrite(app, ctx.garden, {
     requests: UPLOADS,
     contracts: [moduleAddress],
@@ -395,9 +407,9 @@ test.describe("Fixture request preview", () => {
   test("QA-FIXTURE-SERVICE-FORM Walk the steward's open service request to an enabled Make This Request", async ({
     qa,
   }) => preview(qa, "QA-FIXTURE-PROOF"));
-  test("QA-FIXTURE-PASSKEY-REQUEST-FORM Walk the steward's open help request to an enabled Make This Request", async ({
+  test("QA-FIXTURE-PASSKEY-FORM Walk the steward's open help request for a passkey take-up to an enabled Make This Request", async ({
     qa,
-  }) => preview(qa, "QA-FIXTURE-PASSKEY-REQUEST"));
+  }) => preview(qa, PASSKEY_FIXTURES["PWA-112"]));
 });
 
 test.describe("Fixture requests for linked Work", () => {
@@ -419,8 +431,7 @@ test.describe("Fixture service requests for the Lane B App cases", () => {
 
 test.describe("Fixture requests for the passkey's take-ups", () => {
   test.use({ identity: "steward", writes: true });
-  for (const copy of [1, 2, 3])
-    test(`QA-FIXTURE-PASSKEY-REQUEST Place open help request ${copy} of 3 for a passkey take-up as the steward`, async ({
-      qa,
-    }) => place(qa, "QA-FIXTURE-PASSKEY-REQUEST", copy));
+  for (const id of PASSKEY_FIXTURE_IDS)
+    test(`${id} Place an open help request for a passkey take-up as the steward`, async ({ qa }) =>
+      place(qa, id));
 });

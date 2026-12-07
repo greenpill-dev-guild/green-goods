@@ -10,8 +10,8 @@
 // (tests/fixtures/qa-passkey-gate.ts, test.use({ passkey: true })): only the passkey account's
 // UserOperation calling CommitmentPoolingModule.claimCommitment(<the request>, 1, <the garden>)
 // with no value leaves the browser, once. Each takes up its own open help request, which the QA
-// steward placed for this job (QA-FIXTURE-PASSKEY-REQUEST, app-compose.writes.ts), so no case takes
-// up a request another case or person is counting on.
+// steward placed for this job (PASSKEY_FIXTURES in qa-app-promise.ts, placed by
+// app-compose.writes.ts), so no case takes up a request another case or person is counting on.
 // - PWA-120 takes it up offline, restarts the App, and comes back online: it sends on its own once.
 // - PWA-121 takes it up online and stays on the screen until the band shows the account as provider.
 // - PWA-112 takes it up while the bundler cannot be reached, so every send fails before the passkey
@@ -25,10 +25,12 @@ import {
   appears,
   call,
   isContributor,
+  jobFixture,
   moduleAddress,
   notDue,
   openPromise,
   openRequestBeforeDue,
+  PASSKEY_FIXTURES,
   pendingClaim,
   readPromise,
   STATE,
@@ -37,7 +39,6 @@ import {
 import { context, type LocalContext } from "./qa-local-commitment";
 import { gardenAbi, rpc } from "./qa-membership";
 import { metadata } from "./qa-promise-transition";
-import { event, hashes } from "./qa-request-journey";
 import {
   blocked,
   expect,
@@ -117,11 +118,15 @@ async function signedInAccount(app: Page): Promise<Address> {
 }
 
 /**
- * This case's request: the first of the help requests the QA steward placed for this job
- * (QA-FIXTURE-PASSKEY-REQUEST) that is still open to take up at once, before its due date, and not
- * yet taken up or asked for by the passkey account. The account must be a member of the garden.
+ * This case's request: the help request the QA steward placed for this case in this job
+ * (PASSKEY_FIXTURES), still open to take up at once, before its due date, and not yet taken up or
+ * asked for by the passkey account. The account must be a member of the garden.
  */
-async function jobRequest(ctx: LocalContext, account: Address): Promise<bigint> {
+async function jobRequest(
+  ctx: LocalContext,
+  account: Address,
+  caseId: keyof typeof PASSKEY_FIXTURES
+): Promise<bigint> {
   const member = await rpc.readContract({
     address: ctx.garden,
     abi: gardenAbi,
@@ -129,31 +134,31 @@ async function jobRequest(ctx: LocalContext, account: Address): Promise<bigint> 
     args: [account],
   });
   if (!member) blocked("Needs the QA passkey account's membership in the test garden.");
-  for (const hash of hashes("QA-FIXTURE-PASSKEY-REQUEST", ctx.garden, ctx.creator)) {
-    const { commitmentId } = await event(hash, moduleAddress, ctx.creator, "CommitmentCreated");
-    const id = commitmentId as bigint;
-    const row = await readPromise(id);
-    if (
-      row.state === STATE.requested &&
-      row.claimMode === 0 &&
-      row.consideration.amount === 0n &&
-      notDue(row.dueDate) &&
-      !(await isContributor(id, account)) &&
-      !(await pendingClaim(id, account))
-    )
-      return id;
-  }
-  return blocked(
-    "Needs one of this job's open help requests for the passkey (QA-FIXTURE-PASSKEY-REQUEST) still untaken."
-  );
+  const fixture = PASSKEY_FIXTURES[caseId];
+  const id = await jobFixture(fixture, ctx);
+  const row = await readPromise(id);
+  if (
+    row.state !== STATE.requested ||
+    row.claimMode !== 0 ||
+    row.consideration.amount !== 0n ||
+    !notDue(row.dueDate) ||
+    (await isContributor(id, account)) ||
+    (await pendingClaim(id, account))
+  )
+    blocked(`This job's ${fixture} request is no longer open for the QA passkey account.`);
+  return id;
 }
 
 /** Signs in, picks this case's request, opens it, and lets exactly its take-up through. */
-async function prepareTakeUp(qa: QaCase, given: QaPasskeyGiven) {
+async function prepareTakeUp(
+  qa: QaCase,
+  given: QaPasskeyGiven,
+  caseId: keyof typeof PASSKEY_FIXTURES
+) {
   const ctx = await context();
   const app = await passkeyApp(qa, given);
   const account = await signedInAccount(app);
-  const id = await jobRequest(ctx, account);
+  const id = await jobRequest(ctx, account, caseId);
   await openPromise(app, ctx, id);
   const takeUp = actButton(app, "takeUp");
   if (!(await appears(takeUp, 45_000)))
@@ -255,7 +260,7 @@ test.describe("Passkey acts that land", () => {
     qa,
     qaPasskey,
   }) => {
-    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey);
+    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey, "PWA-120");
     await app.context().setOffline(true);
     await confirmTakeUp(app, takeUp);
     await expect(waiting(app), "offline, the screen says it waits").toBeVisible({
@@ -288,7 +293,7 @@ test.describe("Passkey acts that land", () => {
     qa,
     qaPasskey,
   }) => {
-    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey);
+    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey, "PWA-121");
     const { title } = await metadata(app, (await readPromise(id)).metadataCID);
     await confirmTakeUp(app, takeUp);
     await expect(waiting(app), "while it is on its way, the screen says it waits").toBeVisible({
@@ -320,7 +325,7 @@ test.describe("Passkey acts that land", () => {
   });
 
   test("PWA-112 Try Again lands a commitment act that gave up", async ({ qa, qaPasskey }) => {
-    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey);
+    const { app, account, id, takeUp } = await prepareTakeUp(qa, qaPasskey, "PWA-112");
     // The bundler cannot be reached: each send fails before the passkey signs, so nothing is sent.
     qa.setBundlerDown(true);
     await confirmTakeUp(app, takeUp);
