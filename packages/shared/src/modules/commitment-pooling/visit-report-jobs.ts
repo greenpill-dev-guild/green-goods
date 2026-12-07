@@ -17,7 +17,7 @@ export function visitReportEvidenceId(chainId: number, commitmentId: bigint): st
 }
 
 interface VisitReportQueue {
-  getJobs(userAddress: string, filter?: { kind?: string; synced?: boolean }): Promise<Job[]>;
+  getJobs(userAddress: Address, filter?: { kind?: string; synced?: boolean }): Promise<Job[]>;
   discardJob(jobId: string): Promise<boolean>;
 }
 
