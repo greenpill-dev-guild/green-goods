@@ -1,10 +1,11 @@
 // Lane A App cases about Work linked to a garden-work promise the QA gardener keeps in the test
 // garden (QA catalog PWA-134 and PWA-119), each with a synthetic Learning Reflection.
 // - PWA-134 submits the Work from the promise's Link Work while the App cannot confirm its
-//   connection: the Work and its link wait on the device, and nothing is sent. Its read-only
-//   preview (QA-LINKED-WORK-QUEUED) stops there. The catalog case then lets the connection through,
-//   so the Work and its link send under Afo's approval (tests/production-qa/qa-test.ts): the Work's
-//   uploads, one EAS attest of the work schema and one CommitmentPoolingModule.linkWork.
+//   connection: the Work and its link wait on the device, and nothing is sent. QA-CONNECTION-
+//   UNCONFIRMED shows that hold read-only, and QA-LINKED-WORK-QUEUED goes as far as the upload
+//   rules. The catalog case then lets the connection through and sends the saved Work from Your
+//   Work › Pending, and its link follows, under Afo's approval (tests/production-qa/qa-test.ts): the
+//   Work's uploads, one EAS attest of the work schema and one CommitmentPoolingModule.linkWork.
 // - PWA-119 fills a requirement that needs two approved Works, one round at a time: the gardener
 //   submits and links a Work, then the QA steward approves it in the Hub, and the promise's row reads
 //   1 of 2, then 2 of 2 with the band waiting for its confirmer. Its read-only preview
@@ -14,12 +15,13 @@
 // PWA-119), with room for another linked Work. The steward's steps take the round's Work from the
 // chain, so a rerun in a later job approves only what is still waiting. Works and approvals are
 // permanent EAS records.
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
 import {
   actButton,
   appears,
   call,
+  expectPrompts,
   isContributor,
   jobFixture,
   memberContext,
@@ -29,14 +31,28 @@ import {
   poolPromises,
   readPromise,
   STATE,
+  watchIndexer,
   type LocalContext,
 } from "./qa-app-promise";
 import { abi, rpc } from "./qa-local-commitment";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
-import { attestationAbi, eas, event, schemas } from "./qa-request-journey";
-import { blocked, expect, profile, signInHub, skipTermsNotice, test, type QaCase } from "./qa-test";
+import { attestationAbi, eas, event, hashes, schemas } from "./qa-request-journey";
+import {
+  blocked,
+  expect,
+  profile,
+  signInApp,
+  signInHub,
+  skipTermsNotice,
+  skipTermsWhenAsked,
+  test,
+  type QaCase,
+} from "./qa-test";
+import { releaseHeld, watchWalletPrompts } from "./qa-wallet-prompt";
 
 const job = process.env.GREEN_GOODS_QA_JOB;
+/** The App's own connection check (CONNECTIVITY_CHECK_PATH in packages/shared). */
+const CONNECTIVITY_CHECK = "**/connectivity-check.txt*";
 const marker = (step: string) => `SYNTHETIC QA ONLY: ${step} Jarvis automated QA, job ${job}`;
 
 interface Requirement {
@@ -179,10 +195,36 @@ async function sendQueuedLink(app: Page) {
 }
 
 /**
- * PWA-134 up to the queue: the connection unconfirmed, Upload Work saves both on the device. The
- * App sends at once when its connection check answered in the last 15 seconds
- * (CONFIRM_ONLINE_MAX_AGE_MS in packages/shared/src/stores/connectivity.ts), so the check is refused
- * and that window passes before the press: the press itself must check, and find no connection.
+ * Makes the App unable to confirm its connection, as a connection that answers nothing does, until
+ * the returned function lifts it. The App confirms by fetching its own /connectivity-check.txt,
+ * which its service worker answers, so only the browser context's route sees that request: a
+ * page's route never does (in Chromium, service worker requests reach context routes only). A
+ * dropped and restored connection makes the App check at once; with its check refused, it reads the
+ * connection as unstable and says so, and every send that needs a confirmed connection waits.
+ */
+async function holdConnectionUnconfirmed(app: Page) {
+  const context = app.context();
+  let refused = 0;
+  const refuse = (route: Route) => {
+    refused++;
+    return route.abort();
+  };
+  await context.route(CONNECTIVITY_CHECK, refuse);
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect
+    .poll(() => refused, { message: "the App checked its connection and the check was refused" })
+    .toBeGreaterThan(0);
+  await expect(
+    app.getByText("Connection unstable", { exact: true }).first(),
+    "the App reads its connection as unstable"
+  ).toBeVisible({ timeout: 30_000 });
+  return { refused: () => refused, lift: () => context.unroute(CONNECTIVITY_CHECK, refuse) };
+}
+
+/**
+ * PWA-134 up to the queue: with the connection unconfirmed, Upload Work checks it, cannot confirm
+ * it, and saves the Work and its link on the device. Returns how to lift the hold.
  */
 async function queueWhileUnconfirmed(
   qa: QaCase,
@@ -193,18 +235,15 @@ async function queueWhileUnconfirmed(
 ) {
   const { id, index } = await keptGardenWork(app, ctx, 1, kept);
   const upload = await newLinkedWork(app, ctx, id, notes);
-  let refusedChecks = 0;
-  await app.route("**/connectivity-check.txt*", (route) => {
-    refusedChecks++;
-    return route.abort();
-  });
-  await app.waitForTimeout(16_000);
-  const before = refusedChecks;
+  const hold = await holdConnectionUnconfirmed(app);
+  await expect(upload).toBeEnabled({ timeout: 30_000 });
+  const before = hold.refused();
   await upload.click();
   const rules = app.getByRole("dialog").filter({ hasText: "Before You Share" });
   if (await appears(rules, 10_000)) {
     if (!qa.acceptsUploadTerms()) {
       await rules.getByRole("button", { name: /^cancel$/i }).click();
+      await hold.lift();
       blocked(
         "The App asks for its upload rules before it queues the Work; this run may not accept them."
       );
@@ -212,7 +251,7 @@ async function queueWhileUnconfirmed(
     await passUploadTerms(app, qa);
   }
   await expect
-    .poll(() => refusedChecks > before, {
+    .poll(() => hold.refused() > before, {
       message: "Upload Work checked the connection and could not confirm it",
       timeout: 30_000,
     })
@@ -225,7 +264,24 @@ async function queueWhileUnconfirmed(
   await openPromise(app, ctx, id);
   await expect(queuedLink(app)).toBeVisible({ timeout: 60_000 });
   await expect(app.getByText("Linking work to this promise", { exact: true })).toBeVisible();
-  return { id, index };
+  return { id, index, lift: hold.lift };
+}
+
+/**
+ * Sends the Work saved on this device from Your Work › Pending, once the connection is back: the
+ * App sends saved Work only when someone presses its send.
+ */
+async function sendSavedWork(app: Page) {
+  await app.goto(new URL("/home", profile.appOrigin).href);
+  await app.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
+  const pending = app.getByRole("button", { name: /^pending/i });
+  if (await appears(pending, 5_000)) await pending.click();
+  const card = app.getByTestId("pending-list").locator('[data-component="PendingCard"]').first();
+  await expect(card, "the saved Work in Your Work › Pending").toBeVisible({ timeout: 60_000 });
+  await card.click();
+  const send = app.getByTestId("work-send-now");
+  await expect(send).toBeEnabled({ timeout: 60_000 });
+  await send.click();
 }
 
 /** The Hub's review dialog for one Work. */
@@ -335,6 +391,21 @@ test.describe("Linked Work previews", () => {
     expect(qa.broadcasts).toEqual([]);
   });
 
+  test("QA-CONNECTION-UNCONFIRMED Hold the App's connection check, read Connection unstable, then let it recover", async ({
+    qa,
+  }) => {
+    await memberContext({ seat: false });
+    const app = await openWatchedApp(qa);
+    await app.goto(new URL("/home", profile.appOrigin).href);
+    const hold = await holdConnectionUnconfirmed(app);
+    await hold.lift();
+    // The App checks an unstable connection again on its own (every 30 seconds) and recovers.
+    await expect(app.getByText("Connection unstable", { exact: true })).toHaveCount(0, {
+      timeout: 90_000,
+    });
+    expect(qa.broadcasts).toEqual([]);
+  });
+
   test("QA-REQUIREMENT-ROWS Read a two-Work requirement's row and the rows note", async ({
     qa,
   }) => {
@@ -358,11 +429,7 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
   if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
   const ctx = await memberContext({ seat: false });
   const app = await openWatchedApp(qa, ["pass", "pass"]);
-  const { id, index, requirement } = await keptGardenWork(app, ctx, 2, "link");
-  if (requirement.approvedCount !== round - 1)
-    blocked(
-      `Needs the requirement at ${round - 1} of ${requirement.requiredCount} for round ${round}.`
-    );
+  const { id, index, requirement } = await twoWorkPromise(app, ctx, round, "link");
   await qa.authorizeWrite(app, ctx.garden, {
     requests: UPLOADS,
     contracts: [eas, moduleAddress],
@@ -392,42 +459,84 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
 }
 
 /**
- * The two-Work promise whose round `round` Work is linked and waits for the steward: the oldest
- * the QA gardener keeps with that many approved short of it, read from chain, so a rerun in a later
- * job picks up where an earlier one stopped. Works are linked one round at a time, in order.
+ * The App signed in as the case's identity, for reading only. Unlike openWatchedApp it installs no
+ * wallet-prompt answers: those cover the whole browser, and their empty plan declined the Hub's
+ * approval in a later tab before it reached the QA wallet.
  */
-async function roundToApprove(app: Page, ctx: LocalContext, round: 1 | 2) {
-  const ids = await poolPromises(
-    app,
-    ctx,
-    "state:{_eq:ACCEPTED},commitmentType:{_eq:DOMAIN_IMPACT}"
-  );
-  for (const id of ids) {
+async function signedInApp(qa: QaCase): Promise<Page> {
+  watchIndexer(qa.browser.context);
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  return app;
+}
+
+/** This job's own QA-FIXTURE-TWO-WORKS promise, when the run keeps a ledger and placed one. */
+async function ownTwoWorkPromise(ctx: LocalContext): Promise<bigint | undefined> {
+  if (!job || !process.env.GREEN_GOODS_QA_LEDGER) return undefined;
+  const [hash] = hashes("QA-FIXTURE-TWO-WORKS", ctx.garden, ctx.creator);
+  if (!hash) return undefined;
+  const created = await event(hash, moduleAddress, ctx.creator, "CommitmentCreated");
+  return created.commitmentId as bigint;
+}
+
+type TwoWorkStep = "link" | "approve";
+
+/**
+ * The two-Work promise ready for `step` of round `round`, or undefined: the gardener links Work
+ * `round` once exactly the rounds before it are linked and approved, and the steward approves Work
+ * `round` once it is linked. This job's own QA-FIXTURE-TWO-WORKS promise is the only candidate when
+ * there is one; otherwise (a rerun in a later job) the newest the QA gardener keeps comes first.
+ */
+async function findTwoWorkPromise(app: Page, ctx: LocalContext, round: 1 | 2, step: TwoWorkStep) {
+  const own = await ownTwoWorkPromise(ctx);
+  const candidates =
+    own !== undefined
+      ? [own]
+      : (
+          await poolPromises(app, ctx, "state:{_eq:ACCEPTED},commitmentType:{_eq:DOMAIN_IMPACT}")
+        ).reverse();
+  for (const id of candidates) {
     const row = (await rpc.readContract({
       address: moduleAddress,
       abi,
       functionName: "getCommitment",
       args: [id],
-    })) as { state: number; leadProvider: string; requirements: Requirement[] };
-    if (row.state !== STATE.accepted) continue;
+    })) as {
+      state: number;
+      leadProvider: string;
+      contributorsFrozen: boolean;
+      requirements: Requirement[];
+    };
+    if (row.state !== STATE.accepted || (step === "link" && row.contributorsFrozen)) continue;
     if (getAddress(row.leadProvider) !== ctx.gardener && !(await isContributor(id, ctx.gardener)))
       continue;
-    const requirement = row.requirements.find((r) => r.requiredCount === 2);
-    if (!requirement || requirement.approvedCount !== round - 1) continue;
+    const index = row.requirements.findIndex((r) => r.requiredCount === 2);
+    if (index < 0 || row.requirements[index].approvedCount !== round - 1) continue;
     const linked = await linkedWorks(id);
-    if (linked.length < round) continue;
-    return { id, requirement, work: linked[round - 1] };
+    if (step === "link" ? linked.length !== round - 1 : linked.length < round) continue;
+    return { id, index, requirement: row.requirements[index], linked };
   }
-  return blocked(
-    `Needs a two-Work promise the QA gardener keeps whose Work ${round} is linked and waiting for approval.`
+  return undefined;
+}
+
+async function twoWorkPromise(app: Page, ctx: LocalContext, round: 1 | 2, step: TwoWorkStep) {
+  return (
+    (await findTwoWorkPromise(app, ctx, round, step)) ??
+    blocked(
+      step === "link"
+        ? `Needs a two-Work promise the QA gardener keeps, ready for Work ${round} to be linked.`
+        : `Needs a two-Work promise the QA gardener keeps whose Work ${round} is linked and waiting for approval.`
+    )
   );
 }
 
 /** PWA-119, as the steward: approve round `round`'s Work in the Hub and read the promise's row. */
 async function approveRound(qa: QaCase, round: 1 | 2) {
   const ctx = await memberContext({ seat: false });
-  const app = await openWatchedApp(qa);
-  const { id, requirement, work } = await roundToApprove(app, ctx, round);
+  const app = await signedInApp(qa);
+  const { id, requirement, linked } = await twoWorkPromise(app, ctx, round, "approve");
+  const work = linked[round - 1];
   const approvedNow = async () =>
     (
       (await rpc.readContract({
@@ -496,18 +605,34 @@ test.describe("Fixture take-ups", () => {
 test.describe("Linked Work review preview", () => {
   test.use({ identity: "steward" });
 
-  test("QA-REVIEW-LINKED-WORK Open the two-Work promise's second Work in the Hub, ready to approve", async ({
+  test("QA-REVIEW-LINKED-WORK Press Approve on a two-Work promise's waiting Work, read the wallet ask for exactly that Work, and decline it", async ({
     qa,
   }) => {
     const ctx = await memberContext({ seat: false });
-    const app = await openWatchedApp(qa);
-    const { work } = await roundToApprove(app, ctx, 2);
+    const app = await signedInApp(qa);
+    const round1 = await findTwoWorkPromise(app, ctx, 1, "approve");
+    const round = round1 ? 1 : 2;
+    const { linked } = round1 ?? (await twoWorkPromise(app, ctx, 2, "approve"));
+    const work = linked[round - 1];
+    // The ask is held at the wallet and then declined, so nothing is signed or sent.
+    await watchWalletPrompts(qa.browser.context, ["hold"]);
     const hub = await qa.openHub("/");
     await signInHub(hub);
-    const detail = await openReviewDetail(hub, work, /PWA-119 Work 2 Jarvis automated QA/);
-    // Approve asks for a confidence level first; choosing one sends nothing.
+    const notes = new RegExp(`PWA-119 Work ${round} Jarvis automated QA`);
+    const detail = await openReviewDetail(hub, work, notes);
     await detail.getByRole("radio", { name: /^medium confidence$/i }).click();
-    await expect(detail.getByRole("button", { name: /^approve$/i })).toBeEnabled();
+    await detail.locator("textarea").first().fill("SYNTHETIC QA ONLY: read-only approval preview");
+    await detail.getByRole("button", { name: /^approve$/i }).click();
+    const [ask] = await expectPrompts(hub, 1);
+    expect(ask, "the Hub asks the wallet to attest at EAS, with no value").toMatchObject({
+      to: eas,
+      value: 0n,
+      answer: "hold",
+    });
+    expect(ask.data.toLowerCase(), "the approval names this Work").toContain(
+      work.slice(2).toLowerCase()
+    );
+    await releaseHeld(hub, "reject");
     expect(qa.broadcasts).toEqual([]);
   });
 });
@@ -528,10 +653,14 @@ test.describe("Linked Work, gardener", () => {
       contracts: [eas, moduleAddress],
       acceptsCall: linkedWorkCalls(qa, ctx, id, index),
     });
-    await queueWhileUnconfirmed(qa, app, ctx, notes, "link");
+    const { lift } = await queueWhileUnconfirmed(qa, app, ctx, notes, "link");
     expect(qa.broadcasts, "nothing sent while the connection is unconfirmed").toEqual([]);
-    // The connection confirms: the Work sends, then its link once the Work is indexed.
-    await app.unroute("**/connectivity-check.txt*");
+    // The connection confirms; the saved Work sends when pressed, then its link once it is indexed.
+    await lift();
+    await expect(app.getByText("Connection unstable", { exact: true })).toHaveCount(0, {
+      timeout: 90_000,
+    });
+    await sendSavedWork(app);
     await expect
       .poll(
         async () => {
