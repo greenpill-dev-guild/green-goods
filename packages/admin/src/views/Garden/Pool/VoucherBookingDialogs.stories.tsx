@@ -46,13 +46,14 @@ const report = ({ disabled = false }: { disabled?: boolean } = {}) => (
   />
 );
 
-/** Mara checked in for the whole hub day: the report is evidence, written to Tech and Sun's pool. */
+/** Mara's hub day is an undated pass whose report is due: the report is evidence for the split. */
 export const ReportVisit: Story = {
   render: () => report(),
   play: async () => {
     const dialog = within(await screen.findByRole("dialog"));
     await expect(dialog.getByText("Report Mara’s Visit")).toBeVisible();
-    await expect(dialog.getByText("Mara checked in")).toBeVisible();
+    await expect(dialog.getByText("4-hour hub day")).toBeVisible();
+    await expect(dialog.getByText("Not reported yet")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Report Visit" })).toBeEnabled();
   },
 };

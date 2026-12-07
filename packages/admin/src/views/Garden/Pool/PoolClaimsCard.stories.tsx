@@ -29,7 +29,7 @@ import {
   STORY_KWESI_ASK,
   STORY_LINA_ASK,
   STORY_LONG_NAME_MEMBER,
-  STORY_MARA_VISITED,
+  STORY_MARA_VISIT,
   STORY_TECH_AND_SUN_COMMITMENTS,
   STORY_TECH_AND_SUN_CLAIMS,
   STORY_TECH_AND_SUN_MEMBER_CLAIMS,
@@ -40,6 +40,7 @@ import {
   STORY_VOUCHER_TITLES,
   storyVoucherConsole,
 } from "./poolStoryVouchers";
+import { STORY_MARA_CUT_SHORT, STORY_MARA_NOT_SENT, STORY_MARA_REPORTED } from "./poolStoryHubDays";
 
 const [MARIA, ANA] = STORY_CLAIMS as [PoolClaimRequestRow, PoolClaimRequestRow];
 
@@ -395,7 +396,7 @@ export const VoucherEveryAct: Story = {
     }),
     vouchers: storyVoucherConsole({
       ...STORY_TECH_AND_SUN_VOUCHERS,
-      bookings: [STORY_MARA_VISITED],
+      bookings: [STORY_MARA_VISIT],
     }),
     target: { gardenName: "Tech and Sun", isProtocol: false },
     safe: STORY_TECH_AND_SUN_SAFE,
@@ -406,7 +407,7 @@ export const VoucherEveryAct: Story = {
     await expect(await card.findByRole("button", { name: "Approve…" })).toBeEnabled();
     await expect(card.getByRole("button", { name: "Accept and Start…" })).toBeEnabled();
     await expect(card.getByRole("button", { name: "Report Visit…" })).toBeEnabled();
-    await expect(card.getByText("Visit to report")).toBeVisible();
+    await expect(card.getByText("Report due")).toBeVisible();
     await expect(
       card.getByText(
         "Everything waiting on you: people asking to take a promise up, bookings to approve, deposits to accept and visits to report."
@@ -415,14 +416,52 @@ export const VoucherEveryAct: Story = {
   },
 };
 
-/** Report Visit… opens the visit's facts; once reported, the row keeps its outcome for the visit. */
+/**
+ * A hub day's queue states (PRD-1669), each with its promise's due date: a report due, a report
+ * attached but not sent, a visit reported cut short whose return waits on the issuer, past due
+ * so anyone can expire it, and a visit reported and sent, which waits on the member.
+ */
+export const VoucherHubDayStates: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    ...VoucherEveryAct.args,
+    vouchers: storyVoucherConsole({
+      ...STORY_TECH_AND_SUN_VOUCHERS,
+      bookings: [
+        STORY_MARA_VISIT,
+        STORY_MARA_NOT_SENT,
+        STORY_MARA_CUT_SHORT,
+        { ...STORY_MARA_REPORTED, commitmentId: 46n },
+      ],
+    }),
+  },
+  beforeEach: nameVoucherMembers,
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    const row = (id: number) => within(card.getByTestId(`pool-booking-${id}`));
+    await expect(await card.findByTestId("pool-booking-43")).toBeVisible();
+    await expect(row(43).getByText("Report due")).toBeVisible();
+    await expect(row(43).getByRole("button", { name: "Report Visit…" })).toBeEnabled();
+    await expect(row(44).getByText("Reported but not sent")).toBeVisible();
+    await expect(row(44).getByRole("button", { name: "Send for Confirmation…" })).toBeEnabled();
+    await expect(row(45).getByText("Cut short, return to propose")).toBeVisible();
+    await expect(row(45).getByRole("button", { name: "Propose Return…" })).toBeEnabled();
+    await expect(row(45).getByText(/Past due .*, anyone can expire it/)).toBeVisible();
+    await expect(row(43).getByText(/Due /)).toBeVisible();
+    // Reported and sent: it waits on Mara, with nothing for the steward.
+    await expect(row(46).getByText("Reported and ready")).toBeVisible();
+    await expect(row(46).queryByRole("button")).toBeNull();
+  },
+};
+
+/** Report Visit… opens the visit, whose report is due; once reported, the row keeps its outcome. */
 export const VoucherReportVisit: Story = {
   ...VoucherEveryAct,
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
     await userEvent.click(await card.findByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    await expect(within(dialog).getByText("Mara checked in")).toBeVisible();
+    await expect(within(dialog).getByText("Not reported yet")).toBeVisible();
     await userEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
     const row = card.getByTestId("pool-booking-43");
     await waitFor(() => expect(within(row).getByText("Reported")).toBeVisible());
@@ -475,7 +514,7 @@ export const VoucherReportedLongNamePt: Story = {
     ...VoucherEveryAct.args,
     vouchers: storyVoucherConsole({
       ...STORY_TECH_AND_SUN_VOUCHERS,
-      bookings: [{ ...STORY_MARA_VISITED, holder: STORY_LONG_NAME_MEMBER }],
+      bookings: [{ ...STORY_MARA_VISIT, holder: STORY_LONG_NAME_MEMBER }],
     }),
   },
   decorators: [

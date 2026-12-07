@@ -157,7 +157,8 @@ Each place that reads `startsAt` moves to the new shape:
 - the console clock (`useVoucherConsole.ts` 71).
 
 Today the optional Propose Return applies only to in-progress `units` bookings
-(`voucherBookingActs.ts` 33-35). It moves to the cut-short row below.
+(`voucherBookingActs.ts` 33-35). For visits it moves to the cut-short row below; `units`
+bookings keep it.
 
 **Report.** The indexer already records `EvidenceAttached` with its CID and its attacher
 (`packages/indexer/config.yaml` 119). A report is evidence whose payload has a valid `visit`
