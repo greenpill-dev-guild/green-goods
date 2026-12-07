@@ -4,7 +4,7 @@
 **Stage**: `active`
 **Status**: `ACTIVE`
 **Created**: `2026-11-19T23:04:34.193Z`
-**Last Updated**: `2026-11-19T23:10:00.000Z`
+**Last Updated**: `2026-12-06T12:00:00.000Z`
 **Linear Issue**: PRD-1574
 **Linear Project**: Cosmo-Local Integration
 **Linear Source**: source:plans
@@ -21,6 +21,7 @@
 | 6 | Review Promises is the one queue; the list folds copies; the reserve leads with three numbers; queue first on phones (DL-195) | One booking appeared twice; twenty rows for twenty hub days |
 | 7 | Offer and Request; Ask to Take Up; Ask to Join; Book; English plus the Portuguese join and take-up strings (DL-196) | How people are spoken to; the website already says it |
 | 8 | C and D build in parallel side sessions; E and F follow in this session | Disjoint files; E is critical tier |
+| 9 | Lane H (PRD-1600): Report Visit is the promise's Add and Send; hub days are undated passes; Ready to Close waits for ReadyForConfirmation; Your Reserve is the reward reserve, with Raise Allowance within the published policy; Home's badge uses `bookingNeedsYou` (ruled 5 Dec 2026, refined by review 6 Dec) | No new contract write; the live offers carry no visit date; the member is never asked to confirm before the chain allows it |
 
 ## Pull Requests
 
@@ -33,7 +34,7 @@
 | E | Accept and Start; one Confirm Your Visit sheet | orchestrator | after C and D |
 | F | Offer and Request wording sweep | orchestrator | last |
 | G | Protocol scoping note (RESR-119), folded into B: `.plans/backlog/cosmo-local-credit-interop/research/voucher-booking-protocol-changes-2026-11-19.md` | orchestrator | written |
-| H | Live Report Visit and Your Reserve: visit read, a write recording the visit as evidence, reserve read (critical tier) | orchestrator | after E |
+| H | Live Report Visit and Your Reserve: visit read, the visit recorded as evidence through Add and Send, reserve read (critical tier). Design note (PRD-1600): `research/live-visit-and-reserve-design.md` | orchestrator | ruled 5 Dec 2026; build filed as PRD-1668 to PRD-1672 |
 
 ## Coordination
 
