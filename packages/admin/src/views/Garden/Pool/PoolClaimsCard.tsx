@@ -187,12 +187,11 @@ export function PoolClaimsCard({
   const bookingActs: Pick<VoucherConsoleView, "acts"> = {
     acts: {
       ...vouchers.acts,
-      reportVisit: async (booking) => {
-        await vouchers.acts.reportVisit(booking);
-        // A report already attached goes out as a send alone, and its row reads Sent.
-        const sendOnly = booking.service.kind === "visit" && booking.service.report !== null;
-        if (sendsDirectly(booking.issuer))
-          record(bookingRowKey(booking), sendOnly ? "send" : "report");
+      // A report goes from the steward's own account (PRD-1668), never as a Safe file.
+      reportVisit: async (booking, entry) => {
+        await vouchers.acts.reportVisit(booking, entry);
+        // With no entry the report was already on the promise: only its send went out.
+        record(bookingRowKey(booking), entry ? "report" : "send");
       },
       proposeReturn: async (booking, ceiling) => {
         await vouchers.acts.proposeReturn(booking, ceiling);
