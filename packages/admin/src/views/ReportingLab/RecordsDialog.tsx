@@ -166,7 +166,7 @@ export function RecordsDialog({
           ? `${request.records.length > 1 ? `${describeCounts(counts, locale)}. ` : ""}${request.scopeLine}. Times in ${dataset.garden.zoneLabel}.`
           : undefined
       }
-      size="lg"
+      size="medium"
       tone={tone}
     >
       {request ? (

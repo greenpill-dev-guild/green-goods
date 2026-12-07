@@ -123,7 +123,7 @@ export function StewardAccessRequest({
             {c.selectedGarden?.name ?? formatMessage({ id: "hub.gardenChip.selectGarden" })}
           </span>
         }
-        size="md"
+        size="small"
         height="stable"
         sheetSize="tall"
         tone="home"

@@ -45,6 +45,7 @@ export function SeedStepWhat({
         onChange={(event) => form.setValue("cycleId", event.target.value, { shouldDirty: true })}
         disabled={busy}
         error={errorOf("cycleId")}
+        reserveMessage
       >
         {cycleOptions.map((option) => (
           <option key={option.value} value={option.value}>

@@ -98,7 +98,7 @@ export function WorkDayDialog({
           ? describeWorkCounts(openDay.counts, intl, openDay.coverage === "partial")
           : undefined
       }
-      size="md"
+      size="small"
       tone="garden"
       actions={
         showsWork && openDayWorkHref

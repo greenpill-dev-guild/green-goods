@@ -315,6 +315,7 @@ export function MetadataEditor({
             placeholder={formatMessage({ id: "app.hypercerts.metadata.selectDate" })}
             minDate={utcDayToPickerValue(draft.impactTimeframeStart || draft.workTimeframeStart)}
             error={impactDateError}
+            reserveMessage
           />
         </div>
       </div>

@@ -196,7 +196,7 @@ export function ReviewSheetDescriptor({
             // Review deep-link inspectors carry forms and media evidence — render
             // at the richer `lg` dialog tier (QA refinement pass). `review` tone
             // keeps the steward-blue accent inside the portaled dialog.
-            size: "lg" as const,
+            size: "medium" as const,
             tone: "review" as const,
           }
         : null,

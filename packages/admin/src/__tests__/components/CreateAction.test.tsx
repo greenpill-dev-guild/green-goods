@@ -134,10 +134,12 @@ vi.mock("@/components/Action/CreateActionSteps", () => ({
 vi.mock("@/components/Layout/ActionFlowShell", () => ({
   ActionFlowShell: ({
     title,
+    stepTitle,
     children,
     footer,
   }: {
     title: string;
+    stepTitle?: React.ReactNode;
     children: React.ReactNode;
     footer?: React.ReactNode;
   }) =>
@@ -145,13 +147,10 @@ vi.mock("@/components/Layout/ActionFlowShell", () => ({
       "div",
       null,
       React.createElement("h1", null, title),
+      stepTitle ? React.createElement("h2", null, stepTitle) : null,
       React.createElement("div", null, children),
       React.createElement("div", null, footer)
     ),
-}));
-
-vi.mock("@/components/Layout/FlowStepHeader", () => ({
-  FlowStepHeader: ({ title }: { title: React.ReactNode }) => React.createElement("h2", null, title),
 }));
 
 vi.mock("@/components/AdminDialog", async (importOriginal) => ({

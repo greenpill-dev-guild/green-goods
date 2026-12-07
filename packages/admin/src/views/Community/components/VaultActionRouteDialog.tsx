@@ -58,7 +58,7 @@ export function VaultActionRouteDialog({ action, gardenAddress }: VaultActionRou
         onOpenChange={(open) => {
           if (!open) handleClose();
         }}
-        size="md"
+        size="small"
         tone="community"
         title={formatMessage({ id: "public.fund.endowmentPause.title" })}
         actions={{
@@ -87,7 +87,7 @@ export function VaultActionRouteDialog({ action, gardenAddress }: VaultActionRou
         onOpenChange={(open) => {
           if (!open) handleClose();
         }}
-        size="md"
+        size="small"
         tone="community"
         title={title}
         description={description}
