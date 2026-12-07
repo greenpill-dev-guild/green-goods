@@ -11,7 +11,7 @@
  */
 
 import "fake-indexeddb/auto";
-import { onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
+import { onlineManager, QueryObserver } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +32,7 @@ import {
   createInMemoryJobQueueStore,
   createJobQueueDependencies,
 } from "./test-utils/job-queue-fakes";
+import { createTestQueryClient } from "./test-utils/query-client";
 
 const VIEWER = "0x1111111111111111111111111111111111111111" as Address;
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as Address;
@@ -79,11 +80,10 @@ function setUp(
 }
 
 it("returns a saved passkey claim while its read retry is paused", async () => {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0, staleTime: Infinity },
-      mutations: { networkMode: "offlineFirst" },
-    },
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({
+    queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0, staleTime: Infinity },
+    mutations: { networkMode: "offlineFirst" },
   });
   const read = new QueryObserver(queryClient, {
     queryKey: commitmentPoolingKeys.commitment(42161, 9n),
