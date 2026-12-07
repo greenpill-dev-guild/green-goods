@@ -20,6 +20,7 @@ const meta: Meta<typeof CommitmentRecovery> = {
     evidenceOnly: true,
     can: dialog.can,
     actDisabled: false,
+    markReadyStatus: "eligible",
     reconciliation: dialog.reconciliation,
     onOpenDialog: () => undefined,
   },
@@ -56,9 +57,23 @@ export const DecisionHistoryIncomplete: Story = {
   args: {
     evidenceOnly: false,
     can: { ...dialog.can, markReady: false, syncWorkDecisions: true },
-    markReadyBlockedReason:
-      "The latest decisions for linked work must be recorded before you can mark this promise ready.",
+    markReadyStatus: "incomplete",
     reconciliation: { ...dialog.reconciliation, count: 1 },
+  },
+};
+
+export const CheckingMarkReady: Story = {
+  args: {
+    can: { ...dialog.can, markReady: false },
+    markReadyStatus: "checking",
+  },
+};
+
+export const MarkReadyUnavailable: Story = {
+  args: {
+    can: { ...dialog.can, markReady: false },
+    markReadyStatus: "unavailable",
+    onReadAgain: async () => undefined,
   },
 };
 

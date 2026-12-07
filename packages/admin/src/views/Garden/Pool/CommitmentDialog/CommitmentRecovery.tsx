@@ -7,7 +7,7 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import { useIntl } from "react-intl";
-import type { OpenDialog } from "./commitmentDialogPresentation";
+import { markReadyBlockedReason, type OpenDialog } from "./commitmentDialogPresentation";
 
 /**
  * The acts a steward has while the record is Accepted and the ordinary path
@@ -19,7 +19,8 @@ export function CommitmentRecovery({
   can,
   actDisabled,
   blockedReason,
-  markReadyBlockedReason,
+  markReadyStatus,
+  onReadAgain,
   showAcceptedActs = true,
   reconciliation,
   onOpenDialog,
@@ -32,13 +33,15 @@ export function CommitmentRecovery({
   can: CommitmentDialogController["can"];
   actDisabled: boolean;
   blockedReason?: string;
-  markReadyBlockedReason?: string;
+  markReadyStatus: CommitmentDialogController["markReadyStatus"];
+  onReadAgain?: () => Promise<unknown>;
   /** Keep reconciliation read-back visible after the record advances. */
   showAcceptedActs?: boolean;
   reconciliation: CommitmentDialogController["reconciliation"];
   onOpenDialog: (open: OpenDialog) => void;
 }) {
   const { formatMessage } = useIntl();
+  const readinessNote = markReadyBlockedReason(markReadyStatus, formatMessage);
 
   return (
     <section
@@ -175,8 +178,8 @@ export function CommitmentRecovery({
                       defaultMessage: "Work still outstanding?",
                     })}
               </span>{" "}
-              <span className="text-text-soft">
-                {markReadyBlockedReason ??
+              <span className="text-text-soft" aria-live="polite">
+                {readinessNote ??
                   (evidenceOnly
                     ? formatMessage({
                         id: "hub.garden.pool.commitment.accepted.cannotConfirmHint",
@@ -201,6 +204,19 @@ export function CommitmentRecovery({
                 defaultMessage: "Mark Ready…",
               })}
             </Button>
+            {markReadyStatus === "unavailable" && onReadAgain ? (
+              <Button
+                type="button"
+                emphasis="tertiary"
+                size="compact"
+                onClick={() => void onReadAgain()}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.refresh.retry",
+                  defaultMessage: "Read Again",
+                })}
+              </Button>
+            ) : null}
           </div>
           {can.attachAssessment ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--m3-shape-md)] bg-bg-soft px-3 py-2">

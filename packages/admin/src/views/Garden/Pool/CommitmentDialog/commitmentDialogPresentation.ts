@@ -1,3 +1,4 @@
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import type { Address } from "@green-goods/shared/types/domain";
 import type {
   CommitmentEventRecord,
@@ -8,6 +9,30 @@ type FormatMessage = (
   descriptor: { id: string; defaultMessage: string },
   values?: Record<string, string | number>
 ) => string;
+
+export function markReadyBlockedReason(
+  status: CommitmentDialogController["markReadyStatus"],
+  formatMessage: FormatMessage
+): string | undefined {
+  switch (status) {
+    case "checking":
+      return formatMessage({
+        id: "hub.garden.pool.commitment.markReady.checking",
+        defaultMessage: "Checking whether this promise can be marked ready…",
+      });
+    case "incomplete":
+      return formatMessage({
+        id: "hub.garden.pool.commitment.markReady.historyIncomplete",
+        defaultMessage:
+          "The latest decisions for linked work must be recorded before you can mark this promise ready.",
+      });
+    case "unavailable":
+      return formatMessage({
+        id: "hub.garden.pool.commitment.markReady.unavailable",
+        defaultMessage: "Couldn’t check whether this promise can be marked ready. Try again.",
+      });
+  }
+}
 
 /** Which of the panel's dialogs is on screen, and who a decline is about. */
 export type OpenDialog =

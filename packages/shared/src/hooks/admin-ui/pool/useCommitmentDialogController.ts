@@ -1,11 +1,5 @@
 /**
- * useCommitmentDialogController Hook
- *
- * One commitment in the steward's dialect (W10, uiux-spec §6.7): the
- * record with its roster, claims, requirements and timeline, the reader's
- * authority over it, and the acts that authority and the record's state
- * allow. The admin dialog renders from this and never asks the chain or the
- * indexer itself.
+ * The promise inspector's reads, steward authority, and available acts.
  *
  * Ordinary confirmation uses the reader's seat. Fallback requires an unreachable
  * ordinary path and excludes contributors. Local garden authority takes precedence
@@ -15,7 +9,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommitmentDialogController, DisputeResolutionKey } from "./controller.types";
 
 import { INDEXER_LAG_SCHEDULE_MS, STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
@@ -55,7 +49,7 @@ import { useEditsTermsFromGroup } from "./useEditsTermsFromGroup";
 import { claimActKey } from "../../../modules/transactions/act-phase";
 import {
   useCommitmentWorkDecisions,
-  useMarkReadyHistoryIncomplete,
+  useMarkReadyCheck,
 } from "../../commitment-pooling/useCommitmentWorkDecisions";
 import {
   useCommitment,
@@ -281,12 +275,14 @@ export function useCommitmentDialogController(input: {
       !mutation.isPending,
   });
 
-  const markReadyHistoryIncomplete = useMarkReadyHistoryIncomplete({
+  const { status: markReadyStatus, refetch: refetchMarkReady } = useMarkReadyCheck({
     chainId,
     commitmentId,
     account: viewer,
     enabled: can.markReady && isOnline,
   });
+  const canMarkReady =
+    can.markReady && (markReadyStatus === "eligible" || markReadyStatus === "notApplicable");
   const reconciliationBatch = selectNextWorkDecisionSyncBatch(
     workDecisions.reconciliationCandidates
   );
@@ -328,8 +324,10 @@ export function useCommitmentDialogController(input: {
           reason,
           gardenAddress: garden,
         }),
-      markReady: (reason: string) =>
-        mutation.mutateAsync({ action: "markReadyForConfirmation", commitmentId, reason }),
+      markReady: async (reason: string) => {
+        if (!canMarkReady || !isOnline) throw new Error("Mark Ready is unavailable");
+        return mutation.mutateAsync({ action: "markReadyForConfirmation", commitmentId, reason });
+      },
       sendForConfirmation: queued.sendForConfirmation,
       attachAssessment: (assessmentUID: `0x${string}`) =>
         mutation.mutateAsync({ action: "attachAssessment", commitmentId, assessmentUID }),
@@ -395,6 +393,8 @@ export function useCommitmentDialogController(input: {
       queued,
       commitmentId,
       garden,
+      canMarkReady,
+      isOnline,
       reconciliationBatch,
       reconciliationDecisionUIDs,
       detailQuery,
@@ -404,17 +404,15 @@ export function useCommitmentDialogController(input: {
     ]
   );
 
-  const refetch = useCallback(
-    () =>
-      Promise.all([
-        detailQuery.refetch(),
-        activity.refetch(),
-        poolsQuery.refetch(),
-        cycleQuery.refetch(),
-        workDecisions.refetch(),
-      ]),
-    [detailQuery, activity, poolsQuery, cycleQuery, workDecisions]
-  );
+  const refetch = () =>
+    Promise.all([
+      detailQuery.refetch(),
+      activity.refetch(),
+      poolsQuery.refetch(),
+      cycleQuery.refetch(),
+      workDecisions.refetch(),
+      refetchMarkReady?.(),
+    ]);
 
   // A query that never ran leaves no record; that is unavailable, not missing.
   const unavailable = detailQuery.availability.status !== "available";
@@ -453,9 +451,9 @@ export function useCommitmentDialogController(input: {
     confirmation,
     isDue,
     hasPendingJob,
-    can: { ...can, markReady: can.markReady && !markReadyHistoryIncomplete },
+    can: { ...can, markReady: canMarkReady },
+    markReadyStatus,
     reconciliation: {
-      markReadyHistoryIncomplete,
       candidates: workDecisions.reconciliationCandidates,
       count: workDecisions.reconciliationCandidates.length,
       decisionUIDs: reconciliationDecisionUIDs,

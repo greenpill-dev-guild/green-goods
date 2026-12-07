@@ -865,11 +865,13 @@ describe("useCommitmentDialogController", () => {
     mocks.roles.mockReturnValue({ roles: ["steward"], isLoading: false, error: null });
     mocks.getCommitmentDetail.mockResolvedValue(detail());
     mocks.getCommitmentPools.mockResolvedValue([{ ...pool, state: "OPEN" }]);
+    mocks.getCommitments.mockResolvedValue([]);
     mocks.getCommitmentCycleDetail.mockResolvedValue({
       cycle: { cycleId: 12n, state: "OPEN", endTime: null },
     });
     mocks.getCommitmentActivity.mockResolvedValue([]);
     mocks.getViewerConfirmedCommitmentIds.mockResolvedValue([]);
+    mocks.simulateMarkReady.mockReset().mockResolvedValue(undefined);
   });
 
   it("keeps cancellation open while the pool is paused, and holds readying and confirming back", async () => {
@@ -1008,8 +1010,7 @@ describe("useCommitmentDialogController", () => {
       requirements,
     });
     const offered = render();
-    await waitFor(() => expect(offered.result.current.commitment).not.toBeNull());
-    expect(offered.result.current.can.markReady).toBe(true);
+    await waitFor(() => expect(offered.result.current.can.markReady).toBe(true));
     // The waiver stops at the proof policy: ordinary submission still refuses.
     expect(offered.result.current.can.sendForConfirmation).toBe(false);
     offered.unmount();
@@ -1062,9 +1063,7 @@ describe("useCommitmentDialogController", () => {
       { queryClient }
     );
 
-    await waitFor(() =>
-      expect(result.current.reconciliation.markReadyHistoryIncomplete).toBe(true)
-    );
+    await waitFor(() => expect(result.current.markReadyStatus).toBe("incomplete"));
     expect(result.current.can.markReady).toBe(false);
     expect(result.current.can.cancel).toBe(true);
     expect(mocks.simulateMarkReady).toHaveBeenCalledWith(
@@ -1072,16 +1071,103 @@ describe("useCommitmentDialogController", () => {
       expect.objectContaining({ account: STEWARD, chainId: 42161, functionName })
     );
 
-    const refresh = () =>
-      act(() =>
-        queryClient.invalidateQueries({ queryKey: queryKeys.commitmentPooling.all(42161) })
-      );
+    const refresh = () => act(async () => void (await result.current.refetch()));
+    await refresh();
+    expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2);
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.markReadyStatus).toBe("incomplete");
     await refresh();
     await waitFor(() => expect(result.current.can.markReady).toBe(true));
-    expect(result.current.reconciliation.markReadyHistoryIncomplete).toBe(false);
-    await refresh();
-    expect(result.current.can.markReady).toBe(true);
+    expect(result.current.markReadyStatus).toBe("eligible");
     expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("requires a new successful check on first open and on a cached reopen", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    let finishCheck: () => void = () => undefined;
+    const pendingCheck = () =>
+      new Promise<void>((resolve) => {
+        finishCheck = resolve;
+      });
+    mocks.simulateMarkReady.mockImplementationOnce(pendingCheck);
+    const first = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    expect(first.result.current.can.markReady).toBe(false);
+    expect(first.result.current.markReadyStatus).toBe("checking");
+    await expect(first.result.current.acts.markReady("Reviewed")).rejects.toThrow();
+    finishCheck();
+    await waitFor(() => expect(first.result.current.can.markReady).toBe(true));
+    first.unmount();
+
+    mocks.simulateMarkReady.mockImplementationOnce(pendingCheck);
+    const reopened = open();
+    expect(reopened.result.current.can.markReady).toBe(false);
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    finishCheck();
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+
+    mocks.simulateMarkReady.mockRejectedValueOnce(new Error("RPC unavailable"));
+    await act(async () => void (await reopened.result.current.refetch()));
+    await waitFor(() => expect(reopened.result.current.markReadyStatus).toBe("unavailable"));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { account: TAKER, chainId: 42161, commitmentId: 9n },
+    { account: STEWARD, chainId: 11155111, commitmentId: 9n },
+    { account: STEWARD, chainId: 42161, commitmentId: 10n },
+  ])("checks the new Mark Ready scope $account / $chainId / $commitmentId", async (scope) => {
+    const view = renderHookWithProviders(
+      ({ chainId, commitmentId }) =>
+        useCommitmentDialogController({ chainId, commitmentId, garden: ACCOUNT }),
+      { initialProps: { chainId: 42161, commitmentId: 9n } }
+    );
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+
+    let finishCheck: () => void = () => undefined;
+    mocks.simulateMarkReady.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCheck = resolve;
+        })
+    );
+    mocks.viewer = scope.account;
+    view.rerender(scope);
+    expect(view.result.current.can.markReady).toBe(false);
+    await waitFor(() =>
+      expect(mocks.simulateMarkReady).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          account: scope.account,
+          chainId: scope.chainId,
+          args: [scope.commitmentId, "Readiness check"],
+        })
+      )
+    );
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    finishCheck();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+  });
+
+  it("keeps demo readiness on the fixture gates without a live readiness check", async () => {
+    const storageKey = "greengoods_dev_mock_pooling";
+    window.sessionStorage.setItem(storageKey, "1");
+    try {
+      const { result } = render();
+      await waitFor(() => expect(result.current.can.markReady).toBe(true));
+      await act(async () => void (await result.current.refetch()));
+      expect(result.current.markReadyStatus).toBe("notApplicable");
+      expect(mocks.simulateMarkReady).not.toHaveBeenCalled();
+    } finally {
+      window.sessionStorage.removeItem(storageKey);
+    }
   });
 
   // ConfirmLib.confirmFulfillment reverts AlreadyConfirmed on a repeat, and a

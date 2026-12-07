@@ -52,19 +52,25 @@ export function useCommitmentWorkDecisions(input: {
   };
 }
 
+export type MarkReadyStatus =
+  | "notApplicable"
+  | "checking"
+  | "unavailable"
+  | "incomplete"
+  | "eligible";
+
 /** The index exposes credit changes, while the module can apply a decision without changing credit. */
-export function useMarkReadyHistoryIncomplete(input: {
+export function useMarkReadyCheck(input: {
   chainId: number;
   commitmentId: bigint;
   account?: Address;
   enabled: boolean;
-}): boolean {
+}): { status: MarkReadyStatus; refetch?: () => Promise<unknown> } {
   const { chainId, commitmentId, account } = input;
   const enabled = input.enabled && Boolean(account) && !isDemoPoolingActive();
   const query = useQuery({
     queryKey: commitmentPoolingKeys.markReadyDecisionHistory(chainId, commitmentId, account),
     queryFn: async () => {
-      if (!account) return null;
       try {
         await simulateContract(getWagmiConfig(), {
           address: getNetworkContracts(chainId).commitmentPoolingModule,
@@ -74,20 +80,36 @@ export function useMarkReadyHistoryIncomplete(input: {
           chainId,
           account,
         });
-        return false;
+        return "eligible";
       } catch (error) {
         const revert =
           error instanceof BaseError
             ? error.walk((cause) => cause instanceof ContractFunctionRevertedError)
             : null;
-        return revert instanceof ContractFunctionRevertedError &&
+        if (
+          revert instanceof ContractFunctionRevertedError &&
           revert.data?.errorName === "IncompleteDecisionHistory"
-          ? true
-          : null;
+        ) {
+          return "incomplete";
+        }
+        // Retain the last confirmed chain result when the check cannot complete.
+        throw error;
       }
     },
     enabled,
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: "always",
     ...reviewRefreshOptions(enabled),
   });
-  return enabled && query.data === true;
+  if (!enabled) return { status: "notApplicable" };
+  const refetch = () => query.refetch({ cancelRefetch: false });
+  if (query.data === "incomplete") return { status: "incomplete", refetch };
+  if (query.fetchStatus === "paused") return { status: "unavailable", refetch };
+  // Cached success cannot clear a new inspector or a newly selected query key.
+  if (query.isFetching || !query.isFetchedAfterMount) return { status: "checking", refetch };
+  return {
+    status: query.isSuccess && query.data === "eligible" ? "eligible" : "unavailable",
+    refetch,
+  };
 }

@@ -6,10 +6,11 @@ import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import type { Address } from "@green-goods/shared/types/domain";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { GardenPoolTarget } from "../PoolTarget";
-import type {
-  CommitmentDialogTone,
-  FallbackPath,
-  OpenDialog,
+import {
+  type CommitmentDialogTone,
+  type FallbackPath,
+  markReadyBlockedReason,
+  type OpenDialog,
 } from "./commitmentDialogPresentation";
 
 interface ReasonDialogProps {
@@ -31,7 +32,8 @@ interface ReasonDialogProps {
 type CancelReasonDialogProps = ReasonDialogProps & {
   untaken?: boolean;
   escrowed?: boolean;
-  markReadyBlockedReason?: string;
+  markReadyStatus?: CommitmentDialogController["markReadyStatus"];
+  canMarkReady?: boolean;
 };
 
 /**
@@ -45,7 +47,8 @@ export function CommitmentReasonDialogs({
   tone,
   acts,
   blockedReason,
-  markReadyBlockedReason,
+  markReadyStatus = "notApplicable",
+  canMarkReady = true,
   target,
   untaken = false,
   escrowed = false,
@@ -147,7 +150,16 @@ export function CommitmentReasonDialogs({
             defaultMessage: "Agreed at the gathering",
           }),
         ]}
-        blockedReason={markReadyBlockedReason ?? blockedReason}
+        blockedReason={
+          markReadyBlockedReason(markReadyStatus, formatMessage) ??
+          blockedReason ??
+          (canMarkReady
+            ? undefined
+            : formatMessage({
+                id: "hub.garden.pool.commitment.markReady.noLongerEligible",
+                defaultMessage: "This promise can no longer be marked ready.",
+              }))
+        }
         onConfirm={async (reason) => {
           setMarkReadyFailed(false);
           await acts.markReady(reason);
@@ -155,7 +167,7 @@ export function CommitmentReasonDialogs({
         }}
         onError={() => setMarkReadyFailed(true)}
       >
-        {markReadyFailed && !markReadyBlockedReason ? (
+        {markReadyFailed && markReadyStatus !== "incomplete" ? (
           <Alert variant="error">
             {formatMessage({
               id: "hub.garden.pool.commitment.markReady.error",
