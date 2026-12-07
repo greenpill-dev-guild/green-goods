@@ -108,13 +108,19 @@ For a cut-short day, the split can't open before the issuer's `authorizeReturn` 
 because the escrow refuses a refund above it. Until the ceiling lands, the sheet shows the report
 and says the booking is waiting on the issuer's return, with no split to approve.
 
-**When the member is asked.** Today `serviceBookingStage` maps both EVIDENCE_SUBMITTED and
-READY_FOR_CONFIRMATION to Ready to Close
-(`packages/client/src/views/Home/Garden/Commitment/serviceBookingStage.ts` 62-64), and
+**When the member is asked to close.** Today `serviceBookingStage` maps both EVIDENCE_SUBMITTED
+and READY_FOR_CONFIRMATION to Ready to Close
+(`packages/client/src/views/Home/Garden/Commitment/serviceBookingStage.ts` 63-64), and
 `deriveCommitmentState` returns EVIDENCE_SUBMITTED for any Accepted promise with evidence
-(`selectors.ts` 199). Ready to Close, and so Needs you, must require READY_FOR_CONFIRMATION.
-EVIDENCE_SUBMITTED, and a cut-short day waiting on the issuer's return, are waiting stages for the
-member.
+(`selectors.ts` 199). It also picks Return Proposed whenever a return ceiling is above 0,
+whatever the promise's state (59). That stage shares Ready to Close's pill and its Confirm Your
+Visit act.
+
+On a live promise, both stages require READY_FOR_CONFIRMATION before they say Needs you. Before
+that, EVIDENCE_SUBMITTED and a cut-short day waiting on the issuer's return are waiting stages.
+Return Proposed stays Needs you on a CANCELLED or EXPIRED promise, which is the ended-early remedy.
+Every other Needs you stage (Ready to Deposit, Request Not Sent, Terms Changed, a recovery act) is
+unchanged.
 
 ## 2. Visit and report reads
 
@@ -149,11 +155,12 @@ Each place that reads `startsAt` moves to the new shape:
 Today the optional Propose Return applies only to in-progress `units` bookings
 (`voucherBookingActs.ts` 33-35). It moves to the cut-short row below.
 
-**Report.** The indexer already records `EvidenceAttached` with its CID
-(`packages/indexer/config.yaml` 119). The read takes any evidence on the promise whose payload has
-a valid `visit` field. The chain already checked the attacher's role when the evidence landed. When
-there are several, the latest one attached before the promise became ReadyForConfirmation counts.
-Anything else on the promise stays ordinary evidence.
+**Report.** The indexer already records `EvidenceAttached` with its CID and its attacher
+(`packages/indexer/config.yaml` 119). A report is evidence whose payload has a valid `visit`
+field, attached by a steward of the promise's pool or by its lead provider, checked as of the
+attach block. Evidence from anyone else the chain allows (an active contributor, the module owner)
+stays ordinary evidence, so it can't override the steward's report. When there are several
+reports, the latest one counts.
 
 **Queue states in Review Promises,** each shown with the promise's due date:
 
@@ -180,9 +187,9 @@ capacity. This corrects the 5 Dec discussion, which suggested the reserve read P
 | In Reserve | The voucher token's balance in the issuer's reserve account on Gnosis |
 | Promised | Open promises paying this voucher as a reward and not yet sent, from the indexer's earned-voucher entities (`EarnedVoucherRevision`, `EarnedVoucherDistribution`, `EarnedVoucherDispatch`) |
 | Allowance: left | The token's allowance from the reserve to `GnosisVoucherAdapter` |
-| Allowance: limit | The amount in the Safe's own approve transaction to the adapter, or the published policy's allowance ceiling. Not the last `Approval` event, because a token may emit one on `transferFrom` with the reduced amount |
+| Allowance: limit | The amount in the Safe's own approve transaction to the adapter, and only that. Not the last `Approval` event, because a token may emit one on `transferFrom` with the reduced amount. The policy's ceiling is shown on its own line, never as the limit |
 | Booked | The snapshot's open bookings, already read |
-| Terms | The returns basis shared by the issuer's live offers; where they differ, the card says terms vary by offer |
+| Terms | The version and returns basis shared by the issuer's live offers. `terms` (`voucher-console.ts` 158) gains a "varies" form for when they differ, and the card (`VoucherReserveCard.tsx` 177) then says terms vary by offer instead of printing a version |
 | Cap (issued, ceiling) | Issued from the token; the issuance ceiling from the published policy |
 | Waiting reward | The oldest promised reward the allowance can't cover |
 
@@ -190,17 +197,21 @@ capacity. This corrects the 5 Dec discussion, which suggested the reserve read P
 policy to check a new allowance against. PRD-1100 already needs approval evidence before go-live:
 an HTTPS reference and digest for the pool policy and each listing. The issuer's reserve policy is
 published as part of that evidence, with its reference and digest pinned in the voucher route the
-app already reads. It states two numbers: the issuance ceiling (what the cap row shows) and the
-reward allowance ceiling.
+app already reads. It states the issuance ceiling (what the cap row shows). *Pending Afo's
+confirmation:* it also states a separate reward allowance ceiling, because the issuance ceiling
+bounds what is minted, not what rewards may draw.
 
-**The check before Raise Allowance prepares a Safe file.** The new allowance must be:
+**The check before Raise Allowance prepares a Safe file.** The rule lives in
+`selectAllowanceRaise` (`voucher-console.ts` 349-358), so the dialog and the Safe-file preparation
+share it. Today it requires the new allowance to rise above what's left and to cover the waiting
+reward. It adds three checks. The new allowance must be:
 
-- at or below the policy's reward allowance ceiling;
+- at or below the policy's reward allowance ceiling, once confirmed;
 - at or below In Reserve, because the adapter draws tokens already in the reserve and refuses the
   transfer otherwise (`GnosisVoucherAdapter.sol` 203-218);
 - not the maximum value, which the adapter refuses as unlimited (204).
 
-When a check fails, the dialog says which one. Both ceilings stay monitored policy, not onchain
+When a check fails, the dialog says which one. The ceilings stay monitored policy, not onchain
 limits, as the type already says.
 
 **Where PRD-1598's capacity goes.** On the offer's standing-approval row in Review Promises: used
@@ -217,12 +228,19 @@ A member whose deposit or split waits on them sees no badge on Home.
 
 **Rule.** Home's badge counts a booking exactly when its row would say Needs you:
 `bookingNeedsYou` (`serviceBookingStage.ts` 165-170), meaning a stage in `NEEDS_YOU` or a recovery
-act of the member's. With section 1's change, Ready to Close counts only once the promise is
-ReadyForConfirmation. One question and one answer wherever the booking appears, including settled
-bookings that still have a recovery act.
+act of the member's. With section 1's change, Ready to Close and Return Proposed count only once a
+live promise is ReadyForConfirmation. One question and one answer wherever the booking appears.
 
-**What it needs.** The change lands in `Launcher.tsx`. The booking reads and the waiting
-(pre-acceptance) reads run on Home, not only when the sheet opens:
+**Settled bookings.** Today settled rows never say Needs you (`useCommitmentsInbox.ts` 149), and
+booking reads run only on live and waiting rows (`CommitmentsSheet/index.tsx` 137). A settled
+booking whose voucher setup isn't financially closed can still have a recovery act: Send or Retry
+Transfer after Kept, or Review a Proposed Return on a cancelled or expired promise. So the Over
+Time tab reads those bookings too, and its row says Needs you for the act. The badge counts them,
+so the badge and every tab still agree.
+
+**What it needs.** The changes land in `Launcher.tsx`, the sheet's Over Time rows and the settled
+rule in `useCommitmentsInbox.ts`. The booking reads and the waiting (pre-acceptance) reads run on
+Home, not only when the sheet opens:
 
 - **Bounded to the member:** their own pending requests, and bookings where they are the
   counterparty or none is set yet. Not pool-wide queues.
@@ -238,19 +256,28 @@ Afo accepted all six:
 
 1. Report Visit uses Add and Send (`attachEvidence` with a visit-report payload, then
    `submitForConfirmation`) from the steward's account, with no new contract write.
-2. Any steward of the promise's pool may report a visit, not only the offer's creator. For an Offer
-   that is the provider garden's pool. The chain allows both.
+2. Any steward of the issuing garden's pool may report a visit, not only the offer's creator. The
+   chain allows both.
 3. Confirm Your Visit shows the steward's report and starts the split from it.
 4. Hub days are undated passes. Report Visit is offered on every started booking, and the report
    records the day of the visit. (Revised on 5 December 2026: the note first proposed the
    promise's due date, which turned out to be the promise's deadline.)
 5. The issuer's reserve policy is published with PRD-1100's approval evidence and pinned in the
-   voucher route, and Raise Allowance stays within its limits.
-6. Home's badge uses `bookingNeedsYou`, with the member's own reads running on Home.
+   voucher route, and Raise Allowance stays within its ceiling.
+6. Home's badge uses `bookingNeedsYou`, with booking reads running on Home.
 
-Review on PR #1941 (6 December 2026) added the precise rules in sections 1 to 4. These are the
-Ready to Close gate, the payload and `visit` shape, the queue states, the Raise Allowance check and
-the badge's reads. They refine the six rulings without changing any of them.
+**Refinements from review on PR #1941 (6 December 2026).** These sharpen the rulings above without
+changing them.
+
+- **Ruling 2:** "the issuing garden's pool" is the promise's pool, which for an Offer is the
+  provider garden's pool. Reports from others the chain allows stay ordinary evidence.
+- **Ruling 3:** Ready to Close and Return Proposed wait for ReadyForConfirmation on a live promise.
+  A cut-short day waits for the issuer's return ceiling.
+- **Ruling 5:** the ceiling Raise Allowance stays within is a reward allowance ceiling, separate
+  from the issuance ceiling. *Pending Afo's confirmation:* the published policy states that second
+  number. Raise Allowance also stays at or below In Reserve and never sets the maximum value.
+- **Ruling 6:** the reads that run on Home are the member's own (bookings and pending requests),
+  including settled bookings that still have a recovery act. Timed polling stays off Home.
 
 ## Build issues
 
