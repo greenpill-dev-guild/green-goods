@@ -401,17 +401,100 @@ describe("reporting ceremony page", () => {
     first.unmount();
     mocks.account = OTHER_ACCOUNT;
     const second = render();
-    await waitFor(() => expect(second.result.current.stage).toBe("connect"));
+    // The new passkey signs the account step too: one press, with no Sign to Continue after it.
+    await waitFor(() => expect(second.result.current.stage).toBe("pairing"));
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
 
     // Signing with it is the end of choosing: a reload afterwards waits for Continue again.
-    await act(() => second.result.current.prove());
-    expect(second.result.current.stage).toBe("pairing");
     second.unmount();
     const third = render();
     await act(async () => {});
     expect(third.result.current.stage).toBe("intro");
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs the account step as soon as Use Passkey connects, and a wallet still asks to sign", async () => {
+    mocks.account = null;
+    const passkey = render();
+    await act(() => passkey.result.current.start());
+    expect(passkey.result.current.stage).toBe("connect");
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    await act(() => passkey.result.current.connectPasskey());
+    act(() => passkey.rerender());
+    await waitFor(() => expect(passkey.result.current.stage).toBe("review"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    passkey.unmount();
+
+    // A wallet connected on the account step leaves Sign to Continue to the person.
+    agent = new FakeAgent();
+    window.sessionStorage.clear();
+    mocks.account = null;
+    const other = render();
+    await act(() => other.result.current.start());
+    act(() => other.result.current.connectWallet());
+    mocks.account = ACCOUNT;
+    act(() => other.rerender());
+    await act(async () => {});
+    expect(other.result.current.stage).toBe("connect");
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Sign to Continue on the step when the browser refuses the second passkey prompt", async () => {
+    mocks.account = null;
+    const { result, rerender } = render();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    mocks.signMessage.mockRejectedValueOnce(
+      Object.assign(new Error("User rejected the request."), { code: 4001 })
+    );
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    await waitFor(() => expect(result.current.error).toBe("declined"));
+    expect(result.current.stage).toBe("connect");
+    expect(result.current.account).toBe(ACCOUNT);
+  });
+
+  it("opens the report's signing in place once the chat confirms it, after linking for that report", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.stage).toBe("linked"));
+    expect(result.current.continuesToSigning).toBe(true);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toEqual([]);
+
+    // Publish is pressed in the chat and the report is ready to sign.
+    agent.carriesOn = "ready";
+    await waitFor(() => expect(result.current.stage).toBe("review"));
+    expect(result.current.purpose).toBe("publish_work");
+    expect(result.current.continuesToSigning).toBe(false);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toHaveLength(1);
+    // Recognized for the signing request: no second proof.
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
+  });
+
+  it("ends at Account linked when the page can no longer carry on", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(true));
+    agent.challengeGone = true;
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(false));
+    expect(result.current.stage).toBe("linked");
+    expect(result.current.error).toBeNull();
   });
 
   it("stays on its start after a sign-in that connected no account", async () => {

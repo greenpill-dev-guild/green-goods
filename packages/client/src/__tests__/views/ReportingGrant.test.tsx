@@ -69,6 +69,7 @@ const makeProps = (): Props => ({
   channelLabel: "Telegram",
   pairingCode: null,
   linkedAccount: null,
+  continuesToSigning: false,
   inAppBrowser: false,
   passkeyUnavailable: false,
   linkCopied: false,
@@ -480,6 +481,19 @@ describe("linking an account", () => {
     // The passkey act is all there is to try, and its failure then says what to do.
     press("Use Passkey");
     expect(props.connectPasskey).toHaveBeenCalledWith();
+  });
+
+  it("says the page opens the report to sign after Publish in the chat, only when linked for one", () => {
+    const linked: Props = { ...link(), stage: "linked", account: ACCOUNT, linkedAccount: ACCOUNT };
+    const { rerender } = render(view(linked));
+    expect(screen.getByText(/Go back to your chat to continue/)).toBeInTheDocument();
+    rerender(view({ ...linked, continuesToSigning: true }));
+    expect(
+      screen.getByText(
+        "Press Publish in your chat. Then come back here: this page opens your report to sign."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/You can close this page/)).not.toBeInTheDocument();
   });
 
   it("invites the linked account to join, and never signs with another one", () => {

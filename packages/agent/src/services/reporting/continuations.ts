@@ -203,6 +203,42 @@ export function requestById(core: ReportingCore, id: string): ContinuationReques
   );
 }
 
+/**
+ * Where a page opened to link the account for a confirmed report carries on: that report's own
+ * signing request, once the chat has confirmed the summary naming the account and the report is
+ * ready to sign. Only a request for the same report, chat source and the account the page proved
+ * qualifies; the browser must still be recognized for it, which checks the person, the live chat
+ * binding and the identity epoch again. A link opened from CONNECT or START names no report and
+ * carries on nowhere. `waiting` until the request exists; null where nothing carries on.
+ */
+export function signingAfterLink(
+  core: ReportingCore,
+  link: ContinuationRequest,
+  account: string
+): { status: "waiting" } | { status: "ready"; request: ContinuationRequest } | null {
+  if (link.purpose !== "link_account" || link.resourceKind !== "draft" || !link.resourceId)
+    return null;
+  const open = core.db
+    .query("SELECT 1 FROM work_drafts WHERE id = $draft AND lifecycle = 'open'")
+    .get({ draft: link.resourceId });
+  if (!open) return null;
+  const row = core.db
+    .query(
+      `SELECT * FROM continuation_requests
+       WHERE resource_id = $draft AND purpose IN ('publish_work','grant_reporting') AND state = 'open'
+         AND expires_at > $now AND channel_subject_id = $subject AND expected_account = $account
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .get({
+      draft: link.resourceId,
+      now: core.clock.now(),
+      subject: link.subjectId,
+      account: account.toLowerCase(),
+    }) as RequestRow | null;
+  const request = toRequest(row);
+  return request ? { status: "ready", request } : { status: "waiting" };
+}
+
 export function completeRequest(core: ReportingCore, requestId: string): void {
   core.db
     .query(

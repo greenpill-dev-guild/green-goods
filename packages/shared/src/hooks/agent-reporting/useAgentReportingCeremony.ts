@@ -4,7 +4,7 @@ import {
   resumeGrantInstallation,
   useGrantInstallation,
 } from "./useGrantInstallation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AccessResponse,
   AttemptOutcome,
@@ -73,6 +73,7 @@ export function useAgentReportingCeremony(
     channelLabel: null as string | null,
     pairingCode: null as string | null,
     linkedAccount: null as Address | null,
+    carriesOn: null as "waiting" | "ready" | null,
     communityOffer: null as CommunityOffer | null,
     joinFailure: null as "declined" | "not_sent" | null,
     joinSending: false,
@@ -164,7 +165,12 @@ export function useAgentReportingCeremony(
   const afterChallenge = useCallback(
     async (challenge: ChallengeResponse) => {
       challengeRef.current = challenge.challengeId;
-      update({ purpose: challenge.purpose, channelLabel: challenge.channelLabel, error: null });
+      update({
+        purpose: challenge.purpose,
+        channelLabel: challenge.channelLabel,
+        error: null,
+        carriesOn: null,
+      });
       if (!PURPOSES.has(challenge.purpose)) return update({ stage: "unsupported" });
       const linkedAccount = (challenge.account as Address | undefined) ?? null;
       // The invitation is read for the account the challenge proved and settled before the link
@@ -190,6 +196,8 @@ export function useAgentReportingCeremony(
             return update({
               stage: "linked",
               linkedAccount,
+              // Linked for a confirmed report: the page waits here to open its signing.
+              carriesOn: challenge.carriesOn ?? null,
               communityOffer: settled ? stateRef.current.communityOffer : await invitation(),
             });
           }
@@ -238,6 +246,36 @@ export function useAgentReportingCeremony(
     [client, requestId]
   );
 
+  /**
+   * The linked account's report is confirmed in the chat and ready to sign: this page opens that
+   * signing in place, recognized by the proof it made, as the chat's own link would. A page that
+   * can no longer carry on, its time up or the report gone, ends at "Account linked" and the chat
+   * keeps its link.
+   */
+  const carryOn = useCallback(
+    async (challengeId: string) => {
+      let next: ChallengeResponse;
+      try {
+        const current = await client.challenge(challengeId);
+        if (current.carriesOn !== "ready") {
+          update({ carriesOn: current.carriesOn ?? null });
+          return current.carriesOn ?? null;
+        }
+        next = await client.continueChallenge(challengeId);
+      } catch {
+        update({ carriesOn: null });
+        return null;
+      }
+      try {
+        await afterChallenge(next);
+      } catch (error) {
+        fail(error);
+      }
+      return "continued";
+    },
+    [afterChallenge, client, fail, update]
+  );
+
   useQuery({
     queryKey: ceremonyPollKey(state, challengeRef.current),
     enabled: shouldPollCeremony(state),
@@ -249,6 +287,9 @@ export function useAgentReportingCeremony(
         const challenge = await client.challenge(challengeRef.current);
         if (challenge.state !== "proof_verified") await afterChallenge(challenge);
         return challenge.state;
+      }
+      if (stateRef.current.stage === "linked" && challengeRef.current) {
+        return carryOn(challengeRef.current);
       }
       if (stateRef.current.grant) {
         const grant = await client.grant(stateRef.current.grant.grantId);
@@ -285,6 +326,9 @@ export function useAgentReportingCeremony(
   // account step again. The mark is spent either way, so nothing else ever continues by itself.
   const connectedRef = useRef(account.account);
   connectedRef.current = account.account;
+  // A passkey chosen on the account step signs that step too: one press, where it used to take
+  // Use Passkey and then Sign to Continue. Set when the passkey is asked for, spent when it proves.
+  const proveOnConnectRef = useRef(false);
   useAsyncEffect(
     async ({ isMounted }) => {
       const stored = readCeremony(requestId);
@@ -296,6 +340,7 @@ export function useAgentReportingCeremony(
         connected !== null && connected.toLowerCase() !== accountChoice.from?.toLowerCase();
       // A page that already holds a session resumes that instead, in the effect above.
       if (!another || kept.accessId) return;
+      proveOnConnectRef.current = accountChoice.prove === true;
       if (isMounted() && stateRef.current.stage === "intro") await start();
     },
     [requestId]
@@ -304,12 +349,12 @@ export function useAgentReportingCeremony(
   // Only the account step is returned to: its challenge is still unused. Anywhere else the page
   // keeps its place, and what it shows still belongs to the account that proved it.
   const markAccountChoice = useCallback(
-    (from: Address | null) => {
+    (from: Address | null, prove = false) => {
       if (stateRef.current.stage !== "connect") return;
       const stored = readCeremony(requestId);
       // A choice that began by letting an account go keeps naming that account.
-      if (from === null && stored?.accountChoice) return;
-      writeCeremony(requestId, { ...stored, accountChoice: { from } });
+      const kept = from === null && stored?.accountChoice ? stored.accountChoice.from : from;
+      writeCeremony(requestId, { ...stored, accountChoice: { from: kept, prove } });
     },
     [requestId]
   );
@@ -333,6 +378,24 @@ export function useAgentReportingCeremony(
       fail(error);
     }
   }, [account, afterChallenge, client, fail, requestId, update]);
+
+  // The passkey just connected signs the challenge at once. Should the browser refuse a second
+  // passkey prompt from the same press, the proof fails as a declined one does and the step keeps
+  // its Sign to Continue, as before. Checked after every commit, not on a change of account: the
+  // sign-in can reach this page in a render React drops, which records the new account without
+  // running the effects that depend on it. `prove` owns its own failures and later state.
+  useEffect(() => {
+    if (!proveOnConnectRef.current) return;
+    const { stage } = stateRef.current;
+    // A page that opened past the account step, recognized, has nothing left to sign there.
+    if (stage !== "connect") {
+      if (stage !== "intro" && stage !== "opening") proveOnConnectRef.current = false;
+      return;
+    }
+    if (!account.account || !challengeRef.current) return;
+    proveOnConnectRef.current = false;
+    void prove();
+  });
 
   const publish = useCallback(async () => {
     const { operation, access } = stateRef.current;
@@ -447,11 +510,12 @@ export function useAgentReportingCeremony(
   }, [letGo, markAccountChoice, update]);
 
   // The account about to be connected or created may be another than this device last saw,
-  // which remounts the page as letting one go does.
+  // which remounts the page as letting one go does. A passkey also signs the step once it is in.
   const choosing =
-    <Args extends unknown[], Result>(act: (...args: Args) => Result) =>
+    <Args extends unknown[], Result>(act: (...args: Args) => Result, prove = false) =>
     (...args: Args): Result => {
-      markAccountChoice(connectedRef.current);
+      markAccountChoice(connectedRef.current, prove);
+      proveOnConnectRef.current = prove && stateRef.current.stage === "connect";
       return act(...args);
     };
 
@@ -474,6 +538,7 @@ export function useAgentReportingCeremony(
     channelLabel: state.channelLabel,
     pairingCode: state.pairingCode,
     linkedAccount: state.linkedAccount,
+    continuesToSigning: state.stage === "linked" && state.carriesOn !== null,
     communityOffer: state.communityOffer,
     joinFailure: state.joinFailure,
     joinSending: state.joinSending,
@@ -487,9 +552,9 @@ export function useAgentReportingCeremony(
     issues: issuesFor(state.operation),
     error: state.error,
     changeAccount,
-    connectPasskey: choosing(account.connectPasskey),
+    connectPasskey: choosing(account.connectPasskey, true),
     connectWallet: choosing(account.connectWallet),
-    createAccount: choosing(account.createAccount),
+    createAccount: choosing(account.createAccount, true),
     start,
     prove,
     publish,
