@@ -3,7 +3,7 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { query } from "./qa-indexer";
-import { event, hashes } from "./qa-request-journey";
+import { event, hashes, read } from "./qa-request-journey";
 import { abi, context, moduleAddress, rpc, type LocalContext } from "./qa-local-commitment";
 import { blocked, expect, profile, signInApp, skipTermsWhenAsked, type QaCase } from "./qa-test";
 import { promptedSends, type PromptAnswer, watchWalletPrompts } from "./qa-wallet-prompt";
@@ -38,6 +38,7 @@ export const STATE = {
   accepted: 3,
   ready: 4,
   fulfilled: 5,
+  disputed: 8,
 } as const;
 
 export const readPromise = (id: bigint) =>
@@ -227,6 +228,34 @@ export const appears = (locator: Locator, timeout: number): Promise<boolean> =>
 export const actButton = (app: Page, kind: string) =>
   app.locator(`[data-component="CommitmentActionBar"][data-act="${kind}"]`);
 
+/**
+ * The oldest service promise in the test garden ready for confirmation that the QA steward may
+ * confirm: a named confirmer, or without named confirmers the person it was for, and never one of
+ * its own team.
+ */
+export async function readyForSteward(app: Page, ctx: LocalContext): Promise<bigint> {
+  const ids = await poolPromises(
+    app,
+    ctx,
+    "state:{_eq:READY_FOR_CONFIRMATION},commitmentType:{_eq:SUPPORT_SERVICE}"
+  );
+  for (const id of ids) if (await confirmableBySteward(ctx, id)) return id;
+  return blocked(
+    "Needs a service promise ready for confirmation in the test garden with the QA steward as an eligible confirmer outside its team."
+  );
+}
+
+/** Whether the QA steward may confirm the ready service promise now, from outside its team. */
+export async function confirmableBySteward(ctx: LocalContext, id: bigint): Promise<boolean> {
+  const row = await readPromise(id);
+  if (row.poolId !== ctx.poolId || row.state !== STATE.ready || row.commitmentType !== 1)
+    return false;
+  if (await isContributor(id, ctx.creator)) return false;
+  const named = ((await read("getConfirmers", id)) as string[]).map((a) => getAddress(a));
+  const forWhom = row.direction === 1 ? row.creator : row.counterparty;
+  return named.length ? named.includes(ctx.creator) : getAddress(forWhom) === ctx.creator;
+}
+
 /** Waits until the page has asked the wallet for `count` sends, and returns them. */
 export async function expectPrompts(app: Page, count: number) {
   await expect
@@ -273,6 +302,40 @@ export const PASSKEY_FIXTURES = {
   "PWA-120": "QA-FIXTURE-PASSKEY-OFFLINE",
   "PWA-121": "QA-FIXTURE-PASSKEY-LIVE",
 } as const;
+
+/**
+ * The disputed requests the Hub's resolution cases settle (hub-disputes.writes.ts), one per outcome.
+ * The QA steward places each (app-compose.writes.ts; Kept's in the Hub's seed, the only composer that
+ * names a confirmer), the QA gardener takes it up and sends it with proof, and its raise step
+ * disputes it (app-dispute-fixtures.writes.ts). Kept may not be resolved by whoever raised it, so
+ * its raiser is the QA evaluator, named as its confirmer, and the QA steward resolves it from
+ * outside the team.
+ */
+export const DISPUTE_FIXTURES = {
+  "ADM-113": {
+    placed: "QA-FIXTURE-DISPUTE-RESTORE",
+    raised: "QA-FIXTURE-RAISE-RESTORE",
+    raiser: "steward",
+  },
+  "ADM-114": {
+    placed: "QA-FIXTURE-DISPUTE-KEPT",
+    raised: "QA-FIXTURE-RAISE-KEPT",
+    raiser: "evaluator",
+  },
+  "ADM-115": {
+    placed: "QA-FIXTURE-DISPUTE-CANCELED",
+    raised: "QA-FIXTURE-RAISE-CANCELED",
+    raiser: "steward",
+  },
+  "ADM-116": {
+    placed: "QA-FIXTURE-DISPUTE-EXPIRED",
+    raised: "QA-FIXTURE-RAISE-EXPIRED",
+    raiser: "steward",
+  },
+} as const;
+
+/** The ready request PWA-157 disputes itself (promise-app-decisions.writes.ts), placed the same way. */
+export const NOT_YET_FIXTURE = "QA-FIXTURE-NOT-YET";
 
 /** This job's fixture request, from the steward's creation receipt in the claim ledger. */
 export async function jobFixture(caseId: string, ctx: LocalContext): Promise<bigint> {

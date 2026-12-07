@@ -121,6 +121,8 @@ export const commitmentPoolingKeys = {
           normalizeAddress(safe),
         ] as const),
   /** A garden pool's voucher bookings, its voucher issuer and that issuer's reserve. */
+  voucherVisitReport: (chainId: number, commitmentId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "voucher-visit-report", commitmentId] as const,
   voucherConsole: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "voucher-console", normalizeAddress(garden)] as const,
   issuerOperations: (
@@ -205,6 +207,21 @@ export const commitmentPoolingKeys = {
   /** Every claim across a pool, joined through its commitments (the steward's queue). */
   poolClaims: (chainId: number, poolId: bigint | string | number, state?: string) =>
     [...commitmentPoolingKeys.all(chainId), "pool-claims", String(poolId), state] as const,
+  /** One member's own pending take-up requests, with their promises (Home and the sheet). */
+  memberPendingClaims: (chainId: number, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "member-pending-claims",
+      account.toLowerCase(),
+    ] as const,
+  /** The promises whose voucher booking a member made and whose escrow has not closed its books. */
+  openVoucherBookings: (chainId: number, module: Address, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "open-voucher-bookings",
+      module.toLowerCase(),
+      account.toLowerCase(),
+    ] as const,
   /** Ready-for-confirmation rows with their rosters, by pool, garden, or protocol opt-in. */
   fallbackCandidates: (chainId: number, scope: CommitmentFilters = {}) =>
     [...commitmentPoolingKeys.all(chainId), "fallback-candidates", stableFilters(scope)] as const,
@@ -273,6 +290,24 @@ export const commitmentPoolingKeys = {
    */
   settlementChain: (chainId: number, commitmentId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-chain", String(commitmentId)] as const,
+  /** Whether the deployed settlement module takes a whole payout as one call (`payCommitments`). */
+  settlementPaymentsSupport: (chainId: number) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-payments-support"] as const,
+  /** What one commitment's payment would cost its steward in Arbitrum gas, for the review. */
+  settlementPaymentFee: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    account: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "settlement-payment-fee",
+      String(commitmentId),
+      account.toLowerCase(),
+    ] as const,
+  /** The Arbitrum transactions that sent each CCIP message, from the index, by message id. */
+  settlementMessageTxs: (chainId: number, messageIds: string) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-message-txs", messageIds] as const,
   /** Whether a wallet has run one settlement proposal, by the identifier it returned for it. */
   settlementProposal: (chainId: number, proposal: string) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-proposal", proposal] as const,

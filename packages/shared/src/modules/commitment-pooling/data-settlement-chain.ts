@@ -202,6 +202,31 @@ export async function readCommitmentSettlementChainState(
 }
 
 /**
+ * Every member of a batch as the module holds it now. A batch can carry payouts of several
+ * promises, so a resend of its command is checked against all of them, not just the one on screen.
+ */
+export async function readSettlementBatchMembers(input: {
+  chainId: number;
+  batchId: bigint;
+}): Promise<SettlementChainDisbursement[]> {
+  const settle = (functionName: string, args: readonly unknown[]) =>
+    readSettlementFunction({
+      chainId: input.chainId,
+      address: getNetworkContracts(input.chainId).settlementModule,
+      abi: SettlementModuleABI,
+      functionName,
+      args,
+    });
+  const batch = asRecord(await settle("getBatch", [input.batchId]));
+  const memberIds = (Array.isArray(batch.disbursementIds) ? batch.disbursementIds : []).map(big);
+  return Promise.all(
+    memberIds.map(async (disbursementId) =>
+      mapDisbursement(disbursementId, await settle("getDisbursement", [disbursementId]), false)
+    )
+  );
+}
+
+/**
  * Who a promise's G$ payout plan pays and in what proportions, for splitting a
  * part paid from the garden's Safe the same way (PRD-1556): each contributor, or
  * the Safe of a garden that took up a Request, with their payment weight, and

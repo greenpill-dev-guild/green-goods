@@ -154,7 +154,17 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
       })
     ).toMatchObject({ poolId: ctx.poolId, cycleType: 1, state: 2 });
   }
+  // The chooser fills as the pool's cycles load, and the form takes the open season as its default
+  // when it arrives. A choice made before then is replaced by the season, so choose once the season
+  // has loaded (when the pool has one), and check the choice held.
+  await cycle
+    .locator("option")
+    .filter({ hasText: /^Season · / })
+    .first()
+    .waitFor({ state: "attached", timeout: 15_000 })
+    .catch(() => undefined);
   await cycle.selectOption(String(cycleId));
+  await expect(cycle).toHaveValue(String(cycleId));
   const work = id === "ADM-140";
   await form.getByRole("radio", { name: work ? /garden work/i : /^support/i }).click();
   await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
@@ -211,6 +221,7 @@ export async function preview(qa: QaCase, id: SeedCase, ctx: LocalContext, requi
   await expect(review).toContainText(title);
   await expect(review).toContainText(/the pool (?:asks|requests)/i);
   await expect(review).toContainText(work ? /garden work/i : /support/i);
+  if (!cycleId) await expect(review).not.toContainText(/(?:Season|Campaign) · /);
   if (work) {
     if (cycleName) await expect(review).toContainText(cycleName);
     await expect(review).toContainText(/learning reflection × 1/i);

@@ -698,3 +698,112 @@ export async function confirmLeave(qa: QaCase, app: Page, confirm: Locator) {
   expect(getAddress(receipt.to!)).toBe(hats);
   expect(await rolesOf(gardener), "no role in the garden is left").toEqual([]);
 }
+
+// Temporary role grants in the designated QA garden only (Afo, December 6: role grants in the QA
+// test garden, restored each run). A grant case gives one QA account one role just before the case
+// that needs it; its revoke case removes only that job's grant just after.
+
+/** The roles a temporary grant may give, with their GardenRole index (IHatsModule.sol). */
+const GRANTS = {
+  gardener: { code: 0, label: "Gardener", check: "isGardenerOf" },
+  evaluator: { code: 1, label: "Evaluator", check: "isEvaluatorOf" },
+  steward: { code: 2, label: "Steward", check: "isOperatorOf" },
+} as const;
+type Grant = keyof typeof GRANTS;
+const grantAbi = parseAbi([
+  "function grantRole(address garden,address account,uint8 role)",
+  "function grantRoles(address garden,address[] accounts,uint8[] roles)",
+  "function revokeRole(address garden,address account,uint8 role)",
+]);
+const MANAGEMENT = ["isGardenerOf", "isEvaluatorOf", "isOperatorOf", "isOwnerOf"] as const;
+
+/**
+ * Gives `account` the QA garden's `role` from the Hub's Add Members dialog. A Gardener or Evaluator
+ * grant refuses unless the account holds no QA garden role; a Steward grant refuses unless the
+ * account holds neither Steward nor Owner. The preview stages it to its enabled Add button and sends nothing.
+ */
+export async function grantQaRole(
+  qa: QaCase,
+  account: Address,
+  role: Grant,
+  mode: "preview" | "write"
+) {
+  const { garden } = membershipTarget();
+  const { code, label, check } = GRANTS[role];
+  const held = await Promise.all(MANAGEMENT.map((name) => exactRole(account, name)));
+  if (role === "steward" ? held[2] || held[3] : held.some(Boolean))
+    blocked(`The account already holds a QA garden role that rules out this ${label} grant.`);
+  const hub = await hubMembers(qa, "add-member");
+  const dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
+  await dialog.getByLabel("Role", { exact: true }).selectOption(role);
+  await dialog.getByLabel(/Ethereum Address or ENS Name/i).fill(account);
+  await dialog.getByRole("button", { name: /^(Add to list|Add)$/ }).click();
+  await expect(
+    dialog.getByRole("group", { name: "Members to add" }).getByRole("listitem")
+  ).toHaveCount(1);
+  const add = dialog.getByRole("button", { name: `Add 1 ${label}`, exact: true });
+  await expect(add).toBeEnabled();
+  if (mode === "preview") return;
+  const calls = [
+    encodeFunctionData({ abi: grantAbi, functionName: "grantRole", args: [garden, account, code] }),
+    encodeFunctionData({
+      abi: grantAbi,
+      functionName: "grantRoles",
+      args: [garden, [account], [code]],
+    }),
+  ];
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    acceptsCall: (data) => qa.broadcasts.length === 0 && calls.includes(data),
+  });
+  await add.click();
+  await landed(qa, 1);
+  expect(await exactRole(account, check), `the account holds the ${label} role`).toBe(true);
+}
+
+/**
+ * Removes the QA garden `role` that this job's `grantCaseId` gave `account`, from the Hub's Manage
+ * Roles. A role held before this job stays: without that grant's receipt the case is Blocked.
+ */
+export async function revokeQaRole(qa: QaCase, account: Address, role: Grant, grantCaseId: string) {
+  const { garden, steward } = membershipTarget();
+  const { code, label, check } = GRANTS[role];
+  if (!(await exactRole(account, check)))
+    blocked(`The account holds no ${label} role in the QA garden; nothing to remove.`);
+  if (!jobTxs(grantCaseId, steward).length)
+    blocked(`Needs this job's ${grantCaseId} receipt; a role held before this job stays.`);
+  const hub = await hubMembers(qa, "manage-members");
+  const row = hub
+    .locator('[data-component="ManageRolesPersonRow"]')
+    .filter({ has: hub.locator('[title$="' + account + '" i]') });
+  const chip = row.getByRole("checkbox", { name: new RegExp(`^Remove ${label} from `) });
+  // The roster reads a new role back from the index, which can lag the grant.
+  await expect(async () => {
+    await hub.reload();
+    await expect(chip).toHaveCount(1, { timeout: 20_000 });
+  }).toPass({ timeout: 180_000, intervals: [10_000] });
+  await chip.check();
+  await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
+  const remove = hub
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove 1 Role", exact: true });
+  await expect(remove).toBeEnabled();
+  const data: Hex = encodeFunctionData({
+    abi: grantAbi,
+    functionName: "revokeRole",
+    args: [garden, account, code],
+  });
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    acceptsCall: (call) => qa.broadcasts.length === 0 && call === data,
+  });
+  await remove.click();
+  await landed(qa, 1);
+  expect(await exactRole(account, check), `the ${label} role is gone again`).toBe(false);
+  if (role !== "steward") {
+    const left = await Promise.all(MANAGEMENT.map((name) => exactRole(account, name)));
+    expect(left.some(Boolean), "the account is a non-member again").toBe(false);
+  }
+}

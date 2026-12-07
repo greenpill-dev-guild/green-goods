@@ -3,7 +3,7 @@ import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pool
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { PersonName } from "@/components/PersonName";
-import { clockTime, dayText } from "./poolTime";
+import { clockTime, dayText, visitDayMs } from "./poolTime";
 import type { QueueBookingTag } from "./voucherQueue";
 import {
   ClosedBadge,
@@ -20,7 +20,9 @@ type WaitingBookingState =
   /** The steward's act went out from this row this visit, and the row keeps its outcome. */
   | { status: "done"; label: string; at: number }
   /** It stopped waiting on the steward without an act here: settled elsewhere. */
-  | { status: "gone" };
+  | { status: "gone" }
+  /** A hub day sent for confirmation: it waits on the member, with nothing for the steward. */
+  | { status: "member" };
 
 export interface WaitingBookingRowProps {
   booking: VoucherBooking;
@@ -29,7 +31,10 @@ export interface WaitingBookingRowProps {
   /** It came due after the visit's first read. */
   isNew: boolean;
   state: WaitingBookingState;
-  /** What it waits for, or who it waits on once done, given the holder's name; null for none. */
+  /**
+   * What it waits for, who it waits on once done, or where it stands once settled elsewhere, given
+   * the holder's name; null for none.
+   */
   tagFor: (name: string) => QueueBookingTag | null;
   nowMs: number;
   /** Open the booking's promise. */
@@ -56,7 +61,11 @@ export function WaitingBookingRow({
   const { display: name } = useAddressDisplayName(booking.holder, { list: true });
   const { formatMessage } = intl;
   const waiting = state.status === "waiting";
-  const visit = booking.service.kind === "visit" ? booking.service.startsAt * 1000 : null;
+  // A hub day is an undated pass: its row shows a day once a report records one.
+  const visit =
+    booking.service.kind === "visit" && booking.service.report
+      ? visitDayMs(booking.service.report.visitedOn)
+      : null;
   const when =
     state.status === "done" ? (
       <QueueMoment ms={state.at} text={clockTime(intl, state.at)} />
@@ -68,7 +77,7 @@ export function WaitingBookingRow({
       state.act
     ) : state.status === "done" ? (
       <OutcomeBadge label={state.label} />
-    ) : (
+    ) : state.status === "member" ? null : (
       <ClosedBadge
         label={formatMessage({
           id: "hub.garden.pool.approvals.gone",
@@ -96,7 +105,7 @@ export function WaitingBookingRow({
         { title }
       )}
       action={action}
-      tag={state.status === "gone" ? null : tagFor(name)}
+      tag={tagFor(name)}
     />
   );
 }

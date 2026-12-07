@@ -34,14 +34,17 @@ import {
   STORYBOOK_NOW_SECONDS,
 } from "../../../../../shared/.storybook/fixtures";
 import { resetHookMocks } from "../../../../../shared/.storybook/moduleMocks";
-import { STORY_GARDEN, STORY_STEWARD } from "./poolStoryActors";
+import { STORY_GARDEN, STORY_NOW, STORY_STEWARD } from "./poolStoryActors";
 import { storyCommitment } from "./poolStoryCommitments";
 
 /** A voucher on the pilot's six-decimal tokens. */
 const VOUCHER = 1_000_000n;
-/** Four days out, 10:00 in the viewer's own zone, as a hub day's hours read. */
-const VISIT_START =
-  new Date((STORYBOOK_NOW_SECONDS + 4 * 86_400) * 1000).setHours(10, 0, 0, 0) / 1000;
+/** Yesterday in the viewer's own zone, as a steward enters a visit's day: `YYYY-MM-DD`. */
+export const STORY_VISIT_DAY = (() => {
+  const day = new Date((STORYBOOK_NOW_SECONDS - 86_400) * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+})();
 
 const STORY_LINA = "0x52a0000000000000000000000000000000009a1a" as Address;
 const STORY_KWESI = "0x6b30000000000000000000000000000000004b2c" as Address;
@@ -204,6 +207,7 @@ export const STORY_KWESI_ASK = ask(42n, STORY_KWESI, {
   setup: { approvedAt: daysAgo(2) },
 });
 
+/** Mara's hub day is under way: an undated pass whose report is due, its promise due in 6 days. */
 export const STORY_MARA_VISIT: VoucherBooking = {
   commitmentId: 43n,
   holder: STORY_MARA,
@@ -212,22 +216,14 @@ export const STORY_MARA_VISIT: VoucherBooking = {
   voucherUnits: VOUCHER,
   service: {
     kind: "visit",
-    startsAt: VISIT_START,
-    endsAt: VISIT_START + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+    hours: 4,
+    report: null,
+    sent: false,
+    returnLimit: VOUCHER,
+    returnCeiling: 0n,
   },
   stage: { kind: "in-progress" },
-};
-
-/** Mara's hub day was yesterday: the visit is in, and it waits for Tech and Sun's report. */
-export const STORY_MARA_VISITED: VoucherBooking = {
-  ...STORY_MARA_VISIT,
-  service: {
-    kind: "visit",
-    startsAt: VISIT_START - 5 * 86_400,
-    endsAt: VISIT_START - 5 * 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
-  },
+  dueAt: Number(STORY_NOW) + 6 * 86_400,
 };
 
 const HUB_DAYS_CID = "bafy-hub-days";
@@ -360,9 +356,17 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   ...STORY_MARA_VISIT,
   service: {
     kind: "visit",
-    startsAt: VISIT_START - 5 * 86_400,
-    endsAt: VISIT_START - 5 * 86_400 + 4 * 3_600,
-    report: { checkedIn: true, usableHours: 2, ofHours: 4, photos: 1 },
+    hours: 4,
+    sent: true,
+    returnLimit: null,
+    returnCeiling: 0n,
+    report: {
+      visitedOn: STORY_VISIT_DAY,
+      checkedIn: true,
+      usableHours: 2,
+      ofHours: 4,
+      photos: 1,
+    },
   },
   stage: { kind: "ended-early", returnLimit: VOUCHER / 2n, returnCeiling: 0n },
 };
@@ -451,8 +455,9 @@ export function storyVoucherConsole(
       ),
     bookingFor: (commitmentId) =>
       snapshot.bookings.find((booking) => booking.commitmentId === commitmentId),
+    standingApprovalFor: () => null,
     acts: {
-      approveBooking: resolve,
+      approveOffer: resolve,
       reportVisit: resolve,
       proposeReturn: resolve,
       retryTransfer: resolve,

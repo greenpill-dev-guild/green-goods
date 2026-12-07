@@ -39,6 +39,8 @@ export function bookingSentence(ctx: BookingContext): string {
       if (member) return t("rd.n.depositM.b", counted);
       return t(one ? "rd.n.deposit1.b" : "rd.n.deposit.b", values);
     }
+    case "allowanceShort":
+      return t("rd.n.allowanceShort.b", { n: ctx.n, unit: unit(units) });
     // The deposit's confirmation and the acceptance are one wait to the reader.
     case "confirmingDeposit":
     case "waitingAcceptance":
@@ -66,8 +68,12 @@ export function bookingSentence(ctx: BookingContext): string {
       if (profile === "hubDay") return t("rd.n.sessionOnS.b");
       return t(profile === "access" ? "rd.n.courseOn.t" : "rd.n.sessionOn.t");
     case "readyToClose":
+      // Waiting on others, the sentence says what for, never "Confirm it to close".
+      if (ctx.splitWaits)
+        return t(ctx.splitWaits.returnAwaited ? "rd.sh.awaitReturnB" : "rd.n.closeWait.b");
       return t(profile === "hubDay" ? "rd.n.closeS.b" : "rd.n.close.b");
     case "returnProposed":
+      if (ctx.splitWaits) return t("rd.n.closeWait.b");
       if (profile === "hubDay")
         return refund === units ? t("rd.n.proposedS.b") : t("rd.n.proposedSP.b", values);
       if (profile === "minutes")
@@ -128,6 +134,7 @@ const ACCEPT_BY = new Set<BookingContext["stage"]>([
   "requestInTransit",
   "waitingApproval",
   "readyToDeposit",
+  "allowanceShort",
   "confirmingDeposit",
   "waitingAcceptance",
 ]);
@@ -254,6 +261,7 @@ function vouchersNow(ctx: BookingContext): [bigint, string] {
     case "requestInTransit":
     case "waitingApproval":
     case "readyToDeposit":
+    case "allowanceShort":
     case "termsChanged":
     case "canceling": {
       // A cancellation's vouchers are where its deposit left them: in escrow once deposited.

@@ -272,6 +272,7 @@ export function bookingTracker(ctx: BookingContext): BookingTracker | null {
     case "waitingApproval":
       return waits(2, approver);
     case "readyToDeposit":
+    case "allowanceShort":
       return yours(2);
     // The deposit's confirmation and the acceptance are one wait to the reader.
     case "confirmingDeposit":
@@ -294,6 +295,9 @@ export function bookingTracker(ctx: BookingContext): BookingTracker | null {
       return { markers, at: ctx.reported ? 4 : 3, waiting: stewards };
     case "readyToClose":
     case "returnProposed":
+      // While the split waits on others: the issuer's return, or the stewards' send.
+      if (ctx.splitWaits) return waits(4, ctx.splitWaits.returnAwaited ? approver : stewards);
+      return yours(4);
     case "returnFailed":
       return yours(4);
     // The issuer proposes what comes back before the split is the reader's.

@@ -251,7 +251,8 @@ export interface ReleaseLock {
 }
 
 const EXPECTED_RELEASE_IDENTITY_COUNTS = {
-  libraries: 21,
+  // 22 since SettlementPaymentLib (PRD-1647) joined the settlement module's library graph.
+  libraries: 22,
   implementations: 5,
   proxies: 5,
 } as const;
@@ -1047,8 +1048,9 @@ export function buildReleaseLock(manifest = loadReleaseManifest(), baseSalt?: st
   const identities: ReleaseIdentity[] = [];
   const libraryMap: Record<string, string> = {};
 
-  // The only transitive link is SettlementLifecycleLib -> SettlementCommandLib. A bounded
-  // fixed-point makes that dependency explicit and rejects any cycle rather than guessing.
+  // Settlement libraries link to each other (SettlementLifecycleLib -> SettlementCommandLib,
+  // SettlementPaymentLib -> the plan, lifecycle and funding libraries). A bounded fixed-point
+  // makes each dependency explicit and rejects any cycle rather than guessing.
   const remaining = new Map(libraries.map((library) => [`${library.source}:${library.name}`, library]));
   while (remaining.size > 0) {
     let progressed = false;
@@ -1163,8 +1165,10 @@ export function buildReleaseLock(manifest = loadReleaseManifest(), baseSalt?: st
 
   if (!complete) {
     throw new Error(
-      "Incomplete release identity graph: expected 21 libraries, 5 implementations, 5 proxies, " +
-        `and 31 unique addresses; found ${actualCounts.libraries} libraries, ` +
+      `Incomplete release identity graph: expected ${EXPECTED_RELEASE_IDENTITY_COUNTS.libraries} libraries, ` +
+        `${EXPECTED_RELEASE_IDENTITY_COUNTS.implementations} implementations, ` +
+        `${EXPECTED_RELEASE_IDENTITY_COUNTS.proxies} proxies, and ${expectedTotal} unique addresses; ` +
+        `found ${actualCounts.libraries} libraries, ` +
         `${actualCounts.implementations} implementations, ${actualCounts.proxies} proxies, ` +
         `${Object.keys(libraryMap).length} library-map entries, and ${uniqueAddresses} unique addresses. ` +
         "Production artifacts may already contain linked bytecode; restore them with " +
