@@ -28,6 +28,13 @@ interface AdminTextFieldCommonProps {
    */
   action?: React.ReactNode;
   /**
+   * Reserve one 16px message line even when optional and without a hint or
+   * counter, for a validated field that can show an error (DL-216). Fields
+   * with `helperText`, `showCount` + `maxLength`, `required`, or `error`
+   * reserve the line automatically.
+   */
+  reserveMessage?: boolean;
+  /**
    * Count the text toward the control's own `maxLength`, shown as M3's
    * "324 / 420" at the end of the supporting row. Without a `maxLength` there
    * is nothing to count toward, and no counter shows. Past the limit the field

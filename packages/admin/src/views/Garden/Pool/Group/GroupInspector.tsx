@@ -200,7 +200,7 @@ export function GroupInspector({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      size="lg"
+      size="medium"
       tone="garden"
       title={title}
       description={

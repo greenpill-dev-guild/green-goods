@@ -14,7 +14,6 @@ import { useIntl } from "react-intl";
 import { ADMIN_FLOW_DIALOG_CLASS, AdminDialog } from "@/components/AdminDialog";
 import { DiscardChangesDialog } from "@/components/DiscardChangesDialog";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import {
   ALLOCATION_PRESETS,
   AllocationEditor,
@@ -386,7 +385,7 @@ export function PoolSetupFlow({
     <>
       <AdminDialog
         open={open}
-        size="lg"
+        size="flow"
         variant="flow"
         tone="garden"
         className={ADMIN_FLOW_DIALOG_CLASS}
@@ -404,6 +403,7 @@ export function PoolSetupFlow({
           title={title}
           steps={stepConfigs}
           currentStep={stepIndex + 1}
+          stepTitle={stepConfigs[stepIndex]?.title ?? title}
           complete={complete}
           target={(placement) => <PoolTarget target={target} placement={placement} />}
           onStepClick={(step) => {
@@ -414,10 +414,6 @@ export function PoolSetupFlow({
           <div ref={stepRef} tabIndex={-1} className="space-y-4 outline-none">
             {/* The protocol pool keeps its warning in the body: a change there reaches beyond one garden. */}
             {target.isProtocol ? <PoolTarget target={target} /> : null}
-            <FlowStepHeader
-              title={stepConfigs[stepIndex]?.title ?? title}
-              description={stepConfigs[stepIndex]?.description}
-            />
             {body}
           </div>
         </ActionFlowShell>

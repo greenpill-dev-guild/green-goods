@@ -7,6 +7,7 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiArrowLeftLine } from "@remixicon/react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { type ActionFlowStep, ActionFlowStepper } from "./ActionFlowStepper";
+import { FlowStepHeader } from "./FlowStepHeader";
 
 export interface ActionFlowShellProps {
   /** Sticky title (e.g. "Submit work"). */
@@ -25,6 +26,12 @@ export interface ActionFlowShellProps {
   steps?: ActionFlowStep[];
   /** 1-indexed current step (1..steps.length). */
   currentStep?: number;
+  /**
+   * Pinned step title rendered above the scrolling fields at 16px/600 via
+   * `FlowStepHeader` (DL-219), so the step list, step title, and footer stay
+   * pinned while only the fields scroll.
+   */
+  stepTitle?: ReactNode;
   /** Move focus to the top of the body when navigating between steps. */
   focusBodyOnStepChange?: boolean;
   /**
@@ -81,6 +88,7 @@ export function ActionFlowShell({
   context,
   steps,
   currentStep = 1,
+  stepTitle,
   focusBodyOnStepChange = false,
   target,
   onStepClick,
@@ -198,17 +206,35 @@ export function ActionFlowShell({
           </aside>
         ) : null}
 
-        <SheetBody padded={false} className="min-w-0">
-          <div
-            ref={bodyRef}
-            tabIndex={-1}
-            data-region="action-flow-body"
-            aria-label={ariaLabel}
-            className={cn("mx-auto w-full px-4 py-4 sm:px-6", contentClassName ?? "max-w-3xl")}
-          >
-            {children}
-          </div>
-        </SheetBody>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {stepTitle ? (
+            <div
+              data-region="action-flow-step-header"
+              className={cn(
+                "mx-auto w-full shrink-0 px-4 pt-4 pb-2 sm:px-6",
+                contentClassName ?? "max-w-3xl"
+              )}
+            >
+              <FlowStepHeader title={stepTitle} />
+            </div>
+          ) : null}
+
+          <SheetBody padded={false} className="min-w-0">
+            <div
+              ref={bodyRef}
+              tabIndex={-1}
+              data-region="action-flow-body"
+              aria-label={ariaLabel}
+              className={cn(
+                "mx-auto w-full px-4 sm:px-6",
+                stepTitle ? "pt-2 pb-4" : "py-4",
+                contentClassName ?? "max-w-3xl"
+              )}
+            >
+              {children}
+            </div>
+          </SheetBody>
+        </div>
       </div>
 
       {footer ? (

@@ -236,6 +236,17 @@ export function SubmitWorkFlow({
     />
   );
 
+  const activeStepTitle =
+    activeStepId === "action"
+      ? formatMessage({ id: "app.admin.work.submit.chooseActionTitle" })
+      : activeStepId === "media"
+        ? selectedAction?.mediaInfo?.title ||
+          formatMessage({ id: "app.admin.work.submit.section.photos" })
+        : activeStepId === "details"
+          ? selectedAction?.details?.title ||
+            formatMessage({ id: "app.admin.work.submit.section.details" })
+          : stepConfigs[3]?.title;
+
   return (
     <>
       <AdminUploadConsentDialog prompt={mutation.uploadPolicy} />
@@ -245,6 +256,7 @@ export function SubmitWorkFlow({
         context={garden.name}
         steps={stepConfigs}
         currentStep={currentStep}
+        stepTitle={activeStepTitle}
         complete={sent}
         // Once the work is sent no step reopens: the way on is Done.
         onStepClick={sent ? undefined : handleStepJump}

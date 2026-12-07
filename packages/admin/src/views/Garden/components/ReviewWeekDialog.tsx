@@ -94,7 +94,7 @@ export function ReviewWeekDialog({
             )
           : ""
       }
-      size="md"
+      size="small"
       tone="garden"
     >
       {openWeek && health.reviewedAvailable ? (

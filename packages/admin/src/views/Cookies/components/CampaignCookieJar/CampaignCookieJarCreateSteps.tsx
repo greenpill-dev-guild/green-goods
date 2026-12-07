@@ -3,7 +3,6 @@ import type { IntlShape } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
 import type { ActionFlowStep } from "@/components/Layout/ActionFlowStepper";
 import type { FlowSendStatus } from "@/components/Layout/FlowSendFooter";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import { CampaignAdvancedSection } from "./CampaignAdvancedSection";
 import type { CampaignCookieJarCreateFormProps } from "./CampaignCookieJarCreateForm.types";
 import { CampaignCreateReview } from "./CampaignCreateReview";
@@ -100,7 +99,6 @@ export function CampaignCreateStepBody({
 }) {
   return (
     <div className="space-y-4">
-      <FlowStepHeader title={step.title} description={step.description} />
       <CampaignCreateNotices form={form} />
       {step.id === "campaign" ? <CampaignDetailsSection {...form} /> : null}
       {step.id === "payout" ? <CampaignPayoutSection {...form} /> : null}

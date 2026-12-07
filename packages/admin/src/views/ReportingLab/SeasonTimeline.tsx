@@ -267,7 +267,7 @@ export function SeasonTimeline({
         onOpenChange={(next) => !next && setOpen(null)}
         title={open?.title ?? ""}
         description={open ? open.pill.label : undefined}
-        size="md"
+        size="small"
         tone="garden"
       >
         {open ? detail(open) : null}

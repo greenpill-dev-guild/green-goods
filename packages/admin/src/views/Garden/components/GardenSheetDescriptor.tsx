@@ -51,7 +51,7 @@ export function GardenSheetDescriptor({
         title: formatMessage({ id: "app.hypercerts.detail.title", defaultMessage: "Hypercert" }),
         content: <HypercertDetail layout="sheet" hypercertId={hypercertId} />,
         onClose: () => navigate(closeTo),
-        size: "lg",
+        size: "medium",
         tone: "garden",
       };
     }
@@ -75,7 +75,7 @@ export function GardenSheetDescriptor({
           />
         ),
         onClose: () => navigate(poolCloseTo),
-        size: "lg",
+        size: "medium",
         tone: "garden",
       };
     }

@@ -45,8 +45,8 @@ describe("AdminInlineField error anatomy", () => {
     expect(container.innerHTML).not.toContain("error-dark");
   });
 
-  it("keeps the supporting line reserved so an appearing error never shifts the row", () => {
-    const { rerender } = render(
+  it("omits the supporting line on an optional field with no hint or validation (DL-216)", () => {
+    render(
       <AdminInlineField
         label="Action id"
         value=""
@@ -54,16 +54,30 @@ describe("AdminInlineField error anatomy", () => {
         action={<button type="button">Register</button>}
       />
     );
+    expect(document.querySelector("p[id$='-helper-text']")).toBeNull();
+  });
+
+  it("keeps the supporting line reserved on a validated field so an appearing error never shifts the row", () => {
+    const { rerender } = render(
+      <AdminInlineField
+        label="Action id"
+        value=""
+        required
+        onChange={() => {}}
+        action={<button type="button">Register</button>}
+      />
+    );
 
     const slot = () => document.querySelector("p[id$='-helper-text']");
     expect(slot()).not.toBeNull();
-    // The shared message line reserves the surface's lines; the story lane checks the real height.
+    // The shared message line reserves the Hub's 16px line; the story lane checks the real height.
     expect(slot()).toHaveClass("gg-field-message");
 
     rerender(
       <AdminInlineField
         label="Action id"
         value=""
+        required
         onChange={() => {}}
         error="Required."
         action={<button type="button">Register</button>}

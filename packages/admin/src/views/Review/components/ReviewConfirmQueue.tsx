@@ -391,7 +391,7 @@ export function ReviewConfirmQueue({
         onOpenChange={(next) => {
           if (!next) onCloseCommitment?.();
         }}
-        size="lg"
+        size="medium"
         tone="review"
         title={formatMessage({
           id: "hub.garden.pool.commitment.title",

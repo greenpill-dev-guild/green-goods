@@ -175,6 +175,7 @@ export function CookieJarWithdrawModal({
             }}
             placeholder="0.00"
             error={withdrawInputError ? formatMessage({ id: withdrawInputError }) : undefined}
+            reserveMessage
             inputProps={{ inputMode: "decimal" }}
           />
           <Button
