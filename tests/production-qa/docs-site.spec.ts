@@ -161,6 +161,13 @@ test("DOCS-004 The docs shell contains tables, code and diagrams at mobile and d
             const overflow = getComputedStyle(el).overflowX;
             if (left < start - 1 || right > end + 1) {
               if (/^(auto|scroll)$/.test(overflow) && el.scrollWidth > el.clientWidth) {
+                // A left-to-right scroller reaches nothing before its start edge, so a block that
+                // starts there is cut off whichever way the reader scrolls. Measured from the
+                // scroll origin, since the wrapper may already be scrolled.
+                if (left + el.scrollLeft < start - 1) {
+                  errors.push(block.tagName + " starts before the left edge of " + el.tagName);
+                  break;
+                }
                 const previous = el.scrollLeft;
                 el.scrollLeft = el.scrollWidth;
                 if (el.scrollLeft < 1)
