@@ -117,7 +117,7 @@ export function ServiceSplitSheet({
   // A day the steward reported cut short waits for the issuer's authorizeReturn ceiling: until it
   // lands there is no split to approve, only the report and what it waits on.
   const awaitingReturn =
-    report !== null && report.usableHours < report.ofHours && (proposed?.ceiling ?? 0n) === 0n;
+    report !== null && report.usableHours < report.ofHours && proposed?.returnAuthorized !== true;
   // Delivered in full, nothing comes back: the question is the visit itself, not a split.
   const plain = !awaitingReturn && confirms && delivered && split.refund === 0n;
   const hubDay = view.profile === "hubDay";

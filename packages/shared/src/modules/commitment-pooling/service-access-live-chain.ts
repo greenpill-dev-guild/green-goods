@@ -1,7 +1,7 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import { getPublicClient } from "@wagmi/core";
-import { type Abi, erc20Abi } from "viem";
+import { type Abi, erc20Abi, parseAbiItem } from "viem";
 import { getWagmiConfig } from "../../config/appkit";
 import type { Address } from "../../types/domain";
 import {
@@ -22,6 +22,9 @@ import {
 export { type ServiceLiveChain, verifyServiceLiveRoute } from "./service-access-live-route";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const RETURN_AUTHORIZED = parseAbiItem(
+  "event RedemptionReturnAuthorized(bytes32 indexed redemptionId, address indexed issuer, uint256 cumulativeReturnCeiling)"
+);
 
 function publicClient(chainId: number) {
   const client = getPublicClient(getWagmiConfig(), { chainId });
@@ -39,6 +42,16 @@ export const serviceLiveChain: ServiceLiveChain = {
   transaction: (chain, transactionHash) =>
     publicClient(chain).getTransaction({ hash: transactionHash }),
   balance: (chain, address) => publicClient(chain).getBalance({ address }),
+  returnAuthorized: async (escrow, setupId, fromBlock) =>
+    (
+      await publicClient(100).getLogs({
+        address: escrow,
+        event: RETURN_AUTHORIZED,
+        args: { redemptionId: setupId },
+        fromBlock,
+        toBlock: "latest",
+      })
+    ).length > 0,
 };
 
 /** Destination decisions, custody, allowance, fees and immutable allocation come from RPC, never the index. */
@@ -126,10 +139,24 @@ export async function hydrateLiveVoucherSnapshot(
           );
     if (typeof execution.pendingAction !== "number" || ![0, 1, 2].includes(execution.pendingAction))
       throw new Error("Unknown voucher recovery action");
+    const ceiling = uint(execution.issuerReturnCeiling);
     row.destination = {
       evidence: "onchain",
       result,
-      issuerReturnCeiling: uint(execution.issuerReturnCeiling),
+      issuerReturnCeiling: ceiling,
+      // The split of an active booking opens on the authorization itself, even at zero (PRD-1670).
+      issuerReturnAuthorized:
+        ceiling > 0n
+          ? true
+          : !final && result.phase === "active" && chain.returnAuthorized
+            ? await chain
+                .returnAuthorized(
+                  route.destination.address,
+                  row.setupId,
+                  route.destination.receipt.blockNumber
+                )
+                .catch(() => null)
+            : null,
       pendingAction: ([null, "deposit", "abort-refund"] as const)[execution.pendingAction]!,
       holderAbortRequested: flag(execution.holderAbortRequested),
       allowance: uint(allowance),

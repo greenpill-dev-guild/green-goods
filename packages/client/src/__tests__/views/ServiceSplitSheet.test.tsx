@@ -196,13 +196,14 @@ describe("Confirm Your Visit with the steward's report", () => {
     note: "The hub lost power at noon.",
   };
   /** A hub day whose issuer proposed half its voucher back, or none for a full day. */
-  function hubDay(ceiling: bigint | null) {
-    const stage = ceiling === null ? "readyToClose" : "returnProposed";
+  /** `authorized` marks a `RedemptionReturnAuthorized` read beside the ceiling the escrow keeps. */
+  function hubDay(ceiling: bigint | null, authorized?: boolean) {
+    const stage = ceiling === null || ceiling === 0n ? "readyToClose" : "returnProposed";
     const snapshot = bookingStorySnapshot("hubDay", stage);
     const view = serviceBookingView(
       {
         snapshot:
-          ceiling === null
+          ceiling === null && authorized === undefined
             ? snapshot
             : {
                 ...snapshot,
@@ -210,7 +211,8 @@ describe("Confirm Your Visit with the steward's report", () => {
                   ...row,
                   destination: row.destination && {
                     ...row.destination,
-                    issuerReturnCeiling: ceiling,
+                    issuerReturnCeiling: ceiling ?? 0n,
+                    ...(authorized === undefined ? {} : { issuerReturnAuthorized: authorized }),
                   },
                 })),
               },
@@ -218,6 +220,7 @@ describe("Confirm Your Visit with the steward's report", () => {
         issuer: VOUCHER_STORY_ISSUERS.techAndSun,
         approval: VOUCHER_STORY_APPROVALS.techAndSunBootstrap,
         held: vouchers(10),
+        visitReport: report,
       },
       intl
     );
@@ -291,6 +294,44 @@ describe("Confirm Your Visit with the steward's report", () => {
     expect(approve).toBeDisabled();
     await userEvent.click(approve);
     expect(onApprove).not.toHaveBeenCalled();
+  });
+
+  // CodeRabbit on the PRD-1670 design note: the escrow accepts a return authorized at zero, and
+  // keeps only the ceiling, so the split opens on the authorization itself, not on a ceiling above
+  // zero.
+  describe("the issuer's return authorization", () => {
+    const sheet = (view: ReturnType<typeof hubDay>) =>
+      renderWithProviders(
+        <ServiceSplitSheet
+          open
+          onOpenChange={() => undefined}
+          view={view}
+          title="Hub day, up to 4 hours"
+          confirms
+          isPending={false}
+          onApprove={vi.fn()}
+          onReport={null}
+          report={report}
+        />
+      );
+
+    it("opens the split of a day cut short once a return is authorized at zero", () => {
+      const view = hubDay(0n, true);
+      expect(view.split).toMatchObject({ ceiling: 0n, refund: 0n, returnAuthorized: true });
+      expect(view.band.needsYou).toBe(true);
+      sheet(view);
+      expect(screen.queryByText("Waiting on Tech and Sun's return")).toBeNull();
+      expect(screen.getByRole("button", { name: /Confirm/ })).toBeEnabled();
+    });
+
+    it("keeps a day cut short waiting while no return is authorized", () => {
+      const view = hubDay(0n, false);
+      expect(view.split).toMatchObject({ ceiling: 0n, returnAuthorized: false });
+      expect(view.band).toMatchObject({ needsYou: false, tone: "waiting" });
+      sheet(view);
+      expect(screen.getByText("Waiting on Tech and Sun's return")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeDisabled();
+    });
   });
 
   it("lets the member change the split within the issuer's ceiling before approving", async () => {

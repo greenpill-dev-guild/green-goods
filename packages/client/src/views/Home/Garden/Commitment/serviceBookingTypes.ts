@@ -120,6 +120,11 @@ export interface ServiceSplit {
   refund: bigint;
   /** The most that can come back: the issuer's return ceiling, within the booking. */
   ceiling: bigint;
+  /**
+   * The issuer authorized a return, even at zero, where nothing comes back: a day cut short
+   * waits on that authorization, not on a ceiling above zero.
+   */
+  returnAuthorized: boolean;
   serviceUnits: bigint;
   /** The voucher token's decimals, for an amount the holder types. */
   decimals: number;

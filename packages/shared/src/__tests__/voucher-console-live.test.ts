@@ -3,6 +3,10 @@ import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem"
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
+import {
+  hydrateLiveVoucherSnapshot,
+  type ServiceLiveChain,
+} from "../modules/commitment-pooling/service-access-live-chain";
 import { liveVoucherFixture } from "./fixtures/live-voucher";
 import { unavailableServiceAccess } from "../modules/commitment-pooling/data-service-access";
 import {
@@ -450,6 +454,35 @@ describe("live voucher steward integration", () => {
       returnLimit: 1_000_000n,
       returnCeiling: 0n,
     });
+  });
+
+  // PRD-1670 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so whether one was authorized is read from its `RedemptionReturnAuthorized` event.
+  it("reads whether the issuer authorized a return, even at zero, from the escrow's event", async () => {
+    const f = fixture(true);
+    const destination = async (chain: ServiceLiveChain) => {
+      const snapshot = structuredClone(f.snapshot);
+      await hydrateLiveVoucherSnapshot(snapshot, f.route, chain);
+      return snapshot.voucherSetups[0]!.destination!;
+    };
+    const returnAuthorized = vi.fn(async () => true);
+    expect(await destination({ ...f.chain, returnAuthorized })).toMatchObject({
+      issuerReturnCeiling: 0n,
+      issuerReturnAuthorized: true,
+    });
+    expect(returnAuthorized).toHaveBeenCalledWith(
+      f.route.destination.address,
+      f.setup.setupId,
+      f.route.destination.receipt.blockNumber
+    );
+    const none = { ...f.chain, returnAuthorized: vi.fn(async () => false) };
+    expect(await destination(none)).toMatchObject({ issuerReturnAuthorized: false });
+    // A reader that can't say leaves it unknown, and the split keeps waiting.
+    const failing = {
+      ...f.chain,
+      returnAuthorized: vi.fn(async () => Promise.reject(new Error("logs capped"))),
+    };
+    expect(await destination(failing)).toMatchObject({ issuerReturnAuthorized: null });
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {

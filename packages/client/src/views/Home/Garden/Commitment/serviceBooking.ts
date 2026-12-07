@@ -348,7 +348,9 @@ export function serviceBookingView(
   const recovery = recoveryAct(stage, setup);
   // A hub day reported cut short has no split to approve until the issuer's return lands.
   const report = profile === "hubDay" ? (input.visitReport ?? null) : null;
-  const returnAwaited = report !== null && report.usableHours < report.ofHours && ceiling === 0n;
+  // The escrow keeps only the ceiling, so an authorization at zero is read from its event.
+  const returnAuthorized = d?.issuerReturnAuthorized ?? ceiling > 0n;
+  const returnAwaited = report !== null && report.usableHours < report.ofHours && !returnAuthorized;
   const needsYou = bookingNeedsYou(stage, setup, coreState, returnAwaited);
   const tone: ServiceBandTone = needsYou
     ? "attention"
@@ -446,6 +448,7 @@ export function serviceBookingView(
             release,
             refund,
             ceiling: ceiling < units ? ceiling : units,
+            returnAuthorized,
             serviceUnits,
             decimals: asset?.decimals ?? 0,
           }
