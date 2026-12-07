@@ -40,7 +40,7 @@ import {
   STORY_VOUCHER_TITLES,
   storyVoucherConsole,
 } from "./poolStoryVouchers";
-import { STORY_MARA_CUT_SHORT, STORY_MARA_NOT_SENT } from "./poolStoryHubDays";
+import { STORY_MARA_CUT_SHORT, STORY_MARA_NOT_SENT, STORY_MARA_REPORTED } from "./poolStoryHubDays";
 
 const [MARIA, ANA] = STORY_CLAIMS as [PoolClaimRequestRow, PoolClaimRequestRow];
 
@@ -418,8 +418,8 @@ export const VoucherEveryAct: Story = {
 
 /**
  * A hub day's queue states (PRD-1669), each with its promise's due date: a report due, a report
- * attached but not sent, and a visit reported cut short whose return waits on the issuer, past
- * due so anyone can expire it.
+ * attached but not sent, a visit reported cut short whose return waits on the issuer, past due
+ * so anyone can expire it, and a visit reported and sent, which waits on the member.
  */
 export const VoucherHubDayStates: Story = {
   tags: ["storybook-ci"],
@@ -427,7 +427,12 @@ export const VoucherHubDayStates: Story = {
     ...VoucherEveryAct.args,
     vouchers: storyVoucherConsole({
       ...STORY_TECH_AND_SUN_VOUCHERS,
-      bookings: [STORY_MARA_VISIT, STORY_MARA_NOT_SENT, STORY_MARA_CUT_SHORT],
+      bookings: [
+        STORY_MARA_VISIT,
+        STORY_MARA_NOT_SENT,
+        STORY_MARA_CUT_SHORT,
+        { ...STORY_MARA_REPORTED, commitmentId: 46n },
+      ],
     }),
   },
   beforeEach: nameVoucherMembers,
@@ -443,6 +448,9 @@ export const VoucherHubDayStates: Story = {
     await expect(row(45).getByRole("button", { name: "Propose Return…" })).toBeEnabled();
     await expect(row(45).getByText(/Past due .*, anyone can expire it/)).toBeVisible();
     await expect(row(43).getByText(/Due /)).toBeVisible();
+    // Reported and sent: it waits on Mara, with nothing for the steward.
+    await expect(row(46).getByText("Reported and ready")).toBeVisible();
+    await expect(row(46).queryByRole("button")).toBeNull();
   },
 };
 

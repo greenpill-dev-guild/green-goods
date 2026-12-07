@@ -32,6 +32,7 @@ export const STORY_MARA_CUT_SHORT: VoucherBooking = {
     report: { ...MARA_REPORT, usableHours: 2, photos: 1 },
   } as VoucherBooking["service"],
   dueAt: Number(STORY_NOW) - 86_400,
+  expirable: true,
 };
 
 /** Tech and Sun reported Mara's whole day yesterday: it waits on Mara to confirm. */

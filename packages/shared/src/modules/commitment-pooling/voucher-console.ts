@@ -144,6 +144,11 @@ export type VoucherBookingService =
       sent: boolean;
       returnLimit: bigint | null;
       returnCeiling: bigint;
+      /**
+       * Whether the issuer authorized a return at all, even at zero (`RedemptionReturnAuthorized`):
+       * the escrow keeps only the ceiling. Absent where unread, when a ceiling above zero says it.
+       */
+      returnAuthorized?: boolean;
     }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
@@ -153,7 +158,7 @@ export type VoucherBookingStage =
    * The service stopped early: the issuer proposes what comes back, within its terms. The
    * escrow keeps the most the issuer has let come back so far as a ceiling that only rises.
    */
-  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint }
+  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint; returnAuthorized?: boolean }
   /** A transfer after the final split didn't go through: anyone can retry the same one. */
   | { kind: "return-failed"; units: bigint }
   | { kind: "transfer-failed"; units: bigint }
@@ -174,6 +179,8 @@ export interface VoucherBooking {
    * the promise (`TerminalLib.expireCommitment`). Null when it has none; absent when unread.
    */
   dueAt?: number | null;
+  /** The promise is Accepted or ReadyForConfirmation: the states `expireCommitment` ends. */
+  expirable?: boolean;
 }
 
 export type VoucherReturnBasis =

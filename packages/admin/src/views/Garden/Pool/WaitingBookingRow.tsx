@@ -20,7 +20,9 @@ type WaitingBookingState =
   /** The steward's act went out from this row this visit, and the row keeps its outcome. */
   | { status: "done"; label: string; at: number }
   /** It stopped waiting on the steward without an act here: settled elsewhere. */
-  | { status: "gone" };
+  | { status: "gone" }
+  /** A hub day sent for confirmation: it waits on the member, with nothing for the steward. */
+  | { status: "member" };
 
 export interface WaitingBookingRowProps {
   booking: VoucherBooking;
@@ -75,7 +77,7 @@ export function WaitingBookingRow({
       state.act
     ) : state.status === "done" ? (
       <OutcomeBadge label={state.label} />
-    ) : (
+    ) : state.status === "member" ? null : (
       <ClosedBadge
         label={formatMessage({
           id: "hub.garden.pool.approvals.gone",

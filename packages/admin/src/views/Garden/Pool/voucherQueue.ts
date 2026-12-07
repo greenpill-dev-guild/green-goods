@@ -55,6 +55,11 @@ export function emptyQueueVisit(pool: string): QueueVisit {
   };
 }
 
+/** A hub day sent for the member's confirmation: its row waits on them, with no act. */
+export function waitsOnMember(booking: VoucherBooking): boolean {
+  return booking.service.kind === "visit" && booking.service.sent;
+}
+
 /** A booking's row goes by its person and promise, as their ask did, so one person keeps one row. */
 export function bookingRowKey(booking: Pick<VoucherBooking, "commitmentId" | "holder">): string {
   // The ask's key reads only the promise and the person, which a booking names too.
@@ -92,7 +97,9 @@ export function reconcileQueueVisit(
   for (const booking of read?.snapshot.bookings ?? []) {
     const key = bookingRowKey(booking);
     const tracked = bookings.has(key);
-    if (!tracked && voucherBookingAct(booking, read!.now) === null) continue;
+    // A booking joins when it waits on the steward, or as a hub day sent to the member to confirm.
+    if (!tracked && voucherBookingAct(booking, read!.now) === null && !waitsOnMember(booking))
+      continue;
     if (bookings.get(key) !== booking) {
       bookings.set(key, booking);
       changed = true;
@@ -149,7 +156,8 @@ function withDue(detail: string, booking: VoucherBooking, intl: Intl, nowMs: num
   if (booking.dueAt === null || booking.dueAt === undefined) return detail;
   const ms = booking.dueAt * 1000;
   const due = intl.formatMessage(
-    ms < nowMs
+    // Only a promise still Accepted or ReadyForConfirmation can be expired by anyone.
+    ms < nowMs && booking.expirable
       ? {
           id: "hub.garden.pool.voucher.queue.pastDue",
           defaultMessage: "Past due {date}, anyone can expire it",
@@ -315,6 +323,18 @@ export function queueBookedTag(
   nowMs: number
 ): QueueBookingTag {
   const { formatMessage } = intl;
+  // Sent with no report the read can find: the promise is frozen, so it waits on the member.
+  if (booking.service.kind === "visit" && booking.service.sent && !booking.service.report)
+    return {
+      tag: {
+        label: formatMessage({
+          id: "hub.garden.pool.voucher.queue.sentToConfirm",
+          defaultMessage: "Sent to confirm",
+        }),
+        tone: "neutral",
+      },
+      detail: withDue("", booking, intl, nowMs),
+    };
   if (booking.service.kind === "visit" && booking.service.report && booking.service.sent)
     return {
       tag: {
