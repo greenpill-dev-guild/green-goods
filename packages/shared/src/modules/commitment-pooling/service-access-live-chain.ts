@@ -4,6 +4,7 @@ import { getPublicClient } from "@wagmi/core";
 import { type Abi, erc20Abi, parseAbiItem } from "viem";
 import { getWagmiConfig } from "../../config/appkit";
 import type { Address } from "../../types/domain";
+import { scanLogsBack } from "./chain-log-scan";
 import {
   serviceFlag as flag,
   serviceHash as hash,
@@ -42,16 +43,22 @@ export const serviceLiveChain: ServiceLiveChain = {
   transaction: (chain, transactionHash) =>
     publicClient(chain).getTransaction({ hash: transactionHash }),
   balance: (chain, address) => publicClient(chain).getBalance({ address }),
-  returnAuthorized: async (escrow, setupId, fromBlock) =>
-    (
-      await publicClient(100).getLogs({
-        address: escrow,
-        event: RETURN_AUTHORIZED,
-        args: { redemptionId: setupId },
-        fromBlock,
-        toBlock: "latest",
-      })
-    ).length > 0,
+  returnAuthorized: async (escrow, setupId, fromBlock) => {
+    const client = publicClient(100);
+    // Searched back in bounded spans, as one query from the deploy block outgrows what RPCs allow.
+    const found = await scanLogsBack({
+      client,
+      fromBlock,
+      read: (range) =>
+        client.getLogs({
+          address: escrow,
+          event: RETURN_AUTHORIZED,
+          args: { redemptionId: setupId },
+          ...range,
+        }),
+    });
+    return found !== null;
+  },
 };
 
 /** Destination decisions, custody, allowance, fees and immutable allocation come from RPC, never the index. */
@@ -144,19 +151,6 @@ export async function hydrateLiveVoucherSnapshot(
       evidence: "onchain",
       result,
       issuerReturnCeiling: ceiling,
-      // The split of an active booking opens on the authorization itself, even at zero (PRD-1670).
-      issuerReturnAuthorized:
-        ceiling > 0n
-          ? true
-          : !final && result.phase === "active" && chain.returnAuthorized
-            ? await chain
-                .returnAuthorized(
-                  route.destination.address,
-                  row.setupId,
-                  route.destination.receipt.blockNumber
-                )
-                .catch(() => null)
-            : null,
       pendingAction: ([null, "deposit", "abort-refund"] as const)[execution.pendingAction]!,
       holderAbortRequested: flag(execution.holderAbortRequested),
       allowance: uint(allowance),

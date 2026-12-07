@@ -181,6 +181,11 @@ export interface VoucherBooking {
   dueAt?: number | null;
   /** The promise is Accepted or ReadyForConfirmation: the states `expireCommitment` ends. */
   expirable?: boolean;
+  /**
+   * The promise is Accepted, the one state evidence and its send may land in. A disputed one
+   * (`raiseDispute`) refuses both, so neither is offered. Absent where unread.
+   */
+  accepted?: boolean;
 }
 
 export type VoucherReturnBasis =

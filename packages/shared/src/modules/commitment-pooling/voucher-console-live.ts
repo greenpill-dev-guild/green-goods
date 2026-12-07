@@ -1,9 +1,10 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
-import { type Abi, type Hex, type PublicClient, encodeFunctionData } from "viem";
+import { type Abi, encodeFunctionData, type Hex, type PublicClient } from "viem";
 import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
 import type { GraphQLReader } from "../data/graphql-client";
+import type { ContractCall } from "../transactions/types";
 import { LEDGER_MAX_AGE_SECONDS, ledgerAgeSeconds } from "./data-pool-funding-freshness";
 import { queryProcessedBlocks } from "./data-pool-funding-indexed-queries";
 import {
@@ -12,19 +13,19 @@ import {
   serviceTuple,
   serviceUint,
 } from "./service-access-chain-values";
-import type { ContractCall } from "../transactions/types";
 import { serviceLiveCall } from "./service-access-live-commands";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
-import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
-import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
-import { readVoucherPromiseFacts } from "./voucher-promise-facts";
-import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
 } from "./voucher-console";
+import { context, type Dependencies, issuerFor, same } from "./voucher-console-live-context";
+import { readVoucherPromiseFacts } from "./voucher-promise-facts";
+import { readReturnAuthorizations } from "./voucher-return-authorization";
+import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
+import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
 
 /**
  * An evidence document by CID. The document store loads only when a hub day's evidence is read:
@@ -91,7 +92,7 @@ export async function readLiveVoucherConsole(
     return UNAVAILABLE_VOUCHER_CONSOLE;
   }
   if (!ctx) return UNAVAILABLE_VOUCHER_CONSOLE;
-  const { route, reader } = ctx;
+  const { route, reader, chain } = ctx;
   const asset = route.assets.find((a) => a.garden && same(a.garden, input.garden));
   const snapshot: VoucherConsoleSnapshot = {
     evidence: "onchain",
@@ -229,7 +230,9 @@ export async function readLiveVoucherConsole(
         deps.issuerRoutes
       );
       // The escrow keeps only the ceiling: whether a return was authorized at zero is its event's.
-      const returnAuthorized = d.issuerReturnAuthorized ?? (d.issuerReturnCeiling ?? 0n) > 0n;
+      // A ceiling above zero says a return was authorized; at zero it takes the event, read below
+      // only where it decides the row.
+      const returnAuthorized = (d.issuerReturnCeiling ?? 0n) > 0n ? true : undefined;
       const releaseNeedsExecution = needsExecution(final?.release);
       const refundNeedsExecution = needsExecution(final?.refund);
       bookings.push({
@@ -239,6 +242,7 @@ export async function readLiveVoucherConsole(
         issuer,
         voucherUnits: a.voucherUnits,
         expirable: source.coreState === "ACCEPTED" || source.coreState === "READY_FOR_CONFIRMATION",
+        accepted: source.coreState === "ACCEPTED",
         service:
           visitHours !== null
             ? {
@@ -318,6 +322,7 @@ export async function readLiveVoucherConsole(
     for (const booking of visits)
       if (booking.service.kind === "visit")
         booking.service.report = evidence.reports.get(booking.commitmentId) ?? null;
+    const authorizations = await readReturnAuthorizations(bookings, route, chain);
     snapshot.asks = asks;
     snapshot.bookings = bookings;
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the
@@ -327,6 +332,7 @@ export async function readLiveVoucherConsole(
       awaitingActivation ||
       facts === null ||
       evidence.unreadable ||
+      !authorizations ||
       !(await current);
   } catch (error) {
     snapshot.status = "unavailable";

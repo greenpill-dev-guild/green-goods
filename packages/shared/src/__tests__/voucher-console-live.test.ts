@@ -3,10 +3,6 @@ import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem"
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
-import {
-  hydrateLiveVoucherSnapshot,
-  type ServiceLiveChain,
-} from "../modules/commitment-pooling/service-access-live-chain";
 import { liveVoucherFixture } from "./fixtures/live-voucher";
 import { unavailableServiceAccess } from "../modules/commitment-pooling/data-service-access";
 import {
@@ -465,38 +461,66 @@ describe("live voucher steward integration", () => {
       kind: "ended-early",
       returnLimit: 1_000_000n,
       returnCeiling: 0n,
-      // No return authorized yet, not even at zero: it waits on the issuer's Propose Return.
-      returnAuthorized: false,
+    });
+    // Ended, the promise can't be expired again, and takes no evidence or send.
+    expect(view.bookings[0]).toMatchObject({ expirable: false, accepted: false });
+  });
+
+  it("reads a live promise as expirable and accepting evidence, a disputed one as neither", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "ACCEPTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: true,
+    });
+    f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: false,
+    });
+    f.snapshot.coreState = "DISPUTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: false,
+      accepted: false,
     });
   });
 
-  // PRD-1670 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
-  // ceiling, so whether one was authorized is read from its `RedemptionReturnAuthorized` event.
-  it("reads whether the issuer authorized a return, even at zero, from the escrow's event", async () => {
+  // PRD-1669 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so where a zero decides the row, the console reads `RedemptionReturnAuthorized`.
+  // A failed lookup comes first here, since a found authorization is kept for the session.
+  it("marks the read incomplete when the authorization can't be read", async () => {
     const f = fixture(true);
-    const destination = async (chain: ServiceLiveChain) => {
-      const snapshot = structuredClone(f.snapshot);
-      await hydrateLiveVoucherSnapshot(snapshot, f.route, chain);
-      return snapshot.voucherSetups[0]!.destination!;
-    };
+    f.snapshot.coreState = "CANCELLED";
+    const failing = vi.fn(async () => Promise.reject(new Error("logs capped")));
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      chain: { ...f.chain, returnAuthorized: failing },
+    });
+    expect(view.bookings[0]!.stage).toMatchObject({ kind: "ended-early", returnCeiling: 0n });
+    expect(view.incomplete).toBe(true);
+  });
+
+  it("reads an authorization only where it decides the row, and keeps one found", async () => {
+    const f = fixture(true);
     const returnAuthorized = vi.fn(async () => true);
-    expect(await destination({ ...f.chain, returnAuthorized })).toMatchObject({
-      issuerReturnCeiling: 0n,
-      issuerReturnAuthorized: true,
+    const deps = { ...f.deps, chain: { ...f.chain, returnAuthorized } };
+    // A booking under way decides nothing by it.
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).not.toHaveBeenCalled();
+    f.snapshot.coreState = "CANCELLED";
+    const view = await readLiveVoucherConsole(f.input, deps);
+    expect(view.bookings[0]!.stage).toMatchObject({
+      kind: "ended-early",
+      returnCeiling: 0n,
+      returnAuthorized: true,
     });
     expect(returnAuthorized).toHaveBeenCalledWith(
       f.route.destination.address,
       f.setup.setupId,
       f.route.destination.receipt.blockNumber
     );
-    const none = { ...f.chain, returnAuthorized: vi.fn(async () => false) };
-    expect(await destination(none)).toMatchObject({ issuerReturnAuthorized: false });
-    // A reader that can't say leaves it unknown, and the split keeps waiting.
-    const failing = {
-      ...f.chain,
-      returnAuthorized: vi.fn(async () => Promise.reject(new Error("logs capped"))),
-    };
-    expect(await destination(failing)).toMatchObject({ issuerReturnAuthorized: null });
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {
