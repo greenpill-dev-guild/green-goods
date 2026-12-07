@@ -33,7 +33,11 @@ describe("CLC garden pool extension", () => {
   });
 
   it("requires explicit new inventory and admission decisions without assigning an invented rate", () => {
-    const result = inspectCLCGardenManifest(draft);
+    const unfilled = structuredClone(draft);
+    unfilled.deployer = null as unknown as string;
+    unfilled.nonce = null as unknown as number;
+    unfilled.local.listings[0].priceIndex = null as unknown as string;
+    const result = inspectCLCGardenManifest(unfilled);
     expect(result.deploymentMissing).toEqual(["deployer", "nonce"]);
     expect(result.activationMissing).toContain("local.listings.techAndSun.priceIndex");
     const plan = buildCLCGardenPlan(fixture(), commit);

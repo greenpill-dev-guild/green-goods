@@ -1,5 +1,10 @@
 # Handoffs
 
+[Voucher go-live packet on Gnosis, 7 December 2026](voucher-golive-packet.md) is the PRD-1100
+packet: the rehearsed TAS pool steps plus the escrow and reward adapter upgrades from PRD-1598 and
+PRD-1599, its committed manifests, how the first upgrade is scheduled, the reserve policy format
+and the inputs still pending. Nothing in it is signed or sent.
+
 [Family Garden voucher pilot preparation](family-garden-voucher-pilot-preparation.md) records the
 bounded new collective-issuer setup, unresolved service/control inputs and implementation sequence.
 It authorizes no deployment, funding or runtime activation; existing release records below retain
