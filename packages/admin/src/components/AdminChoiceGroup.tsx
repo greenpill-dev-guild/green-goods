@@ -32,10 +32,28 @@ const columnsClassName: Record<NonNullable<AdminChoiceGroupProps["columns"]>, st
 };
 
 /**
+ * Resolve the responsive grid class for a choice group (DL-219):
+ * two-option questions fill the row in halves, three in thirds, and four in
+ * quarters (or 2x2 until xl). Descriptionless two-option rows stay side by
+ * side even on phones; options with descriptions stack below 640px.
+ */
+function resolveColumns(
+  columns: AdminChoiceGroupProps["columns"],
+  optionCount: number
+): NonNullable<AdminChoiceGroupProps["columns"]> {
+  if (columns !== undefined) return columns;
+  if (optionCount === 2) return 2;
+  if (optionCount === 3) return 3;
+  return 1;
+}
+
+/**
  * AdminChoiceGroup — compact single-select radio group.
  *
  * Use for simple one-of-N preferences or context switches inside dense admin
- * panels. Rich title + description + metadata choices should keep using
+ * panels. Two-option groups default to halves and three-option groups to
+ * thirds (DL-219); pass `columns={1}` for vertical entity lists such as garden
+ * switchers. Rich title + description + metadata choices should keep using
  * AdminSelectableCard; route/view modes should keep using AdminTabRail.
  */
 export function AdminChoiceGroup({
@@ -43,7 +61,7 @@ export function AdminChoiceGroup({
   value,
   options,
   onChange,
-  columns = 1,
+  columns,
   className,
   optionClassName,
   descriptionClassName,
@@ -51,6 +69,10 @@ export function AdminChoiceGroup({
   const refs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const enabledOptions = useMemo(() => options.filter((option) => !option.disabled), [options]);
   const hasSelectedOption = enabledOptions.some((option) => option.value === value);
+  const resolvedColumns = resolveColumns(columns, options.length);
+  const hasDescriptions = options.some((option) => Boolean(option.description));
+  const gridColumnsClass =
+    resolvedColumns === 2 && !hasDescriptions ? "grid-cols-2" : columnsClassName[resolvedColumns];
 
   const moveSelection = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, direction: "next" | "previous" | "first" | "last") => {
@@ -109,10 +131,11 @@ export function AdminChoiceGroup({
     // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- roving-tabindex radiogroup; focus lives on the <button role="radio"> options
     <div
       data-component="AdminChoiceGroup"
+      data-columns={resolvedColumns}
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={cn("grid gap-2", columnsClassName[columns], className)}
+      className={cn("grid gap-2", gridColumnsClass, className)}
     >
       {options.map((option) => {
         const selected = value === option.value;
@@ -138,7 +161,8 @@ export function AdminChoiceGroup({
             data-selected={selected ? "true" : "false"}
             onClick={() => onChange(option.value)}
             className={cn(
-              "group/choice relative flex min-h-11 w-full items-center gap-3 rounded-[var(--m3-shape-md)] border px-3 py-2 text-left",
+              "group/choice relative flex min-h-11 w-full min-w-0 gap-2.5 rounded-[var(--m3-shape-md)] border px-3 py-2 text-left",
+              option.description ? "items-start" : "items-center",
               "transition-[background-color,border-color,color] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]",
               selected
@@ -152,6 +176,7 @@ export function AdminChoiceGroup({
               <span
                 className={cn(
                   "shrink-0 text-[rgb(var(--m3-on-surface-variant))]",
+                  option.description && "mt-0.5",
                   selected && "text-[rgb(var(--m3-on-secondary-container))]"
                 )}
                 aria-hidden="true"
@@ -175,7 +200,7 @@ export function AdminChoiceGroup({
               {option.description ? (
                 <span
                   className={cn(
-                    "mt-0.5 block line-clamp-2 type-meta leading-5",
+                    "mt-0.5 block type-meta",
                     selected
                       ? "text-[rgb(var(--m3-on-secondary-container)/0.78)]"
                       : "text-[rgb(var(--m3-on-surface-variant))]",
@@ -190,7 +215,10 @@ export function AdminChoiceGroup({
             {option.trailingContent ? (
               <span className="shrink-0">{option.trailingContent}</span>
             ) : selected ? (
-              <RiCheckLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <RiCheckLine
+                className={cn("h-4 w-4 shrink-0", option.description && "mt-0.5")}
+                aria-hidden="true"
+              />
             ) : null}
           </button>
         );

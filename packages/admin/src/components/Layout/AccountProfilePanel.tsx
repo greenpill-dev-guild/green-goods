@@ -135,6 +135,7 @@ export function AccountProfilePanel({
                 id: "hub.account.gardens",
                 defaultMessage: "Your Gardens",
               })}
+              columns={1}
               value={selectedGardenChoiceId}
               onChange={selectGarden}
               options={eligibleGardens.map((garden) => ({

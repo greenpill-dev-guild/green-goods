@@ -29,6 +29,14 @@ import { EnsAddressText } from "@/components/EnsAddressText";
 type JoinRequestsReadHandler = (kind: GardenJoinRequestKind, waiting: number) => void;
 type CountGrantHandler = (grant: GardenJoinRequestCountGrant) => void;
 
+function requesterInitials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return displayName.trim().slice(0, 2).toUpperCase() || "?";
+}
+
 export function CommunityJoinRequests({
   gardenAddress,
   onRead,
@@ -238,72 +246,87 @@ function CommunityJoinRequestQueue({
           />
         ) : null}
 
-        <AdminCard variant="outlined" density="none" className="divide-y divide-stroke-soft">
-          {queue.map((request) => (
-            <article
-              key={request.id}
-              className="flex flex-col gap-3 px-4 py-4 @[560px]:flex-row @[560px]:items-start @[560px]:justify-between"
-            >
-              <div className="min-w-0 space-y-2">
-                <div>
-                  {/* A request sent under a Green Goods name reads as the username alone. */}
-                  <AdminCardTitle as="h4">
-                    {formatEnsNameForDisplay(request.displayName) ?? request.displayName}
-                  </AdminCardTitle>
-                  <EnsAddressText address={request.accountAddress} />
-                  <time
-                    dateTime={request.requestedAt}
-                    className="mt-1 block type-meta text-text-sub"
-                  >
-                    {formatMessage(
-                      { id: "hub.community.joinRequests.requestedAt" },
-                      {
-                        date: formatDate(new Date(request.requestedAt), {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        }),
-                      }
-                    )}
-                  </time>
-                </div>
-                {request.note ? (
-                  <p className="max-w-2xl whitespace-pre-wrap type-meta text-text-sub">
-                    {request.note}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  emphasis="secondary"
-                  size="compact"
-                  leadingIcon={<RiCloseLine className="h-4 w-4" aria-hidden="true" />}
-                  disabled={Boolean(activeId)}
-                  onClick={() => {
-                    setDeclineError(undefined);
-                    setDeclining(request);
-                  }}
+        {queue.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            {queue.map((request) => {
+              const displayName =
+                formatEnsNameForDisplay(request.displayName) ?? request.displayName;
+              return (
+                <article
+                  key={request.id}
+                  className="flex flex-col gap-3 rounded-2xl bg-bg-soft p-3"
                 >
-                  {formatMessage({ id: "hub.community.joinRequests.decline" })}
-                </Button>
-                <Button
-                  type="button"
-                  emphasis="primary"
-                  size="compact"
-                  leadingIcon={<RiCheckLine className="h-4 w-4" aria-hidden="true" />}
-                  loading={activeId === request.id || operations.isLoading}
-                  onClick={() => void welcome(request)}
-                >
-                  {formatMessage({
-                    id: stewardRequest
-                      ? "hub.community.stewardRequests.approve"
-                      : "hub.community.joinRequests.welcome",
-                  })}
-                </Button>
-              </div>
-            </article>
-          ))}
-        </AdminCard>
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bg-white type-label-sm font-semibold text-text-strong"
+                    >
+                      {requesterInitials(displayName)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      {/* A request sent under a Green Goods name reads as the username alone. */}
+                      <h4
+                        className="truncate type-body font-semibold text-text-strong"
+                        title={displayName}
+                      >
+                        {displayName}
+                      </h4>
+                      <EnsAddressText address={request.accountAddress} />
+                      <time
+                        dateTime={request.requestedAt}
+                        className="mt-0.5 block type-meta text-text-sub"
+                      >
+                        {formatMessage(
+                          { id: "hub.community.joinRequests.requestedAt" },
+                          {
+                            date: formatDate(new Date(request.requestedAt), {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }),
+                          }
+                        )}
+                      </time>
+                    </div>
+                  </div>
+                  {request.note ? (
+                    <p className="whitespace-pre-wrap type-body text-text-strong">{request.note}</p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      emphasis="secondary"
+                      size="sm"
+                      className="flex-1"
+                      leadingIcon={<RiCloseLine className="h-4 w-4" aria-hidden="true" />}
+                      disabled={Boolean(activeId)}
+                      onClick={() => {
+                        setDeclineError(undefined);
+                        setDeclining(request);
+                      }}
+                    >
+                      {formatMessage({ id: "hub.community.joinRequests.decline" })}
+                    </Button>
+                    <Button
+                      type="button"
+                      emphasis="primary"
+                      size="sm"
+                      className="flex-1"
+                      leadingIcon={<RiCheckLine className="h-4 w-4" aria-hidden="true" />}
+                      loading={activeId === request.id || operations.isLoading}
+                      onClick={() => void welcome(request)}
+                    >
+                      {formatMessage({
+                        id: stewardRequest
+                          ? "hub.community.stewardRequests.approve"
+                          : "hub.community.joinRequests.welcome",
+                      })}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : null}
 
         {join.nextCursor ? (
           <Button
