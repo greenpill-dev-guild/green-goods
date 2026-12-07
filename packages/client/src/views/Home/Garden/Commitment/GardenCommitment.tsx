@@ -55,6 +55,8 @@ export function GardenCommitment() {
   const { formatMessage } = intl;
   const navigate = useNavigate();
   const dashboardNavigation = useDashboardNavigation();
+  const { canGoBack, forward, open } = dashboardNavigation;
+  const goToWork = canGoBack ? forward : open;
   const location = useLocation();
   const { commitmentId: commitmentIdParam, id: gardenAddress } = useParams<{
     commitmentId: string;
@@ -396,12 +398,7 @@ export function GardenCommitment() {
             !controller.queue.hasPendingJob &&
             !controller.queue.isUnavailable
           }
-          onOpenWork={(workUID) => {
-            const openLinkedWork = dashboardNavigation.canGoBack
-              ? dashboardNavigation.forward
-              : dashboardNavigation.open;
-            return openLinkedWork(`../../work/${workUID}`, { relative: "path" });
-          }}
+          onOpenWork={(uid) => goToWork(`../../work/${uid}`, { relative: "path" })}
           onLink={(workUID, requirementIndex) => setLinkOpen({ workUID, requirementIndex })}
         />
         {service.booking || bookingUnread ? null : (
