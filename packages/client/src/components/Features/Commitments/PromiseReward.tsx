@@ -23,6 +23,7 @@ import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { RiCoinsLine } from "@remixicon/react";
 import { type IntlShape, useIntl } from "react-intl";
 import { PART_MESSAGE_ID, PromiseRewardPartFact } from "./PromiseRewardPartFact";
+import { UsdcRequestReceiptRows } from "./UsdcRequestReceipts";
 
 /** A reward as one promise's record holds it: its G$ part, and any part paid from the steward's wallet. */
 export interface PromiseReward {
@@ -408,7 +409,7 @@ export function PromiseRewardParts({
   const intl = useIntl();
   const { formatMessage } = intl;
   const others = reward.others ?? [];
-  const { shares, isReading, readFailed } = usePromiseRewardShares({
+  const { shares, splitFixed, isReading, readFailed } = usePromiseRewardShares({
     chainId,
     commitmentId,
     legs: others,
@@ -435,17 +436,36 @@ export function PromiseRewardParts({
           )}
         />
       ) : null}
-      {others.map((leg) => (
-        <RewardPartRow
-          key={`${leg.chainId}:${leg.token}`}
-          leg={leg}
-          shares={shares}
-          viewer={viewer}
-          payout={payout}
-          network={network(leg.chainId)}
-          unknown={isReading || readFailed}
-        />
-      ))}
+      {others.map((leg) => {
+        const key = `${leg.chainId}:${leg.token}`;
+        const ofLeg = shares.filter(
+          (share) => share.token.toLowerCase() === leg.token.toLowerCase()
+        );
+        if (leg.usdCentsAsSet === null && splitFixed && ofLeg.length > 0) {
+          const remaining =
+            !readFailed && ofLeg.every((share) => share.paidBy !== undefined)
+              ? ofLeg.reduce((sum, share) => sum + (share.paidBy === null ? share.amount : 0n), 0n)
+              : null;
+          return (
+            <UsdcRequestReceiptRows
+              key={key}
+              reward={{ leg, shares: ofLeg, remaining }}
+              isReading={isReading && !readFailed}
+            />
+          );
+        }
+        return (
+          <RewardPartRow
+            key={key}
+            leg={leg}
+            shares={shares}
+            viewer={viewer}
+            payout={payout}
+            network={network(leg.chainId)}
+            unknown={isReading || readFailed}
+          />
+        );
+      })}
     </>
   );
 }

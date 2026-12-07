@@ -49,23 +49,27 @@ export function PromiseRewardPartFact({
       icon={recipient ? undefined : <RiCoinsLine />}
       label={
         recipient ? (
-          <span title={recipient}>{truncateAddress(recipient)}</span>
+          <span className="whitespace-nowrap" title={recipient}>
+            {truncateAddress(recipient)}
+          </span>
         ) : (
           formatMessage({ id: "app.commitment.reward.part.label" }, { symbol: leg.symbol })
         )
       }
-      value={formatMessage({ id: PART_MESSAGE_ID[state] }, { amount: tokenAmount, network })}
-      action={
-        transactionHash ? (
-          <a
-            className="type-label text-primary-base underline"
-            href={`${getBlockExplorer(leg.chainId)}/tx/${transactionHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {formatMessage({ id: "app.commitment.reward.part.viewTransaction" })}
-          </a>
-        ) : undefined
+      value={
+        <>
+          {formatMessage({ id: PART_MESSAGE_ID[state] }, { amount: tokenAmount, network })}
+          {transactionHash ? (
+            <a
+              className="mt-1 block w-fit type-label text-primary-base underline"
+              href={`${getBlockExplorer(leg.chainId)}/tx/${transactionHash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {formatMessage({ id: "app.commitment.reward.part.viewTransaction" })}
+            </a>
+          ) : null}
+        </>
       }
     />
   );

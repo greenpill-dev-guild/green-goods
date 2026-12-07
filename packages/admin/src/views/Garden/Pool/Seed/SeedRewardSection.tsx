@@ -47,7 +47,9 @@ export function SeedRewardSection({
 }: SeedRewardSectionProps) {
   const { formatMessage, locale } = useIntl();
   const wanted = values.considerationRail !== "NONE";
-  const usdcOnly = values.rewardUsdcAmount !== undefined;
+  const hasExactUsdc = values.rewardUsdcAmount !== undefined;
+  const usdcOnly = hasExactUsdc && values.considerationRail === "ARBITRUM_EXTERNAL";
+  const mixed = hasExactUsdc && values.considerationRail === "CELO_SETTLEMENT";
   const offerUsdc =
     Boolean(usdcSafe) && values.direction === "REQUEST" && values.claimType !== "GARDEN";
   const cents = rewardCentsOf(values);
@@ -73,10 +75,10 @@ export function SeedRewardSection({
   const choose = (answer: string) => {
     form.setValue(
       "rewardUsdcAmount",
-      answer === "usdc" ? (values.rewardUsdcAmount ?? "") : undefined,
+      answer === "usdc" || answer === "mixed" ? (values.rewardUsdcAmount ?? "") : undefined,
       { shouldDirty: true }
     );
-    if (answer === "yes") {
+    if (answer === "yes" || answer === "mixed") {
       form.setValue("considerationRail", "CELO_SETTLEMENT", { shouldDirty: true });
       form.setValue("considerationUsd", values.considerationUsd ?? "", { shouldDirty: true });
     } else {
@@ -87,6 +89,7 @@ export function SeedRewardSection({
       form.setValue("considerationAmount", "", { shouldDirty: true });
       form.setValue("rewardMatchedUsdc", undefined, { shouldDirty: true });
     }
+    if (answer === "mixed") form.setValue("rewardMatchedUsdc", undefined, { shouldDirty: true });
     void form.trigger(["considerationUsd", "considerationAmount", "rewardUsdcAmount"]);
   };
 
@@ -112,13 +115,49 @@ export function SeedRewardSection({
     defaultMessage: "Paid in",
   });
 
+  const usdcField = (
+    <AdminTextField
+      label={formatMessage({
+        id: "hub.garden.pool.seed.rewardAmountUsdc",
+        defaultMessage: "Amount for each (USDC)",
+      })}
+      value={values.rewardUsdcAmount ?? ""}
+      onChange={(event) =>
+        form.setValue("rewardUsdcAmount", event.target.value, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+      }
+      error={
+        offerUsdc
+          ? errorOf("rewardUsdcAmount")
+          : formatMessage({ id: "hub.garden.pool.seed.error.usdcRequestOnly" })
+      }
+      helperText={
+        usdcOnly
+          ? formatMessage({
+              id: "hub.garden.pool.seed.usdcAfterKept",
+              defaultMessage:
+                "The garden pays after the Request is kept. Creating it does not reserve USDC.",
+            })
+          : formatMessage({
+              id: "hub.garden.pool.seed.usdcFromSafe",
+              defaultMessage: "From this garden's Safe on Arbitrum One",
+            })
+      }
+      placeholder="20.000001"
+      inputProps={{ inputMode: "decimal" }}
+      disabled={busy || !offerUsdc}
+      className="max-w-sm"
+    />
+  );
   return (
     <section className="space-y-3" data-testid="seed-reward">
       <AdminCardTitle as="h4">{question}</AdminCardTitle>
       <AdminChoiceGroup
         ariaLabel={question}
-        value={usdcOnly ? "usdc" : wanted ? "yes" : "no"}
-        columns={offerUsdc && goodDollarEnabled ? 3 : 2}
+        value={mixed ? "mixed" : usdcOnly ? "usdc" : wanted ? "yes" : "no"}
+        columns={offerUsdc && goodDollarEnabled ? 4 : 2}
         onChange={choose}
         options={[
           {
@@ -159,47 +198,23 @@ export function SeedRewardSection({
                   value: "usdc",
                   disabled: busy || !offerUsdc,
                   label: "USDC",
-                  description: formatMessage({
-                    id: "hub.garden.pool.seed.usdcFromSafe",
-                    defaultMessage: "From this garden's Safe on Arbitrum One",
-                  }),
+                  description: formatMessage({ id: "hub.garden.pool.seed.usdcFromSafe" }),
+                },
+              ]
+            : []),
+          ...((offerUsdc && goodDollarEnabled) || mixed
+            ? [
+                {
+                  value: "mixed",
+                  disabled: busy || !offerUsdc || !settlementActive || !goodDollarEnabled,
+                  label: "G$ + USDC",
                 },
               ]
             : []),
         ]}
       />
       {usdcOnly ? (
-        <AdminTextField
-          label={formatMessage({
-            id: "hub.garden.pool.seed.rewardAmountUsdc",
-            defaultMessage: "Amount for each (USDC)",
-          })}
-          value={values.rewardUsdcAmount ?? ""}
-          onChange={(event) =>
-            form.setValue("rewardUsdcAmount", event.target.value, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-          error={
-            offerUsdc
-              ? errorOf("rewardUsdcAmount")
-              : formatMessage({
-                  id: "hub.garden.pool.seed.error.usdcRequestOnly",
-                  defaultMessage:
-                    "Choose an individual Request in a garden with a configured USDC Safe, or choose another reward.",
-                })
-          }
-          helperText={formatMessage({
-            id: "hub.garden.pool.seed.usdcAfterKept",
-            defaultMessage:
-              "The garden pays after the Request is kept. Creating it does not reserve USDC.",
-          })}
-          placeholder="20.000001"
-          inputProps={{ inputMode: "decimal" }}
-          disabled={busy || !offerUsdc}
-          className="max-w-sm"
-        />
+        usdcField
       ) : wanted ? (
         <div className="space-y-1">
           <AdminTextField
@@ -221,7 +236,8 @@ export function SeedRewardSection({
             disabled={busy || price.status !== "ready"}
             className="max-w-sm"
           />
-          {usdcMatchAvailable && values.considerationUsd !== undefined ? (
+          {mixed ? usdcField : null}
+          {!mixed && usdcMatchAvailable && values.considerationUsd !== undefined ? (
             <AdminFieldGroup label={paidInLabel} className="mt-4">
               <AdminChoiceGroup
                 ariaLabel={paidInLabel}
@@ -271,7 +287,7 @@ export function SeedRewardSection({
                   },
                   { amount: formatUsd(cents, locale) }
                 )
-              : cents !== null && cents > 0n && count > 1
+              : !mixed && cents !== null && cents > 0n && count > 1
                 ? formatMessage(
                     {
                       id: "hub.garden.pool.seed.rewardTotal",

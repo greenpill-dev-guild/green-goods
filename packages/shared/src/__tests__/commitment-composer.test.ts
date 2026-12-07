@@ -569,6 +569,31 @@ describe("a steward's USDC-only individual Request", () => {
     );
   });
 
+  it("stores an exact USDC leg beside independently specified G$ terms", () => {
+    const mixed = {
+      ...request,
+      considerationRail: "CELO_SETTLEMENT" as const,
+      considerationAmount: "1000000000000000000000",
+      considerationUsd: "5",
+    };
+    expect(commitmentComposerSchema.safeParse(mixed).success).toBe(true);
+    expect(commitmentComposerSchema.safeParse({ ...mixed, considerationUsd: "" }).success).toBe(
+      false
+    );
+    const payload = buildCommitmentCreationPayload({ ...create, values: mixed });
+    expect(payload.consideration).toMatchObject({ rail: 2, amount: 1000n * 10n ** 18n });
+    expect(payload.metadata?.reward?.usdCents).toBe("500");
+    expect(payload.metadata).not.toHaveProperty("rewardVersion");
+    expect(parseCommitmentMetadata(payload.metadata)?.rewardLegs).toEqual([
+      {
+        version: 2,
+        chainId: 42161,
+        token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+        amount: "20000001",
+      },
+    ]);
+  });
+
   it.each([
     "",
     "0",

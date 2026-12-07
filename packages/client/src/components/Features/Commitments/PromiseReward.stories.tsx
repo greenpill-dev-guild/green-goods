@@ -18,6 +18,7 @@ import {
   promisePayoutOf,
   promiseRewardOf,
   promiseRewardText,
+  rewardLinePayout,
 } from "./PromiseReward";
 
 import { UsdcRequestReceiptRows } from "./UsdcRequestReceipts";
@@ -47,20 +48,45 @@ interface RewardLineProps {
   derivedState: "ACCEPTED" | "FULFILLED" | "CANCELLED" | "EXPIRED";
   /** Show each part on its own row, as the promise page does. */
   parts?: boolean;
+  mixedShareState?: "unpaid" | "partly-paid";
 }
 
 /** The reward row as a promise's facts draw it, from the record and its metadata. */
-function RewardLine({ metadata, goodDollars, derivedState, parts = false }: RewardLineProps) {
+function RewardLine({
+  metadata,
+  goodDollars,
+  derivedState,
+  parts = false,
+  mixedShareState,
+}: RewardLineProps) {
   const intl = useIntl();
   const client = useQueryClient();
-  // The promise's G$ payout plan isn't finalized yet, as a read of the chain would say: no split,
-  // so no USDC share is paid or owed. A story never reads the live chain.
-  useState(() =>
-    client.setQueryData(queryKeys.commitmentPooling.rewardShareRecipients(42161, 19n), {
-      finalized: false,
-      recipients: [],
-    })
-  );
+  useState(() => {
+    const keys = queryKeys.commitmentPooling;
+    if (!mixedShareState) {
+      client.setQueryData(keys.rewardShareRecipients(42161, 19n), {
+        finalized: false,
+        recipients: [],
+      });
+      return;
+    }
+    const { shares } = usdcOnlyRewardFixture(mixedShareState);
+    client.setQueryData(keys.rewardShareRecipients(42161, 19n), {
+      finalized: true,
+      recipients: shares.map((share) => ({
+        recipient: share.recipient,
+        weightBps: share.amount === 12_000_000n ? 6000 : 4000,
+      })),
+    });
+    client.setQueryData(
+      keys.rewardShares(42161, 19n, shares.map((share) => share.shareId).join(",")),
+      shares.map((share) => share.paidBy ?? "0x0000000000000000000000000000000000000000")
+    );
+    for (const share of shares) {
+      if (share.paidBy)
+        client.setQueryData(keys.rewardShareTransaction(42161, share.shareId), null);
+    }
+  });
   const reward = promiseRewardOf(
     goodDollars
       ? { chainId: 42161, considerationRail: "CELO_SETTLEMENT", considerationAmount: SET_WEI }
@@ -72,7 +98,7 @@ function RewardLine({ metadata, goodDollars, derivedState, parts = false }: Rewa
     intl,
     rewards: reward ? [reward] : [],
     price: NO_PRICE,
-    payout,
+    payout: mixedShareState ? rewardLinePayout(reward ?? undefined, payout) : payout,
   });
   return (
     <FactList>
@@ -143,6 +169,32 @@ export const PartsOnThePromisePage: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("160,000 G$ on Celo")).toBeVisible();
     await expect(canvas.getByText("20 USDC on Arbitrum One, not paid yet")).toBeVisible();
+  },
+};
+
+export const MixedRewardAfterPartialPayment: Story = {
+  args: {
+    metadata: {
+      reward: G_DOLLAR_REWARD,
+      rewardLegs: [
+        {
+          version: 2,
+          chainId: USDC_LEG.chainId,
+          token: USDC_LEG.token,
+          amount: USDC_LEG.amount,
+        },
+      ],
+    },
+    derivedState: "FULFILLED",
+    parts: true,
+    mixedShareState: "partly-paid",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("160,000 G$ on Celo")).toBeVisible();
+    await expect(canvas.getByText("8 USDC on Arbitrum One, paid")).toBeVisible();
+    await expect(canvas.getByText("12 USDC on Arbitrum One, not paid yet")).toBeVisible();
+    await expect(canvas.getByText("12 USDC")).toBeVisible();
   },
 };
 
