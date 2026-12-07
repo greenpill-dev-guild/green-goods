@@ -18,6 +18,17 @@ export function visitBookingRow(
 ): Omit<VoucherBookingRowView, "act"> {
   const { formatMessage } = intl;
   // A hub day is an undated pass: its day is the one its report records.
+  if (!service.report && service.sent)
+    return {
+      note: formatMessage(
+        {
+          id: "hub.garden.pool.voucher.row.visitSent",
+          defaultMessage: "{hours}-hour hub day · sent to confirm",
+        },
+        { hours: service.hours }
+      ),
+      status: null,
+    };
   if (!service.report)
     return {
       note: formatMessage(

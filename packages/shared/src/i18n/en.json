@@ -9542,5 +9542,6 @@
   "hub.garden.pool.voucher.queue.reportedReady": "Reported and ready",
   "hub.garden.pool.voucher.queue.due": "Due {date}",
   "hub.garden.pool.voucher.queue.pastDue": "Past due {date}, anyone can expire it",
-  "hub.garden.pool.voucher.queue.sentToConfirm": "Sent to confirm"
+  "hub.garden.pool.voucher.queue.sentToConfirm": "Sent to confirm",
+  "hub.garden.pool.voucher.row.visitSent": "{hours}-hour hub day · sent to confirm"
 }

@@ -9542,5 +9542,6 @@
   "hub.garden.pool.voucher.queue.reportedReady": "Informado y listo",
   "hub.garden.pool.voucher.queue.due": "Vence el {date}",
   "hub.garden.pool.voucher.queue.pastDue": "Venció el {date}, cualquiera puede darla por vencida",
-  "hub.garden.pool.voucher.queue.sentToConfirm": "Enviado para confirmar"
+  "hub.garden.pool.voucher.queue.sentToConfirm": "Enviado para confirmar",
+  "hub.garden.pool.voucher.row.visitSent": "Día en el hub de {hours} horas · enviado para confirmar"
 }
