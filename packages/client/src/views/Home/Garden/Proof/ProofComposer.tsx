@@ -135,6 +135,7 @@ export function ProofComposer() {
         kind={controller.status === "ready" ? "loading" : (controller.status as ProofStateKind)}
         onBack={leave}
         onOpenPromise={toPromise}
+        canSendForConfirmation={controller.canSendForConfirmation}
         onRetry={
           controller.status === "draftRestoreFailed"
             ? controller.retryDraftRestore

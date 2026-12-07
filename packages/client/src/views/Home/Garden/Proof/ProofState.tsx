@@ -22,11 +22,13 @@ export type ProofStateKind = Exclude<ProofComposerStatus, "ready">;
  */
 export function ProofState({
   kind,
+  canSendForConfirmation,
   onBack,
   onOpenPromise,
   onRetry,
 }: {
   kind: ProofStateKind;
+  canSendForConfirmation: boolean;
   onBack: () => void;
   onOpenPromise: () => void;
   onRetry?: () => void;
@@ -82,10 +84,14 @@ export function ProofState({
           <EmptyState
             icon={<RiCheckboxCircleLine />}
             title={formatMessage({ id: "app.proof.proofIn.title" })}
-            description={formatMessage(
-              { id: "app.proof.proofIn.body" },
-              { action: formatMessage({ id: "app.commitment.act.sendForConfirmation" }) }
-            )}
+            description={
+              canSendForConfirmation
+                ? formatMessage(
+                    { id: "app.proof.proofIn.body" },
+                    { action: formatMessage({ id: "app.commitment.act.sendForConfirmation" }) }
+                  )
+                : undefined
+            }
             action={
               <Button type="button" onClick={onOpenPromise}>
                 {formatMessage({ id: "app.proof.proofIn.openPromise" })}

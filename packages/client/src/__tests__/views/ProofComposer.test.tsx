@@ -185,15 +185,23 @@ describe("ProofComposer", () => {
     expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
   });
 
-  it("shows the confirmation next step and opens the promise after proof is in", async () => {
+  it.each([
+    { state: "ready to send", canSendForConfirmation: true },
+    { state: "the confirmation send is queued", canSendForConfirmation: false },
+  ])("opens the promise after proof is in when $state", async ({ canSendForConfirmation }) => {
     const user = userEvent.setup();
-    controller = proofComposerControllerFixture({ status: "proofIn" });
+    controller = proofComposerControllerFixture({ status: "proofIn", canSendForConfirmation });
     render();
 
     expect(screen.getByRole("heading", { name: "Your proof is in" })).toBeInTheDocument();
-    expect(
-      screen.getByText("When the team is done, choose Send for Confirmation on the promise.")
-    ).toBeInTheDocument();
+    const instruction = screen.queryByText(
+      "When the team is done, choose Send for Confirmation on the promise."
+    );
+    if (canSendForConfirmation) {
+      expect(instruction).toBeInTheDocument();
+    } else {
+      expect(instruction).not.toBeInTheDocument();
+    }
     await user.click(forward("Open Promise"));
     expect(screen.getByText("Back on the promise")).toBeInTheDocument();
     expect(screen.getByText("Its Back goes to the garden")).toBeInTheDocument();

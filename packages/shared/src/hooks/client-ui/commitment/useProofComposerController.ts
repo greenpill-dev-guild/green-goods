@@ -4,8 +4,6 @@
  * Owns commitment authority, draft persistence, queue payloads, media resources,
  * form state and the send's feedback, so the client view only renders the
  * three steps and leaves for the promise when told.
- *
- * @module hooks/client-ui/commitment/useProofComposerController
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +43,7 @@ import {
   useCommitmentCycle,
   useCommitmentPool,
 } from "../../commitment-pooling/useCommitmentPooling";
+import { useCommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import { useProtocolPool } from "../../commitment-pooling/useProtocolPool";
 import { useGardenRecord } from "../../garden/useGardenRecord";
 import { useAudioRecording } from "../../utils/useAudioRecording";
@@ -106,6 +105,7 @@ export function useProofComposerController(
   // The promise's own garden, so the Proof for sheet tags whoever confirms it as a steward.
   const poolGarden = useGardenRecord((pool.pool?.garden as Address | undefined) ?? null);
   const jobs = useCommitmentJobs({ chainId: input.chainId });
+  const queue = useCommitmentQueueState(viewer);
   const draft = useCommitmentProofDraft({
     chainId: input.chainId,
     viewer,
@@ -473,6 +473,11 @@ export function useProofComposerController(
     retryDraftRestore: draft.retryRestore,
     retryDraftSave: draftSync.retrySave,
     landing: currentLanding,
+    canSendForConfirmation:
+      act === "sendForConfirmation" &&
+      !queue.isLoading &&
+      !queue.isUnavailable &&
+      !queue.pendingCommitmentIds.has(commitment?.commitmentId.toString() ?? ""),
     canSendToo,
     sendToo,
     sendsProofWithItsSend: jobs.sendsProofWithItsSend,
