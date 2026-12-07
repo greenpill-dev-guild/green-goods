@@ -156,6 +156,7 @@
         "packages/shared/src/modules/commitment-pooling/copy-edit-send.ts",
         "packages/shared/src/modules/commitment-pooling/creation-send.ts",
         "packages/shared/src/modules/commitment-pooling/proof-and-send.ts",
+        "packages/shared/src/modules/commitment-pooling/visit-report-jobs.ts",
         "packages/shared/src/modules/commitment-pooling/reward-edit.ts",
         "packages/shared/src/modules/commitment-pooling/reward-pay-send.ts",
         "packages/shared/src/modules/commitment-pooling/reward-safe-sync.ts",
