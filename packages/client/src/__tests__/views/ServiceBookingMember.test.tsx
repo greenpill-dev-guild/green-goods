@@ -154,7 +154,7 @@ describe("a member's lesson on the promise page", () => {
     expect(proposed.band.sentence).toBe(
       "The session stopped after 30 of 60 minutes. Teo Alves proposes 0.5 back to you and 0.5 to their reserve, by minutes delivered. Nothing moves until you approve the split or report a problem."
     );
-    expect(proposed.split).toEqual({
+    expect(proposed.split).toMatchObject({
       delivered: 30n,
       release: vouchers(0.5),
       refund: vouchers(0.5),

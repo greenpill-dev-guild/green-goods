@@ -166,6 +166,18 @@ const POOL_STEWARD_ROLES = new Set(["steward", "owner"]);
 type RoleChanges = Awaited<ReturnType<typeof getGardenRoleChanges>>;
 
 /**
+ * An evidence document by CID. The document store loads only when a visit's evidence is read: it
+ * binds the IPFS gateway as it loads, which most readers of this module never need.
+ */
+export async function readVisitEvidenceDocument(
+  cid: string,
+  options?: { timeoutMs?: number }
+): Promise<unknown> {
+  const { commitmentDocumentStore } = await import("./document-store");
+  return commitmentDocumentStore.readJson(cid, options);
+}
+
+/**
  * Whether `account` held a pool steward's role when the evidence landed, at `at` seconds. The
  * index orders an attachment and a role change only by second, so a change in that same second
  * can't be placed: a grant then counts for nothing and a revoke counts as taken away.
