@@ -263,6 +263,11 @@ export interface ServiceBookingInput {
 export interface BookingContext {
   input: ServiceBookingInput;
   stage: ServiceBookingStage;
+  /**
+   * Ready to Close or Return Proposed while the split waits on others (PRD-1670): the page then
+   * says what it waits for, and asks nothing of the reader. `returnAwaited` is the issuer's return.
+   */
+  splitWaits?: { returnAwaited: boolean };
   profile: ServiceProfile;
   /**
    * A member's own service. The member approves each booking from their own account, and the

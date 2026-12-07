@@ -36,6 +36,7 @@ import type {
   ServiceBandTone,
   ServiceBookingInput,
   ServiceBookingView,
+  ServicePill,
   ServiceProfile,
   ServiceSplit,
 } from "./serviceBookingTypes";
@@ -96,6 +97,10 @@ export function catalogVoucherIssuer(
 export const SERVICE_ACCEPTANCE_WINDOW_SECONDS = 7n * 86_400n;
 
 /** The offer's unit label names the pilot's service until its terms carry a kind. */
+/** A split stage's pill, neutral while the split waits on others rather than on the reader. */
+const waitingPill = (pill: ServicePill | null, waits: boolean): ServicePill | null =>
+  pill && waits ? { ...pill, tone: "neutral" } : pill;
+
 /** The visit report the promise page reads: a hub-day booking's (PRD-1670), no other's. */
 export function visitReportRead(snapshot: ServiceAccessSnapshot | null) {
   return {
@@ -352,6 +357,9 @@ export function serviceBookingView(
   const returnAuthorized = d?.issuerReturnAuthorized ?? ceiling > 0n;
   const returnAwaited = report !== null && report.usableHours < report.ofHours && !returnAuthorized;
   const needsYou = bookingNeedsYou(stage, setup, coreState, returnAwaited);
+  // A split stage that waits on others asks nothing of the reader: no close, no warning.
+  const splitWaits = SPLIT_STAGES.has(stage) && !needsYou;
+  if (splitWaits) ctx.splitWaits = { returnAwaited };
   const tone: ServiceBandTone = needsYou
     ? "attention"
     : kept
@@ -387,7 +395,9 @@ export function serviceBookingView(
   const depositShort = stage === "readyToDeposit" && input.held !== null && input.held < units;
   const [stageKind, secondaryKind] = depositShort
     ? (["exchange", "cancel"] as const)
-    : (ACTS[stage] ?? [null, null]);
+    : splitWaits
+      ? [null, ACTS[stage]?.[1] ?? null]
+      : (ACTS[stage] ?? [null, null]);
   const primaryKind = recovery ?? stageKind;
   const phases = bookingPhases(ctx);
   // Before any booking, a paused issuer stops a new one whatever the reader holds.
@@ -416,7 +426,7 @@ export function serviceBookingView(
       tone,
       sentence: bookingSentence(ctx),
       needsYou,
-      pill: bookingPill(stage, profile, { kept, endedEarly }),
+      pill: waitingPill(bookingPill(stage, profile, { kept, endedEarly }), splitWaits),
     },
     tracker: bookingTracker(ctx),
     facts: bookingFacts(ctx),

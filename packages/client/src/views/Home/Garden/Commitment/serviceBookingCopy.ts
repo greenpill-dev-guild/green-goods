@@ -66,8 +66,12 @@ export function bookingSentence(ctx: BookingContext): string {
       if (profile === "hubDay") return t("rd.n.sessionOnS.b");
       return t(profile === "access" ? "rd.n.courseOn.t" : "rd.n.sessionOn.t");
     case "readyToClose":
+      // Waiting on others, the sentence says what for, never "Confirm it to close".
+      if (ctx.splitWaits)
+        return t(ctx.splitWaits.returnAwaited ? "rd.sh.awaitReturnB" : "rd.n.closeWait.b");
       return t(profile === "hubDay" ? "rd.n.closeS.b" : "rd.n.close.b");
     case "returnProposed":
+      if (ctx.splitWaits) return t("rd.n.closeWait.b");
       if (profile === "hubDay")
         return refund === units ? t("rd.n.proposedS.b") : t("rd.n.proposedSP.b", values);
       if (profile === "minutes")

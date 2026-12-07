@@ -334,6 +334,32 @@ describe("Confirm Your Visit with the steward's report", () => {
     });
   });
 
+  // A report still loading or unreadable could hide a day cut short: approving it as a full day
+  // can't be undone, so the split waits for the report and offers Retry.
+  it("holds the split while the visit report can't be read, and offers Retry", async () => {
+    const retry = vi.fn();
+    const onApprove = vi.fn();
+    renderWithProviders(
+      <ServiceSplitSheet
+        open
+        onOpenChange={() => undefined}
+        view={hubDay(vouchers(0.5))}
+        title="Hub day, up to 4 hours"
+        confirms
+        isPending={false}
+        onApprove={onApprove}
+        onReport={null}
+        report={null}
+        reportRead={{ loading: false, unreadable: true, retry }}
+      />
+    );
+    expect(screen.getByText("We couldn't read the visit report")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
   it("lets the member change the split within the issuer's ceiling before approving", async () => {
     const onApprove = render(hubDay(vouchers(0.5)));
     const back = screen.getByLabelText("Change what comes back");

@@ -9637,5 +9637,7 @@
   "hub.garden.pool.voucher.reserve.raiseToSend": "Aumente-a para que a recompensa possa ser enviada.",
   "hub.garden.pool.voucher.reserve.raiseAfterPolicy": "Poderá ser aumentada quando sua política de reserva publicada definir um limite de permissão.",
   "hub.garden.pool.voucher.reserve.noSetAside": "As recompensas prometidas não separam vales.",
-  "hub.garden.pool.voucher.raise.reserveChanged": "Sua reserva mudou desde que isto foi aberto. Feche e abra de novo para vê-la agora."
+  "hub.garden.pool.voucher.raise.reserveChanged": "Sua reserva mudou desde que isto foi aberto. Feche e abra de novo para vê-la agora.",
+  "app.voucher.rd.n.closeWait.b": "{issuer} informou a visita. Ela chega a você para confirmar quando for enviada para confirmação.",
+  "app.voucher.rd.sh.reportUnread": "Não conseguimos ler o relatório da visita"
 }

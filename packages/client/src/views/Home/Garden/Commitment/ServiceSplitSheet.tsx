@@ -1,4 +1,5 @@
 import { Alert } from "@green-goods/shared/components/Alert";
+import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { SheetHeading } from "@green-goods/shared/components/Dialog/SheetHeading";
@@ -37,6 +38,11 @@ export interface ServiceSplitSheetProps {
   onReport: (() => void) | null;
   /** The steward's report of a hub day, shown before the split it starts from (PRD-1670). */
   report?: VisitReport | null;
+  /**
+   * How the hub day's report read stands: while it loads or can't be read, a day cut short could
+   * open as a full day, which can't be undone, so approval waits for it.
+   */
+  reportRead?: { loading: boolean; unreadable: boolean; retry: () => void };
 }
 
 /**
@@ -58,6 +64,7 @@ export function ServiceSplitSheet({
   onApprove,
   onReport,
   report = null,
+  reportRead,
 }: ServiceSplitSheetProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -116,6 +123,11 @@ export function ServiceSplitSheet({
   const total = Number(split.release + split.refund) || 1;
   // A day the steward reported cut short waits for the issuer's authorizeReturn ceiling: until it
   // lands there is no split to approve, only the report and what it waits on.
+  // A hub day's split waits for its report: one loading or unreadable may hide a day cut short.
+  const reportPending =
+    view.profile === "hubDay" &&
+    reportRead !== undefined &&
+    (reportRead.loading || reportRead.unreadable);
   const awaitingReturn =
     report !== null && report.usableHours < report.ofHours && proposed?.returnAuthorized !== true;
   // Delivered in full, nothing comes back: the question is the visit itself, not a split.
@@ -143,7 +155,8 @@ export function ServiceSplitSheet({
             !confirms ? "rd.sh.approve" : plain ? "rd.sh.visitConfirm" : "rd.sh.visitConfirmSplit"
           ),
           loading: isPending,
-          disabled: awaitingReturn || (!plain && delivered && !received) || !refundValid,
+          disabled:
+            reportPending || awaitingReturn || (!plain && delivered && !received) || !refundValid,
           onClick: () => onApprove(split),
         },
         secondary: onReport
@@ -184,6 +197,19 @@ export function ServiceSplitSheet({
             />
             {report.note ? <FactRow label={t("rd.vr.note")} value={report.note} /> : null}
           </FactList>
+        ) : null}
+        {view.profile === "hubDay" && reportRead?.unreadable ? (
+          <Alert
+            variant="warning"
+            className="p-3"
+            action={
+              <Button type="button" emphasis="secondary" size="sm" onClick={reportRead.retry}>
+                {formatMessage({ id: "app.common.retry" })}
+              </Button>
+            }
+          >
+            {t("rd.sh.reportUnread")}
+          </Alert>
         ) : null}
         {awaitingReturn ? (
           <Alert variant="info" title={t("rd.sh.awaitReturnT")} className="p-3">

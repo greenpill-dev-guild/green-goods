@@ -9637,5 +9637,7 @@
   "hub.garden.pool.voucher.reserve.raiseToSend": "Raise it so the reward can be sent.",
   "hub.garden.pool.voucher.reserve.raiseAfterPolicy": "It can be raised once your published reserve policy sets an allowance ceiling.",
   "hub.garden.pool.voucher.reserve.noSetAside": "Promised rewards don’t set vouchers aside.",
-  "hub.garden.pool.voucher.raise.reserveChanged": "Your reserve changed since this opened. Close it and open it again to see it now."
+  "hub.garden.pool.voucher.raise.reserveChanged": "Your reserve changed since this opened. Close it and open it again to see it now.",
+  "app.voucher.rd.n.closeWait.b": "{issuer} reported the visit. It comes to you to confirm once it is sent for confirmation.",
+  "app.voucher.rd.sh.reportUnread": "We couldn't read the visit report"
 }

@@ -62,7 +62,12 @@ export function ServiceBookingSheets({
 }: ServiceBookingSheetsProps) {
   const intl = useIntl();
   // A hub day's report starts Confirm Your Visit (PRD-1670); it is read once the split is the member's.
-  const { report: visitReport } = useVoucherVisitReport({
+  const {
+    report: visitReport,
+    isLoading: reportLoading,
+    unreadable: reportUnreadable,
+    retry: retryReport,
+  } = useVoucherVisitReport({
     chainId: snapshot.key.sourceChainId,
     commitmentId: snapshot.key.commitmentId,
     enabled: booking.profile === "hubDay" && booking.split !== null,
@@ -104,6 +109,7 @@ export function ServiceBookingSheets({
         isPending={isPending}
         onApprove={onApproveSplit}
         report={visitReport}
+        reportRead={{ loading: reportLoading, unreadable: reportUnreadable, retry: retryReport }}
         onReport={onReport}
       />
       {exchange.quote ? (

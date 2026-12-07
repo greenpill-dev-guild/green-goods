@@ -24,7 +24,13 @@ export function useVoucherVisitReport(input: {
   chainId: number;
   commitmentId: bigint | null;
   enabled: boolean;
-}): { report: VoucherVisitReport | null; isLoading: boolean } {
+}): {
+  report: VoucherVisitReport | null;
+  isLoading: boolean;
+  /** Some evidence, or who may report, couldn't be read: no report here may still be one. */
+  unreadable: boolean;
+  retry: () => void;
+} {
   const { chainId, commitmentId, enabled } = input;
   const query = useQuery({
     queryKey: commitmentPoolingKeys.voucherVisitReport(chainId, commitmentId?.toString() ?? ""),
@@ -34,8 +40,9 @@ export function useVoucherVisitReport(input: {
       const facts = (
         await readVoucherPromiseFacts({ chainId, commitmentIds: [id] }, greenGoodsIndexer)
       ).get(id);
-      if (!facts?.garden) return null;
-      const { reports } = await readVoucherVisitReports(
+      // A promise the index can't place yet: who may report is unknown, so no report is no answer.
+      if (!facts?.garden) return { report: null, unreadable: true };
+      const { reports, unreadable } = await readVoucherVisitReports(
         {
           chainId,
           garden: facts.garden,
@@ -43,10 +50,15 @@ export function useVoucherVisitReport(input: {
         },
         { reader: greenGoodsIndexer, readJson: readVisitEvidenceDocument }
       );
-      return reports.get(id) ?? null;
+      return { report: reports.get(id) ?? null, unreadable };
     },
     enabled: enabled && commitmentId !== null,
     staleTime: 30_000,
   });
-  return { report: query.data ?? null, isLoading: query.isLoading };
+  return {
+    report: query.data?.report ?? null,
+    isLoading: query.isLoading,
+    unreadable: query.isError || query.data?.unreadable === true,
+    retry: () => void query.refetch(),
+  };
 }

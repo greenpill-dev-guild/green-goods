@@ -886,6 +886,31 @@ describe("voucher booking on the promise page", () => {
       });
     });
 
+    // Waiting on others, the page asks nothing: no "Confirm it to close", no warning pill, the
+    // tracker on who it waits for, and Confirm Your Visit not the main act.
+    it("asks nothing of the member while the split waits on others", () => {
+      for (const coreState of ["EVIDENCE_SUBMITTED", "ACCEPTED"] as const) {
+        const booking = serviceBookingView(
+          {
+            snapshot: bookingStorySnapshot("hubDay", "readyToClose"),
+            coreState,
+            issuer: ISSUER.hubDay,
+            approval: APPROVAL.hubDay,
+            held: vouchers(10),
+          },
+          intl
+        )!;
+        if (booking.stage !== "readyToClose") continue;
+        expect(booking.band.sentence).not.toMatch(/Confirm it to close/);
+        expect(booking.band.pill?.tone).not.toBe("warning");
+        expect(booking.tracker?.waiting).toBeTruthy();
+        expect(booking.primary?.kind).not.toBe("close");
+      }
+      const ready = view("hubDay", "readyToClose");
+      expect(ready.band.sentence).toMatch(/Confirm it to close/);
+      expect(ready.primary?.kind).toBe("close");
+    });
+
     // A kept promise whose escrow split never closed used to read as still under way.
     it("reads a kept promise with its split still open as ready to close, not in progress", () => {
       expect(at("readyToClose", "FULFILLED").stage).toBe("readyToClose");
