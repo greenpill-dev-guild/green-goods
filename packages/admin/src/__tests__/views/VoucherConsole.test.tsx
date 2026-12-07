@@ -178,7 +178,7 @@ const reserve = (left: bigint): VoucherIssuerReserve => ({
   issuer: ISSUER,
   inReserve: 8n * VOUCHER,
   promised: 3n * VOUCHER,
-  allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left },
+  allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left, ceiling: 8n * VOUCHER },
   openBookings: 3,
   terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
   cap: { issued: 20n * VOUCHER, ceiling: 20n * VOUCHER },
@@ -548,7 +548,12 @@ describe("the issuer's acts in the Promises console", () => {
       issuer: ISSUER,
       inReserve: 8n * VOUCHER,
       promised: 3n * VOUCHER,
-      allowance: { garden: "Riverside Commons", limit: 4n * VOUCHER, left: 0n },
+      allowance: {
+        garden: "Riverside Commons",
+        limit: 4n * VOUCHER,
+        left: 0n,
+        ceiling: 8n * VOUCHER,
+      },
       openBookings: 3,
       terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
       cap: { issued: 20n * VOUCHER, ceiling: 20n * VOUCHER },
@@ -599,13 +604,18 @@ describe("the issuer's acts in the Promises console", () => {
     });
   });
 
-  // PRD-1671: Raise Allowance stays within the issuer's published ceiling.
+  // PRD-1671: Raise Allowance stays within the reserve and the policy's allowance ceiling.
   describe("the published reserve policy", () => {
-    it("refuses a raise above the published ceiling and says why", async () => {
+    const ceilingAt = (ceiling: bigint | null) => ({
+      ...reserve(0n),
+      allowance: { ...reserve(0n).allowance, ceiling },
+    });
+
+    it("refuses a raise above the allowance ceiling or the reserve, and says why", async () => {
       const onRaiseAllowance = vi.fn().mockResolvedValue(undefined);
-      renderWithProviders(
+      const view = renderWithProviders(
         <VoucherReserveCard
-          reserve={{ ...reserve(0n), cap: { issued: 20n * VOUCHER, ceiling: 5n * VOUCHER } }}
+          reserve={ceilingAt(5n * VOUCHER)}
           safe={SAFE}
           disabled={false}
           onRaiseAllowance={onRaiseAllowance}
@@ -615,10 +625,35 @@ describe("the issuer's acts in the Promises console", () => {
       const dialog = await screen.findByRole("dialog");
       fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "6" } });
       expect(
-        within(dialog).getByText("No more than your published ceiling of 5")
+        within(dialog).getByText("No more than your published allowance ceiling of 5")
       ).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
+      view.rerender(
+        <VoucherReserveCard
+          reserve={ceilingAt(20n * VOUCHER)}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={onRaiseAllowance}
+        />
+      );
+      fireEvent.change(within(dialog).getByLabelText(/New allowance/), { target: { value: "9" } });
+      expect(within(dialog).getByText("No more than the 8 in your reserve")).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Raise Allowance" })).toBeDisabled();
       expect(onRaiseAllowance).not.toHaveBeenCalled();
+    });
+
+    it("shows the allowance ceiling on its own line, and terms that vary by offer", () => {
+      renderWithProviders(
+        <VoucherReserveCard
+          reserve={{ ...reserve(0n), terms: "varies" }}
+          safe={SAFE}
+          disabled={false}
+          onRaiseAllowance={vi.fn()}
+        />
+      );
+      const details = screen.getByText("Reserve details").closest("details")!;
+      expect(within(details).getByText("Allowance ceiling")).toBeInTheDocument();
+      expect(within(details).getByText("Varies by offer")).toBeInTheDocument();
     });
 
     it("shows the reserve without a policy, and says Raise Allowance waits on it", () => {
@@ -627,7 +662,7 @@ describe("the issuer's acts in the Promises console", () => {
           reserve={{
             ...reserve(0n),
             promised: null,
-            allowance: { garden: null, limit: null, left: 0n },
+            allowance: { garden: null, limit: null, left: 0n, ceiling: null },
             terms: null,
             cap: { issued: 20n * VOUCHER, ceiling: null },
             policy: { state: "missing" },
@@ -644,7 +679,7 @@ describe("the issuer's acts in the Promises console", () => {
         "Booked3",
       ]);
       expect(screen.getByTestId("voucher-reserve-policy-wait")).toHaveTextContent(
-        "Raise Allowance waits on your published reserve policy"
+        "Raise Allowance waits on your published reserve policy, which sets its allowance ceiling."
       );
       expect(screen.queryByRole("button", { name: "Raise Allowance…" })).not.toBeInTheDocument();
       expect(screen.getByText("20 issued")).toBeInTheDocument();

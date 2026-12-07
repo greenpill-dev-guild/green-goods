@@ -44,6 +44,7 @@ export type {
   VoucherAskStage,
   VoucherBooking,
   VoucherConsoleSnapshot,
+  VoucherAllowanceRefusal,
   VoucherIssuerReserve,
 } from "./voucher-console";
 // A promise's voucher outcomes, for its inspector (PRD-1323).

@@ -10,7 +10,7 @@ import { keccak256 } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
 import type { ServiceLiveRoute } from "./service-access-live-config";
-import type { VoucherReservePolicy, VoucherReturnBasis } from "./voucher-console";
+import type { VoucherReservePolicy } from "./voucher-console";
 
 const MAX_UINT = (1n << 256n) - 1n;
 const POLICY_KIND = "green-goods:voucher-reserve-policy";
@@ -23,17 +23,25 @@ export async function defaultFetchPolicy(reference: string): Promise<Uint8Array>
 }
 
 export interface PolicyTerms {
+  /** The issuance ceiling: the most the issuer means to issue. */
   ceiling: bigint;
-  terms: { version: bigint; returns: VoucherReturnBasis };
+  /**
+   * The reward allowance ceiling: the most promised rewards may be allowed to draw from the
+   * reserve, a separate number from issuance. Null while the policy doesn't state one, and Raise
+   * Allowance stays refused until it does (ruling 5).
+   */
+  allowanceCeiling: bigint | null;
 }
 
 const decimal = (value: unknown) =>
   typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) ? BigInt(value) : null;
+const finite = (value: bigint | null): value is bigint =>
+  value !== null && value > 0n && value < MAX_UINT;
 
 /**
  * The policy document, version 1: `{ version: 1, kind: "green-goods:voucher-reserve-policy",
- * chainId: 100, token, issuer, ceiling, terms: { revision, returns: { kind, of } } }`, with the
- * ceiling and revision as decimal strings in the token's units. Anything else is no policy.
+ * chainId: 100, token, issuer, ceiling, allowanceCeiling? }`, with each ceiling a decimal string
+ * in the token's units. Anything else is no policy.
  */
 export function parseVoucherReservePolicy(
   raw: unknown,
@@ -41,11 +49,9 @@ export function parseVoucherReservePolicy(
 ): PolicyTerms | null {
   if (!raw || typeof raw !== "object") return null;
   const doc = raw as Record<string, unknown>;
-  const terms = doc.terms as Record<string, unknown> | undefined;
-  const returns = terms?.returns as Record<string, unknown> | undefined;
   const ceiling = decimal(doc.ceiling);
-  const revision = decimal(terms?.revision);
-  const of = returns?.of;
+  const allowanceCeiling =
+    doc.allowanceCeiling === undefined ? null : decimal(doc.allowanceCeiling);
   if (
     doc.version !== 1 ||
     doc.kind !== POLICY_KIND ||
@@ -54,18 +60,11 @@ export function parseVoucherReservePolicy(
     !same(doc.token, asset.token) ||
     typeof doc.issuer !== "string" ||
     !same(doc.issuer, asset.issuer) ||
-    ceiling === null ||
-    ceiling === 0n ||
-    ceiling >= MAX_UINT ||
-    revision === null ||
-    revision === 0n ||
-    (returns?.kind !== "usable-hours" && returns?.kind !== "access-days") ||
-    typeof of !== "number" ||
-    !Number.isInteger(of) ||
-    of <= 0
+    !finite(ceiling) ||
+    (doc.allowanceCeiling !== undefined && !finite(allowanceCeiling))
   )
     return null;
-  return { ceiling, terms: { version: revision, returns: { kind: returns.kind, of } } };
+  return { ceiling, allowanceCeiling };
 }
 
 /** Fetches the pinned policy, checks its bytes against the pinned digest, then its contents. */

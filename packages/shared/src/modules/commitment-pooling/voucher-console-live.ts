@@ -129,6 +129,8 @@ export async function readLiveVoucherConsole(
     const asks: VoucherAsk[] = [];
     const bookings: VoucherBooking[] = [];
     const seen = new Set<Hex>();
+    // The garden's live offers as read, for the terms its reserve's offers share.
+    const offers = new Map<bigint, { revision: bigint; unitLabel: string; serviceUnits: bigint }>();
     // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
     let awaitingActivation = false;
     for (const value of result.data.VoucherServiceSetup.slice(0, 100)) {
@@ -163,6 +165,12 @@ export async function readLiveVoucherConsole(
         setupId
       );
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
+      if (source.offer)
+        offers.set(serviceUint(BigInt(row.commitmentId)), {
+          revision: source.offer.revision,
+          unitLabel: source.offer.unitLabel,
+          serviceUnits: source.offer.serviceUnits,
+        });
       if (source.currentVoucherSetupId !== setupId) continue;
       const issuer = issuerFor(route, setup);
       const a = setup.authorization;
@@ -255,7 +263,7 @@ export async function readLiveVoucherConsole(
     snapshot.asks = asks;
     snapshot.bookings = bookings;
     snapshot.reserve = await readLiveVoucherReserve(
-      { route, garden: input.garden, openBookings: bookings.length },
+      { route, garden: input.garden, openBookings: bookings.length, offers: [...offers.values()] },
       { read: ctx.chain.read, ...deps.reserve, reader }
     );
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the

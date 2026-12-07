@@ -166,14 +166,19 @@ export interface VoucherIssuerReserve {
    */
   promised: bigint | null;
   /**
-   * What promised rewards may still draw from the reserve, and the last amount approved. The
-   * garden is named when one garden's rewards draw on it; null when every pool's promised rewards
-   * share it. The limit is null when its approval can't be read.
+   * What promised rewards may still draw from the reserve. The garden is named when one garden's
+   * rewards draw on it; null when every pool's promised rewards share it. The limit is the amount
+   * the reserve Safe itself last approved for the reward adapter, null when that approval can't be
+   * read. The ceiling is the published policy's reward allowance ceiling, a separate number from
+   * issuance, null until a policy states one.
    */
-  allowance: { garden: string | null; limit: bigint | null; left: bigint };
+  allowance: { garden: string | null; limit: bigint | null; left: bigint; ceiling: bigint | null };
   openBookings: number;
-  /** The terms the published policy rests on; null until a policy is published and read. */
-  terms: { version: bigint; returns: VoucherReturnBasis } | null;
+  /**
+   * The returns basis the issuer's live offers share, `"varies"` when they differ, null when no
+   * live offer is read.
+   */
+  terms: { version: bigint; returns: VoucherReturnBasis } | "varies" | null;
   /**
    * The issuer's published ceiling: monitored policy, not enforced on chain. Null until a policy
    * is published and read; Raise Allowance waits on it.
@@ -365,35 +370,50 @@ export function selectReturnProposal(
   };
 }
 
+/** Why Raise Allowance can't prepare an allowance; null when it can. */
+export type VoucherAllowanceRefusal =
+  | "not-a-raise"
+  | "unlimited"
+  | "above-reserve"
+  | "policy-missing"
+  | "above-ceiling"
+  | "short-of-waiting";
+
+const MAX_ALLOWANCE = (1n << 256n) - 1n;
+
 /**
- * A raised allowance has to give the garden's rewards more to draw than is
- * left now, and enough for the reward waiting on it, or its retry fails again.
- * It stays within the issuer's published ceiling; with no ceiling published,
- * no raise is valid.
+ * Whether Raise Allowance can prepare `allowance`, and why not, checked the same way by the
+ * dialog and the Safe file. A raise gives the rewards more to draw than is left now; it isn't the
+ * unlimited value, which the reward adapter refuses; it is no more than In Reserve, since the
+ * adapter draws reserve tokens; it stays within the published policy's reward allowance ceiling,
+ * and is refused until a policy states one (ruling 5); and it covers the reward waiting on it, or
+ * its retry fails again.
  */
 export function selectAllowanceRaise(
   reserve: {
-    allowance: { left: bigint };
+    inReserve: bigint;
+    allowance: { left: bigint; ceiling: bigint | null };
     waitingReward: { units: bigint } | null;
-    cap: { ceiling: bigint | null };
   },
   allowance: bigint
-): { valid: boolean; coversWaiting: boolean; policyPublished: boolean; withinCeiling: boolean } {
+): { valid: boolean; refusal: VoucherAllowanceRefusal | null; coversWaiting: boolean } {
   const coversWaiting = reserve.waitingReward === null || allowance >= reserve.waitingReward.units;
-  const ceiling = reserve.cap.ceiling;
-  const policyPublished = ceiling !== null;
-  const withinCeiling = ceiling !== null && allowance <= ceiling;
-  return {
-    valid:
-      allowance > 0n &&
-      allowance > reserve.allowance.left &&
-      coversWaiting &&
-      policyPublished &&
-      withinCeiling,
-    coversWaiting,
-    policyPublished,
-    withinCeiling,
-  };
+  const ceiling = reserve.allowance.ceiling;
+  const refusal: VoucherAllowanceRefusal | null =
+    allowance <= 0n || allowance <= reserve.allowance.left
+      ? "not-a-raise"
+      : allowance >= MAX_ALLOWANCE
+        ? "unlimited"
+        : allowance > reserve.inReserve
+          ? "above-reserve"
+          : ceiling === null
+            ? "policy-missing"
+            : allowance > ceiling
+              ? "above-ceiling"
+              : !coversWaiting
+                ? "short-of-waiting"
+                : null;
+  return { valid: refusal === null, refusal, coversWaiting };
 }
 
 /**

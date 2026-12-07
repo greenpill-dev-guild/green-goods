@@ -39,6 +39,8 @@ export interface PromisedReward {
   units: bigint;
   /** When its distribution was prepared: the reward is being sent. Null before. */
   preparedAt: number | null;
+  /** A dispatch went out for it: the adapter tried to pay it and it didn't land. */
+  dispatched: boolean;
   recipient: Address | null;
   metadataCID: string | null;
 }
@@ -59,24 +61,25 @@ export async function readPromisedRewards(input: {
 }): Promise<PromisedReward[] | null> {
   const { reader, read, sourceModule, issuerAuthority, reserve, token } = input;
   const module = sourceModule.toLowerCase();
-  const terms = await reader.query<{ EarnedVoucherTerms: unknown[] }>(
-    `query ReservePromisedTerms($chain: Int!, $module: String!, $authority: String!) {
-      EarnedVoucherTerms(where: {chainId: {_eq: $chain}, moduleAddress: {_eq: $module}, issuerAuthority: {_eq: $authority}, approvedSeen: {_eq: true}}, order_by: {id: asc}, limit: ${PROMISED_LIMIT + 1}) {
-        id chainId moduleAddress commitmentId
+  // A promised reward is an accepted earned revision bound to the reviewed source module.
+  const revisions = await reader.query<{ EarnedVoucherRevision: unknown[] }>(
+    `query ReservePromisedRevisions($chain: Int!, $module: String!) {
+      EarnedVoucherRevision(where: {chainId: {_eq: $chain}, module: {_eq: $module}, acceptedSeen: {_eq: true}}, order_by: {id: asc}, limit: ${PROMISED_LIMIT + 1}) {
+        id chainId module commitmentId
       }
     }`,
-    { chain: 42161, module, authority: issuerAuthority.toLowerCase() },
-    "reservePromisedTerms"
+    { chain: 42161, module },
+    "reservePromisedRevisions"
   );
-  if (terms.error) throw terms.error;
-  if (!Array.isArray(terms.data.EarnedVoucherTerms))
+  if (revisions.error) throw revisions.error;
+  if (!Array.isArray(revisions.data.EarnedVoucherRevision))
     throw new Error("Promised rewards unavailable");
-  if (terms.data.EarnedVoucherTerms.length > PROMISED_LIMIT) return null;
+  if (revisions.data.EarnedVoucherRevision.length > PROMISED_LIMIT) return null;
   const ids = [
     ...new Set(
-      terms.data.EarnedVoucherTerms.map((value) => {
-        const row = serviceTuple(value, ["id", "chainId", "moduleAddress", "commitmentId"]);
-        if (row.chainId !== 42161 || serviceAddress(row.moduleAddress) !== module)
+      revisions.data.EarnedVoucherRevision.map((value) => {
+        const row = serviceTuple(value, ["id", "chainId", "module", "commitmentId"]);
+        if (row.chainId !== 42161 || serviceAddress(row.module) !== module)
           throw new Error("Promised reward scope mismatch");
         const id = decimal(row.commitmentId);
         if (id === null) throw new Error("Malformed promised reward");
@@ -85,11 +88,18 @@ export async function readPromisedRewards(input: {
     ),
   ];
   if (!ids.length) return [];
-  const rows = await reader.query<{ Commitment: unknown[]; EarnedVoucherDistribution: unknown[] }>(
+  const rows = await reader.query<{
+    Commitment: unknown[];
+    EarnedVoucherDistribution: unknown[];
+    EarnedVoucherDispatch: unknown[];
+  }>(
     `query ReservePromises($chain: Int!, $module: String!, $ids: [numeric!]!, $keys: [String!]!) {
       Commitment(where: {id: {_in: $keys}}) { id chainId commitmentId state leadProvider counterparty metadataCID }
       EarnedVoucherDistribution(where: {chainId: {_eq: $chain}, moduleAddress: {_eq: $module}, commitmentId: {_in: $ids}, preparedSeen: {_eq: true}}) {
         id chainId moduleAddress commitmentId delivered preparedAt
+      }
+      EarnedVoucherDispatch(where: {chainId: {_eq: $chain}, moduleAddress: {_eq: $module}}, order_by: {timestamp: desc}, limit: 500) {
+        chainId moduleAddress distributionEntityId
       }
     }`,
     { chain: 42161, module, ids, keys: ids.map((id) => `42161-${id}`) },
@@ -127,6 +137,15 @@ export async function readPromisedRewards(input: {
       throw new Error("Promised reward scope mismatch");
     distributions.set(String(row.commitmentId), row);
   }
+  const dispatched = new Set<string>();
+  for (const value of Array.isArray(rows.data.EarnedVoucherDispatch)
+    ? rows.data.EarnedVoucherDispatch
+    : []) {
+    const row = serviceTuple(value, ["chainId", "moduleAddress", "distributionEntityId"]);
+    if (row.chainId !== 42161 || serviceAddress(row.moduleAddress) !== module)
+      throw new Error("Promised reward scope mismatch");
+    dispatched.add(String(row.distributionEntityId));
+  }
   const rewards = await Promise.all(
     ids.map(async (id): Promise<PromisedReward | null> => {
       const promise = promises.get(id);
@@ -154,6 +173,7 @@ export async function readPromisedRewards(input: {
         commitmentId: BigInt(id),
         units: serviceUint(agreed.totalUnits),
         preparedAt: typeof distribution?.preparedAt === "number" ? distribution.preparedAt : null,
+        dispatched: typeof distribution?.id === "string" && dispatched.has(distribution.id),
         recipient: typeof lead === "string" ? serviceAddress(lead) : null,
         metadataCID: typeof promise?.metadataCID === "string" ? promise.metadataCID : null,
       };
@@ -169,8 +189,13 @@ export async function waitingRewardFor(
   readTitle: (metadataCID: string) => Promise<string | null>
 ): Promise<VoucherIssuerReserve["waitingReward"]> {
   const waiting = rewards
-    .filter((reward) => reward.preparedAt !== null && reward.recipient && reward.units > left)
-    .sort((a, b) => a.preparedAt! - b.preparedAt! || Number(a.commitmentId - b.commitmentId))[0];
+    .filter(
+      (reward) =>
+        (reward.dispatched || reward.preparedAt !== null) && reward.recipient && reward.units > left
+    )
+    .sort(
+      (a, b) => (a.preparedAt ?? 0) - (b.preparedAt ?? 0) || Number(a.commitmentId - b.commitmentId)
+    )[0];
   if (!waiting?.recipient) return null;
   const title = waiting.metadataCID
     ? await readTitle(waiting.metadataCID).catch((error: unknown) => {

@@ -1,11 +1,20 @@
 /**
  * The live reward reserve (PRD-1671): each of its sources read on its own, so one missing leaves
- * its own field empty and never the card, and Raise Allowance's transaction prepared only within
- * the issuer's published ceiling.
+ * its own field empty and never the card; the allowance limit is the reserve Safe's own approve;
+ * and Raise Allowance's transaction is prepared only within the reserve and the published
+ * policy's allowance ceiling.
  */
 
-import { describe, expect, it, vi } from "vitest";
-import { decodeFunctionData, erc20Abi, keccak256, type Hex } from "viem";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  decodeFunctionData,
+  encodeFunctionData,
+  erc20Abi,
+  keccak256,
+  maxUint256,
+  parseAbi,
+  type Hex,
+} from "viem";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import type { ServiceChainRead } from "../modules/commitment-pooling/service-access-chain";
 import { SERVICE_LIVE_ROUTES } from "../modules/commitment-pooling/service-access-live-config";
@@ -17,6 +26,20 @@ import {
   VoucherAllowanceRefused,
 } from "../modules/commitment-pooling/voucher-reserve-live";
 import type { Address } from "../types/domain";
+
+/** The Gnosis client the default Safe-approval read uses: its Approval logs and their txs. */
+const gnosis = vi.hoisted(() => ({
+  logs: [] as { transactionHash: string }[],
+  txs: new Map<string, { to: string | null; input: string }>(),
+}));
+vi.mock("@wagmi/core", () => ({
+  getPublicClient: () => ({
+    chain: { id: 100 },
+    getLogs: async () => gnosis.logs,
+    getTransaction: async ({ hash }: { hash: string }) => gnosis.txs.get(hash),
+  }),
+}));
+vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
 
 const VOUCHER = 1_000_000n;
 const ROUTE = SERVICE_LIVE_ROUTES[0]!;
@@ -38,7 +61,7 @@ const policyBytes = (overrides: Record<string, unknown> = {}) =>
       token: TSV.token,
       issuer: RESERVE,
       ceiling: (12n * VOUCHER).toString(),
-      terms: { revision: "2", returns: { kind: "usable-hours", of: 4 } },
+      allowanceCeiling: (6n * VOUCHER).toString(),
       ...overrides,
     })
   );
@@ -79,19 +102,26 @@ function chain(overrides: { gnosisFails?: boolean; units?: bigint } = {}): Servi
   }) as ServiceChainRead;
 }
 
-/** One approved reward on promise 83, prepared for sending and not yet delivered. */
-function indexer(overrides: { fails?: boolean; delivered?: boolean | null } = {}): GraphQLReader {
+/** One accepted earned revision on promise 83, prepared for sending and not yet delivered. */
+function indexer(
+  overrides: {
+    fails?: boolean;
+    delivered?: boolean | null;
+    preparedAt?: number | null;
+    dispatched?: boolean;
+  } = {}
+): GraphQLReader {
   return {
     query: vi.fn(async (query: string) => {
       if (overrides.fails) return { data: undefined, error: new Error("indexer down") };
-      if (query.includes("ReservePromisedTerms"))
+      if (query.includes("ReservePromisedRevisions"))
         return {
           data: {
-            EarnedVoucherTerms: [
+            EarnedVoucherRevision: [
               {
-                id: "terms-83",
+                id: "rev-83-1",
                 chainId: 42161,
-                moduleAddress: SOURCE_MODULE.toLowerCase(),
+                module: SOURCE_MODULE.toLowerCase(),
                 commitmentId: "83",
               },
             ],
@@ -117,19 +147,30 @@ function indexer(overrides: { fails?: boolean; delivered?: boolean | null } = {}
               moduleAddress: SOURCE_MODULE.toLowerCase(),
               commitmentId: "83",
               delivered: overrides.delivered ?? null,
-              preparedAt: 1_765_000_000,
+              preparedAt: overrides.preparedAt === undefined ? 1_765_000_000 : overrides.preparedAt,
             },
           ],
+          EarnedVoucherDispatch: overrides.dispatched
+            ? [
+                {
+                  chainId: 42161,
+                  moduleAddress: SOURCE_MODULE.toLowerCase(),
+                  distributionEntityId: "d-83",
+                },
+              ]
+            : [],
         },
       };
     }),
   } as unknown as GraphQLReader;
 }
 
+const HOURS = { revision: 2n, unitLabel: "hour", serviceUnits: 4n };
+
 const sources = (over: Partial<Parameters<typeof readLiveVoucherReserve>[1]> = {}) => ({
   read: chain(),
   reader: indexer(),
-  lastApproval: vi.fn(async () => 4n * VOUCHER),
+  safeApproval: vi.fn(async () => 4n * VOUCHER),
   fetchPolicy: vi.fn(async () => policyBytes()),
   readTitle: vi.fn(async () => "Set up the hub's solar logger"),
   ...over,
@@ -138,14 +179,14 @@ const sources = (over: Partial<Parameters<typeof readLiveVoucherReserve>[1]> = {
 describe("the live reward reserve", () => {
   it("reads every field from Gnosis, the indexer and the published policy", async () => {
     const reserve = await readLiveVoucherReserve(
-      { route: PUBLISHED, garden: GARDEN, openBookings: 3 },
+      { route: PUBLISHED, garden: GARDEN, openBookings: 3, offers: [HOURS, HOURS] },
       sources()
     );
     expect(reserve).toMatchObject({
       issuer: { kind: "collective", safe: RESERVE, chainId: 100, name: "Tech and Sun" },
       inReserve: 8n * VOUCHER,
       promised: 3n * VOUCHER,
-      allowance: { garden: null, limit: 4n * VOUCHER, left: 2n * VOUCHER },
+      allowance: { garden: null, limit: 4n * VOUCHER, left: 2n * VOUCHER, ceiling: 6n * VOUCHER },
       openBookings: 3,
       terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
       cap: { issued: 20n * VOUCHER, ceiling: 12n * VOUCHER },
@@ -175,12 +216,36 @@ describe("the live reward reserve", () => {
     ).toBeNull();
   });
 
-  it("keeps the reserve when the last approval can't be read", async () => {
+  // Offers on other bases or revisions share no terms: the card says they vary by offer.
+  it("reads the terms the live offers share, or that they vary", async () => {
+    const terms = async (offers: (typeof HOURS)[]) =>
+      (
+        await readLiveVoucherReserve(
+          { route: PUBLISHED, garden: GARDEN, openBookings: 0, offers },
+          sources()
+        )
+      )?.terms;
+    expect(await terms([])).toBeNull();
+    expect(await terms([{ ...HOURS, unitLabel: "day", serviceUnits: 1n }])).toEqual({
+      version: 2n,
+      returns: { kind: "access-days", of: 1 },
+    });
+    expect(await terms([HOURS, { ...HOURS, serviceUnits: 8n }])).toBe("varies");
+    expect(await terms([HOURS, { ...HOURS, revision: 3n }])).toBe("varies");
+    expect(await terms([{ ...HOURS, unitLabel: "session" }])).toBe("varies");
+  });
+
+  it("keeps the reserve when the Safe's approval can't be read", async () => {
     const reserve = await readLiveVoucherReserve(
       { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
-      sources({ lastApproval: vi.fn(async () => Promise.reject(new Error("logs capped"))) })
+      sources({ safeApproval: vi.fn(async () => Promise.reject(new Error("logs capped"))) })
     );
-    expect(reserve?.allowance).toEqual({ garden: null, limit: null, left: 2n * VOUCHER });
+    expect(reserve?.allowance).toEqual({
+      garden: null,
+      limit: null,
+      left: 2n * VOUCHER,
+      ceiling: 6n * VOUCHER,
+    });
     expect(reserve?.promised).toBe(3n * VOUCHER);
   });
 
@@ -190,6 +255,19 @@ describe("the live reward reserve", () => {
       sources({ reader: indexer({ fails: true }) })
     );
     expect(reserve).toMatchObject({ inReserve: 8n * VOUCHER, promised: null, waitingReward: null });
+  });
+
+  it("waits a reward the adapter tried to pay, even before it was prepared", async () => {
+    const reserve = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      sources({ reader: indexer({ preparedAt: null, dispatched: true }) })
+    );
+    expect(reserve?.waitingReward).toMatchObject({ recipient: MEMBER, units: 3n * VOUCHER });
+    const quiet = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      sources({ reader: indexer({ preparedAt: null }) })
+    );
+    expect(quiet).toMatchObject({ promised: 3n * VOUCHER, waitingReward: null });
   });
 
   it("counts a delivered reward as sent, not promised", async () => {
@@ -208,7 +286,7 @@ describe("the live reward reserve", () => {
     );
     expect(reserve).toMatchObject({
       inReserve: 8n * VOUCHER,
-      terms: null,
+      allowance: { ceiling: null },
       cap: { issued: 20n * VOUCHER, ceiling: null },
       policy: { state: "missing" },
     });
@@ -221,8 +299,8 @@ describe("the live reward reserve", () => {
       sources({ fetchPolicy: vi.fn(async () => policyBytes({ ceiling: "999000000" })) })
     );
     expect(reserve).toMatchObject({
+      allowance: { ceiling: null },
       cap: { ceiling: null },
-      terms: null,
       policy: { state: "unreadable", reference: REFERENCE },
     });
   });
@@ -234,11 +312,74 @@ describe("the live reward reserve", () => {
         JSON.parse(new TextDecoder().decode(policyBytes(overrides))),
         asset
       );
-    expect(parse({})).toMatchObject({ ceiling: 12n * VOUCHER });
+    expect(parse({})).toEqual({ ceiling: 12n * VOUCHER, allowanceCeiling: 6n * VOUCHER });
+    // A policy that states no allowance ceiling still pins the cap; raising waits on one.
+    expect(parse({ allowanceCeiling: undefined })).toEqual({
+      ceiling: 12n * VOUCHER,
+      allowanceCeiling: null,
+    });
     expect(parse({ issuer: AUTHORITY })).toBeNull();
     expect(parse({ ceiling: "12.5" })).toBeNull();
     expect(parse({ ceiling: "0" })).toBeNull();
-    expect(parse({ terms: { revision: "2", returns: { kind: "weeks", of: 4 } } })).toBeNull();
+    expect(parse({ allowanceCeiling: "1.5" })).toBeNull();
+    expect(parse({ allowanceCeiling: 6 })).toBeNull();
+  });
+});
+
+describe("the reserve Safe's own approval", () => {
+  const SAFE_EXEC = parseAbi([
+    "function execTransaction(address to, uint256 value, bytes data, uint8 operation, uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken, address refundReceiver, bytes signatures)",
+  ]);
+  const approve = (amount: bigint, spender: Address = ADAPTER) =>
+    encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
+  const exec = (data: Hex, operation = 0) =>
+    encodeFunctionData({
+      abi: SAFE_EXEC,
+      functionName: "execTransaction",
+      args: [TSV.token, 0n, data, operation, 0n, 0n, 0n, AUTHORITY, AUTHORITY, "0x"],
+    });
+  const ZERO = "0x0000000000000000000000000000000000000000" as Address;
+  const limitAfter = async (...txs: { to: string | null; input: string }[]) => {
+    gnosis.logs = txs.map((_, i) => ({ transactionHash: `0x${i}` }));
+    gnosis.txs = new Map(txs.map((tx, i) => [`0x${i}`, tx]));
+    const { safeApproval: _, ...rest } = sources();
+    const reserve = await readLiveVoucherReserve(
+      { route: PUBLISHED, garden: GARDEN, openBookings: 0 },
+      rest
+    );
+    return reserve?.allowance.limit;
+  };
+  beforeEach(() => {
+    gnosis.logs = [];
+    gnosis.txs = new Map();
+  });
+
+  it("reads the amount the Safe approved in its own transaction", async () => {
+    expect(await limitAfter({ to: RESERVE, input: exec(approve(5n * VOUCHER)) })).toBe(
+      5n * VOUCHER
+    );
+  });
+
+  // A spend emits an Approval too, carrying what is left, never the limit the Safe set.
+  it("passes over newer approvals that aren't the Safe's approve", async () => {
+    const spend = encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transferFrom",
+      args: [RESERVE, MEMBER, VOUCHER],
+    });
+    expect(
+      await limitAfter(
+        { to: RESERVE, input: exec(approve(5n * VOUCHER)) },
+        { to: ADAPTER, input: spend },
+        { to: RESERVE, input: exec(approve(5n * VOUCHER), 1) },
+        { to: RESERVE, input: exec(approve(5n * VOUCHER, MEMBER)) }
+      )
+    ).toBe(5n * VOUCHER);
+  });
+
+  it("is 0 when the Safe never approved, and unknown when nothing decodes", async () => {
+    expect(await limitAfter()).toBe(0n);
+    expect(await limitAfter({ to: ZERO, input: "0x" })).toBeNull();
   });
 });
 
@@ -254,7 +395,7 @@ describe("Raise Allowance's transaction", () => {
     },
     inReserve: 8n * VOUCHER,
     promised: 3n * VOUCHER,
-    allowance: { garden: null, limit: 4n * VOUCHER, left: 2n * VOUCHER },
+    allowance: { garden: null, limit: 4n * VOUCHER, left: 2n * VOUCHER, ceiling: 6n * VOUCHER },
     openBookings: 0,
     terms: { version: 2n, returns: { kind: "usable-hours", of: 4 } },
     cap: { issued: 20n * VOUCHER, ceiling: 12n * VOUCHER },
@@ -275,14 +416,14 @@ describe("Raise Allowance's transaction", () => {
     const tx = prepareVoucherAllowanceTransaction(
       reserve(),
       reserve(),
-      7n * VOUCHER,
+      5n * VOUCHER,
       ADAPTER,
       TSV.token
     );
     expect(tx.to).toBe(TSV.token);
     expect(decodeFunctionData({ abi: erc20Abi, data: tx.data })).toEqual({
       functionName: "approve",
-      args: [ADAPTER, 7n * VOUCHER],
+      args: [ADAPTER, 5n * VOUCHER],
     });
   });
 
@@ -291,13 +432,12 @@ describe("Raise Allowance's transaction", () => {
       refused(() =>
         prepareVoucherAllowanceTransaction(fresh, reserve(), allowance, ADAPTER, TSV.token)
       );
-    expect(prepare(reserve(), 13n * VOUCHER)).toBe("above-ceiling");
-    expect(
-      prepare(
-        reserve({ policy: { state: "missing" }, cap: { issued: 20n, ceiling: null } }),
-        VOUCHER
-      )
-    ).toBe("policy-missing");
+    const open = (ceiling: bigint | null) =>
+      reserve({ allowance: { ...reserve().allowance, ceiling } });
+    expect(prepare(reserve(), 7n * VOUCHER)).toBe("above-ceiling");
+    expect(prepare(open(12n * VOUCHER), 9n * VOUCHER)).toBe("above-reserve");
+    expect(prepare(reserve(), maxUint256)).toBe("unlimited");
+    expect(prepare(open(null), VOUCHER * 3n)).toBe("policy-missing");
     expect(prepare(reserve({ waitingReward: null }), 2n * VOUCHER)).toBe("not-a-raise");
     expect(prepare(reserve(), 2n * VOUCHER + 1n)).toBe("short-of-waiting");
     expect(
