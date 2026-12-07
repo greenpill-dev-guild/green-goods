@@ -12,7 +12,7 @@ import {
   type Hex,
 } from "viem";
 import { UPLOADS, passUploadTerms, prepareLearningReflection } from "./qa-learning-reflection";
-import { grantQaRole, revokeQaRole } from "./qa-membership";
+import { grantQaRole, revokeQaRole, rpc } from "./qa-membership";
 import {
   abi,
   actors,
@@ -132,7 +132,19 @@ async function seedRequest(
       nodes.map((n) => (n as HTMLOptionElement).value).filter((v) => /^[1-9]\d*$/.test(v))
     );
   if (!cycles.length) blocked("Needs an open protocol cycle offered by the composer.");
-  const cycleId = cent?.cycleId ?? BigInt(cycles[0]);
+  // A season past its end date stays open on chain until a steward ends it, and the composer may
+  // still list it; the Request's 14-day deadline must fall inside the cycle it ties to.
+  const { timestamp } = await rpc.getBlock();
+  const current: string[] = [];
+  for (const value of cycles) {
+    const listed = await read("getCycle", BigInt(value));
+    if (listed.state === 2 && listed.endTime > timestamp + 14n * 86_400n) current.push(value);
+  }
+  if (!cent && !current.length)
+    blocked(
+      "Needs an open protocol cycle ending more than 14 days from now; the composer lists only cycles past or near their end date."
+    );
+  const cycleId = cent?.cycleId ?? BigInt(current[0]);
   expect(cycles).toContain(String(cycleId));
   expect(await read("getCycle", cycleId)).toMatchObject({ poolId, state: 2 });
   await cycle.selectOption(String(cycleId));

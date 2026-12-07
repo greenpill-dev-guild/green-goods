@@ -23,7 +23,7 @@ import type {
   GardenJoinRequestQueueItem,
   GardenJoinRequestSelfRecord,
 } from "../../packages/shared/src/public-contracts/join-requests";
-import { previewVerdict } from "../fixtures/qa-write-safety";
+import { gatePreviewVerdict } from "../fixtures/qa-write-safety";
 import {
   appGarden,
   exactRole,
@@ -78,7 +78,7 @@ function savedId(purpose: Purpose) {
 
 /** A writing step runs only after its read-only preview passed in this job. */
 function previewPassed(preview: "QA-JOIN-ASK-FORM" | "QA-JOIN-QUEUE") {
-  const decision = previewVerdict(preview, profile.evidenceDir);
+  const decision = gatePreviewVerdict(preview, profile.evidenceDir);
   if (!decision.passed) blocked(decision.reason ?? `${preview} did not pass in this job`);
 }
 
@@ -200,7 +200,9 @@ async function send(qa: QaCase, app: Page, dialog: Locator, purpose: Purpose) {
     expect(response.ok(), `the create answered ${response.status()} ${code}`).toBe(true);
   }
   const request = (await response.json()).request as GardenJoinRequestSelfRecord;
-  expect(request).toMatchObject({ state: "pending", note, requestedVia: "garden_detail" });
+  // The applicant's own record carries no note (GardenJoinRequestSelfRecord); the steward's queue
+  // item does, and the queue step finds this request by it.
+  expect(request).toMatchObject({ state: "pending", requestedVia: "garden_detail" });
   remember(purpose, request.id);
   await expect(dialog.getByText("Waiting for a steward", { exact: true })).toBeVisible();
   return request;
