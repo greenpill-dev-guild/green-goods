@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem";
+import {
+  decodeFunctionData,
+  erc20Abi,
+  keccak256,
+  type Abi,
+  type Hex,
+  type PublicClient,
+} from "viem";
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
@@ -14,11 +21,18 @@ import type {
   ServiceVoucherAuthorization,
   ServiceVoucherSetup,
 } from "../modules/commitment-pooling/service-access-voucher-types";
+import type { ServiceChainRead } from "../modules/commitment-pooling/service-access-chain";
 import {
+  prepareVoucherAllowanceSafeFile,
   prepareVoucherSafeFile,
   prepareVoucherStartSend,
   readLiveVoucherConsole,
 } from "../modules/commitment-pooling/voucher-console-live";
+import {
+  readLiveVoucherReserve,
+  VoucherAllowanceRefused,
+  voucherReserveTargets,
+} from "../modules/commitment-pooling/voucher-reserve-live";
 
 const hash = (digit: string) => `0x${digit.repeat(64)}` as Hex;
 const zero = hash("0");
@@ -880,5 +894,121 @@ describe("a steward's start of a booking they accepted (DL-193)", () => {
         f.deps
       )
     ).rejects.toThrow();
+  });
+});
+
+// PRD-1671: the console's reserve reads the terms from the issuer's own live offers, and counts
+// the open bookings it found.
+describe("the console's reserve", () => {
+  it("reads the reserve with the issuer's live offers and its open bookings", async () => {
+    const f = fixture(true);
+    f.snapshot.offer!.unitLabel = "hours";
+    const asset = f.route.assets[0]!;
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return 8_000_000n;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20_000_000n;
+      return f.chain.read(input);
+    };
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      reserve: {
+        read,
+        safeApproval: async () => 0n,
+        fetchPolicy: async () => new Uint8Array(),
+        issuerRoutes: f.issuerRoutes,
+      },
+    });
+    expect(asset.reservePolicy).toBeUndefined();
+    expect(view.reserve).toMatchObject({
+      inReserve: 8_000_000n,
+      openBookings: view.bookings.length,
+      terms: { version: 1n, returns: { kind: "usable-hours", of: 1 } },
+    });
+    expect(view.bookings).toHaveLength(1);
+  });
+});
+
+// PRD-1671: Raise Allowance's Safe file reads the reserve again and refuses on that read, never on
+// the snapshot the dialog showed, and tells its signers the bound it applies.
+describe("Raise Allowance's Safe file", () => {
+  const VOUCHER = 1_000_000n;
+  const REFERENCE = "https://policies.example/tsv-reserve.json";
+  const setup = () => {
+    const f = fixture(true);
+    const asset = f.route.assets[0]!;
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({
+        version: 1,
+        kind: "green-goods:voucher-reserve-policy",
+        chainId: 100,
+        token: asset.token,
+        issuer: asset.issuer,
+        decimals: asset.decimals,
+        ceiling: (12n * VOUCHER).toString(),
+        allowanceCeiling: (6n * VOUCHER).toString(),
+      })
+    );
+    asset.reservePolicy = { reference: REFERENCE, digest: keccak256(bytes) };
+    const state = { inReserve: 8n * VOUCHER };
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return state.inReserve;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20n * VOUCHER;
+      return f.chain.read(input);
+    };
+    const reserve = {
+      read,
+      safeApproval: async () => 4n * VOUCHER,
+      fetchPolicy: async () => bytes,
+      readTitle: async () => null,
+      issuerRoutes: f.issuerRoutes,
+    };
+    const deps = { ...f.deps, reserve };
+    const expected = async () =>
+      (await readLiveVoucherReserve(
+        { route: f.route, garden: f.input.garden, openBookings: 0 },
+        { ...reserve, reader: f.reader }
+      ))!;
+    const refusal = (fn: () => Promise<unknown>) =>
+      fn().then(
+        () => null,
+        (error: unknown) => (error instanceof VoucherAllowanceRefused ? error.reason : error)
+      );
+    return { f, asset, state, deps, expected, refusal };
+  };
+
+  it("approves the reward adapter from the reserve Safe, naming the bound it applies", async () => {
+    const { f, asset, deps, expected } = setup();
+    const snapshot = await expected();
+    expect(snapshot.allowance.ceiling).toBe(6n * VOUCHER);
+    const file = await prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps);
+    const targets = voucherReserveTargets(f.route, f.input.garden, f.issuerRoutes)!;
+    expect(file).toMatchObject({
+      chainId: "100",
+      meta: { createdFromSafeAddress: asset.issuer },
+      transactions: [{ to: targets.token, value: "0" }],
+    });
+    expect(file.transactions).toHaveLength(1);
+    expect(decodeFunctionData({ abi: erc20Abi, data: file.transactions[0]!.data })).toEqual({
+      functionName: "approve",
+      args: [targets.adapter, 5n * VOUCHER],
+    });
+    expect(file.meta.description).toContain(`allowance ceiling ${6n * VOUCHER}`);
+    expect(file.meta.description).toContain(`In reserve ${8n * VOUCHER}`);
+  });
+
+  it("refuses on the reserve as read again: a policy gone missing, or less in reserve", async () => {
+    const { f, asset, state, deps, expected, refusal } = setup();
+    const snapshot = await expected();
+    state.inReserve = 4n * VOUCHER;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("above-reserve");
+    state.inReserve = 8n * VOUCHER;
+    asset.reservePolicy = undefined;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("policy-missing");
   });
 });

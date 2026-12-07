@@ -44,7 +44,7 @@ const mockUseCommitmentsToConfirm = vi.fn();
 /** What each listed service offer's booking takes; the reads are proven in Shared. */
 const mockUseServiceOfferLines = vi.fn();
 /** Each listed booking's own read, keyed as the promise page reads it: nothing answered yet. */
-const mockUseServiceAccessReads = vi.fn((keys: readonly unknown[]) =>
+const mockUseServiceAccessReads = vi.fn((keys: readonly unknown[], _options?: unknown) =>
   keys.map(() => ({ data: undefined }) as { data?: unknown })
 );
 const mockUseCommitmentCycles = vi.fn();
@@ -113,7 +113,6 @@ function inbox(overrides: Record<string, unknown> = {}) {
     settled: [],
     liveActCount: 0,
     settledActCount: 0,
-    totalActCount: 0,
     availability: AVAILABLE,
     isLoading: false,
     isError: false,
@@ -174,17 +173,22 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs", () => 
   useCommitmentJobs: () => ({ sendsFromTap: mockSendsFromTap() }),
 }));
 
-/** The pools' pending take-up requests: answered and empty unless a case says otherwise. */
-const mockUsePoolClaimRequests = vi.fn(() => ({
-  rows: [],
-  isLoading: false,
-  isError: false,
-  refetch: vi.fn(),
-}));
+/**
+ * The reader's take-up requests still waiting on a steward, as rows: answered and empty unless a
+ * case says otherwise. Which requests are the reader's is proven in Shared.
+ */
+type WaitingRows = { rows: unknown[]; isLoading: boolean; isError: boolean; retry: () => void };
+const mockUseWaitingTakeUps = vi.fn(
+  (_input: unknown): WaitingRows => ({ rows: [], isLoading: false, isError: false, retry: vi.fn() })
+);
+/** The promises whose booking's escrow is still open: none unless a case says otherwise. */
+const mockUseOpenVoucherBookings = vi.fn((_input: unknown): ReadonlySet<string> => new Set());
+/** A take-up request of the reader's for this promise, waiting on the steward. */
+const waitingRow = (offer: unknown) => ({ commitment: offer, seat: "bystander", needsYou: false });
 
 vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
-  usePoolClaimRequests: () => mockUsePoolClaimRequests(),
+  useWaitingTakeUps: (input: unknown) => mockUseWaitingTakeUps(input),
   useCommitmentPools: () => ({ pools: [{ poolId: 7n, garden: GARDEN }] }),
   useCommitmentSeries: () => ({ series: [] }),
   useCommitmentCycles: (...args: unknown[]) => mockUseCommitmentCycles(...args),
@@ -193,7 +197,9 @@ vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   useCommitmentsInbox: (...args: unknown[]) => mockUseCommitmentsInbox(...args),
   useCommitmentsToConfirm: (...args: unknown[]) => mockUseCommitmentsToConfirm(...args),
   useServiceOfferLines: (...args: unknown[]) => mockUseServiceOfferLines(...args),
-  useServiceAccessReads: (keys: readonly unknown[]) => mockUseServiceAccessReads(keys),
+  useServiceAccessReads: (keys: readonly unknown[], options?: unknown) =>
+    mockUseServiceAccessReads(keys, options),
+  useOpenVoucherBookings: (input: unknown) => mockUseOpenVoucherBookings(input),
 }));
 
 // The launcher reads the same two hooks from their own leaves.
@@ -228,12 +234,13 @@ describe("CommitmentsSheet", () => {
     mockUseServiceAccessReads.mockImplementation((keys: readonly unknown[]) =>
       keys.map(() => ({ data: undefined }))
     );
-    mockUsePoolClaimRequests.mockReturnValue({
+    mockUseWaitingTakeUps.mockReturnValue({
       rows: [],
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
+      retry: vi.fn(),
     });
+    mockUseOpenVoucherBookings.mockReturnValue(new Set());
     mockActiveGarden = null;
     navigatesForReal = false;
     mockMetadata = HUB_DAY_METADATA;
@@ -548,7 +555,15 @@ describe("CommitmentsSheet", () => {
 
     it("counts on its launcher what the garden's tabs count, and nothing from elsewhere", () => {
       const waiting = { commitment: commitment(), seat: "confirmer" as const, needsYou: true };
-      mockUseCommitmentsInbox.mockReturnValue(inbox({ totalActCount: 2 }));
+      // One live row and one settled row wait on the reader, each counted on its own tab.
+      const settled = {
+        commitment: commitment({ id: "42161-12", commitmentId: 12n, derivedState: "FULFILLED" }),
+        seat: "confirmer" as const,
+        needsYou: true,
+      };
+      mockUseCommitmentsInbox.mockReturnValue(
+        inbox({ live: [waiting], settled: [settled], liveActCount: 1, settledActCount: 1 })
+      );
       // The tab lists the garden's own confirmations; fallbacks and disputes are the Hub's.
       mockUseCommitmentsToConfirm.mockReturnValue(
         toConfirm({
@@ -677,17 +692,12 @@ describe("CommitmentsSheet", () => {
       derivedState: "OFFERED",
       metadataCID: HUB_DAY_CID,
     });
-    mockUsePoolClaimRequests.mockReturnValue({
-      rows: [
-        {
-          claim: { requestedBy: VIEWER, claimant: VIEWER, gardenContext: GARDEN },
-          commitment: offer,
-        },
-      ],
+    mockUseWaitingTakeUps.mockReturnValue({
+      rows: [waitingRow(offer)],
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof mockUsePoolClaimRequests>);
+      retry: vi.fn(),
+    });
     mockUseServiceOfferLines.mockReturnValue(
       new Map([
         [
@@ -729,17 +739,12 @@ describe("CommitmentsSheet", () => {
       derivedState: "OFFERED",
       metadataCID: HUB_DAY_CID,
     });
-    mockUsePoolClaimRequests.mockReturnValue({
-      rows: [
-        {
-          claim: { requestedBy: VIEWER, claimant: VIEWER, gardenContext: GARDEN },
-          commitment: offer,
-        },
-      ],
+    mockUseWaitingTakeUps.mockReturnValue({
+      rows: [waitingRow(offer)],
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof mockUsePoolClaimRequests>);
+      retry: vi.fn(),
+    });
     // Each read answers for the promise it was asked about, as the live read does.
     mockUseServiceAccessReads.mockImplementation((keys: readonly unknown[]) =>
       keys.map((key) => ({
@@ -757,9 +762,242 @@ describe("CommitmentsSheet", () => {
     // The Live tab counts what its rows say needs the reader (DL-129), the booking included.
     expect(screen.getByTestId("tab-live")).toHaveTextContent("1");
     // The booking is read as the promise page reads it: this offer, for this reader.
-    expect(mockUseServiceAccessReads).toHaveBeenLastCalledWith([
-      expect.objectContaining({ commitmentId: 70n, buyer: VIEWER, sourceChainId: 42161 }),
-    ]);
+    // The sheet keeps the page's polling; only Home's badge reads without it.
+    expect(mockUseServiceAccessReads).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ commitmentId: 70n, buyer: VIEWER, sourceChainId: 42161 })],
+      undefined
+    );
+  });
+
+  // PRD-1600 section 4: Home's badge counts a booking exactly when its row says Needs you, so the
+  // badge, the Live tab and the row give one answer wherever the booking appears.
+  describe("a booking's Needs you on Home's badge, the Live tab and its row", () => {
+    it.each([
+      {
+        name: "a deposit that waits on the member",
+        stage: "readyToDeposit",
+        state: "OFFERED",
+        options: {},
+        listed: false,
+        needsYou: true,
+      },
+      {
+        name: "a request that waits on the steward",
+        stage: "waitingApproval",
+        state: "OFFERED",
+        options: {},
+        listed: false,
+        needsYou: false,
+      },
+      {
+        name: "a split nobody sent, which the member's Send recovers",
+        stage: "transfersPending",
+        state: "READY_FOR_CONFIRMATION",
+        options: { legsSent: false },
+        listed: true,
+        needsYou: true,
+      },
+    ] as const)("agree on $name", async ({ stage, state, options, listed, needsYou }) => {
+      const { bookingStorySnapshot } = await import(
+        "../../../../shared/.storybook/voucherBookingFixtures"
+      );
+      const offer = commitmentFixture({
+        id: "42161-70",
+        commitmentId: 70n,
+        poolId: 7n,
+        creator: OTHER,
+        counterparty: listed ? VIEWER : null,
+        direction: "OFFER",
+        claimMode: "APPROVAL_GATED",
+        claimType: "INDIVIDUAL",
+        onchainState: state,
+        derivedState: state,
+        metadataCID: HUB_DAY_CID,
+      });
+      mockActiveGarden = { id: GARDEN, name: "Rocinha Community Garden" };
+      // A booking the steward accepted is the reader's own promise; before that it is a request.
+      const row = { commitment: offer, seat: "confirmer" as const, needsYou: false };
+      mockUseCommitmentsInbox.mockReturnValue(inbox({ live: listed ? [row] : [] }));
+      mockUseWaitingTakeUps.mockReturnValue({
+        rows: listed ? [] : [waitingRow(offer)],
+        isLoading: false,
+        isError: false,
+        retry: vi.fn(),
+      });
+      // Each read answers for the promise it was asked about, as the live read does.
+      mockUseServiceAccessReads.mockImplementation((keys: readonly unknown[]) =>
+        keys.map((key) => ({
+          data: {
+            ...bookingStorySnapshot("hubDay", stage, options),
+            key: key as ReturnType<typeof bookingStorySnapshot>["key"],
+          },
+        }))
+      );
+
+      render(
+        <>
+          <CommitmentsSheetLauncher onClick={vi.fn()} />
+          <CommitmentsSheet isOpen onClose={vi.fn()} />
+        </>
+      );
+
+      const counted = (element: HTMLElement | null) =>
+        element?.textContent?.match(/\d+/)?.[0] ?? "0";
+      const expected = needsYou ? "1" : "0";
+      expect(counted(screen.queryByTestId("commitments-notification-badge"))).toBe(expected);
+      expect(counted(screen.getByTestId("tab-live"))).toBe(expected);
+      const bookingRow = screen.getByRole("button", { name: new RegExp(HUB_DAY) });
+      expect(bookingRow.textContent?.includes("Needs you")).toBe(needsYou);
+      // Home reads the rows the sheet lists, each booking as its promise page reads it.
+      expect(mockUseWaitingTakeUps).toHaveBeenCalledWith(
+        expect.objectContaining({ viewer: VIEWER, gardenId: GARDEN, live: listed ? [row] : [] })
+      );
+      for (const [keys] of mockUseServiceAccessReads.mock.calls)
+        expect(keys).toEqual([
+          expect.objectContaining({ commitmentId: 70n, buyer: VIEWER, sourceChainId: 42161 }),
+        ]);
+    });
+  });
+
+  it("counts on Home's badge alone a booking that needs the member, read once and without polling", async () => {
+    const { bookingStorySnapshot } = await import(
+      "../../../../shared/.storybook/voucherBookingFixtures"
+    );
+    const booking = (id: bigint, overrides: Record<string, unknown>) =>
+      commitmentFixture({
+        id: `42161-${id}`,
+        commitmentId: id,
+        poolId: 7n,
+        creator: OTHER,
+        direction: "OFFER",
+        claimMode: "APPROVAL_GATED",
+        claimType: "INDIVIDUAL",
+        ...overrides,
+      });
+    const offer = booking(70n, { onchainState: "OFFERED", derivedState: "OFFERED" });
+    // Someone else took this one up: the reader confirms it, but it is not their booking.
+    const taken = booking(71n, {
+      counterparty: "0x3333333333333333333333333333333333333333",
+      onchainState: "ACCEPTED",
+      derivedState: "ACTIVE",
+    });
+    mockActiveGarden = { id: GARDEN, name: "Rocinha Community Garden" };
+    mockUseCommitmentsInbox.mockReturnValue(
+      inbox({ live: [{ commitment: taken, seat: "confirmer", needsYou: false }] })
+    );
+    mockUseWaitingTakeUps.mockReturnValue({
+      rows: [waitingRow(offer)],
+      isLoading: false,
+      isError: false,
+      retry: vi.fn(),
+    });
+    mockUseServiceAccessReads.mockImplementation((keys: readonly unknown[]) =>
+      keys.map((key) => ({
+        data: {
+          ...bookingStorySnapshot("hubDay", "readyToDeposit"),
+          key: key as ReturnType<typeof bookingStorySnapshot>["key"],
+        },
+      }))
+    );
+
+    render(<CommitmentsSheetLauncher onClick={vi.fn()} />);
+
+    expect(await screen.findByTestId("commitments-notification-badge")).toHaveTextContent("1");
+    expect(mockUseServiceAccessReads).toHaveBeenCalled();
+    for (const [keys, options] of mockUseServiceAccessReads.mock.calls) {
+      expect(keys).toEqual([
+        expect.objectContaining({ commitmentId: 70n, buyer: VIEWER, sourceChainId: 42161 }),
+      ]);
+      expect(options).toEqual({ poll: false });
+    }
+  });
+
+  // A booking can still need its member after its promise settles. Settled promises are read as
+  // bookings only while their escrow is open, so Home pays nothing for a closed history.
+  describe("a settled promise's booking on Home's badge, the History tab and its row", () => {
+    it.each([
+      {
+        name: "Retry Transfer after a transfer failed",
+        stage: "returnFailed",
+        options: { confirmed: true },
+        state: "FULFILLED",
+        open: true,
+        needsYou: true,
+      },
+      {
+        name: "Send for a split nobody sent once it was Kept",
+        stage: "transfersPending",
+        options: { confirmed: true, legsSent: false },
+        state: "FULFILLED",
+        open: true,
+        needsYou: true,
+      },
+      {
+        name: "Review a return proposed for a cancelled promise",
+        stage: "returnProposed",
+        options: {},
+        state: "CANCELLED",
+        open: true,
+        needsYou: true,
+      },
+      {
+        name: "nothing for a booking whose escrow closed its books",
+        stage: "closed",
+        options: { confirmed: true },
+        state: "FULFILLED",
+        open: false,
+        needsYou: false,
+      },
+    ] as const)("agree on $name", async ({ stage, options, state, open, needsYou }) => {
+      const user = userEvent.setup();
+      const { bookingStorySnapshot } = await import(
+        "../../../../shared/.storybook/voucherBookingFixtures"
+      );
+      const offer = commitmentFixture({
+        id: "42161-70",
+        commitmentId: 70n,
+        poolId: 7n,
+        creator: OTHER,
+        counterparty: VIEWER,
+        direction: "OFFER",
+        claimMode: "APPROVAL_GATED",
+        claimType: "INDIVIDUAL",
+        onchainState: state,
+        derivedState: state,
+        metadataCID: HUB_DAY_CID,
+      });
+      mockActiveGarden = { id: GARDEN, name: "Rocinha Community Garden" };
+      mockUseCommitmentsInbox.mockReturnValue(
+        inbox({ settled: [{ commitment: offer, seat: "confirmer", needsYou: false }] })
+      );
+      mockUseOpenVoucherBookings.mockReturnValue(new Set(open ? ["70"] : []));
+      mockUseServiceAccessReads.mockImplementation((keys: readonly unknown[]) =>
+        keys.map((key) => ({
+          data: {
+            ...bookingStorySnapshot("hubDay", stage, options),
+            key: key as ReturnType<typeof bookingStorySnapshot>["key"],
+          },
+        }))
+      );
+
+      render(
+        <>
+          <CommitmentsSheetLauncher onClick={vi.fn()} />
+          <CommitmentsSheet isOpen onClose={vi.fn()} />
+        </>
+      );
+      await user.click(screen.getByRole("tab", { name: /history/i }));
+
+      const counted = (element: HTMLElement | null) =>
+        element?.textContent?.match(/\d+/)?.[0] ?? "0";
+      const expected = needsYou ? "1" : "0";
+      expect(counted(screen.queryByTestId("commitments-notification-badge"))).toBe(expected);
+      expect(counted(screen.getByTestId("tab-over-time"))).toBe(expected);
+      const bookingRow = screen.getByRole("button", { name: new RegExp(HUB_DAY) });
+      expect(bookingRow.textContent?.includes("Needs you")).toBe(needsYou);
+      const read = mockUseServiceAccessReads.mock.calls.some(([keys]) => keys.length > 0);
+      expect(read).toBe(open);
+    });
   });
 
   it("opens a row's commitment in its garden without dismissing the dashboard", async () => {
@@ -921,11 +1159,11 @@ describe("CommitmentsSheet", () => {
 
   it("never says nothing is moving before the take-up requests answer, and retries a failed read", async () => {
     const refetch = vi.fn();
-    mockUsePoolClaimRequests.mockReturnValue({
+    mockUseWaitingTakeUps.mockReturnValue({
       rows: [],
       isLoading: true,
       isError: false,
-      refetch,
+      retry: refetch,
     });
     const { unmount } = render(<CommitmentsSheet isOpen onClose={() => {}} />);
 
@@ -933,11 +1171,11 @@ describe("CommitmentsSheet", () => {
     expect(screen.queryByText("Nothing moving right now")).not.toBeInTheDocument();
     unmount();
 
-    mockUsePoolClaimRequests.mockReturnValue({
+    mockUseWaitingTakeUps.mockReturnValue({
       rows: [],
       isLoading: false,
       isError: true,
-      refetch,
+      retry: refetch,
     });
     render(<CommitmentsSheet isOpen onClose={() => {}} />);
 
@@ -951,7 +1189,6 @@ describe("CommitmentsSheet", () => {
       inbox({
         live: [{ commitment: commitment(), seat: "provider", needsYou: true }],
         liveActCount: 1,
-        totalActCount: 1,
       })
     );
 
@@ -1095,7 +1332,6 @@ describe("CommitmentsSheet", () => {
           { commitment: commitment({ id: "42161-10" }), seat: "provider", needsYou: false },
         ],
         liveActCount: 1,
-        totalActCount: 1,
       })
     );
 
@@ -1119,7 +1355,6 @@ describe("CommitmentsSheet", () => {
           },
         ],
         liveActCount: 1,
-        totalActCount: 1,
       })
     );
 

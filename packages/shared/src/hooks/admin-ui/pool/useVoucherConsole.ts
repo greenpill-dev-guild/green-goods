@@ -26,6 +26,7 @@ import {
   type VoucherVisitReportEntry,
 } from "../../../modules/commitment-pooling/voucher-console";
 import {
+  prepareVoucherAllowanceSafeFile,
   prepareVoucherSafeFile,
   readLiveVoucherConsole,
   type VoucherSafeFile,
@@ -222,9 +223,11 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
           await prepareVoucherSafeFile({ chainId, garden }, { kind: "return", booking, ceiling })
         ),
       reportVisit,
-      raiseAllowance: async () => {
-        throw new Error("Published reserve policy is required before preparing a new allowance");
-      },
+      // Prepared only within the issuer's published ceiling; the reserve is read again first.
+      raiseAllowance: async (reserve, allowance) =>
+        downloadSafeFile(
+          await prepareVoucherAllowanceSafeFile({ chainId, garden }, reserve, allowance)
+        ),
       // A failed retry leaves its row as it was, to try again; the toast says it failed.
       retryTransfer: async (booking) => {
         try {
