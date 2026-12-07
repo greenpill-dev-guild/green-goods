@@ -118,9 +118,11 @@ Visit act.
 
 On a live promise, both stages require READY_FOR_CONFIRMATION before they say Needs you. Before
 that, EVIDENCE_SUBMITTED and a cut-short day waiting on the issuer's return are waiting stages.
-Return Proposed stays Needs you on a CANCELLED or EXPIRED promise, which is the ended-early remedy,
-and on a FULFILLED promise whose escrow split is still open (one confirmed through the fallback
-before the member's split).
+Return Proposed stays Needs you on a CANCELLED or EXPIRED promise, which is the ended-early remedy.
+On a FULFILLED promise whose escrow split is still open, both Ready to Close and Return Proposed
+stay Needs you, so the member is still offered the split. That case comes from a fallback confirm,
+or a dispute resolved as fulfilled, before the member's split. Today such a promise falls through to
+In Progress (`serviceBookingStage.ts` 63-65), which has no close act.
 Every other Needs you stage (Ready to Deposit, Request Not Sent, Terms Changed, a recovery act) is
 unchanged.
 
@@ -159,8 +161,10 @@ Today the optional Propose Return applies only to in-progress `units` bookings
 
 **Report.** The indexer already records `EvidenceAttached` with its CID and its attacher
 (`packages/indexer/config.yaml` 119). A report is evidence whose payload has a valid `visit`
-field, attached by a steward of the promise's pool or by its lead provider. The steward role is
-checked as of the attach block, against the indexer's role history (`GardenRoleEvent`). Evidence from anyone else the chain allows (an active contributor, the module owner)
+field, attached by a steward of the promise's pool or by its lead provider. A garden's owner
+counts as a steward, as it does on chain (`isGardenSteward`, `GuardLib.sol` 67-69), so the Steward
+or Owner role is checked as of the attach block, against the indexer's role history
+(`GardenRoleEvent`). Evidence from anyone else the chain allows (an active contributor, the module owner)
 stays ordinary evidence, so it can't override the steward's report. When there are several
 reports, the latest one counts.
 
@@ -239,8 +243,13 @@ booking reads run only on live and waiting rows (`CommitmentsSheet/index.tsx` 13
 booking whose final split isn't financially closed can still have a recovery act: Send or Retry
 Transfer after Kept, or Review a Proposed Return on a cancelled or expired promise. So the Over
 Time tab reads those bookings too, and its row says Needs you for the act. The badge counts them,
-so the badge and every tab still agree. Only bookings that can still have a step are read: the
-indexer's `VoucherServiceFinalAllocation.financialClosedSeen` skips the rest.
+so the badge and every tab still agree. Only bookings that can still have a step are read. Skip a
+settled booking when either of these holds:
+
+- its final split is financially closed (the indexer's
+  `VoucherServiceFinalAllocation.financialClosedSeen`);
+- its setup ended with no final split: the latest `VoucherServiceSetupResult` shows it aborted
+  with its refund done, or nothing was ever deposited.
 
 **What it needs.** The changes land in Client: `Launcher.tsx`, and `withBookingReads` with the
 Over Time count in `CommitmentsSheet/grouping.ts`, where the sheet already applies
