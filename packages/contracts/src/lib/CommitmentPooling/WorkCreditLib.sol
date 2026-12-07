@@ -108,10 +108,7 @@ library CommitmentPoolingWorkCreditLib {
     )
         internal
     {
-        if (
-            CommitmentPoolingCreditLib.requirementsComplete(commitment)
-                && (!commitment.requiresAssessment || commitment.assessmentUID != bytes32(0))
-        ) {
+        if (_readyToFreeze(commitment)) {
             CommitmentPoolingCreditLib.freezeAndReady(
                 env,
                 cycles,
@@ -125,5 +122,46 @@ library CommitmentPoolingWorkCreditLib {
                 ""
             );
         }
+    }
+
+    /// @dev The steward catch-up's auto-flip (PRD-1608). A catch-up carries at most
+    ///      `MAX_WORK_DECISIONS_PER_SYNC` decisions, so it waits for the batch that leaves no linked
+    ///      Work stale instead of attempting a freeze that `freezeAndReady` would refuse and roll back.
+    function evaluateAutomaticReadyOnceFresh(
+        CommitmentPoolingCommonLib.Env memory env,
+        mapping(uint256 cycleId => ICommitmentPoolingModule.Cycle cycle) storage cycles,
+        mapping(uint256 commitmentId => bytes32[] activeWorkUIDs) storage commitmentWorkUIDs,
+        mapping(bytes32 workUID => uint64 sequence) storage latestWorkDecisionSequence,
+        mapping(uint256 commitmentId => address[] confirmers) storage commitmentConfirmers,
+        mapping(
+            uint256 commitmentId => mapping(address contributor => ICommitmentPoolingModule.ContributorRecord record)
+        ) storage contributors,
+        uint256 commitmentId,
+        ICommitmentPoolingModule.Commitment storage commitment
+    )
+        internal
+    {
+        if (!_readyToFreeze(commitment)) return;
+        (bool stale,,,) = CommitmentPoolingCreditLib.firstStaleWorkDecision(
+            env, commitmentWorkUIDs, latestWorkDecisionSequence, commitmentId
+        );
+        if (stale) return;
+        CommitmentPoolingCreditLib.freezeAndReady(
+            env,
+            cycles,
+            commitmentWorkUIDs,
+            latestWorkDecisionSequence,
+            commitmentConfirmers,
+            contributors,
+            commitmentId,
+            commitment,
+            false,
+            ""
+        );
+    }
+
+    function _readyToFreeze(ICommitmentPoolingModule.Commitment storage commitment) private view returns (bool) {
+        return CommitmentPoolingCreditLib.requirementsComplete(commitment)
+            && (!commitment.requiresAssessment || commitment.assessmentUID != bytes32(0));
     }
 }

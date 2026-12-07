@@ -116,10 +116,10 @@ library CommitmentPoolingSyncLib {
 
         // Only the supplied decisions are checked here, so a commitment with more stale links than
         // one call carries catches up over several calls (PRD-1608). The complete active-link set
-        // must still be current before any freeze: `freezeAndReady` asserts it, so a batch that
-        // would freeze while another linked Work is stale reverts.
+        // must still be current before any freeze, so the automatic freeze waits for the batch that
+        // leaves no linked Work stale; `freezeAndReady` asserts the full list either way.
         if (counted) {
-            CommitmentPoolingWorkCreditLib.evaluateAutomaticReady(
+            CommitmentPoolingWorkCreditLib.evaluateAutomaticReadyOnceFresh(
                 env,
                 cycles,
                 commitmentWorkUIDs,
