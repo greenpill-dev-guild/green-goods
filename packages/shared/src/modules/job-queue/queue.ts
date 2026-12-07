@@ -46,6 +46,7 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   };
 
   const requestSync = () => {
+    deps.events.emit("queue:sync-requested", undefined);
     try {
       deps.backgroundSync.request();
     } catch (error) {
@@ -246,6 +247,9 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     subscribe: readers.subscribe,
     onSyncCompleted(listener) {
       return deps.events.on("queue:sync-completed", ({ result }) => listener(result));
+    },
+    onSyncRequested(listener) {
+      return deps.events.on("queue:sync-requested", listener);
     },
     onBackgroundSyncRequested(listener) {
       return deps.events.on("background:sync-requested", listener);

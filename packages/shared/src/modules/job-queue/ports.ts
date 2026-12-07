@@ -77,6 +77,7 @@ export interface JobQueueEventMap {
    * the send was started (PRD-1552). Null once that send stopped; the other events say how.
    */
   "job:stage": { jobId: string; job: Job; stage: JobSendPhase["stage"] | null };
+  "queue:sync-requested": undefined;
   "queue:sync-completed": { result: FlushResult };
   "offline:status-changed": { isOnline: boolean };
   "background:sync-requested": { source: "service-worker"; timestamp: number };
@@ -322,6 +323,7 @@ export interface JobQueueHandle {
   getPendingCount(userAddress: string): Promise<number>;
   subscribe(listener: (event: QueueEvent) => void): () => void;
   onSyncCompleted(listener: (result: FlushResult) => void): () => void;
+  onSyncRequested(listener: () => void): () => void;
   onBackgroundSyncRequested(listener: () => void): () => void;
   cleanup(): Promise<void>;
 }

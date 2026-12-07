@@ -123,12 +123,9 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   const [stats, setStats] = useState<QueueStats>(EMPTY_QUEUE_STATS);
   const [isProcessing, setIsProcessing] = useState(false);
   const [lastEvent, setLastEvent] = useState<QueueEvent | null>(null);
-  // Shared across effect re-runs (deps include sender/authMode/currentUserAddress).
-  // Without this, an auth flip mid-flush would tear down the effect and the
-  // new effect's attemptFlush would see a fresh `false`, racing the in-flight
-  // flush. Module-internal locking still applies, but this layer enforces
-  // serialization at the provider boundary too.
+  // An effect for a new sender can wake while the old sender's flush is still finishing.
   const isFlushInProgressRef = useRef(false);
+  const pendingWakeRef = useRef<(() => void) | null>(null);
 
   // useCallback needed here as refreshStats is used in multiple effects
   const refreshStats = useCallback(
@@ -348,21 +345,14 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   }, [currentUserAddress, queue, queueToasts, refreshStats, toastFailure]);
 
   useEffect(() => {
-    if (!sender || !currentUserAddress) {
-      return;
-    }
-    if (typeof window === "undefined") {
-      return;
-    }
-
+    if (!sender || !currentUserAddress || typeof window === "undefined") return;
     const abortController = new AbortController();
+    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
+    const canAutoFlush = () =>
+      autoSends && !abortController.signal.aborted && document.visibilityState !== "hidden";
 
     const attemptFlush = async () => {
-      // Prevent concurrent flush operations - this avoids race conditions
-      // including across effect re-runs (auth flips) thanks to the ref.
-      if (isFlushInProgressRef.current || abortController.signal.aborted) {
-        return;
-      }
+      if (!canAutoFlush() || isFlushInProgressRef.current) return;
 
       isFlushInProgressRef.current = true;
       try {
@@ -394,35 +384,42 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
         await refreshStats(abortController.signal);
       } finally {
         isFlushInProgressRef.current = false;
+        const wake = pendingWakeRef.current;
+        pendingWakeRef.current = null;
+        wake?.();
       }
     };
 
-    // Auto-flush only once the origin has confirmed the connection: "online"
-    // is also the boot state and the state while a probe is still pending, and
-    // an unstable connection never sends.
-    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
-    if (autoSends && connectivityStore.isConfirmedOnline()) {
-      void attemptFlush();
-    }
-
-    const handleConnectivity = () => {
-      if (autoSends && connectivityStore.isConfirmedOnline()) {
-        void attemptFlush();
+    const requestFlush = (fromAdmission = false) => {
+      if (!canAutoFlush()) return;
+      if (fromAdmission && isFlushInProgressRef.current) {
+        // A job admitted after the running flush took its snapshot needs another pass.
+        pendingWakeRef.current = handleLocalWake;
+        return;
       }
-    };
-
-    const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
-    const unsubscribeBackgroundSync = queue.onBackgroundSyncRequested(() => {
-      scheduleUploadPreparation();
-      if (!autoSends) return;
       void connectivityStore.confirmOnline().then((confirmed) => {
         if (confirmed) void attemptFlush();
       });
+    };
+    const handleLocalWake = () => requestFlush(true);
+    const handleConnectivity = () => {
+      if (connectivityStore.isConfirmedOnline()) void attemptFlush();
+    };
+
+    const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
+    const unsubscribeLocalSync = queue.onSyncRequested(handleLocalWake);
+    const unsubscribeBackgroundSync = queue.onBackgroundSyncRequested(() => {
+      scheduleUploadPreparation();
+      requestFlush();
     });
+    if (isFlushInProgressRef.current) handleLocalWake();
+    else handleConnectivity();
 
     return () => {
       abortController.abort();
+      if (pendingWakeRef.current === handleLocalWake) pendingWakeRef.current = null;
       unsubscribeConnectivity();
+      unsubscribeLocalSync();
       unsubscribeBackgroundSync();
     };
   }, [sender, authMode, currentUserAddress, queue, queueToasts, refreshStats]);

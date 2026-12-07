@@ -186,6 +186,7 @@ export function createFakeJobQueueHandle(overrides: Partial<JobQueueHandle> = {}
     getPendingCount: vi.fn().mockResolvedValue(0),
     subscribe: vi.fn((_listener: (event: QueueEvent) => void) => () => undefined),
     onSyncCompleted: vi.fn(() => () => undefined),
+    onSyncRequested: vi.fn(() => () => undefined),
     onBackgroundSyncRequested: vi.fn(() => () => undefined),
     cleanup: vi.fn().mockResolvedValue(undefined),
     ...overrides,

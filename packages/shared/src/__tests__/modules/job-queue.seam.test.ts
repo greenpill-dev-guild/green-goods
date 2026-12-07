@@ -67,10 +67,14 @@ describe("createJobQueue", () => {
   it("wakes the background flush once for jobs admitted together", async () => {
     const backgroundSync = { request: vi.fn() };
     const { queue } = setup({ backgroundSync });
+    const wakeApp = vi.fn();
+    queue.onSyncRequested(wakeApp);
 
     await queue.addJob("evidence", {} as JobKindMap["evidence"], USER, {}, { wake: false });
+    expect(wakeApp).not.toHaveBeenCalled();
     expect(backgroundSync.request).not.toHaveBeenCalled();
     queue.requestSync();
+    expect(wakeApp).toHaveBeenCalledOnce();
     expect(backgroundSync.request).toHaveBeenCalledOnce();
   });
 
