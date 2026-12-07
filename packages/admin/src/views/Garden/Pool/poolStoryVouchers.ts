@@ -214,7 +214,7 @@ export const STORY_MARA_VISIT: VoucherBooking = {
   setupId: `0x${"a4".repeat(32)}`,
   issuer: TECH_AND_SUN,
   voucherUnits: VOUCHER,
-  service: { kind: "visit", hours: 4, report: null },
+  service: { kind: "visit", hours: 4, report: null, sent: false },
   stage: { kind: "in-progress" },
 };
 
@@ -224,6 +224,7 @@ export const STORY_MARA_REPORTED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    sent: true,
     report: {
       visitedOn: STORY_VISIT_DAY,
       checkedIn: true,
@@ -360,6 +361,7 @@ export const STORY_MARA_VISIT_ENDED: VoucherBooking = {
   service: {
     kind: "visit",
     hours: 4,
+    sent: true,
     report: {
       visitedOn: STORY_VISIT_DAY,
       checkedIn: true,

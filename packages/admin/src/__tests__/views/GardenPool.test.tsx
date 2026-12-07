@@ -797,7 +797,7 @@ describe("GardenPoolTab (W7)", () => {
             setupId: `0x${"a4".repeat(32)}`,
             issuer: { kind: "individual", name: "Teo", chainId: 100, account: holder, decimals: 6 },
             voucherUnits: 1_000_000n,
-            service: { kind: "visit", hours: 4, report: null },
+            service: { kind: "visit", hours: 4, report: null, sent: false },
             stage: { kind: "in-progress" },
           },
         ],
@@ -866,7 +866,7 @@ describe("GardenPoolTab (W7)", () => {
         decimals: 6,
       },
       voucherUnits: 1_000_000n,
-      service: { kind: "visit" as const, hours: 4, report: null },
+      service: { kind: "visit" as const, hours: 4, report: null, sent: false },
       stage: { kind: "in-progress" as const },
     };
     mocks.controller = controller({ pool: pool({ state: "CLOSED" }), commitments: [commitment()] });

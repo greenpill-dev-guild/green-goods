@@ -473,7 +473,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
       const MARA = "0x6666666666666666666666666666666666666666" as Address;
       const VOUCHER = 1_000_000n;
       // Hub days are undated passes: a started visit's report is due until it lands.
-      const started = (commitmentId: bigint, holder: Address, reported = false) =>
+      const started = (commitmentId: bigint, holder: Address, reported = false, sent = reported) =>
         ({
           commitmentId,
           holder,
@@ -486,6 +486,7 @@ describe("PoolClaimsCard (Review Promises)", () => {
             report: reported
               ? { visitedOn: "2026-12-04", checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 }
               : null,
+            sent,
           },
           stage: { kind: "in-progress" },
         }) satisfies VoucherBooking;
@@ -556,6 +557,28 @@ describe("PoolClaimsCard (Review Promises)", () => {
         ).toBeEnabled();
         // A booking is the member's already: there is nothing to decline.
         expect(screen.queryByRole("button", { name: "Decline…" })).not.toBeInTheDocument();
+      });
+
+      // A report whose submitForConfirmation didn't land leaves the member unable to confirm: it
+      // has its own row, and a booking counts as reported only once the promise was sent.
+      it("lists a visit reported but not sent with Send for Confirmation, and a sent one with no act", () => {
+        const unsent = started(45n, LINA, true, false);
+        queue(bookingsFor([unsent, started(46n, MARA, true, true)]));
+        const row = screen.getByTestId("pool-booking-45");
+        expect(within(row).getByText("Reported but not sent")).toBeInTheDocument();
+        expect(within(row).getByRole("button", { name: "Send for Confirmation…" })).toBeEnabled();
+        expect(screen.queryByTestId("pool-booking-46")).not.toBeInTheDocument();
+      });
+
+      it("opens a report that wasn't sent to send it, not to report it again", async () => {
+        const reportVisit = vi.fn().mockResolvedValue(undefined);
+        const unsent = started(45n, LINA, true, false);
+        queue(bookingsFor([unsent], { reportVisit }));
+        fireEvent.click(screen.getByRole("button", { name: "Send for Confirmation…" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText("Reported, not sent yet")).toBeInTheDocument();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Send for Confirmation" }));
+        await waitFor(() => expect(reportVisit).toHaveBeenCalledWith(unsent));
       });
 
       // DL-195: in a pool with voucher bookings the subline names every kind of row it can hold.

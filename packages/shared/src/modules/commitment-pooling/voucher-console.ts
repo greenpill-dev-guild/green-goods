@@ -123,9 +123,11 @@ export type VoucherBookingService =
     }
   /**
    * A hub day: an undated pass of `hours`, whose report is due once the booking has started and
-   * null until the steward reports it.
+   * null until the steward reports it. `sent` is true once the promise is ReadyForConfirmation:
+   * only then is the visit fully reported, since a report whose send didn't go leaves the member
+   * unable to confirm.
    */
-  | { kind: "visit"; hours: number; report: VoucherVisitReport | null }
+  | { kind: "visit"; hours: number; report: VoucherVisitReport | null; sent: boolean }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
 export type VoucherBookingStage =

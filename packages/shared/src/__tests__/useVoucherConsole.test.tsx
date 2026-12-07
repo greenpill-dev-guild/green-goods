@@ -76,7 +76,7 @@ describe("live voucher console query lifecycle", () => {
             decimals: 6,
           },
           voucherUnits: 1_000_000n,
-          service: { kind: "visit", hours: 4, report: null },
+          service: { kind: "visit", hours: 4, report: null, sent: false },
           stage: { kind: "in-progress" },
         },
       ],

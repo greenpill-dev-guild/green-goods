@@ -9530,5 +9530,12 @@
   "hub.garden.pool.voucher.fact.visit": "Visita",
   "hub.garden.pool.voucher.fact.hubDay": "Dia no hub de {hours} horas",
   "hub.garden.pool.voucher.fact.report": "Relatório",
-  "hub.garden.pool.voucher.fact.notReported": "Ainda não informada"
+  "hub.garden.pool.voucher.fact.notReported": "Ainda não informada",
+  "hub.garden.pool.voucher.act.send": "Enviar para confirmação…",
+  "hub.garden.pool.voucher.queue.reportedNotSent": "Informado, não enviado",
+  "hub.garden.pool.voucher.queue.sent": "Enviado",
+  "hub.garden.pool.voucher.report.send": "Enviar para confirmação",
+  "hub.garden.pool.voucher.report.notSentTitle": "Informado, ainda não enviado",
+  "hub.garden.pool.voucher.report.notSentBody": "O relatório está na promessa, mas ainda não chegou a {name} para confirmar. Envie agora.",
+  "hub.garden.pool.voucher.row.notSent": "Não enviado"
 }
