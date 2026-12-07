@@ -133,17 +133,24 @@ export async function oneEvent(qa: QaCase, name: string, expected: Record<string
   );
   expect(result).toMatchObject(expected);
 }
+/** The App's pinned-document gateway, then its fallbacks. */
+const GATEWAYS = [
+  "https://greengoods.mypinata.cloud",
+  "https://gateway.pinata.cloud",
+  "https://ipfs.io",
+] as const;
+
 export async function metadata(page: Page, cid: string) {
   const key = cid.replace(/^ipfs:\/\//, "");
   if (!/^(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/.test(key))
     throw new Error("Invalid immutable document CID");
-  // The gateway sometimes drops a connection or answers late. Only this read is tried again, never
-  // the write before it.
+  // A gateway sometimes drops a connection or answers late. Only this read is tried again, never
+  // the write before it, through the App's own gateway and then its fallbacks
+  // (packages/shared/src/modules/data/ipfs/client.ts), in turn.
   for (let attempt = 1; ; attempt++) {
     try {
-      const reply = await page.request.get("https://gateway.pinata.cloud/ipfs/" + key, {
-        timeout: 30_000,
-      });
+      const gateway = GATEWAYS[(attempt - 1) % GATEWAYS.length];
+      const reply = await page.request.get(`${gateway}/ipfs/${key}`, { timeout: 30_000 });
       if (reply.ok() || attempt >= 5) {
         expect(reply.ok(), "the pinned document is readable").toBe(true);
         return reply.json();
