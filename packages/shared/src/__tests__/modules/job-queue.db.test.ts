@@ -5,6 +5,7 @@ import "fake-indexeddb/auto";
 
 import { createJobQueue } from "../../modules/job-queue/queue";
 import type { TransactionSender } from "../../modules/transactions/types";
+import { acquireWorkJobs } from "../../modules/work/work-confirmation";
 import { createJobQueueDependencies } from "../test-utils/job-queue-fakes";
 import { jobQueueDB } from "../../modules/job-queue/db";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
@@ -88,25 +89,36 @@ describe("modules/job-queue/db", () => {
       onTestFinished(async () => {
         await db.jobs.where("userAddress").equals(owner).delete();
       });
-      const deps = createJobQueueDependencies({ store: jobQueueDB });
+      const deps = createJobQueueDependencies({
+        store: jobQueueDB,
+        executionClaims: {
+          acquire: (jobId, scope) => acquireWorkJobs(scope ? [scope, jobId] : [jobId]),
+        },
+      });
       return { db, deps, queue: createJobQueue(deps) };
     }
 
     it("rolls back the proof when the send cannot be written", async () => {
       const { db, deps, queue } = await setupAdmission();
+      const priorMediaCount = await db.job_images.count();
+      const withPhoto = {
+        ...proof,
+        media: [createMockFile("photo bytes", "proof.jpg", "image/jpeg")],
+      };
       const add = db.jobs.add.bind(db.jobs);
       const write = vi.spyOn(db.jobs, "add").mockImplementation((job) => {
         if (job.kind === "confirmation") throw new Error("Follower write failed");
         return add(job);
       });
       try {
-        await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
+        await expect(queue.addProofAndSend(withPhoto, owner, chainId)).rejects.toThrow(
           "Follower write failed"
         );
       } finally {
         write.mockRestore();
       }
       expect(await queue.getJobs(owner)).toEqual([]);
+      expect(await db.job_images.count()).toBe(priorMediaCount);
       expect(deps.backgroundSync.request).not.toHaveBeenCalled();
     });
 
@@ -125,6 +137,38 @@ describe("modules/job-queue/db", () => {
       });
     });
 
+    it("stores proof photos, documents, and audio where the publisher reads them", async () => {
+      const { queue } = await setupAdmission();
+      const photo = createMockFile("photo bytes", "proof.jpg", "image/jpeg");
+      const document = createMockFile("report bytes", "report.pdf", "application/pdf");
+      const audio = createMockFile("audio bytes", "voice.webm", "audio/webm");
+      const { proofJobId } = await queue.addProofAndSend(
+        { ...proof, media: [photo, document], audioNotes: [audio] },
+        owner,
+        chainId
+      );
+      const media = (await jobQueueDB.getImagesForJob(proofJobId)).map(({ file }) => file);
+      expect(media.map(({ name, type }) => ({ name, type }))).toEqual(
+        [photo, document, audio].map(({ name, type }) => ({ name, type }))
+      );
+      await expect(Promise.all(media.map((file) => file.text()))).resolves.toEqual([
+        "photo bytes",
+        "report bytes",
+        "audio bytes",
+      ]);
+      await jobQueueDB.deleteJob(proofJobId);
+    });
+
+    it("offers a standalone follow-up for a proof that already has a send on record", async () => {
+      const { queue } = await setupAdmission();
+      const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      await jobQueueDB.amendJob(proofJobId, (job) => {
+        job.payload = { ...proof, sendCheckpoint: { transactionHash: `0x${"ab".repeat(32)}` } };
+      });
+      await expect(queue.addProofAndSend(proof, owner, chainId)).resolves.toEqual({ proofJobId });
+      expect(await queue.getJobs(owner)).toHaveLength(1);
+    });
+
     it("keeps a previously queued send when the proof's follower would conflict", async () => {
       const { queue } = await setupAdmission();
       const standalone = await queue.addJob("confirmation", send, owner, { chainId });
@@ -133,6 +177,82 @@ describe("modules/job-queue/db", () => {
       expect(admitted.followUpJobId).toBeUndefined();
       expect(stored.map((job) => job.id).sort()).toEqual([standalone, admitted.proofJobId].sort());
       expect(stored.find((job) => job.id === standalone)?.payload).toEqual(send);
+    });
+
+    it("refuses to attach a follower after a standalone send has read its proof", async () => {
+      const { deps, queue } = await setupAdmission();
+      const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      const { promise: checking, resolve: checkStarted } = Promise.withResolvers<void>();
+      const { promise: canSend, resolve: allowSend } = Promise.withResolvers<null>();
+      vi.spyOn(deps.connectivity, "canSend").mockImplementationOnce(() => {
+        checkStarted();
+        return canSend;
+      });
+      const sender = { authMode: "passkey" } as TransactionSender;
+      const running = queue.flush({ userAddress: owner, transactionSender: sender });
+      await checking;
+      try {
+        await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
+          "already-processing"
+        );
+      } finally {
+        allowSend(null);
+        await running;
+      }
+      expect(deps.executors.execute).toHaveBeenCalledExactlyOnceWith(
+        proofJobId,
+        expect.anything(),
+        chainId,
+        expect.anything()
+      );
+      expect(await queue.getJobs(owner)).toEqual([]);
+    });
+
+    it.each([
+      false,
+      true,
+    ])("serializes a proof upgrade against a discard (expired: %s)", async (expired) => {
+      const { db, queue } = await setupAdmission();
+      const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      const { promise: checked, resolve: checkedForFollowers } = Promise.withResolvers<void>();
+      const { promise: canDiscard, resolve: allowDiscard } = Promise.withResolvers<void>();
+      const getJobs = jobQueueDB.getJobs.bind(jobQueueDB);
+      const read = vi.spyOn(jobQueueDB, "getJobs").mockImplementationOnce(async (filter) => {
+        const jobs = await getJobs(filter);
+        checkedForFollowers();
+        await canDiscard;
+        return jobs;
+      });
+      onTestFinished(() => read.mockRestore());
+      const discarding = queue.discardJob(proofJobId);
+      const discardEnd = expired
+        ? expect(discarding).rejects.toThrow("submission-ownership-changed")
+        : expect(discarding).resolves.toBe(true);
+      await checked;
+      try {
+        if (expired) {
+          expect(await db.execution_claims.update(proofJobId, { expiresAt: 0 })).toBe(1);
+          await expect(queue.addProofAndSend(proof, owner, chainId)).resolves.toMatchObject({
+            proofJobId,
+            followUpJobId: expect.any(String),
+          });
+        } else {
+          await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
+            "already-processing"
+          );
+        }
+      } finally {
+        allowDiscard();
+        await discardEnd;
+      }
+      const stored = await queue.getJobs(owner);
+      if (expired) {
+        expect(stored.map(({ kind }) => kind).sort()).toEqual(["confirmation", "evidence"]);
+        expect(stored.find(({ kind }) => kind === "confirmation")?.payload).toEqual({
+          ...send,
+          afterEvidenceJobId: proofJobId,
+        });
+      } else expect(stored).toEqual([]);
     });
 
     it("holds a stale flush's standalone proof once its follower commits", async () => {

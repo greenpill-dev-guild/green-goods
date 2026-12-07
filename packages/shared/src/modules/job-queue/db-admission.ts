@@ -8,6 +8,7 @@ import { dependentWorkLinkPayload } from "../commitment-pooling/work-link-intent
 import { canonicalJobPayload, commitmentJobIdentity } from "../commitment-pooling/job-identity";
 import type { ProofAndSendAdmission } from "./ports";
 import {
+  hasRecordedSend,
   isTerminallyFailedJob,
   matchingCommitmentJob,
   payloadWithoutSendRecord,
@@ -230,34 +231,46 @@ export async function admitStoredProofAndSend(
     synced: false,
     meta: { chainId },
   });
+  const newProof = addedJob("evidence", proof);
+  const imageRows = await createJobMediaRows(newProof.id, newProof, newProof.createdAt);
   return retryOnceAfterQuotaCleanup(() =>
-    db.transaction("rw", db.jobs, async () => {
+    db.transaction("rw", [db.jobs, db.job_images, db.execution_claims], async () => {
       const jobs = await db.jobs.where("userAddress").equals(userAddress).toArray();
       const existingProof = matchingCommitmentJob(jobs, "evidence", proof);
       if (existingProof && !existingProof.same)
         throw new Error(`offline_job_identity_conflict:${existingProof.identity}`);
 
-      const lead = existingProof?.job ?? addedJob("evidence", proof);
+      const lead = existingProof?.job ?? newProof;
       const proofJobId = lead.id;
       const followerPayload = { ...send, afterEvidenceJobId: proofJobId };
       const existingSend = matchingCommitmentJob(jobs, "confirmation", followerPayload);
       const added = existingProof ? [] : [lead];
-      if (existingSend && !existingSend.same) {
-        if (!existingProof) await db.jobs.add(lead);
+      if (existingSend?.same) return { proofJobId, followUpJobId: existingSend.job.id, added };
+
+      // A standalone send or a discard may already be using the existing proof. Coordinate
+      // with its lease in the same write that would make the follower visible.
+      const lease = existingProof ? await db.execution_claims.get(proofJobId) : undefined;
+      if (lease && lease.expiresAt > Date.now()) throw new Error("already-processing");
+      const addProof = async () => {
+        await db.jobs.add(lead);
+        if (imageRows.length > 0) await db.job_images.bulkAdd(imageRows);
+      };
+      if (existingSend || lead.synced || hasRecordedSend(lead)) {
+        // An earlier submission stands. The promise can offer its standalone send.
+        if (!existingProof) await addProof();
         return { proofJobId, added };
       }
 
-      const follower = existingSend?.job ?? addedJob("confirmation", followerPayload);
+      // A suspended holder must not resume its standalone send or discard after the upgrade.
+      if (lease) await db.execution_claims.delete(proofJobId);
+      const follower = addedJob("confirmation", followerPayload);
       const followUpJobId = follower.id;
-      // Even an older standalone proof can be attached. A flush that saw it before this
-      // transaction must come back with the same follower before it starts a standalone send.
+      // A flush whose snapshot predates this transaction must come back with the follower.
       lead.meta = { ...lead.meta, followUpJobId };
       if (existingProof) await db.jobs.update(lead.id, { meta: lead.meta });
-      else await db.jobs.add(lead);
-      if (!existingSend) {
-        await db.jobs.add(follower);
-        added.push(follower);
-      }
+      else await addProof();
+      await db.jobs.add(follower);
+      added.push(follower);
       return { proofJobId, followUpJobId, added };
     })
   );

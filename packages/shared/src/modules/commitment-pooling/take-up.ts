@@ -23,7 +23,6 @@ import { claimScope } from "../job-queue/take-up-hold";
 import { holdWorkClaims } from "../job-queue/work-claims";
 import type { TransactionSender } from "../transactions/types";
 import { acquireWorkJobs } from "../work/work-confirmation";
-import { commitmentJobIdentity } from "./job-identity";
 import type { ClaimJobPayload } from "./job-types";
 
 /** How the take-up a work goes after ended in the tap. */
@@ -71,20 +70,11 @@ export async function takeUpBeforeWork(
   queue: TakeUpQueue
 ): Promise<TakeUpOutcome> {
   const { payload, owner, chainId, sender } = input;
-  if (!sender) {
-    await queue.addJob("claim", payload, owner, { chainId });
-    return { status: "queued" };
-  }
-
-  const claim = await acquireWorkJobs([claimScope(owner, payload)]);
-  if (!claim) {
-    const queued = await queue.getJobs(owner, { kind: "claim", synced: false });
-    const identity = commitmentJobIdentity("claim", payload);
-    if (queued.some((job) => commitmentJobIdentity(job.kind, job.payload) === identity))
-      return { status: "queued", reason: "already-processing" };
-    // Another tap can hold the scope before its claim is durable. Work must not go yet.
-    throw new TakeUpNotSent("The take-up could not be sent", false);
-  }
+  const scope = claimScope(owner, payload);
+  const claim = await acquireWorkJobs([scope]);
+  // A competing tap cannot hand work off while the owning tap can still decline
+  // and remove the claim. Leave the competing tap's draft available.
+  if (!claim) throw new TakeUpNotSent("The take-up could not be sent", false);
 
   const stopHolding = holdWorkClaims([claim]);
   let wake = false;
@@ -100,6 +90,10 @@ export async function takeUpBeforeWork(
         wake: false,
       }
     );
+    if (!sender) {
+      wake = true;
+      return { status: "queued" };
+    }
     const queued = await queue.getJobs(owner, { kind: "claim", synced: false });
     const queuedHere = queued.some(
       (job) => job.id === jobId && job.meta?.admissionToken === admissionToken
@@ -109,9 +103,12 @@ export async function takeUpBeforeWork(
     const result = await queue.processJob(jobId, {
       transactionSender: sender,
       explicit: true,
+      takeUpScope: scope,
       assertOwnership: claim.assertOwned,
     });
     if (result.success) return { status: "landed" };
+    if (result.error === "already-processing")
+      throw new TakeUpNotSent("The take-up could not be sent", false);
     if (result.skipped) {
       wake = true;
       return { status: "queued", ...(result.error ? { reason: result.error } : {}) };
@@ -119,7 +116,7 @@ export async function takeUpBeforeWork(
     // A take-up queued before this tap is left as it was: its own page offers its recovery.
     if (queuedHere) {
       await claim.assertOwned();
-      await queue.discardJob(jobId);
+      await queue.discardJob(jobId, undefined, scope);
     }
     throw new TakeUpNotSent(
       result.error ?? "The take-up could not be sent",

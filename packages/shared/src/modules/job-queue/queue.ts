@@ -4,6 +4,7 @@ import {
   commitmentJobIdentity,
   commitmentJobPrerequisite,
 } from "../commitment-pooling/job-identity";
+import { CLAIM_TTL_MS } from "./db";
 import { JobMaintenance } from "./job-maintenance";
 import { createJobProcessor } from "./process-job";
 import { processTogether } from "./process-together";
@@ -27,6 +28,7 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   const processJob = createJobProcessor({ ...deps, maintenance });
   let flushPromise: Promise<FlushResult> | null = null;
   let flushScope: string | null = null;
+  let claimWake: ReturnType<typeof setTimeout> | undefined;
   let cachedStorageQuota: Awaited<ReturnType<typeof deps.quota.get>> | null = null;
   let cachedStorageQuotaFetchedAt = 0;
   const detachLifecycle = deps.lifecycle.attach(() => undefined);
@@ -51,6 +53,16 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     } catch (error) {
       deps.logger.debug("[JobQueue] Failed to register background sync", { error });
     }
+  };
+
+  const retryHeldClaim = () => {
+    if (claimWake !== undefined) return;
+    // A reload can see the claim's lease before it expires. Request a fresh
+    // pass even if connectivity stays confirmed and no other wake comes in.
+    claimWake = setTimeout(() => {
+      claimWake = undefined;
+      requestSync();
+    }, CLAIM_TTL_MS);
   };
 
   const flushInternal = async (context: FlushContext): Promise<FlushResult> => {
@@ -86,8 +98,10 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       if (result.success) {
         processed += 1;
         unsent.delete(job.id);
-      } else if (result.skipped) skipped += 1;
-      else failed += 1;
+      } else if (result.skipped) {
+        skipped += 1;
+        if (job.kind === "claim" && result.error === "already-processing") retryHeldClaim();
+      } else failed += 1;
     };
     for (let index = 0; index < ordered.length; index += 1) {
       const job = ordered[index];
@@ -242,7 +256,13 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       return admitted;
     },
 
-    processJob,
+    async processJob(jobId, context) {
+      const job = await deps.store.getJob(jobId);
+      const scope = job?.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
+      return processJob(jobId, context, {
+        claimScope: scope === context.takeUpScope ? undefined : scope,
+      });
+    },
 
     processTogether: (leadJobId, followerJobId, context, batchBudget) =>
       processTogether(processJob, { leadJobId, followerJobId, context, batchBudget }),
@@ -289,6 +309,8 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       return deps.events.on("background:sync-requested", listener);
     },
     async cleanup() {
+      clearTimeout(claimWake);
+      claimWake = undefined;
       detachLifecycle();
       await deps.store.cleanup();
     },

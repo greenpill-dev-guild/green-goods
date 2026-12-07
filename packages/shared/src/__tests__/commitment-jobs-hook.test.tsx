@@ -522,6 +522,7 @@ describe("useCommitmentJobs", () => {
         transactionSender: mocks.sender,
         explicit: true,
         assertOwnership: expect.any(Function),
+        takeUpScope: expect.any(String),
       });
     });
 
@@ -552,7 +553,7 @@ describe("useCommitmentJobs", () => {
 
       await expect(taking).rejects.toBeInstanceOf(TakeUpNotSent);
       await expect(taking).rejects.toMatchObject({ declined });
-      expect(mocks.discardJob).toHaveBeenCalledWith("job-1");
+      expect(mocks.discardJob).toHaveBeenCalledWith("job-1", undefined, expect.any(String));
     });
 
     it("says an unexpected take-up failure as any act's, and leaves a decline to Submit's own copy", async () => {

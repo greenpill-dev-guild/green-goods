@@ -125,7 +125,9 @@ function createDefaultExecutorRegistry() {
 export function createDefaultJobQueueDependencies(): JobQueueDependencies {
   return {
     store: jobQueueDB,
-    executionClaims: { acquire: (jobId) => acquireWorkJobs([jobId]) },
+    executionClaims: {
+      acquire: (jobId, scope) => acquireWorkJobs(scope ? [scope, jobId] : [jobId]),
+    },
     events: jobQueueEventBus,
     executors: createDefaultExecutorRegistry(),
     admission: createCommitmentQueueAdmission({

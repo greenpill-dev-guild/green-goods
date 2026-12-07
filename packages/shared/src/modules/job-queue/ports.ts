@@ -25,6 +25,8 @@ export interface ProcessJobContext {
    * retry backoff: nothing is hammering the network when someone taps.
    */
   explicit?: boolean;
+  /** The scope already held by this take-up tap and checked by its assertOwnership. */
+  takeUpScope?: string;
   /**
    * Told when the wallet is asked and when the send is broadcast, as the queue's
    * `job:stage` event tells every screen. Report-only: it is never stored, never
@@ -123,7 +125,8 @@ export interface JobQueueStore {
   markJobSynced(id: string, txHash?: string): Promise<void>;
   markJobFailed(id: string, error: string): Promise<void>;
   markJobTerminalFailed(id: string, error: string): Promise<void>;
-  deleteJob(id: string): Promise<void>;
+  /** When given, verify the lead job's discard claim in the deletion transaction. */
+  deleteJob(id: string, discardClaim?: { jobId: string; token: string }): Promise<void>;
   getImagesForJob(jobId: string): Promise<Array<{ id: string; file: File; url: string }>>;
   getStats(userAddress: string): Promise<QueueStats>;
   storeClientWorkIdMapping(
@@ -274,7 +277,10 @@ export interface JobQueueConfig {
  * can start or be running while it runs. Null when a send holds the claim.
  */
 export interface JobQueueExecutionClaims {
-  acquire(jobId: string): Promise<{ release(): Promise<void> } | null>;
+  acquire(
+    jobId: string,
+    takeUpScope?: string
+  ): Promise<{ token?: string; release(): Promise<void> } | null>;
 }
 
 export interface JobQueueDependencies {
@@ -331,7 +337,11 @@ export interface JobQueueHandle {
    * known to be discardable and before its record goes, inside the same claim:
    * if it rejects, the discard stops and the job stays.
    */
-  discardJob(jobId: string, beforeDelete?: (job: Job) => Promise<void>): Promise<boolean>;
+  discardJob(
+    jobId: string,
+    beforeDelete?: (job: Job) => Promise<void>,
+    ownedTakeUpScope?: string
+  ): Promise<boolean>;
   getStats(userAddress: string): Promise<QueueStats>;
   getJobs(userAddress: string, filter?: { kind?: string; synced?: boolean }): Promise<Job[]>;
   getJobsWithImages(
