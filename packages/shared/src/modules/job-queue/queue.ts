@@ -4,6 +4,13 @@ import {
   commitmentJobIdentity,
   commitmentJobPrerequisite,
 } from "../commitment-pooling/job-identity";
+import {
+  PROOF_FOLLOWER_CHANGED,
+  proofAndSendBudget,
+  proofAndSendPair,
+  proofFollowerOf,
+} from "../commitment-pooling/proof-and-send";
+import { retainedWorkBroadcast } from "../work/work-confirmation";
 import { CLAIM_TTL_MS } from "./db";
 import { JobMaintenance } from "./job-maintenance";
 import { createJobProcessor } from "./process-job";
@@ -16,7 +23,7 @@ import type {
   JobQueueHandle,
   ProcessJobResult,
 } from "./ports";
-import { matchingCommitmentJob } from "./queue-policy";
+import { hasRecordedSend, matchingCommitmentJob } from "./queue-policy";
 import { createQueueReaders } from "./queue-readers";
 import { createJobRecovery } from "./job-recovery";
 import { claimScope } from "./take-up-hold";
@@ -109,7 +116,8 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       if (waitsInPass(job)) skipped += 1;
       else {
         try {
-          const follower = followerOf.get(job.id);
+          const follower =
+            job.kind === "evidence" ? proofFollowerOf(job, jobs) : followerOf.get(job.id);
           // A check that fails pairs nothing: the two go the plain way, one signature each.
           const budget =
             follower && context.sendsWith
@@ -158,6 +166,45 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     const result = { processed, failed, skipped };
     deps.events.emit("queue:sync-completed", { result });
     return result;
+  };
+
+  const processProofAct = async (job: Job, context: Parameters<typeof processJob>[1]) => {
+    const planAndSend = async () => {
+      const jobs = await deps.store.getJobs({ userAddress: job.userAddress, synced: false });
+      const pair = proofAndSendPair(jobs, job.id);
+      const canStartPair =
+        context.explicit &&
+        pair &&
+        !hasRecordedSend(pair.proof) &&
+        !hasRecordedSend(pair.send) &&
+        !retainedWorkBroadcast(pair.proof.id) &&
+        !retainedWorkBroadcast(pair.send.id);
+      const budget = canStartPair
+        ? await proofAndSendBudget(
+            context.transactionSender,
+            pair.proof.chainId || deps.config.defaultChainId
+          )
+        : null;
+      if (!pair || !budget) {
+        const result = await processJob(job.id, context, {
+          observedFollower: job.kind === "evidence" ? (pair?.send.id ?? null) : undefined,
+        });
+        return { result, changed: result.error === PROOF_FOLLOWER_CHANGED };
+      }
+      await recovery.retryJob(job.id === pair.proof.id ? pair.send.id : pair.proof.id);
+      const { lead, follower } = await processTogether(processJob, {
+        leadJobId: pair.proof.id,
+        followerJobId: pair.send.id,
+        context,
+        batchBudget: budget,
+      });
+      return {
+        result: job.id === pair.proof.id ? lead : follower,
+        changed: lead.error === PROOF_FOLLOWER_CHANGED,
+      };
+    };
+    const first = await planAndSend();
+    return first.changed ? (await planAndSend()).result : first.result;
   };
 
   return {
@@ -258,6 +305,8 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
 
     async processJob(jobId, context) {
       const job = await deps.store.getJob(jobId);
+      if (job && (job.kind === "evidence" || job.kind === "confirmation"))
+        return processProofAct(job, context);
       const scope = job?.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
       return processJob(jobId, context, {
         claimScope: scope === context.takeUpScope ? undefined : scope,

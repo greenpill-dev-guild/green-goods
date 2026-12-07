@@ -265,10 +265,7 @@ export async function admitStoredProofAndSend(
       if (lease) await db.execution_claims.delete(proofJobId);
       const follower = addedJob("confirmation", followerPayload);
       const followUpJobId = follower.id;
-      // A flush whose snapshot predates this transaction must come back with the follower.
-      lead.meta = { ...lead.meta, followUpJobId };
-      if (existingProof) await db.jobs.update(lead.id, { meta: lead.meta });
-      else await addProof();
+      if (!existingProof) await addProof();
       await db.jobs.add(follower);
       added.push(follower);
       return { proofJobId, followUpJobId, added };

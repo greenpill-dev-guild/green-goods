@@ -15,7 +15,7 @@ import { useQueueConfirmationSync } from "../hooks/work/useQueueConfirmationSync
 import { useUploadFailureToast } from "../hooks/work/useUploadFailureToast";
 import { useWorkUploadPreparation } from "../hooks/work/useWorkUploadPreparation";
 import { COMMITMENT_JOB_KINDS } from "../modules/commitment-pooling/job-types";
-import { sendsWithProof, sendWithItsPartner } from "../modules/commitment-pooling/proof-and-send";
+import { sendsWithProof } from "../modules/commitment-pooling/proof-and-send";
 import { jobQueue } from "../modules/job-queue/default-instance";
 import type { JobQueueHandle } from "../modules/job-queue/ports";
 import { gaveUpAfter, JOB_DISCARDED } from "../modules/job-queue/queue-policy";
@@ -450,17 +450,12 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
         try {
           // Only this job is sent, with its Add and Send half where the two go as one.
           const context = { transactionSender: sender ?? null, explicit: true };
-          const owner = currentUserAddress;
-          let result = await sendWithItsPartner(queue, { owner, jobId, context });
-          if (!result) {
-            await queue.retryJob(jobId);
+          await queue.retryJob(jobId);
+          let result = await queue.processJob(jobId, context);
+          // A creation's first pass only submits it. A wallet has no background
+          // flush to read it back, so make that second pass from this tap.
+          if (!result.success && result.skipped && result.txHash) {
             result = await queue.processJob(jobId, context);
-            // A creation's first pass only submits it; a second reads the new
-            // commitment back and completes the job. A wallet has no background
-            // flush to make that pass, so it is made here, in the same tap.
-            if (!result.success && result.skipped && result.txHash) {
-              result = await queue.processJob(jobId, context);
-            }
           }
           await refreshStats();
           if (result.success) {

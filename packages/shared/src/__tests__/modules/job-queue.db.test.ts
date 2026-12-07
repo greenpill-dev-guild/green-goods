@@ -4,7 +4,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import "fake-indexeddb/auto";
 
 import { createJobQueue } from "../../modules/job-queue/queue";
-import type { TransactionSender } from "../../modules/transactions/types";
+import { proofAndSendPair } from "../../modules/commitment-pooling/proof-and-send";
+import type { ContractCall, TransactionSender } from "../../modules/transactions/types";
 import { acquireWorkJobs } from "../../modules/work/work-confirmation";
 import { createJobQueueDependencies } from "../test-utils/job-queue-fakes";
 import { jobQueueDB } from "../../modules/job-queue/db";
@@ -179,8 +180,11 @@ describe("modules/job-queue/db", () => {
       expect(stored.find((job) => job.id === standalone)?.payload).toEqual(send);
     });
 
-    it("refuses to attach a follower after a standalone send has read its proof", async () => {
-      const { deps, queue } = await setupAdmission();
+    it.each([
+      false,
+      true,
+    ])("serializes a proof upgrade against a standalone send (expired: %s)", async (expired) => {
+      const { db, deps, queue } = await setupAdmission();
       const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
       const { promise: checking, resolve: checkStarted } = Promise.withResolvers<void>();
       const { promise: canSend, resolve: allowSend } = Promise.withResolvers<null>();
@@ -192,20 +196,36 @@ describe("modules/job-queue/db", () => {
       const running = queue.flush({ userAddress: owner, transactionSender: sender });
       await checking;
       try {
-        await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
-          "already-processing"
-        );
+        if (expired) {
+          expect(await db.execution_claims.update(proofJobId, { expiresAt: 0 })).toBe(1);
+          await expect(queue.addProofAndSend(proof, owner, chainId)).resolves.toMatchObject({
+            proofJobId,
+            followUpJobId: expect.any(String),
+          });
+        } else {
+          await expect(queue.addProofAndSend(proof, owner, chainId)).rejects.toThrow(
+            "already-processing"
+          );
+        }
       } finally {
         allowSend(null);
         await running;
       }
-      expect(deps.executors.execute).toHaveBeenCalledExactlyOnceWith(
-        proofJobId,
-        expect.anything(),
-        chainId,
-        expect.anything()
-      );
-      expect(await queue.getJobs(owner)).toEqual([]);
+      if (expired) {
+        expect(deps.executors.execute).not.toHaveBeenCalled();
+        expect((await queue.getJobs(owner)).map(({ kind }) => kind).sort()).toEqual([
+          "confirmation",
+          "evidence",
+        ]);
+      } else {
+        expect(deps.executors.execute).toHaveBeenCalledExactlyOnceWith(
+          proofJobId,
+          expect.anything(),
+          chainId,
+          expect.anything()
+        );
+        expect(await queue.getJobs(owner)).toEqual([]);
+      }
     });
 
     it.each([
@@ -255,9 +275,82 @@ describe("modules/job-queue/db", () => {
       } else expect(stored).toEqual([]);
     });
 
-    it("holds a stale flush's standalone proof once its follower commits", async () => {
+    it.each([
+      { start: "proof", authMode: "passkey" },
+      { start: "send", authMode: "passkey" },
+      { start: "proof", authMode: "wallet" },
+    ] as const)("plans direct Send Now from the $start with a $authMode", async ({
+      start,
+      authMode,
+    }) => {
       const { deps, queue } = await setupAdmission();
       const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      let followUpJobId: string;
+      const admitPair = async () => {
+        const admitted = await queue.addProofAndSend(proof, owner, chainId);
+        followUpJobId = admitted.followUpJobId!;
+      };
+      if (start === "send") await admitPair();
+      else {
+        const getJobs = jobQueueDB.getJobs.bind(jobQueueDB);
+        const read = vi.spyOn(jobQueueDB, "getJobs").mockImplementationOnce(async (filter) => {
+          const stale = await getJobs(filter);
+          expect(proofAndSendPair(stale, proofJobId)).toBeNull();
+          await admitPair();
+          return stale;
+        });
+        onTestFinished(() => read.mockRestore());
+      }
+      const sendSingle = vi.fn().mockResolvedValue({ hash: "0xsingle", sponsored: true });
+      const sendAtomicBatch = vi.fn().mockResolvedValue({ hash: "0xbatch", sponsored: true });
+      const sender = {
+        authMode,
+        supportsSponsorship: true,
+        supportsBatching: false,
+        canSendAtomicBatch: async () => authMode === "passkey",
+        sendContractCall: sendSingle,
+        sendAtomicBatch,
+      } as unknown as TransactionSender;
+      vi.mocked(deps.executors.execute).mockImplementation(async (_id, job, _chainId, sender) => {
+        const { hash } = await sender.sendContractCall({
+          address: owner,
+          abi: [],
+          functionName: job.kind === "evidence" ? "attachEvidence" : "submitForConfirmation",
+          args: [],
+        });
+        return { status: "complete", txHash: hash };
+      });
+      const context = { transactionSender: sender, explicit: true };
+      const first = await queue.processJob(
+        start === "proof" ? proofJobId : followUpJobId!,
+        context
+      );
+      expect(first).toMatchObject({
+        success: true,
+        txHash: authMode === "passkey" ? "0xbatch" : "0xsingle",
+      });
+      const calls = ["attachEvidence", "submitForConfirmation"];
+      if (authMode === "passkey") {
+        expect(sendSingle).not.toHaveBeenCalled();
+        expect(sendAtomicBatch).toHaveBeenCalledOnce();
+        expect(
+          sendAtomicBatch.mock.calls[0]?.[0].map((call: ContractCall) => call.functionName)
+        ).toEqual(calls);
+      } else {
+        expect(sendAtomicBatch).not.toHaveBeenCalled();
+        expect(sendSingle).toHaveBeenCalledOnce();
+        await expect(queue.processJob(followUpJobId!, context)).resolves.toMatchObject({
+          success: true,
+        });
+        expect(sendSingle.mock.calls.map(([call]) => call.functionName)).toEqual(calls);
+      }
+      expect(await queue.getJobs(owner)).toEqual([]);
+    });
+
+    it("holds a stale flush after a late upload checkpoint rewrites its proof", async () => {
+      const { deps, queue } = await setupAdmission();
+      const proofJobId = await queue.addJob("evidence", proof, owner, { chainId });
+      const oldProof = (await jobQueueDB.getJob(proofJobId))!;
       const { promise: snapshot, resolve: sawProof } = Promise.withResolvers<void>();
       const { promise: continueFlush, resolve: resumeFlush } = Promise.withResolvers<void>();
       const getJobs = jobQueueDB.getJobs.bind(jobQueueDB);
@@ -275,6 +368,11 @@ describe("modules/job-queue/db", () => {
         const admitted = await queue.addProofAndSend(proof, owner, chainId);
         expect(admitted.proofJobId).toBe(proofJobId);
         expect(admitted.followUpJobId).toEqual(expect.any(String));
+        // A publisher that started on the old row writes its upload checkpoint back.
+        await jobQueueDB.updateJob({
+          ...oldProof,
+          meta: { ...oldProof.meta, evidenceUploads: { files: { bytes: { cid: "bafy-photo" } } } },
+        });
       } finally {
         resumeFlush();
       }

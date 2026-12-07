@@ -20,16 +20,14 @@
 
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { Job } from "../../types/job-queue";
-import type {
-  FlushContext,
-  JobQueueHandle,
-  ProcessJobContext,
-  ProcessJobResult,
-} from "../job-queue/ports";
+import type { FlushContext } from "../job-queue/ports";
 import { type BatchRail, isBatchEnabled } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { commitmentJobPrerequisite } from "./job-identity";
+import { isTerminallyFailedJob } from "../job-queue/queue-policy";
+
+export const PROOF_FOLLOWER_CHANGED = "proof-follower-changed";
 
 const ARBITRUM_CEILINGS = {
   maxCalls: 2,
@@ -88,6 +86,12 @@ function isSendBehindProof(
   );
 }
 
+/** The durable confirmation job is the source of the proof's pairing. */
+export function proofFollowerOf(lead: Pick<Job, "id" | "kind">, jobs: readonly Job[]) {
+  const followers = jobs.filter((job) => !job.synced && isSendBehindProof(lead, job));
+  return followers.find((job) => !isTerminallyFailedJob(job)) ?? followers[0];
+}
+
 /**
  * The proof and the send of one Add and Send, when `jobId` is either and both
  * still wait in the queue.
@@ -99,10 +103,10 @@ export function proofAndSendPair(
   const waiting = jobs.filter((job) => !job.synced);
   const self = waiting.find((job) => job.id === jobId);
   if (!self) return null;
-  const send =
-    self.kind === "evidence" ? waiting.find((job) => isSendBehindProof(self, job)) : self;
-  const proof = send && waiting.find((job) => isSendBehindProof(job, send));
-  return proof && send ? { proof, send } : null;
+  const proof =
+    self.kind === "evidence" ? self : waiting.find((job) => isSendBehindProof(job, self));
+  const send = proof && proofFollowerOf(proof, waiting);
+  return proof && send && (jobId === proof.id || jobId === send.id) ? { proof, send } : null;
 }
 
 /** The background flush's pairing (`FlushContext.sendsWith`): only a proof and its send. */
@@ -113,25 +117,4 @@ export function sendsWithProof(
     isSendBehindProof(lead, follower)
       ? proofAndSendBudget(sender, lead.chainId || DEFAULT_CHAIN_ID)
       : Promise.resolve(null);
-}
-
-/**
- * Send Now on either half of an Add and Send, where the rail sends both as one
- * request: both get a fresh run and go together, and the result is the one of
- * the half the person pressed. Null when the act goes on its own.
- */
-export async function sendWithItsPartner(
-  queue: Pick<JobQueueHandle, "getJobs" | "retryJob" | "processTogether">,
-  input: { owner: string; jobId: string; context: ProcessJobContext }
-): Promise<ProcessJobResult | null> {
-  const { owner, jobId, context } = input;
-  const pair = proofAndSendPair(await queue.getJobs(owner), jobId);
-  const budget = pair
-    ? await proofAndSendBudget(context.transactionSender, pair.proof.chainId || DEFAULT_CHAIN_ID)
-    : null;
-  if (!pair || !budget) return null;
-  await queue.retryJob(pair.proof.id);
-  await queue.retryJob(pair.send.id);
-  const sent = await queue.processTogether(pair.proof.id, pair.send.id, context, budget);
-  return jobId === pair.send.id ? sent.follower : sent.lead;
 }

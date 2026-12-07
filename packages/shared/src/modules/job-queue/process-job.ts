@@ -1,3 +1,4 @@
+import { PROOF_FOLLOWER_CHANGED, proofFollowerOf } from "../commitment-pooling/proof-and-send";
 import { BatchConfirmationPendingError, BundleIncompleteError } from "../transactions/batch-types";
 import { withSendStageReports } from "../transactions/send-stage";
 import { ReceiptWaitLimitError, type TransactionSender } from "../transactions/types";
@@ -193,21 +194,21 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       if (started || explicit) deps.analytics.jobSkipped(job.kind, error, { explicit, started });
       return { success: false, error, skipped: true, ...(txHash ? { txHash } : {}) };
     };
-    const follower = job.meta?.followUpJobId;
-    if (
-      observedFollower !== undefined &&
-      typeof follower === "string" &&
-      follower !== observedFollower
-    ) {
-      const paired = await deps.store.getJob(follower);
-      if (paired && !paired.synced) return skipped("proof-follower-changed");
-    }
     const sendBlocked = await deps.connectivity.canSend();
     if (sendBlocked) return skipped(sendBlocked);
 
     // The hold is on sending. A job whose send is already recorded is only
     // confirmed from here, so a background pass must still be able to settle it.
     const alreadySent = hasRecordedSend(job) || Boolean(retainedWorkBroadcast(jobId));
+    if (job.kind === "evidence" && !alreadySent) {
+      const confirmations = await deps.store.getJobs({
+        userAddress: job.userAddress,
+        kind: "confirmation",
+        synced: false,
+      });
+      if ((proofFollowerOf(job, confirmations)?.id ?? null) !== (observedFollower ?? null))
+        return skipped(PROOF_FOLLOWER_CHANGED);
+    }
     if (job.meta?.requiresExplicitSend && !context.explicit && !alreadySent) {
       return skipped("send-requires-explicit");
     }

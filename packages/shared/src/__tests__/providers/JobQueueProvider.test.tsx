@@ -999,44 +999,6 @@ describe("providers/JobQueueProvider", () => {
       }
     });
 
-    it("sends either half of an Add and Send with the other as one request, where the rail can", () =>
-      asListedPasskey(async () => {
-        // No automatic flush may run beside it in this test.
-        const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
-        try {
-          const { queue, result } = renderWithQueue({ success: true, txHash: "0xabc" });
-          vi.mocked(queue.getJobs).mockResolvedValue([
-            { id: "proof", kind: "evidence", synced: false, chainId: 42161, payload: {} },
-            {
-              id: "send",
-              kind: "confirmation",
-              synced: false,
-              chainId: 42161,
-              payload: { action: "submit", afterEvidenceJobId: "proof" },
-            },
-          ] as never);
-          vi.mocked(queue.processTogether).mockResolvedValue({
-            lead: { success: true, txHash: "0xabc" },
-            follower: { success: true, txHash: "0xabc" },
-          });
-
-          await act(async () => result.current.retryAndSend("send"));
-
-          expect(queue.retryJob).toHaveBeenCalledWith("proof");
-          expect(queue.retryJob).toHaveBeenCalledWith("send");
-          expect(queue.processTogether).toHaveBeenCalledWith(
-            "proof",
-            "send",
-            { transactionSender: mockTransactionSender, explicit: true },
-            expect.objectContaining({ maxCalls: 2, sponsorship: "required" })
-          );
-          expect(queue.processJob).not.toHaveBeenCalled();
-          expect(queueToasts.syncSuccess).toHaveBeenCalledWith(1);
-        } finally {
-          confirmed.mockRestore();
-        }
-      }));
-
     it("says the job is still queued when it cannot be sent now", async () => {
       const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
       try {

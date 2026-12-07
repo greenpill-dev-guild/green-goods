@@ -30,7 +30,10 @@ import type {
   EvidenceJobPayload,
   WorkLinkJobPayload,
 } from "../../modules/commitment-pooling/jobs";
-import { proofAndSendBudget } from "../../modules/commitment-pooling/proof-and-send";
+import {
+  PROOF_FOLLOWER_CHANGED,
+  proofAndSendBudget,
+} from "../../modules/commitment-pooling/proof-and-send";
 import type { JobSendPhase, ProcessJobResult } from "../../modules/job-queue/ports";
 import type { BatchBudget } from "../../modules/transactions/batch-types";
 import {
@@ -297,7 +300,7 @@ async function sendFromTap(
   if (!sender) throw new Error("Sign in before sending a commitment");
   await jobQueue.retryJob(jobId);
   if (withSend) await jobQueue.retryJob(withSend.jobId);
-  const result = withSend
+  let result = withSend
     ? (
         await jobQueue.processTogether(
           jobId,
@@ -307,6 +310,7 @@ async function sendFromTap(
         )
       ).lead
     : await sendAndSettle(jobId, sender, report);
+  if (result.error === PROOF_FOLLOWER_CHANGED) result = await sendAndSettle(jobId, sender, report);
   if (await toldEnding(jobId, result, report)) return;
 
   if (isCancelledTxError(result.error)) {
