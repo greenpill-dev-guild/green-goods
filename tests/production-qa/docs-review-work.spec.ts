@@ -4,8 +4,8 @@
 // gardener sent and nobody has decided: the Pending queue, a submission's evidence and Steward
 // Review, Approve waiting for a confidence level, Reject Work asking why, and on the phone To
 // Review, Approve and Reject, and Add Feedback starting on Medium. Every decision is left
-// unsent, so the work stays Pending; the decisions, their messages and the chat steps are named
-// blocked steps.
+// unsent, so the work stays Pending. docs-review-work.writes.ts sends the decisions on this job's
+// own fixture Work; the chat steps are a named blocked step.
 import type { Locator, Page } from "@playwright/test";
 import { go } from "./hub-review";
 import {
@@ -188,26 +188,25 @@ test.describe("Review Work, walked as the steward", () => {
       feedback.getByRole("radio", { name: "Medium confidence" }),
       "Confidence starts on Medium"
     ).toHaveAttribute("aria-checked", "true");
-    await expect(feedback.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
-    await feedback.getByRole("button", { name: "Cancel", exact: true }).click();
+    // Cancel and Submit sit in the bar under the sheet (Work.tsx's work-approval-action-bar).
+    await expect(bar.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
+    await bar.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(feedback.getByRole("heading", { name: "Add Feedback" })).not.toBeInViewport();
     await open("Reject");
     await expect(
-      feedback.getByRole("button", { name: "Submit", exact: true }),
+      bar.getByRole("button", { name: "Submit", exact: true }),
       "a rejection needs a reason"
     ).toBeDisabled();
     await feedback.locator("#approval-feedback-input").fill("SYNTHETIC QA ONLY: not sent");
-    await expect(feedback.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
-    await feedback.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(bar.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
+    await bar.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(qa.writes, "no decision was sent").toHaveLength(0);
     judge(drift);
   });
 
+  // The dashboard and phone decisions are sent by docs-review-work.writes.ts, on this job's own
+  // fixture Work, under Afo's approval; the real Pending work stays Pending.
   const writes: Record<string, string> = {
-    "Approve or Reject Work, and Approval submitted or Decision submitted":
-      "A decision is permanent and recorded for anyone to read, so it needs Afo's scope for separate disposable Work, sent by the QA gardener and decided by the QA steward; the real Pending work stays Pending.",
-    "Submit in the app, and Work approved or Work rejected":
-      "The same decision sent from the phone, under the same scope.",
     "Steps in chat (REVIEW, Check and sign, Record Decision)":
       "Chat review runs in the Telegram bot, which the browser suite cannot drive; it needs the linked chat fixture and a decision scope.",
   };
