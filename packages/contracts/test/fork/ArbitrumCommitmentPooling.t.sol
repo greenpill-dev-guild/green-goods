@@ -903,6 +903,71 @@ contract ArbitrumCommitmentPoolingForkTest is ForkTestBase {
         assertTrue(commitment.contributorsFrozen);
     }
 
+    /// @notice PRD-1608: a 120-work goal is one commitment. Its works link and count in batches of 40.
+    /// @dev Rounds one and two link 40 works each and approve them through the live resolver bridge.
+    ///      Round three approves 40 works before they are linked, so the bridge no-ops, then links
+    ///      them and catches all 40 up in one `syncWorkDecisions` call, the per-call ceiling. The
+    ///      120th decision completes the requirement and runs the full freshness scan.
+    function testCommitmentPooling_linksAndCountsA120WorkCommitmentInBatchesOfFortyOnFork() public {
+        uint32 target = 120;
+        uint256 batch = 40;
+        assertGe(pooling.MAX_LINKED_WORKS_PER_COMMITMENT(), target, "the bound must admit the pilot goal");
+
+        ICommitmentPoolingModule.CreateCommitmentParams memory params = _baseOfferParams(keccak256("fork-offer-120"));
+        params.requirements = new ICommitmentPoolingModule.CommitmentRequirementInput[](1);
+        params.requirements[0] =
+            ICommitmentPoolingModule.CommitmentRequirementInput({ actionUID: actionUID, requiredCount: target });
+        vm.prank(provider);
+        uint256 commitmentId = pooling.createCommitment(params);
+        vm.prank(recipient);
+        pooling.claimCommitment(commitmentId, ICommitmentPoolingModule.ClaimType.Individual, gardenAccount);
+
+        for (uint256 round = 0; round < 2; round++) {
+            bytes32[] memory works = _submitAndLinkWorks(commitmentId, round, batch);
+            for (uint256 i = 0; i < batch; i++) {
+                _submitWorkApproval(forkOperator, gardenAccount, actionUID, works[i]);
+            }
+            assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, (round + 1) * batch);
+        }
+        assertEq(
+            uint256(pooling.getCommitment(commitmentId).state),
+            uint256(ICommitmentPoolingModule.CommitmentState.Accepted),
+            "80 of 120 must not flip readiness"
+        );
+
+        bytes32[] memory lateWorks = new bytes32[](batch);
+        bytes32[] memory lateDecisions = new bytes32[](batch);
+        for (uint256 i = 0; i < batch; i++) {
+            lateWorks[i] = _submitWorkAttestation(provider, gardenAccount, actionUID);
+            lateDecisions[i] = _submitWorkApproval(forkOperator, gardenAccount, actionUID, lateWorks[i]);
+        }
+        for (uint256 i = 0; i < batch; i++) {
+            vm.prank(provider);
+            pooling.linkWork(commitmentId, lateWorks[i], 0, keccak256(abi.encode("fork-link-120", uint256(2), i)));
+        }
+        assertEq(pooling.getLinkedWorkUIDs(commitmentId).length, target);
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, 2 * batch, "pre-link approvals wait for sync");
+
+        vm.prank(forkOperator);
+        uint256 gasBefore = gasleft();
+        pooling.syncWorkDecisions(commitmentId, lateDecisions);
+        emit log_named_uint("sync 40 and freeze 120 linked works, gas", gasBefore - gasleft());
+
+        assertEq(pooling.getRequirement(commitmentId, 0).approvedCount, target);
+        assertEq(pooling.getContributor(commitmentId, provider).approvedWorkCredits, target);
+        assertEq(pooling.getContributor(commitmentId, provider).uncountedLinkedWorkCount, 0);
+        ICommitmentPoolingModule.Commitment memory ready = pooling.getCommitment(commitmentId);
+        assertEq(uint256(ready.state), uint256(ICommitmentPoolingModule.CommitmentState.ReadyForConfirmation));
+        assertTrue(ready.contributorsFrozen);
+        assertEq(ready.totalVerifiedCredits, target);
+
+        vm.prank(recipient);
+        pooling.confirmFulfillment(commitmentId);
+        assertEq(
+            uint256(pooling.getCommitment(commitmentId).state), uint256(ICommitmentPoolingModule.CommitmentState.Fulfilled)
+        );
+    }
+
     /// @notice Recognition over credits earned from real attestations, not seeded counters.
     function testRecognitionSnapshotOverRealCredits() public {
         uint256 commitmentId = _fulfilledCommitment();
@@ -1151,6 +1216,22 @@ contract ArbitrumCommitmentPoolingForkTest is ForkTestBase {
             ICommitmentPoolingModule.CommitmentRequirementInput({ actionUID: actionUID, requiredCount: 1 });
         vm.prank(provider);
         return pooling.createCommitment(params);
+    }
+
+    function _submitAndLinkWorks(
+        uint256 commitmentId,
+        uint256 round,
+        uint256 count
+    )
+        private
+        returns (bytes32[] memory works)
+    {
+        works = new bytes32[](count);
+        for (uint256 i = 0; i < count; i++) {
+            works[i] = _submitWorkAttestation(provider, gardenAccount, actionUID);
+            vm.prank(provider);
+            pooling.linkWork(commitmentId, works[i], 0, keccak256(abi.encode("fork-link-120", round, i)));
+        }
     }
 
     function _fulfilledCommitment() private returns (uint256 commitmentId) {

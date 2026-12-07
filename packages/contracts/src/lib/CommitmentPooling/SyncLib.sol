@@ -85,9 +85,9 @@ library CommitmentPoolingSyncLib {
         ICommitmentPoolingModule.Commitment storage commitment =
             CommitmentPoolingGuardLib.requireAcceptedUnfrozen(commitments, commitmentId);
         CommitmentPoolingGuardLib.requirePoolSteward(env, commitment.poolId, pools[commitment.poolId]);
-        if (decisionUIDs.length > CommitmentPoolingCommonLib.MAX_LINKED_WORKS_PER_COMMITMENT) {
+        if (decisionUIDs.length > CommitmentPoolingCommonLib.MAX_WORK_DECISIONS_PER_SYNC) {
             revert ICommitmentPoolingModule.TooManyLinkedWorks(
-                decisionUIDs.length, CommitmentPoolingCommonLib.MAX_LINKED_WORKS_PER_COMMITMENT
+                decisionUIDs.length, CommitmentPoolingCommonLib.MAX_WORK_DECISIONS_PER_SYNC
             );
         }
 

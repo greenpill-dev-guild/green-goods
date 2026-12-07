@@ -115,6 +115,20 @@ contract CommitmentPoolingSyncTest is CommitmentPoolingFixture {
         module.syncWorkDecisions(commitmentId, _uids(approvalUID));
     }
 
+    /// @notice PRD-1608 raised the linked-works total to 500, but one catch-up call still replays at most 40.
+    function testSyncWorkDecisions_replaysAtMostFortyDecisionsPerCall() public {
+        uint256 commitmentId = _acceptedDomainImpact(keccak256("sync-batch-bound"));
+        assertGt(module.MAX_LINKED_WORKS_PER_COMMITMENT(), 40);
+        bytes32[] memory supplied = new bytes32[](41);
+        for (uint256 i = 0; i < supplied.length; i++) {
+            supplied[i] = keccak256(abi.encode("sync-batch-bound", i));
+        }
+
+        vm.expectRevert(abi.encodeWithSelector(ICommitmentPoolingModule.TooManyLinkedWorks.selector, 41, 40));
+        vm.prank(POOL_STEWARD);
+        module.syncWorkDecisions(commitmentId, supplied);
+    }
+
     function testSyncAppliesTheCurrentDecisionAndCountsTheRequirement() public {
         uint256 commitmentId = _acceptedDomainImpact(keccak256("sync-applies"));
         _link(commitmentId, WORK_A, 0);
