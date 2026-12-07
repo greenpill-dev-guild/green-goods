@@ -62,8 +62,9 @@ test("DOCS-022 Mint Impact Certificate guide step: the Hub's Hypercerts tab list
     "true",
     { timeout: 30_000 }
   );
-  const listed = hub.locator("section.review-results-shell li");
-  const empty = hub.getByText("No hypercerts yet", { exact: true });
+  const region = hub.getByRole("region", { name: "Hypercerts" });
+  const listed = region.getByRole("listitem");
+  const empty = region.getByRole("heading", { name: "No hypercerts yet" });
   await expect(listed.first().or(empty).first()).toBeVisible({ timeout: 45_000 });
   if (await empty.isVisible()) {
     await expect(

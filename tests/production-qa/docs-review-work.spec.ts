@@ -51,6 +51,17 @@ async function reviewable(hub: Page, cards: Locator): Promise<Locator> {
 /** Your Work's To Review, opened from Home, with its row for the QA garden. */
 async function toReview(app: Page): Promise<void> {
   const button = app.getByTestId("work-dashboard-button");
+  // A steward of more than one garden first picks the garden Home opens in.
+  const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
+  await expect(button.or(choose).first(), "Home settles").toBeVisible({ timeout: 45_000 });
+  if (await choose.isVisible()) {
+    if (!profile.gardenName) blocked("Needs the named QA garden to choose it.");
+    const name = profile.gardenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await app
+      .getByRole("region", { name: "Your Gardens" })
+      .getByRole("button", { name: new RegExp(`^${name}\\b`) })
+      .click();
+  }
   await expect(button, "Home's Your Work button").toBeEnabled({ timeout: 45_000 });
   await button.click();
   const sheet = app.getByRole("dialog", { name: "Your Work" });

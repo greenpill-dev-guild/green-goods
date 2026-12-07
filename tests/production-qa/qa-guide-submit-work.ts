@@ -59,7 +59,8 @@ async function chooseAction(app: Page, drift: string[]): Promise<Locator> {
 
   // The area chips narrow the list; they choose nothing.
   const chips = app.getByRole("group", { name: "Domains", exact: true });
-  const action = actions.getByRole("option", { name: new RegExp(`^${TWO_PHOTO_ACTION}\\b`) });
+  // An action's name starts with its area: "Waste Repair Event 2 media items required".
+  const action = actions.getByRole("option", { name: new RegExp(`\\b${TWO_PHOTO_ACTION}\\b`) });
   if (await chips.isVisible()) {
     await expect(chips.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
       "aria-pressed",
