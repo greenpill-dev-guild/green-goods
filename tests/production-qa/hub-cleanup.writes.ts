@@ -9,7 +9,7 @@
 // - in the QA garden's own pool (never the root garden's);
 // - live, with the slot held by the QA gardener, as the chain reads it at send time;
 // - titled "SYNTHETIC QA ONLY - …" in the promise's pinned metadata, and the Hub's inspector shows
-//   the same title;
+//   that title;
 // - no reward (consideration amount 0);
 // - not the decline fixture PWA-085 and PWA-103 keep open, and not placed by this job.
 // It cancels an offered, requested or accepted one with a recorded reason (cancelCommitment), and
@@ -193,8 +193,10 @@ const reasonFor = (id: bigint) =>
 
 /** Cancels one vetted promise from its inspector, with a recorded reason. */
 async function cancel(qa: QaCase, hub: Page, garden: Address, c: Candidate, gardener: Address) {
-  const { dialog, panel } = await openInspector(hub, garden, c.id);
-  await expect(dialog.getByRole("heading").first()).toHaveText(c.title, { timeout: 45_000 });
+  const { panel } = await openInspector(hub, garden, c.id);
+  await expect(panel.getByText(c.title, { exact: true }).first()).toBeVisible({
+    timeout: 45_000,
+  });
   const button = panel.getByRole("button", { name: /^Cancel Promise(?:…|\.\.\.)$/ });
   if (!(await button.count()) || !(await button.first().isEnabled())) return false;
   await button.first().click();
@@ -284,8 +286,10 @@ test("QA-CLEANUP-PREVIEW List the synthetic promises holding the QA gardener's s
   // The first promise the cleanup would cancel shows the act in its inspector, read and backed out.
   const first = candidates.find((c) => c.act === "cancel");
   if (first) {
-    const { dialog, panel } = await openInspector(hub, garden, first.id);
-    await expect(dialog.getByRole("heading").first()).toHaveText(first.title, { timeout: 45_000 });
+    const { panel } = await openInspector(hub, garden, first.id);
+    await expect(panel.getByText(first.title, { exact: true }).first()).toBeVisible({
+      timeout: 45_000,
+    });
     await panel.getByRole("button", { name: /^Cancel Promise(?:…|\.\.\.)$/ }).click();
     const confirmDialog = hub.getByRole("dialog", { name: "Cancel This Promise" });
     await expect(
@@ -293,6 +297,14 @@ test("QA-CLEANUP-PREVIEW List the synthetic promises holding the QA gardener's s
     ).toBeDisabled();
     await confirmDialog.getByRole("button", { name: "Keep It Live", exact: true }).click();
     await expect(confirmDialog).toBeHidden();
+  }
+  // The first promise it would confirm is listed in Review → Confirm with Confirm Kept.
+  const ready = candidates.find((c) => c.act === "confirm");
+  if (ready) {
+    await hub.goto(new URL("/review/confirm?gardenId=" + garden, profile.hubOrigin).href);
+    const row = hub.getByTestId("review-confirm-" + ready.id);
+    await expect(row).toContainText(ready.title, { timeout: 60_000 });
+    await expect(row.getByRole("button", { name: /^Confirm Kept/ })).toBeEnabled();
   }
   expect(qa.broadcasts).toHaveLength(0);
   if (!candidates.some((c) => c.act))
