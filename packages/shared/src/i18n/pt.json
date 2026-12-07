@@ -9310,6 +9310,8 @@
   "hub.garden.pool.voucher.live.aboveDeposit": "A devolução não pode exceder os {limit} vales da reserva",
   "hub.garden.pool.voucher.live.returnHint": "Até {limit} vales, conforme os termos de serviço e devolução acordados",
   "hub.garden.pool.voucher.live.indexerUnavailable": "Não foi possível carregar as reservas com vales. O indexador pode estar sincronizando. Atualize antes de aprovar ou aceitar uma reserva.",
+  "hub.garden.pool.voucher.live.routeChanged": "Não é possível mostrar as reservas com vales porque os contratos de vales mudaram e precisam de uma revisão da equipe. Não aprove nem aceite uma reserva até a revisão terminar.",
+  "hub.garden.pool.voucher.live.chainUnavailable": "Não foi possível ler as reservas com vales da rede. Tente novamente em alguns minutos antes de aprovar ou aceitar uma reserva.",
   "hub.garden.pool.voucher.live.transferFailed": "A transferência de vales não foi concluída",
   "hub.garden.pool.voucher.live.transferPending": "A transferência de vales precisa ser concluída",
   "hub.garden.pool.voucher.live.paused": "Reserva de vales pausada",

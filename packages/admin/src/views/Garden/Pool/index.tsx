@@ -231,14 +231,27 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
     ) : null;
 
   // The voucher read failed or came back short: either way it warns about what the queue shows.
+  // A failed read names its cause, because a contract change never clears on refresh.
   const voucherNotice =
     pool.chainId !== 42161 ? null : vouchers.snapshot.status === "unavailable" ? (
       <Alert variant="warning">
-        {formatMessage({
-          id: "hub.garden.pool.voucher.live.indexerUnavailable",
-          defaultMessage:
-            "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
-        })}
+        {vouchers.snapshot.reason === "route-changed"
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.live.routeChanged",
+              defaultMessage:
+                "Voucher bookings can’t be shown because the voucher contracts changed and need a team review. Don’t approve or accept a booking until the review is done.",
+            })
+          : vouchers.snapshot.reason === "chain-unreadable"
+            ? formatMessage({
+                id: "hub.garden.pool.voucher.live.chainUnavailable",
+                defaultMessage:
+                  "Voucher bookings couldn’t be read from the network. Try again in a few minutes before approving or accepting a booking.",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.voucher.live.indexerUnavailable",
+                defaultMessage:
+                  "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+              })}
       </Alert>
     ) : vouchers.snapshot.incomplete ? (
       <Alert variant="warning">
