@@ -65,5 +65,6 @@ export const getCommitmentActivity = demoAware(
 );
 export const getPoolMemberHistory = defaultRepository.getPoolMemberHistory;
 export const getPoolClaimRequests = defaultRepository.getPoolClaimRequests;
+export { getMemberPendingClaimRequests, getOpenVoucherBookingIds } from "./data-member-bookings";
 export const getFallbackConfirmationCandidates =
   defaultRepository.getFallbackConfirmationCandidates;

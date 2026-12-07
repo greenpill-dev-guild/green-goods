@@ -72,6 +72,8 @@ export type { CommitmentProofDraftHandle, ProofDraftFiles } from "./useCommitmen
 export { useCommitmentReason } from "./useCommitmentReason";
 export { usePoolCharter } from "./usePoolCharter";
 export { usePoolClaimRequests } from "./usePoolClaimRequests";
+export { useOpenVoucherBookings } from "./useOpenVoucherBookings";
+export { useWaitingTakeUps } from "./useWaitingTakeUps";
 export { usePoolFunding } from "./usePoolFunding";
 export type { ProtocolPool } from "./useProtocolPool";
 export { useProtocolPool } from "./useProtocolPool";
