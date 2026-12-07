@@ -58,7 +58,13 @@ interface IGoLiveSafe {
 interface IGoLiveAccessManager {
     function hasRole(uint64 roleId, address account) external view returns (bool, uint32);
     function getTargetFunctionRole(address target, bytes4 selector) external view returns (uint64);
+    function hashOperation(address caller, address target, bytes calldata data) external view returns (bytes32);
+    function execute(address target, bytes calldata data) external payable returns (uint32);
 }
+
+/// @dev OpenZeppelin 5 AccessManager errors, as the live Green Goods AccessManager raises them.
+error AccessManagerNotReady(bytes32 operationId);
+error AccessManagerExpired(bytes32 operationId);
 
 interface IGoLiveToken {
     function totalSupply() external view returns (uint256);
@@ -231,6 +237,12 @@ contract GnosisVoucherGoLivePacketForkTest is Test {
         _executeSafeBoundary(ENDPOINT_UPGRADE_SCHEDULE);
         vm.warp(block.timestamp + _notBefore());
         _expectSafeBatchRefused(ggSafe, _batch(ENDPOINT_UPGRADE_EXECUTE, 2)); // without both pauses
+        // The guard that fired: the scheduled call runs, then the running endpoint refuses the upgrade itself.
+        vm.prank(ggSafe);
+        IGoLiveAccessManager(manager).execute(escrow, _upgradeCall("scheduleUpgrade", _planned(1)));
+        vm.prank(ggSafe);
+        vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
+        IGoLiveAccessManager(manager).execute(escrow, _upgradeCall("upgradeTo", _planned(1)));
         assertEq(
             _implementation(escrow),
             JSON.parseJsonAddress(manifest, ".endpointUpgrade.endpoints[0].liveImplementation.address")
@@ -242,10 +254,19 @@ contract GnosisVoucherGoLivePacketForkTest is Test {
         _deployImplementations();
         _executeSafeBoundary(ENDPOINT_UPGRADE_SCHEDULE);
         bytes memory execute = _batch(ENDPOINT_UPGRADE_EXECUTE, 0);
+        // The pauses are immediate, so the first delayed call is the one the AccessManager holds back.
+        bytes memory held = _upgradeCall("scheduleUpgrade", _planned(1));
+        bytes32 operation = IGoLiveAccessManager(manager).hashOperation(ggSafe, escrow, held);
         vm.warp(block.timestamp + _notBefore() - 1);
         _expectSafeBatchRefused(ggSafe, execute);
+        vm.prank(ggSafe);
+        vm.expectRevert(abi.encodeWithSelector(AccessManagerNotReady.selector, operation));
+        IGoLiveAccessManager(manager).execute(escrow, held);
         vm.warp(block.timestamp + 1 + JSON.parseJsonUint(manifest, ".endpointUpgrade.scheduleExpirySeconds"));
         _expectSafeBatchRefused(ggSafe, execute);
+        vm.prank(ggSafe);
+        vm.expectRevert(abi.encodeWithSelector(AccessManagerExpired.selector, operation));
+        IGoLiveAccessManager(manager).execute(escrow, held);
         assertEq(
             _implementation(escrow),
             JSON.parseJsonAddress(manifest, ".endpointUpgrade.endpoints[0].liveImplementation.address")
@@ -393,13 +414,26 @@ contract GnosisVoucherGoLivePacketForkTest is Test {
         );
     }
 
-    /// @dev The Safe transaction runs and its batch reverts, so the Safe reverts with GS013 and nothing changes.
+    /// @dev The Safe transaction runs and its batch reverts, so nothing changes. MultiSendCallOnly reverts with
+    ///      no data when any call in the batch fails, and the v1.5.0 Safe passes that empty revert up (v1.4.1 would
+    ///      say GS013). Each test then proves which guard fired by sending the failing call on its own.
     function _expectSafeBatchRefused(address wallet, bytes memory batch) internal {
         bytes memory data = abi.encodeWithSignature("multiSend(bytes)", batch);
         bytes memory signatures = _approve(wallet, MULTISEND_CALL_ONLY, data, 1);
-        vm.expectRevert(bytes("GS013"));
-        IGoLiveSafe(wallet)
-            .execTransaction(MULTISEND_CALL_ONLY, 0, data, 1, 0, 0, 0, address(0), payable(address(0)), signatures);
+        uint256 nonce = IGoLiveSafe(wallet).nonce();
+        (bool ok, bytes memory reason) = wallet.call(
+            abi.encodeCall(
+                IGoLiveSafe.execTransaction,
+                (MULTISEND_CALL_ONLY, 0, data, 1, 0, 0, 0, address(0), payable(address(0)), signatures)
+            )
+        );
+        assertFalse(ok, "Safe batch refused");
+        assertEq(reason.length, 0, "MultiSendCallOnly's empty revert, passed up by the Safe");
+        assertEq(IGoLiveSafe(wallet).nonce(), nonce, "refused batch spends no Safe nonce");
+    }
+
+    function _upgradeCall(string memory method, address implementation) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature(string.concat(method, "(address)"), implementation);
     }
 
     function _assertUpgraded(address proxy, EndpointSnapshot memory before, address next) internal {
