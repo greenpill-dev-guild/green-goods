@@ -350,7 +350,14 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           },
           lastAttemptAt: deps.clock.now(),
         });
-        return skipped("pending_materialization", execution.txHash);
+        // It went out; the indexer has not shown it yet. Its own ending, not a skip (PRD-1508).
+        deps.analytics.jobAwaitingIndex(job.kind, { explicit: Boolean(context.explicit) });
+        return {
+          success: false,
+          error: "pending_materialization",
+          skipped: true,
+          txHash: execution.txHash,
+        };
       }
       // Awaited, so the stage is let go only after the job completes: a row must never fall back
       // to its sent state between its send and its completion.

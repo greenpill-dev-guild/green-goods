@@ -33,6 +33,7 @@ import {
 import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { derivePublicGardenSlug } from "../../public-contracts/garden-slug";
 import type { Address, Garden } from "../../types/domain";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
@@ -94,8 +95,8 @@ export function usePublicGardens(
   return useQuery({
     queryKey: publicKeys.gardens(chainId),
     enabled: options.enabled ?? true,
-    queryFn: async (): Promise<PublicGardenSummary[]> => {
-      const gardens = await getGardens();
+    queryFn: async ({ signal }): Promise<PublicGardenSummary[]> => {
+      const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       // Curated visibility plus the placeholder check, both owned by
       // config/garden-visibility.ts so the archive, the proof counters, and the
       // evidence ledger can never disagree about which gardens are public.

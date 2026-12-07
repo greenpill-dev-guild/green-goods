@@ -17,7 +17,7 @@ const EAS_GRAPHQL: Record<number, string> = {
 };
 
 /** The Green Goods schema UIDs the deployed apps read, from the chain's deployment record. */
-function schemas(chainId: number) {
+export function schemas(chainId: number) {
   const record = JSON.parse(
     readFileSync(
       new URL(`../../packages/contracts/deployments/${chainId}-latest.json`, import.meta.url),
@@ -46,7 +46,11 @@ interface Raw {
 const RAW = "id attester recipient timeCreated decodedDataJson";
 
 /** Reads real EAS state, outside the page, through the endpoint's GET form. */
-async function eas<T>(ctx: ScenarioContext, query: string, variables: Record<string, unknown>) {
+export async function eas<T>(
+  ctx: ScenarioContext,
+  query: string,
+  variables: Record<string, unknown>
+) {
   const base = EAS_GRAPHQL[ctx.chainId];
   if (!base) throw new Error(`No EAS endpoint is known for chain ${ctx.chainId}.`);
   const url = `${base}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables))}`;
@@ -58,7 +62,7 @@ async function eas<T>(ctx: ScenarioContext, query: string, variables: Record<str
   return result.data;
 }
 
-function decoded(record: Raw, name: string): unknown {
+export function decoded(record: Raw, name: string): unknown {
   const fields = JSON.parse(record.decodedDataJson) as {
     name: string;
     value: { value: unknown };
@@ -79,8 +83,11 @@ function account(ctx: ScenarioContext, role: "steward" | "gardener"): string {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The QA garden's works, newest first, and every decision on each, keyed by lowercase work UID. */
-async function gardenWorks(ctx: ScenarioContext) {
+/**
+ * A garden's works (the QA garden's unless another is named), newest first, and every decision on
+ * each, newest first, keyed by lowercase work UID.
+ */
+export async function gardenWorks(ctx: ScenarioContext, garden: string = ctx.garden) {
   const schema = schemas(ctx.chainId);
   const { works } = await eas<{ works: Raw[] }>(
     ctx,
@@ -90,7 +97,7 @@ async function gardenWorks(ctx: ScenarioContext) {
     {
       where: {
         schemaId: { equals: schema.work },
-        recipient: { equals: getAddress(ctx.garden) },
+        recipient: { equals: getAddress(garden) },
         revoked: { equals: false },
       },
     }

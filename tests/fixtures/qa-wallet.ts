@@ -408,8 +408,11 @@ export async function installQaWallet(
     await context.exposeBinding(
       config.siwe.binding,
       async (source, _method: string, params: unknown) =>
+        // The case's own page may ask for an approved join proof or profile photo message;
+        // anything else, from any page, is checked as a sign-in.
         (signer && source.page === siwe.joinPage?.() && source.frame === source.page.mainFrame()
-          ? await signer.answerJoinProof(source.frame.url(), params)
+          ? ((await signer.answerJoinProof(source.frame.url(), params)) ??
+            (await signer.answerProfileAvatar(source.frame.url(), params)))
           : null) ??
         answerSiwe(
           siwe.account,

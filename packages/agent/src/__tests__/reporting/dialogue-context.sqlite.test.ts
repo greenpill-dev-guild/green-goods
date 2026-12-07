@@ -364,8 +364,9 @@ describe("the goal a chat was asked for", () => {
     await harness.press(BOLA, "I agree");
     await harness.say(BOLA, "CONNECT");
 
+    // With the goal gone, the steward is asked for work and pointed to REVIEW instead.
     expect(await link(BOLA, stewardAccount)).toEqual([
-      `Your account ${stewardAccount.address.toLowerCase()} is now linked.\nYour gardens: TAS.`,
+      `Your account ${stewardAccount.address.toLowerCase()} is now linked.\nYour gardens: TAS.\nNow tell me what you worked on, in your own words, and send photos if you have them. To see work waiting for your review, send REVIEW.`,
     ]);
   });
 

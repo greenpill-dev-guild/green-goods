@@ -2,14 +2,13 @@
  * The segmentation every browser event carries (PRD-1560)
  *
  * The App and the Hub builds hand their surface, release and deployment environment to the
- * bundle (`vite.config.ts` `define`), with the deployment's test-traffic records: test gardens
- * as addresses, test accounts only as SHA-256 digests. Sentry reads the same environment and
- * release here, so a PostHog event and the Sentry report beside it filter the same way.
+ * bundle (`vite.config.ts` `define`). Sentry reads the same environment and release here, so a
+ * PostHog event and the Sentry report beside it filter the same way. Test traffic is filtered in
+ * PostHog's own test account filter, not here.
  *
- * The account flag follows whoever is signed in: `useAnalyticsIdentity` hands the address over at
- * sign-in and takes it back at sign-out, through `telemetry-account`, which also registers the
- * flag for autocaptured events. Until the digest is checked, and for a visitor who is not signed in, the
- * flag stays `"unknown"`.
+ * It also holds the signed-in account: `useAnalyticsIdentity` hands the address over at sign-in
+ * and takes it back at sign-out, so an attempt's ending is recorded only under the account that
+ * started it (PRD-1508).
  *
  * It imports no transport: the client keeps it in its startup error-reporting chunk, and a sink
  * import from there would split the sink into one more file every page preloads.
@@ -19,14 +18,9 @@
 
 import {
   type AppSurface,
-  classifyTestTraffic,
-  eventGardenAddress,
   normalizeTelemetryAddress,
-  parseTestTrafficAddresses,
-  parseTestTrafficDigests,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,
-  type TestTrafficFlag,
 } from "../../public-contracts/telemetry-segmentation";
 import type { Address } from "../../types/domain";
 
@@ -50,51 +44,33 @@ export function getTelemetrySurface(): AppSurface | typeof TELEMETRY_UNKNOWN {
   return readSurface();
 }
 
-let accountFlag: TestTrafficFlag = TELEMETRY_UNKNOWN;
 let accountGeneration = 0;
-
-/** SHA-256, hex, of an address already in its normalized spelling. */
-async function digest(normalized: string): Promise<string | null> {
-  if (typeof crypto === "undefined" || !crypto.subtle) return null;
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+let signedInAccount: string | null = null;
 
 /**
- * Place the signed-in account against the test-account records, or forget it at sign-out.
- * Resolves to the flag later events carry. A newer call supersedes one still checking.
+ * The signed-in account, normalized, or null: set at sign-in whether or not analytics has
+ * connected, so an ending can be held to the account its attempt started under (PRD-1508).
  */
-export async function setTelemetryAccount(address: Address | null): Promise<TestTrafficFlag> {
-  const generation = ++accountGeneration;
-  accountFlag = TELEMETRY_UNKNOWN;
-
-  const normalized = normalizeTelemetryAddress(address);
-  const records = parseTestTrafficDigests(import.meta.env.VITE_TELEMETRY_TEST_ACCOUNT_DIGESTS);
-  if (!normalized || !records) return TELEMETRY_UNKNOWN;
-
-  let accountDigest: string | null = null;
-  try {
-    accountDigest = await digest(normalized);
-  } catch {
-    accountDigest = null;
-  }
-  if (generation !== accountGeneration) return accountFlag;
-  accountFlag = classifyTestTraffic(records, accountDigest);
-  return accountFlag;
+export function getTelemetryAccount(): string | null {
+  return signedInAccount;
 }
 
-/** The segmentation for one event, its garden read from the event's own properties. */
-export function getTelemetrySegmentation(
-  properties: Record<string, unknown> = {}
-): TelemetrySegmentation {
+/** How many times sign-in or sign-out has placed the account, so a press can tell one happened. */
+export function getTelemetryAccountGeneration(): number {
+  return accountGeneration;
+}
+
+/** Place the signed-in account at sign-in, or forget it at sign-out. */
+export function setTelemetryAccount(address: Address | null): void {
+  accountGeneration += 1;
+  signedInAccount = normalizeTelemetryAddress(address);
+}
+
+/** The segmentation every event carries. */
+export function getTelemetrySegmentation(): TelemetrySegmentation {
   return {
     environment: getTelemetryEnvironment(),
     app_surface: readSurface(),
     release: getTelemetryRelease(),
-    is_test_account: accountFlag,
-    is_test_garden: classifyTestTraffic(
-      parseTestTrafficAddresses(import.meta.env.VITE_TELEMETRY_TEST_GARDENS),
-      eventGardenAddress(properties)
-    ),
   };
 }

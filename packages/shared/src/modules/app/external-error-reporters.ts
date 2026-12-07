@@ -27,6 +27,11 @@ export function registerExternalErrorReporter(reporter: ExternalErrorReporter): 
   };
 }
 
+/** Whether a reporter is there to take an error yet: Sentry registers one once it has started. */
+export function hasExternalErrorReporter(): boolean {
+  return reporters.size > 0;
+}
+
 /** Hands the error to every reporter; returns the first report id one of them filed. */
 export function captureExternalError(
   error: Error,

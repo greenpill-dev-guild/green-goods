@@ -1,4 +1,7 @@
-import type { PublicationEnvelope } from "@green-goods/shared/modules/agent-reporting";
+import type {
+  PermissionModuleEntry,
+  PublicationEnvelope,
+} from "@green-goods/shared/modules/agent-reporting";
 import { decodeAbiParameters, type Hex, pad, parseAbiParameters, zeroHash } from "viem";
 import { entryPoint07Address } from "viem/account-abstraction";
 import { latestAttempt, SAFE_SIGNERS, updateAttempt } from "./attempts";
@@ -19,6 +22,7 @@ import {
   stopChecking,
 } from "./check-notices";
 import { inTransaction } from "./database";
+import { offerPermissionAfterFirstReport } from "./first-report";
 import type { ClaimedJob } from "./jobs";
 import { operationSubject } from "./operation-subjects";
 import { type OperationRecord, operationById, setOperationState } from "./operations";
@@ -37,6 +41,8 @@ export interface ReconciliationDeps {
   core: ReportingCore;
   chain: ReportingChain;
   scanWindowBlocks: bigint;
+  /** The permission modules this chain offers, which decide whether a first report is followed by an offer. */
+  delegationModules: readonly PermissionModuleEntry[];
 }
 
 /**
@@ -266,6 +272,7 @@ function publish(
       logIndex: verified.logIndex,
     });
   operationSubject(core, operation)?.recorded(verified, envelope, `published:${operation.id}`);
+  offerPermissionAfterFirstReport(deps, operation);
 }
 
 function revert(deps: ReconciliationDeps, operation: OperationRecord): void {

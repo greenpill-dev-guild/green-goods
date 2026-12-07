@@ -3,7 +3,6 @@ import { useIntl } from "react-intl";
 import {
   EditorialDivider,
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialLinkArrow,
   EditorialNumeral,
@@ -29,19 +28,13 @@ export function PublicFundingBridge() {
       <div className="mx-auto max-w-7xl">
         <div className="editorial-cascade grid gap-12 sm:gap-8 @min-[70rem]:grid-cols-[1fr_1.45fr] @min-[70rem]:gap-24">
           <div>
-            <EditorialKicker className="mb-5">
-              {formatMessage({
-                id: "public.home.funding.kicker",
-                defaultMessage: "§ 05: Support gardens",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-funding-bridge-title">
               {formatMessage({
                 id: "public.home.funding.title",
                 defaultMessage: "Help communities keep going.",
               })}
             </EditorialHeading>
-            <div className="mt-5 max-w-md">
+            <div className="mt-4 max-w-md">
               <EditorialLede>
                 {formatMessage({
                   id: "public.home.funding.body",

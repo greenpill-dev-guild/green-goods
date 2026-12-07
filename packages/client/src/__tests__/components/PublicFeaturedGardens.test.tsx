@@ -47,7 +47,6 @@ import { publicCuration } from "../../content/publicCuration";
 import { PublicFeaturedGardens } from "../../components/Public/PublicFeaturedGardens";
 
 const messages: Record<string, string> = {
-  "public.home.featured.kicker": "§ 01 — Featured Gardens",
   "public.home.featured.title": "Tended places, openly recorded.",
   "public.home.featured.cta": "Browse All Gardens",
   "public.home.featured.empty": "Featured gardens will appear here as they come online.",

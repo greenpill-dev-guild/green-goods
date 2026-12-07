@@ -18,7 +18,7 @@ import {
 } from "../../services/reporting/identity-store";
 import { acceptInboundEvent } from "../../services/reporting/inbox";
 import { enqueueJob } from "../../services/reporting/jobs";
-import { dispatchOutbox } from "../../services/reporting/outbox";
+import { dispatchOutbox, enqueueReply } from "../../services/reporting/outbox";
 import {
   acquireConversationLease,
   holdsLease,
@@ -280,6 +280,48 @@ describe("taking a replaced question's buttons off", () => {
       "sent: Your report for TAS is still being filled in.",
       ...(kind === "slow" ? ["retired"] : []),
     ]);
+  });
+});
+
+describe("setting a chat's menu", () => {
+  it("holds up neither the replies after it nor the end of the pass, even when it never finishes", async () => {
+    await harness.say(ADA, "Today I planted twelve baobab seedlings by the fence");
+    await harness.press(ADA, "I agree");
+    setControl(harness.core, "outbound_messages", false, { actor: "test", reason: "hold" });
+    const conversation = one<{ id: string; channel_subject_id: string }>(
+      "SELECT conversation_id AS id, channel_subject_id FROM delivery_outbox LIMIT 1"
+    );
+    const menu = { locale: "es", steward: false };
+    for (const text of ["first", "second"])
+      enqueueReply(harness.core, {
+        conversationId: conversation.id,
+        subjectId: conversation.channel_subject_id,
+        participantId: null,
+        bindingId: null,
+        identityEpoch: null,
+        dedupeKey: `menu-test:${text}`,
+        replyKind: "test",
+        audience: "conversation",
+        message: { text, menu },
+      });
+    setControl(harness.core, "outbound_messages", true, { actor: "test", reason: "release" });
+
+    const drawn: string[] = [];
+    const transport: OutboundTransport = {
+      send: (request) => harness.transport.send(request),
+      // A Bot API that never answers.
+      drawMenu: (_chat, asked) => {
+        drawn.push(asked.locale);
+        return new Promise<void>(() => {});
+      },
+    };
+    expect(await dispatchOutbox(harness.core, transport)).toEqual({ sent: 2, held: false });
+    expect(harness.transport.sent.slice(-2).map((sent) => sent.message.text)).toEqual([
+      "first",
+      "second",
+    ]);
+    // Each reply still asked for its menu.
+    expect(drawn).toEqual(["es", "es"]);
   });
 });
 

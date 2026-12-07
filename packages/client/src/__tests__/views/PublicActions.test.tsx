@@ -82,7 +82,6 @@ const messages: Record<string, string> = {
   "public.actions.heroLede":
     "Actions are the templates Gardens use to document Work across solar, agroforestry, education, and waste.",
   "public.actions.gridTitle": "Templates Gardens use to plan and document Work.",
-  "public.actions.kicker": "Field guide",
   "public.actions.domain.unknown": "Unknown",
   "public.actions.empty": "Action templates will appear here as they are published.",
 };

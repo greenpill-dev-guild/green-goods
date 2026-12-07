@@ -192,4 +192,13 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
       statement.replace("'model_processing',", "'model_processing','dialogue_planner',")
     ),
   },
+  {
+    version: 12,
+    name: "a language the person chose",
+    // When the person last chose their language in the chat. A participant's language starts as
+    // their messaging app's, which they never chose, so this is null until LANGUAGE sets it, as it
+    // is for everyone who chose one before this column existed.
+    columns: [{ table: "participants", column: "locale_chosen_at", definition: "INTEGER" }],
+    statements: [],
+  },
 ];
