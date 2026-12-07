@@ -14,6 +14,10 @@ async function openWork(qa: QaCase, guidePath: string) {
   await app.emulateMedia({ colorScheme: "light" });
   await skipTermsWhenAsked(app);
   await signInApp(app);
+  // On a phone-sized window a toast from signing in can lie over Your Work until it goes.
+  await expect(app.locator("[data-rht-toaster] > *"))
+    .toHaveCount(0, { timeout: 20_000 })
+    .catch(() => undefined);
   await app.getByTestId("work-dashboard-button").click();
   const sheet = app.getByRole("dialog").filter({ hasText: "Your Work" });
   await expect(sheet.getByTestId("tab-pending")).toContainText("Pending");

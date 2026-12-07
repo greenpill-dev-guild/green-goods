@@ -4,8 +4,8 @@
 // gardener's own work: a submission in review, one approved and one rejected with the steward's
 // feedback, the certificate, the garden's cookie jar, and approved work counted toward a promise.
 // Each step is its own test, Blocked when the gardener's records lack what that step reads, so the
-// other steps still run. The guide's writes (a jar claim, a promise's confirmation, resubmitting
-// rejected work) stay Blocked on write approval as named steps below.
+// other steps still run. Resubmitting rejected work is sent by docs-track-your-work.writes.ts under
+// Afo's approval; the jar claim and the promise's confirmation stay named blocked steps below.
 import type { Locator, Page } from "@playwright/test";
 import { getAddress } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
@@ -370,8 +370,6 @@ test.describe("Track Your Work, walked as the gardener", () => {
       "Claiming from the garden's cookie jar sends a withdrawal, so it needs Afo's scoped write approval for one claim by the QA gardener.",
     "promise confirmation":
       "Confirming a kept promise sends a confirmation, so it needs Afo's scoped write approval for one confirmation on a QA promise.",
-    "resubmitting rejected work":
-      "Submitting the rejected work again uploads media and sends a new work attestation, so it needs Afo's scoped write approval for one submission by the QA gardener.",
   };
   for (const [step, reason] of Object.entries(writes)) {
     test(`DOCS-017 Track Your Work guide step: ${step}`, async () => {

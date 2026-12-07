@@ -52,6 +52,8 @@ import { useCommitmentReason } from "../../commitment-pooling/useCommitmentReaso
 import { usePoolCharter } from "../../commitment-pooling/usePoolCharter";
 import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimRequests";
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
+import { selectConsoleRead } from "./console-read";
+import { usePoolPayouts } from "./usePoolPayouts";
 import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
 import { useClaimDecisions, useClaimDecisionVisit } from "./useClaimDecisions";
@@ -433,6 +435,14 @@ export function usePoolConsoleController(input: {
     ]
   );
 
+  // Kept promises this garden still owes a G$ payout, to pay some or all together (PRD-1647).
+  const payouts = usePoolPayouts({
+    chainId,
+    garden,
+    commitments: commitmentsQuery.commitments,
+    funding: fundingView,
+  });
+
   const refetch = useCallback(
     () =>
       Promise.all([
@@ -445,12 +455,8 @@ export function usePoolConsoleController(input: {
     [poolsQuery, cyclesQuery, commitmentsQuery, claimsQuery, fundingView]
   );
 
-  const isLoading =
-    poolsQuery.isLoading ||
-    (hasPool && (cyclesQuery.isLoading || commitmentsQuery.isLoading || claimsQuery.isLoading));
-  const isError =
-    poolsQuery.isError ||
-    (hasPool && (cyclesQuery.isError || commitmentsQuery.isError || claimsQuery.isError));
+  const dependents = hasPool ? [cyclesQuery, commitmentsQuery, claimsQuery] : [];
+  const read = selectConsoleRead(poolsQuery, dependents);
 
   return {
     chainId,
@@ -475,6 +481,7 @@ export function usePoolConsoleController(input: {
     finishingGroupId: finishing.sendingGroupId,
     queueUnavailable: queue.isUnavailable,
     funding: fundingView,
+    payouts,
     acts,
     claimPhase: (commitmentId: bigint, claimant: Address) =>
       claimDecisions.phaseOf(claimActKey(commitmentId, claimant)),
@@ -485,8 +492,9 @@ export function usePoolConsoleController(input: {
     resumePhase: actPhaseFor(poolAct.phase, RESUME_POOL_ACT_KEY),
     queuedPhase: (jobId: string) => actPhaseFor(queuedAct.phase, jobId),
     isActing: poolMutation.isPending || commitmentMutation.isPending,
-    isLoading,
-    isError,
+    ...read,
+    /** When the pool on screen was read, in milliseconds since the epoch. */
+    readAt: poolsQuery.dataUpdatedAt,
     refetch,
   };
 }

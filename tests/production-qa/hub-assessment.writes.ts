@@ -13,6 +13,7 @@ import {
 } from "viem";
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
+import { passUploadTerms } from "./qa-learning-reflection";
 import { canonicalReceipt } from "./qa-receipt";
 import {
   blocked,
@@ -207,6 +208,8 @@ async function assessment(qa: QaCase, caseId: "ADM-037" | "ADM-046", preview: bo
     },
   });
   await submit.click();
+  // The first upload of a session asks for the Terms of Use, before the wallet is asked.
+  await passUploadTerms(hub, qa);
   const sending = review.getByText(
     /^(Submitting the assessment|Transaction submitted|Assessment submitted)$/
   );

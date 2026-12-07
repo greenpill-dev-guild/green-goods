@@ -53,6 +53,7 @@ function snapshot(overrides: Partial<PoolFundingSnapshot> = {}): PoolFundingSnap
     obligations: [],
     transit: { dispatched: 20n * G, executedAwaitingConfirmation: 10n * G, incoming: 30n * G },
     disbursements: [],
+    payoutPlans: [],
     executions: [],
     limits: {
       rolesAllowanceRemaining: 500n * G,
