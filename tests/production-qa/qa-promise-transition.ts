@@ -50,12 +50,28 @@ function getPromise(id: bigint) {
   }>;
 }
 export const currentRow = getPromise;
+/**
+ * The title QA gives the record `id` places in this job (and its `copy`, for one of several):
+ * "SYNTHETIC QA ONLY - <id> <job token>". The composers keep 60 characters
+ * (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the token, never the ID.
+ */
+export function syntheticTitle(id: string, copy?: number): string {
+  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
+  const token = createHash("sha256")
+    .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
+    .digest("hex")
+    .slice(0, Math.min(16, 60 - head.length - 1));
+  return `${head} ${token}`;
+}
 type CaseFixture = { job: string; garden: string; creator: string; creationHash: Hex };
-export async function fixture(caseId: string, need: string, source?: "ADM-125" | "ADM-140") {
+/**
+ * The promise `caseId` acts on: the one Afo's private manifest names for this job, or else the one
+ * this job's `source` step created as the QA steward, found by its creation receipt.
+ */
+export async function fixture(caseId: string, need: string, source?: string) {
   const { a, b, garden } = actors(),
     job = process.env.GREEN_GOODS_QA_JOB;
   if (!job) return blocked(need);
-  const tag = createHash("sha256").update(job).digest("hex").slice(0, 16);
   // Alternative terminal branches need separate records. The private manifest
   // names the originating receipt, never an arbitrary promise ID to mutate.
   const file = process.env.GREEN_GOODS_QA_PROMISE_FIXTURES;
@@ -70,7 +86,7 @@ export async function fixture(caseId: string, need: string, source?: "ADM-125" |
     expect([a, b]).toContain(creator);
     expect(designated.creationHash).toMatch(/^0x[0-9a-f]{64}$/i);
     hash = designated.creationHash;
-    title = "SYNTHETIC QA ONLY - " + caseId + " " + tag;
+    title = syntheticTitle(caseId);
   } else {
     if (!source) return blocked(need);
     const receipts = hashes(source, garden, a);
@@ -78,7 +94,7 @@ export async function fixture(caseId: string, need: string, source?: "ADM-125" |
     expect(receipts).toHaveLength(1);
     [hash] = receipts;
     creator = a;
-    title = "SYNTHETIC QA ONLY - " + source + " " + tag;
+    title = syntheticTitle(source);
   }
   const seed = await event(hash, pooling, creator, "CommitmentCreated");
   expect(typeof seed.commitmentId).toBe("bigint");

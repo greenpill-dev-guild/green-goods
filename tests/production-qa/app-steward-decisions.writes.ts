@@ -6,53 +6,23 @@
 // (tests/production-qa/qa-test.ts), with the wallet answering after the App's tab has closed
 // (qa-wallet-prompt.ts). A kept promise is final.
 import type { Page } from "@playwright/test";
-import { getAddress, type Hex } from "viem";
+import type { Hex } from "viem";
 import { context } from "./qa-local-commitment";
 import {
   call,
+  confirmableBySteward,
   expectPrompts,
-  isContributor,
   jobFixture,
   moduleAddress,
   openPromise,
   openWatchedApp,
-  poolPromises,
   readPromise,
+  readyForSteward,
   SERVICE_FIXTURES,
   STATE,
-  type LocalContext,
 } from "./qa-app-promise";
-import { read } from "./qa-request-journey";
 import { blocked, expect, test, type QaCase } from "./qa-test";
 import { planAnswers, promptedSends, releaseHeld } from "./qa-wallet-prompt";
-
-/**
- * The oldest service promise in the test garden ready for confirmation that the QA steward may
- * confirm: a named confirmer, or without named confirmers the person it was for, and never one of
- * its own team.
- */
-async function readyForSteward(app: Page, ctx: LocalContext): Promise<bigint> {
-  const ids = await poolPromises(
-    app,
-    ctx,
-    "state:{_eq:READY_FOR_CONFIRMATION},commitmentType:{_eq:SUPPORT_SERVICE}"
-  );
-  for (const id of ids) if (await confirmableBySteward(ctx, id)) return id;
-  return blocked(
-    "Needs a service promise ready for confirmation in the test garden with the QA steward as an eligible confirmer outside its team."
-  );
-}
-
-/** Whether the QA steward may confirm the ready service promise now, from outside its team. */
-async function confirmableBySteward(ctx: LocalContext, id: bigint): Promise<boolean> {
-  const row = await readPromise(id);
-  if (row.poolId !== ctx.poolId || row.state !== STATE.ready || row.commitmentType !== 1)
-    return false;
-  if (await isContributor(id, ctx.creator)) return false;
-  const named = ((await read("getConfirmers", id)) as string[]).map((a) => getAddress(a));
-  const forWhom = row.direction === 1 ? row.creator : row.counterparty;
-  return named.length ? named.includes(ctx.creator) : getAddress(forWhom) === ctx.creator;
-}
 
 /** Presses the promise's confirm act and the sheet's confirm, which asks the wallet. */
 async function confirmKept(app: Page) {
