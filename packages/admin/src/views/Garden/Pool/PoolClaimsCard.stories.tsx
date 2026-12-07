@@ -456,14 +456,14 @@ export const VoucherHubDayStates: Story = {
   },
 };
 
-/** Report Visit… opens the visit, whose report is due; once reported, the row keeps its outcome. */
+/** Report Visit… opens the report form; once reported and sent, the row keeps its outcome. */
 export const VoucherReportVisit: Story = {
   ...VoucherEveryAct,
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
     await userEvent.click(await card.findByRole("button", { name: "Report Visit…" }));
     const dialog = await screen.findByRole("dialog");
-    await expect(within(dialog).getByText("Not reported yet")).toBeVisible();
+    await expect(within(dialog).getByLabelText(/Usable hours/)).toHaveValue("4");
     await userEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
     const row = card.getByTestId("pool-booking-43");
     await waitFor(() => expect(within(row).getByText("Reported")).toBeVisible());

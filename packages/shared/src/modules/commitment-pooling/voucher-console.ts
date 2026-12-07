@@ -113,6 +113,15 @@ export interface VoucherVisitReport {
   note?: string;
 }
 
+/** What the steward enters to report a visit; the day's hours come from the booking. */
+export interface VoucherVisitReportEntry {
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  photos: readonly File[];
+  note?: string;
+}
+
 export type VoucherBookingService =
   | {
       kind: "units";
