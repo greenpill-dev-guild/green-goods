@@ -61,7 +61,7 @@ async function seed(qa: QaCase, id: SeedCase) {
     acceptsCall,
   });
   await form.getByRole("button", { name: "Create Promise", exact: true }).click();
-  // The Hub asks for its upload Terms of Use before it uploads the promise's words.
+  // The Hub may ask for its upload Terms of Use before it uploads the promise's words.
   await passUploadTerms(hub, qa);
   const created = await creation(await sent(qa), ctx.creator);
   expect(created).toMatchObject({ poolId: ctx.poolId, cycleId });
