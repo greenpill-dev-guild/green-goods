@@ -137,9 +137,22 @@ export async function metadata(page: Page, cid: string) {
   const key = cid.replace(/^ipfs:\/\//, "");
   if (!/^(?:b[a-z2-7]{30,100}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/.test(key))
     throw new Error("Invalid immutable document CID");
-  const reply = await page.request.get("https://gateway.pinata.cloud/ipfs/" + key);
-  expect(reply.ok(), "the pinned document is readable").toBe(true);
-  return reply.json();
+  // The gateway sometimes drops a connection or answers late. Only this read is tried again, never
+  // the write before it.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const reply = await page.request.get("https://gateway.pinata.cloud/ipfs/" + key, {
+        timeout: 30_000,
+      });
+      if (reply.ok() || attempt >= 5) {
+        expect(reply.ok(), "the pinned document is readable").toBe(true);
+        return reply.json();
+      }
+    } catch (error) {
+      if (attempt >= 5) throw error;
+    }
+    await page.waitForTimeout(3_000 * attempt);
+  }
 }
 export async function inbox(page: Page, f: PromiseFixture, tab: "To confirm" | "Live" | "History") {
   await page.goto(new URL("/home", profile.appOrigin).href);

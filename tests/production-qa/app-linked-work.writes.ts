@@ -11,7 +11,9 @@
 //   (QA-REQUIREMENT-ROWS) reads the rows. Each round is two catalog steps under the approval.
 // Both need a fixture first: an in-progress garden-work promise the QA gardener provides or helps
 // with, whose requirement is the Learning Reflection action and is not yet met (two Works for
-// PWA-119). Works and approvals are permanent EAS records.
+// PWA-119), with room for another linked Work. The steward's steps take the round's Work from the
+// chain, so a rerun in a later job approves only what is still waiting. Works and approvals are
+// permanent EAS records.
 import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
 import {
@@ -43,12 +45,28 @@ interface Requirement {
   approvedCount: number;
 }
 
+/** The Works linked to a promise so far, approved or not, in the order they were linked. */
+const linkedWorks = (id: bigint) =>
+  rpc.readContract({
+    address: moduleAddress,
+    abi,
+    functionName: "getLinkedWorkUIDs",
+    args: [id],
+  }) as Promise<Hex[]>;
+
+/**
+ * Which kept promise a step wants: "link" one whose requirement still has room for another linked
+ * Work (a write that links one), "open" one still short of its approved count however many Works
+ * wait on it (a read), or "settled", which also takes one the requirement already filled.
+ */
+type Kept = "link" | "open" | "settled";
+
 /**
  * The oldest garden-work promise in the test garden that the QA gardener provides or helps with,
- * with a requirement of exactly `needs` approved Works. By default it must still be in progress
- * and short of its count; `settled` also takes one the requirement already filled.
+ * with a requirement of exactly `needs` approved Works, as `kept` says.
  */
-async function keptGardenWork(app: Page, ctx: LocalContext, needs: number, settled = false) {
+async function keptGardenWork(app: Page, ctx: LocalContext, needs: number, kept: Kept = "link") {
+  const settled = kept === "settled";
   const states = settled ? "_in:[ACCEPTED,READY_FOR_CONFIRMATION]" : "_eq:ACCEPTED";
   const ids = await poolPromises(app, ctx, `state:{${states}},commitmentType:{_eq:DOMAIN_IMPACT}`);
   for (const id of ids) {
@@ -71,7 +89,11 @@ async function keptGardenWork(app: Page, ctx: LocalContext, needs: number, settl
     const index = row.requirements.findIndex(
       (r) => r.requiredCount === needs && (settled || r.approvedCount < r.requiredCount)
     );
-    if (index >= 0) return { id, index, requirement: row.requirements[index] };
+    if (index < 0) continue;
+    // A Work already linked for every count, waiting for review, leaves no room for another.
+    if (kept === "link" && (await linkedWorks(id)).length >= row.requirements[index].requiredCount)
+      continue;
+    return { id, index, requirement: row.requirements[index] };
   }
   return blocked(
     `Needs an in-progress garden-work promise in the test garden that the QA gardener keeps, with a Learning Reflection requirement of ${needs} not yet met (QA-FIXTURE-${needs === 1 ? "LINKED-WORK" : "TWO-WORKS"} makes one).`
@@ -156,11 +178,28 @@ async function sendQueuedLink(app: Page) {
   if (await send.isVisible().catch(() => false)) await send.click();
 }
 
-/** PWA-134 up to the queue: the connection unconfirmed, Upload Work saves both on the device. */
-async function queueWhileUnconfirmed(qa: QaCase, app: Page, ctx: LocalContext, notes: string) {
-  const { id, index } = await keptGardenWork(app, ctx, 1);
+/**
+ * PWA-134 up to the queue: the connection unconfirmed, Upload Work saves both on the device. The
+ * App sends at once when its connection check answered in the last 15 seconds
+ * (CONFIRM_ONLINE_MAX_AGE_MS in packages/shared/src/stores/connectivity.ts), so the check is refused
+ * and that window passes before the press: the press itself must check, and find no connection.
+ */
+async function queueWhileUnconfirmed(
+  qa: QaCase,
+  app: Page,
+  ctx: LocalContext,
+  notes: string,
+  kept: Kept
+) {
+  const { id, index } = await keptGardenWork(app, ctx, 1, kept);
   const upload = await newLinkedWork(app, ctx, id, notes);
-  await app.route("**/connectivity-check.txt*", (route) => route.abort());
+  let refusedChecks = 0;
+  await app.route("**/connectivity-check.txt*", (route) => {
+    refusedChecks++;
+    return route.abort();
+  });
+  await app.waitForTimeout(16_000);
+  const before = refusedChecks;
   await upload.click();
   const rules = app.getByRole("dialog").filter({ hasText: "Before You Share" });
   if (await appears(rules, 10_000)) {
@@ -172,6 +211,12 @@ async function queueWhileUnconfirmed(qa: QaCase, app: Page, ctx: LocalContext, n
     }
     await passUploadTerms(app, qa);
   }
+  await expect
+    .poll(() => refusedChecks > before, {
+      message: "Upload Work checked the connection and could not confirm it",
+      timeout: 30_000,
+    })
+    .toBe(true);
   await expect(
     app.getByText(/saved (in the upload queue|on this device)/i).first(),
     "the App says the Work is saved on this device, not submitted"
@@ -183,52 +228,79 @@ async function queueWhileUnconfirmed(qa: QaCase, app: Page, ctx: LocalContext, n
   return { id, index };
 }
 
-/** Approves this job's Work in the Hub as the QA steward, under the approval, and returns its id. */
-async function approveInHub(qa: QaCase, notes: string): Promise<string> {
-  const hub = await qa.openHub("/");
-  await signInHub(hub);
-  const detail = hub.getByRole("dialog").filter({ hasText: "Steward Review" });
-  let found = false;
-  for (let attempt = 0; attempt < 6 && !found; attempt++) {
-    await hub.goto(new URL("/review/work", profile.hubOrigin).href);
-    await hub.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
+/** The Hub's review dialog for one Work. */
+const reviewDetail = (hub: Page) => hub.getByRole("dialog").filter({ hasText: "Steward Review" });
+
+/**
+ * Opens one Work's review in the Hub by its id, reloading until the Hub shows it with its notes,
+ * as it does once the indexer has caught up with the Work.
+ */
+async function openReviewDetail(hub: Page, workId: Hex, notes: RegExp) {
+  const detail = reviewDetail(hub);
+  for (let look = 0; look < 10; look++) {
+    await hub.goto(new URL(`/review/work/${workId}`, profile.hubOrigin).href);
     await skipTermsNotice(hub);
-    const rows = hub
-      .locator("section.review-results-shell")
-      .locator("button, a")
-      .filter({ hasText: /pending/i });
-    await rows
-      .first()
-      .waitFor({ timeout: 30_000 })
-      .catch(() => undefined);
-    for (let i = 0; i < Math.min(await rows.count(), 8) && !found; i++) {
-      await rows.nth(i).click();
-      await expect(detail).toBeVisible({ timeout: 30_000 });
-      found = await detail.getByText(notes).isVisible();
-      if (!found) {
-        await hub.getByTestId("admin-dialog-close").click();
-        await expect(detail).toBeHidden({ timeout: 10_000 });
-      }
-    }
-    if (!found) await hub.waitForTimeout(20_000);
+    if (await appears(detail.getByText(notes).first(), 30_000)) return detail;
+    await hub.waitForTimeout(15_000);
   }
-  if (!found) blocked("This job's Work is not waiting for review yet.");
-  const workId = new URL(hub.url()).pathname.match(/\/review\/work\/(0x[0-9a-fA-F]{64})/)?.[1];
-  if (!workId)
-    throw new Error(`The work detail's address names no work: ${new URL(hub.url()).pathname}`);
-  await detail.getByRole("radio", { name: /^medium confidence$/i }).click();
-  await detail.locator("textarea").first().fill(`${notes}: approved`);
+  return blocked("The Hub has not shown this Work for review yet.");
+}
+
+/**
+ * Approves one linked Work in the Hub as the QA steward, under the approval. The Work is opened by
+ * its id, so a rerun finds an earlier job's Work, and its page is reloaded until the Hub shows it
+ * with its notes: once, round 2's Approve was pressed before the Hub had caught up, and nothing was
+ * sent. The case sends at most once; a press that sends nothing is tried again after a reload,
+ * unless the chain already shows the Work approved, and the Hub's own error is kept.
+ */
+async function approveInHub(
+  qa: QaCase,
+  workId: Hex,
+  notes: RegExp,
+  approved: () => Promise<boolean>
+): Promise<void> {
   const garden = profile.gardenAddress;
   if (!garden) blocked("Needs the designated QA garden.");
+  const hub = await qa.openHub("/");
+  await signInHub(hub);
+  const errors: string[] = [];
+  hub.on("console", (message) => {
+    if (message.type() === "error" && /approval/i.test(message.text()))
+      errors.push(message.text().slice(0, 600));
+  });
+  const detail = reviewDetail(hub);
   await qa.authorizeWrite(hub, garden, {
     requests: [],
     contracts: [eas],
     calldata: [workId.slice(2).toLowerCase()],
+    acceptsCall: () => qa.broadcasts.length === 0,
   });
-  await detail.getByRole("button", { name: /^approve$/i }).click();
-  await expect.poll(() => qa.broadcasts.length, { timeout: 180_000 }).toBe(1);
-  await qa.confirmBroadcasts();
-  return workId;
+  for (let press = 1; press <= 3; press++) {
+    await openReviewDetail(hub, workId, notes);
+    await detail.getByRole("radio", { name: /^medium confidence$/i }).click();
+    await detail.locator("textarea").first().fill("SYNTHETIC QA ONLY: approved by the QA steward");
+    await detail.getByRole("button", { name: /^approve$/i }).click();
+    const sent = await expect
+      .poll(() => qa.broadcasts.length, { timeout: 90_000 })
+      .toBe(1)
+      .then(
+        () => true,
+        () => false
+      );
+    if (sent) {
+      await qa.confirmBroadcasts();
+      return;
+    }
+    test.info().annotations.push({
+      type: "approve sent nothing",
+      description: `press ${press}: ${errors.at(-1) ?? "the Hub logged no approval error"}`,
+    });
+    if (qa.broadcasts.length || (await approved())) break;
+  }
+  if (qa.broadcasts.length) return qa.confirmBroadcasts();
+  throw new Error(
+    `The Hub sent no approval after three presses: ${errors.at(-1) ?? "it logged no approval error"}`
+  );
 }
 
 /** The promise's progress row for a requirement, read until it shows `done` of its count. */
@@ -253,7 +325,13 @@ test.describe("Linked Work previews", () => {
   }) => {
     const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
-    await queueWhileUnconfirmed(qa, app, ctx, "SYNTHETIC QA ONLY: read-only linked Work preview");
+    await queueWhileUnconfirmed(
+      qa,
+      app,
+      ctx,
+      "SYNTHETIC QA ONLY: read-only linked Work preview",
+      "open"
+    );
     expect(qa.broadcasts).toEqual([]);
   });
 
@@ -262,7 +340,7 @@ test.describe("Linked Work previews", () => {
   }) => {
     const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa);
-    const { id, requirement } = await keptGardenWork(app, ctx, 2);
+    const { id, requirement } = await keptGardenWork(app, ctx, 2, "open");
     await openPromise(app, ctx, id);
     const progress = app.locator('[data-component="CommitmentProgress"]');
     await expect(progress).toContainText(
@@ -280,7 +358,7 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
   if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
   const ctx = await memberContext({ seat: false });
   const app = await openWatchedApp(qa, ["pass", "pass"]);
-  const { id, index, requirement } = await keptGardenWork(app, ctx, 2);
+  const { id, index, requirement } = await keptGardenWork(app, ctx, 2, "link");
   if (requirement.approvedCount !== round - 1)
     blocked(
       `Needs the requirement at ${round - 1} of ${requirement.requiredCount} for round ${round}.`
@@ -313,14 +391,59 @@ async function submitRound(qa: QaCase, round: 1 | 2) {
   await rowReads(app, ctx, id, round - 1, requirement.requiredCount);
 }
 
+/**
+ * The two-Work promise whose round `round` Work is linked and waits for the steward: the oldest
+ * the QA gardener keeps with that many approved short of it, read from chain, so a rerun in a later
+ * job picks up where an earlier one stopped. Works are linked one round at a time, in order.
+ */
+async function roundToApprove(app: Page, ctx: LocalContext, round: 1 | 2) {
+  const ids = await poolPromises(
+    app,
+    ctx,
+    "state:{_eq:ACCEPTED},commitmentType:{_eq:DOMAIN_IMPACT}"
+  );
+  for (const id of ids) {
+    const row = (await rpc.readContract({
+      address: moduleAddress,
+      abi,
+      functionName: "getCommitment",
+      args: [id],
+    })) as { state: number; leadProvider: string; requirements: Requirement[] };
+    if (row.state !== STATE.accepted) continue;
+    if (getAddress(row.leadProvider) !== ctx.gardener && !(await isContributor(id, ctx.gardener)))
+      continue;
+    const requirement = row.requirements.find((r) => r.requiredCount === 2);
+    if (!requirement || requirement.approvedCount !== round - 1) continue;
+    const linked = await linkedWorks(id);
+    if (linked.length < round) continue;
+    return { id, requirement, work: linked[round - 1] };
+  }
+  return blocked(
+    `Needs a two-Work promise the QA gardener keeps whose Work ${round} is linked and waiting for approval.`
+  );
+}
+
 /** PWA-119, as the steward: approve round `round`'s Work in the Hub and read the promise's row. */
 async function approveRound(qa: QaCase, round: 1 | 2) {
-  if (!job) blocked("Needs the private QA job identifier for this Work's marker.");
   const ctx = await memberContext({ seat: false });
-  await approveInHub(qa, marker(`PWA-119 Work ${round}`));
-  // The promise as the App shows it: the row counts each approved Work on its own.
   const app = await openWatchedApp(qa);
-  const { id, requirement } = await keptGardenWork(app, ctx, 2, true);
+  const { id, requirement, work } = await roundToApprove(app, ctx, round);
+  const approvedNow = async () =>
+    (
+      (await rpc.readContract({
+        address: moduleAddress,
+        abi,
+        functionName: "getCommitment",
+        args: [id],
+      })) as { requirements: Requirement[] }
+    ).requirements.some((r) => r.requiredCount === 2 && r.approvedCount >= round);
+  await approveInHub(
+    qa,
+    work,
+    new RegExp(`PWA-119 Work ${round} Jarvis automated QA`),
+    approvedNow
+  );
+  // The promise as the App shows it: the row counts each approved Work on its own.
   await rowReads(app, ctx, id, round, requirement.requiredCount);
   if (round === 1) {
     expect((await readPromise(id)).state, "still in progress").toBe(STATE.accepted);
@@ -370,6 +493,25 @@ test.describe("Fixture take-ups", () => {
     });
 });
 
+test.describe("Linked Work review preview", () => {
+  test.use({ identity: "steward" });
+
+  test("QA-REVIEW-LINKED-WORK Open the two-Work promise's second Work in the Hub, ready to approve", async ({
+    qa,
+  }) => {
+    const ctx = await memberContext({ seat: false });
+    const app = await openWatchedApp(qa);
+    const { work } = await roundToApprove(app, ctx, 2);
+    const hub = await qa.openHub("/");
+    await signInHub(hub);
+    const detail = await openReviewDetail(hub, work, /PWA-119 Work 2 Jarvis automated QA/);
+    // Approve asks for a confidence level first; choosing one sends nothing.
+    await detail.getByRole("radio", { name: /^medium confidence$/i }).click();
+    await expect(detail.getByRole("button", { name: /^approve$/i })).toBeEnabled();
+    expect(qa.broadcasts).toEqual([]);
+  });
+});
+
 test.describe("Linked Work, gardener", () => {
   test.use({ identity: "gardener", writes: true });
 
@@ -380,13 +522,13 @@ test.describe("Linked Work, gardener", () => {
     const ctx = await memberContext({ seat: false });
     const app = await openWatchedApp(qa, ["pass", "pass"]);
     const notes = marker("PWA-134");
-    const { id, index } = await keptGardenWork(app, ctx, 1);
+    const { id, index } = await keptGardenWork(app, ctx, 1, "link");
     await qa.authorizeWrite(app, ctx.garden, {
       requests: UPLOADS,
       contracts: [eas, moduleAddress],
       acceptsCall: linkedWorkCalls(qa, ctx, id, index),
     });
-    await queueWhileUnconfirmed(qa, app, ctx, notes);
+    await queueWhileUnconfirmed(qa, app, ctx, notes, "link");
     expect(qa.broadcasts, "nothing sent while the connection is unconfirmed").toEqual([]);
     // The connection confirms: the Work sends, then its link once the Work is indexed.
     await app.unroute("**/connectivity-check.txt*");
