@@ -214,6 +214,7 @@ export function proofComposerControllerFixture(
     draftPersistence: "saved",
     retryDraftRestore: () => undefined,
     retryDraftSave: () => undefined,
+    canSendForConfirmation: false,
     canSendToo: false,
     sendToo: false,
     sendsProofWithItsSend: false,

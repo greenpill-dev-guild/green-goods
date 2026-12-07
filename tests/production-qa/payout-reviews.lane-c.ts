@@ -4,6 +4,7 @@ import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import type { Page } from "@playwright/test";
 import { formatTokenAmount } from "../../packages/shared/src/utils/blockchain/vaults";
 import { deployedIndexer, query } from "./qa-indexer";
+import { root, steward } from "./qa-request-journey";
 import { blocked, expect, identityAddress, profile, signInHub, test } from "./qa-test";
 
 test.use({ identity: "steward" });
@@ -110,7 +111,7 @@ async function planTarget(
     id === "ADM-119"
       ? "No draft Aiyeloja payout plan to finalize"
       : id === "ADM-084"
-        ? "No finalized Aiyeloja garden-beneficiary plan awaiting preparation"
+        ? "No finalized protocol-pool garden-beneficiary plan with an unprepared positive payout"
         : "No finalized Aiyeloja contributor plan with an unprepared positive payout"
   );
 }
@@ -136,10 +137,18 @@ async function rowTarget(
 }
 
 for (const spec of [...planCases, ...rowCases]) {
-  test(`${spec.id} Review ${spec.label} for an eligible garden commitment`, async ({ qa }) => {
-    if (!profile.gardenAddress || profile.chainId !== 42161)
-      blocked("An Arbitrum garden profile is required");
-    const garden = profile.gardenAddress;
+  const protocol = spec.id === "ADM-084";
+  const poolScope = protocol ? "protocol-pool" : "garden";
+  const title = `${spec.id} Review ${spec.label} for an eligible ${poolScope} commitment`;
+  test(title, async ({ qa }) => {
+    const garden = protocol ? root : profile.gardenAddress;
+    if (profile.chainId !== arbitrum.id || !garden)
+      blocked(`An Arbitrum ${protocol ? "QA" : "garden"} profile is required`);
+    if (protocol) {
+      const signer = identityAddress(qa.identity);
+      if (!signer || !(await steward(root, getAddress(signer))))
+        blocked("The garden payout review needs an existing protocol garden steward or owner");
+    }
     const site = await qa.openSite("/fund");
     const endpoint = await deployedIndexer(site);
     const target =
