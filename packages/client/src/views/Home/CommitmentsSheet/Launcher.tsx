@@ -1,5 +1,9 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import { useServiceAccessReads, useWaitingTakeUps } from "@green-goods/shared/commitment-pooling";
+import {
+  useOpenVoucherBookings,
+  useServiceAccessReads,
+  useWaitingTakeUps,
+} from "@green-goods/shared/commitment-pooling";
 import { useCommitmentsInbox } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsInbox";
 import { useCommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
@@ -8,6 +12,7 @@ import {
   bookingReadKeys,
   bookingReadScope,
   listedToConfirmCount,
+  openSettledBookings,
   withBookingReads,
 } from "./grouping";
 import { CommitmentsSheetIcon } from "./Icon";
@@ -24,15 +29,24 @@ export function CommitmentsSheetLauncher({ onClick }: { onClick: () => void }) {
   const inbox = useCommitmentsInbox({ chainId, viewer: viewer ?? undefined, inScope });
   const toConfirm = useCommitmentsToConfirm({ chainId, viewer: viewer ?? undefined, inScope });
   const waiting = useWaitingTakeUps({ chainId, viewer, gardenId, live: inbox.live }).rows;
+  const openBookings = useOpenVoucherBookings({ chainId, viewer });
+  // The badge only counts, so it reads again on focus and leaves polling to the page and sheet.
   const bookingReads = useServiceAccessReads(
-    bookingReadKeys([...inbox.live, ...waiting], bookingReadScope(viewer, chainId))
+    bookingReadKeys(
+      [...inbox.live, ...waiting, ...openSettledBookings(inbox.settled, openBookings)],
+      bookingReadScope(viewer, chainId)
+    ),
+    { poll: false }
   );
-  const live = withBookingReads({ live: inbox.live, waiting }, bookingReads);
+  const booked = withBookingReads(
+    { live: inbox.live, waiting, settled: inbox.settled },
+    bookingReads
+  );
 
   return (
     <CommitmentsSheetIcon
       onClick={onClick}
-      actCount={live.actCount + inbox.settledActCount + listedToConfirmCount(toConfirm)}
+      actCount={booked.liveActCount + booked.settledActCount + listedToConfirmCount(toConfirm)}
     />
   );
 }

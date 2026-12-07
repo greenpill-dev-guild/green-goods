@@ -6,24 +6,31 @@
  * booking sits here until the steward accepts it, so its deposit and its request are read from
  * these rows. Home's badge and the Commitments sheet both read them, so the two list one set.
  *
+ * The read is the reader's own pending requests, so it stays as small as their requests on Home
+ * too. The active garden keeps those in its pool, and those on the protocol pool made through it.
+ *
  * @module hooks/commitment-pooling/useWaitingTakeUps
  */
 
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
+import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
+import { getMemberPendingClaimRequests } from "../../modules/commitment-pooling/data";
 import type { Address } from "../../types/domain";
-import { compareAddresses } from "../../utils/blockchain/address";
+import { compareAddresses, ZERO_ADDRESS } from "../../utils/blockchain/address";
+import { useCommitmentPoolingAvailability } from "./useCommitmentPoolingAvailability";
 import { useCommitmentPools } from "./useCommitmentPooling";
 import type { InboxCommitment } from "./useCommitmentsInbox";
-import { usePoolClaimRequests } from "./usePoolClaimRequests";
 
 export interface WaitingTakeUps {
   /** One row per promise the reader asked to take up, none the inbox already lists. */
   rows: InboxCommitment[];
-  /** Until both pools' requests answer, nobody can say that nothing waits. */
+  /** Until the requests answer, nobody can say that nothing waits. */
   isLoading: boolean;
   isError: boolean;
-  /** Reads again whichever pool's requests failed. */
+  /** Reads the requests again after a failure. */
   retry: () => void;
 }
 
@@ -40,51 +47,45 @@ export function useWaitingTakeUps({
   /** The inbox's Live rows: a promise listed there keeps its own row. */
   live: readonly InboxCommitment[];
 }): WaitingTakeUps {
+  const availability = useCommitmentPoolingAvailability({ chainId });
   const { pools } = useCommitmentPools({ chainId });
-  // The garden's pool is its first, as its Pool tab reads it.
-  const gardenPool = gardenId
-    ? pools.find((pool) => compareAddresses(pool.garden, gardenId))
-    : undefined;
-  const pendingClaims = usePoolClaimRequests(
-    { chainId, poolId: gardenPool?.poolId ?? 0n, state: "PENDING" },
-    { enabled: Boolean(gardenPool && viewer) }
-  );
-  // On the protocol pool a take-up goes through a garden of the reader's (its garden context),
-  // so the requests made through the chip's garden belong here too.
-  const protocolPool = pools.find(
-    (pool) => pool.poolType === "PROTOCOL" && pool.poolId !== gardenPool?.poolId
-  );
-  const protocolClaims = usePoolClaimRequests(
-    { chainId, poolId: protocolPool?.poolId ?? 0n, state: "PENDING" },
-    { enabled: Boolean(protocolPool && viewer && gardenId) }
-  );
+  const requests = useQuery({
+    queryKey: commitmentPoolingKeys.memberPendingClaims(chainId, viewer ?? ZERO_ADDRESS),
+    queryFn: () => getMemberPendingClaimRequests({ chainId, account: viewer ?? ZERO_ADDRESS }),
+    enabled: availability.status === "available" && Boolean(viewer && gardenId),
+    staleTime: STALE_TIME_MEDIUM,
+  });
 
   const rows = useMemo<InboxCommitment[]>(() => {
-    if (!viewer) return [];
+    if (!viewer || !gardenId) return [];
+    // The garden's pool is its first, as its Pool tab reads it.
+    const gardenPool = pools.find((pool) => compareAddresses(pool.garden, gardenId));
+    // On the protocol pool a take-up goes through a garden of the reader's (its garden context),
+    // so the requests made through the chip's garden belong here too.
+    const protocolPool = pools.find(
+      (pool) => pool.poolType === "PROTOCOL" && pool.poolId !== gardenPool?.poolId
+    );
     const listed = new Set(live.map((row) => row.commitment.id));
     const seen = new Set<string>();
     const waiting: InboxCommitment[] = [];
-    const claims = [
-      ...pendingClaims.rows,
-      ...protocolClaims.rows.filter(({ claim }) => compareAddresses(claim.gardenContext, gardenId)),
-    ];
-    for (const { claim, commitment } of claims) {
-      const theirs =
-        compareAddresses(claim.requestedBy, viewer) || compareAddresses(claim.claimant, viewer);
-      if (!theirs || listed.has(commitment.id) || seen.has(commitment.id)) continue;
+    for (const { claim, commitment } of requests.data ?? []) {
+      const poolId = commitment.poolId;
+      const inGarden =
+        (gardenPool !== undefined && poolId === gardenPool.poolId) ||
+        (protocolPool !== undefined &&
+          poolId === protocolPool.poolId &&
+          compareAddresses(claim.gardenContext, gardenId));
+      if (!inGarden || listed.has(commitment.id) || seen.has(commitment.id)) continue;
       seen.add(commitment.id);
       waiting.push({ commitment, seat: "bystander", needsYou: false });
     }
     return waiting;
-  }, [pendingClaims.rows, protocolClaims.rows, gardenId, live, viewer]);
+  }, [requests.data, pools, gardenId, live, viewer]);
 
-  const reads = [pendingClaims, protocolClaims];
   return {
     rows,
-    isLoading: reads.some((read) => read.isLoading),
-    isError: reads.some((read) => read.isError),
-    retry: () => {
-      for (const read of reads) if (read.isError) void read.refetch();
-    },
+    isLoading: requests.isLoading,
+    isError: requests.isError,
+    retry: () => void requests.refetch(),
   };
 }

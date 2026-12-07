@@ -34,7 +34,8 @@ import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewpor
 import en from "@green-goods/shared/i18n/en";
 import es from "@green-goods/shared/i18n/es";
 import pt from "@green-goods/shared/i18n/pt";
-import type { Garden } from "@green-goods/shared/types/domain";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
 import { expect, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
@@ -411,13 +412,22 @@ export const BookingNeedsYou: Story = {
   decorators: [
     withSeededQueryClient([
       [
-        queryKeys.commitmentPooling.poolClaims(DEFAULT_CHAIN_ID, 7n, "PENDING"),
+        queryKeys.commitmentPooling.memberPendingClaims(DEFAULT_CHAIN_ID, BOOKER),
         [
           {
             claim: { requestedBy: BOOKER, claimant: BOOKER, gardenContext: TAS_HUB.id },
             commitment: HUB_DAY_BOOKING,
           },
         ],
+      ],
+      // No settled booking of the member's is still open.
+      [
+        queryKeys.commitmentPooling.openVoucherBookings(
+          DEFAULT_CHAIN_ID,
+          getNetworkContracts(DEFAULT_CHAIN_ID).commitmentPoolingModule as Address,
+          BOOKER
+        ),
+        [],
       ],
     ]),
   ],

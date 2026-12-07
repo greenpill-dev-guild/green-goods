@@ -11,6 +11,7 @@ import {
   useCommitmentSeries,
   useCommitmentsInbox,
   useCommitmentsToConfirm,
+  useOpenVoucherBookings,
   useServiceAccessReads,
   useWaitingTakeUps,
 } from "@green-goods/shared/commitment-pooling";
@@ -32,6 +33,7 @@ import {
   bookingReadKeys,
   bookingReadScope,
   listedToConfirmCount,
+  openSettledBookings,
   withBookingReads,
 } from "./grouping";
 import { LiveTab } from "./LiveTab";
@@ -92,13 +94,22 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
   // else cannot say nothing waits, and a read that failed is tried again with the list.
   const waitingRead = useWaitingTakeUps({ chainId, viewer, gardenId, live: inbox.live });
   const waiting = waitingRead.rows;
-  // A booking's own step (its deposit, its split) needs the reader before the promise's acts say
-  // so: each is read as its page reads it, sharing that page's read, and the Live tab counts what
-  // its rows say. Home's badge reads the same rows the same way (`Launcher`).
+  // A booking's own step (its deposit, its split, a failed transfer) needs the reader before the
+  // promise's acts say so, even after the promise settles: each is read as its page reads it,
+  // sharing that page's read, and each tab counts what its rows say. A settled promise is read
+  // only while its booking's escrow may still owe the reader an act. Home's badge reads the same
+  // rows (`Launcher`).
+  const openBookings = useOpenVoucherBookings({ chainId, viewer });
   const bookingReads = useServiceAccessReads(
-    bookingReadKeys([...inbox.live, ...waiting], bookingReadScope(viewer, chainId))
+    bookingReadKeys(
+      [...inbox.live, ...waiting, ...openSettledBookings(inbox.settled, openBookings)],
+      bookingReadScope(viewer, chainId)
+    )
   );
-  const booked = withBookingReads({ live: inbox.live, waiting }, bookingReads);
+  const booked = withBookingReads(
+    { live: inbox.live, waiting, settled: inbox.settled },
+    bookingReads
+  );
   // An untaken promise past its due date says so on its row (DL-110 as amended).
   const listedCommitments = useMemo(
     () => [...inbox.live, ...waiting].map((row) => row.commitment),
@@ -139,13 +150,13 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
       id: "live",
       label: formatMessage({ id: "app.commitments.tab.live" }),
       icon: <RiPulseLine />,
-      count: booked.actCount,
+      count: booked.liveActCount,
     },
     {
       id: "over-time",
       label: formatMessage({ id: "app.commitments.tab.overTime" }),
       icon: <RiArchiveLine />,
-      count: inbox.settledActCount,
+      count: booked.settledActCount,
     },
     ...(toConfirm.isSteward
       ? [
@@ -260,7 +271,7 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
           {selectedTab === "over-time" && (
             <OverTimeTab
               {...listProps}
-              inbox={inbox}
+              inbox={{ ...inbox, settled: booked.settled }}
               pools={pools}
               gardens={gardens}
               series={gardenSeries}

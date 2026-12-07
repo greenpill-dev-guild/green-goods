@@ -1,53 +1,39 @@
 /** @vitest-environment happy-dom */
 
-import { renderHook } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InboxCommitment } from "../../../hooks/commitment-pooling/useCommitmentsInbox";
 import { useWaitingTakeUps } from "../../../hooks/commitment-pooling/useWaitingTakeUps";
+import { renderHookWithProviders } from "../../test-utils/render-helpers";
 
 const VIEWER = "0x1111111111111111111111111111111111111111" as const;
-const OTHER = "0x2222222222222222222222222222222222222222" as const;
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 const ELSEWHERE = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;
 
-type ClaimRead = {
-  rows: { claim: Record<string, unknown>; commitment: { id: string } }[];
-  isLoading: boolean;
-  isError: boolean;
-  refetch: () => Promise<unknown>;
-};
-
 const mocks = vi.hoisted(() => ({
   pools: [] as { poolId: bigint; garden: string | null; poolType: string }[],
-  /** Each pool's pending requests, by pool id; a pool not listed has none. */
-  claims: new Map<bigint, Partial<ClaimRead>>(),
-  claimInputs: [] as { input: { poolId: bigint }; options: { enabled?: boolean } }[],
+  /** The member's own pending requests, as the member-scoped read answers them. */
+  read: vi.fn(),
 }));
 
+vi.mock("../../../hooks/commitment-pooling/useCommitmentPoolingAvailability", () => ({
+  useCommitmentPoolingAvailability: () => ({ status: "available" }),
+}));
 vi.mock("../../../hooks/commitment-pooling/useCommitmentPooling", () => ({
   useCommitmentPools: () => ({ pools: mocks.pools }),
 }));
-
-vi.mock("../../../hooks/commitment-pooling/usePoolClaimRequests", () => ({
-  usePoolClaimRequests: (input: { poolId: bigint }, options: { enabled?: boolean }) => {
-    mocks.claimInputs.push({ input, options });
-    return {
-      rows: [],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-      ...mocks.claims.get(input.poolId),
-    };
-  },
+vi.mock("../../../modules/commitment-pooling/data", () => ({
+  getMemberPendingClaimRequests: (...args: unknown[]) => mocks.read(...args),
 }));
 
 const GARDEN_POOL = { poolId: 7n, garden: GARDEN, poolType: "GARDEN" };
 const PROTOCOL_POOL = { poolId: 1n, garden: ELSEWHERE, poolType: "PROTOCOL" };
+const OTHER_POOL = { poolId: 9n, garden: ELSEWHERE, poolType: "GARDEN" };
 
-const request = (id: string, claim: Record<string, unknown>) => ({
-  claim: { requestedBy: VIEWER, claimant: VIEWER, gardenContext: GARDEN, ...claim },
-  commitment: { id },
+const request = (id: string, poolId: bigint, gardenContext: string | null = GARDEN) => ({
+  claim: { requestedBy: VIEWER, claimant: VIEWER, gardenContext },
+  commitment: { id, poolId },
 });
 
 const listed = (id: string) =>
@@ -55,88 +41,68 @@ const listed = (id: string) =>
 
 const ids = (rows: InboxCommitment[]) => rows.map((row) => row.commitment.id);
 
+function waitingFor(input: Partial<Parameters<typeof useWaitingTakeUps>[0]> = {}) {
+  return renderHookWithProviders(() =>
+    useWaitingTakeUps({ chainId: 42161, viewer: VIEWER, gardenId: GARDEN, live: [], ...input })
+  );
+}
+
 describe("useWaitingTakeUps", () => {
   beforeEach(() => {
-    mocks.pools = [GARDEN_POOL, PROTOCOL_POOL];
-    mocks.claims = new Map();
-    mocks.claimInputs = [];
+    mocks.pools = [GARDEN_POOL, PROTOCOL_POOL, OTHER_POOL];
+    mocks.read.mockReset();
   });
 
-  it("lists the reader's own requests once each, and none the inbox already lists", () => {
-    mocks.claims.set(7n, {
-      rows: [
-        request("42161-70", {}),
-        // Asked on the reader's behalf: still theirs.
-        request("42161-71", { requestedBy: OTHER }),
-        // Another member's request is theirs, not the reader's.
-        request("42161-72", { requestedBy: OTHER, claimant: OTHER }),
-        // The inbox lists this promise, so it keeps its own row there.
-        request("42161-73", {}),
-        request("42161-70", {}),
-      ],
-    });
+  it("reads the member's own requests and keeps the active garden's, once each", async () => {
+    mocks.read.mockResolvedValue([
+      request("42161-70", 7n),
+      // On the protocol pool, through this garden.
+      request("42161-80", 1n),
+      // On the protocol pool through another garden, and in another garden's pool.
+      request("42161-81", 1n, ELSEWHERE),
+      request("42161-90", 9n),
+      // The inbox lists this promise, so it keeps its own row there.
+      request("42161-73", 7n),
+      request("42161-70", 7n),
+    ]);
 
-    const { result } = renderHook(() =>
-      useWaitingTakeUps({
-        chainId: 42161,
-        viewer: VIEWER,
-        gardenId: GARDEN,
-        live: [listed("42161-73")],
-      })
-    );
+    const { result } = waitingFor({ live: [listed("42161-73")] });
 
-    expect(ids(result.current.rows)).toEqual(["42161-70", "42161-71"]);
+    await waitFor(() => expect(ids(result.current.rows)).toEqual(["42161-70", "42161-80"]));
     expect(result.current.rows[0]).toMatchObject({ seat: "bystander", needsYou: false });
+    expect(mocks.read).toHaveBeenCalledWith({ chainId: 42161, account: VIEWER });
   });
 
-  it("takes the protocol pool's requests only when made through the active garden", () => {
-    mocks.claims.set(1n, {
-      rows: [
-        request("42161-80", { gardenContext: GARDEN.toUpperCase().replace("0X", "0x") }),
-        request("42161-81", { gardenContext: ELSEWHERE }),
-      ],
-    });
+  it("reads nothing without an active garden or a reader", async () => {
+    mocks.read.mockResolvedValue([request("42161-70", 7n)]);
 
-    const { result } = renderHook(() =>
-      useWaitingTakeUps({ chainId: 42161, viewer: VIEWER, gardenId: GARDEN, live: [] })
-    );
+    const signedOut = waitingFor({ viewer: null });
+    const noGarden = waitingFor({ gardenId: null });
 
-    expect(ids(result.current.rows)).toEqual(["42161-80"]);
-  });
-
-  it("reads no request without an active garden or a reader", () => {
-    mocks.claims.set(7n, { rows: [request("42161-70", {})] });
-
-    const signedOut = renderHook(() =>
-      useWaitingTakeUps({ chainId: 42161, viewer: null, gardenId: GARDEN, live: [] })
-    );
+    await act(async () => {});
     expect(signedOut.result.current.rows).toEqual([]);
-    expect(mocks.claimInputs.every(({ options }) => options.enabled === false)).toBe(true);
-
-    mocks.claimInputs = [];
-    renderHook(() =>
-      useWaitingTakeUps({ chainId: 42161, viewer: VIEWER, gardenId: null, live: [] })
-    );
-    expect(mocks.claimInputs.every(({ options }) => options.enabled === false)).toBe(true);
+    expect(noGarden.result.current.rows).toEqual([]);
+    expect(mocks.read).not.toHaveBeenCalled();
   });
 
-  it("is unsure while either pool's read is out, and retries only a read that failed", () => {
-    const failed = vi.fn(() => Promise.resolve());
-    const answered = vi.fn(() => Promise.resolve());
-    mocks.claims.set(7n, { isLoading: true, refetch: answered });
-    const loading = renderHook(() =>
-      useWaitingTakeUps({ chainId: 42161, viewer: VIEWER, gardenId: GARDEN, live: [] })
-    );
-    expect(loading.result.current).toMatchObject({ isLoading: true, isError: false });
+  it("is unsure until the requests answer", async () => {
+    mocks.read.mockReturnValue(new Promise(() => undefined));
 
-    mocks.claims.set(7n, { refetch: answered });
-    mocks.claims.set(1n, { isError: true, refetch: failed });
-    const { result } = renderHook(() =>
-      useWaitingTakeUps({ chainId: 42161, viewer: VIEWER, gardenId: GARDEN, live: [] })
-    );
-    expect(result.current).toMatchObject({ isLoading: false, isError: true });
-    result.current.retry();
-    expect(failed).toHaveBeenCalledTimes(1);
-    expect(answered).not.toHaveBeenCalled();
+    const { result } = waitingFor();
+
+    await waitFor(() => expect(result.current.isLoading).toBe(true));
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it("says a failed read failed, and reads again on retry", async () => {
+    mocks.read.mockRejectedValueOnce(new Error("indexer unavailable"));
+
+    const { result } = waitingFor();
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    mocks.read.mockResolvedValue([request("42161-70", 7n)]);
+    act(() => result.current.retry());
+    await waitFor(() => expect(ids(result.current.rows)).toEqual(["42161-70"]));
+    expect(mocks.read).toHaveBeenCalledTimes(2);
   });
 });
