@@ -4,7 +4,7 @@ import {
   resumeGrantInstallation,
   useGrantInstallation,
 } from "./useGrantInstallation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
   AccessResponse,
   AttemptOutcome,
@@ -42,6 +42,7 @@ import {
   stageForOperation,
 } from "./ceremony-stage";
 import { type CommunityOffer, readCommunityOffer } from "./community-offer";
+import { useAccountStepChoice } from "./useAccountStepChoice";
 import { useCeremonyAccount } from "./useCeremonyAccount";
 import { useReportingCeremonyRecords } from "./useCeremonyRecords";
 import { sendGardenJoin } from "../../modules/agent-reporting/garden-join";
@@ -320,45 +321,6 @@ export function useAgentReportingCeremony(
     }
   }, [afterChallenge, client, fail, requestId, update]);
 
-  // The person chose an account on the account step, by letting one go or by connecting or
-  // creating one where none was, and a different account than this device last saw has signed
-  // in: the app remounted for it. They had already continued in this tab, so the page opens its
-  // account step again. The mark is spent either way, so nothing else ever continues by itself.
-  const connectedRef = useRef(account.account);
-  connectedRef.current = account.account;
-  // A passkey chosen on the account step signs that step too: one press, where it used to take
-  // Use Passkey and then Sign to Continue. Set when the passkey is asked for, spent when it proves.
-  const proveOnConnectRef = useRef(false);
-  useAsyncEffect(
-    async ({ isMounted }) => {
-      const stored = readCeremony(requestId);
-      if (!stored?.accountChoice) return;
-      const { accountChoice, ...kept } = stored;
-      writeCeremony(requestId, kept);
-      const connected = connectedRef.current;
-      const another =
-        connected !== null && connected.toLowerCase() !== accountChoice.from?.toLowerCase();
-      // A page that already holds a session resumes that instead, in the effect above.
-      if (!another || kept.accessId) return;
-      proveOnConnectRef.current = accountChoice.prove === true;
-      if (isMounted() && stateRef.current.stage === "intro") await start();
-    },
-    [requestId]
-  );
-
-  // Only the account step is returned to: its challenge is still unused. Anywhere else the page
-  // keeps its place, and what it shows still belongs to the account that proved it.
-  const markAccountChoice = useCallback(
-    (from: Address | null, prove = false) => {
-      if (stateRef.current.stage !== "connect") return;
-      const stored = readCeremony(requestId);
-      // A choice that began by letting an account go keeps naming that account.
-      const kept = from === null && stored?.accountChoice ? stored.accountChoice.from : from;
-      writeCeremony(requestId, { ...stored, accountChoice: { from: kept, prove } });
-    },
-    [requestId]
-  );
-
   const prove = useCallback(async () => {
     const challengeId = challengeRef.current;
     if (!challengeId) return;
@@ -378,24 +340,6 @@ export function useAgentReportingCeremony(
       fail(error);
     }
   }, [account, afterChallenge, client, fail, requestId, update]);
-
-  // The passkey just connected signs the challenge at once. Should the browser refuse a second
-  // passkey prompt from the same press, the proof fails as a declined one does and the step keeps
-  // its Sign to Continue, as before. Checked after every commit, not on a change of account: the
-  // sign-in can reach this page in a render React drops, which records the new account without
-  // running the effects that depend on it. `prove` owns its own failures and later state.
-  useEffect(() => {
-    if (!proveOnConnectRef.current) return;
-    const { stage } = stateRef.current;
-    // A page that opened past the account step, recognized, has nothing left to sign there.
-    if (stage !== "connect") {
-      if (stage !== "intro" && stage !== "opening") proveOnConnectRef.current = false;
-      return;
-    }
-    if (!account.account || !challengeRef.current) return;
-    proveOnConnectRef.current = false;
-    void prove();
-  });
 
   const publish = useCallback(async () => {
     const { operation, access } = stateRef.current;
@@ -500,24 +444,16 @@ export function useAgentReportingCeremony(
     update({ stage: "intro", access: null, resource: null, operation: null, grant: null });
   }, [client, requestId, update]);
 
-  const letGo = account.changeAccount;
-  const changeAccount = useCallback(async () => {
-    const from = connectedRef.current;
-    const released = await letGo();
-    if (released && from) markAccountChoice(from);
-    update({ error: null });
-    return released;
-  }, [letGo, markAccountChoice, update]);
-
-  // The account about to be connected or created may be another than this device last saw,
-  // which remounts the page as letting one go does. A passkey also signs the step once it is in.
-  const choosing =
-    <Args extends unknown[], Result>(act: (...args: Args) => Result, prove = false) =>
-    (...args: Args): Result => {
-      markAccountChoice(connectedRef.current, prove);
-      proveOnConnectRef.current = prove && stateRef.current.stage === "connect";
-      return act(...args);
-    };
+  const clearError = useCallback(() => update({ error: null }), [update]);
+  const choices = useAccountStepChoice({
+    requestId,
+    account,
+    stageRef: stateRef,
+    challengeRef,
+    start,
+    prove,
+    clearError,
+  });
 
   const installGrant = useGrantInstallation({
     account: account.account,
@@ -551,10 +487,7 @@ export function useAgentReportingCeremony(
     grant: state.grant,
     issues: issuesFor(state.operation),
     error: state.error,
-    changeAccount,
-    connectPasskey: choosing(account.connectPasskey, true),
-    connectWallet: choosing(account.connectWallet),
-    createAccount: choosing(account.createAccount, true),
+    ...choices,
     start,
     prove,
     publish,
