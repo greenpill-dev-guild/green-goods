@@ -4,14 +4,15 @@
 // read the reject dialog or to stage a review on this device, then backs out and removes what it
 // staged. A write acts only on submissions this job made (PWA-077's marker), never on that item.
 import type { Locator, Page } from "@playwright/test";
-import { decodeFunctionData, getAddress, parseAbi } from "viem";
+import { decodeFunctionData, formatEther, getAddress, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { appears } from "./qa-app-promise";
-import { UPLOAD_REQUESTS } from "./qa-hub-acts";
+import { holdSends, rpc, UPLOAD_REQUESTS } from "./qa-hub-acts";
 import { passUploadTerms } from "./qa-learning-reflection";
 import {
   blocked,
   expect,
+  identityAddress,
   profile,
   signInHub,
   skipTermsWhenAsked,
@@ -226,6 +227,12 @@ async function rejectWork(qa: QaCase, mode: Mode) {
 const STAGED_NOTE = "It goes out when you send your batch from Review.";
 
 /**
+ * What a send's failure says when its account cannot pay the gas: the node's words, or viem's
+ * (InsufficientFundsError), as the QA wallet passes them on.
+ */
+const CANNOT_PAY_GAS = /insufficient funds|exceeds the balance of the account/i;
+
+/**
  * Stages an approval. The detail can close itself once the review is staged; then the staged
  * row is opened again to read its note.
  */
@@ -308,16 +315,29 @@ async function batchReviews(qa: QaCase, mode: Mode) {
       );
     },
   });
+  // Held in the page and then released, so what the QA wallet answers a failed send can be read.
+  const sends = await holdSends(hub);
   await bar.getByRole("button", { name: "Send 3", exact: true }).click();
+  await sends.waitForAsk();
+  await sends.release();
   const sent = hub.getByText("3 reviews sent");
   // A send whose outcome the Hub cannot read holds the reviews instead (app.work.batch.hold.title),
   // as it does when the wallet fails without saying whether anything went out.
   const unconfirmed = hub.getByText("We couldn’t confirm your last reviews.");
   await expect(sent.or(unconfirmed).first()).toBeVisible({ timeout: 180_000 });
-  if (await unconfirmed.isVisible())
+  if (await unconfirmed.isVisible()) {
+    const answers = await sends.failures();
+    if (qa.broadcasts.length === 0 && answers.some((answer) => CANNOT_PAY_GAS.test(answer))) {
+      const steward = getAddress(identityAddress("steward")!);
+      const balance = formatEther(await rpc.getBalance({ address: steward }));
+      return blocked(
+        `The steward's QA wallet holds ${balance} ETH, too little for the batch's gas: the QA signer could not pay it and sent nothing. Top the wallet up, then rerun with a fresh QA-FIXTURE-PENDING-WORKS.`
+      );
+    }
     throw new Error(
-      `The Hub could not confirm the batch, and the QA signer broadcast ${qa.broadcasts.length} transaction(s). With none, the signer failed after claiming the send and its ledger claim says nothing was sent; the likeliest cause is the steward's gas balance.`
+      `The Hub could not confirm the batch. The QA signer broadcast ${qa.broadcasts.length} transaction(s), and the wallet answered: ${answers.map((answer) => answer.replace(/0x[0-9a-fA-F]{40}/g, "<address>")).join(" | ") || "nothing"}.`
     );
+  }
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
 }
