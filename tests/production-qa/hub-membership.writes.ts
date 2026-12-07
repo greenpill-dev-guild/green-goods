@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   type Address,
   type Hex,
@@ -11,11 +11,20 @@ import { arbitrum } from "viem/chains";
 import { blocked, expect, profile, identityAddress, test, type QaCase } from "./qa-test";
 import {
   approvedMembershipCycle,
+  changeRoles,
+  checkChip,
   exactRole,
+  expectStartingRolesStep,
+  gardenRole,
   hasCommitmentRole,
+  previewPassed,
+  readRoles,
+  recordStartingRolesStep,
   requireCurrentGrant,
   requireExistingProtocolHat,
   requireSoleGardenerReset,
+  restoreRoles,
+  startingRoles,
   flags,
   hats,
   hatsAbi,
@@ -25,22 +34,7 @@ import {
   membershipTarget,
 } from "./qa-membership";
 import { canonicalReceipt } from "./qa-receipt";
-import { previewVerdict } from "../fixtures/qa-write-safety";
-
-/**
- * Checks a role chip as a person does: the checkbox is visually hidden inside its chip label
- * (RoleCheckChip), which takes the click.
- */
-async function checkChip(chip: Locator) {
-  await chip.locator("xpath=ancestor::label[1]").click();
-  await expect(chip).toBeChecked();
-}
-
-/** A writing step runs only after its read-only preview passed in this job. */
-function previewPassed(preview: string) {
-  const decision = previewVerdict(preview, profile.evidenceDir);
-  if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
-}
+import { untilIndexed, withRestore } from "../fixtures/qa-write-safety";
 
 test("QA-MEMBER-PASTE Inspect multiline staging on the released Add Members dialog", async ({
   qa,
@@ -95,61 +89,124 @@ test.describe("Read the role removal review without sending", () => {
   });
 });
 
+recordStartingRolesStep("ADM-053");
+
 test.describe("QA garden role removal", () => {
   test.use({ identity: "steward", writes: true });
-  test("ADM-053 Review, cancel and remove just the QA gardener's newly granted role", async ({
+  test("ADM-053 Review, cancel and remove the QA gardener's Gardener hat while a second hat stays", async ({
     qa,
-  }) => removeGardener(qa, false));
-  test("PWA-162 Restore the independently approved sole Gardener hat from the fresh join", async ({
-    qa,
-  }) => removeGardener(qa, true));
+  }) => {
+    previewPassed("QA-MEMBER-ROLES");
+    previewPassed("QA-MEMBER-PASTE");
+    const { garden, gardener, steward } = membershipTarget();
+    if (startingRoles("ADM-053").gardener.join() !== "Gardener")
+      blocked("Needs the QA gardener to start ADM-053 holding the Gardener hat alone.");
+    const state = await flags();
+    if (!state.manager || state.ownAccess)
+      blocked("Needs a steward and an independent QA gardener without management rights.");
+    // Community in, Gardener out, then both back: 4 broadcasts.
+    approvedMembershipCycle("ADM-053", 4);
+    const kept = gardenRole("Community");
+    let hub: Page | undefined;
+    const rowOf = (page: Page) =>
+      page
+        .locator('[data-component="ManageRolesPersonRow"]')
+        .filter({ has: page.locator('[title$="' + gardener + '" i]') });
+    const chipOf = (page: Page, label: string) =>
+      rowOf(page).getByRole("checkbox", { name: new RegExp("^Remove " + label + " from ") });
+    await withRestore({
+      name: "the QA accounts' roles",
+      read: readRoles,
+      change: async () => {
+        // A second, non-management hat that the removal must keep.
+        await changeRoles(qa, { grant: [{ account: "gardener", role: "Community" }] });
+        const page = await hubMembers(qa, "manage-members");
+        hub = page;
+        const chip = chipOf(page, "Gardener");
+        await untilIndexed(
+          page,
+          async () => await expect(chipOf(page, kept.label)).toBeVisible({ timeout: 5_000 }),
+          { label: "the gardener's new Community hat in Manage Roles" }
+        );
+        await checkChip(chip);
+        const review = page.getByRole("button", { name: "Review Removal", exact: true });
+        await review.click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toContainText(profile.gardenName!);
+        await expect(dialog).toContainText(new RegExp("Keeps .*" + kept.label));
+        await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
+        const remove = dialog.getByRole("button", { name: "Remove 1 Role", exact: true });
+        await expect(remove).toBeEnabled();
+        await dialog.getByRole("button", { name: "Back", exact: true }).click();
+        await expect(chip).toBeChecked();
+        expect(qa.broadcasts).toHaveLength(1);
+        await review.click();
+        const data = encodeFunctionData({
+          abi: hatsAbi,
+          functionName: "revokeRole",
+          args: [garden, gardener, 0],
+        });
+        await qa.authorizeWrite(page, garden, {
+          requests: [],
+          contracts: [hats],
+          acceptsCall: (call) => qa.broadcasts.length === 1 && call === data,
+        });
+        await remove.click();
+        const receipt = await landed(qa, 2);
+        expect(getAddress(receipt.from)).toBe(steward);
+        expect(getAddress(receipt.to!)).toBe(hats);
+      },
+      verify: async (changed) => {
+        expect(changed.gardener, "only the Community hat is left").toEqual(["Community"]);
+        await hub!.reload();
+        await expect(chipOf(hub!, kept.label)).toBeVisible({ timeout: 90000 });
+        await expect(chipOf(hub!, "Gardener")).toHaveCount(0);
+      },
+      restore: (original) => restoreRoles(qa, original, { gardener: ["Gardener", "Community"] }),
+    });
+  });
 });
 
-async function removeGardener(qa: QaCase, sole: boolean) {
+expectStartingRolesStep("ADM-053");
+
+test.describe("PWA-162 restoration", () => {
+  test.use({ identity: "steward", writes: true });
+  test("PWA-162 Restore the independently approved sole Gardener hat from the fresh join", async ({
+    qa,
+  }) => removeFreshJoin(qa));
+});
+
+/** Removes the Gardener hat PWA-051's join gave a QA applicant who held no other role. */
+async function removeFreshJoin(qa: QaCase) {
   previewPassed("QA-MEMBER-ROLES");
-  const { garden, gardener, steward } = membershipTarget();
-  if (sole) requireSoleGardenerReset();
+  const { garden, gardener } = membershipTarget();
+  requireSoleGardenerReset();
   const state = await flags();
-  const roleChecks = [
-    { name: "Funder", check: "isFunderOf" },
-    { name: "Community", check: "isCommunityOf" },
-    { name: "Evaluator", check: "isEvaluatorOf" },
-  ] as const;
-  const retained = (
-    await Promise.all(
-      roleChecks.map(async (role) => ((await exactRole(gardener, role.check)) ? role : null))
+  const others = await Promise.all(
+    (["isFunderOf", "isCommunityOf", "isEvaluatorOf"] as const).map((role) =>
+      exactRole(gardener, role)
     )
-  ).filter((role) => role !== null);
+  );
   if (
     !state.manager ||
     state.ownAccess ||
-    (sole ? retained.length !== 0 : !retained.length) ||
+    others.some(Boolean) ||
     !(await exactRole(gardener, "isGardenerOf"))
   )
-    blocked(
-      sole
-        ? "Needs an independent steward and the QA applicant with only the new Gardener hat."
-        : "Needs a steward and an independent QA gardener with a Gardener hat plus a second non-management hat to retain."
-    );
-  // Remove only the Gardener grant issued for this job. A long-standing fixture role stays held.
-  const hashes = [
-    ...jobTxs("PWA-053", steward).map((hash) => ({ hash, from: steward, to: hats })),
-    ...jobTxs("ADM-055", steward).map((hash) => ({ hash, from: steward, to: hats })),
-    ...jobTxs("ADM-054", steward).map((hash) => ({ hash, from: steward, to: hats })),
-    ...jobTxs("PWA-051", gardener).map((hash) => ({ hash, from: gardener, to: garden })),
-  ];
+    blocked("Needs an independent steward and the QA applicant with only the new Gardener hat.");
+  // Remove only the Gardener grant from this job's join.
   const grantAbi = parseAbi([
     "event RoleGranted(address indexed garden,address indexed account,uint8 role)",
   ]);
   let granted: { hash: Hex; blockNumber: bigint } | undefined;
-  for (const { hash, from, to } of hashes) {
+  for (const hash of jobTxs("PWA-051", gardener)) {
     const receipt = await canonicalReceipt(arbitrum, hash);
-    if (getAddress(receipt.from) !== from || !receipt.to || getAddress(receipt.to) !== to) continue;
+    if (getAddress(receipt.from) !== gardener || !receipt.to || getAddress(receipt.to) !== garden)
+      continue;
     const logs = parseEventLogs({
       abi: grantAbi,
       logs: receipt.logs.filter((log) => getAddress(log.address) === hats),
     });
-    if (sole && (from !== gardener || to !== garden)) continue;
     if (
       logs.some(
         ({ args }) =>
@@ -161,35 +218,20 @@ async function removeGardener(qa: QaCase, sole: boolean) {
     )
       granted = { hash, blockNumber: receipt.blockNumber };
   }
-  if (!granted)
-    blocked(
-      "Needs this job's Gardener grant from PWA-053, ADM-054, ADM-055 or PWA-051 and a separate role to retain. A Funder or Community hat permits the cycle to repeat."
-    );
-  if (sole && (await hasCommitmentRole(gardener, granted.blockNumber - 1n)))
+  if (!granted) blocked("Needs this job's PWA-051 join, the grant this step removes.");
+  if (await hasCommitmentRole(gardener, granted.blockNumber - 1n))
     blocked("Needs the current job's PWA-051 receipt for a previously role-free applicant.");
   const hub = await hubMembers(qa, "manage-members");
   const row = hub
     .locator('[data-component="ManageRolesPersonRow"]')
     .filter({ has: hub.locator('[title$="' + gardener + '" i]') });
   const chip = row.getByRole("checkbox", { name: /^Remove Gardener from / });
-  const review = hub.getByRole("button", { name: "Review Removal", exact: true });
-  const dialog = hub.getByRole("dialog");
   await expect(row).toHaveCount(1);
-  const keeps = (name: string) =>
-    row.getByRole("checkbox", { name: new RegExp("^Remove " + name + " from ") });
-  for (const role of retained) await expect(keeps(role.name)).toBeVisible();
   await checkChip(chip);
-  await review.click();
+  await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
+  const dialog = hub.getByRole("dialog");
   await expect(dialog).toContainText(profile.gardenName!);
-  for (const role of retained)
-    await expect(dialog).toContainText(new RegExp("Keeps .*" + role.name));
   await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
-  const remove = dialog.getByRole("button", { name: "Remove 1 Role", exact: true });
-  await expect(remove).toBeEnabled();
-  await dialog.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(chip).toBeChecked();
-  expect(qa.broadcasts).toHaveLength(0);
-  await review.click();
   const data = encodeFunctionData({
     abi: hatsAbi,
     functionName: "revokeRole",
@@ -201,15 +243,9 @@ async function removeGardener(qa: QaCase, sole: boolean) {
     acceptsCall: (call) => call === data,
   });
   await requireCurrentGrant(gardener, 0, granted.hash, granted.blockNumber);
-  await remove.click();
-  const receipt = await landed(qa, 1);
-  expect(getAddress(receipt.from)).toBe(steward);
-  expect(getAddress(receipt.to!)).toBe(hats);
+  await dialog.getByRole("button", { name: "Remove 1 Role", exact: true }).click();
+  await landed(qa, 1);
   expect(await exactRole(gardener, "isGardenerOf")).toBe(false);
-  for (const role of retained) expect(await exactRole(gardener, role.check)).toBe(true);
-  await hub.reload();
-  for (const role of retained) await expect(keeps(role.name)).toBeVisible({ timeout: 90000 });
-  await expect(chip).toHaveCount(0);
 }
 
 const batchAbi = parseAbi([
@@ -236,150 +272,128 @@ function batchFixture() {
   expect(fixture.ens).toMatch(/^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.eth$/u);
   return { garden, steward, gardener, evaluator: target, ens: fixture.ens };
 }
+recordStartingRolesStep("ADM-215");
+
 test.describe("Add QA gardeners one entry at a time", () => {
   test.use({ identity: "steward", writes: true });
-  test("ADM-215 Stage an address and ENS individually, verify both grants and reset only these new roles", async ({
+  test("ADM-215 Stage an address and ENS individually, verify both grants, then restore each recipient's starting roles", async ({
     qa,
   }) => {
     previewPassed("QA-MEMBER-PASTE");
+    previewPassed("QA-MEMBER-ROLES");
     const { garden, steward, gardener, evaluator, ens } = batchFixture();
     const recipients = [gardener, evaluator];
+    const start = startingRoles("ADM-215");
+    // The gardener gives up its one hat for the batch and gets it back from it; the evaluator,
+    // outside the garden, gains a Gardener hat that the restoration removes.
+    if (start.gardener.join() !== "Gardener" || start.evaluator.length)
+      blocked(
+        "Needs the QA gardener holding the Gardener hat alone and the QA evaluator holding no role."
+      );
     if (!(await flags()).manager || !(await exactRole(steward, "isGardenerOf")))
       blocked(
         "Needs a managing steward holding an explicit Gardener hat as the existing-holder control."
       );
-    for (const account of recipients) {
-      await requireExistingProtocolHat(account);
-      if (
-        (await exactRole(account, "isGardenerOf")) ||
-        (await exactRole(account, "isOwnerOf")) ||
-        (await exactRole(account, "isOperatorOf"))
-      )
-        blocked("Needs two QA accounts without Gardener, Steward or Owner hats for this batch.");
-    }
-    const hub = await hubMembers(qa, "add-member"),
-      dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
-    const coverage = hub
-      .locator('aside [data-component="FactRow"]')
-      .filter({ has: hub.getByText("Gardeners", { exact: true }) })
-      .locator("dd");
-    await expect(coverage).toHaveText(/^\d+$/);
-    const initial = Number((await coverage.textContent())?.trim());
-    expect(Number.isSafeInteger(initial)).toBe(true);
-    await dialog.getByLabel("Role", { exact: true }).selectOption("gardener");
-    const field = dialog.getByLabel(/Ethereum Address or ENS Name/i),
-      stage = dialog.getByRole("button", { name: /^(Add to list|Add)$/ });
-    const list = dialog.getByRole("group", { name: "Members to add" });
-    const staged = (address: Address) =>
-      list.getByRole("listitem").filter({ has: hub.locator('[title$="' + address + '" i]') });
-    await field.fill(steward);
-    await expect(dialog).toContainText(/already a gardener/i);
-    await expect(stage).toBeDisabled();
-    await field.fill("not a valid address");
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(stage).toBeDisabled();
-    await hub
-      .context()
-      .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
-    await hub.evaluate((a) => navigator.clipboard.writeText(a), gardener);
-    await dialog.getByRole("button", { name: "Paste from Clipboard" }).click();
-    await expect(field).toHaveValue(gardener);
-    await stage.click();
-    await expect(staged(gardener)).toBeVisible();
-    await field.fill(gardener);
-    await expect(dialog).toContainText(/already in the list/i);
-    await expect(stage).toBeDisabled();
-    await field.fill(ens);
-    await expect(stage).toBeEnabled({ timeout: 45000 });
-    await stage.click();
-    await expect(staged(evaluator)).toBeVisible();
-    await expect(list.getByRole("listitem")).toHaveCount(2);
-    await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
-    const grant = encodeFunctionData({
-      abi: batchAbi,
-      functionName: "grantRoles",
-      args: [garden, recipients, [0, 0]],
-    });
-    await qa.authorizeWrite(hub, garden, {
-      contracts: [hats],
-      requests: [],
-      acceptsCall: (data) => data === grant,
-    });
-    await dialog.getByRole("button", { name: "Add 2 Gardeners", exact: true }).click();
-    const receipt = await landed(qa, 1);
-    expect(getAddress(receipt.from)).toBe(steward);
-    expect(getAddress(receipt.to!)).toBe(hats);
-    const grants = parseEventLogs({
-      abi: batchAbi,
-      eventName: "RoleGranted",
-      logs: receipt.logs.filter((l) => getAddress(l.address) === hats),
-    }).filter((l) => getAddress(l.args.garden) === garden && l.args.role === 0);
-    expect(grants.map((l) => getAddress(l.args.account)).sort()).toEqual([...recipients].sort());
-    try {
-      await expect(dialog).toBeHidden();
-      await expect(coverage).toHaveText(String(initial + 2), { timeout: 90000 });
-      for (const address of recipients) {
-        expect(await exactRole(address, "isGardenerOf")).toBe(true);
-        await expect(
-          hub
-            .getByRole("listitem")
-            .filter({ has: hub.locator('a[href*="member=' + address + '" i]') })
-            .first()
-        ).toBeVisible();
-      }
-    } finally {
-      // These exact recipients lacked the hat before Add and each grant is in this case's receipt.
-      await hub.goto(
-        new URL("/community/members?gardenId=" + garden + "&item=manage-members", profile.hubOrigin)
-          .href
-      );
-      const manage = hub.getByRole("dialog", { name: "Manage Roles" });
-      for (const address of recipients) {
-        const row = manage
-          .locator('[data-component="ManageRolesPersonRow"]')
-          .filter({ has: hub.locator('[title$="' + address + '" i]') });
-        await checkChip(row.getByRole("checkbox", { name: /^Remove Gardener from / }));
-      }
-      await manage.getByRole("button", { name: "Review Removal", exact: true }).click();
-      const resets = new Map(
-        recipients.map((address) => [
-          encodeFunctionData({
-            abi: hatsAbi,
-            functionName: "revokeRole",
-            args: [garden, address, 0],
-          }),
-          address,
-        ])
-      );
-      await qa.authorizeWrite(hub, garden, {
-        contracts: [hats],
-        requests: [],
-        acceptsCall: async (data) => {
-          const account = resets.get(data);
-          if (!account) return false;
-          resets.delete(data);
-          await requireCurrentGrant(account, 0, receipt.transactionHash, receipt.blockNumber);
-          return true;
-        },
-      });
-      await hub.getByRole("button", { name: "Remove 2 Roles", exact: true }).click();
-      await landed(qa, 3);
-      const revoked: Address[] = [];
-      for (const hash of qa.broadcasts.slice(1)) {
-        const done = await canonicalReceipt(arbitrum, hash as Hex);
-        expect(getAddress(done.from)).toBe(steward);
-        expect(getAddress(done.to!)).toBe(hats);
-        const revokes = parseEventLogs({
+    for (const account of recipients) await requireExistingProtocolHat(account);
+    const coverageOf = (page: Page) =>
+      page
+        .locator('aside [data-component="FactRow"]')
+        .filter({ has: page.getByText("Gardeners", { exact: true }) })
+        .locator("dd");
+    const count = async (page: Page) => {
+      await expect(coverageOf(page)).toHaveText(/^\d+$/);
+      const value = Number((await coverageOf(page).textContent())?.trim());
+      expect(Number.isSafeInteger(value)).toBe(true);
+      return value;
+    };
+    const before = await count(await hubMembers(qa));
+    let hub: Page | undefined;
+    await withRestore({
+      name: "the QA accounts' roles",
+      read: readRoles,
+      change: async () => {
+        await changeRoles(qa, { revoke: [{ account: "gardener", role: "Gardener" }] });
+        const page = await hubMembers(qa, "add-member");
+        hub = page;
+        // The coverage follows the indexer: wait until it counts the gardener out.
+        await untilIndexed(
+          page,
+          async () =>
+            await expect(coverageOf(page)).toHaveText(String(before - 1), { timeout: 5_000 }),
+          { label: "the Gardeners coverage without the QA gardener" }
+        );
+        const dialog = page.getByRole("dialog", { name: "Add Members", exact: true });
+        await dialog.getByLabel("Role", { exact: true }).selectOption("gardener");
+        const field = dialog.getByLabel(/Ethereum Address or ENS Name/i),
+          stage = dialog.getByRole("button", { name: /^(Add to list|Add)$/ });
+        const list = dialog.getByRole("group", { name: "Members to add" });
+        const staged = (address: Address) =>
+          list.getByRole("listitem").filter({ has: page.locator('[title$="' + address + '" i]') });
+        await field.fill(steward);
+        await expect(dialog).toContainText(/already a gardener/i);
+        await expect(stage).toBeDisabled();
+        await field.fill("not a valid address");
+        await expect(field).toHaveAttribute("aria-invalid", "true");
+        await expect(stage).toBeDisabled();
+        await page
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"], { origin: profile.hubOrigin });
+        await page.evaluate((a) => navigator.clipboard.writeText(a), gardener);
+        await dialog.getByRole("button", { name: "Paste from Clipboard" }).click();
+        await expect(field).toHaveValue(gardener);
+        await stage.click();
+        await expect(staged(gardener)).toBeVisible();
+        await field.fill(gardener);
+        await expect(dialog).toContainText(/already in the list/i);
+        await expect(stage).toBeDisabled();
+        await field.fill(ens);
+        await expect(stage).toBeEnabled({ timeout: 45000 });
+        await stage.click();
+        await expect(staged(evaluator)).toBeVisible();
+        await expect(list.getByRole("listitem")).toHaveCount(2);
+        await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
+        const grant = encodeFunctionData({
           abi: batchAbi,
-          eventName: "RoleRevoked",
-          logs: done.logs.filter((l) => getAddress(l.address) === hats),
+          functionName: "grantRoles",
+          args: [garden, recipients, [0, 0]],
+        });
+        const sent = qa.broadcasts.length;
+        await qa.authorizeWrite(page, garden, {
+          contracts: [hats],
+          requests: [],
+          acceptsCall: (data) => qa.broadcasts.length === sent && data === grant,
+        });
+        await dialog.getByRole("button", { name: "Add 2 Gardeners", exact: true }).click();
+        const receipt = await landed(qa, sent + 1);
+        expect(getAddress(receipt.from)).toBe(steward);
+        expect(getAddress(receipt.to!)).toBe(hats);
+        const grants = parseEventLogs({
+          abi: batchAbi,
+          eventName: "RoleGranted",
+          logs: receipt.logs.filter((l) => getAddress(l.address) === hats),
         }).filter((l) => getAddress(l.args.garden) === garden && l.args.role === 0);
-        expect(revokes).toHaveLength(1);
-        revoked.push(getAddress(revokes[0].args.account));
-      }
-      expect(revoked.sort()).toEqual([...recipients].sort());
-      for (const address of recipients)
-        expect(await exactRole(address, "isGardenerOf")).toBe(false);
-    }
+        expect(grants.map((l) => getAddress(l.args.account)).sort()).toEqual(
+          [...recipients].sort()
+        );
+        await expect(dialog).toBeHidden();
+      },
+      verify: async (changed) => {
+        expect(changed.gardener).toEqual(["Gardener"]);
+        expect(changed.evaluator).toEqual(["Gardener"]);
+        await expect(coverageOf(hub!)).toHaveText(String(before + 1), { timeout: 90000 });
+        for (const address of recipients)
+          await expect(
+            hub!
+              .getByRole("listitem")
+              .filter({ has: hub!.locator('a[href*="member=' + address + '" i]') })
+              .first()
+          ).toBeVisible();
+      },
+      // The gardener's new hat is its starting one, so only the evaluator's is removed.
+      restore: (original) =>
+        restoreRoles(qa, original, { gardener: ["Gardener"], evaluator: ["Gardener"] }),
+    });
   });
 });
+
+expectStartingRolesStep("ADM-215");

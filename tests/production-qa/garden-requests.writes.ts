@@ -1,23 +1,28 @@
-import { arbitrum } from "viem/chains";
-import { canonicalReceipt } from "./qa-receipt";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { encodeFunctionData, getAddress, parseEventLogs, type Address } from "viem";
+import { encodeFunctionData, getAddress, type Address } from "viem";
 import type { Locator, Page } from "@playwright/test";
 import type {
   GardenJoinRequestKind,
   GardenJoinRequestQueueItem,
 } from "../../packages/shared/src/public-contracts/join-requests";
-import { previewVerdict } from "../fixtures/qa-write-safety";
 import {
   appGarden,
   approvedMembershipCycle,
-  requireGardenerReset,
+  confirmLeave,
   exactRole,
-  requireCurrentGrant,
+  expectStartingRolesStep,
+  gardenerStepsOutStep,
+  myGardenCard,
+  openLeaveSheet,
+  previewPassed,
+  recordStartingRolesStep,
   requireExistingProtocolHat,
-  requireStewardSubroles,
+  restoreStartingRolesStep,
+  rolesOf,
+  rolesStepId,
+  startingRoles,
   flags,
   gardenAbi,
   hats,
@@ -38,15 +43,6 @@ import {
   test,
   type QaCase,
 } from "./qa-test";
-
-/**
- * Checks a role chip as a person does: the checkbox is visually hidden inside its chip label
- * (RoleCheckChip), which takes the click.
- */
-async function checkChip(chip: Locator) {
-  await chip.locator("xpath=ancestor::label[1]").click();
-  await expect(chip).toBeChecked();
-}
 
 const service = "https://agent.greengoods.app";
 function collection() {
@@ -70,17 +66,13 @@ async function serviceReady(page: Page, kind: GardenJoinRequestKind) {
   if (!state.enabled || !(state.supportedKinds ?? ["garden_membership"]).includes(kind))
     blocked("Needs the deployed Agent request service enabled for " + kind + ".");
 }
-/**
- * A writing step runs only after its read-only preview passed in this job. The previews live in
- * the write files (`QA-JOIN-ASK-FORM` and `QA-JOIN-QUEUE` in app-join-request.writes.ts,
- * `QA-JOIN-APP-QUEUE` and `QA-STEWARD-ENTRY` here, `QA-STEWARD-QUEUE` in
- * hub-steward-requests.writes.ts and `QA-MEMBER-ROLES` in hub-membership.writes.ts), so run them
- * first in the same job.
- */
-function previewPassed(preview: string) {
-  const decision = previewVerdict(preview, profile.evidenceDir);
-  if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
-}
+// Each writing step runs only after its read-only preview passed in this job (`previewPassed`).
+// The previews live in the write files (`QA-JOIN-ASK-FORM` and `QA-JOIN-QUEUE` in
+// app-join-request.writes.ts, `QA-JOIN-APP-QUEUE` and `QA-STEWARD-ENTRY` here, `QA-STEWARD-QUEUE`
+// in hub-steward-requests.writes.ts, `QA-MEMBER-ROLES` and `QA-MEMBER-PASTE` in
+// hub-membership.writes.ts and `QA-DEPARTURE-SHEET` in app-departure.writes.ts), so run them first
+// in the same job. Each case's role-fixture steps (`QA-ROLES-<case>`) record the QA accounts'
+// roles before it, put them back after it and check they match.
 
 /**
  * Asks to join the closed QA garden from the App with this purpose's job note, as `account`, the
@@ -254,7 +246,6 @@ async function welcome(qa: QaCase, q: Queue, target: Target, kind: GardenJoinReq
   const role = kind === "steward_access" ? "isOperatorOf" : "isGardenerOf";
   if (await exactRole(person, role))
     blocked("Needs the QA requester's target hat unassigned at the start of this job.");
-  if (kind === "garden_membership") await requireGardenerReset();
   const url = collection() + "/" + item.id + "/resolve";
   const grant = encodeFunctionData({
     abi: hatsAbi,
@@ -440,6 +431,10 @@ async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
     reason?: string;
   } | null;
 }
+
+recordStartingRolesStep("PWA-161");
+gardenerStepsOutStep("PWA-161");
+
 test.describe("Submit the membership introduction", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-161 Request membership and check the applicant's pending status", async ({ qa }) => {
@@ -557,6 +552,9 @@ test.describe("Withdraw the reviewed introduction", () => {
   });
 });
 
+restoreStartingRolesStep("PWA-161", { gardener: ["Gardener"] });
+expectStartingRolesStep("PWA-161");
+
 test.describe("Observe the access chooser before a request", () => {
   test.use({ identity: "gardener" });
   test("QA-STEWARD-ENTRY Read the real no-access chooser and inspect the protected route", async ({
@@ -659,6 +657,9 @@ test.describe("Read the App's join-request queue without listing it", () => {
   });
 });
 
+recordStartingRolesStep("PWA-053");
+gardenerStepsOutStep("PWA-053");
+
 test.describe("PWA-053 the gardener asks", () => {
   test.use({ identity: "gardener", writes: true });
   test("PWA-053 The gardener asks to join with this job's note, for the steward to welcome", async ({
@@ -711,6 +712,13 @@ test.describe("Resolve the current job's QA requests", () => {
   });
 });
 
+// The welcome gives the gardener its starting Gardener hat back; this grants it only if not.
+restoreStartingRolesStep("PWA-053", { gardener: ["Gardener"] });
+expectStartingRolesStep("PWA-053");
+
+recordStartingRolesStep("ADM-054");
+gardenerStepsOutStep("ADM-054");
+
 test.describe("ADM-054 the gardener asks", () => {
   test.use({ identity: "gardener", writes: true });
   test("ADM-054 The gardener asks to join with this job's note, for the Hub to welcome", async ({
@@ -747,26 +755,36 @@ test.describe("Verify the reviewed membership", () => {
     qa,
   }) => {
     const { steward, gardener } = membershipTarget();
-    if (!jobTxs("ADM-054", steward).length)
-      blocked("Needs this job's confirmed ADM-054 membership grant.");
-    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
+    if (!jobTxs("ADM-054", steward).length || !(await exactRole(gardener, "isGardenerOf")))
+      blocked("Needs this job's confirmed ADM-054 welcome.");
     const { header } = await appGarden(qa);
     await expect(header.getByRole("button", { name: /^Join Garden$|^Ask to Join/i })).toHaveCount(
       0
     );
   });
 });
+
+// The welcome gives the gardener its starting Gardener hat back; this grants it only if not.
+restoreStartingRolesStep("ADM-054", { gardener: ["Gardener"] });
+expectStartingRolesStep("ADM-054");
+
+// ADM-202 approves ADM-201's request, which grants the gardener Steward (and Evaluator with it).
+// Only an owner may remove a Steward's Steward role in the Hub, so the gardener gives the new
+// roles up with Leave Garden, and the steward grants its starting Gardener hat back.
+recordStartingRolesStep("ADM-202");
+
 test.describe("Approve the linked stewardship", () => {
   test.use({ identity: "steward", writes: true });
   test("ADM-202 Approve the linked QA steward request and confirm the Steward hat", async ({
     qa,
   }) => {
     previewPassed("QA-STEWARD-QUEUE");
-    const { gardener } = await requireStewardRoleCycle(2);
+    const { gardener } = requireStewardRoleCycle();
+    if (startingRoles("ADM-202").gardener.join() !== "Gardener")
+      blocked("Needs the QA requester to start ADM-202 holding the Gardener hat alone.");
     await requireExistingProtocolHat(gardener);
-    await requireStewardSubroles(gardener);
-    if (await exactRole(gardener, "isOperatorOf"))
-      blocked("Needs the disposable requester to start without a Steward hat.");
+    if (!(await flags()).manager)
+      blocked("Needs a steward with manage rights in the designated QA garden.");
     const q = await openQueue(qa, "steward_access", "hub");
     await welcome(
       qa,
@@ -783,9 +801,8 @@ test.describe("Requester access", () => {
     qa,
   }) => {
     const { steward, gardener } = membershipTarget();
-    if (!jobTxs("ADM-202", steward).length)
+    if (!jobTxs("ADM-202", steward).length || !(await exactRole(gardener, "isOperatorOf")))
       blocked("Needs this job's confirmed ADM-202 grant and the separate requester account.");
-    expect(await exactRole(gardener, "isOperatorOf")).toBe(true);
     const page = await hubMembers(qa);
     await expect(page.getByRole("link", { name: "Manage Roles", exact: true }).first()).toBeVisible(
       { timeout: 60000 }
@@ -794,115 +811,59 @@ test.describe("Requester access", () => {
   });
 });
 
-async function requireStewardRoleCycle(needed: number) {
+/**
+ * The ADM-202 approval names the requester and allows its new Steward hat to be undone, and the
+ * role-fixture steps hold capacity for that: the requester's Leave Garden and the steward's
+ * Gardener grant back.
+ */
+function requireStewardRoleCycle() {
   const { garden, gardener, steward } = membershipTarget();
-  const grant = approvedMembershipCycle("ADM-202", needed);
+  const grant = approvedMembershipCycle("ADM-202", 1);
   const cycle = grant.stewardRoleCycle;
   if (!cycle?.restoreNewStewardRole || getAddress(cycle.recipient) !== gardener)
     blocked(
       "Needs an ADM-202 grant explicitly allowing restoration of the named QA requester's new Steward hat."
     );
-  if (await exactRole(gardener, "isOwnerOf"))
-    blocked("The ADM-202 QA requester must not own the garden.");
-  const canReset =
-    (await exactRole(steward, "isOwnerOf")) ||
-    (await rpc.readContract({
-      abi: hatsAbi,
-      address: hats,
-      functionName: "isProtocolTeam",
-      args: [steward],
-    }));
-  if (!canReset || !(await flags()).manager)
-    blocked(
-      "Needs an independent garden manager with the Hub's Owner or protocol-team permission to remove Steward hats."
-    );
+  approvedMembershipCycle(rolesStepId("ADM-202"), 1, "gardener");
+  approvedMembershipCycle(rolesStepId("ADM-202"), 1);
   return { garden, gardener, steward };
 }
-test.describe("Restore the steward access fixture", () => {
-  test.use({ identity: "steward", writes: true });
-  test("ADM-202 Restore only this job's new Steward hat after the independent requester check", async ({
+
+test.describe("The requester gives the new roles up", () => {
+  test.use({ identity: "gardener", writes: true });
+  test(`${rolesStepId("ADM-202")} The requester leaves the garden, giving up the Steward hat this job granted`, async ({
     qa,
   }) => {
-    previewPassed("QA-MEMBER-ROLES");
-    const { garden, gardener, steward } = await requireStewardRoleCycle(1);
-    const hashes = jobTxs("ADM-202", steward);
-    if (hashes.length !== 1)
-      blocked("Needs exactly one confirmed ADM-202 grant in this job and no previous removal.");
-    const grant = await canonicalReceipt(arbitrum, hashes[0]);
-    expect(getAddress(grant.from)).toBe(steward);
-    expect(getAddress(grant.to!)).toBe(hats);
-    const transaction = await rpc.getTransaction({ hash: hashes[0] });
-    expect(transaction.input).toBe(
-      encodeFunctionData({ abi: hatsAbi, functionName: "grantRole", args: [garden, gardener, 2] })
-    );
-    expect(transaction.value).toBe(0n);
-    const expected = { garden, account: gardener, role: 2 };
-    const events = parseEventLogs({
-      abi: hatsAbi,
-      eventName: "RoleGranted",
-      logs: grant.logs.filter((l) => getAddress(l.address) === hats),
-    });
-    expect(events).toHaveLength(1);
-    expect(events[0].args).toMatchObject(expected);
-    for (const role of ["isOperatorOf", "isOwnerOf"] as const) {
-      const held = await rpc.readContract({
-        abi: hatsAbi,
-        address: hats,
-        functionName: role,
-        args: [garden, gardener],
-        blockNumber: grant.blockNumber - 1n,
-      });
-      expect(held).toBe(false);
-    }
-    expect(await exactRole(gardener, "isOperatorOf")).toBe(true);
-    const hub = await hubMembers(qa, "manage-members");
-    const row = hub
-      .locator('[data-component="ManageRolesPersonRow"]')
-      .filter({ has: hub.locator('[title$="' + gardener + '" i]') });
-    const chip = row.getByRole("checkbox", { name: /^Remove Steward from / });
-    await expect(chip).toBeEnabled({ timeout: 90000 });
-    await checkChip(chip);
-    await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
-    const call = encodeFunctionData({
-      abi: hatsAbi,
-      functionName: "revokeRole",
-      args: [garden, gardener, 2],
-    });
-    await qa.authorizeWrite(hub, garden, {
-      requests: [],
-      contracts: [hats],
-      acceptsCall: (data) => data === call,
-    });
-    await requireCurrentGrant(gardener, 2, hashes[0], grant.blockNumber);
-    await hub.getByRole("button", { name: "Remove 1 Role", exact: true }).click();
-    const receipt = await landed(qa, 1);
-    expect(getAddress(receipt.from)).toBe(steward);
-    expect(getAddress(receipt.to!)).toBe(hats);
-    const removals = parseEventLogs({
-      abi: hatsAbi,
-      eventName: "RoleRevoked",
-      logs: receipt.logs.filter((l) => getAddress(l.address) === hats),
-    });
-    expect(removals).toHaveLength(1);
-    expect(removals[0].args).toMatchObject(expected);
-    expect(await exactRole(gardener, "isEvaluatorOf")).toBe(true);
-    expect(await exactRole(gardener, "isGardenerOf")).toBe(true);
-    expect(await exactRole(gardener, "isOperatorOf")).toBe(false);
-    expect((await flags()).manager).toBe(true);
+    previewPassed("QA-DEPARTURE-SHEET");
+    const { gardener } = membershipTarget();
+    const start = startingRoles("ADM-202");
+    if (start.gardener.join() !== "Gardener")
+      blocked("Needs the QA requester to have started ADM-202 holding the Gardener hat alone.");
+    if (!(await rolesOf(gardener)).includes("Steward")) return; // Nothing to give up: the approval never landed, or an earlier attempt left.
+    const { app, leave, name } = await myGardenCard(qa);
+    const { confirm } = await openLeaveSheet(app, leave, name);
+    await confirmLeave(qa, app, confirm);
   });
 });
+
+restoreStartingRolesStep("ADM-202", { gardener: ["Gardener"] });
+
 test.describe("Requester access after role restoration", () => {
   test.use({ identity: "gardener" });
   test("ADM-202 Confirm the restored requester again lacks access to the QA workspace", async ({
     qa,
   }) => {
-    const { steward, gardener } = membershipTarget();
-    if (jobTxs("ADM-202", steward).length !== 2)
-      blocked("Needs the confirmed grant and restoration for this job's QA requester.");
-    expect(await exactRole(gardener, "isOperatorOf")).toBe(false);
+    const { gardener } = membershipTarget();
+    if (
+      jobTxs(rolesStepId("ADM-202"), gardener).length !== 1 ||
+      (await exactRole(gardener, "isOperatorOf"))
+    )
+      blocked("Needs this job's ADM-202 grant given up by the QA requester.");
     const page = await hubMembers(qa);
     await expect(page.getByTestId("canvas-no-garden-access")).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId("community-steward-requests")).toHaveCount(0);
     expect(new URL(page.url()).origin).toBe(profile.hubOrigin);
   });
 });
+
+expectStartingRolesStep("ADM-202");

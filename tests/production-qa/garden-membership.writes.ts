@@ -28,7 +28,7 @@ import {
   flags,
   gardenAbi,
   exactRole,
-  requireGardenerReset,
+  requireFreshJoinReset,
   hasCommitmentRole,
   landed,
   membershipTarget,
@@ -82,7 +82,7 @@ async function join(qa: QaCase) {
     blocked(
       "Needs an uncapped open QA garden. Removing the hat does not restore the garden's join counter."
     );
-  await requireGardenerReset(true);
+  await requireFreshJoinReset();
   const { app, header } = await appGarden(qa);
   const button = header.getByRole("button", { name: "Join Garden", exact: true });
   const expected = encodeFunctionData({ abi: gardenAbi, functionName: "joinGarden" });

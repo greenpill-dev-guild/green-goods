@@ -1,10 +1,22 @@
 import { GuardRefusal, preflight } from "../fixtures/production-qa-guard";
 import { loadApproval, QA_APPROVAL_ENV } from "../fixtures/qa-signer";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { previewVerdict, untilIndexed } from "../fixtures/qa-write-safety";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPublicClient, getAddress, http, parseAbi, type Address, type Hex } from "viem";
+import type { Locator, Page } from "@playwright/test";
+import {
+  createPublicClient,
+  encodeFunctionData,
+  getAddress,
+  http,
+  parseAbi,
+  type Address,
+  type Hex,
+} from "viem";
 import { arbitrum } from "viem/chains";
 import release from "../../packages/contracts/deployments/42161-latest.json";
+import en from "../../packages/shared/src/i18n/en.json";
 import {
   blocked,
   expect,
@@ -13,6 +25,7 @@ import {
   signInApp,
   signInHub,
   skipTermsWhenAsked,
+  test,
   type QaCase,
 } from "./qa-test";
 import { canonicalReceipt } from "./qa-receipt";
@@ -21,7 +34,9 @@ export const rpc = createPublicClient({ chain: arbitrum, transport: http() });
 export const hats = getAddress(release.hatsModule);
 export const hatsAbi = parseAbi([
   "function grantRole(address garden,address account,uint8 role)",
+  "function grantRoles(address garden,address[] accounts,uint8[] roles)",
   "function revokeRole(address garden,address account,uint8 role)",
+  "function leaveGarden(address garden)",
   "function hats() view returns(address)",
   "function protocolGardenersHatId() view returns(uint256)",
   "function isProtocolTeam(address) view returns(bool)",
@@ -139,11 +154,18 @@ export async function landed(qa: QaCase, count: number) {
   return canonicalReceipt(arbitrum, hash);
 }
 
+/**
+ * The approval entry for `caseId` and its signer, checked before a case starts a role change it
+ * must later undo, so the change never lands without capacity left for its restoration. The
+ * steward signs in the Hub by default; the gardener's Leave Garden signs in the App.
+ */
 export function approvedMembershipCycle(
-  caseId: "ADM-053" | "ADM-202" | "ADM-215" | "PWA-162",
-  needed: number
+  caseId: string,
+  needed: number,
+  signer: "steward" | "gardener" = "steward"
 ) {
-  const { garden, steward } = membershipTarget();
+  const { garden } = membershipTarget();
+  const signerAddress = membershipTarget()[signer];
   const approvalFile = process.env[QA_APPROVAL_ENV];
   if (!approvalFile || !existsSync(approvalFile))
     return blocked(caseId + " needs an approved grant and restoration cycle.");
@@ -153,11 +175,11 @@ export function approvedMembershipCycle(
     scoped = preflight(approval, {
       caseId,
       machine: profile.machine,
-      origin: profile.hubOrigin,
+      origin: signer === "steward" ? profile.hubOrigin : profile.appOrigin,
       chainId: 42161,
       gardenAddress: garden,
-      signerAddress: steward,
-      signerRole: "steward",
+      signerAddress,
+      signerRole: signer,
       feeWei: "0",
     });
   } catch (error) {
@@ -169,7 +191,7 @@ export function approvedMembershipCycle(
     return blocked(
       "Needs the persistent ledger to verify funding approval covers the role restoration."
     );
-  const dir = join(ledger, caseId, ["42161", garden, steward].join("-").toLowerCase());
+  const dir = join(ledger, caseId, ["42161", garden, signerAddress].join("-").toLowerCase());
   const claims = existsSync(dir)
     ? readdirSync(dir)
         .filter((f) => /^claim-\d+\.json$/.test(f))
@@ -188,18 +210,6 @@ export function approvedMembershipCycle(
       caseId + " needs remaining capacity for " + needed + " broadcasts, including restoration."
     );
   return scoped;
-}
-
-export async function requireStewardSubroles(account: Address) {
-  const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });
-  const [evaluator, member] = await Promise.all([
-    exactRole(account, "isEvaluatorOf", blockNumber),
-    exactRole(account, "isGardenerOf", blockNumber),
-  ]);
-  if (!evaluator || !member)
-    blocked(
-      "Needs a QA requester already wearing both Gardener and Evaluator hats so the grant changes only Steward."
-    );
 }
 
 export async function requireExistingProtocolHat(account: Address) {
@@ -286,7 +296,11 @@ export async function requireCurrentGrant(
   );
 }
 
-export async function requireGardenerReset(allowSoleGardener = false) {
+/**
+ * PWA-051's fresh join is undone by PWA-162's removal of the new Gardener hat, which needs an
+ * applicant holding no other role and an independent steward approved for that removal.
+ */
+export async function requireFreshJoinReset() {
   const { gardener } = membershipTarget();
   await requireExistingProtocolHat(gardener);
   const roles = await Promise.all(
@@ -295,13 +309,417 @@ export async function requireGardenerReset(allowSoleGardener = false) {
     )
   );
   const state = await flags();
-  if (allowSoleGardener && state.manager && !state.ownAccess && !roles.some(Boolean)) {
-    requireSoleGardenerReset();
-    return;
-  }
-  approvedMembershipCycle("ADM-053", 1);
-  if (!state.manager || state.ownAccess || !roles.some(Boolean))
+  if (!state.manager || state.ownAccess || roles.some(Boolean))
     blocked(
-      "Needs the independent ADM-053 steward and a separate non-management hat retained by the designated QA applicant."
+      "Needs an independent steward and a QA applicant holding no other role, so PWA-162 can remove the fresh join's Gardener hat."
     );
+  requireSoleGardenerReset();
+}
+
+/** A writing step runs only after its read-only preview passed in this job. */
+export function previewPassed(preview: string) {
+  const decision = previewVerdict(preview, profile.evidenceDir);
+  if (!decision.passed) blocked(decision.reason ?? preview + " did not pass in this job");
+}
+
+/**
+ * Checks a role chip as a person does: the checkbox is visually hidden inside its chip label
+ * (RoleCheckChip), which takes the click.
+ */
+export async function checkChip(chip: Locator) {
+  await chip.locator("xpath=ancestor::label[1]").click();
+  await expect(chip).toBeChecked();
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// ─── Each QA account's roles, recorded before a case and restored after it ───────────────────
+
+/** The garden roles in the Hats module's GardenRole order (Gardener is 0). */
+const GARDEN_ROLES = [
+  { name: "Gardener", check: "isGardenerOf", option: "gardener" },
+  { name: "Evaluator", check: "isEvaluatorOf", option: "evaluator" },
+  { name: "Steward", check: "isOperatorOf", option: "steward" },
+  { name: "Owner", check: "isOwnerOf", option: "owner" },
+  { name: "Funder", check: "isFunderOf", option: "funder" },
+  { name: "Community", check: "isCommunityOf", option: "community" },
+] as const;
+export type RoleName = (typeof GARDEN_ROLES)[number]["name"];
+
+/** A role's id on chain, its exact-hat view, and the Hub's names for it. */
+export function gardenRole(name: RoleName) {
+  const id = GARDEN_ROLES.findIndex((role) => role.name === name);
+  const { check, option } = GARDEN_ROLES[id];
+  return {
+    name,
+    id,
+    check,
+    option,
+    label: en[`app.roles.${option}`],
+    plural: en[`app.roles.${option}.plural`],
+  };
+}
+
+const QA_ACCOUNTS = ["steward", "gardener", "evaluator"] as const;
+export type QaAccount = (typeof QA_ACCOUNTS)[number];
+/** Each QA account's roles in the designated garden, in GardenRole order. */
+export type RoleSnapshot = Record<QaAccount, RoleName[]>;
+
+/** The three QA accounts whose roles the membership cases change. */
+function qaAccounts(): Record<QaAccount, Address> {
+  const { gardener, steward } = membershipTarget();
+  const evaluator = identityAddress("evaluator");
+  if (!evaluator) return blocked("Needs the QA evaluator's address to read its roles.");
+  const accounts = { steward, gardener, evaluator: getAddress(evaluator) };
+  expect(new Set(Object.values(accounts)).size).toBe(3);
+  return accounts;
+}
+
+/** The roles an account holds in the designated garden. */
+export async function rolesOf(account: Address, blockNumber?: bigint): Promise<RoleName[]> {
+  const held = await Promise.all(
+    GARDEN_ROLES.map((role) => exactRole(account, role.check, blockNumber))
+  );
+  return GARDEN_ROLES.filter((_, i) => held[i]).map((role) => role.name);
+}
+
+/** Every QA account's roles, read at one block. */
+export async function readRoles(): Promise<RoleSnapshot> {
+  const accounts = qaAccounts();
+  const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });
+  const [steward, gardener, evaluator] = await Promise.all(
+    QA_ACCOUNTS.map((account) => rolesOf(accounts[account], blockNumber))
+  );
+  return { steward, gardener, evaluator };
+}
+
+/** A snapshot as a receipt annotation: role names only, no addresses. */
+function describeRoles(roles: RoleSnapshot) {
+  return QA_ACCOUNTS.map((a) => `${a}: ${roles[a].join(", ") || "none"}`).join("; ");
+}
+
+function snapshotFile(caseId: string) {
+  const tag = createHash("sha256")
+    .update([process.env.GREEN_GOODS_QA_JOB ?? "", caseId, membershipTarget().garden].join("|"))
+    .digest("hex")
+    .slice(0, 16);
+  return join(profile.evidenceDir, `starting-roles-${caseId.toLowerCase()}-${tag}.json`);
+}
+
+/**
+ * Records each QA account's roles before `caseId` changes any, in the private evidence folder. A
+ * job keeps its first record, so a case run again in the same job still restores to where the job
+ * began; a run without a job (read-only) records afresh.
+ */
+async function recordStartingRoles(caseId: string): Promise<RoleSnapshot> {
+  const file = snapshotFile(caseId);
+  if (process.env.GREEN_GOODS_QA_JOB && existsSync(file))
+    return JSON.parse(readFileSync(file, "utf8"));
+  const roles = await readRoles();
+  writeFileSync(file, JSON.stringify(roles), { mode: 0o600 });
+  return roles;
+}
+
+/** The roles recorded before `caseId` changed any. */
+export function startingRoles(caseId: string): RoleSnapshot {
+  const file = snapshotFile(caseId);
+  if (!existsSync(file))
+    return blocked(`Needs the QA accounts' roles recorded before ${caseId} in this job.`);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/** One role of one QA account, to grant or to remove. */
+export interface RoleChange {
+  account: QaAccount;
+  role: RoleName;
+}
+/** The roles a restoration may change, by account. */
+export type RoleScope = Partial<Record<QaAccount, RoleName[]>>;
+
+/**
+ * What returns each account to `start`: the roles it lost, to grant again, and the roles it
+ * gained, to remove. Only roles in `scope` are changed; any other difference is left in `outside`
+ * for the end check to report.
+ */
+export function restoringChanges(start: RoleSnapshot, now: RoleSnapshot, scope: RoleScope) {
+  const grant: RoleChange[] = [];
+  const revoke: RoleChange[] = [];
+  const outside: RoleChange[] = [];
+  for (const account of QA_ACCOUNTS)
+    for (const { name: role } of GARDEN_ROLES) {
+      const was = start[account].includes(role);
+      if (was === now[account].includes(role)) continue;
+      if (!scope[account]?.includes(role)) outside.push({ account, role });
+      else (was ? grant : revoke).push({ account, role });
+    }
+  return { grant, revoke, outside };
+}
+
+/**
+ * Removes roles in Manage Roles, one `revokeRole` each, as the steward. The roster follows the
+ * indexer, so a role granted moments ago is waited for.
+ */
+async function removeRoles(qa: QaCase, removals: RoleChange[]) {
+  const { garden } = membershipTarget();
+  const accounts = qaAccounts();
+  const hub = await hubMembers(qa, "manage-members");
+  const chips = removals.map(({ account, role }) =>
+    hub
+      .locator('[data-component="ManageRolesPersonRow"]')
+      .filter({ has: hub.locator('[title$="' + accounts[account] + '" i]') })
+      .getByRole("checkbox", {
+        name: new RegExp("^Remove " + escaped(gardenRole(role).label) + " from "),
+      })
+  );
+  await untilIndexed(
+    hub,
+    async () => {
+      for (const chip of chips) await expect(chip).toBeEnabled({ timeout: 5_000 });
+    },
+    { label: "the roles to remove in Manage Roles" }
+  );
+  for (const chip of chips) await checkChip(chip);
+  await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
+  const calls = new Set(
+    removals.map(({ account, role }) =>
+      encodeFunctionData({
+        abi: hatsAbi,
+        functionName: "revokeRole",
+        args: [garden, accounts[account], gardenRole(role).id],
+      })
+    )
+  );
+  const before = qa.broadcasts.length;
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    // Each removal once, and nothing else.
+    acceptsCall: (data) => calls.delete(data),
+  });
+  const count = removals.length;
+  await hub
+    .getByRole("button", { name: `Remove ${count} Role${count === 1 ? "" : "s"}`, exact: true })
+    .click();
+  await landed(qa, before + count);
+  for (const { account, role } of removals)
+    expect(await exactRole(accounts[account], gardenRole(role).check), `${account} ${role}`).toBe(
+      false
+    );
+}
+
+/** Grants one role to the given accounts in Add Members, one `grantRoles` call, as the steward. */
+async function addRole(qa: QaCase, role: RoleName, holders: QaAccount[]) {
+  const { garden } = membershipTarget();
+  const accounts = qaAccounts();
+  const { id, option, label, plural, check } = gardenRole(role);
+  const addresses = holders.map((holder) => accounts[holder]);
+  const hub = await hubMembers(qa, "add-member");
+  const dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
+  await dialog.getByLabel("Role", { exact: true }).selectOption(option);
+  const field = dialog.getByLabel(/Ethereum Address or ENS Name/i);
+  const stage = dialog.getByRole("button", { name: /^(Add to list|Add)$/ });
+  for (const address of addresses) {
+    await field.fill(address);
+    await stage.click();
+  }
+  await expect(
+    dialog.getByRole("group", { name: "Members to add" }).getByRole("listitem")
+  ).toHaveCount(addresses.length);
+  await expect(dialog.getByText("1 signature", { exact: true })).toBeVisible();
+  const batch = encodeFunctionData({
+    abi: hatsAbi,
+    functionName: "grantRoles",
+    args: [garden, addresses, addresses.map(() => id)],
+  });
+  const before = qa.broadcasts.length;
+  await qa.authorizeWrite(hub, garden, {
+    contracts: [hats],
+    requests: [],
+    acceptsCall: (data) => qa.broadcasts.length === before && data === batch,
+  });
+  const count = addresses.length;
+  await dialog
+    .getByRole("button", { name: `Add ${count} ${count === 1 ? label : plural}`, exact: true })
+    .click();
+  await landed(qa, before + 1);
+  for (const address of addresses) expect(await exactRole(address, check), role).toBe(true);
+}
+
+/**
+ * Grants and removes QA accounts' roles through the Hub as the steward: removals first in Manage
+ * Roles, then each role's grants in Add Members. The Hub leaves a Steward's Steward role to an
+ * owner, so Owner and Steward changes are refused before anything is sent.
+ */
+export async function changeRoles(
+  qa: QaCase,
+  { grant = [], revoke = [] }: { grant?: RoleChange[]; revoke?: RoleChange[] }
+) {
+  const managed = [...grant, ...revoke].filter((c) => c.role === "Owner" || c.role === "Steward");
+  if (managed.length)
+    blocked(
+      "Only an owner can change these roles in the Hub: " +
+        managed.map((c) => `${c.account} ${c.role}`).join(", ")
+    );
+  if (!(await flags()).manager) blocked("Needs a steward who can manage the designated QA garden.");
+  if (revoke.length) await removeRoles(qa, revoke);
+  for (const role of new Set(grant.map((c) => c.role)))
+    await addRole(
+      qa,
+      role,
+      grant.filter((c) => c.role === role).map((c) => c.account)
+    );
+}
+
+/**
+ * Returns the accounts in `scope` to the roles in `target`, as the steward. Nothing is sent when
+ * they already hold them. A difference outside the scope is left for the end check to report.
+ */
+export async function restoreRoles(qa: QaCase, target: RoleSnapshot, scope: RoleScope) {
+  const { grant, revoke } = restoringChanges(target, await readRoles(), scope);
+  if (!grant.length && !revoke.length) return;
+  if (revoke.length) previewPassed("QA-MEMBER-ROLES");
+  if (grant.length) previewPassed("QA-MEMBER-PASTE");
+  test.info().annotations.push({
+    type: "restored roles",
+    description: [
+      ...grant.map((c) => `granted ${c.account} ${c.role}`),
+      ...revoke.map((c) => `removed ${c.account} ${c.role}`),
+    ].join(", "),
+  });
+  await changeRoles(qa, { grant, revoke });
+}
+
+/** The ID of a case's role-fixture steps, apart from the case's own result. */
+export const rolesStepId = (caseId: string) => `QA-ROLES-${caseId}`;
+
+/**
+ * Declares the read-only step that records each QA account's roles before `caseId` changes any.
+ * Place it before the case's first step.
+ */
+export function recordStartingRolesStep(caseId: string) {
+  test.describe(`${rolesStepId(caseId)} starting roles`, () => {
+    test.use({ identity: "steward" });
+    test(`${rolesStepId(caseId)} Record each QA account's roles before ${caseId} changes any`, async ({
+      qa,
+    }) => {
+      const roles = await recordStartingRoles(caseId);
+      test.info().annotations.push({ type: "starting roles", description: describeRoles(roles) });
+      expect(qa.broadcasts).toHaveLength(0);
+    });
+  });
+}
+
+/**
+ * Declares the step in which the steward takes away the gardener's Gardener hat, so the gardener
+ * stands outside the closed garden and can ask to join. The gardener must start with that hat
+ * alone. Its approval must also cover giving the hat back: 2 broadcasts in all.
+ */
+export function gardenerStepsOutStep(caseId: string) {
+  test.describe(`${rolesStepId(caseId)} the gardener steps out`, () => {
+    test.use({ identity: "steward", writes: true });
+    test(`${rolesStepId(caseId)} The steward removes the gardener's Gardener hat so the gardener can ask to join`, async ({
+      qa,
+    }) => {
+      previewPassed("QA-MEMBER-ROLES");
+      previewPassed("QA-MEMBER-PASTE");
+      if (startingRoles(caseId).gardener.join() !== "Gardener")
+        blocked(`Needs the QA gardener to start ${caseId} holding the Gardener hat alone.`);
+      const now = await rolesOf(membershipTarget().gardener);
+      if (!now.length) return; // An earlier attempt in this job already did.
+      approvedMembershipCycle(rolesStepId(caseId), 2);
+      await changeRoles(qa, { revoke: [{ account: "gardener", role: "Gardener" }] });
+      expect((await flags()).member).toBe(false);
+    });
+  });
+}
+
+/**
+ * Declares the step that returns the accounts in `scope` to the roles recorded before `caseId`,
+ * as the steward. It runs whatever the case's steps found, and sends nothing when no role in its
+ * scope changed.
+ */
+export function restoreStartingRolesStep(caseId: string, scope: RoleScope) {
+  test.describe(`${rolesStepId(caseId)} restore`, () => {
+    test.use({ identity: "steward", writes: true });
+    test(`${rolesStepId(caseId)} Restore each QA account's roles from before ${caseId}`, async ({
+      qa,
+    }) => {
+      await restoreRoles(qa, startingRoles(caseId), scope);
+    });
+  });
+}
+
+/** Declares the read-only end check: each QA account holds exactly its roles from before `caseId`. */
+export function expectStartingRolesStep(caseId: string) {
+  test.describe(`${rolesStepId(caseId)} ending roles`, () => {
+    test.use({ identity: "steward" });
+    test(`${rolesStepId(caseId)} Each QA account ends ${caseId} holding exactly its starting roles`, async ({
+      qa,
+    }) => {
+      const start = startingRoles(caseId);
+      const now = await readRoles();
+      test.info().annotations.push({ type: "ending roles", description: describeRoles(now) });
+      for (const account of QA_ACCOUNTS)
+        expect(now[account], `the QA ${account}'s roles after ${caseId}`).toEqual(start[account]);
+      expect(qa.broadcasts).toHaveLength(0);
+    });
+  });
+}
+
+// ─── The App's Leave Garden, used by PWA-139 and by ADM-202's restoration ───────────────────
+
+/** The member's card for the garden in Profile's My gardens, and its Leave Garden action. */
+export async function myGardenCard(qa: QaCase) {
+  const name = profile.gardenName;
+  if (!name) return blocked("The environment needs the name of the designated QA garden.");
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  await app.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(app.getByRole("heading", { name: "My gardens", exact: true })).toBeVisible();
+  const card = app.getByRole("listitem").filter({ has: app.getByText(name, { exact: true }) });
+  const none = app.getByText("No gardens yet", { exact: true });
+  await expect(card.or(none).first()).toBeVisible({ timeout: 45_000 });
+  if (!(await card.count()))
+    blocked("Needs the QA " + qa.identity + " to be a member of the designated garden.");
+  const leave = card.getByRole("button", { name: `Leave Garden: ${name}`, exact: true });
+  await expect(leave, "the membership card offers Leave Garden").toBeVisible();
+  return { app, card, leave, name };
+}
+
+/** Opens the Leave Garden sheet and reads its warnings; returns its confirm button. */
+export async function openLeaveSheet(app: Page, leave: Locator, name: string) {
+  await leave.click();
+  const sheet = app.getByRole("dialog", { name: `Leave ${name}?`, exact: true });
+  await expect(sheet).toBeVisible();
+  for (const key of ["effects", "queue", "obligations", "rejoin"] as const)
+    await expect(sheet).toContainText(en[`app.garden.leave.${key}`]);
+  await expect(sheet.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
+  const confirm = sheet.getByRole("button", { name: "Leave Garden", exact: true });
+  if (await sheet.getByRole("alert").count())
+    blocked(
+      `The deployed Leave Garden is unavailable: ${await sheet.getByRole("alert").first().innerText()}`
+    );
+  await expect(confirm).toBeEnabled();
+  return { sheet, confirm };
+}
+
+/**
+ * Confirms Leave Garden as the gardener (`leaveGarden(garden)`, which gives up every role the
+ * gardener holds there) and checks on chain that none is left.
+ */
+export async function confirmLeave(qa: QaCase, app: Page, confirm: Locator) {
+  const { garden, gardener } = membershipTarget();
+  const call = encodeFunctionData({ abi: hatsAbi, functionName: "leaveGarden", args: [garden] });
+  const before = qa.broadcasts.length;
+  await qa.authorizeWrite(app, garden, {
+    requests: [],
+    contracts: [hats],
+    acceptsCall: (data) => qa.broadcasts.length === before && data === call,
+  });
+  await confirm.click();
+  const receipt = await landed(qa, before + 1);
+  expect(getAddress(receipt.from)).toBe(gardener);
+  expect(getAddress(receipt.to!)).toBe(hats);
+  expect(await rolesOf(gardener), "no role in the garden is left").toEqual([]);
 }
