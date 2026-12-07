@@ -4,6 +4,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlushResult, JobQueueDependencies } from "../../modules/job-queue/ports";
+import { CLAIM_TTL_MS } from "../../modules/job-queue/db";
+import { claimScope } from "../../modules/job-queue/take-up-hold";
+import { takeUpBeforeWork } from "../../modules/commitment-pooling/take-up";
 import { createJobQueue } from "../../modules/job-queue/queue";
 import type { ContractCall, TransactionSender } from "../../modules/transactions/types";
 import type { Job, JobKindMap, QueueEvent, WorkJobPayload } from "../../types/job-queue";
@@ -16,7 +19,7 @@ import {
 } from "../test-utils/job-queue-fakes";
 import { queuedTakeUpChain } from "../test-utils/queued-jobs";
 import { ActRefusedByChain } from "../../modules/job-queue/queue-policy";
-import { WorkTransactionReverted } from "../../modules/work/work-confirmation";
+import { acquireWorkJobs, WorkTransactionReverted } from "../../modules/work/work-confirmation";
 import { WalletReconnectRequiredError } from "../../utils/errors/unsent-failures";
 
 const USER = "0x1111111111111111111111111111111111111111";
@@ -64,14 +67,87 @@ describe("createJobQueue", () => {
     );
   });
 
-  it("wakes the background flush once for jobs admitted together", async () => {
+  it("can defer its wake until a foreground tap hands the job back", async () => {
     const backgroundSync = { request: vi.fn() };
     const { queue } = setup({ backgroundSync });
+    const wakeApp = vi.fn();
+    queue.onSyncRequested(wakeApp);
 
-    await queue.addJob("evidence", {} as JobKindMap["evidence"], USER, {}, { wake: false });
+    await queue.addJob("claim", queuedTakeUpChain().claim.payload, USER, {}, { wake: false });
+    expect(wakeApp).not.toHaveBeenCalled();
     expect(backgroundSync.request).not.toHaveBeenCalled();
     queue.requestSync();
+    expect(wakeApp).toHaveBeenCalledOnce();
     expect(backgroundSync.request).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the take-up for the tap while the queue prepares its retry", async () => {
+    const store = createInMemoryJobQueueStore();
+    const { promise: retryEntered, resolve: retrying } = Promise.withResolvers<void>();
+    const { promise: canRetry, resolve: resumeRetry } = Promise.withResolvers<void>();
+    const amendJob = store.amendJob;
+    vi.spyOn(store, "amendJob").mockImplementationOnce(async (...args) => {
+      retrying();
+      await canRetry;
+      await amendJob(...args);
+    });
+    const execute = vi.fn().mockRejectedValue(new Error("User rejected the request."));
+    const { queue } = setup({
+      store,
+      executors: { execute },
+      executionClaims: {
+        acquire: (jobId, scope) => acquireWorkJobs(scope ? [scope, jobId] : [jobId]),
+      },
+    });
+    const { claim } = queuedTakeUpChain();
+    const sender = { authMode: "passkey" } as TransactionSender;
+    const input = { payload: claim.payload, owner: USER, chainId: 11155111, sender };
+    const tap = takeUpBeforeWork(input, queue);
+    const tapEnd = expect(tap).rejects.toMatchObject({ declined: true });
+    await retryEntered;
+    const background = await queue.flush({ userAddress: USER, transactionSender: sender });
+    try {
+      await expect(takeUpBeforeWork(input, queue)).rejects.toMatchObject({ declined: false });
+      const [saved] = await queue.getJobs(USER);
+      await expect(queue.discardJob(saved!.id)).resolves.toBe(false);
+      await expect(
+        queue.processJob(saved!.id, { transactionSender: sender, explicit: true })
+      ).resolves.toMatchObject({ skipped: true, error: "already-processing" });
+      expect(background).toMatchObject({ processed: 0, failed: 0 });
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      resumeRetry();
+      await tapEnd;
+    }
+    expect(execute).toHaveBeenCalledOnce();
+    expect(await queue.getPendingCount(USER)).toBe(0);
+    await queue.cleanup();
+  });
+
+  it("requests one fresh flush after a held take-up has had time to expire", async () => {
+    const { claim } = queuedTakeUpChain();
+    const { queue } = setup({ store: createInMemoryJobQueueStore([claim]) });
+    const sender = { authMode: "passkey" } as TransactionSender;
+    const context = { transactionSender: sender, userAddress: claim.userAddress };
+    const wake = vi.fn();
+    queue.onSyncRequested(wake);
+    // Fake just the wake timer. IndexedDB still needs its real I/O callbacks.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let hold = await acquireWorkJobs([claimScope(claim.userAddress, claim.payload)]);
+    try {
+      expect(hold).not.toBeNull();
+      await expect(queue.flush(context)).resolves.toMatchObject({ skipped: 1 });
+      await expect(queue.flush(context)).resolves.toMatchObject({ skipped: 1 });
+      await hold?.release();
+      hold = null;
+      await vi.advanceTimersByTimeAsync(CLAIM_TTL_MS);
+      expect(wake).toHaveBeenCalledOnce();
+      await expect(queue.flush(context)).resolves.toMatchObject({ processed: 1 });
+    } finally {
+      await hold?.release();
+      await queue.cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it("caches quota reads and tolerates background-sync registration failure", async () => {

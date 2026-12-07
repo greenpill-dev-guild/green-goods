@@ -21,10 +21,10 @@ import type {
   WorkLinkJobPayload,
 } from "../../modules/commitment-pooling/jobs";
 import {
+  PROOF_FOLLOWER_CHANGED,
   proofAndSendBudget,
-  queueSendAfterProof,
 } from "../../modules/commitment-pooling/proof-and-send";
-import type { AddJobOptions, JobSendPhase, ProcessJobResult } from "../../modules/job-queue/ports";
+import type { JobSendPhase, ProcessJobResult } from "../../modules/job-queue/ports";
 import type { BatchBudget } from "../../modules/transactions/batch-types";
 import {
   TakeUpNotSent,
@@ -103,19 +103,14 @@ async function assertClaimAgreed(payload: ClaimJobPayload, owner: Address, chain
 }
 
 /** Put the act into the queue as the job kind its executor expects. */
-function queueAct(
-  input: CommitmentJobInput,
-  owner: Address,
-  chainId: number,
-  options?: AddJobOptions
-): Promise<string> {
+function queueAct(input: CommitmentJobInput, owner: Address, chainId: number): Promise<string> {
   const meta = { chainId };
 
   switch (input.act) {
     case "claim":
       return jobQueue.addJob("claim", input.payload, owner, meta);
     case "evidence":
-      return jobQueue.addJob("evidence", input.payload, owner, meta, options);
+      return jobQueue.addJob("evidence", input.payload, owner, meta);
     case "workLink":
       // `operationKey` is derived by the queue from `clientOperationId`, so a
       // retry behind the same button reuses the key rather than minting one.
@@ -295,7 +290,7 @@ async function sendFromTap(
   if (!sender) throw new Error("Sign in before sending a commitment");
   await jobQueue.retryJob(jobId);
   if (withSend) await jobQueue.retryJob(withSend.jobId);
-  const result = withSend
+  let result = withSend
     ? (
         await jobQueue.processTogether(
           jobId,
@@ -305,6 +300,7 @@ async function sendFromTap(
         )
       ).lead
     : await sendAndSettle(jobId, sender, report);
+  if (result.error === PROOF_FOLLOWER_CHANGED) result = await sendAndSettle(jobId, sender, report);
   if (await toldEnding(jobId, result, report)) return;
 
   if (isCancelledTxError(result.error)) {
@@ -372,22 +368,10 @@ export function useCommitmentJobs(
     mutationFn: async ({ report, ...input }: CommitmentJobVariables) => {
       if (!viewer) throw new Error("Sign in before making a commitment");
       if (input.act === "claim") await assertClaimAgreed(input.payload, viewer, chainId);
-      const addAndSend = input.act === "evidence" && input.sendToo === true;
-      // Add and Send wakes the background flush once both acts are in, so a
-      // flush never finds the proof without the send that may go with it.
-      const jobId = await queueAct(input as CommitmentJobInput, viewer, chainId, {
-        wake: !addAndSend,
-      });
-      const followUpJobId =
-        input.act === "evidence" && addAndSend
-          ? await queueSendAfterProof(jobQueue, {
-              proof: input.payload,
-              proofJobId: jobId,
-              owner: viewer,
-              chainId,
-            })
-          : undefined;
-      if (addAndSend && !followUpJobId) jobQueue.requestSync();
+      const { proofJobId: jobId, followUpJobId } =
+        input.act === "evidence" && input.sendToo
+          ? await jobQueue.addProofAndSend(input.payload, viewer, chainId)
+          : { proofJobId: await queueAct(input as CommitmentJobInput, viewer, chainId) };
       // From here the act is durable: whatever the send does, the queue holds it.
       tell(report, { stage: "admitted", jobId, ...(followUpJobId ? { followUpJobId } : {}) });
       const budget = followUpJobId ? await proofAndSendBudget(sender, chainId) : null;

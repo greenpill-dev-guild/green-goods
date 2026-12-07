@@ -1,3 +1,4 @@
+import { PROOF_FOLLOWER_CHANGED, proofFollowerOf } from "../commitment-pooling/proof-and-send";
 import { BatchConfirmationPendingError, BundleIncompleteError } from "../transactions/batch-types";
 import { withSendStageReports } from "../transactions/send-stage";
 import { ReceiptWaitLimitError, type TransactionSender } from "../transactions/types";
@@ -33,7 +34,7 @@ import {
   sendsOnReopen,
 } from "./queue-policy";
 import { findTakeUpOf, TAKE_UP_PENDING } from "./take-up-hold";
-import { holdWorkClaims } from "./work-claims";
+import { holdWorkClaims, isWorkJobClaimed } from "./work-claims";
 
 interface ProcessJobDependencies {
   store: JobQueueStore;
@@ -176,7 +177,8 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
   async function processJob(
     jobId: string,
     context: ProcessJobContext,
-    reopened = false
+    reopened = false,
+    observedFollower?: string | null
   ): Promise<ProcessJobResult> {
     const job = await deps.store.getJob(jobId);
     if (!job) return { success: true, skipped: true };
@@ -198,6 +200,15 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // The hold is on sending. A job whose send is already recorded is only
     // confirmed from here, so a background pass must still be able to settle it.
     const alreadySent = hasRecordedSend(job) || Boolean(retainedWorkBroadcast(jobId));
+    if (job.kind === "evidence" && !alreadySent) {
+      const confirmations = await deps.store.getJobs({
+        userAddress: job.userAddress,
+        kind: "confirmation",
+        synced: false,
+      });
+      if ((proofFollowerOf(job, confirmations)?.id ?? null) !== (observedFollower ?? null))
+        return skipped(PROOF_FOLLOWER_CHANGED);
+    }
     if (job.meta?.requiresExplicitSend && !context.explicit && !alreadySent) {
       return skipped("send-requires-explicit");
     }
@@ -312,7 +323,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           !reopened &&
           sendsOnReopen(job.kind)
         )
-          return processJob(jobId, context, true);
+          return processJob(jobId, context, true, observedFollower);
         return waiting;
       }
       if (execution.status === "already-done") {
@@ -435,9 +446,25 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       reportStage(null);
     }
   }
-  return async (jobId: string, context: ProcessJobContext): Promise<ProcessJobResult> => {
-    const claim = await acquireWorkJobs([jobId]);
+  return async (
+    jobId: string,
+    context: ProcessJobContext,
+    {
+      claimScope,
+      observedFollower,
+      lookupFailure,
+    }: {
+      claimScope?: string;
+      observedFollower?: string | null;
+      lookupFailure?: { error: unknown };
+    } = {}
+  ): Promise<ProcessJobResult> => {
+    const claim = lookupFailure
+      ? null
+      : await acquireWorkJobs(claimScope ? [claimScope, jobId] : [jobId]);
     if (!claim) {
+      if (lookupFailure && !(await isWorkJobClaimed(jobId).catch(() => false)))
+        throw lookupFailure.error;
       // Another holder, such as another tab, is sending it: a tap that sends nothing says why.
       // The record is best effort, so a read that fails never changes what the tap returns.
       if (context.explicit) {
@@ -459,13 +486,11 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // let another tab discard or resend a job whose transaction may still go out.
     const stopHolding = holdWorkClaims([claim]);
     try {
-      return await processJob(jobId, {
-        ...context,
-        assertOwnership: async () => {
-          await claim.assertOwned();
-          await context.assertOwnership?.();
-        },
-      });
+      const assertOwnership = async () => {
+        await claim.assertOwned();
+        await context.assertOwnership?.();
+      };
+      return await processJob(jobId, { ...context, assertOwnership }, false, observedFollower);
     } finally {
       stopHolding();
       await claim.release();

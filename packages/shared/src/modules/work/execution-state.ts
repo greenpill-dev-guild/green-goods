@@ -39,6 +39,10 @@ export function hasActiveWorkExecution(): boolean {
   for (const id of processing) if (!background.has(id)) return true;
   return false;
 }
+export function hasLocalWorkClaim(id: string): boolean {
+  return processing.has(id);
+}
+
 export function claimWorkJobs(ids: string[], options: WorkClaimOptions = {}): (() => void) | null {
   if (ids.some((id) => processing.has(id))) return null;
   for (const id of ids) {

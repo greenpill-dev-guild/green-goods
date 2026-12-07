@@ -28,6 +28,9 @@ export function createInMemoryJobQueueStore(initial: Job[] = []): JobQueueStore 
       jobs.set(id, { ...input, id, createdAt: 0, attempts: 0, synced: false } as Job);
       return id;
     },
+    addProofAndSend: vi
+      .fn()
+      .mockRejectedValue(new Error("Use the real store for paired admission")),
     async getJob(id) {
       return jobs.get(id);
     },
@@ -170,6 +173,7 @@ export function createFakeBackgroundSync(): JobQueueBackgroundSync {
 export function createFakeJobQueueHandle(overrides: Partial<JobQueueHandle> = {}): JobQueueHandle {
   const empty: FlushResult = { processed: 0, failed: 0, skipped: 0 };
   return {
+    addProofAndSend: vi.fn(),
     addJob: vi.fn(async <K extends keyof JobKindMap>(_kind: K) => "job-1"),
     processJob: vi.fn().mockResolvedValue({ success: true }),
     processTogether: vi
@@ -186,6 +190,7 @@ export function createFakeJobQueueHandle(overrides: Partial<JobQueueHandle> = {}
     getPendingCount: vi.fn().mockResolvedValue(0),
     subscribe: vi.fn((_listener: (event: QueueEvent) => void) => () => undefined),
     onSyncCompleted: vi.fn(() => () => undefined),
+    onSyncRequested: vi.fn(() => () => undefined),
     onBackgroundSyncRequested: vi.fn(() => () => undefined),
     cleanup: vi.fn().mockResolvedValue(undefined),
     ...overrides,

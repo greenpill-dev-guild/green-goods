@@ -15,7 +15,7 @@ import { useQueueConfirmationSync } from "../hooks/work/useQueueConfirmationSync
 import { useUploadFailureToast } from "../hooks/work/useUploadFailureToast";
 import { useWorkUploadPreparation } from "../hooks/work/useWorkUploadPreparation";
 import { COMMITMENT_JOB_KINDS } from "../modules/commitment-pooling/job-types";
-import { sendsWithProof, sendWithItsPartner } from "../modules/commitment-pooling/proof-and-send";
+import { sendsWithProof } from "../modules/commitment-pooling/proof-and-send";
 import { jobQueue } from "../modules/job-queue/default-instance";
 import type { JobQueueHandle } from "../modules/job-queue/ports";
 import { gaveUpAfter, JOB_DISCARDED } from "../modules/job-queue/queue-policy";
@@ -123,12 +123,9 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   const [stats, setStats] = useState<QueueStats>(EMPTY_QUEUE_STATS);
   const [isProcessing, setIsProcessing] = useState(false);
   const [lastEvent, setLastEvent] = useState<QueueEvent | null>(null);
-  // Shared across effect re-runs (deps include sender/authMode/currentUserAddress).
-  // Without this, an auth flip mid-flush would tear down the effect and the
-  // new effect's attemptFlush would see a fresh `false`, racing the in-flight
-  // flush. Module-internal locking still applies, but this layer enforces
-  // serialization at the provider boundary too.
+  // An effect for a new sender can wake while the old sender's flush is still finishing.
   const isFlushInProgressRef = useRef(false);
+  const pendingWakeRef = useRef<(() => void) | null>(null);
 
   // useCallback needed here as refreshStats is used in multiple effects
   const refreshStats = useCallback(
@@ -348,21 +345,14 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   }, [currentUserAddress, queue, queueToasts, refreshStats, toastFailure]);
 
   useEffect(() => {
-    if (!sender || !currentUserAddress) {
-      return;
-    }
-    if (typeof window === "undefined") {
-      return;
-    }
-
+    if (!sender || !currentUserAddress || typeof window === "undefined") return;
     const abortController = new AbortController();
+    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
+    const canAutoFlush = () =>
+      autoSends && !abortController.signal.aborted && document.visibilityState !== "hidden";
 
     const attemptFlush = async () => {
-      // Prevent concurrent flush operations - this avoids race conditions
-      // including across effect re-runs (auth flips) thanks to the ref.
-      if (isFlushInProgressRef.current || abortController.signal.aborted) {
-        return;
-      }
+      if (!canAutoFlush() || isFlushInProgressRef.current) return;
 
       isFlushInProgressRef.current = true;
       try {
@@ -394,35 +384,44 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
         await refreshStats(abortController.signal);
       } finally {
         isFlushInProgressRef.current = false;
+        const wake = pendingWakeRef.current;
+        pendingWakeRef.current = null;
+        wake?.();
       }
     };
 
-    // Auto-flush only once the origin has confirmed the connection: "online"
-    // is also the boot state and the state while a probe is still pending, and
-    // an unstable connection never sends.
-    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
-    if (autoSends && connectivityStore.isConfirmedOnline()) {
-      void attemptFlush();
-    }
-
+    const requestFlush = () => {
+      if (!canAutoFlush()) return;
+      const flushIfIdle = () => {
+        if (!canAutoFlush()) return;
+        // A wake after the running flush took its snapshot needs another pass.
+        if (isFlushInProgressRef.current) pendingWakeRef.current = requestFlush;
+        else void attemptFlush();
+      };
+      if (isFlushInProgressRef.current) pendingWakeRef.current = requestFlush;
+      else
+        void connectivityStore.confirmOnline().then((confirmed) => {
+          if (confirmed) flushIfIdle();
+        });
+    };
     const handleConnectivity = () => {
-      if (autoSends && connectivityStore.isConfirmedOnline()) {
-        void attemptFlush();
-      }
+      if (connectivityStore.isConfirmedOnline()) void attemptFlush();
     };
 
     const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
+    const unsubscribeLocalSync = queue.onSyncRequested(requestFlush);
     const unsubscribeBackgroundSync = queue.onBackgroundSyncRequested(() => {
       scheduleUploadPreparation();
-      if (!autoSends) return;
-      void connectivityStore.confirmOnline().then((confirmed) => {
-        if (confirmed) void attemptFlush();
-      });
+      requestFlush();
     });
+    if (isFlushInProgressRef.current) requestFlush();
+    else handleConnectivity();
 
     return () => {
       abortController.abort();
+      if (pendingWakeRef.current === requestFlush) pendingWakeRef.current = null;
       unsubscribeConnectivity();
+      unsubscribeLocalSync();
       unsubscribeBackgroundSync();
     };
   }, [sender, authMode, currentUserAddress, queue, queueToasts, refreshStats]);
@@ -451,17 +450,12 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
         try {
           // Only this job is sent, with its Add and Send half where the two go as one.
           const context = { transactionSender: sender ?? null, explicit: true };
-          const owner = currentUserAddress;
-          let result = await sendWithItsPartner(queue, { owner, jobId, context });
-          if (!result) {
-            await queue.retryJob(jobId);
+          await queue.retryJob(jobId);
+          let result = await queue.processJob(jobId, context);
+          // A creation's first pass only submits it. A wallet has no background
+          // flush to read it back, so make that second pass from this tap.
+          if (!result.success && result.skipped && result.txHash) {
             result = await queue.processJob(jobId, context);
-            // A creation's first pass only submits it; a second reads the new
-            // commitment back and completes the job. A wallet has no background
-            // flush to make that pass, so it is made here, in the same tap.
-            if (!result.success && result.skipped && result.txHash) {
-              result = await queue.processJob(jobId, context);
-            }
           }
           await refreshStats();
           if (result.success) {
