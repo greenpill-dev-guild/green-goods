@@ -18,11 +18,14 @@ import {
   moduleAddress,
   notDue,
   openPromise,
+  fixtureForTakeUp,
+  jobFixture,
   openRequestForTakeUp,
   openWatchedApp,
   pendingClaim,
   poolPromises,
   readPromise,
+  SERVICE_FIXTURES,
   STATE,
   type LocalContext,
   type TakeUpTarget,
@@ -183,24 +186,37 @@ async function taken(app: Page, ctx: LocalContext, target: TakeUpTarget) {
  */
 async function openTeam(app: Page, ctx: LocalContext): Promise<bigint> {
   const ids = await poolPromises(app, ctx, "state:{_eq:ACCEPTED},contributorPolicy:{_eq:OPEN}");
-  for (const id of ids) {
-    const row = await readPromise(id);
-    const seats = [row.creator, row.leadProvider, row.counterparty].map((a) => getAddress(a));
-    if (
-      row.poolId === ctx.poolId &&
-      row.state === STATE.accepted &&
-      row.contributorPolicy === 0 &&
-      !row.contributorsFrozen &&
-      notDue(row.dueDate) &&
-      !seats.includes(ctx.gardener) &&
-      !(await isContributor(id, ctx.gardener)) &&
-      !(await pendingClaim(id, ctx.gardener))
-    )
-      return id;
-  }
+  for (const id of ids) if (await joinable(ctx, id)) return id;
   return blocked(
     "Needs an in-progress promise in the test garden with an open team the QA gardener is not on."
   );
+}
+
+/** Whether the QA gardener may join the promise's team now: open, in progress, and not theirs. */
+async function joinable(ctx: LocalContext, id: bigint): Promise<boolean> {
+  const row = await readPromise(id);
+  const seats = [row.creator, row.leadProvider, row.counterparty].map((a) => getAddress(a));
+  return (
+    row.poolId === ctx.poolId &&
+    row.state === STATE.accepted &&
+    row.contributorPolicy === 0 &&
+    !row.contributorsFrozen &&
+    notDue(row.dueDate) &&
+    !seats.includes(ctx.gardener) &&
+    !(await isContributor(id, ctx.gardener)) &&
+    !(await pendingClaim(id, ctx.gardener))
+  );
+}
+
+/** This job's open-team fixture, once another member has taken it up (QA-FIXTURE-OPEN-TEAM). */
+async function jobOpenTeam(ctx: LocalContext): Promise<bigint> {
+  const fixture = SERVICE_FIXTURES["PWA-092"];
+  const id = await jobFixture(fixture, ctx);
+  if (!(await joinable(ctx, id)))
+    blocked(
+      `This job's ${fixture} request is not in progress with an open team the QA gardener is not on; the evaluator takes it up first.`
+    );
+  return id;
 }
 
 /** Opens the Team section of an open team and presses Join the Team, which asks the wallet. */
@@ -438,7 +454,7 @@ test.describe("Acts on a promise", () => {
   test("PWA-092 Join an open team on an in-progress commitment", async ({ qa }) => {
     const ctx = await memberContext();
     const app = await openWatchedApp(qa, ["pass"]);
-    const id = await openTeam(app, ctx);
+    const id = await jobOpenTeam(ctx);
     const expected = call("joinCommitment", [id]);
     await qa.authorizeWrite(app, ctx.garden, {
       requests: [],
@@ -471,7 +487,7 @@ test.describe("Queued acts on a promise", () => {
     test.setTimeout(110 * 60_000);
     const ctx = await memberContext();
     const app = await openWatchedApp(qa, ["fail"]);
-    const target = await openRequestForTakeUp(app, ctx);
+    const target = await fixtureForTakeUp(ctx, "PWA-125");
     const { id } = target;
     const expected = call("claimCommitment", [id, 1, ctx.garden]);
     await qa.authorizeWrite(app, ctx.garden, {
@@ -516,7 +532,7 @@ test.describe("Queued acts on a promise", () => {
   }) => {
     const ctx = await memberContext();
     const app = await openWatchedApp(qa, ["hold"]);
-    const target = await openRequestForTakeUp(app, ctx);
+    const target = await fixtureForTakeUp(ctx, "PWA-126");
     const { id } = target;
     const expected = call("claimCommitment", [id, 1, ctx.garden]);
     await qa.authorizeWrite(app, ctx.garden, {

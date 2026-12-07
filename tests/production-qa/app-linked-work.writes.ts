@@ -19,6 +19,7 @@ import {
   appears,
   call,
   isContributor,
+  jobFixture,
   memberContext,
   moduleAddress,
   openPromise,
@@ -30,7 +31,7 @@ import {
 } from "./qa-app-promise";
 import { abi, rpc } from "./qa-local-commitment";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
-import { attestationAbi, eas, event, hashes, schemas } from "./qa-request-journey";
+import { attestationAbi, eas, event, schemas } from "./qa-request-journey";
 import { blocked, expect, profile, signInHub, skipTermsNotice, test, type QaCase } from "./qa-test";
 
 const job = process.env.GREEN_GOODS_QA_JOB;
@@ -273,14 +274,6 @@ test.describe("Linked Work previews", () => {
     expect(qa.broadcasts).toEqual([]);
   });
 });
-
-/** This job's fixture request, from the steward's creation receipt in the claim ledger. */
-async function jobFixture(caseId: string, ctx: LocalContext): Promise<bigint> {
-  const [hash] = hashes(caseId, ctx.garden, ctx.creator);
-  if (!hash) blocked(`Needs this job's ${caseId} request, placed by the steward first.`);
-  const created = await event(hash, moduleAddress, ctx.creator, "CommitmentCreated");
-  return created.commitmentId as bigint;
-}
 
 /** PWA-119, as the gardener: submit and link round `round`'s Work toward the two-Work requirement. */
 async function submitRound(qa: QaCase, round: 1 | 2) {
