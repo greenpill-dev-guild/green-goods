@@ -58,6 +58,7 @@ const mockDiscardJob = vi.fn();
 const mockJoinGarden = vi.fn();
 const mockUseServiceAccess = vi.fn();
 const mockUsdcRequestReward = vi.fn();
+const mockPromiseRewardShares = vi.fn();
 const mockShareTransaction = vi.fn();
 const mockServiceMutation = vi.fn();
 const mockVoucherWallet = vi.fn();
@@ -140,6 +141,7 @@ vi.mock("@green-goods/shared/modules/job-queue/default-instance", async (importO
 vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
   useUsdcRequestReward: (...args: unknown[]) => mockUsdcRequestReward(...args),
+  usePromiseRewardShares: (...args: unknown[]) => mockPromiseRewardShares(...args),
   useRewardShareTransaction: (input: { shareId: string | null }) => ({
     data: mockShareTransaction(input.shareId),
   }),
@@ -413,6 +415,12 @@ beforeEach(() => {
   });
   mockVoucherWallet.mockReturnValue({ data: undefined });
   mockIssuerApproval.mockReturnValue({ data: undefined });
+  mockPromiseRewardShares.mockReturnValue({
+    shares: [],
+    splitFixed: false,
+    isReading: false,
+    readFailed: false,
+  });
   window.localStorage.clear();
   for (const operation of Object.values(mockActs)) operation.mockResolvedValue("0x123");
   mockReason.mockReturnValue({ reason: null, isLoading: false, isUnavailable: false });
@@ -803,6 +811,58 @@ describe("GardenCommitment", () => {
       contributors: request.contributors,
       rewardVersion: 2,
     });
+  });
+
+  it.each([
+    [false, "Checking payment receipts…"],
+    [true, "Payment status unavailable"],
+  ])("shows the right mixed receipt status when the read failed is %s", (readFailed, label) => {
+    mockUseController.mockReturnValue(
+      controller({
+        detail: detail({
+          commitment: {
+            direction: "REQUEST",
+            claimType: "INDIVIDUAL",
+            counterpartyKind: "INDIVIDUAL",
+            onchainState: "FULFILLED",
+            derivedState: "FULFILLED",
+            considerationRail: "CELO_SETTLEMENT",
+            considerationAmount: 1_000n * 10n ** 18n,
+          },
+        }),
+        metadata: {
+          version: 1,
+          title: "Survey",
+          rewardLegs: [
+            {
+              version: 2,
+              chainId: 42161,
+              token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+              amount: "20000000",
+            },
+          ],
+        },
+      })
+    );
+    mockPromiseRewardShares.mockReturnValue({
+      splitFixed: true,
+      isReading: true,
+      readFailed,
+      shares: [
+        {
+          token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+          recipient: OTHER,
+          amount: 12_000_000n,
+          shareId: `0x${"11".repeat(32)}`,
+          paidBy: undefined,
+        },
+      ],
+    });
+    render();
+    const promised = within(screen.getByRole("region", { name: "What was promised" }));
+    expect(promised.getByText("Left to pay").closest("dt")?.nextElementSibling).toHaveTextContent(
+      label
+    );
   });
 
   it("makes required work the primary action while keeping optional proof available", () => {

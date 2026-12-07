@@ -283,6 +283,34 @@ describe("a G$ reward matched in USDC (PRD-1556)", () => {
       ])
     );
   });
+
+  it("reviews the exact USDC and paying Safe on a native G$ copy without a price", () => {
+    const values = {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      considerationRail: "CELO_SETTLEMENT",
+      considerationAmount: (1_000n * 10n ** 18n).toString(),
+      rewardUsdcAmount: "20",
+    } as const;
+    expect(needsGoodDollarPrice([values])).toBe(false);
+    expect(
+      rewardFacts({
+        values,
+        count: 1,
+        price: { status: "unavailable", reason: "missing" },
+        locale: "en",
+        formatMessage: createIntl({ locale: "en", messages: en }).formatMessage,
+        usdcMatchAvailable: true,
+        usdcSafe: ADDRESS,
+        chainId: 42161,
+      })
+    ).toEqual([
+      ["Each", "1,000 G$, paid once it's kept"],
+      ["In USDC", "20 USDC"],
+      ["Network", "Arbitrum One"],
+      ["Paying Safe", ADDRESS],
+    ]);
+  });
 });
 
 describe("the review's status row", () => {

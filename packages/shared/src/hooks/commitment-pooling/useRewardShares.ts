@@ -329,8 +329,14 @@ export function useRewardSharePayment(input: {
     account: account ?? null,
     payOwed,
     syncSigners,
-    /** Reads the Safe's balance and approvals again, as after funding it or another owner's approval. */
-    recheckPayment: () => void payment.refetch(),
+    /** Recover the paid-share read before asking for a new Safe proposal. */
+    recheckPayment: () => {
+      if (readFailed) {
+        void queryClient.refetchQueries({ queryKey, exact: true });
+      } else {
+        void payment.refetch();
+      }
+    },
     isPaying,
     step,
   };

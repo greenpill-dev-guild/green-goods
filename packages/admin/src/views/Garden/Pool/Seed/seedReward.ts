@@ -220,6 +220,29 @@ export function rewardFacts(input: {
       ],
     ];
   }
+  const exactUsdcFacts: Array<[string, string]> =
+    exactUsdc !== null && input.usdcSafe && input.chainId
+      ? [
+          [
+            formatMessage({
+              id: "hub.garden.pool.seed.review.rewardInUsdc",
+              defaultMessage: "In USDC",
+            }),
+            tokenAmount(exactUsdc),
+          ],
+          [
+            formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
+            getChainName(input.chainId),
+          ],
+          [
+            formatMessage({
+              id: "hub.garden.pool.safeShares.payingSafe",
+              defaultMessage: "Paying Safe",
+            }),
+            input.usdcSafe,
+          ],
+        ]
+      : [];
   const cents = rewardCentsOf(values);
   if (cents === null) {
     const wei = /^\d+$/.test(values.considerationAmount) ? BigInt(values.considerationAmount) : 0n;
@@ -234,6 +257,7 @@ export function rewardFacts(input: {
           { amount: formatGoodDollars(wei, locale) }
         ),
       ],
+      ...exactUsdcFacts,
     ];
   }
   const matched = input.usdcMatchAvailable && values.rewardMatchedUsdc === true;
@@ -287,28 +311,7 @@ export function rewardFacts(input: {
       ),
     ]);
   }
-  if (exactUsdc !== null && input.usdcSafe && input.chainId) {
-    rows.push(
-      [
-        formatMessage({
-          id: "hub.garden.pool.seed.review.rewardInUsdc",
-          defaultMessage: "In USDC",
-        }),
-        tokenAmount(exactUsdc),
-      ],
-      [
-        formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
-        getChainName(input.chainId),
-      ],
-      [
-        formatMessage({
-          id: "hub.garden.pool.safeShares.payingSafe",
-          defaultMessage: "Paying Safe",
-        }),
-        input.usdcSafe,
-      ]
-    );
-  }
+  rows.push(...exactUsdcFacts);
   if (count > 1) {
     rows.push([
       formatMessage(

@@ -446,7 +446,13 @@ export function PromiseRewardParts({
             !readFailed && ofLeg.every((share) => share.paidBy !== undefined)
               ? ofLeg.reduce((sum, share) => sum + (share.paidBy === null ? share.amount : 0n), 0n)
               : null;
-          return <UsdcRequestReceiptRows key={key} reward={{ leg, shares: ofLeg, remaining }} />;
+          return (
+            <UsdcRequestReceiptRows
+              key={key}
+              reward={{ leg, shares: ofLeg, remaining }}
+              isReading={isReading && !readFailed}
+            />
+          );
         }
         return (
           <RewardPartRow
