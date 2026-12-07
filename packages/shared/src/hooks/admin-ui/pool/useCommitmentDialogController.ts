@@ -21,6 +21,7 @@ import type { CommitmentDialogController, DisputeResolutionKey } from "./control
 import { INDEXER_LAG_SCHEDULE_MS, STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
 import { selectCommitmentActKind } from "../../../modules/commitment-pooling/acts";
+import { selectNextWorkDecisionSyncBatch } from "../../../modules/commitment-pooling/work-decisions";
 import { getViewerConfirmedCommitmentIds } from "../../../modules/commitment-pooling/data";
 import {
   selectCommitmentSeat,
@@ -279,9 +280,10 @@ export function useCommitmentDialogController(input: {
       !mutation.isPending,
   });
 
-  const reconciliationDecisionUIDs = workDecisions.reconciliationCandidates.flatMap((row) =>
-    row.currentDecisionUID ? [row.currentDecisionUID] : []
+  const reconciliationBatch = selectNextWorkDecisionSyncBatch(
+    workDecisions.reconciliationCandidates
   );
+  const reconciliationDecisionUIDs = reconciliationBatch.map((row) => row.decisionUID);
   const readbackStatus = selectWorkDecisionReadback({
     submitted: submittedDecisions,
     byWorkUID: workDecisions.byWorkUID,
@@ -373,13 +375,7 @@ export function useCommitmentDialogController(input: {
           commitmentId,
           decisionUIDs,
         });
-        setSubmittedDecisions(
-          workDecisions.reconciliationCandidates.flatMap((row) =>
-            row.currentDecisionUID
-              ? [{ workUID: row.workUID, decisionUID: row.currentDecisionUID }]
-              : []
-          )
-        );
+        setSubmittedDecisions(reconciliationBatch);
         await Promise.all([detailQuery.refetch(), activity.refetch(), workDecisions.refetch()]);
         scheduleReconciliationReadback();
         return hash;
@@ -392,6 +388,7 @@ export function useCommitmentDialogController(input: {
       queued,
       commitmentId,
       garden,
+      reconciliationBatch,
       reconciliationDecisionUIDs,
       detailQuery,
       activity,

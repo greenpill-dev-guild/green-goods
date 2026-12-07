@@ -73,6 +73,19 @@ describe("commitment composer validation", () => {
     expect(commitmentComposerSchema.safeParse(values).success).toBe(true);
   });
 
+  it("holds garden work to the contract's 500 linked works, so 120 pickups is one commitment", () => {
+    const asking = (requiredCount: number) =>
+      commitmentComposerSchema.safeParse({
+        ...gardenWork,
+        requirements: [{ actionUID: "0", requiredCount }],
+      });
+    expect(asking(120).success).toBe(true);
+    expect(asking(500).success).toBe(true);
+    const over = asking(501);
+    expect(over.success).toBe(false);
+    expect(over.error?.issues.some((issue) => issue.path.join(".") === "requirements")).toBe(true);
+  });
+
   // The words stop where the metadata builder and the unit's own limit do, and
   // the refusals are ids the seeding console reads in the steward's language.
   const text = (length: number) => "x".repeat(length);
