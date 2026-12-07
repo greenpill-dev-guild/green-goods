@@ -28,6 +28,10 @@ export function payoutKindLabel(kind: SettlementPayoutKind, intl: IntlShape): st
 }
 
 const STEP_LABELS: Record<SettlementStepId, Message> = {
+  pay: {
+    id: "hub.garden.pool.settlement.step.pay",
+    defaultMessage: "Pay from the garden's Celo Safe",
+  },
   "create-plan": {
     id: "hub.garden.pool.settlement.step.create-plan",
     defaultMessage: "Create payout plan",
@@ -58,7 +62,7 @@ export function stepLabel(id: SettlementStepId, intl: IntlShape): string {
   return intl.formatMessage(STEP_LABELS[id]);
 }
 
-export type StepChip = { label: string; variant: "success" | "warning" | "neutral" };
+export type StepChip = { label: string; variant: "success" | "warning" | "info" | "neutral" };
 
 export function stepChip(step: SettlementStep, intl: IntlShape): StepChip {
   if (step.status === "done") {
@@ -68,6 +72,16 @@ export function stepChip(step: SettlementStep, intl: IntlShape): StepChip {
         defaultMessage: "Done",
       }),
       variant: "success",
+    };
+  }
+  // In flight is never blocked: a send confirming, a Safe proposal, Celo's delivery.
+  if (step.status === "pending") {
+    return {
+      label: intl.formatMessage({
+        id: "hub.garden.pool.settlement.stepStatus.pending",
+        defaultMessage: "Processing",
+      }),
+      variant: "info",
     };
   }
   if (step.status === "current" && step.blockers.length > 0) {
@@ -114,31 +128,41 @@ export function planStatusLabel(status: SettlementPlanStatus, intl: IntlShape): 
 
 const DISPLAY_LABELS: Record<
   SettlementDisplayState,
-  Message & { variant: "success" | "warning" | "error" | "neutral" }
+  Message & { variant: "success" | "warning" | "error" | "info" | "neutral" }
 > = {
   queued: {
     id: "hub.garden.pool.settlement.display.queued",
     defaultMessage: "Queued",
     variant: "neutral",
   },
-  dispatched: {
-    id: "hub.garden.pool.settlement.display.dispatched",
-    defaultMessage: "Dispatched",
-    variant: "neutral",
+  "in-transit": {
+    id: "hub.garden.pool.settlement.display.in-transit",
+    defaultMessage: "In transit to Celo",
+    variant: "info",
   },
-  "acknowledgement-pending": {
-    id: "hub.garden.pool.settlement.display.acknowledgement-pending",
-    defaultMessage: "Awaiting acknowledgment",
+  "executed-confirming": {
+    id: "hub.garden.pool.settlement.display.executed-confirming",
+    defaultMessage: "Paid on Celo, confirming",
+    variant: "info",
+  },
+  "refused-confirming": {
+    id: "hub.garden.pool.settlement.display.refused-confirming",
+    defaultMessage: "Not paid on Celo, confirming",
     variant: "warning",
   },
   "delivery-delayed": {
     id: "hub.garden.pool.settlement.display.delivery-delayed",
-    defaultMessage: "Delivery delayed",
+    defaultMessage: "Taking longer than usual",
     variant: "warning",
+  },
+  "status-unknown": {
+    id: "hub.garden.pool.settlement.display.status-unknown",
+    defaultMessage: "Status not read yet",
+    variant: "neutral",
   },
   confirmed: {
     id: "hub.garden.pool.settlement.display.confirmed",
-    defaultMessage: "Confirmed",
+    defaultMessage: "Payout confirmed",
     variant: "success",
   },
   failed: {
@@ -202,22 +226,9 @@ const BLOCKER_MESSAGES: Record<SettlementActionBlocker, Message> = {
     id: "hub.garden.pool.settlement.blocker.recognition-unready",
     defaultMessage: "The module did not accept the recognition vector for this roster.",
   },
-  "chain-read-pending": {
-    id: "hub.garden.pool.settlement.blocker.chain-read-pending",
-    defaultMessage: "Reading the settlement module…",
-  },
   "chain-read-failed": {
     id: "hub.garden.pool.settlement.blocker.chain-read-failed",
     defaultMessage: "The settlement module could not be read.",
-  },
-  acting: {
-    id: "hub.garden.pool.settlement.blocker.acting",
-    defaultMessage: "A transaction is already in flight.",
-  },
-  "proposal-pending": {
-    id: "hub.garden.pool.settlement.blocker.proposal-pending",
-    defaultMessage:
-      "A Safe proposal for this step is waiting for signatures. If your Safe rejected it, reopen this promise to send it again.",
   },
   "funding-unread": {
     id: "hub.garden.pool.settlement.blocker.funding-unread",
@@ -272,6 +283,11 @@ export function actionLabel(
   who: (address: string) => string
 ): string {
   switch (action.kind) {
+    case "pay":
+      return intl.formatMessage({
+        id: "hub.garden.pool.settlement.act.pay",
+        defaultMessage: "Pay…",
+      });
     case "create-plan":
       return intl.formatMessage({
         id: "hub.garden.pool.settlement.act.create-plan",
@@ -306,6 +322,8 @@ export function actionLabel(
 /** The step a review dialog describes, in the imperative the sequence uses. */
 export function actionStep(action: SettlementNextAction, intl: IntlShape): string {
   switch (action.kind) {
+    case "pay":
+      return stepLabel("pay", intl);
     case "create-plan":
       return stepLabel("create-plan", intl);
     case "finalize-plan":

@@ -646,6 +646,9 @@ test.describe("Fixture take-ups", () => {
   for (const [caseId, needs] of [
     ["QA-FIXTURE-LINKED-WORK", 1],
     ["QA-FIXTURE-TWO-WORKS", 2],
+    // PWA-158's and PWA-160's own garden-work requests (CASE_FIXTURES in qa-app-promise.ts).
+    ["QA-FIXTURE-WORK-REQUEST", 1],
+    ["QA-FIXTURE-PENDING-LINK", 1],
   ] as const)
     test(`${caseId} Take up this job's request as the gardener`, async ({ qa }) => {
       const ctx = await memberContext();

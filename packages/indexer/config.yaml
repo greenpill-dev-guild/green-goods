@@ -294,6 +294,10 @@ contracts:
       - event: VoucherEscrowFinanciallyClosed(bytes32 indexed setupId, bytes32 indexed decisionId)
       - event: VoucherServiceAcknowledgmentSent(bytes32 indexed setupId, bool indexed finalResult, uint64 indexed sequence, bytes32 messageId)
       - event: VoucherServiceAcknowledgmentFailed(bytes32 indexed setupId, bool indexed finalResult, uint64 indexed sequence, bytes reason)
+      - event: StandingApprovalSet(bytes32 indexed templateId, address indexed issuer, address indexed token, uint64 capacity, uint64 perBuyerLimit, uint64 expiresAt, (uint256 sourceChainId, address sourceModule, address coreModule, address providerGarden, address issuer, address token, uint256 voucherUnits, uint256 serviceUnits, bytes32 unitLabelHash, bytes32 serviceTermsRef, bytes32 remedyTermsRef, uint8 remedyPolicy) template)
+      - event: StandingApprovalRevoked(bytes32 indexed templateId, address indexed issuer)
+      - event: StandingApprovalUsed(bytes32 indexed templateId, bytes32 indexed setupId, address indexed buyer, uint64 used, uint64 buyerUsed)
+      - event: StandingApprovalReturned(bytes32 indexed templateId, bytes32 indexed setupId, address indexed buyer, uint64 used, uint64 buyerUsed)
   # Steward Safe roster mirroring: the Arbitrum publisher and its Gnosis receiver.
   - name: StewardRolePublisher
     handler: src/EventHandlers.ts

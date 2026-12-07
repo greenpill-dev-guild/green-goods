@@ -29,6 +29,7 @@ import "./handlers/voucher-service-source";
 import "./handlers/voucher-service-custody";
 import "./handlers/voucher-service-final";
 import "./handlers/voucher-service-acks";
+import "./handlers/voucher-standing-approvals";
 import "./handlers/voucher-issuer";
 import "./handlers/earned-voucher-source";
 import "./handlers/earned-voucher-destination";

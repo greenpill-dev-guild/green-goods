@@ -373,6 +373,7 @@ describe("live voucher steward integration", () => {
                       chainId: 42161,
                       commitmentId: "7",
                       leadProvider: f.wallet.account,
+                      garden: null,
                       dueDate: "1800000000",
                       cycleEntityId: null,
                     },
@@ -637,10 +638,10 @@ describe("live voucher steward integration", () => {
     ).rejects.toThrow("pending or failed frozen transfer");
   });
   it.each([
-    "rpc",
-    "implementation",
-    "owner",
-  ])("replaces prior observations when route %s verification fails", async (failure) => {
+    ["rpc", "chain-unreadable"],
+    ["implementation", "route-changed"],
+    ["owner", "route-changed"],
+  ] as const)("replaces prior observations when route %s verification fails", async (failure, reason) => {
     const f = fixture();
     expect((await readLiveVoucherConsole(f.input, f.deps)).asks).toHaveLength(1);
     if (failure === "rpc")
@@ -655,6 +656,7 @@ describe("live voucher steward integration", () => {
     }
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason,
       asks: [],
       bookings: [],
     });
@@ -768,6 +770,7 @@ describe("live voucher steward integration", () => {
     f.snapshot.voucherSetups[0]!.authorization.holder = f.route.core.owner;
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "chain-unreadable",
       bookings: [],
     });
   });
@@ -776,6 +779,7 @@ describe("live voucher steward integration", () => {
     f.reader.query = async () => ({ error: new Error("VoucherServiceSetup missing") });
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "index-unavailable",
       asks: [],
       bookings: [],
       reserve: null,
@@ -820,6 +824,7 @@ describe("live voucher steward integration", () => {
     f.row.providerGarden = f.wallet.account;
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "index-unavailable",
       asks: [],
       bookings: [],
     });

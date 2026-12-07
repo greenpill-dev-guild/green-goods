@@ -211,6 +211,7 @@ ALLOWED_CONTRACT_EVENTS.GnosisVoucherEscrow = new Set([
   "VoucherEndpointPinned", "VoucherPauseChanged", "RedemptionAuthorizationRecorded", "RedemptionIssuerApproved",
   "VoucherPresented", "HolderDeliveryApproved", "RedemptionReturnAuthorized", "HolderReturnApproved",
   "RedemptionActionResult", "RedemptionAcknowledgmentSent", "RedemptionAcknowledgmentFailed",
+  "StandingApprovalSet", "StandingApprovalRevoked", "StandingApprovalUsed", "StandingApprovalReturned",
 ]);
 
 ALLOWED_CONTRACT_EVENTS.VoucherEntitlementModule = new Set([

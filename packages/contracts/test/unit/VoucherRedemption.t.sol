@@ -413,21 +413,34 @@ contract VoucherRedemptionTest is VoucherServiceDestinationFixture {
         assertEq(token.balanceOf(address(escrow)), 100);
     }
 
-    function testGnosisVoucherEscrow_upgradeRequiresPausedOwnerWithoutWaitingAndPreservesV2Ledger() public {
+    function testGnosisVoucherEscrow_upgradeWaitsADayForAPausedOwnerAndPreservesV2Ledger() public {
         bytes32 decision = _partial();
         address next = address(new GnosisVoucherEscrow(address(router)));
         vm.prank(COMMUNITY);
         escrow.scheduleUpgrade(next);
+        assertEq(escrow.UPGRADE_DELAY(), 24 hours);
+        assertEq(escrow.upgradeAvailableAt(), block.timestamp + 24 hours);
+        vm.prank(GUARDIAN);
+        escrow.pause();
+        // Paused but not yet ready: the delay holds even for the owner.
+        vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
+        vm.prank(COMMUNITY);
+        escrow.upgradeTo(next);
+        vm.warp(block.timestamp + 24 hours - 1);
+        vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
+        vm.prank(COMMUNITY);
+        escrow.upgradeTo(next);
+        vm.warp(block.timestamp + 1);
+        // Ready but unpaused: still refused.
+        vm.prank(COMMUNITY);
+        escrow.unpause();
         vm.expectRevert(VoucherEndpoint.UpgradeNotReady.selector);
         vm.prank(COMMUNITY);
         escrow.upgradeTo(next);
         vm.prank(GUARDIAN);
         escrow.pause();
-        uint256 scheduledAt = block.timestamp;
         vm.prank(COMMUNITY);
         escrow.upgradeTo(next);
-        assertEq(block.timestamp, scheduledAt);
-        assertEq(escrow.UPGRADE_DELAY(), 0);
         assertEq(escrow.owner(), COMMUNITY);
         assertEq(escrow.guardian(), GUARDIAN);
         assertTrue(escrow.paused());

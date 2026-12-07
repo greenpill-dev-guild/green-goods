@@ -37,6 +37,15 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const pinnedOwner = (owner: Address, pin: Pick<ServiceDeploymentPin, "owner" | "accessManager">) =>
   same(owner, pin.owner) || (pin.accessManager !== undefined && same(owner, pin.accessManager));
 
+/**
+ * The chain answered, and a reviewed contract no longer matches its pin: an upgrade, a new owner
+ * or a changed peer. Retrying cannot clear it; only a reviewed re-pin can. Read failures stay
+ * plain errors, so callers can tell the two apart.
+ */
+export class ServiceRouteChangedError extends Error {
+  override name = "ServiceRouteChangedError";
+}
+
 export interface ServiceLiveChain {
   read: ServiceChainRead;
   code(chainId: number, account: Address): Promise<Hex>;
@@ -87,7 +96,9 @@ export async function verifyServiceDeploymentState(
     ) ||
     !pinnedOwner(address(owner), pin)
   )
-    throw new Error("Service deployment receipt, implementation or owner changed");
+    throw new ServiceRouteChangedError(
+      "Service deployment receipt, implementation or owner changed"
+    );
 }
 export async function verifyServiceDeployment(
   pin: ServiceDeploymentPin,
@@ -199,7 +210,9 @@ export async function verifyServiceDeployment(
     !same(receipt.blockHash, pin.receipt.blockHash) ||
     !targetMatches
   )
-    throw new Error("Service deployment receipt, implementation or owner changed");
+    throw new ServiceRouteChangedError(
+      "Service deployment receipt, implementation or owner changed"
+    );
 }
 
 /** Proxy bytecode alone does not identify its implementation or authority. */
@@ -212,7 +225,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
     !route.assets.length ||
     !route.buyerGardens.length
   )
-    throw new Error("Invalid reviewed service route");
+    throw new ServiceRouteChangedError("Invalid reviewed service route");
   await Promise.all([
     verifyServiceDeployment(route.core, 42161, chain),
     verifyServiceDeployment(route.source, 42161, chain),
@@ -232,7 +245,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
     !same(address(module), route.source.address) ||
     !same(address(core), route.core.address)
   )
-    throw new Error("Service protocol or core pin changed");
+    throw new ServiceRouteChangedError("Service protocol or core pin changed");
   await Promise.all(
     [
       {
@@ -269,7 +282,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
         !same(address(remotePeer), peer) ||
         uint(selector, 64) !== pin.remoteSelector
       )
-        throw new Error("Service peer or recovery authority changed");
+        throw new ServiceRouteChangedError("Service peer or recovery authority changed");
     })
   );
   await Promise.all(
@@ -297,7 +310,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
         symbol !== asset.symbol ||
         decimals !== asset.decimals
       )
-        throw new Error("Service voucher token changed");
+        throw new ServiceRouteChangedError("Service voucher token changed");
     })
   );
 }

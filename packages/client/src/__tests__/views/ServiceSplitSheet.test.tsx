@@ -6,7 +6,7 @@ import type { ServiceAccessSnapshot } from "@green-goods/shared/commitment-pooli
 import en from "@green-goods/shared/i18n/en";
 import userEvent from "@testing-library/user-event";
 import { createIntl } from "react-intl";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bookingStoryCoreState,
   bookingStorySnapshot,
@@ -182,5 +182,198 @@ describe("Confirm Your Visit", () => {
     // The whole voucher comes back: nothing was delivered, so there's nothing to tick.
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeEnabled();
+  });
+});
+
+// PRD-1670: Confirm Your Visit shows the steward's report and starts the split from it.
+describe("Confirm Your Visit with the steward's report", () => {
+  const report = {
+    visitedOn: "2026-12-04",
+    checkedIn: true,
+    usableHours: 2,
+    ofHours: 4,
+    photos: 2,
+    note: "The hub lost power at noon.",
+  };
+  /** A hub day whose issuer proposed half its voucher back, or none for a full day. */
+  /** `authorized` marks a `RedemptionReturnAuthorized` read beside the ceiling the escrow keeps. */
+  function hubDay(ceiling: bigint | null, authorized?: boolean) {
+    const stage = ceiling === null || ceiling === 0n ? "readyToClose" : "returnProposed";
+    const snapshot = bookingStorySnapshot("hubDay", stage);
+    const view = serviceBookingView(
+      {
+        snapshot:
+          ceiling === null && authorized === undefined
+            ? snapshot
+            : {
+                ...snapshot,
+                voucherSetups: snapshot.voucherSetups.map((row) => ({
+                  ...row,
+                  destination: row.destination && {
+                    ...row.destination,
+                    issuerReturnCeiling: ceiling ?? 0n,
+                    ...(authorized === undefined ? {} : { issuerReturnAuthorized: authorized }),
+                  },
+                })),
+              },
+        coreState: bookingStoryCoreState("hubDay", stage),
+        issuer: VOUCHER_STORY_ISSUERS.techAndSun,
+        approval: VOUCHER_STORY_APPROVALS.techAndSunBootstrap,
+        held: vouchers(10),
+        visitReport: report,
+      },
+      intl
+    );
+    if (!view) throw new Error("No hub day view");
+    return view;
+  }
+  const render = (view: ReturnType<typeof hubDay>, onApprove = vi.fn()) => {
+    renderWithProviders(
+      <ServiceSplitSheet
+        open
+        onOpenChange={() => undefined}
+        view={view}
+        title="Hub day, up to 4 hours"
+        confirms
+        isPending={false}
+        onApprove={onApprove}
+        onReport={null}
+        report={view.split!.refund > 0n ? report : { ...report, usableHours: 4, note: undefined }}
+      />
+    );
+    return onApprove;
+  };
+
+  it("shows a full day's report and releases everything", async () => {
+    const onApprove = render(hubDay(null));
+    expect(screen.getByText("Day of your visit")).toBeTruthy();
+    expect(screen.getByText("Tech and Sun says you checked in")).toBeTruthy();
+    expect(screen.getByText("4 of 4 hours")).toBeTruthy();
+    expect(screen.getByText("2 photos")).toBeTruthy();
+    // Nothing comes back from a full day, so there is no return to change.
+    expect(screen.queryByLabelText("Change what comes back")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Yes, Confirm My Visit" }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ refund: 0n }));
+  });
+
+  it("starts a day cut short from the issuer's proposed return", async () => {
+    const onApprove = render(hubDay(vouchers(0.5)));
+    expect(screen.getByText("2 of 4 hours")).toBeTruthy();
+    expect(screen.getByText("The hub lost power at noon.")).toBeTruthy();
+    expect(screen.getByLabelText("Change what comes back")).toHaveValue("0.5");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Approve Split and Confirm" }));
+    expect(onApprove).toHaveBeenCalledWith(
+      expect.objectContaining({ refund: vouchers(0.5), release: vouchers(0.5) })
+    );
+  });
+
+  // The split can't open before the issuer's authorizeReturn ceiling exists: a day cut short with no
+  // ceiling yet shows the report and waits on the issuer's return.
+  it("waits on the issuer's return before opening the split of a day cut short", async () => {
+    const onApprove = vi.fn();
+    renderWithProviders(
+      <ServiceSplitSheet
+        open
+        onOpenChange={() => undefined}
+        view={hubDay(null)}
+        title="Hub day, up to 4 hours"
+        confirms
+        isPending={false}
+        onApprove={onApprove}
+        onReport={null}
+        report={report}
+      />
+    );
+    expect(screen.getByText("2 of 4 hours")).toBeTruthy();
+    expect(screen.getByText("Waiting on Tech and Sun's return")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /back to you/i })).toBeNull();
+    expect(screen.queryByLabelText("Change what comes back")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const approve = screen.getByRole("button", { name: "Approve Split and Confirm" });
+    expect(approve).toBeDisabled();
+    await userEvent.click(approve);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
+  // CodeRabbit on the PRD-1670 design note: the escrow accepts a return authorized at zero, and
+  // keeps only the ceiling, so the split opens on the authorization itself, not on a ceiling above
+  // zero.
+  describe("the issuer's return authorization", () => {
+    const sheet = (view: ReturnType<typeof hubDay>) =>
+      renderWithProviders(
+        <ServiceSplitSheet
+          open
+          onOpenChange={() => undefined}
+          view={view}
+          title="Hub day, up to 4 hours"
+          confirms
+          isPending={false}
+          onApprove={vi.fn()}
+          onReport={null}
+          report={report}
+        />
+      );
+
+    it("opens the split of a day cut short once a return is authorized at zero", () => {
+      const view = hubDay(0n, true);
+      expect(view.split).toMatchObject({ ceiling: 0n, refund: 0n, returnAuthorized: true });
+      expect(view.band.needsYou).toBe(true);
+      sheet(view);
+      expect(screen.queryByText("Waiting on Tech and Sun's return")).toBeNull();
+      expect(screen.getByRole("button", { name: /Confirm/ })).toBeEnabled();
+    });
+
+    it("keeps a day cut short waiting while no return is authorized", () => {
+      const view = hubDay(0n, false);
+      expect(view.split).toMatchObject({ ceiling: 0n, returnAuthorized: false });
+      expect(view.band).toMatchObject({ needsYou: false, tone: "waiting" });
+      sheet(view);
+      expect(screen.getByText("Waiting on Tech and Sun's return")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeDisabled();
+    });
+  });
+
+  // A report still loading or unreadable could hide a day cut short: approving it as a full day
+  // can't be undone, so the split waits for the report and offers Retry.
+  it("holds the split while the visit report can't be read, and offers Retry", async () => {
+    const retry = vi.fn();
+    const onApprove = vi.fn();
+    renderWithProviders(
+      <ServiceSplitSheet
+        open
+        onOpenChange={() => undefined}
+        view={hubDay(vouchers(0.5))}
+        title="Hub day, up to 4 hours"
+        confirms
+        isPending={false}
+        onApprove={onApprove}
+        onReport={null}
+        report={null}
+        reportRead={{ loading: false, unreadable: true, retry }}
+      />
+    );
+    expect(screen.getByText("We couldn't read the visit report")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
+  it("lets the member change the split within the issuer's ceiling before approving", async () => {
+    const onApprove = render(hubDay(vouchers(0.5)));
+    const back = screen.getByLabelText("Change what comes back");
+    await userEvent.clear(back);
+    await userEvent.type(back, "0.6");
+    // More than the issuer let come back: the split can't be approved.
+    expect(screen.getByText("From 0 to 0.5")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve Split and Confirm" })).toBeDisabled();
+    await userEvent.clear(back);
+    await userEvent.type(back, "0.25");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Approve Split and Confirm" }));
+    expect(onApprove).toHaveBeenCalledWith(
+      expect.objectContaining({ refund: vouchers(0.25), release: vouchers(0.75) })
+    );
   });
 });
