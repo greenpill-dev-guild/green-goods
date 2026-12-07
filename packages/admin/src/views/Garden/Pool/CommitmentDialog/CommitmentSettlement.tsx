@@ -1,5 +1,6 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
+import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
@@ -12,10 +13,12 @@ import type { SettlementNextAction } from "@green-goods/shared/modules/commitmen
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { RiRefreshLine } from "@remixicon/react";
+import { formatEther } from "viem";
 import { type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
 import { AdminConfirmDialog } from "@/components/AdminDialog";
+import { getBlockExplorer } from "@green-goods/shared/utils/blockchain/chain-registry";
 import { formatGdollar, shortAddress } from "../poolFundingPresentation";
 import { CommitmentSettlementDisbursements } from "./CommitmentSettlementDisbursements";
 import { CommitmentSettlementFacts } from "./CommitmentSettlementFacts";
@@ -111,15 +114,17 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
   const who = (address: string) => shortAddress(address as `0x${string}`);
 
   const runAction = async (action: SettlementNextAction) => {
-    const hash = await (action.kind === "create-plan"
-      ? settlement.acts.createPlan()
-      : action.kind === "finalize-plan"
-        ? settlement.acts.finalizePlan()
-        : action.kind === "prepare-beneficiary"
-          ? settlement.acts.prepareBeneficiary()
-          : action.kind === "prepare-contributor"
-            ? settlement.acts.prepareContributor(action.contributor)
-            : settlement.acts.dispatch(action.disbursementId));
+    const hash = await (action.kind === "pay"
+      ? settlement.acts.pay()
+      : action.kind === "create-plan"
+        ? settlement.acts.createPlan()
+        : action.kind === "finalize-plan"
+          ? settlement.acts.finalizePlan()
+          : action.kind === "prepare-beneficiary"
+            ? settlement.acts.prepareBeneficiary()
+            : action.kind === "prepare-contributor"
+              ? settlement.acts.prepareContributor(action.contributor)
+              : settlement.acts.dispatch(action.disbursementId));
     // The panel's status line says whether it landed or is waiting on a Safe.
     toastService.success({
       title: formatMessage({
@@ -163,11 +168,17 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
             })}
           </AdminCardTitle>
           <p className="mt-1 type-body text-text-soft">
-            {formatMessage({
-              id: "hub.garden.pool.settlement.description",
-              defaultMessage:
-                "Paid from the paying garden's Celo Safe in the order the settlement module accepts: plan, finalize, prepare, dispatch, acknowledgment.",
-            })}
+            {settlement.payInOneCall
+              ? formatMessage({
+                  id: "hub.garden.pool.settlement.descriptionOneCall",
+                  defaultMessage:
+                    "Paid from the paying garden's Celo Safe in one transaction. Celo usually confirms it within about 40 minutes.",
+                })
+              : formatMessage({
+                  id: "hub.garden.pool.settlement.description",
+                  defaultMessage:
+                    "Paid from the paying garden's Celo Safe in the order the settlement module accepts: plan, finalize, prepare, dispatch, acknowledgment.",
+                })}
           </p>
         </div>
         {workflow.complete ? (
@@ -294,6 +305,23 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
                           defaultMessage:
                             "The transaction failed or was rejected. Nothing changed on chain.",
                         })}
+              {settlement.lastAct.hash ? (
+                <>
+                  {" "}
+                  <a
+                    href={`${getBlockExplorer(settlement.chainId)}/tx/${settlement.lastAct.hash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                    data-testid="settlement-act-tx"
+                  >
+                    {formatMessage({
+                      id: "hub.garden.pool.settlement.link.source",
+                      defaultMessage: "Arbitrum transaction",
+                    })}
+                  </a>
+                </>
+              ) : null}
             </p>
           ) : null}
 
@@ -345,21 +373,36 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
         })}
         target={target}
         description={
-          review
+          review?.kind === "pay"
             ? formatMessage(
                 {
-                  id: "hub.garden.pool.settlement.review.body",
+                  id: "hub.garden.pool.settlement.review.payBody",
                   defaultMessage:
-                    "{step} for {amount} from {payer} to {recipient}. One transaction; the chain is read back after it confirms.",
+                    "Pay {amount} from {payer} in one transaction. Celo usually confirms it within about 40 minutes.",
                 },
                 {
-                  step: actionStep(review, intl),
-                  amount: formatGdollar(settlement.declaredAmount, locale),
+                  amount: formatGdollar(
+                    settlement.paymentLines.reduce((sum, line) => sum + line.amount, 0n),
+                    locale
+                  ),
                   payer: settlement.payerAccount ? who(settlement.payerAccount.account) : "—",
-                  recipient: reviewRecipient(review),
                 }
               )
-            : undefined
+            : review
+              ? formatMessage(
+                  {
+                    id: "hub.garden.pool.settlement.review.body",
+                    defaultMessage:
+                      "{step} for {amount} from {payer} to {recipient}. One transaction; the chain is read back after it confirms.",
+                  },
+                  {
+                    step: actionStep(review, intl),
+                    amount: formatGdollar(settlement.declaredAmount, locale),
+                    payer: settlement.payerAccount ? who(settlement.payerAccount.account) : "—",
+                    recipient: reviewRecipient(review),
+                  }
+                )
+              : undefined
         }
         confirmLabel={formatMessage({
           id: "hub.garden.pool.settlement.review.confirm",
@@ -373,7 +416,72 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
           setReview(null);
         }}
         onError={() => setReview(null)}
-      />
+      >
+        {review?.kind === "pay" ? <PaymentReviewFacts settlement={settlement} /> : null}
+      </AdminConfirmDialog>
     </section>
+  );
+}
+
+/**
+ * What a Pay sends and costs, before the steward confirms it: each recipient and amount, the gas
+ * their own wallet pays on Arbitrum (sponsored for a passkey), and the cross-chain fee, which the
+ * settlement module pays from its reserve.
+ */
+function PaymentReviewFacts({ settlement }: { settlement: CommitmentSettlementController }) {
+  const { formatMessage, locale } = useIntl();
+  const fee = settlement.paymentFee;
+  const networkFee = fee.sponsored
+    ? formatMessage({
+        id: "hub.garden.pool.settlement.review.feeSponsored",
+        defaultMessage: "Sponsored by Green Goods",
+      })
+    : fee.wei !== null
+      ? formatMessage(
+          {
+            id: "hub.garden.pool.settlement.review.feeEstimate",
+            defaultMessage: "About {amount} ETH",
+          },
+          { amount: Number(formatEther(fee.wei)).toPrecision(2) }
+        )
+      : formatMessage({
+          id: "hub.garden.pool.settlement.review.feeInWallet",
+          defaultMessage: "Shown in your wallet",
+        });
+  return (
+    <FactList frame="inset" data-testid="settlement-pay-review">
+      {settlement.paymentLines.map((line, index) => (
+        <FactRow
+          key={`${line.recipient ?? "unknown"}-${index}`}
+          label={
+            line.recipient
+              ? shortAddress(line.recipient)
+              : formatMessage({
+                  id: "hub.garden.pool.settlement.review.recipientPending",
+                  defaultMessage: "Recipient set by the plan",
+                })
+          }
+          valueTitle={line.recipient ?? undefined}
+          value={formatGdollar(line.amount, locale)}
+        />
+      ))}
+      <FactRow
+        label={formatMessage({
+          id: "hub.garden.pool.settlement.review.networkFee",
+          defaultMessage: "Your network fee on Arbitrum",
+        })}
+        value={networkFee}
+      />
+      <FactRow
+        label={formatMessage({
+          id: "hub.garden.pool.settlement.review.crossChainFee",
+          defaultMessage: "Cross-chain fee to Celo",
+        })}
+        value={formatMessage({
+          id: "hub.garden.pool.settlement.review.crossChainFeePaid",
+          defaultMessage: "Paid by Green Goods",
+        })}
+      />
+    </FactList>
   );
 }

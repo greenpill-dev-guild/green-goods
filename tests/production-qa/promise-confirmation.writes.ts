@@ -11,6 +11,7 @@ import {
   oneEvent,
   type PromiseFixture,
 } from "./qa-promise-transition";
+import { exactRole, grantQaRole, revokeQaRole } from "./qa-membership";
 import { blocked, expect, identityAddress, profile, test, type QaCase } from "./qa-test";
 
 function eligible(f: PromiseFixture, state: number, need: string) {
@@ -60,14 +61,17 @@ async function confirmFromHub(qa: QaCase, id: "ADM-145" | "ADM-200") {
     threshold: f.row.confirmationThreshold,
   });
   expect(await currentRow(f.id)).toMatchObject({ state: final ? 5 : 4, confirmationCount: next });
-  await hub.reload();
-  await expect(
-    hub
-      .getByTestId("review-confirm-queue")
-      .or(hub.getByText("Nothing to confirm", { exact: true }))
-      .first()
-  ).toBeVisible({ timeout: 90000 });
-  await expect(row).toHaveCount(0, { timeout: 90000 });
+  // The queue drops the row once the index has the confirmation, which can lag it: reload until then.
+  await expect(async () => {
+    await hub.reload();
+    await expect(
+      hub
+        .getByTestId("review-confirm-queue")
+        .or(hub.getByText("Nothing to confirm", { exact: true }))
+        .first()
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(row).toHaveCount(0, { timeout: 10_000 });
+  }).toPass({ timeout: 300_000, intervals: [10_000] });
   if (!final) {
     // This signer no longer has an action in Review. The canonical receipt and current
     // count above prove progress. The inspector shows that exact confirmation after reload.
@@ -228,9 +232,19 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
   eligible(f, 4, "Needs the submitted promise still awaiting confirmation.");
   const { gardenConfirms, confirmingGarden } = await ordinaryObserver(f, caseId, signer);
   if (caseId === "ADM-075") {
-    const hub = await hubPage(qa, "/review/confirm?gardenId=" + confirmingGarden);
+    // The evaluator reaches the Hub only with the QA garden role QA-EVALUATOR-GRANT gives it.
+    if (!(await exactRole(getAddress(identityAddress("evaluator")!), "isEvaluatorOf")))
+      blocked(
+        "The evaluator has no Hub access to the QA garden. Run QA-EVALUATOR-GRANT before this step in the same job."
+      );
+    const path = "/review/confirm?gardenId=" + confirmingGarden;
+    const hub = await hubPage(qa, path);
     const row = hub.getByTestId("review-confirm-" + f.id);
-    await expect(row).toContainText(f.title, { timeout: 90000 });
+    // The evaluator's Hub opens the garden once QA-EVALUATOR-GRANT's role reads back, which can lag.
+    await expect(async () => {
+      await hub.goto(new URL(path, profile.hubOrigin).href);
+      await expect(row).toContainText(f.title, { timeout: 30_000 });
+    }).toPass({ timeout: 240_000, intervals: [10_000] });
     await expect(row.getByText(/^(Ready to confirm|Yours to confirm)$/)).toBeVisible();
     await expect(row.getByRole("button", { name: /^Confirm Kept/ })).toBeEnabled();
   } else {
@@ -241,6 +255,17 @@ async function queueAfterSend(qa: QaCase, caseId: "PWA-088" | "ADM-075") {
     ).toBeEnabled();
   }
 }
+// ADM-075's second step reads the confirmer's queue as the evaluator, who has no Hub access of its
+// own. QA-EVALUATOR-GRANT gives it the QA garden's Evaluator role just before that step, and
+// QA-EVALUATOR-REVOKE removes the role just after, so the evaluator is a non-member again (ADM-055
+// and PWA-054 need it so). Both are cases, not fixture steps, so they run in file order around the
+// step. Only the designated QA garden is touched (qa-membership.ts).
+function evaluator() {
+  const configured = identityAddress("evaluator");
+  if (!configured) return blocked("The private QA settings name no evaluator address.");
+  return getAddress(configured);
+}
+
 test.describe("Steward confirmation queue", () => {
   test.use({ identity: "steward", writes: true });
   test("ADM-145 Review a promise and confirm it from the Hub queue", async ({ qa }) =>
@@ -264,10 +289,21 @@ test.describe("Provider and second confirmer", () => {
       appConfirmation(qa, 1));
   });
 });
+test.describe("Evaluator's Hub access for ADM-075", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-EVALUATOR-GRANT Give the evaluator the QA garden's Evaluator role for ADM-075's read", async ({
+    qa,
+  }) => grantQaRole(qa, evaluator(), "evaluator", "write"));
+});
 test.describe("Hub confirmation inbox after provider submission", () => {
   test.use({ identity: "evaluator" });
   test("ADM-075 Independent confirmer finds the submitted promise in the Hub", async ({ qa }) =>
     queueAfterSend(qa, "ADM-075"));
+});
+test.describe("Evaluator back to a non-member", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-EVALUATOR-REVOKE Remove the Evaluator role QA-EVALUATOR-GRANT gave", async ({ qa }) =>
+    revokeQaRole(qa, evaluator(), "evaluator", "QA-EVALUATOR-GRANT"));
 });
 test.describe("App confirmation inbox after provider submission", () => {
   test.use({ identity: "steward" });
@@ -278,6 +314,9 @@ test.describe("App confirmation inbox after provider submission", () => {
 
 test.describe("Read-only confirmation discovery", () => {
   test.use({ identity: "steward" });
+  test("QA-PREVIEW-EVALUATOR-GRANT Stage the evaluator's Evaluator role to Add 1 Evaluator and send nothing", async ({
+    qa,
+  }) => grantQaRole(qa, evaluator(), "evaluator", "preview"));
   test("QA-PROMISE-QUEUE Inspect the designated garden's confirmation queue", async ({ qa }) => {
     const { garden } = actors();
     const hub = await hubPage(qa, "/review/confirm?gardenId=" + garden);

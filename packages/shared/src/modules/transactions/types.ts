@@ -27,7 +27,8 @@ export type AtomicBatchAction =
   | "reward-edits"
   | "confirmer-edits"
   | "marketplace-approvals"
-  | "proof-and-send";
+  | "proof-and-send"
+  | "settlement-payouts";
 
 /** A single contract call to execute */
 export interface ContractCall {

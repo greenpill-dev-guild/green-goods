@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Hex } from "viem";
 import { useReadContract } from "wagmi";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
@@ -7,6 +7,12 @@ import { commitmentPoolingKeys } from "../../config/query-keys/commitment-poolin
 import { INDEXER_LAG_SCHEDULE_MS } from "../../config/query-keys/constants";
 import { selectCommitmentPoolingAvailability } from "../../modules/commitment-pooling/selectors";
 import { selectOperationsCapabilities } from "../../modules/commitment-pooling/settlement";
+import {
+  type CommitmentPaymentInput,
+  estimatePaymentNetworkFee,
+  readSettlementPaymentsSupport,
+  settlementPaymentsSendBudget,
+} from "../../modules/commitment-pooling/settlement-payments";
 import { isPoolSteward } from "../../modules/commitment-pooling/steward-selectors";
 import { getOntologyChainMaturity } from "../../ontology/query";
 import type { Address } from "../../types/domain";
@@ -54,6 +60,7 @@ export type SettlementMutationInput =
     }
   | { action: "prepareContributorPayout"; payoutPlanId: bigint; contributor: Address }
   | { action: "createBatch"; disbursementIds: readonly bigint[] }
+  | { action: "payCommitments"; payments: readonly CommitmentPaymentInput[] }
   | { action: "dispatchDisbursement" | "retryCommand" | "requeue"; disbursementId: bigint }
   | { action: "dispatchBatch" | "retryBatchCommand"; batchId: bigint }
   | { action: "cancelDisbursement"; disbursementId: bigint; reasonCID: string }
@@ -88,6 +95,8 @@ function settlementArgs(input: SettlementMutationInput): readonly unknown[] {
       return [input.payoutPlanId, input.contributor];
     case "createBatch":
       return [input.disbursementIds];
+    case "payCommitments":
+      return [input.payments];
     case "dispatchDisbursement":
     case "retryCommand":
     case "requeue":
@@ -140,13 +149,23 @@ export function useSettlementMutation(options: { chainId?: number } = {}) {
       const settlementModule = getNetworkContracts(chainId).settlementModule;
       if (isZeroAddress(settlementModule))
         throw new Error("Settlement is not deployed on this chain");
-      const result = await sender.sendContractCall({
+      const call = {
         address: settlementModule,
         abi: SettlementModuleABI,
         functionName: input.action,
         args: settlementArgs(input),
         chainId,
-      });
+      };
+      // A payment goes out as a sponsored passkey batch under its ceilings where the enablement
+      // list names it; any other sender sends the one call, which batches inside the contract.
+      const batchBudget =
+        input.action === "payCommitments"
+          ? await settlementPaymentsSendBudget(sender, chainId)
+          : null;
+      const result =
+        batchBudget && sender.sendAtomicBatch
+          ? await sender.sendAtomicBatch([call], { batchBudget })
+          : await sender.sendContractCall(call);
       // A Safe-style wallet can answer with a proposal (`confirmation: "pending"`):
       // nothing has run yet, and the caller must not read it as a confirmed step.
       return result;
@@ -162,6 +181,53 @@ export function useSettlementMutation(options: { chainId?: number } = {}) {
       });
     },
   });
+}
+
+/**
+ * Whether the deployed settlement module takes a whole payout as one call. `undefined` while it
+ * is unread or the read failed: the caller keeps the step-by-step sequence until it knows.
+ */
+export function useSettlementPaymentsSupport(chainId: number) {
+  const settlementModule = getNetworkContracts(chainId).settlementModule;
+  const query = useQuery({
+    queryKey: commitmentPoolingKeys.settlementPaymentsSupport(chainId),
+    queryFn: () => readSettlementPaymentsSupport(chainId),
+    enabled: SETTLEMENT_ENABLED && !isZeroAddress(settlementModule),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  return query.data;
+}
+
+/**
+ * What the steward pays in Arbitrum gas for one payment, for its review. A passkey's payment is
+ * sponsored, so nothing is estimated for it. `unavailable` when the chain refused the estimate.
+ */
+export function useSettlementPaymentFee(input: {
+  chainId: number;
+  account?: Address;
+  /** Null while there is nothing to pay. */
+  payment: CommitmentPaymentInput | null;
+}): { sponsored: boolean; wei: bigint | null; unavailable: boolean } {
+  const sponsored = useTransactionSender()?.authMode === "passkey";
+  const { chainId, account, payment } = input;
+  const query = useQuery({
+    queryKey: commitmentPoolingKeys.settlementPaymentFee(
+      chainId,
+      payment?.commitmentId ?? 0n,
+      account ?? ""
+    ),
+    queryFn: () =>
+      estimatePaymentNetworkFee({
+        chainId,
+        account: account as Address,
+        payments: payment ? [payment] : [],
+      }),
+    enabled: Boolean(payment && account) && !sponsored,
+    staleTime: 30_000,
+    retry: false,
+  });
+  return { sponsored, wei: query.data ?? null, unavailable: !sponsored && query.isError };
 }
 
 export function useSettlementOperationsCapabilities(input: {

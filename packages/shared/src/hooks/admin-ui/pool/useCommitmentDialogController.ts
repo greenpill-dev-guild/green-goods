@@ -416,7 +416,11 @@ export function useCommitmentDialogController(input: {
   const unavailable = detailQuery.availability.status !== "available";
   // The pool and the cycle carry gates of their own, so a failure in either is
   // a failed read of this record rather than a detail the panel may render past.
-  const isError = detailQuery.isError || activity.isError || poolUnread || cycleUnread;
+  const readFailed = detailQuery.isError || activity.isError || poolUnread || cycleUnread;
+  // A refetch that fails keeps the last good data (TanStack Query flags the error beside it), and
+  // the panel refetches on its own: a record already read stays on screen with a refresh note,
+  // instead of a load error replacing it (PRD-1648). Only a read with nothing to show is an error.
+  const isError = readFailed && commitment === null;
   return {
     chainId,
     garden,
@@ -477,8 +481,12 @@ export function useCommitmentDialogController(input: {
     // Decision reads have their own bounded recovery row. They must not hide
     // the otherwise-readable commitment behind the panel's Not Found state.
     isError,
+    /** A refresh failed while an earlier read is still on screen; acts gated on it stay closed. */
+    refreshFailed: readFailed && commitment !== null,
+    /** When the record on screen was read, in milliseconds since the epoch. */
+    readAt: detailQuery.dataUpdatedAt,
     unavailable,
-    notFound: !unavailable && !isError && !detailQuery.isLoading && commitment === null,
+    notFound: !unavailable && !readFailed && !detailQuery.isLoading && commitment === null,
     refetch,
   };
 }

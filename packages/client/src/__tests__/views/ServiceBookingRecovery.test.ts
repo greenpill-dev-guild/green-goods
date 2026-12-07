@@ -97,6 +97,42 @@ describe("a voucher booking's unfinished acts", () => {
     expect(sent.map((action) => action.action)).toEqual(["retryVoucherSetupAction"]);
   });
 
+  // PRD-1599: the escrow tried the deposit when the booking arrived, and the capped allowance ran out.
+  it("asks the member to raise the capped allowance, then lets the escrow take the kept deposit", async () => {
+    const short = bookingStorySnapshot("hubDay", "readyToDeposit", { depositRetry: true });
+    const row = short.voucherSetups.find((v) => v.setupId === short.currentVoucherSetupId)!;
+    row.destination!.allowance = 0n;
+    row.holderFunds = { allowance: 0n, balance: row.authorization.voucherUnits * 3n };
+    row.availableActions = [...row.availableActions, "approveVoucherAllowance"];
+    const booking = view(short, "readyToDeposit");
+    expect(booking.stage).toBe("allowanceShort");
+    expect(booking.band.needsYou).toBe(true);
+    expect(booking.primary?.kind).toBe("deposit");
+    expect(booking.band.sentence).toContain("Allow more");
+    const sent: ServiceAccessAction[] = [];
+    const raised = structuredClone(short);
+    const raisedRow = raised.voucherSetups.find((v) => v.setupId === raised.currentVoucherSetupId)!;
+    raisedRow.destination!.allowance = raisedRow.authorization.voucherUnits * 3n;
+    raisedRow.holderFunds = { allowance: raisedRow.authorization.voucherUnits * 3n, balance: 0n };
+    raisedRow.availableActions = raisedRow.availableActions.filter(
+      (a) => a !== "approveVoucherAllowance"
+    );
+    const end = await runServiceAct(short, depositStep, async (action) => {
+      sent.push(action);
+      return {
+        snapshot:
+          action.action === "approveVoucherAllowance"
+            ? raised
+            : bookingStorySnapshot("hubDay", "confirmingDeposit"),
+      };
+    });
+    expect(end).toBe("done");
+    expect(sent.map((action) => action.action)).toEqual([
+      "approveVoucherAllowance",
+      "retryVoucherSetupAction",
+    ]);
+  });
+
   it("offers the deposit's confirmation again only when it didn't reach the source", () => {
     const stuck = bookingStorySnapshot("hubDay", "confirmingDeposit", { ackStuck: true });
     const booking = view(stuck, "confirmingDeposit");

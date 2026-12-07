@@ -66,6 +66,8 @@ export interface PoolFundingExecution {
   status: string;
   createdAt: number;
   acknowledgmentSent: boolean;
+  /** The Celo transaction that ran the command; null when the index row didn't carry it. */
+  txHash?: `0x${string}` | null;
 }
 
 export type PoolFundingDisbursementState =
@@ -114,6 +116,8 @@ export interface PoolFundingPayoutPlan {
   payoutPlanId: bigint;
   commitmentId: bigint;
   finalized: boolean;
+  /** Payouts the plan pays, as the module counted them; its rows may be unread when 0 is not. */
+  payablePayoutCount: number;
   rows: PoolFundingPayoutRow[];
 }
 
@@ -285,6 +289,8 @@ export interface PoolFundingSnapshot {
   transit: PoolFundingTransit;
   /** Indexed settlement rows touching this Safe, retained for steward operations. */
   disbursements: PoolFundingDisbursement[];
+  /** Indexed payout plans this Safe pays, retained to tell which kept promises have nothing left to send. */
+  payoutPlans: PoolFundingPayoutPlan[];
   /** Indexed execution outcomes used to distinguish dispatch from acknowledgement pending. */
   executions: PoolFundingExecution[];
   limits: PoolFundingLimits;
@@ -297,7 +303,9 @@ export {
   calculateUnknownSplitFeeBuffer,
 } from "./pool-funding-calculations";
 export {
+  selectBatchTransferBlock,
   selectExceededTransferLimit,
+  selectPaymentTransferBlock,
   selectQueuedTransferBlock,
   selectTransferBlock,
   selectTransferLimitsRead,
