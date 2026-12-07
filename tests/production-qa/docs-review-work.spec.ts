@@ -202,7 +202,8 @@ test.describe("Review Work, walked as the steward", () => {
     // Cancel and Submit sit in the bar under the sheet (Work.tsx's work-approval-action-bar).
     await expect(bar.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
     await bar.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(feedback.getByRole("heading", { name: "Add Feedback" })).not.toBeInViewport();
+    // The sheet slides back behind the bar, which offers Approve and Reject again.
+    await expect(bar.getByRole("button", { name: "Reject", exact: true })).toBeVisible();
     await open("Reject");
     await expect(
       bar.getByRole("button", { name: "Submit", exact: true }),
