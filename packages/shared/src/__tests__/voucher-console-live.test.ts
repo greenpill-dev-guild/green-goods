@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem";
+import {
+  decodeFunctionData,
+  erc20Abi,
+  keccak256,
+  type Abi,
+  type Hex,
+  type PublicClient,
+} from "viem";
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
-import {
-  hydrateLiveVoucherSnapshot,
-  type ServiceLiveChain,
-} from "../modules/commitment-pooling/service-access-live-chain";
 import { liveVoucherFixture } from "./fixtures/live-voucher";
 import { unavailableServiceAccess } from "../modules/commitment-pooling/data-service-access";
 import {
@@ -18,11 +21,18 @@ import type {
   ServiceVoucherAuthorization,
   ServiceVoucherSetup,
 } from "../modules/commitment-pooling/service-access-voucher-types";
+import type { ServiceChainRead } from "../modules/commitment-pooling/service-access-chain";
 import {
+  prepareVoucherAllowanceSafeFile,
   prepareVoucherSafeFile,
   prepareVoucherStartSend,
   readLiveVoucherConsole,
 } from "../modules/commitment-pooling/voucher-console-live";
+import {
+  readLiveVoucherReserve,
+  VoucherAllowanceRefused,
+  voucherReserveTargets,
+} from "../modules/commitment-pooling/voucher-reserve-live";
 
 const hash = (digit: string) => `0x${digit.repeat(64)}` as Hex;
 const zero = hash("0");
@@ -466,38 +476,66 @@ describe("live voucher steward integration", () => {
       kind: "ended-early",
       returnLimit: 1_000_000n,
       returnCeiling: 0n,
-      // No return authorized yet, not even at zero: it waits on the issuer's Propose Return.
-      returnAuthorized: false,
+    });
+    // Ended, the promise can't be expired again, and takes no evidence or send.
+    expect(view.bookings[0]).toMatchObject({ expirable: false, accepted: false });
+  });
+
+  it("reads a live promise as expirable and accepting evidence, a disputed one as neither", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "ACCEPTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: true,
+    });
+    f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: false,
+    });
+    f.snapshot.coreState = "DISPUTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: false,
+      accepted: false,
     });
   });
 
-  // PRD-1670 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
-  // ceiling, so whether one was authorized is read from its `RedemptionReturnAuthorized` event.
-  it("reads whether the issuer authorized a return, even at zero, from the escrow's event", async () => {
+  // PRD-1669 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so where a zero decides the row, the console reads `RedemptionReturnAuthorized`.
+  // A failed lookup comes first here, since a found authorization is kept for the session.
+  it("marks the read incomplete when the authorization can't be read", async () => {
     const f = fixture(true);
-    const destination = async (chain: ServiceLiveChain) => {
-      const snapshot = structuredClone(f.snapshot);
-      await hydrateLiveVoucherSnapshot(snapshot, f.route, chain);
-      return snapshot.voucherSetups[0]!.destination!;
-    };
+    f.snapshot.coreState = "CANCELLED";
+    const failing = vi.fn(async () => Promise.reject(new Error("logs capped")));
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      chain: { ...f.chain, returnAuthorized: failing },
+    });
+    expect(view.bookings[0]!.stage).toMatchObject({ kind: "ended-early", returnCeiling: 0n });
+    expect(view.incomplete).toBe(true);
+  });
+
+  it("reads an authorization only where it decides the row, and keeps one found", async () => {
+    const f = fixture(true);
     const returnAuthorized = vi.fn(async () => true);
-    expect(await destination({ ...f.chain, returnAuthorized })).toMatchObject({
-      issuerReturnCeiling: 0n,
-      issuerReturnAuthorized: true,
+    const deps = { ...f.deps, chain: { ...f.chain, returnAuthorized } };
+    // A booking under way decides nothing by it.
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).not.toHaveBeenCalled();
+    f.snapshot.coreState = "CANCELLED";
+    const view = await readLiveVoucherConsole(f.input, deps);
+    expect(view.bookings[0]!.stage).toMatchObject({
+      kind: "ended-early",
+      returnCeiling: 0n,
+      returnAuthorized: true,
     });
     expect(returnAuthorized).toHaveBeenCalledWith(
       f.route.destination.address,
       f.setup.setupId,
       f.route.destination.receipt.blockNumber
     );
-    const none = { ...f.chain, returnAuthorized: vi.fn(async () => false) };
-    expect(await destination(none)).toMatchObject({ issuerReturnAuthorized: false });
-    // A reader that can't say leaves it unknown, and the split keeps waiting.
-    const failing = {
-      ...f.chain,
-      returnAuthorized: vi.fn(async () => Promise.reject(new Error("logs capped"))),
-    };
-    expect(await destination(failing)).toMatchObject({ issuerReturnAuthorized: null });
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates account-wide wallet bookings from canonical custody", async () => {
@@ -857,5 +895,121 @@ describe("a steward's start of a booking they accepted (DL-193)", () => {
         f.deps
       )
     ).rejects.toThrow();
+  });
+});
+
+// PRD-1671: the console's reserve reads the terms from the issuer's own live offers, and counts
+// the open bookings it found.
+describe("the console's reserve", () => {
+  it("reads the reserve with the issuer's live offers and its open bookings", async () => {
+    const f = fixture(true);
+    f.snapshot.offer!.unitLabel = "hours";
+    const asset = f.route.assets[0]!;
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return 8_000_000n;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20_000_000n;
+      return f.chain.read(input);
+    };
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      reserve: {
+        read,
+        safeApproval: async () => 0n,
+        fetchPolicy: async () => new Uint8Array(),
+        issuerRoutes: f.issuerRoutes,
+      },
+    });
+    expect(asset.reservePolicy).toBeUndefined();
+    expect(view.reserve).toMatchObject({
+      inReserve: 8_000_000n,
+      openBookings: view.bookings.length,
+      terms: { version: 1n, returns: { kind: "usable-hours", of: 1 } },
+    });
+    expect(view.bookings).toHaveLength(1);
+  });
+});
+
+// PRD-1671: Raise Allowance's Safe file reads the reserve again and refuses on that read, never on
+// the snapshot the dialog showed, and tells its signers the bound it applies.
+describe("Raise Allowance's Safe file", () => {
+  const VOUCHER = 1_000_000n;
+  const REFERENCE = "https://policies.example/tsv-reserve.json";
+  const setup = () => {
+    const f = fixture(true);
+    const asset = f.route.assets[0]!;
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({
+        version: 1,
+        kind: "green-goods:voucher-reserve-policy",
+        chainId: 100,
+        token: asset.token,
+        issuer: asset.issuer,
+        decimals: asset.decimals,
+        ceiling: (12n * VOUCHER).toString(),
+        allowanceCeiling: (6n * VOUCHER).toString(),
+      })
+    );
+    asset.reservePolicy = { reference: REFERENCE, digest: keccak256(bytes) };
+    const state = { inReserve: 8n * VOUCHER };
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return state.inReserve;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20n * VOUCHER;
+      return f.chain.read(input);
+    };
+    const reserve = {
+      read,
+      safeApproval: async () => 4n * VOUCHER,
+      fetchPolicy: async () => bytes,
+      readTitle: async () => null,
+      issuerRoutes: f.issuerRoutes,
+    };
+    const deps = { ...f.deps, reserve };
+    const expected = async () =>
+      (await readLiveVoucherReserve(
+        { route: f.route, garden: f.input.garden, openBookings: 0 },
+        { ...reserve, reader: f.reader }
+      ))!;
+    const refusal = (fn: () => Promise<unknown>) =>
+      fn().then(
+        () => null,
+        (error: unknown) => (error instanceof VoucherAllowanceRefused ? error.reason : error)
+      );
+    return { f, asset, state, deps, expected, refusal };
+  };
+
+  it("approves the reward adapter from the reserve Safe, naming the bound it applies", async () => {
+    const { f, asset, deps, expected } = setup();
+    const snapshot = await expected();
+    expect(snapshot.allowance.ceiling).toBe(6n * VOUCHER);
+    const file = await prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps);
+    const targets = voucherReserveTargets(f.route, f.input.garden, f.issuerRoutes)!;
+    expect(file).toMatchObject({
+      chainId: "100",
+      meta: { createdFromSafeAddress: asset.issuer },
+      transactions: [{ to: targets.token, value: "0" }],
+    });
+    expect(file.transactions).toHaveLength(1);
+    expect(decodeFunctionData({ abi: erc20Abi, data: file.transactions[0]!.data })).toEqual({
+      functionName: "approve",
+      args: [targets.adapter, 5n * VOUCHER],
+    });
+    expect(file.meta.description).toContain(`allowance ceiling ${6n * VOUCHER}`);
+    expect(file.meta.description).toContain(`In reserve ${8n * VOUCHER}`);
+  });
+
+  it("refuses on the reserve as read again: a policy gone missing, or less in reserve", async () => {
+    const { f, asset, state, deps, expected, refusal } = setup();
+    const snapshot = await expected();
+    state.inReserve = 4n * VOUCHER;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("above-reserve");
+    state.inReserve = 8n * VOUCHER;
+    asset.reservePolicy = undefined;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("policy-missing");
   });
 });

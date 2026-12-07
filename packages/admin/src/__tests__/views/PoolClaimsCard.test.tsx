@@ -30,7 +30,9 @@ import type {
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
 import { describe, expect, it, vi } from "vitest";
+import { createIntl } from "react-intl";
 import { PoolClaimsCard } from "@/views/Garden/Pool/PoolClaimsCard";
+import { visitBookingRow } from "@/views/Garden/Pool/voucherVisitRow";
 import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 // The card proves decisions; names resolve under their own tests.
@@ -587,6 +589,67 @@ describe("PoolClaimsCard (Review Promises)", () => {
         const row = screen.getByTestId("pool-booking-48");
         expect(within(row).getByText("Sent to confirm")).toBeInTheDocument();
         expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+      });
+
+      // A disputed promise refuses evidence and its send (`raiseDispute`): no act that reverts.
+      it("offers no Report or Send on a disputed hub day", () => {
+        const disputed = (commitmentId: bigint, reported: boolean): VoucherBooking => ({
+          ...started(commitmentId, MARA, reported, false),
+          accepted: false,
+        });
+        queue(bookingsFor([disputed(48n, false), disputed(49n, true)]));
+        expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: "Send for Confirmation…" })
+        ).not.toBeInTheDocument();
+      });
+
+      // Only an Accepted or ReadyForConfirmation promise can be expired: an ended one's row
+      // keeps its due date without the clause.
+      it("drops the expire clause from a past-due row whose promise can't be expired", () => {
+        queue(
+          bookingsFor([
+            { ...endedEarly, dueAt: NOW - 86_400, expirable: false },
+            { ...failed, dueAt: NOW - 86_400, expirable: false },
+          ])
+        );
+        for (const id of [51, 52]) {
+          const row = screen.getByTestId(`pool-booking-${id}`);
+          expect(within(row).getByText(/Due /)).toBeInTheDocument();
+          expect(within(row).queryByText(/anyone can expire it/)).not.toBeInTheDocument();
+        }
+      });
+
+      // A return authorized at zero is a return: the booking waits on the holder's split.
+      it("clears Propose Return on an ended booking once a return is authorized at zero", () => {
+        queue(
+          bookingsFor([
+            {
+              ...endedEarly,
+              stage: {
+                kind: "ended-early",
+                returnLimit: 6n * VOUCHER,
+                returnCeiling: 0n,
+                returnAuthorized: true,
+              },
+            },
+          ])
+        );
+        expect(screen.queryByRole("button", { name: "Propose Return…" })).not.toBeInTheDocument();
+      });
+
+      it("reads a visit sent with no report as sent on its offer's row, not report due", () => {
+        const intl = createIntl({ locale: "en", messages: {} });
+        const visit = started(48n, MARA, false, true).service as Extract<
+          VoucherBooking["service"],
+          { kind: "visit" }
+        >;
+        expect(visitBookingRow(visit, intl, NOW * 1000).note).toBe(
+          "4-hour hub day · sent to confirm"
+        );
+        expect(visitBookingRow({ ...visit, sent: false }, intl, NOW * 1000).note).toBe(
+          "4-hour hub day · report due"
+        );
       });
 
       // A visit reported short of its day waits on the issuer's return before the member can

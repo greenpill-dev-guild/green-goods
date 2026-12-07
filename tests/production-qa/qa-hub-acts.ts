@@ -94,7 +94,8 @@ interface AskedSend {
  * Hub while the prompt is open. `decline()` answers each held send with EIP-1193 code 4001, as a
  * person pressing Reject would; nothing reaches the wallet or the guard. `release()` hands each
  * held send on to the QA wallet unchanged, where a write case's signer and guard decide it, and a
- * read-only run's wallet refuses it as a write. Call it once the Hub has signed in.
+ * read-only run's wallet refuses it as a write; `failures()` reads what the wallet answered any
+ * that failed. Call it once the Hub has signed in.
  */
 export async function holdSends(page: Page) {
   const armed = await page.evaluate((rdns) => {
@@ -103,6 +104,7 @@ export async function holdSends(page: Page) {
     const w = window as unknown as {
       __qaAsked?: { to: string; data: string }[];
       __qaHeld?: Held[];
+      __qaFailed?: string[];
       __qaDeclineAll?: () => number;
       __qaReleaseAll?: () => number;
     };
@@ -114,6 +116,7 @@ export async function holdSends(page: Page) {
       found = true;
       w.__qaAsked = [];
       w.__qaHeld = [];
+      w.__qaFailed = [];
       const original = provider.request.bind(provider);
       provider.request = (request: Request) => {
         if (request.method !== "eth_sendTransaction") return original(request);
@@ -123,7 +126,11 @@ export async function holdSends(page: Page) {
       };
       w.__qaReleaseAll = () => {
         const held = w.__qaHeld!.splice(0);
-        for (const { request, resolve, reject } of held) original(request).then(resolve, reject);
+        for (const { request, resolve, reject } of held)
+          original(request).then(resolve, (error: unknown) => {
+            w.__qaFailed!.push(String((error as { message?: unknown })?.message ?? error));
+            reject(error);
+          });
         return held.length;
       };
       w.__qaDeclineAll = () => {
@@ -162,6 +169,11 @@ export async function holdSends(page: Page) {
         (window as unknown as { __qaDeclineAll: () => number }).__qaDeclineAll()
       );
     },
+    /** What the QA wallet answered each released send that failed, in order. */
+    failures: () =>
+      page.evaluate(
+        () => (window as unknown as { __qaFailed?: string[] }).__qaFailed ?? []
+      ) as Promise<string[]>,
     /** Hands every held prompt to the QA wallet, as a person pressing Confirm would. */
     async release() {
       return page.evaluate(() =>
@@ -205,6 +217,8 @@ export interface IndexedPromise {
   requirementCount: number;
   evidenceCount: number;
   dueDate: string | null;
+  /** The Work linked to the promise, as the indexer has it. */
+  workUIDs: string[];
 }
 
 /** The pool's promises, newest first, from the indexer the Hub itself reads. */
@@ -216,7 +230,7 @@ export async function poolPromises(hub: Page, poolId: bigint): Promise<IndexedPr
     `query QaPoolPromises($pool: numeric!) {
       Commitment(where: {poolId: {_eq: $pool}}, order_by: {commitmentId: desc}, limit: 200) {
         commitmentId cycleId state direction commitmentType claimMode creator leadProvider
-        requirementCount evidenceCount dueDate
+        requirementCount evidenceCount dueDate workUIDs
       }
     }`,
     { pool: poolId.toString() }

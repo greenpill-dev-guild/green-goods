@@ -38,7 +38,6 @@ function inbox(live: InboxCommitment[]): CommitmentsInbox {
     settled: [],
     liveActCount: 0,
     settledActCount: 0,
-    totalActCount: 0,
     availability: { status: "available", capability: {} },
     isLoading: false,
     isError: false,

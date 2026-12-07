@@ -132,14 +132,16 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
       returnFocusRef={fundingDetailsButtonRef}
     />
   );
+  // Report Visit pins the steward's photos and report, so it asks the upload policy first. Review
+  // Promises, where stewards report, needs it as much as any other view of the pool.
+  const uploadConsent = <AdminUploadConsentDialog prompt={vouchers.uploadPolicy ?? null} />;
   if (!canManage) {
     return (
       <div className="space-y-4" data-component="GardenPoolReaderView">
         {casts}
         {fundingCard}
         {fundingDialog}
-        {/* Report Visit pins the steward's photos and report, so it asks the upload policy first. */}
-        <AdminUploadConsentDialog prompt={vouchers.uploadPolicy ?? null} />
+        {uploadConsent}
       </div>
     );
   }
@@ -330,6 +332,7 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
         setCycleDialog={setCycleDialog}
       />
       {fundingDialog}
+      {uploadConsent}
       {openGroup ? (
         <GroupDialogs
           pool={pool}

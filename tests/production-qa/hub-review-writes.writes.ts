@@ -4,15 +4,17 @@
 // read the reject dialog or to stage a review on this device, then backs out and removes what it
 // staged. A write acts only on submissions this job made (PWA-077's marker), never on that item.
 import type { Locator, Page } from "@playwright/test";
-import { decodeFunctionData, getAddress, parseAbi } from "viem";
+import { decodeFunctionData, formatEther, getAddress, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { appears } from "./qa-app-promise";
-import { UPLOAD_REQUESTS } from "./qa-hub-acts";
+import { holdSends, jobWork, rpc, UPLOAD_REQUESTS } from "./qa-hub-acts";
 import { passUploadTerms } from "./qa-learning-reflection";
 import {
   blocked,
   expect,
+  identityAddress,
   profile,
+  signInApp,
   signInHub,
   skipTermsWhenAsked,
   test,
@@ -80,6 +82,39 @@ async function closeDetail(hub: Page) {
 }
 const staged = (hub: Page, chip: string) =>
   hub.locator("section.review-results-shell").locator("button, a").filter({ hasText: chip });
+
+/**
+ * Opens the Work this job's QA-FIXTURE-PENDING-WORK submitted, found through its receipt, once the
+ * Hub's index shows it pending: a Work submitted moments earlier can take minutes to reach Review.
+ * The existing synthetic Work is never opened here.
+ */
+async function openJobWork(hub: Page, garden: string) {
+  const gardener = identityAddress("gardener");
+  if (!gardener) return blocked("Needs the QA gardener, who submitted this job's Work.");
+  const work = await jobWork("QA-FIXTURE-PENDING-WORK", getAddress(gardener));
+  await expect(async () => {
+    await hub.goto(new URL(`/review/work/${work}?gardenId=${garden}`, profile.hubOrigin).href);
+    await expect(detail(hub).getByText(MARKER)).toBeVisible({ timeout: 20_000 });
+  }).toPass({ timeout: 240_000, intervals: [10_000] });
+  return detail(hub);
+}
+
+/**
+ * Reopens a rejected Work and reads its Review Summary: the decision and the reason the gardener
+ * reads (ReviewSummary in packages/admin/src/views/Garden/WorkDetail/helpers.tsx). The Hub closes a
+ * Work's detail once a review is sent, and the summary shows once the indexer has the decision, so
+ * the Work is opened again until it does.
+ */
+async function expectRejected(hub: Page, garden: string, workId: string, reason: string) {
+  const summary = hub.getByRole("dialog").filter({ hasText: "Review Summary" });
+  await expect(async () => {
+    await hub.goto(new URL(`/review/work/${workId}?gardenId=${garden}`, profile.hubOrigin).href);
+    await expect(summary).toBeVisible({ timeout: 20_000 });
+  }).toPass({ timeout: 180_000, intervals: [5_000] });
+  await expect(summary).toContainText("Rejected");
+  await expect(summary).toContainText("Feedback to the gardener");
+  await expect(summary).toContainText(reason);
+}
 
 // ADM-030 ----------------------------------------------------------------------------------
 
@@ -161,13 +196,11 @@ async function rejectWork(qa: QaCase, mode: Mode) {
   const { hub, garden } = await review(qa);
   const open =
     mode === "write"
-      ? await openPending(hub, garden, ours)
+      ? await openJobWork(hub, garden)
       : await openPending(hub, garden, async () => true);
   if (!open)
     return blocked(
-      mode === "write"
-        ? "Needs a pending submission from this job that is safe to reject (PWA-077's write first); the existing synthetic Work stays Pending."
-        : "Needs a pending submission in the designated garden to read the Reject Work dialog."
+      "Needs a pending submission in the designated garden to read the Reject Work dialog."
     );
   const note = "QA reject note " + job.slice(-8);
   await open.locator("#feedback").fill(note);
@@ -198,15 +231,43 @@ async function rejectWork(qa: QaCase, mode: Mode) {
   await expect(dialog).toBeHidden({ timeout: 120_000 });
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
-  await expect(open.getByText("Details are missing").first()).toBeVisible({ timeout: 90_000 });
-  return blocked(
-    "Reject verified in the Hub. The gardener's Review feedback in the App needs the gardener identity, a read-only follow-on run."
-  );
+  await expectRejected(hub, garden, workId, "Details are missing");
+  // The gardener's side, the reason as Review feedback in the App, is ADM-177's next step.
+}
+
+/**
+ * ADM-177's second step: the gardener reads the steward's reason as Review feedback on the
+ * rejected Work's page in the App (WorkViewSection), once the App's reads show the decision. The
+ * Work is this job's QA-FIXTURE-PENDING-WORK, found through its receipt. Nothing is signed.
+ */
+async function readRejection(qa: QaCase) {
+  if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
+  const garden = getAddress(profile.gardenAddress);
+  const gardener = identityAddress("gardener");
+  if (!gardener) return blocked("Needs the QA gardener, who submitted this job's Work.");
+  const work = await jobWork("QA-FIXTURE-PENDING-WORK", getAddress(gardener));
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  const feedback = app.getByText("Review feedback", { exact: true });
+  await expect(async () => {
+    await app.goto(new URL(`/home/${garden}/work/${work}`, profile.appOrigin).href);
+    await expect(feedback).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 240_000, intervals: [10_000] });
+  // The App's words for a rejected Work to the gardener who sent it (app.home.work.notApproved).
+  await expect(app.getByText("Not yet approved", { exact: true }).first()).toBeVisible();
+  await expect(app.getByText("Details are missing", { exact: true }).first()).toBeVisible();
 }
 
 // ADM-198 ----------------------------------------------------------------------------------
 
 const STAGED_NOTE = "It goes out when you send your batch from Review.";
+
+/**
+ * What a send's failure says when its account cannot pay the gas: the node's words, or viem's
+ * (InsufficientFundsError), as the QA wallet passes them on.
+ */
+const CANNOT_PAY_GAS = /insufficient funds|exceeds the balance of the account/i;
 
 /**
  * Stages an approval. The detail can close itself once the review is staged; then the staged
@@ -291,10 +352,29 @@ async function batchReviews(qa: QaCase, mode: Mode) {
       );
     },
   });
+  // Held in the page and then released, so what the QA wallet answers a failed send can be read.
+  const sends = await holdSends(hub);
   await bar.getByRole("button", { name: "Send 3", exact: true }).click();
-  await expect(bar.or(hub.getByText("3 reviews sent")).first()).toContainText("3 reviews sent", {
-    timeout: 180_000,
-  });
+  await sends.waitForAsk();
+  await sends.release();
+  const sent = hub.getByText("3 reviews sent");
+  // A send whose outcome the Hub cannot read holds the reviews instead (app.work.batch.hold.title),
+  // as it does when the wallet fails without saying whether anything went out.
+  const unconfirmed = hub.getByText("We couldn’t confirm your last reviews.");
+  await expect(sent.or(unconfirmed).first()).toBeVisible({ timeout: 180_000 });
+  if (await unconfirmed.isVisible()) {
+    const answers = await sends.failures();
+    if (qa.broadcasts.length === 0 && answers.some((answer) => CANNOT_PAY_GAS.test(answer))) {
+      const steward = getAddress(identityAddress("steward")!);
+      const balance = formatEther(await rpc.getBalance({ address: steward }));
+      return blocked(
+        `The steward's QA wallet holds ${balance} ETH, too little for the batch's gas: the QA signer could not pay it and sent nothing. Top the wallet up, then rerun with a fresh QA-FIXTURE-PENDING-WORKS.`
+      );
+    }
+    throw new Error(
+      `The Hub could not confirm the batch. The QA signer broadcast ${qa.broadcasts.length} transaction(s), and the wallet answered: ${answers.map((answer) => answer.replace(/0x[0-9a-fA-F]{40}/g, "<address>")).join(" | ") || "nothing"}.`
+    );
+  }
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
 }
@@ -323,4 +403,11 @@ test.describe("Hub Work writes", () => {
   test("ADM-198 Stage several reviews with Add to Batch and send them from Review under one signature", async ({
     qa,
   }) => batchReviews(qa, "write"));
+});
+
+test.describe("ADM-177 the gardener reads the reason", () => {
+  test.use({ identity: "gardener" });
+  test("ADM-177 The gardener reads the rejection's reason as Review feedback in the App", async ({
+    qa,
+  }) => readRejection(qa));
 });

@@ -181,24 +181,57 @@ export interface VoucherBooking {
   dueAt?: number | null;
   /** The promise is Accepted or ReadyForConfirmation: the states `expireCommitment` ends. */
   expirable?: boolean;
+  /**
+   * The promise is Accepted, the one state evidence and its send may land in. A disputed one
+   * (`raiseDispute`) refuses both, so neither is offered. Absent where unread.
+   */
+  accepted?: boolean;
 }
 
 export type VoucherReturnBasis =
   | { kind: "usable-hours"; of: number }
   | { kind: "access-days"; of: number };
 
+/**
+ * The issuer's published reserve policy: its ceiling and the terms it rests on, pinned by
+ * reference and digest in the voucher route (PRD-1600 ruling 5). Missing until it is published,
+ * and unreadable when its document can't be fetched or doesn't match its digest.
+ */
+export type VoucherReservePolicy =
+  | { state: "published"; reference: string; digest: Hex }
+  | { state: "missing" }
+  | { state: "unreadable"; reference: string };
+
 /** The garden's own issuer reserve, kept apart from bookings: what its promised rewards draw on. */
 export interface VoucherIssuerReserve {
   issuer: CollectiveVoucherIssuer;
   inReserve: bigint;
-  /** Rewards promised from the reserve and not yet sent; they set no vouchers aside. */
-  promised: bigint;
-  /** The garden whose promised rewards draw on the reserve, and how much it may still draw. */
-  allowance: { garden: string; limit: bigint; left: bigint };
+  /**
+   * Rewards promised from the reserve and not yet sent; they set no vouchers aside. Null when the
+   * promised rewards can't be read.
+   */
+  promised: bigint | null;
+  /**
+   * What promised rewards may still draw from the reserve. The garden is named when one garden's
+   * rewards draw on it; null when every pool's promised rewards share it. The limit is the amount
+   * the reserve Safe itself last approved for the reward adapter, null when that approval can't be
+   * read. The ceiling is the published policy's reward allowance ceiling, a separate number from
+   * issuance, null until a policy states one.
+   */
+  allowance: { garden: string | null; limit: bigint | null; left: bigint; ceiling: bigint | null };
   openBookings: number;
-  terms: { version: bigint; returns: VoucherReturnBasis };
-  /** The issuer's published ceiling: monitored policy, not enforced on chain. */
-  cap: { issued: bigint; ceiling: bigint };
+  /**
+   * The returns basis the issuer's live offers share, `"varies"` when they differ, null when no
+   * live offer is read.
+   */
+  terms: { version: bigint; returns: VoucherReturnBasis } | "varies" | null;
+  /**
+   * The issuer's published ceiling: monitored policy, not enforced on chain. Null until a policy
+   * is published and read; Raise Allowance waits on it.
+   */
+  cap: { issued: bigint; ceiling: bigint | null };
+  /** Where the published reserve policy stands; the stories' fixtures leave it out. */
+  policy?: VoucherReservePolicy;
   /** A promised reward the allowance can't cover now: it waits, it isn't lost. */
   waitingReward: { recipient: Address; units: bigint; title: string } | null;
 }
@@ -383,19 +416,74 @@ export function selectReturnProposal(
   };
 }
 
+/** Why Raise Allowance can't prepare an allowance; null when it can. */
+export type VoucherAllowanceRefusal =
+  | "not-a-raise"
+  | "unlimited"
+  | "above-reserve"
+  | "policy-missing"
+  | "above-ceiling"
+  | "short-of-waiting";
+
+const MAX_ALLOWANCE = (1n << 256n) - 1n;
+
 /**
- * A raised allowance has to give the garden's rewards more to draw than is
- * left now, and enough for the reward waiting on it, or its retry fails again.
+ * Whether Raise Allowance can prepare `allowance`, and why not, checked the same way by the
+ * dialog and the Safe file. A raise gives the rewards more to draw than is left now; it isn't the
+ * unlimited value, which the reward adapter refuses; it is no more than In Reserve, since the
+ * adapter draws reserve tokens; it stays within the published policy's reward allowance ceiling,
+ * and is refused until a policy states one (ruling 5); and it covers the reward waiting on it, or
+ * its retry fails again.
  */
 export function selectAllowanceRaise(
-  reserve: { allowance: { left: bigint }; waitingReward: { units: bigint } | null },
+  reserve: {
+    inReserve: bigint;
+    allowance: { left: bigint; ceiling: bigint | null };
+    waitingReward: { units: bigint } | null;
+  },
   allowance: bigint
-): { valid: boolean; coversWaiting: boolean } {
+): { valid: boolean; refusal: VoucherAllowanceRefusal | null; coversWaiting: boolean } {
   const coversWaiting = reserve.waitingReward === null || allowance >= reserve.waitingReward.units;
-  return {
-    valid: allowance > 0n && allowance > reserve.allowance.left && coversWaiting,
-    coversWaiting,
-  };
+  const ceiling = reserve.allowance.ceiling;
+  const refusal: VoucherAllowanceRefusal | null =
+    allowance <= 0n || allowance <= reserve.allowance.left
+      ? "not-a-raise"
+      : allowance >= MAX_ALLOWANCE
+        ? "unlimited"
+        : allowance > reserve.inReserve
+          ? "above-reserve"
+          : ceiling === null
+            ? "policy-missing"
+            : allowance > ceiling
+              ? "above-ceiling"
+              : !coversWaiting
+                ? "short-of-waiting"
+                : null;
+  return { valid: refusal === null, refusal, coversWaiting };
+}
+
+const ALLOWANCE_REFUSALS = new Set<string>([
+  "not-a-raise",
+  "unlimited",
+  "above-reserve",
+  "policy-missing",
+  "above-ceiling",
+  "short-of-waiting",
+  "reserve-changed",
+]);
+
+/**
+ * Why the Safe file refused a raise on the reserve as read again (`VoucherAllowanceRefused`), or
+ * null for any other failure. Read by name, so the Hub needn't load the Gnosis reader to ask.
+ */
+export function allowanceRefusalOf(
+  error: unknown
+): VoucherAllowanceRefusal | "reserve-changed" | null {
+  if (!(error instanceof Error) || error.name !== "VoucherAllowanceRefused") return null;
+  const reason = (error as Error & { reason?: unknown }).reason;
+  return typeof reason === "string" && ALLOWANCE_REFUSALS.has(reason)
+    ? (reason as VoucherAllowanceRefusal | "reserve-changed")
+    : null;
 }
 
 /**

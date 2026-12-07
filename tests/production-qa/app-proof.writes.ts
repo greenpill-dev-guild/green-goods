@@ -53,7 +53,9 @@ const bar = (app: Page) => ({
 
 /**
  * Walks Add Proof's gates and single-content checks, ending on Review with words and a link and
- * Add This Proof enabled. Returns the words.
+ * Add This Proof enabled. A lead keeping the promise alone is offered "Send for confirmation too"
+ * there, on by default, which turns the press into Add and Send; it is switched off, so the press
+ * adds the proof alone. Returns the words.
  */
 async function walkGates(app: Page, ctx: LocalContext, id: bigint): Promise<string> {
   const words = `SYNTHETIC QA ONLY - PWA-137 proof ${process.env.GREEN_GOODS_QA_JOB ?? "preview"}`;
@@ -131,6 +133,14 @@ async function walkGates(app: Page, ctx: LocalContext, id: bigint): Promise<stri
     app.getByTitle(LINK, { exact: true }).first(),
     "Review lists the link"
   ).toBeVisible();
+  const sendToo = app.getByRole("switch", { name: "Send for confirmation too" });
+  await expect(b.add.or(sendToo).first()).toBeVisible();
+  const offered = await sendToo.isVisible();
+  if (offered) await sendToo.uncheck();
+  test.info().annotations.push({
+    type: "send for confirmation too",
+    description: offered ? "offered and switched off" : "not offered",
+  });
   await expect(b.add).toBeEnabled();
   return words;
 }

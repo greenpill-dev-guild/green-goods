@@ -893,6 +893,31 @@ describe("GardenPoolTab (W7)", () => {
     expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
   });
 
+  // Report Visit asks the upload policy before it pins photos: a steward with no stored acceptance
+  // (one who chose Skip at sign-in) must see the ask in Review Promises, or the report waits forever.
+  it("asks a steward with no stored acceptance for the upload policy where they report", async () => {
+    const { voucherConsoleViewFixture } = await import(
+      "@green-goods/shared/__tests__/test-utils/controller-fixtures"
+    );
+    const cancel = vi.fn();
+    mocks.controller = controller({ commitments: [commitment()] });
+    mocks.vouchers = {
+      ...voucherConsoleViewFixture({ now: Number(NOW) }),
+      uploadPolicy: {
+        reason: "upload",
+        checked: false,
+        saving: false,
+        saveFailed: false,
+        setChecked: vi.fn(),
+        accept: vi.fn(async () => undefined),
+        cancel,
+      },
+    };
+    renderTab();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("pool-claims")).toBeInTheDocument();
+  });
+
   // The live read gives every booking under way a return ceiling before the final split; an
   // optional return waits on no one, so it stays on the list row (PR #1740 review).
   it("leaves a live booking under way out of Review Promises, with its optional return on its row", async () => {

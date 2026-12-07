@@ -7,6 +7,7 @@ import type {
   VoucherVisitReportEntry,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import { Button } from "@green-goods/shared/components/Button";
+import { parseContractError } from "@green-goods/shared/utils/errors/contract-errors";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import type { AdminDialogProps } from "@/components/AdminDialog";
@@ -60,17 +61,51 @@ export function VoucherReportVisitDialog({
   const intl = useIntl();
   const { formatMessage } = intl;
   const visit = booking?.service.kind === "visit" ? booking.service : null;
-  // A report already on the promise only needs its send; otherwise the steward enters one.
-  const sendOnly = Boolean(visit?.report) && visit?.sent === false;
-  const [draft, setDraft] = useState<{ key: string; value: VisitReportDraft } | null>(null);
+  // A report added this time whose send didn't go: from here the dialog only sends it.
+  const [addedFor, setAddedFor] = useState<string | null>(null);
+  // While the report goes out, Propose Return waits: it would sign beside it.
+  const [sending, setSending] = useState(false);
   const key = booking ? booking.commitmentId.toString() : "";
+  // A report already on the promise only needs its send; otherwise the steward enters one.
+  const sendOnly =
+    (Boolean(visit?.report) && visit?.sent === false) || (addedFor !== null && addedFor === key);
+  const [draft, setDraft] = useState<{ key: string; value: VisitReportDraft } | null>(null);
   const current =
     draft?.key === key ? draft.value : visit ? emptyVisitReportDraft(visit.hours) : null;
   const entry = visit && current ? visitReportEntry(current, visit.hours) : null;
   const cutShort = !sendOnly && entry !== null && visit !== null && entry.usableHours < visit.hours;
   const close = () => {
     setDraft(null);
+    setAddedFor(null);
     onClose();
+  };
+  // The report landed but its send didn't: say why, and offer the send alone.
+  const describeFailure = (error: unknown) => {
+    if (!(error instanceof Error) || error.name !== "ReportAddedNotSent") return null;
+    setAddedFor(key);
+    const { reason, cause } = error as Error & { reason?: string; cause?: unknown };
+    const why =
+      reason === "queued"
+        ? formatMessage({
+            id: "hub.garden.pool.voucher.report.sendQueued",
+            defaultMessage: "Its send is waiting in this browser's queue.",
+          })
+        : reason === "failed"
+          ? parseContractError(cause).message
+          : "";
+    return [
+      formatMessage({
+        id: "hub.garden.pool.voucher.report.addedNotSent",
+        defaultMessage: "The report was added, but not sent for confirmation.",
+      }),
+      why,
+      formatMessage({
+        id: "hub.garden.pool.voucher.report.sendNow",
+        defaultMessage: "Send it for confirmation now.",
+      }),
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
   return (
     <WithPerson address={booking?.holder}>
@@ -100,10 +135,16 @@ export function VoucherReportVisitDialog({
                 })
           }
           confirmDisabled={disabled || (!sendOnly && entry === null)}
+          describeFailure={describeFailure}
           act={async () => {
             if (!booking) return;
-            if (sendOnly) await onReport(booking);
-            else if (entry) await onReport(booking, entry);
+            setSending(true);
+            try {
+              if (sendOnly) await onReport(booking);
+              else if (entry) await onReport(booking, entry);
+            } finally {
+              setSending(false);
+            }
             setDraft(null);
           }}
           note={formatMessage({
@@ -227,7 +268,7 @@ export function VoucherReportVisitDialog({
                     type="button"
                     emphasis="secondary"
                     size="compact"
-                    disabled={disabled}
+                    disabled={disabled || sending}
                     onClick={() =>
                       onProposeReturn({
                         ...booking,

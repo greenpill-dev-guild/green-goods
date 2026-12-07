@@ -34,10 +34,12 @@ export function voucherBookingAct(booking: VoucherBooking, _now: number): Vouche
   // Once a return is authorized, even at zero, the booking waits on its holder's split.
   if (stage.kind === "ended-early") return returnAuthorized(stage) ? null : "propose";
   if (service.kind !== "visit") return null;
-  if (service.report === null) return service.sent ? null : "report";
+  // A report and its send land only on an Accepted promise: a disputed one refuses both.
+  const writable = booking.accepted !== false;
+  if (service.report === null) return service.sent || !writable ? null : "report";
   // Reported but not sent: the evidence landed and submitForConfirmation didn't, so the member
   // can't confirm until a pool steward sends it.
-  if (!service.sent) return "send";
+  if (!service.sent) return writable ? "send" : null;
   // Cut short with no return authorized yet: the member's split waits on the issuer's return.
   return visitCutShort(service) && service.returnLimit !== null && !returnAuthorized(service)
     ? "propose"

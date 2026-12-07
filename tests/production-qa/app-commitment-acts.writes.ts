@@ -86,7 +86,7 @@ async function takeUp(app: Page, target: TakeUpTarget) {
  * Closes the take-up review once the App lets go of it: a failed send keeps it busy (Cancel
  * disabled) for a moment, and the App may close it itself.
  */
-async function closeReview(review: Locator) {
+async function closeReview(review: Locator, timeout = 60_000) {
   const cancel = review.getByRole("button", { name: "Cancel", exact: true });
   await expect
     .poll(
@@ -96,7 +96,7 @@ async function closeReview(review: Locator) {
           await cancel.click({ timeout: 2_000 }).catch(() => undefined);
         return !(await review.isVisible());
       },
-      { message: "the take-up review closes", intervals: [1_000], timeout: 60_000 }
+      { message: "the take-up review closes", intervals: [1_000], timeout }
     )
     .toBe(true);
 }
@@ -530,6 +530,7 @@ test.describe("Queued acts on a promise", () => {
   test("PWA-126 A take-up whose confirmation is lost waits as sent, and is never dropped or sent twice", async ({
     qa,
   }) => {
+    test.setTimeout(10 * 60_000);
     const ctx = await memberContext();
     const app = await openWatchedApp(qa, ["hold"]);
     const target = await fixtureForTakeUp(ctx, "PWA-126");
@@ -560,7 +561,9 @@ test.describe("Queued acts on a promise", () => {
       await expect(parked.check).toBeVisible();
       await expect(parked.discard, "no Discard once it left the phone").toHaveCount(0);
     };
-    await closeReview(app.getByRole("dialog", { name: "Review This Promise" }));
+    // Offline, the App waits out its two-minute limit for the receipt (TX_RECEIPT_TIMEOUT_MS)
+    // before it lets go of the review and parks the take-up as possibly sent.
+    await closeReview(app.getByRole("dialog", { name: "Review This Promise" }), 180_000);
     await waitsAsSent();
     await qa.confirmBroadcasts();
     // Back online and reloaded, it still waits as sent; Check Again settles it without a prompt.
