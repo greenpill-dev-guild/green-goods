@@ -423,12 +423,19 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
     return;
   }
   await sends.release();
-  expect(qa.broadcasts).toHaveLength(1);
-  await qa.confirmBroadcasts();
+  // Released, the send goes on to the QA signer, which claims, signs and broadcasts it after this
+  // call returns; the Hub's line moves on only once the wallet has answered.
   await expect(recovery.getByRole("status")).toHaveText(
     /^(?:Waiting for indexed confirmation…|Approved linked work counted\.)$/,
-    { timeout: 90_000 }
+    { timeout: 120_000 }
   );
+  await expect
+    .poll(() => qa.broadcasts.length, {
+      message: "the QA signer broadcast the count",
+      timeout: 60_000,
+    })
+    .toBe(1);
+  await qa.confirmBroadcasts();
   await hub.reload();
   await expect(
     found.panel.getByRole("button", { name: "Count Linked Work", exact: true })

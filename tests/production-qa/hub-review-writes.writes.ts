@@ -14,6 +14,7 @@ import {
   expect,
   identityAddress,
   profile,
+  signInApp,
   signInHub,
   skipTermsWhenAsked,
   test,
@@ -231,9 +232,31 @@ async function rejectWork(qa: QaCase, mode: Mode) {
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
   await expectRejected(hub, garden, workId, "Details are missing");
-  return blocked(
-    "Reject verified in the Hub. The gardener's Review feedback in the App needs the gardener identity, a read-only follow-on run."
-  );
+  // The gardener's side, the reason as Review feedback in the App, is ADM-177's next step.
+}
+
+/**
+ * ADM-177's second step: the gardener reads the steward's reason as Review feedback on the
+ * rejected Work's page in the App (WorkViewSection), once the App's reads show the decision. The
+ * Work is this job's QA-FIXTURE-PENDING-WORK, found through its receipt. Nothing is signed.
+ */
+async function readRejection(qa: QaCase) {
+  if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
+  const garden = getAddress(profile.gardenAddress);
+  const gardener = identityAddress("gardener");
+  if (!gardener) return blocked("Needs the QA gardener, who submitted this job's Work.");
+  const work = await jobWork("QA-FIXTURE-PENDING-WORK", getAddress(gardener));
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  const feedback = app.getByText("Review feedback", { exact: true });
+  await expect(async () => {
+    await app.goto(new URL(`/home/${garden}/work/${work}`, profile.appOrigin).href);
+    await expect(feedback).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 240_000, intervals: [10_000] });
+  // The App's words for a rejected Work to the gardener who sent it (app.home.work.notApproved).
+  await expect(app.getByText("Not yet approved", { exact: true }).first()).toBeVisible();
+  await expect(app.getByText("Details are missing", { exact: true }).first()).toBeVisible();
 }
 
 // ADM-198 ----------------------------------------------------------------------------------
@@ -380,4 +403,11 @@ test.describe("Hub Work writes", () => {
   test("ADM-198 Stage several reviews with Add to Batch and send them from Review under one signature", async ({
     qa,
   }) => batchReviews(qa, "write"));
+});
+
+test.describe("ADM-177 the gardener reads the reason", () => {
+  test.use({ identity: "gardener" });
+  test("ADM-177 The gardener reads the rejection's reason as Review feedback in the App", async ({
+    qa,
+  }) => readRejection(qa));
 });

@@ -414,6 +414,13 @@ test.describe("Steward fixture follow-ups", () => {
     await page.locator("#proof-note").fill(words);
     await page.getByRole("button", { name: "Review Proof", exact: true }).click();
     await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
+    // A lead keeping the promise alone is offered "Send for confirmation too", on by default, which
+    // turns the press into Add and Send. It is switched off: ADM-165 sends for confirmation itself.
+    const add = page.getByRole("button", { name: "Add This Proof", exact: true });
+    const sendToo = page.getByRole("switch", { name: "Send for confirmation too" });
+    await expect(add.or(sendToo).first()).toBeVisible();
+    if (await sendToo.isVisible()) await sendToo.uncheck();
+    await expect(add).toBeEnabled();
     const steward = role("steward");
     await qa.authorizeWrite(page, garden, {
       requests: UPLOADS,
@@ -431,7 +438,7 @@ test.describe("Steward fixture follow-ups", () => {
         );
       },
     });
-    await page.getByRole("button", { name: "Add This Proof", exact: true }).click();
+    await add.click();
     await passUploadTerms(page, qa);
     await landed(qa, 1, "the proof");
     expect((await readPromise(id)).evidenceCount).toBe(before.evidenceCount + 1);
