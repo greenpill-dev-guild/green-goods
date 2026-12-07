@@ -1855,6 +1855,7 @@
         "packages/shared/src/hooks/admin-ui/pool/useEditConfirmers.ts",
         "packages/shared/src/hooks/admin-ui/pool/useEditReward.ts",
         "packages/shared/src/hooks/admin-ui/pool/useFinishCreating.ts",
+        "packages/shared/src/hooks/admin-ui/pool/useRequestVoucherReward.ts",
         "packages/shared/src/hooks/admin-ui/pool/useReviewConfirmQueueController.ts",
         "packages/shared/src/hooks/admin-ui/pool/usePoolConsoleController.ts",
         "packages/shared/src/hooks/admin-ui/pool/usePoolPayouts.ts",

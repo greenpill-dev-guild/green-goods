@@ -331,11 +331,23 @@ async function passkeySave(qa: QaCase, dialog: Locator) {
 
 async function passkeyTwoFieldSave(qa: QaCase, given: QaPasskeyGiven, mode: Mode) {
   const { hub, garden, open } = await passkeyHub(qa, given);
-  // The passkey gate reads the account the Hub signed in as from the App's shared session key.
-  expect(
-    await hub.evaluate(() => localStorage.getItem("greengoods_smart_account_address")),
-    "the Hub names the passkey account it signed in as"
-  ).toBeTruthy();
+  // Read the account profile the Hub selected when it signed in. An absent profile does not prove
+  // the fixture is legacy, even though the app can default to legacy when restoring older sessions.
+  const passkeyProblem = await hub.evaluate(() => {
+    if (!localStorage.getItem("greengoods_smart_account_address")) {
+      return "The Hub did not record a signed-in passkey account.";
+    }
+    const accountProfile = localStorage.getItem("greengoods_passkey_account_profile");
+    if (accountProfile === "kernel-0.3.1-legacy") return null;
+    if (!accountProfile) return "The Hub did not record a passkey account profile.";
+    if (accountProfile === "kernel-0.3.3" || accountProfile === "kernel-0.3.3-pilot") {
+      return `The Hub selected ${accountProfile}.`;
+    }
+    return "The Hub recorded an unrecognized passkey account profile.";
+  });
+  if (passkeyProblem) {
+    return blocked(`ADM-179 needs a kernel-0.3.1-legacy passkey on Arbitrum. ${passkeyProblem}`);
+  }
   const original = await readSettings(garden);
   const changed: Settings = {
     ...original,

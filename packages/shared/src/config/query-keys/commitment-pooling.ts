@@ -321,6 +321,13 @@ export const commitmentPoolingKeys = {
     ] as const,
   usdcRequestReward: (chainId: number, commitmentId: bigint) =>
     [...commitmentPoolingKeys.all(chainId), "usdc-request-reward", String(commitmentId)] as const,
+  /** A request's TSV reward on its reward module, and whether it arrived on Gnosis (PRD-1678). */
+  requestVoucherReward: (chainId: number, commitmentId: bigint) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "request-voucher-reward",
+      String(commitmentId),
+    ] as const,
   /** Who one commitment's G$ payout plan pays, for splitting its wallet-paid parts the same way. */
   rewardShareRecipients: (chainId: number, commitmentId: bigint | string | number) =>
     [

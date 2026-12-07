@@ -69,6 +69,9 @@ import { useProgressiveInvalidation } from "../../utils/useTimeout";
 import { reviewRefreshOptions } from "../../commitment-pooling/review-refresh";
 import { useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 
+// A request's TSV reward sits in the same inspector, on this leaf (PRD-1678).
+export { useRequestVoucherReward } from "./useRequestVoucherReward";
+
 /** `ICommitmentPoolingModule.DisputeResolution`, by code. */
 const DISPUTE_RESOLUTION_CODE = {
   RESTORE_PREVIOUS: 0,

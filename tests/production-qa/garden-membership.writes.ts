@@ -34,7 +34,7 @@ import {
   skipTermsWhenAsked,
   type QaCase,
 } from "./qa-test";
-import { previewVerdict } from "../fixtures/qa-write-safety";
+import { gatePreviewVerdict } from "../fixtures/qa-write-safety";
 import { holdSends, sendFromWallet } from "./qa-hub-acts";
 import {
   appGarden,
@@ -81,7 +81,7 @@ test.describe("Membership fixtures", () => {
 
 /** A writing step runs only after QA-MEMBER-STATE, the fixture read, passed in this job. */
 function memberStatePassed() {
-  const decision = previewVerdict("QA-MEMBER-STATE", profile.evidenceDir);
+  const decision = gatePreviewVerdict("QA-MEMBER-STATE", profile.evidenceDir);
   if (!decision.passed) blocked(decision.reason ?? "QA-MEMBER-STATE did not pass in this job");
 }
 
@@ -194,7 +194,7 @@ function recordedSettings(): JoinSettings {
 const shownSettings = (s: JoinSettings) =>
   `open joining ${s.openJoining ? "on" : "off"}, gardener cap ${s.maxGardeners === 0n ? "none" : s.maxGardeners}`;
 
-recordStartingRolesStep("PWA-051");
+recordStartingRolesStep("PWA-051", { gardener: ["Gardener"] });
 gardenerStepsOutStep("PWA-051");
 
 test.describe("Open the garden for the join", () => {

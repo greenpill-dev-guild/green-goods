@@ -432,7 +432,7 @@ async function readIntroduction(qa: QaCase, app: Page, dialog: Locator) {
   } | null;
 }
 
-recordStartingRolesStep("PWA-161");
+recordStartingRolesStep("PWA-161", { gardener: ["Gardener"] });
 gardenerStepsOutStep("PWA-161");
 
 test.describe("Submit the membership introduction", () => {
@@ -657,7 +657,7 @@ test.describe("Read the App's join-request queue without listing it", () => {
   });
 });
 
-recordStartingRolesStep("PWA-053");
+recordStartingRolesStep("PWA-053", { gardener: ["Gardener"] });
 gardenerStepsOutStep("PWA-053");
 
 test.describe("PWA-053 the gardener asks", () => {
@@ -716,7 +716,7 @@ test.describe("Resolve the current job's QA requests", () => {
 restoreStartingRolesStep("PWA-053", { gardener: ["Gardener"] });
 expectStartingRolesStep("PWA-053");
 
-recordStartingRolesStep("ADM-054");
+recordStartingRolesStep("ADM-054", { gardener: ["Gardener"] });
 gardenerStepsOutStep("ADM-054");
 
 test.describe("ADM-054 the gardener asks", () => {
@@ -771,7 +771,7 @@ expectStartingRolesStep("ADM-054");
 // ADM-202 approves ADM-201's request, which grants the gardener Steward (and Evaluator with it).
 // Only an owner may remove a Steward's Steward role in the Hub, so the gardener gives the new
 // roles up with Leave Garden, and the steward grants its starting Gardener hat back.
-recordStartingRolesStep("ADM-202");
+recordStartingRolesStep("ADM-202", { gardener: ["Gardener"] });
 
 test.describe("Approve the linked stewardship", () => {
   test.use({ identity: "steward", writes: true });
