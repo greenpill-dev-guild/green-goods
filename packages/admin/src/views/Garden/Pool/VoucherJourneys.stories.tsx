@@ -63,7 +63,6 @@ import {
   STORY_LINA_ENDED,
   STORY_MARA_ACCESS_ASK,
   STORY_HUB_DAY_TITLES,
-  STORY_MARA_REPORTED,
   STORY_MARA_VISIT,
   STORY_MAYA_ASK,
   STORY_TECH_AND_SUN_CLAIMS,
@@ -75,6 +74,7 @@ import {
   storyVoucherConsole,
   voucherConsoleSeeds,
 } from "./poolStoryVouchers";
+import { STORY_MARA_REPORTED } from "./poolStoryHubDays";
 import { awardStoryRecord } from "./voucherAwardStoryFixtures";
 
 const VOUCHER = 1_000_000n;

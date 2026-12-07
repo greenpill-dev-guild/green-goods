@@ -1,9 +1,10 @@
 /**
  * useVoucherVisitReport Hook
  *
- * The steward's report of a member's hub day (PRD-1670), for Confirm Your Visit: the promise's
- * newest evidence whose payload parses as a visit report (PRD-1669's read). Null while there is
- * none; the split still starts from what the escrow holds, never from a report alone.
+ * The steward's report of a member's hub day (PRD-1670), for Confirm Your Visit: PRD-1669's read,
+ * the latest report a steward of the promise's pool or its lead provider attached before the
+ * promise went ReadyForConfirmation. Null while there is none; the split still starts from what
+ * the escrow holds, never from a report alone.
  *
  * @module hooks/commitment-pooling/useVoucherVisitReport
  */
@@ -15,6 +16,7 @@ import {
   readVisitEvidenceDocument,
   readVoucherVisitReports,
 } from "../../modules/commitment-pooling/voucher-visit-report";
+import { readVoucherPromiseFacts } from "../../modules/commitment-pooling/voucher-promise-facts";
 import { greenGoodsIndexer } from "../../modules/data/graphql-client";
 
 /** The visit report on a hub-day promise, read only while `enabled`. */
@@ -27,11 +29,21 @@ export function useVoucherVisitReport(input: {
   const query = useQuery({
     queryKey: commitmentPoolingKeys.voucherVisitReport(chainId, commitmentId?.toString() ?? ""),
     queryFn: async () => {
+      const id = commitmentId!;
+      // Who may report: the promise's lead, and the stewards of the garden whose pool holds it.
+      const facts = (
+        await readVoucherPromiseFacts({ chainId, commitmentIds: [id] }, greenGoodsIndexer)
+      ).get(id);
+      if (!facts?.garden) return null;
       const { reports } = await readVoucherVisitReports(
-        { chainId, commitmentIds: [commitmentId!] },
+        {
+          chainId,
+          garden: facts.garden,
+          promises: [{ commitmentId: id, leadProvider: facts.leadProvider }],
+        },
         { reader: greenGoodsIndexer, readJson: readVisitEvidenceDocument }
       );
-      return reports.get(commitmentId!) ?? null;
+      return reports.get(id) ?? null;
     },
     enabled: enabled && commitmentId !== null,
     staleTime: 30_000,

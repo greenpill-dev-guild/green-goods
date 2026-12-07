@@ -1,5 +1,6 @@
 import type { Hex, PublicClient } from "viem";
 import type { Address } from "../../types/domain";
+import type { getGardenRoleChanges } from "../data/garden-member-history";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
 import { SERVICE_LIVE_ROUTES, type ServiceLiveRoute } from "./service-access-live-config";
 import {
@@ -27,6 +28,11 @@ export interface Dependencies {
   issuerRoutes?: readonly ServiceIssuerRoute[];
   /** An evidence document by CID, for hub-day visit reports; the document store by default. */
   readJson?: (cid: string) => Promise<unknown>;
+  /** A garden's role changes, newest first, for who may report a visit; the index by default. */
+  roleChanges?: (scope: {
+    garden: Address;
+    chainId: number;
+  }) => ReturnType<typeof getGardenRoleChanges>;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (

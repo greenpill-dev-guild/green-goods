@@ -186,9 +186,11 @@ export function PoolClaimsCard({
   const bookingActs: Pick<VoucherConsoleView, "acts"> = {
     acts: {
       ...vouchers.acts,
-      reportVisit: async (booking) => {
-        await vouchers.acts.reportVisit(booking);
-        if (sendsDirectly(booking.issuer)) record(bookingRowKey(booking), "report");
+      // A report goes from the steward's own account (PRD-1668), never as a Safe file.
+      reportVisit: async (booking, entry) => {
+        await vouchers.acts.reportVisit(booking, entry);
+        // With no entry the report was already on the promise: only its send went out.
+        record(bookingRowKey(booking), entry ? "report" : "send");
       },
       proposeReturn: async (booking, ceiling) => {
         await vouchers.acts.proposeReturn(booking, ceiling);
@@ -310,7 +312,10 @@ export function PoolClaimsCard({
               ? queueBookingTag(booking, due!, vouchers, intl, nowMs)
               : doneHere
                 ? queueDoneTag(booking, doneHere.act, name, formatMessage)
-                : null
+                : // Settled elsewhere: a hub day reported and sent reads as ready for the member.
+                  booking.service.kind === "visit" && booking.service.sent
+                  ? queueBookedTag(booking, vouchers, intl, nowMs)
+                  : null
           }
           nowMs={nowMs}
           onOpen={promise ? () => onOpenPromise(promise) : undefined}
