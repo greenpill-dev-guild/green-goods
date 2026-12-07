@@ -2,10 +2,10 @@
  * @vitest-environment happy-dom
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
 import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
-import { render, screen, within } from "../test-utils";
+import { fireEvent, render, screen, within } from "../test-utils";
 
 describe("FlowStepHeader (DL-219)", () => {
   it("renders the step title only at 16px/600 and omits step descriptions", () => {
@@ -53,5 +53,47 @@ describe("ActionFlowShell (DL-219)", () => {
     expect(sheetBody?.contains(screen.getByTestId("flow-fields"))).toBe(true);
     // Step descriptions stay in the vertical step rail.
     expect(within(rail as HTMLElement).getByText("Cycle and promise details")).toBeInTheDocument();
+  });
+
+  it("omits the pinned step header and steppers on single-screen flows", () => {
+    const { container } = render(
+      <ActionFlowShell title="Quick Action" layout="page">
+        <div data-testid="single-screen-fields">Single screen</div>
+      </ActionFlowShell>
+    );
+
+    expect(container.querySelector('[data-region="action-flow-step-header"]')).toBeNull();
+    expect(container.querySelector('[data-region="action-flow-rail"]')).toBeNull();
+    expect(container.querySelector('[data-region="action-flow-body"]')).toHaveClass("py-4");
+    expect(screen.getByTestId("single-screen-fields")).toBeInTheDocument();
+  });
+
+  it("renders target in both line and rail slots and forwards back button clicks", () => {
+    const onBack = vi.fn();
+    const { container } = render(
+      <ActionFlowShell
+        title="Submit Work"
+        context="Watershed Garden"
+        steps={[
+          { id: "details", title: "Details" },
+          { id: "review", title: "Review" },
+        ]}
+        currentStep={1}
+        target={(placement) => <span data-testid={`target-${placement}`}>{placement}</span>}
+        onBack={onBack}
+        backLabel="Back to previous phase"
+      >
+        <div>Body</div>
+      </ActionFlowShell>
+    );
+
+    expect(screen.getByTestId("target-line")).toBeInTheDocument();
+    expect(screen.getByTestId("target-rail")).toBeInTheDocument();
+    expect(container.querySelector('[data-region="action-flow-context"]')).toHaveTextContent(
+      "Watershed Garden"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to previous phase" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

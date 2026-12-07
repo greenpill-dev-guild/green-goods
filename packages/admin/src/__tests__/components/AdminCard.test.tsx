@@ -43,4 +43,39 @@ describe("AdminCard scroll-inside list pattern (DL-217)", () => {
       /\.admin-scroll-hidden::-webkit-scrollbar\s*\{[\s\S]*?display:\s*none;/
     );
   });
+
+  it("defaults to non-scrollable and supports filled and interactive card variants", () => {
+    const { container } = render(
+      <AdminCard variant="filled" density="compact" interactive>
+        <AdminCardBody>
+          <p>Summary content</p>
+        </AdminCardBody>
+      </AdminCard>
+    );
+
+    const card = container.querySelector('[data-component="AdminCard"]');
+    const body = container.querySelector('[data-component="AdminCardBody"]');
+
+    expect(card).not.toHaveAttribute("data-scrollable");
+    expect(card).toHaveClass("gg-card", "p-3", "border-0", "m3-state-layer", "cursor-pointer");
+    expect(body).not.toHaveAttribute("data-scrollable");
+    expect(body).not.toHaveClass("admin-scroll-hidden");
+  });
+
+  it("renders AdminCardTitle at the 16px/600 tier with default h3 and polymorphic heading levels", () => {
+    render(
+      <AdminCard density="none">
+        <AdminCardHeader>
+          <AdminCardTitle>Default heading</AdminCardTitle>
+          <AdminCardTitle as="h2">Section heading</AdminCardTitle>
+        </AdminCardHeader>
+      </AdminCard>
+    );
+
+    const h3 = screen.getByRole("heading", { level: 3, name: "Default heading" });
+    const h2 = screen.getByRole("heading", { level: 2, name: "Section heading" });
+
+    expect(h3).toHaveClass("type-title-md", "font-semibold");
+    expect(h2).toHaveClass("type-title-md", "font-semibold");
+  });
 });

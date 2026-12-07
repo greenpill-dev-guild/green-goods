@@ -17,7 +17,7 @@ const meta: Meta<typeof AdminCardSkeleton> = {
     docs: {
       description: {
         component: [
-          "**AdminCardSkeleton** — draws a Hub card's loading skeleton inside its real",
+          "**AdminCardSkeleton** draws a Hub card's loading skeleton inside its real",
           "`AdminCard` frame at its loaded size (DL-218). Placeholder bars sit in boxes",
           "matching the text line they replace (`12/16`, `14/20`, `16/24`, `22/28`),",
           "item rows match the 88px shared `ItemRow` with 56px leads, and bars use",
