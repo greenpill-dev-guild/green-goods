@@ -16,6 +16,7 @@ import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
 import {
   actButton,
+  appears,
   call,
   isContributor,
   memberContext,
@@ -161,7 +162,7 @@ async function queueWhileUnconfirmed(qa: QaCase, app: Page, ctx: LocalContext, n
   await app.route("**/connectivity-check.txt*", (route) => route.abort());
   await upload.click();
   const rules = app.getByRole("dialog").filter({ hasText: "Before You Share" });
-  if (await rules.isVisible({ timeout: 10_000 }).catch(() => false)) {
+  if (await appears(rules, 10_000)) {
     if (!qa.acceptsUploadTerms()) {
       await rules.getByRole("button", { name: /^cancel$/i }).click();
       blocked(

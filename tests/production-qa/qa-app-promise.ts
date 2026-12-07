@@ -1,6 +1,6 @@
 // What the App's Lane B write cases share about a promise in the test garden: picking one from
 // live data that fits the case, reading it from chain, and opening its page in the installed App.
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { query } from "./qa-indexer";
 import { abi, context, moduleAddress, rpc, type LocalContext } from "./qa-local-commitment";
@@ -196,6 +196,16 @@ export async function openPromise(app: Page, ctx: LocalContext, id: bigint): Pro
     "the promise's status band"
   ).toBeVisible({ timeout: 90_000 });
 }
+
+/**
+ * Whether `locator` becomes visible within `timeout` ms. Playwright's `isVisible()` never waits (its
+ * timeout option is ignored), so a check for something that may appear uses this instead.
+ */
+export const appears = (locator: Locator, timeout: number): Promise<boolean> =>
+  locator.waitFor({ state: "visible", timeout }).then(
+    () => true,
+    () => false
+  );
 
 /** The page's one act button in the fixed bar, by the act's kind (data-act). */
 export const actButton = (app: Page, kind: string) =>

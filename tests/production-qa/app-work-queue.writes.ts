@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseAbi, type Hex } from "viem";
 import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
 import { attestationAbi, eas, schemas } from "./qa-request-journey";
-import { expectPrompts, memberContext, openWatchedApp } from "./qa-app-promise";
+import { appears, expectPrompts, memberContext, openWatchedApp } from "./qa-app-promise";
 import { rpc } from "./qa-local-commitment";
 import { blocked, expect, profile, test, type QaCase } from "./qa-test";
 import { planAnswers, type PromptAnswer, promptedSends, releaseHeld } from "./qa-wallet-prompt";
@@ -58,7 +58,7 @@ async function openQueuedWork(page: Page, plan: PromptAnswer[] = []) {
   await planAnswers(page, plan);
   await page.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
   const pending = page.getByRole("button", { name: /^pending/i });
-  if (await pending.isVisible({ timeout: 5_000 }).catch(() => false)) await pending.click();
+  if (await appears(pending, 5_000)) await pending.click();
   const card = page.getByTestId("pending-list").locator('[data-component="PendingCard"]').first();
   await expect(card, "the queued Work in Your Work › Pending").toBeVisible({ timeout: 60_000 });
   await card.click();
@@ -170,7 +170,7 @@ async function inReviewRows(page: Page) {
   await page.goto(new URL("/home", profile.appOrigin).href);
   await page.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
   const pending = page.getByRole("button", { name: /^pending/i });
-  if (await pending.isVisible({ timeout: 5_000 }).catch(() => false)) await pending.click();
+  if (await appears(pending, 5_000)) await pending.click();
   await page.getByLabel("Pending work filter").selectOption("review", { timeout: 60_000 });
   const rows = page.getByTestId("pending-list").locator('[data-component="PendingCard"]');
   await expect(rows.first(), "sent Work waiting for a review").toBeVisible({ timeout: 60_000 });
@@ -189,13 +189,7 @@ async function newestSentWork(page: Page, caseId: string) {
     const rowText = (await row.textContent()) ?? "";
     await row.click();
     await page.waitForURL(/\/work\/0x[0-9a-fA-F]{64}/, { timeout: 30_000 });
-    if (
-      await page
-        .getByText(tag)
-        .first()
-        .isVisible({ timeout: 30_000 })
-        .catch(() => false)
-    ) {
+    if (await appears(page.getByText(tag).first(), 30_000)) {
       const uid = new URL(page.url()).pathname.split("/").pop() as Hex;
       return { rowText, uid };
     }
@@ -215,8 +209,9 @@ test.describe("Sent Work preview", () => {
     const app = await openWatchedApp(qa);
     const { rowText, uid } = await newestSentWork(app, "PWA-128");
     test.info().annotations.push({ type: "work", description: uid });
+    // Its row: on the record and in review. (Beta's row has no status line under it.)
     expect(rowText).toContain("In review");
-    expect(rowText).toContain("Waiting for a review");
+    expect(rowText).toContain("You submitted");
     // Its page: the gardener's own submission, waiting for review, with nothing left to send.
     await expect(app.getByText("Your work submission", { exact: true }).first()).toBeVisible();
     await expect(app.getByText("Submitted for review", { exact: true }).first()).toBeVisible();
@@ -334,13 +329,7 @@ test.describe("Held and lost Work sends", () => {
     for (;;) {
       const work = await openQueuedWork(reopened, ["pass"]);
       const at = Date.now() - asked;
-      if (
-        await work.discard
-          .or(work.retry)
-          .first()
-          .isVisible({ timeout: 10_000 })
-          .catch(() => false)
-      ) {
+      if (await appears(work.discard.or(work.retry).first(), 10_000)) {
         looks.push({ at, outcome: "offered" });
         await ((await work.retry.isVisible()) ? work.retry : work.check).click();
         break;

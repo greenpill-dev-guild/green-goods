@@ -183,8 +183,8 @@ test.describe("Joining from a promise", () => {
       contracts: [ctx.garden],
       acceptsCall: (data) => qa.broadcasts.length === 0 && data === expected,
     });
+    // The card joins in place, with no dialog of its own (JoinToAct.tsx).
     await door.click();
-    await confirmJoin(app);
     await expect
       .poll(() => qa.broadcasts.length, { message: "the join was sent", timeout: 180_000 })
       .toBe(1);
@@ -220,12 +220,3 @@ test.describe("Closing the test garden again", () => {
     test.info().annotations.push({ type: "restored", description: String(kept.openJoining) });
   });
 });
-
-/** The App may ask to confirm the join in a dialog before it sends. */
-async function confirmJoin(app: Page) {
-  const dialog = app.getByRole("dialog", { name: "Join Garden", exact: true });
-  if (await dialog.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    await expect(dialog).toContainText(profile.gardenName ?? "");
-    await dialog.getByRole("button", { name: "Join", exact: true }).click();
-  }
-}

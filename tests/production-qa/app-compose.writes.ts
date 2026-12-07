@@ -13,7 +13,7 @@ import { arbitrum } from "viem/chains";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
-import { memberContext, readPromise } from "./qa-app-promise";
+import { appears, memberContext, readPromise } from "./qa-app-promise";
 import { metadata } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
@@ -132,7 +132,7 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
   );
   // A fresh QA browser has no draft; one from an earlier step of this case is never resumed.
   const draft = app.getByRole("dialog", { name: "Resume Your Draft?" });
-  if (await draft.isVisible({ timeout: 3_000 }).catch(() => false))
+  if (await appears(draft, 3_000))
     await draft.getByRole("button", { name: "Start Fresh", exact: true }).click();
 }
 
