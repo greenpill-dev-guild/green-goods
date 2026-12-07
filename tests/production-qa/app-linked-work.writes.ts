@@ -15,7 +15,7 @@
 // PWA-119), with room for another linked Work. The steward's steps take the round's Work from the
 // chain, so a rerun in a later job approves only what is still waiting. Works and approvals are
 // permanent EAS records.
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { decodeFunctionData, getAddress, type Hex } from "viem";
 import {
   actButton,
@@ -35,6 +35,8 @@ import {
   type LocalContext,
 } from "./qa-app-promise";
 import { abi, rpc } from "./qa-local-commitment";
+import { activeInjection } from "../fixtures/qa-injection";
+import { queuedWork, seedDevice } from "../fixtures/qa-injection-device";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { attestationAbi, eas, event, hashes, schemas } from "./qa-request-journey";
 import {
@@ -268,20 +270,63 @@ async function queueWhileUnconfirmed(
 }
 
 /**
- * Sends the Work saved on this device from Your Work › Pending, once the connection is back: the
- * App sends saved Work only when someone presses its send.
+ * Sends the Work saved on this device from Your Work › Pending, as a person does once the
+ * connection is back: the App sends saved Work only when someone presses its send. The Work's page
+ * holds one act in its footer (WorkUploadFooter.tsx). While the Work's uploads are prepared it
+ * reads Preparing uploads… (work-prepare-now, Prepare now when nothing is preparing it); once
+ * they are ready it reads Upload now (work-send-now), and only that press asks the wallet. Prepare
+ * now and Try Again are pressed when offered, and the upload rules are accepted only when the
+ * approval allows it; otherwise the press stops at them, with nothing uploaded or sent. Returns
+ * the footer's acts in the order seen, and whether it stopped at the rules.
  */
-async function sendSavedWork(app: Page) {
+async function sendSavedWork(qa: QaCase, app: Page, timeout = 6 * 60_000) {
   await app.goto(new URL("/home", profile.appOrigin).href);
   await app.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
   const pending = app.getByRole("button", { name: /^pending/i });
   if (await appears(pending, 5_000)) await pending.click();
+  // Work on this device lists before work already sent and in review.
   const card = app.getByTestId("pending-list").locator('[data-component="PendingCard"]').first();
   await expect(card, "the saved Work in Your Work › Pending").toBeVisible({ timeout: 60_000 });
   await card.click();
-  const send = app.getByTestId("work-send-now");
-  await expect(send).toBeEnabled({ timeout: 60_000 });
-  await send.click();
+  const footer = app.getByTestId("work-upload-footer");
+  await expect(footer, "the saved Work's page offers its acts").toBeVisible({ timeout: 60_000 });
+  const send = footer.getByTestId("work-send-now");
+  const prepare = footer.getByTestId("work-prepare-now");
+  const again = footer.getByTestId("work-try-again");
+  const rules = app.getByRole("dialog").filter({ hasText: "Before You Share" });
+  const seen: string[] = [];
+  const note = async (act: Locator) => {
+    const label = (await act.innerText().catch(() => "")).trim();
+    if (label && seen.at(-1) !== label) seen.push(label);
+    return label;
+  };
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await rules.isVisible()) {
+      if (!qa.acceptsUploadTerms()) {
+        await rules.getByRole("button", { name: /^cancel$/i }).click();
+        await expect(rules).toBeHidden();
+        return { seen, stoppedAtRules: true };
+      }
+      await passUploadTerms(app, qa);
+    } else if (await send.isVisible()) {
+      const label = await note(send);
+      if (/^check again$/i.test(label))
+        throw new Error("The saved Work already reads as sent, so there is nothing to upload");
+      if (/^upload now$/i.test(label) && (await send.isEnabled())) {
+        await send.click();
+        return { seen, stoppedAtRules: false };
+      }
+    } else if (await prepare.isVisible()) {
+      if (/^prepare now$/i.test(await note(prepare)) && (await prepare.isEnabled()))
+        await prepare.click();
+    } else if (await again.isVisible()) {
+      await note(again);
+      await again.click();
+    }
+    await app.waitForTimeout(5_000);
+  }
+  throw new Error(`The saved Work never offered Upload now; its footer read ${seen.join(" → ")}`);
 }
 
 /** The Hub's review dialog for one Work. */
@@ -403,6 +448,39 @@ test.describe("Linked Work previews", () => {
     await expect(app.getByText("Connection unstable", { exact: true })).toHaveCount(0, {
       timeout: 90_000,
     });
+    expect(qa.broadcasts).toEqual([]);
+  });
+
+  test("QA-SAVED-WORK-SEND Open a Work saved on this device from Your Work › Pending and press its send, as far as the upload rules", async ({
+    qa,
+  }) => {
+    // A Work saved on this device exists only in a browser that saved it, so this reads one written
+    // as the App stores it, with no upload consent; its send stops at the upload rules.
+    if (!activeInjection())
+      blocked(
+        "Needs a Work saved on this device, written as injected state (GREEN_GOODS_QA_INJECT=1)."
+      );
+    const ctx = await memberContext({ seat: false });
+    const app = await openWatchedApp(qa);
+    await app.goto(new URL("/home", profile.appOrigin).href);
+    if (!profile.chainId) blocked("Needs the run's chain.");
+    await seedDevice(
+      app,
+      [
+        queuedWork({
+          account: ctx.gardener,
+          chainId: profile.chainId,
+          garden: ctx.garden,
+          title: "SYNTHETIC QA ONLY: saved Work preview",
+        }),
+      ],
+      "a Work saved on this device"
+    );
+    const sent = await sendSavedWork(qa, app, 3 * 60_000);
+    test
+      .info()
+      .annotations.push({ type: "saved Work's footer", description: sent.seen.join(" → ") });
+    expect(sent.stoppedAtRules, "the send asked for the upload rules before uploading").toBe(true);
     expect(qa.broadcasts).toEqual([]);
   });
 
@@ -660,7 +738,10 @@ test.describe("Linked Work, gardener", () => {
     await expect(app.getByText("Connection unstable", { exact: true })).toHaveCount(0, {
       timeout: 90_000,
     });
-    await sendSavedWork(app);
+    const sent = await sendSavedWork(qa, app);
+    test
+      .info()
+      .annotations.push({ type: "saved Work's footer", description: sent.seen.join(" → ") });
     await expect
       .poll(
         async () => {
