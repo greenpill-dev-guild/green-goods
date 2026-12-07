@@ -20,24 +20,17 @@ import {
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
+  type VoucherIssuerReserve,
 } from "./voucher-console";
+import { readBookingHubDays } from "./voucher-console-hub-days";
 import { context, type Dependencies, issuerFor, same } from "./voucher-console-live-context";
-import { readVoucherPromiseFacts } from "./voucher-promise-facts";
-import { readReturnAuthorizations } from "./voucher-return-authorization";
+import {
+  prepareVoucherAllowanceTransaction,
+  readLiveVoucherReserve,
+  voucherReserveTargets,
+} from "./voucher-reserve-live";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
-import { readVoucherVisitReports, voucherVisitHours } from "./voucher-visit-report";
-
-/**
- * An evidence document by CID. The document store loads only when a hub day's evidence is read:
- * it binds the IPFS gateway as it loads, which the rest of the console never needs.
- */
-async function readEvidenceDocument(
-  cid: string,
-  options?: { timeoutMs?: number }
-): Promise<unknown> {
-  const { commitmentDocumentStore } = await import("./document-store");
-  return commitmentDocumentStore.readJson(cid, options);
-}
+import { voucherVisitHours } from "./voucher-visit-report";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
   leg?.state === "pending" || leg?.state === "failed";
@@ -138,6 +131,8 @@ export async function readLiveVoucherConsole(
     const asks: VoucherAsk[] = [];
     const bookings: VoucherBooking[] = [];
     const seen = new Set<Hex>();
+    // The issuer's live offers in this garden as read, for the terms they share.
+    const offers = new Map<bigint, { revision: bigint; unitLabel: string; serviceUnits: bigint }>();
     // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
     let awaitingActivation = false;
     for (const value of result.data.VoucherServiceSetup.slice(0, 100)) {
@@ -172,6 +167,20 @@ export async function readLiveVoucherConsole(
         setupId
       );
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
+      // Only the offers paid in this garden's own issuer's vouchers say its reserve's terms.
+      const voucher = source.offer?.voucher;
+      if (
+        source.offer &&
+        voucher &&
+        asset &&
+        same(voucher.asset.token, asset.token) &&
+        same(voucher.issuer, asset.issuer)
+      )
+        offers.set(serviceUint(BigInt(row.commitmentId)), {
+          revision: source.offer.revision,
+          unitLabel: source.offer.unitLabel,
+          serviceUnits: source.offer.serviceUnits,
+        });
       if (source.currentVoucherSetupId !== setupId) continue;
       const issuer = issuerFor(route, setup);
       const a = setup.authorization;
@@ -292,47 +301,20 @@ export async function readLiveVoucherConsole(
               : { kind: "in-progress" },
       });
     }
-    // Each promise's lead and due date; without them a booking shows no due date and only a
-    // steward's evidence can be its report.
-    const facts = await readVoucherPromiseFacts(
-      { chainId: input.chainId, commitmentIds: bookings.map((booking) => booking.commitmentId) },
-      reader
-    ).catch((error: unknown) => {
-      logger.warn("Voucher bookings' promises are unreadable", { error, garden: input.garden });
-      return null;
-    });
-    for (const booking of bookings) booking.dueAt = facts?.get(booking.commitmentId)?.dueAt;
-    // A hub day's report is evidence on its promise; reading it never decides custody.
-    const visits = bookings.filter((booking) => booking.service.kind === "visit");
-    const evidence = await readVoucherVisitReports(
-      {
-        chainId: input.chainId,
-        garden: input.garden,
-        promises: visits.map(({ commitmentId, service }) => ({
-          commitmentId,
-          leadProvider: facts?.get(commitmentId)?.leadProvider ?? null,
-          hours: service.kind === "visit" ? service.hours : undefined,
-        })),
-      },
-      { reader, readJson: deps.readJson ?? readEvidenceDocument, roleChanges: deps.roleChanges }
-    ).catch((error: unknown) => {
-      logger.warn("Hub-day visit reports are unavailable", { error, garden: input.garden });
-      return { reports: new Map<bigint, never>(), unreadable: true };
-    });
-    for (const booking of visits)
-      if (booking.service.kind === "visit")
-        booking.service.report = evidence.reports.get(booking.commitmentId) ?? null;
-    const authorizations = await readReturnAuthorizations(bookings, route, chain);
+    // Due dates, hub-day reports and return authorizations: none of them decides custody.
+    const hubDaysRead = await readBookingHubDays(bookings, input, { route, chain, reader }, deps);
     snapshot.asks = asks;
     snapshot.bookings = bookings;
+    snapshot.reserve = await readLiveVoucherReserve(
+      { route, garden: input.garden, openBookings: bookings.length, offers: [...offers.values()] },
+      { read: ctx.chain.read, ...deps.reserve, reader }
+    );
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the
     // source chain can each leave a booking out.
     snapshot.incomplete =
       result.data.VoucherServiceSetup.length > 100 ||
       awaitingActivation ||
-      facts === null ||
-      evidence.unreadable ||
-      !authorizations ||
+      !hubDaysRead ||
       !(await current);
   } catch (error) {
     snapshot.status = "unavailable";
@@ -464,5 +446,45 @@ export async function prepareVoucherSafeFile(
       value: "0",
       data: encodeFunctionData({ abi: EscrowABI as Abi, functionName, args }),
     })),
+  };
+}
+
+/**
+ * Raise Allowance's Safe file (PRD-1671): the reserve's `approve` for the reward adapter. The
+ * reserve is read again first, and the file is prepared only for an allowance within the issuer's
+ * published ceiling; otherwise `VoucherAllowanceRefused` says why. It creates no vouchers.
+ */
+export async function prepareVoucherAllowanceSafeFile(
+  input: { chainId: number; garden: Address },
+  expected: VoucherIssuerReserve,
+  allowance: bigint,
+  deps: Dependencies = {}
+): Promise<VoucherSafeFile> {
+  const ctx = await context(input, deps);
+  if (!ctx) throw new Error("Voucher route unavailable");
+  const targets = voucherReserveTargets(ctx.route, input.garden, deps.reserve?.issuerRoutes);
+  const reserve = await readLiveVoucherReserve(
+    { route: ctx.route, garden: input.garden, openBookings: expected.openBookings },
+    { read: ctx.chain.read, ...deps.reserve, reader: ctx.reader }
+  );
+  if (!targets || !reserve) throw new Error("Voucher reserve unavailable");
+  const transaction = prepareVoucherAllowanceTransaction(
+    reserve,
+    expected,
+    allowance,
+    targets.adapter,
+    targets.token
+  );
+  const policy = reserve.policy?.state === "published" ? reserve.policy : null;
+  return {
+    version: "1.0",
+    chainId: "100",
+    createdAt: Date.now(),
+    meta: {
+      name: "Voucher allowance",
+      createdFromSafeAddress: reserve.issuer.safe,
+      description: `Review current state in Safe before execution. Reserve ${reserve.issuer.safe}; token ${targets.token}; reward adapter ${targets.adapter}. Allowance now ${reserve.allowance.left} voucher units left${reserve.allowance.limit === null ? "" : ` of ${reserve.allowance.limit}`}; new allowance ${allowance}, bounded by the allowance ceiling ${reserve.allowance.ceiling} and In reserve ${reserve.inReserve} (policy ${policy?.reference}, digest ${policy?.digest}; issuance ceiling ${reserve.cap.ceiling}, monitored, not this bound). All amounts are voucher base units. It creates no vouchers. No transaction has been submitted.`,
+    },
+    transactions: [transaction],
   };
 }

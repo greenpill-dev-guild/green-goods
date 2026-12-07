@@ -21,6 +21,7 @@ import type { CommitmentCycleRecord, CommitmentPoolRecord, CommitmentReadModel }
 // surface 6): its model sits beside this one and is published through it.
 export {
   parseVoucherAmount,
+  allowanceRefusalOf,
   selectAllowanceRaise,
   selectCanApproveBooking,
   selectReturnProposal,
@@ -44,6 +45,7 @@ export type {
   VoucherAskStage,
   VoucherBooking,
   VoucherConsoleSnapshot,
+  VoucherAllowanceRefusal,
   VoucherIssuerReserve,
 } from "./voucher-console";
 // A promise's voucher outcomes, for its inspector (PRD-1323).

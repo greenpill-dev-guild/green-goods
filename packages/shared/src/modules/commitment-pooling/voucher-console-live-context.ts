@@ -14,6 +14,7 @@ import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-t
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";
 import type { ServiceIssuerRoute } from "./service-issuer-types";
 import type { VoucherIssuer } from "./voucher-console";
+import type { VoucherReserveSources } from "./voucher-reserve-live";
 
 export interface Dependencies {
   routes?: readonly ServiceLiveRoute[];
@@ -33,6 +34,8 @@ export interface Dependencies {
     garden: Address;
     chainId: number;
   }) => ReturnType<typeof getGardenRoleChanges>;
+  /** The reserve's sources beyond the route's own reads (PRD-1671). */
+  reserve?: VoucherReserveSources;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (

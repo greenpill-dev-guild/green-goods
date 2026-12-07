@@ -62,7 +62,11 @@ export interface ApprovedCase {
   origin: string;
   chainId: number;
   gardenAddress: string;
-  signerRole: "gardener" | "steward" | "evaluator";
+  /**
+   * The QA wallet the case signs with, or "passkey" for the QA passkey's smart account, whose
+   * UserOperations the passkey gate lets through (tests/fixtures/qa-passkey-gate.ts).
+   */
+  signerRole: "gardener" | "steward" | "evaluator" | "passkey";
   signerAddress: string;
   maxBroadcasts: number;
   /** ADM-067 only. The approved vault must also match the live Octant registry. */

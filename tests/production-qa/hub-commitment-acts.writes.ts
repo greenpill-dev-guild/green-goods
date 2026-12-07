@@ -18,6 +18,7 @@ import {
 } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
+import { appears } from "./qa-app-promise";
 import { abi, pooling } from "./qa-request-journey";
 import {
   CONFIRM_IN_WALLET,
@@ -69,12 +70,15 @@ async function firstOffering(
   garden: Address,
   candidates: IndexedPromise[],
   act: (panel: Locator) => Locator,
-  limit = 8
+  limit = 8,
+  /** How long an act the Hub offers only after a slower read may take to appear. */
+  wait = 0
 ) {
   for (const candidate of candidates.slice(0, limit)) {
     const { dialog, panel } = await openInspector(hub, garden, candidate.commitmentId);
     if (DECLINE_FIXTURE.test(await titleOf(dialog))) continue;
     const button = act(panel);
+    if (wait) await appears(button.first(), wait);
     if ((await button.count()) && (await button.first().isEnabled()))
       return {
         candidate,
@@ -367,12 +371,21 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
     (p) =>
       (!fixture || p.commitmentId === fixture) &&
       p.state === "ACCEPTED" &&
-      p.commitmentType === "DOMAIN_IMPACT"
+      p.commitmentType === "DOMAIN_IMPACT" &&
+      p.workUIDs.length > 0
   );
-  const found = await firstOffering(hub, garden, domain, (panel) =>
-    panel
-      .getByRole("region", { name: "Recovery" })
-      .getByRole("button", { name: "Count Linked Work", exact: true })
+  // The Hub offers Count Linked Work only once it has read each linked Work's current decision
+  // from EAS and the resolver (useCommitmentWorkDecisions), which took 45 s on beta.
+  const found = await firstOffering(
+    hub,
+    garden,
+    domain,
+    (panel) =>
+      panel
+        .getByRole("region", { name: "Recovery" })
+        .getByRole("button", { name: "Count Linked Work", exact: true }),
+    3,
+    90_000
   );
   if (!found)
     return blocked(
@@ -410,12 +423,19 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
     return;
   }
   await sends.release();
-  expect(qa.broadcasts).toHaveLength(1);
-  await qa.confirmBroadcasts();
+  // Released, the send goes on to the QA signer, which claims, signs and broadcasts it after this
+  // call returns; the Hub's line moves on only once the wallet has answered.
   await expect(recovery.getByRole("status")).toHaveText(
     /^(?:Waiting for indexed confirmation…|Approved linked work counted\.)$/,
-    { timeout: 90_000 }
+    { timeout: 120_000 }
   );
+  await expect
+    .poll(() => qa.broadcasts.length, {
+      message: "the QA signer broadcast the count",
+      timeout: 60_000,
+    })
+    .toBe(1);
+  await qa.confirmBroadcasts();
   await hub.reload();
   await expect(
     found.panel.getByRole("button", { name: "Count Linked Work", exact: true })
@@ -458,9 +478,12 @@ async function sendForConfirmation(qa: QaCase, mode: Mode) {
       type: "fixture",
       description: "The QA steward sends as the pool's steward, not as the promise's provider.",
     });
+  // The act's line sits under the row of acts, after it, not inside it (CommitmentActions.tsx);
+  // the send's line is the last one there.
   const line = found.panel
     .getByTestId("commitment-acts")
-    .locator('[data-component="ActPhaseLine"]');
+    .locator("xpath=following-sibling::*[@data-component='ActPhaseLine']")
+    .last();
   const sends = await holdSends(hub);
   if (mode === "write")
     await qa.authorizeWrite(hub, garden, {
@@ -476,7 +499,12 @@ async function sendForConfirmation(qa: QaCase, mode: Mode) {
   await found.button.click();
   expect(poolingCall(await sends.waitForAsk()).functionName).toBe("submitForConfirmation");
   await expect(line).toHaveText(CONFIRM_IN_WALLET);
-  await expect(found.button).toBeDisabled();
+  // Once asked, the Hub takes Send for Confirmation off the acts (or disables it): it can't go twice.
+  const sendOffered = found.panel
+    .getByTestId("commitment-acts")
+    .getByRole("button", { name: "Send for Confirmation", exact: true })
+    .and(hub.locator(":enabled"));
+  await expect(sendOffered).toHaveCount(0);
   if (mode === "preview") {
     await sends.decline();
     await expect(line).toHaveText(NOTHING_CHANGED, { timeout: 30_000 });
@@ -490,7 +518,7 @@ async function sendForConfirmation(qa: QaCase, mode: Mode) {
     ),
     { timeout: 60_000 }
   );
-  await expect(found.button).toBeDisabled();
+  await expect(sendOffered).toHaveCount(0);
   await expect(line).toHaveText(
     "Sent for confirmation. Its confirmers see it once the index shows it.",
     {

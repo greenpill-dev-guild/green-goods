@@ -591,7 +591,6 @@
         "VoucherAskSetup",
         "VoucherBookingService",
         "VoucherBookingStage",
-        "VoucherReturnBasis",
         "VoucherTermsVersion"
       ],
       "packages/shared/src/modules/commitment-pooling/voucher-outcomes.ts": ["VoucherIssuerName"],

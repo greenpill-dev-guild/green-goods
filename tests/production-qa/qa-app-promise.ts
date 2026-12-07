@@ -263,6 +263,17 @@ export const SERVICE_FIXTURES = {
   "PWA-137": "QA-FIXTURE-PROOF",
 } as const;
 
+/**
+ * The open help request each passkey case takes up (app-passkey-queue.writes.ts), placed by the
+ * QA steward for the job (app-compose.writes.ts). One fixture per case, so a run selects exactly
+ * the requests its approved cases need.
+ */
+export const PASSKEY_FIXTURES = {
+  "PWA-112": "QA-FIXTURE-PASSKEY-GAVE-UP",
+  "PWA-120": "QA-FIXTURE-PASSKEY-OFFLINE",
+  "PWA-121": "QA-FIXTURE-PASSKEY-LIVE",
+} as const;
+
 /** This job's fixture request, from the steward's creation receipt in the claim ledger. */
 export async function jobFixture(caseId: string, ctx: LocalContext): Promise<bigint> {
   const [hash] = hashes(caseId, ctx.garden, ctx.creator);
