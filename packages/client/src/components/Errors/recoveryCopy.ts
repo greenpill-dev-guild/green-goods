@@ -5,6 +5,9 @@
  *
  * Every other recovery state is inside a working frame and takes its words from the catalogue.
  */
+import { resolveLinkedLocale } from "@green-goods/shared/modules/agent-reporting/link-language";
+import { reportingLinkLanguage } from "@/views/Public/AgentReporting/linkLanguage";
+
 export type RecoveryLanguage = "en" | "es" | "pt";
 
 export interface RecoveryCopy {
@@ -71,15 +74,41 @@ function isRecoveryLanguage(tag: string): tag is RecoveryLanguage {
 }
 
 /**
- * The language the app would have chosen: the stored one, else the first browser language with
- * copy here, else English. The loading screen in index.html makes the same choice.
+ * The language the app would have chosen: on a reporting page, the one its link names where it
+ * outranks the stored choice (`resolveLinkedLocale`); otherwise the stored one, else the first
+ * browser language with copy here, else English. The loading screen in index.html makes the same
+ * choice.
  */
 export function recoveryLanguage(): RecoveryLanguage {
   let stored: string | null = null;
+  let storedAt = 0;
   try {
-    stored = window.localStorage.getItem("gg-language");
+    // The choice made on any Green Goods site, shared as a cookie (PRD-1493), comes first.
+    const shared = /(?:^|;\s*)gg-language=([^;]*)/.exec(document.cookie);
+    if (shared?.[1]) {
+      stored = decodeURIComponent(shared[1]);
+      storedAt = Number(/(?:^|;\s*)gg-language-at=(\d+)/.exec(document.cookie)?.[1]) || 0;
+    }
   } catch {
-    // Storage can be blocked. The browser language still applies.
+    // Cookies can be blocked. This site's own choice still applies.
+  }
+  if (!stored) {
+    try {
+      stored = window.localStorage.getItem("gg-language");
+      storedAt = Number(window.localStorage.getItem("gg-language-at")) || 0;
+    } catch {
+      // Storage can be blocked. The browser language still applies.
+    }
+  }
+  try {
+    const linked = resolveLinkedLocale(
+      reportingLinkLanguage(window.location),
+      { locale: stored, at: storedAt },
+      Date.now()
+    );
+    if (linked) return linked.locale;
+  } catch {
+    // A page whose address cannot be read keeps the stored or browser language.
   }
   const browser = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const candidate of stored ? [stored] : browser) {

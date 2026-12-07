@@ -45,7 +45,7 @@ describe("funding intent attempts (PRD-1561)", () => {
   beforeEach(() => {
     resetAgentAnalyticsForTests();
     mockPostHog.capture.mockReset();
-    initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true, testGardens: GARDEN });
+    initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true });
   });
 
   afterEach(() => {
@@ -83,62 +83,29 @@ describe("funding intent attempts (PRD-1561)", () => {
       source_route: "/vaults",
       chain_id: 11155111,
       app_surface: "agent",
-      // No test campaigns are configured here, so a slug cannot be placed.
-      is_test_garden: "unknown",
+      // A Card Endow funding names its campaign, which PostHog's test filter can read.
+      campaign: "attempt-garden",
     });
   });
 
-  it("places a Card Endow funding against the test campaigns by its slug (PRD-1601)", async () => {
-    resetAgentAnalyticsForTests();
-    initAgentAnalytics({
-      apiKey: "phc_agent_test",
-      enabled: true,
-      testGardens: GARDEN,
-      testCampaigns: " Attempt-Garden , other-test-campaign",
-    });
+  it("names a funding's garden or Card Endow campaign for PostHog's test filter (PRD-1601)", async () => {
     const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
 
     await store.create(intent);
-    await store.create({ ...intent, id: "fi_real", gardenId: "community-garden" });
     await store.create({ ...intent, id: "fi_fund", gardenId: GARDEN });
-
     await store.create({ ...intent, id: "fi_donate", fundingIntent: "donate", gardenId: "a-slug" });
 
     expect(
       mockPostHog.capture.mock.calls.map(([{ properties }]) => [
         properties.attempt_id,
-        properties.is_test_garden,
+        properties.garden_address ?? null,
+        properties.campaign ?? null,
       ])
     ).toEqual([
-      ["fi_attempt", true],
-      ["fi_real", false],
-      // A garden named by its address is still placed against the test gardens.
-      ["fi_fund", true],
-      // Only Card Endow names a campaign; another funding's non-address garden stays unplaced.
-      ["fi_donate", "unknown"],
-    ]);
-  });
-
-  it("holds any campaign name a Card Endow request can carry, and keeps the rest of the list", async () => {
-    resetAgentAnalyticsForTests();
-    initAgentAnalytics({
-      apiKey: "phc_agent_test",
-      enabled: true,
-      testCampaigns: "qa_endow, attempt-garden",
-    });
-    const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
-
-    await store.create(intent);
-    await store.create({ ...intent, id: "fi_qa", gardenId: "QA_Endow" });
-
-    expect(
-      mockPostHog.capture.mock.calls.map(([{ properties }]) => [
-        properties.attempt_id,
-        properties.is_test_garden,
-      ])
-    ).toEqual([
-      ["fi_attempt", true],
-      ["fi_qa", true],
+      ["fi_attempt", null, "attempt-garden"],
+      ["fi_fund", GARDEN.toLowerCase(), GARDEN],
+      // Only Card Endow names a campaign; another funding's non-address garden is not named.
+      ["fi_donate", null, null],
     ]);
   });
 

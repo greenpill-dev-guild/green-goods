@@ -8,10 +8,11 @@
 // has its own QA browser (tests/production-qa/qa-test.ts) and shares no state with the others.
 // A Work attestation is permanent; it waits in the garden's review queue like any other.
 import type { Page } from "@playwright/test";
-import { decodeFunctionData, getAddress, type Hex } from "viem";
+import { decodeFunctionData, getAddress, parseAbi, type Hex } from "viem";
 import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
 import { attestationAbi, eas, schemas } from "./qa-request-journey";
-import { expectPrompts, memberContext, openWatchedApp } from "./qa-app-promise";
+import { appears, expectPrompts, memberContext, openWatchedApp } from "./qa-app-promise";
+import { rpc } from "./qa-local-commitment";
 import { blocked, expect, profile, test, type QaCase } from "./qa-test";
 import { planAnswers, type PromptAnswer, promptedSends, releaseHeld } from "./qa-wallet-prompt";
 
@@ -57,7 +58,7 @@ async function openQueuedWork(page: Page, plan: PromptAnswer[] = []) {
   await planAnswers(page, plan);
   await page.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
   const pending = page.getByRole("button", { name: /^pending/i });
-  if (await pending.isVisible({ timeout: 5_000 }).catch(() => false)) await pending.click();
+  if (await appears(pending, 5_000)) await pending.click();
   const card = page.getByTestId("pending-list").locator('[data-component="PendingCard"]').first();
   await expect(card, "the queued Work in Your Work › Pending").toBeVisible({ timeout: 60_000 });
   await card.click();
@@ -160,6 +161,78 @@ test.describe("Work tabs preview", () => {
   });
 });
 
+const easReads = parseAbi([
+  "function getAttestation(bytes32 uid) view returns ((bytes32 uid,bytes32 schema,uint64 time,uint64 expirationTime,uint64 revocationTime,bytes32 refUID,address recipient,address attester,bool revocable,bytes data))",
+]);
+
+/** The rows of Your Work › Pending that are on the record and waiting for a review. */
+async function inReviewRows(page: Page) {
+  await page.goto(new URL("/home", profile.appOrigin).href);
+  await page.getByTestId("work-dashboard-button").click({ timeout: 45_000 });
+  const pending = page.getByRole("button", { name: /^pending/i });
+  if (await appears(pending, 5_000)) await pending.click();
+  await page.getByLabel("Pending work filter").selectOption("review", { timeout: 60_000 });
+  const rows = page.getByTestId("pending-list").locator('[data-component="PendingCard"]');
+  await expect(rows.first(), "sent Work waiting for a review").toBeVisible({ timeout: 60_000 });
+  return rows;
+}
+
+/**
+ * The newest sent Work in Your Work › Pending whose notes carry `caseId`'s marker, from any job:
+ * the row as it read and the Work's page, opened from it. Rows list newest first.
+ */
+async function newestSentWork(page: Page, caseId: string) {
+  const tag = `${caseId} Jarvis automated QA`;
+  const count = Math.min(await (await inReviewRows(page)).count(), 15);
+  for (let i = 0; i < count; i++) {
+    const row = (await inReviewRows(page)).nth(i);
+    const rowText = (await row.textContent()) ?? "";
+    await row.click();
+    await page.waitForURL(/\/work\/0x[0-9a-fA-F]{64}/, { timeout: 30_000 });
+    if (await appears(page.getByText(tag).first(), 30_000)) {
+      const uid = new URL(page.url()).pathname.split("/").pop() as Hex;
+      return { rowText, uid };
+    }
+  }
+  return blocked(`Needs a sent ${caseId} Work waiting for review in the test garden.`);
+}
+
+// PWA-128's end state, read-only: the Work its approved send put on the record shows as sent and
+// waiting for a review, in Your Work and on its page. This reads it from a fresh browser, so it
+// shows what the record says, not what the sending device kept.
+test.describe("Sent Work preview", () => {
+  test.use({ identity: "gardener" });
+  test("QA-WORK-SENT-IN-REVIEW Read the newest PWA-128 Work as sent and waiting for a review", async ({
+    qa,
+  }) => {
+    const ctx = await memberContext({ seat: false });
+    const app = await openWatchedApp(qa);
+    const { rowText, uid } = await newestSentWork(app, "PWA-128");
+    test.info().annotations.push({ type: "work", description: uid });
+    // Its row: on the record and in review. (Beta's row has no status line under it.)
+    expect(rowText).toContain("In review");
+    expect(rowText).toContain("You submitted");
+    // Its page: the gardener's own submission, waiting for review, with nothing left to send.
+    await expect(app.getByText("Your work submission", { exact: true }).first()).toBeVisible();
+    await expect(app.getByText("Submitted for review", { exact: true }).first()).toBeVisible();
+    await expect(app.getByTestId("work-upload-footer")).toHaveCount(0);
+    // On the record: the gardener's work attestation to the test garden, not revoked.
+    const record = await rpc.readContract({
+      address: eas,
+      abi: easReads,
+      functionName: "getAttestation",
+      args: [uid],
+    });
+    expect(record.schema.toLowerCase()).toBe(schemas.workSchemaUID.toLowerCase());
+    expect(getAddress(record.attester)).toBe(ctx.gardener);
+    expect(getAddress(record.recipient)).toBe(ctx.garden);
+    expect(record.revocationTime).toBe(0n);
+    test.info().annotations.push({ type: "attested at", description: String(record.time) });
+    expect(await promptedSends(app)).toEqual([]);
+    expect(qa.broadcasts).toEqual([]);
+  });
+});
+
 test.describe("Held and lost Work sends", () => {
   test.use({ identity: "gardener", writes: true });
 
@@ -256,13 +329,7 @@ test.describe("Held and lost Work sends", () => {
     for (;;) {
       const work = await openQueuedWork(reopened, ["pass"]);
       const at = Date.now() - asked;
-      if (
-        await work.discard
-          .or(work.retry)
-          .first()
-          .isVisible({ timeout: 10_000 })
-          .catch(() => false)
-      ) {
+      if (await appears(work.discard.or(work.retry).first(), 10_000)) {
         looks.push({ at, outcome: "offered" });
         await ((await work.retry.isVisible()) ? work.retry : work.check).click();
         break;

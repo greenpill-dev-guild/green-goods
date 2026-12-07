@@ -9,7 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createPublicClient, decodeFunctionData, getAddress, http, parseAbi } from "viem";
 import { arbitrum } from "viem/chains";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
-import { expectPrompts, openWatchedApp } from "./qa-app-promise";
+import { appears, expectPrompts, openWatchedApp } from "./qa-app-promise";
 import {
   blocked,
   expect,
@@ -84,7 +84,7 @@ async function openClaimable(app: Page) {
     .locator('button[data-pressable="card"]')
     .filter({ hasText: "Ready to claim" })
     .first();
-  if (!(await tile.isVisible({ timeout: 15_000 }).catch(() => false)))
+  if (!(await appears(tile, 15_000)))
     blocked(
       "Needs a GreenWill badge the QA gardener can claim (Genesis, First Work or First Support)."
     );

@@ -18,6 +18,7 @@ import { getAddress } from "viem";
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
+import { takeWriteSafety } from "../fixtures/qa-write-safety";
 import { type Injection, installInjection } from "../fixtures/qa-injection";
 import { loadInjectedState } from "../fixtures/qa-registries";
 import {
@@ -124,6 +125,8 @@ export type QaPasskeyGiven =
 /** What a write case may do once authorized: the requests that write, and the contracts it calls. */
 interface WriteScope {
   joinProof?: JoinIntent;
+  /** The App's profile photo messages the case signs, in order ("set" saves, "clear" removes). */
+  profileAvatar?: ("set" | "clear")[];
   requests: RegExp[];
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
@@ -181,6 +184,8 @@ export const test = base.extend<
     testInfo
   ) => {
     const startedAt = new Date();
+    // The write-safety helpers record into the case that calls them; drop any earlier case's record.
+    takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
     // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
@@ -428,7 +433,8 @@ export const test = base.extend<
               scope.contracts,
               scope.calldata,
               scope.acceptsCall,
-              scope.joinProof
+              scope.joinProof,
+              scope.profileAvatar
             );
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
@@ -486,6 +492,7 @@ export const test = base.extend<
             : testInfo.status === "passed"
               ? "pass"
               : "fail";
+      const writeSafety = takeWriteSafety();
       try {
         writeReceipt(profile.evidenceDir, receiptName, {
           kind: caseId,
@@ -502,6 +509,8 @@ export const test = base.extend<
           analyticsKeptLocal: keptLocal,
           refusedWrites: refused,
           ...(injection ? { injectedState: injection } : {}),
+          ...(process.env.GREEN_GOODS_QA_JOB ? { job: process.env.GREEN_GOODS_QA_JOB } : {}),
+          ...(writeSafety ? { writeSafety } : {}),
           ...(writeCase
             ? {
                 allowedWrites,

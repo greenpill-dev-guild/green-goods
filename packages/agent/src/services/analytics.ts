@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  classifyTestTraffic,
   normalizeTelemetryAddress,
-  parseTestTrafficAddresses,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,
 } from "@green-goods/shared/public-contracts";
@@ -80,71 +78,44 @@ export interface InitAgentAnalyticsOptions {
   /** The deployment environment and release the Agent's Sentry reports carry (PRD-1560). */
   environment?: string;
   release?: string;
-  /** Comma-separated test account and garden addresses, from the deployment's secrets. */
-  testAccounts?: string;
-  testGardens?: string;
-  /** Comma-separated slugs of test Card Endow campaigns, which name no garden (PRD-1601). */
-  testCampaigns?: string;
 }
 
-/** The account and garden an event is about, placed against the test records and never sent. */
+/**
+ * What an event is about. The garden's public address and a Card Endow campaign's name go on the
+ * event, so PostHog's test account filter, which lists the test gardens, applies to Agent events
+ * too. The account is never sent.
+ */
 export interface AgentEventSubject {
   account?: string | null;
   garden?: string | null;
-  /** A Card Endow campaign's slug, which names no garden address (PRD-1601). */
+  /** A Card Endow campaign's name, which names no garden address (PRD-1601). */
   campaign?: string | null;
 }
 
-interface AgentSegmentationRecords {
+interface AgentSegmentationContext {
   environment: string;
   release: string;
-  testAccounts: ReadonlySet<string> | null;
-  testGardens: ReadonlySet<string> | null;
-  testCampaigns: ReadonlySet<string> | null;
 }
 
-const UNSEGMENTED: AgentSegmentationRecords = {
+const UNSEGMENTED: AgentSegmentationContext = {
   environment: TELEMETRY_UNKNOWN,
   release: TELEMETRY_UNKNOWN,
-  testAccounts: null,
-  testGardens: null,
-  testCampaigns: null,
 };
 
-/**
- * A campaign as the records compare it, trimmed and in lowercase, or null when empty. The Card
- * Endow routes accept any name a request carries, so every name they can store is one this list
- * can hold: one unusual name, such as `qa_endow`, never makes the rest of the list unreadable.
- */
-function campaignSlug(value: string | null | undefined): string | null {
-  const slug = value?.trim().toLowerCase() ?? "";
-  return slug === "" ? null : slug;
-}
-
-/** The test campaigns, or null when unset. */
-function parseTestCampaigns(value: string | undefined): ReadonlySet<string> | null {
-  const slugs = (value?.split(",") ?? [])
-    .map(campaignSlug)
-    .filter((slug): slug is string => slug !== null);
-  return slugs.length === 0 ? null : new Set(slugs);
-}
-
 let client: AgentAnalyticsClient | null = null;
-let records: AgentSegmentationRecords = UNSEGMENTED;
+let context: AgentSegmentationContext = UNSEGMENTED;
 
-function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentation {
+function agentSegmentation(
+  subject: AgentEventSubject = {}
+): TelemetrySegmentation & { garden_address?: string; campaign?: string } {
+  const garden = normalizeTelemetryAddress(subject.garden);
+  const campaign = subject.campaign?.trim();
   return {
-    environment: records.environment,
+    environment: context.environment,
     app_surface: "agent",
-    release: records.release,
-    is_test_account: classifyTestTraffic(
-      records.testAccounts,
-      normalizeTelemetryAddress(subject.account)
-    ),
-    // A Card Endow funding names its campaign by slug where other events name a garden.
-    is_test_garden: normalizeTelemetryAddress(subject.garden)
-      ? classifyTestTraffic(records.testGardens, normalizeTelemetryAddress(subject.garden))
-      : classifyTestTraffic(records.testCampaigns, campaignSlug(subject.campaign)),
+    release: context.release,
+    ...(garden ? { garden_address: garden } : {}),
+    ...(campaign ? { campaign } : {}),
   };
 }
 
@@ -153,16 +124,10 @@ export function initAgentAnalytics({
   enabled,
   environment,
   release,
-  testAccounts,
-  testGardens,
-  testCampaigns,
 }: InitAgentAnalyticsOptions): void {
-  records = {
+  context = {
     environment: environment?.trim() || TELEMETRY_UNKNOWN,
     release: release?.trim() || TELEMETRY_UNKNOWN,
-    testAccounts: parseTestTrafficAddresses(testAccounts),
-    testGardens: parseTestTrafficAddresses(testGardens),
-    testCampaigns: parseTestCampaigns(testCampaigns),
   };
   const trimmedKey = apiKey?.trim();
   if (!enabled || !trimmedKey) {
@@ -177,7 +142,7 @@ export function initAgentAnalytics({
 
 export function resetAgentAnalyticsForTests(): void {
   client = null;
-  records = UNSEGMENTED;
+  context = UNSEGMENTED;
 }
 
 export function hashAgentDistinctId(platform: Platform, platformId: string): string {

@@ -120,6 +120,25 @@ export class Harness {
     this.chain.kernels.has(address.toLowerCase())
       ? signature === "0x6b65726e656c"
       : verifyMessage({ address, message, signature });
+  /**
+   * Records published work for an account, so its next report is not its first: a passkey account
+   * is then asked how to publish instead of signing its first report by itself.
+   */
+  reportedBefore(account: string): void {
+    this.core.db
+      .query(
+        `INSERT INTO work_records (chain_id, work_uid, garden_address, action_uid, attester, observed_at)
+         VALUES ($chain, $uid, $garden, $action, $attester, $now)`
+      )
+      .run({
+        chain: this.core.settings.chainId,
+        uid: `0x${"ee".repeat(32)}`,
+        garden: "0x00000000000000000000000000000000000000ee",
+        action: `0x${"00".repeat(32)}`,
+        attester: account,
+        now: this.clock.now(),
+      });
+  }
   /** The garden directory; a test sets `unavailable` to stand in for an indexer that is down. */
   readonly gardens: FixedGardens;
   core: ReportingCore;
@@ -263,7 +282,12 @@ export class Harness {
         report_stuck_count: (job) => countStuckReports(this.core, job),
         reconcile_operation: (job) =>
           reconcileOperation(
-            { core: this.core, chain: this.chain, scanWindowBlocks: 10_000n },
+            {
+              core: this.core,
+              chain: this.chain,
+              scanWindowBlocks: 10_000n,
+              delegationModules: this.delegationModules,
+            },
             job
           ),
         ...this.options.jobs?.(this),

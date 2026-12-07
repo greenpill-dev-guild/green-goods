@@ -167,6 +167,9 @@ contract PasskeyRecoveryExecutorTest is Test {
     uint256 internal guardianKey = 0xA11CE;
     address internal guardian;
     address internal stranger = makeAddr("stranger");
+    // In storage, not a local: under via_ir with the optimizer a local copy of block.chainid can
+    // be read after vm.chainId has moved it.
+    uint256 internal homeChainId;
 
     event PasskeyRecovered(
         address indexed account,
@@ -179,6 +182,7 @@ contract PasskeyRecoveryExecutorTest is Test {
 
     function setUp() public {
         vm.warp(1_800_000_000);
+        homeChainId = block.chainid;
         guardian = vm.addr(guardianKey);
         validator = new MockPasskeyValidator();
         executor = new PasskeyRecoveryExecutor(address(validator), address(validator));
@@ -596,10 +600,9 @@ contract PasskeyRecoveryExecutorTest is Test {
         vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
         executor.requestRecovery(address(account), key, deadline, abi.encodePacked(r, s, v));
 
-        uint256 home = block.chainid;
         vm.chainId(10);
         bytes memory otherChain = _approval(key, 1, deadline, guardianKey);
-        vm.chainId(home);
+        vm.chainId(homeChainId);
         vm.expectRevert(IPasskeyRecoveryExecutor.NotGuardian.selector);
         executor.requestRecovery(address(account), key, deadline, otherChain);
     }

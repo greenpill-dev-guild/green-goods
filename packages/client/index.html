@@ -222,16 +222,23 @@
       (function () {
         var supported = ["en", "es", "pt"];
         var stored = null;
+        // When the stored choice was made, in milliseconds, read from where the choice came from.
+        var storedAt = 0;
         try {
           // The choice made on any Green Goods site, shared as a cookie (PRD-1493), comes first.
           var shared = document.cookie.match(/(?:^|;\s*)gg-language=([^;]*)/);
-          if (shared && shared[1]) stored = decodeURIComponent(shared[1]);
+          if (shared && shared[1]) {
+            stored = decodeURIComponent(shared[1]);
+            var sharedAt = document.cookie.match(/(?:^|;\s*)gg-language-at=(\d+)/);
+            storedAt = sharedAt ? Number(sharedAt[1]) : 0;
+          }
         } catch (error) {
           // Cookies can be blocked. This site's own choice still applies.
         }
         if (!stored) {
           try {
             stored = window.localStorage.getItem("gg-language");
+            storedAt = Number(window.localStorage.getItem("gg-language-at")) || 0;
           } catch (error) {
             // Storage can be blocked. The browser language still applies.
           }
@@ -240,7 +247,27 @@
           navigator.languages && navigator.languages.length
             ? navigator.languages
             : [navigator.language];
-        var candidates = stored ? [stored] : browser;
+        // A chat's link to a reporting page names the chat's language, with the time the person
+        // chose it when they did. A choice beats a guess and the later choice wins, as
+        // resolveLinkedLocale in shared agent-reporting/link-language decides for the app.
+        var linked = null;
+        try {
+          if (String(window.location.pathname || "").indexOf("/agent/reporting/") === 0) {
+            // Read as readLinkLanguage reads it, decoded, so both screens see the same values.
+            var params = new URLSearchParams(String(window.location.search || ""));
+            var named = params.get("lang");
+            var chosen = params.get("chosen") || "";
+            var chosenAt = /^\d{1,12}$/.test(chosen) ? Number(chosen) * 1000 : null;
+            // A choice time more than five minutes ahead of this browser's clock counts as a guess.
+            if (chosenAt !== null && chosenAt > Date.now() + 5 * 60 * 1000) chosenAt = null;
+            if (named && supported.indexOf(named) !== -1) {
+              if (chosenAt === null ? !stored : !stored || chosenAt > storedAt) linked = named;
+            }
+          }
+        } catch (error) {
+          // A page without a readable address keeps the stored or browser language.
+        }
+        var candidates = linked ? [linked] : stored ? [stored] : browser;
         var language = "en";
         for (var index = 0; index < candidates.length; index += 1) {
           var tag = String(candidates[index] || "")

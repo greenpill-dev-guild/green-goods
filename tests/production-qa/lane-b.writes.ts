@@ -10,6 +10,7 @@
 // is Blocked, never Pass.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { appears } from "./qa-app-promise";
 import { passUploadTerms, prepareLearningReflection, UPLOADS } from "./qa-learning-reflection";
 import type { Page } from "@playwright/test";
 import {
@@ -163,7 +164,7 @@ test.describe("as the steward", () => {
         await skipTermsNotice(hub);
         await rows.nth(i).click();
         await expect(detail).toBeVisible({ timeout: 30_000 });
-        ours = await detail.getByText(MARKER).isVisible();
+        ours = await appears(detail.getByText(MARKER), 5_000);
         if (!ours) {
           await hub.getByTestId("admin-dialog-close").click();
           // The next row is clickable only once the dialog and its overlay have gone.
@@ -228,10 +229,8 @@ test.describe("as the steward", () => {
         async () => {
           await app.reload();
           await skipTermsNotice(app);
-          return app
-            .getByRole("region", { name: /waiting on you/i })
-            .isVisible({ timeout: 10_000 })
-            .catch(() => false);
+          // isVisible() never waits, so it would answer before the reloaded page drew the region.
+          return appears(app.getByRole("region", { name: /waiting on you/i }), 10_000);
         },
         { message: "the ask leaves Waiting on you", intervals: [15_000], timeout: 120_000 }
       )

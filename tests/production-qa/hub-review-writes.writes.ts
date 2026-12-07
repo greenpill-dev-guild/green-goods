@@ -6,6 +6,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { decodeFunctionData, getAddress, parseAbi } from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
+import { appears } from "./qa-app-promise";
 import { UPLOAD_REQUESTS } from "./qa-hub-acts";
 import { passUploadTerms } from "./qa-learning-reflection";
 import {
@@ -67,7 +68,8 @@ async function openPending(hub: Page, garden: string, wanted: (d: Locator) => Pr
   return null;
 }
 
-const ours = async (d: Locator) => d.getByText(MARKER).isVisible();
+/** Whether the open detail is this job's work: its notes carry the marker once they have drawn. */
+const ours = (d: Locator) => appears(d.getByText(MARKER), 5_000);
 
 /** Closes the work detail; it can redraw itself once a review is staged, so retry until it is gone. */
 async function closeDetail(hub: Page) {
