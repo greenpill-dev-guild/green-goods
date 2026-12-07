@@ -320,6 +320,7 @@ export async function requireGardenerReset(allowSoleGardener = false) {
 
 /** The roles a temporary grant may give, with their GardenRole index (IHatsModule.sol). */
 const GRANTS = {
+  gardener: { code: 0, label: "Gardener", check: "isGardenerOf" },
   evaluator: { code: 1, label: "Evaluator", check: "isEvaluatorOf" },
   steward: { code: 2, label: "Steward", check: "isOperatorOf" },
 } as const;
@@ -332,9 +333,9 @@ const grantAbi = parseAbi([
 const MANAGEMENT = ["isGardenerOf", "isEvaluatorOf", "isOperatorOf", "isOwnerOf"] as const;
 
 /**
- * Gives `account` the QA garden's `role` from the Hub's Add Members dialog. An Evaluator grant
- * refuses unless the account holds no QA garden role; a Steward grant refuses unless the account
- * holds neither Steward nor Owner. The preview stages it to its enabled Add button and sends nothing.
+ * Gives `account` the QA garden's `role` from the Hub's Add Members dialog. A Gardener or Evaluator
+ * grant refuses unless the account holds no QA garden role; a Steward grant refuses unless the
+ * account holds neither Steward nor Owner. The preview stages it to its enabled Add button and sends nothing.
  */
 export async function grantQaRole(
   qa: QaCase,
@@ -345,7 +346,7 @@ export async function grantQaRole(
   const { garden } = membershipTarget();
   const { code, label, check } = GRANTS[role];
   const held = await Promise.all(MANAGEMENT.map((name) => exactRole(account, name)));
-  if (role === "evaluator" ? held.some(Boolean) : held[2] || held[3])
+  if (role === "steward" ? held[2] || held[3] : held.some(Boolean))
     blocked(`The account already holds a QA garden role that rules out this ${label} grant.`);
   const hub = await hubMembers(qa, "add-member");
   const dialog = hub.getByRole("dialog", { name: "Add Members", exact: true });
@@ -416,8 +417,8 @@ export async function revokeQaRole(qa: QaCase, account: Address, role: Grant, gr
   await remove.click();
   await landed(qa, 1);
   expect(await exactRole(account, check), `the ${label} role is gone again`).toBe(false);
-  if (role === "evaluator") {
+  if (role !== "steward") {
     const left = await Promise.all(MANAGEMENT.map((name) => exactRole(account, name)));
-    expect(left.some(Boolean), "the evaluator is a non-member again").toBe(false);
+    expect(left.some(Boolean), "the account is a non-member again").toBe(false);
   }
 }
