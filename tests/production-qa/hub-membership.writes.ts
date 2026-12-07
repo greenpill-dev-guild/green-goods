@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   type Address,
   type Hex,
@@ -25,6 +26,15 @@ import {
 } from "./qa-membership";
 import { canonicalReceipt } from "./qa-receipt";
 import { previewVerdict } from "../fixtures/qa-write-safety";
+
+/**
+ * Checks a role chip as a person does: the checkbox is visually hidden inside its chip label
+ * (RoleCheckChip), which takes the click.
+ */
+async function checkChip(chip: Locator) {
+  await chip.locator("xpath=ancestor::label[1]").click();
+  await expect(chip).toBeChecked();
+}
 
 /** A writing step runs only after its read-only preview passed in this job. */
 function previewPassed(preview: string) {
@@ -72,7 +82,7 @@ test.describe("Read the role removal review without sending", () => {
       : rows.filter({ has: hub.getByRole("checkbox", { name: /^Remove Gardener from / }) }).first();
     const chip = row.getByRole("checkbox", { name: /^Remove Gardener from / });
     await expect(chip, "a member holds a Gardener role to review").toBeVisible();
-    await chip.check();
+    await checkChip(chip);
     const review = hub.getByRole("button", { name: "Review Removal", exact: true });
     await review.click();
     const dialog = hub.getByRole("dialog");
@@ -168,7 +178,7 @@ async function removeGardener(qa: QaCase, sole: boolean) {
   const keeps = (name: string) =>
     row.getByRole("checkbox", { name: new RegExp("^Remove " + name + " from ") });
   for (const role of retained) await expect(keeps(role.name)).toBeVisible();
-  await chip.check();
+  await checkChip(chip);
   await review.click();
   await expect(dialog).toContainText(profile.gardenName!);
   for (const role of retained)
@@ -328,7 +338,7 @@ test.describe("Add QA gardeners one entry at a time", () => {
         const row = manage
           .locator('[data-component="ManageRolesPersonRow"]')
           .filter({ has: hub.locator('[title$="' + address + '" i]') });
-        await row.getByRole("checkbox", { name: /^Remove Gardener from / }).check();
+        await checkChip(row.getByRole("checkbox", { name: /^Remove Gardener from / }));
       }
       await manage.getByRole("button", { name: "Review Removal", exact: true }).click();
       const resets = new Map(

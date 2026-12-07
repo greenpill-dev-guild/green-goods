@@ -39,6 +39,15 @@ import {
   type QaCase,
 } from "./qa-test";
 
+/**
+ * Checks a role chip as a person does: the checkbox is visually hidden inside its chip label
+ * (RoleCheckChip), which takes the click.
+ */
+async function checkChip(chip: Locator) {
+  await chip.locator("xpath=ancestor::label[1]").click();
+  await expect(chip).toBeChecked();
+}
+
 const service = "https://agent.greengoods.app";
 function collection() {
   return service + "/public/gardens/" + membershipTarget().garden.toLowerCase() + "/join-requests";
@@ -852,7 +861,7 @@ test.describe("Restore the steward access fixture", () => {
       .filter({ has: hub.locator('[title$="' + gardener + '" i]') });
     const chip = row.getByRole("checkbox", { name: /^Remove Steward from / });
     await expect(chip).toBeEnabled({ timeout: 90000 });
-    await chip.check();
+    await checkChip(chip);
     await hub.getByRole("button", { name: "Review Removal", exact: true }).click();
     const call = encodeFunctionData({
       abi: hatsAbi,
