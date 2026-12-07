@@ -248,6 +248,8 @@ test.describe("Passkey queue preview", () => {
 
 test.describe("Passkey acts that land", () => {
   test.use({ identity: "visitor", writes: true, passkey: true });
+  // Sign-in, a restart or several failed tries, then the landing and its confirmation.
+  test.beforeEach(() => test.setTimeout(15 * 60_000));
 
   test("PWA-120 A queued commitment act survives closing the app and lands once", async ({
     qa,
@@ -328,7 +330,7 @@ test.describe("Passkey acts that land", () => {
     // it gives up: the queue stops after five failed tries.
     for (let tries = 0; tries < 8 && !(await gaveUp.isVisible()); tries++) {
       const outages = qa.bundlerOutages();
-      if (await appears(send, 15_000)) await send.click().catch(() => undefined);
+      if (await appears(send, 15_000)) await send.click({ timeout: 30_000 }).catch(() => undefined);
       await expect
         .poll(async () => qa.bundlerOutages() > outages || (await gaveUp.isVisible()), {
           message: "the send tried the bundler",

@@ -114,11 +114,13 @@ const note = (days: number) =>
  * mistakes another job's record for its own.
  */
 function titleFor(id: Placed, copy?: number): string {
+  const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
+  // The composer keeps 60 characters (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the token.
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
-    .slice(0, 16);
-  return `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""} ${token}`;
+    .slice(0, Math.min(16, 60 - head.length - 1));
+  return `${head} ${token}`;
 }
 
 /** Opens the composer from the garden's Promises tab through Offer or Request. */
