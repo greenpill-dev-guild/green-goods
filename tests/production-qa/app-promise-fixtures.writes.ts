@@ -246,6 +246,8 @@ test.describe("Fixture seeded in the Hub", () => {
       acceptsCall,
     });
     await form.getByRole("button", { name: "Create Promise", exact: true }).click();
+    // The Hub asks for its upload Terms of Use before it uploads the promise's words.
+    await passUploadTerms(hub, qa);
     await sent(qa, 1, "the seeded promise");
     const id = await jobFixture("QA-FIXTURE-TWO-CONFIRMERS", ctx);
     expect(await readPromise(id)).toMatchObject({

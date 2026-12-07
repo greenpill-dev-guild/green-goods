@@ -2,10 +2,13 @@ import {
   createPublicClient,
   decodeAbiParameters,
   decodeFunctionData,
+  getAbiItem,
   getAddress,
   http,
   parseAbi,
   parseAbiParameters,
+  toFunctionSelector,
+  type AbiFunction,
   type Hex,
 } from "viem";
 import { arbitrum } from "viem/chains";
@@ -400,24 +403,39 @@ test.describe("Work selected from a garden promise", () => {
       },
     });
     await expect(app.getByText(f.title, { exact: true }).first()).toBeVisible();
-    // Fail just this active document's dependent link admission. The test releases the store before Retry Link.
-    await app.evaluate((id) => {
-      const real = IDBObjectStore.prototype.add;
-      IDBObjectStore.prototype.add = function (value, key) {
-        const v = value as { kind?: string; payload?: { commitmentId?: string } };
-        if (
-          this.name === "jobs" &&
-          v?.kind === "workLink" &&
-          String(v.payload?.commitmentId) === id
-        ) {
-          throw new DOMException("QA link admission unavailable", "UnknownError");
-        }
-        return key === undefined ? real.call(this, value) : real.call(this, value, key);
-      };
-      (window as unknown as { __qaResumeLink: () => void }).__qaResumeLink = () => {
-        IDBObjectStore.prototype.add = real;
-      };
-    }, String(f.id));
+    // The App queues the Work and its link to the promise together, so the link's queueing cannot
+    // fail apart from the Work's. Its send can: the gardener declines every link prompt until the
+    // case lets the link through, and the App drops a declined link and offers Retry Link. Only
+    // the link is declined, in the page, so nothing declined reaches the signer.
+    const linkSelector = toFunctionSelector(
+      getAbiItem({ abi, name: "linkWork" }) as AbiFunction
+    ).toLowerCase();
+    await app.evaluate(
+      ({ module, selector }) => {
+        const wallet = window as unknown as {
+          __greenGoodsQaWalletSend: (method: string, params: unknown) => Promise<unknown>;
+          __qaLinkDeclines: number;
+          __qaResumeLink: () => void;
+        };
+        const send = wallet.__greenGoodsQaWalletSend;
+        if (typeof send !== "function") throw Error("Missing QA wallet");
+        wallet.__qaLinkDeclines = 0;
+        wallet.__greenGoodsQaWalletSend = async (method, params) => {
+          if (method.toLowerCase() === "eth_sendtransaction") {
+            const [tx] = params as [{ to?: string; data?: string }];
+            if (tx?.to?.toLowerCase() === module && tx.data?.toLowerCase().startsWith(selector)) {
+              wallet.__qaLinkDeclines += 1;
+              return { ok: false, code: 4001, message: "User rejected the transaction" };
+            }
+          }
+          return send(method, params);
+        };
+        wallet.__qaResumeLink = () => {
+          wallet.__greenGoodsQaWalletSend = send;
+        };
+      },
+      { module: pooling.toLowerCase(), selector: linkSelector }
+    );
     await qa.authorizeWrite(app, garden, {
       requests: UPLOADS,
       contracts: [eas],
@@ -447,6 +465,13 @@ test.describe("Work selected from a garden promise", () => {
     });
     const retry = app.getByRole("button", { name: "Retry Link", exact: true });
     await expect(retry).toBeVisible({ timeout: 90000 });
+    expect(
+      await app.evaluate(
+        () => (window as unknown as { __qaLinkDeclines: number }).__qaLinkDeclines
+      ),
+      "the link's first send was declined at the wallet"
+    ).toBeGreaterThanOrEqual(1);
+    expect(qa.broadcasts, "only the Work was sent before Retry Link").toHaveLength(1);
     await app.evaluate(() =>
       (window as unknown as { __qaResumeLink: () => void }).__qaResumeLink()
     );
