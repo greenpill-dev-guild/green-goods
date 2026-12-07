@@ -1,6 +1,8 @@
 /** @vitest-environment happy-dom */
 
 import { act, waitFor } from "@testing-library/react";
+import commitmentPoolingAbi from "@green-goods/contracts/abis/ICommitmentPoolingModule.json";
+import { ContractFunctionRevertedError, encodeErrorResult, type Abi } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../config/query-keys";
@@ -66,10 +68,21 @@ const mocks = await vi.hoisted(async () => ({
   getCommitmentActivity: vi.fn(),
   getPoolMemberHistory: vi.fn(),
   getViewerConfirmedCommitmentIds: vi.fn(),
+  simulateMarkReady: vi.fn(),
   viewer: "0x2222222222222222222222222222222222222222" as string | null,
   jobs: { enqueue: vi.fn(), isPending: false },
   queueState: { pendingCommitmentIds: new Set<string>() },
   protocolPool: { poolId: null as bigint | null, rootGarden: null, isRegistered: false },
+}));
+
+vi.mock("@wagmi/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@wagmi/core")>()),
+  simulateContract: mocks.simulateMarkReady,
+}));
+
+vi.mock("../config/appkit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/appkit")>()),
+  getWagmiConfig: () => ({}),
 }));
 
 vi.mock("../ontology/query", () => ({
@@ -843,6 +856,14 @@ describe("useCommitmentDialogController", () => {
     );
   }
 
+  function pendingReadinessCheck() {
+    let finish: () => void = () => undefined;
+    const response = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    return { response, finish };
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     setAvailable();
@@ -852,11 +873,13 @@ describe("useCommitmentDialogController", () => {
     mocks.roles.mockReturnValue({ roles: ["steward"], isLoading: false, error: null });
     mocks.getCommitmentDetail.mockResolvedValue(detail());
     mocks.getCommitmentPools.mockResolvedValue([{ ...pool, state: "OPEN" }]);
+    mocks.getCommitments.mockResolvedValue([]);
     mocks.getCommitmentCycleDetail.mockResolvedValue({
       cycle: { cycleId: 12n, state: "OPEN", endTime: null },
     });
     mocks.getCommitmentActivity.mockResolvedValue([]);
     mocks.getViewerConfirmedCommitmentIds.mockResolvedValue([]);
+    mocks.simulateMarkReady.mockReset().mockResolvedValue(undefined);
   });
 
   it("keeps cancellation open while the pool is paused, and holds readying and confirming back", async () => {
@@ -995,8 +1018,7 @@ describe("useCommitmentDialogController", () => {
       requirements,
     });
     const offered = render();
-    await waitFor(() => expect(offered.result.current.commitment).not.toBeNull());
-    expect(offered.result.current.can.markReady).toBe(true);
+    await waitFor(() => expect(offered.result.current.can.markReady).toBe(true));
     // The waiver stops at the proof policy: ordinary submission still refuses.
     expect(offered.result.current.can.sendForConfirmation).toBe(false);
     offered.unmount();
@@ -1029,6 +1051,173 @@ describe("useCommitmentDialogController", () => {
     await waitFor(() => expect(closed.result.current.commitment).not.toBeNull());
     expect(closed.result.current.can.markReady).toBe(false);
     closed.unmount();
+  });
+
+  it("blocks Mark Ready for a confirmed history mismatch and recovers after a fresh read", async () => {
+    const abi = commitmentPoolingAbi as Abi;
+    const functionName = "markReadyForConfirmation";
+    const data = encodeErrorResult({
+      abi,
+      errorName: "IncompleteDecisionHistory",
+      args: [`0x${"ab".repeat(32)}`, 2n, 1n],
+    });
+    mocks.simulateMarkReady
+      .mockRejectedValueOnce(new ContractFunctionRevertedError({ abi, functionName, data }))
+      .mockRejectedValueOnce(new Error("RPC unavailable"))
+      .mockResolvedValueOnce(undefined);
+    const queryClient = createTestQueryClient();
+    const { result } = renderHookWithProviders(
+      () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+      { queryClient }
+    );
+
+    await waitFor(() => expect(result.current.markReadyStatus).toBe("incomplete"));
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.can.cancel).toBe(true);
+    expect(mocks.simulateMarkReady).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ account: STEWARD, chainId: 42161, functionName })
+    );
+
+    const refresh = () => act(async () => void (await result.current.refetch()));
+    await refresh();
+    expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2);
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.markReadyStatus).toBe("incomplete");
+    await refresh();
+    await waitFor(() => expect(result.current.can.markReady).toBe(true));
+    expect(result.current.markReadyStatus).toBe("eligible");
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("requires a new successful check on first open and on a cached reopen", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    const firstCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(firstCheck.response);
+    const first = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    expect(first.result.current.can.markReady).toBe(false);
+    expect(first.result.current.markReadyStatus).toBe("checking");
+    await expect(first.result.current.acts.markReady("Reviewed")).rejects.toThrow();
+    firstCheck.finish();
+    await waitFor(() => expect(first.result.current.can.markReady).toBe(true));
+    first.unmount();
+
+    const reopenedCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(reopenedCheck.response);
+    const reopened = open();
+    expect(reopened.result.current.can.markReady).toBe(false);
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    reopenedCheck.finish();
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+
+    mocks.simulateMarkReady.mockRejectedValueOnce(new Error("RPC unavailable"));
+    await act(async () => void (await reopened.result.current.refetch()));
+    await waitFor(() => expect(reopened.result.current.markReadyStatus).toBe("unavailable"));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("discards an in-flight Mark Ready check when the inspector reopens", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockReturnValueOnce(fresh.response);
+
+    const closed = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    closed.unmount();
+    const reopened = open();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.markReadyStatus).toBe("checking");
+    expect(reopened.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+  });
+
+  it("discards an in-flight Mark Ready check after switching away and back", async () => {
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(fresh.response);
+    const view = render();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+
+    mocks.viewer = TAKER;
+    view.rerender();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+    mocks.viewer = STEWARD;
+    view.rerender();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(3));
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    expect(view.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+  });
+
+  it.each([
+    { account: TAKER, chainId: 42161, commitmentId: 9n },
+    { account: STEWARD, chainId: 11155111, commitmentId: 9n },
+    { account: STEWARD, chainId: 42161, commitmentId: 10n },
+  ])("checks the new Mark Ready scope $account / $chainId / $commitmentId", async (scope) => {
+    const view = renderHookWithProviders(
+      ({ chainId, commitmentId }) =>
+        useCommitmentDialogController({ chainId, commitmentId, garden: ACCOUNT }),
+      { initialProps: { chainId: 42161, commitmentId: 9n } }
+    );
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+
+    const check = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(check.response);
+    mocks.viewer = scope.account;
+    view.rerender(scope);
+    expect(view.result.current.can.markReady).toBe(false);
+    await waitFor(() =>
+      expect(mocks.simulateMarkReady).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          account: scope.account,
+          chainId: scope.chainId,
+          args: [scope.commitmentId, "Readiness check"],
+        })
+      )
+    );
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    check.finish();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+  });
+
+  it("keeps demo readiness on the fixture gates without a live readiness check", async () => {
+    const storageKey = "greengoods_dev_mock_pooling";
+    window.sessionStorage.setItem(storageKey, "1");
+    try {
+      const { result } = render();
+      await waitFor(() => expect(result.current.can.markReady).toBe(true));
+      await act(async () => void (await result.current.refetch()));
+      expect(result.current.markReadyStatus).toBe("notApplicable");
+      expect(mocks.simulateMarkReady).not.toHaveBeenCalled();
+    } finally {
+      window.sessionStorage.removeItem(storageKey);
+    }
   });
 
   // ConfirmLib.confirmFulfillment reverts AlreadyConfirmed on a repeat, and a

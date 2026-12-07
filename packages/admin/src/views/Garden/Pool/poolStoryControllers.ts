@@ -371,5 +371,6 @@ export function storyCommitmentDialog(
     notFound: false,
     refetch: async () => [],
     ...overrides,
+    markReadyStatus: overrides.markReadyStatus ?? "notApplicable",
   };
 }

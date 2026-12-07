@@ -25,10 +25,21 @@ import type {
   GardenCommitmentActs,
   GardenCommitmentController,
 } from "@green-goods/shared/hooks/client-ui/commitment/controller.types";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import type { Action, Work } from "@green-goods/shared/types/domain";
 import userEvent from "@testing-library/user-event";
-import { fireEvent } from "@testing-library/react";
-import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { act, fireEvent } from "@testing-library/react";
+import {
+  createMemoryRouter,
+  Link,
+  MemoryRouter,
+  Navigate,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, waitFor, within } from "../test-utils";
 
@@ -335,6 +346,35 @@ function render(commitmentId = "9", state?: unknown) {
         <Route path="/home" element={<HomeRoute />} />
       </Routes>
     </MemoryRouter>
+  );
+}
+
+const dashboardSnapshot = {
+  kind: "commitments",
+  tab: "over-time",
+  direction: "REQUEST",
+  scrollTop: 144,
+} as const;
+
+function DashboardPromiseEntry({ to }: { to: string }) {
+  const dashboard = useDashboardNavigation();
+  return <button onClick={() => dashboard.leave(dashboardSnapshot, to)}>Open promise</button>;
+}
+
+function LinkedWorkRoute() {
+  const dashboard = useDashboardNavigation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>Work detail</p>
+      <button
+        onClick={() => {
+          if (!dashboard.back()) navigate(`/home/${GARDEN}`);
+        }}
+      >
+        Go back
+      </button>
+    </>
   );
 }
 
@@ -989,8 +1029,17 @@ describe("GardenCommitment", () => {
     true,
     false,
   ])("reviews personal take-up before queuing (sendsFromTap=%s)", async (sendsFromTap) => {
+    if (!sendsFromTap) {
+      mockUseServiceAccess.mockReturnValue({
+        data: null,
+        status: "success",
+        fetchStatus: "paused",
+        refetch: vi.fn(),
+      });
+    }
     mockUseController.mockReturnValue(
       controller({
+        isOnline: sendsFromTap,
         detail: detail({
           commitment: {
             derivedState: "OFFERED",
@@ -1016,6 +1065,11 @@ describe("GardenCommitment", () => {
     expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument();
     await waitFor(() => expect(opener).toHaveFocus());
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
+    let finishSave!: (jobId: string) => void;
+    const savedClaim = new Promise<string>((resolve) => {
+      finishSave = resolve;
+    });
+    mockActs.claimPersonal.mockReturnValueOnce(savedClaim);
     await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Review This Promise" })).getByRole(
@@ -1024,6 +1078,8 @@ describe("GardenCommitment", () => {
       )
     );
     await waitFor(() => expect(mockActs.claimPersonal).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("dialog", { name: "Review This Promise" })).toBeVisible();
+    await act(async () => finishSave("claim-job"));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument()
     );
@@ -1353,7 +1409,11 @@ describe("GardenCommitment", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows linked work, opens it, and names requirement progress", async () => {
+  it.each([
+    "direct link",
+    "garden tab",
+    "Home dashboard",
+  ] as const)("returns from linked Work to the promise (%s)", async (entry) => {
     mockUseController.mockReturnValue(
       controller({
         detail: detail({
@@ -1363,12 +1423,47 @@ describe("GardenCommitment", () => {
         works: [work()],
       })
     );
-    render();
+    const gardenPath = `/home/${GARDEN}`;
+    const promisePath = `${gardenPath}/commitments/9`;
+    const start = {
+      "direct link": promisePath,
+      "garden tab": gardenPath,
+      "Home dashboard": "/home",
+    };
+    const router = createMemoryRouter(
+      [
+        { path: "/home", element: <DashboardPromiseEntry to={promisePath} /> },
+        { path: gardenPath, element: <Link to={promisePath}>Open promise</Link> },
+        { path: "/home/:id/commitments/:commitmentId", element: <GardenCommitment /> },
+        { path: "/home/:id/work/:workId", element: <LinkedWorkRoute /> },
+      ],
+      { initialEntries: [start[entry]] }
+    );
+    const view = renderWithProviders(<RouterProvider router={router} />);
+    try {
+      if (entry !== "direct link") {
+        await userEvent.click(screen.getByText("Open promise"));
+      }
+      expect(await screen.findByText("Requirement 2")).toBeInTheDocument();
+      expect(screen.getByText("1 of 2")).toBeInTheDocument();
+      const origin = router.state.location.state?.dashboardOrigin;
+      if (entry === "Home dashboard") {
+        expect(origin).toMatchObject({ path: "/home", snapshot: dashboardSnapshot });
+      }
 
-    expect(screen.getByText("1 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Requirement 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Open Prune the north beds" }));
-    expect(screen.getByText("Work detail")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Open Prune the north beds" }));
+      expect(screen.getByText("Work detail")).toBeInTheDocument();
+      if (entry === "Home dashboard") {
+        expect(router.state.location.state?.dashboardOrigin).toEqual(origin);
+      }
+
+      await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe(promisePath));
+      expect(screen.getByText("Requirement 2")).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      router.dispose();
+    }
   });
 
   it.each([

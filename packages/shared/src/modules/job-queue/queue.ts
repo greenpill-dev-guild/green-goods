@@ -1,11 +1,17 @@
 import type { Address } from "../../types/domain";
 import type { Job, JobKindMap } from "../../types/job-queue";
 import {
-  canonicalJobPayload,
   commitmentJobIdentity,
   commitmentJobPrerequisite,
-  isSameCreationPlacedAgain,
 } from "../commitment-pooling/job-identity";
+import {
+  PROOF_FOLLOWER_CHANGED,
+  proofAndSendBudget,
+  proofAndSendPair,
+  proofFollowerOf,
+} from "../commitment-pooling/proof-and-send";
+import { retainedWorkBroadcast } from "../work/work-confirmation";
+import { CLAIM_TTL_MS } from "./db";
 import { JobMaintenance } from "./job-maintenance";
 import { createJobProcessor } from "./process-job";
 import { processTogether } from "./process-together";
@@ -17,9 +23,10 @@ import type {
   JobQueueHandle,
   ProcessJobResult,
 } from "./ports";
-import { isTerminallyFailedJob, payloadWithoutSendRecord } from "./queue-policy";
+import { hasRecordedSend, matchingCommitmentJob } from "./queue-policy";
 import { createQueueReaders } from "./queue-readers";
 import { createJobRecovery } from "./job-recovery";
+import { claimScope } from "./take-up-hold";
 
 export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   const readers = createQueueReaders(deps.store, deps.events);
@@ -28,6 +35,7 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   const processJob = createJobProcessor({ ...deps, maintenance });
   let flushPromise: Promise<FlushResult> | null = null;
   let flushScope: string | null = null;
+  let claimWake: ReturnType<typeof setTimeout> | undefined;
   let cachedStorageQuota: Awaited<ReturnType<typeof deps.quota.get>> | null = null;
   let cachedStorageQuotaFetchedAt = 0;
   const detachLifecycle = deps.lifecycle.attach(() => undefined);
@@ -46,11 +54,22 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
   };
 
   const requestSync = () => {
+    deps.events.emit("queue:sync-requested", undefined);
     try {
       deps.backgroundSync.request();
     } catch (error) {
       deps.logger.debug("[JobQueue] Failed to register background sync", { error });
     }
+  };
+
+  const retryHeldClaim = () => {
+    if (claimWake !== undefined) return;
+    // A reload can see the claim's lease before it expires. Request a fresh
+    // pass even if connectivity stays confirmed and no other wake comes in.
+    claimWake = setTimeout(() => {
+      claimWake = undefined;
+      requestSync();
+    }, CLAIM_TTL_MS);
   };
 
   const flushInternal = async (context: FlushContext): Promise<FlushResult> => {
@@ -86,8 +105,10 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       if (result.success) {
         processed += 1;
         unsent.delete(job.id);
-      } else if (result.skipped) skipped += 1;
-      else failed += 1;
+      } else if (result.skipped) {
+        skipped += 1;
+        if (job.kind === "claim" && result.error === "already-processing") retryHeldClaim();
+      } else failed += 1;
     };
     for (let index = 0; index < ordered.length; index += 1) {
       const job = ordered[index];
@@ -95,7 +116,8 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       if (waitsInPass(job)) skipped += 1;
       else {
         try {
-          const follower = followerOf.get(job.id);
+          const follower =
+            job.kind === "evidence" ? proofFollowerOf(job, jobs) : followerOf.get(job.id);
           // A check that fails pairs nothing: the two go the plain way, one signature each.
           const budget =
             follower && context.sendsWith
@@ -121,7 +143,17 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
             count(job, pair.lead);
             count(follower, pair.follower);
           } else {
-            count(job, await deps.scheduler.schedule(() => processJob(job.id, context)));
+            const scope =
+              job.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
+            count(
+              job,
+              await deps.scheduler.schedule(() =>
+                processJob(job.id, context, {
+                  claimScope: scope,
+                  ...(job.kind === "evidence" ? { observedFollower: follower?.id ?? null } : {}),
+                })
+              )
+            );
           }
         } catch (error) {
           failed += 1;
@@ -134,6 +166,45 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     const result = { processed, failed, skipped };
     deps.events.emit("queue:sync-completed", { result });
     return result;
+  };
+
+  const processProofAct = async (job: Job, context: Parameters<typeof processJob>[1]) => {
+    const planAndSend = async () => {
+      const jobs = await deps.store.getJobs({ userAddress: job.userAddress, synced: false });
+      const pair = proofAndSendPair(jobs, job.id);
+      const canStartPair =
+        context.explicit &&
+        pair &&
+        !hasRecordedSend(pair.proof) &&
+        !hasRecordedSend(pair.send) &&
+        !retainedWorkBroadcast(pair.proof.id) &&
+        !retainedWorkBroadcast(pair.send.id);
+      const budget = canStartPair
+        ? await proofAndSendBudget(
+            context.transactionSender,
+            pair.proof.chainId || deps.config.defaultChainId
+          )
+        : null;
+      if (!pair || !budget) {
+        const result = await processJob(job.id, context, {
+          observedFollower: job.kind === "evidence" ? (pair?.send.id ?? null) : undefined,
+        });
+        return { result, changed: result.error === PROOF_FOLLOWER_CHANGED };
+      }
+      await recovery.retryJob(job.id === pair.proof.id ? pair.send.id : pair.proof.id);
+      const { lead, follower } = await processTogether(processJob, {
+        leadJobId: pair.proof.id,
+        followerJobId: pair.send.id,
+        context,
+        batchBudget: budget,
+      });
+      return {
+        result: job.id === pair.proof.id ? lead : follower,
+        changed: lead.error === PROOF_FOLLOWER_CHANGED,
+      };
+    };
+    const first = await planAndSend();
+    return first.changed ? (await planAndSend()).result : first.result;
   };
 
   return {
@@ -151,19 +222,10 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       const identity = commitmentJobIdentity(kind, persistedPayload);
       if (identity) {
         const existingJobs = await deps.store.getJobs({ userAddress, kind: String(kind) });
-        const existing = existingJobs.find(
-          (job) =>
-            !isTerminallyFailedJob(job) && commitmentJobIdentity(job.kind, job.payload) === identity
-        );
+        const existing = matchingCommitmentJob(existingJobs, kind, persistedPayload);
         if (existing) {
-          const queued = payloadWithoutSendRecord(existing);
-          if (
-            canonicalJobPayload(queued) !== canonicalJobPayload(persistedPayload) &&
-            !isSameCreationPlacedAgain(existing.kind, queued, persistedPayload)
-          ) {
-            throw new Error(`offline_job_identity_conflict:${identity}`);
-          }
-          return existing.id;
+          if (!existing.same) throw new Error(`offline_job_identity_conflict:${existing.identity}`);
+          return existing.job.id;
         }
       }
 
@@ -207,7 +269,55 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       return jobId;
     },
 
-    processJob,
+    async addProofAndSend(proof, owner, chainId) {
+      if (!owner) throw new Error("userAddress is required when adding a job");
+      const prepared = deps.admission.prepare({
+        kind: "evidence",
+        payload: proof,
+        chainId,
+        userAddress: owner,
+      });
+      const send = deps.admission.prepare({
+        kind: "confirmation",
+        payload: {
+          action: "submit",
+          commitmentId: proof.commitmentId,
+          gardenAddress: proof.gardenAddress,
+        },
+        chainId,
+        userAddress: owner,
+      });
+      const isOnline = deps.connectivity.isOnline();
+      deps.analytics.storageWarning("evidence", await getCachedStorageQuota(), isOnline);
+      const { added, ...admitted } = await deps.store.addProofAndSend({
+        proof: prepared,
+        send,
+        owner,
+        chainId,
+      });
+      for (const job of added) {
+        deps.analytics.jobCreated(job.kind, isOnline, chainId);
+        deps.events.emit("job:added", { jobId: job.id, job });
+      }
+      requestSync();
+      return admitted;
+    },
+
+    async processJob(jobId, context) {
+      let job: Job | undefined;
+      try {
+        job = await deps.store.getJob(jobId);
+      } catch (error) {
+        // The processor can report a held lease without claiming it or sending this job.
+        return processJob(jobId, context, { lookupFailure: { error } });
+      }
+      if (job && (job.kind === "evidence" || job.kind === "confirmation"))
+        return processProofAct(job, context);
+      const scope = job?.kind === "claim" ? claimScope(job.userAddress, job.payload) : undefined;
+      return processJob(jobId, context, {
+        claimScope: scope === context.takeUpScope ? undefined : scope,
+      });
+    },
 
     processTogether: (leadJobId, followerJobId, context, batchBudget) =>
       processTogether(processJob, { leadJobId, followerJobId, context, batchBudget }),
@@ -247,10 +357,15 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
     onSyncCompleted(listener) {
       return deps.events.on("queue:sync-completed", ({ result }) => listener(result));
     },
+    onSyncRequested(listener) {
+      return deps.events.on("queue:sync-requested", listener);
+    },
     onBackgroundSyncRequested(listener) {
       return deps.events.on("background:sync-requested", listener);
     },
     async cleanup() {
+      clearTimeout(claimWake);
+      claimWake = undefined;
       detachLifecycle();
       await deps.store.cleanup();
     },

@@ -1,7 +1,13 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import type { ProofComposerStatus } from "@green-goods/shared/hooks/client-ui/commitment/proof-controller.types";
-import { RiErrorWarningLine, RiLoader4Line, RiSearchLine, RiWifiOffLine } from "@remixicon/react";
+import {
+  RiCheckboxCircleLine,
+  RiErrorWarningLine,
+  RiLoader4Line,
+  RiSearchLine,
+  RiWifiOffLine,
+} from "@remixicon/react";
 import { useIntl } from "react-intl";
 
 import { TopNav } from "@/components/Navigation";
@@ -16,11 +22,15 @@ export type ProofStateKind = Exclude<ProofComposerStatus, "ready">;
  */
 export function ProofState({
   kind,
+  canSendForConfirmation,
   onBack,
+  onOpenPromise,
   onRetry,
 }: {
   kind: ProofStateKind;
+  canSendForConfirmation: boolean;
   onBack: () => void;
+  onOpenPromise: () => void;
   onRetry?: () => void;
 }) {
   const { formatMessage } = useIntl();
@@ -69,6 +79,24 @@ export function ProofState({
             title={formatMessage({
               id: kind === "restoringDraft" ? "app.proof.draft.loading" : "app.commitment.loading",
             })}
+          />
+        ) : kind === "proofIn" ? (
+          <EmptyState
+            icon={<RiCheckboxCircleLine />}
+            title={formatMessage({ id: "app.proof.proofIn.title" })}
+            description={
+              canSendForConfirmation
+                ? formatMessage(
+                    { id: "app.proof.proofIn.body" },
+                    { action: formatMessage({ id: "app.commitment.act.sendForConfirmation" }) }
+                  )
+                : undefined
+            }
+            action={
+              <Button type="button" onClick={onOpenPromise}>
+                {formatMessage({ id: "app.proof.proofIn.openPromise" })}
+              </Button>
+            }
           />
         ) : kind === "closed" ? (
           <EmptyState

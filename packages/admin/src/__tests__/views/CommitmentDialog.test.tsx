@@ -268,6 +268,7 @@ function controller(overridesWithCommitment: ControllerOverrides = {}): Commitme
     isDue: false,
     hasPendingJob: false,
     can: can(),
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,
@@ -869,6 +870,26 @@ describe("CommitmentDialogPanel (W10)", () => {
     );
     const acts = mocks.controller!.acts;
     await waitFor(() => expect(acts.markReady).toHaveBeenCalledWith("because"));
+  });
+
+  it.each([
+    ["checking", /checking whether this promise can be marked ready/i],
+    ["incomplete", /latest decisions for linked work must be recorded/i],
+    ["unavailable", /couldn.t check whether this promise can be marked ready/i],
+  ] as const)("explains the %s Mark Ready check without blocking cancellation", (status, message) => {
+    mocks.controller = controller({
+      can: can({ markReady: false, cancel: true }),
+      markReadyStatus: status,
+    });
+    renderPanel();
+
+    expect(screen.getByRole("button", { name: /mark ready/i })).toBeDisabled();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+    if (status === "unavailable") {
+      fireEvent.click(screen.getByRole("button", { name: /read again/i }));
+      expect(mocks.controller?.refetch).toHaveBeenCalledOnce();
+    }
   });
 
   it("confirms steward reconciliation without exposing raw decision ids", async () => {

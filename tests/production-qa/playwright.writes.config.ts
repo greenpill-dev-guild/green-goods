@@ -9,6 +9,7 @@
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { loadQaProfile } from "../fixtures/qa-cdp";
+import { GATE_PREVIEWS } from "../fixtures/qa-write-safety";
 import readOnly from "./playwright.config";
 
 const profile = loadQaProfile(process.env, { needsCdp: false });
@@ -20,6 +21,9 @@ const out = join(profile.evidenceDir, "production-qa-writes");
  * as a word of its own.
  */
 const FIXTURE_STEP = /(?:^| )QA-FIXTURE-[A-Z0-9-]+ /;
+
+/** A read-only preview another file's write step waits on (GATE_PREVIEWS), matched the same way. */
+const GATE_PREVIEW = new RegExp(`(?:^| )(?:${GATE_PREVIEWS.join("|")}) `);
 
 export default defineConfig({
   ...readOnly,
@@ -34,8 +38,11 @@ export default defineConfig({
   // dependencies: Playwright runs a dependency project's tests whatever --grep says, which would
   // spend approvals for fixture steps the run never asked for. A case whose fixture failed finds it
   // missing or unready and is Blocked by its own checks.
+  // The gate previews go first of all, so a write step (a role restore included) never finds its
+  // preview unrun only because that preview's file sorts later.
   projects: [
-    { name: "fixtures", grep: FIXTURE_STEP },
-    { name: "cases", grepInvert: FIXTURE_STEP },
+    { name: "previews", grep: GATE_PREVIEW },
+    { name: "fixtures", grep: FIXTURE_STEP, grepInvert: GATE_PREVIEW },
+    { name: "cases", grepInvert: [FIXTURE_STEP, GATE_PREVIEW] },
   ],
 });

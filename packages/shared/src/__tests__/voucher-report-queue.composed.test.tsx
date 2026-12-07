@@ -10,22 +10,21 @@
  */
 
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVoucherConsole } from "../hooks/admin-ui/pool/useVoucherConsole";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherBooking,
 } from "../modules/commitment-pooling/voucher-console";
+import { jobQueueDB } from "../modules/job-queue/db";
 import type { JobExecution, JobQueueHandle } from "../modules/job-queue/ports";
 import { createJobQueue } from "../modules/job-queue/queue";
+import { acquireWorkJobs } from "../modules/work/work-confirmation";
 import type { Address } from "../types/domain";
 import type { Job } from "../types/job-queue";
 import { createTestQueryClient } from "./test-utils/query-client";
 import { renderHookWithProviders } from "./test-utils/render-helpers";
-import {
-  createInMemoryJobQueueStore,
-  createJobQueueDependencies,
-} from "./test-utils/job-queue-fakes";
+import { createJobQueueDependencies } from "./test-utils/job-queue-fakes";
 
 const STEWARD = "0x00000000000000000000000000000000000000a1" as Address;
 const PROVIDER = "0x00000000000000000000000000000000000000b2" as Address;
@@ -102,13 +101,21 @@ const entry = (usableHours: number) => ({
 
 /** The real queue, with an executor that answers each kind as the test says. */
 function setUp(answers: { evidence: string[]; confirmation: string[] }) {
-  const store = createInMemoryJobQueueStore();
+  const store = jobQueueDB;
   const execute = vi.fn(async (_id: string, job: Job): Promise<JobExecution> => {
     const answer = answers[job.kind as "evidence" | "confirmation"].shift() ?? "complete";
     if (answer !== "complete") throw new Error(answer);
     return { status: "complete", txHash: TX };
   });
-  harness.queue = createJobQueue(createJobQueueDependencies({ store, executors: { execute } }));
+  harness.queue = createJobQueue(
+    createJobQueueDependencies({
+      store,
+      executionClaims: {
+        acquire: (jobId, scope) => acquireWorkJobs(scope ? [scope, jobId] : [jobId]),
+      },
+      executors: { execute },
+    })
+  );
   const acts = renderHookWithProviders(
     () => useVoucherConsole({ chainId: 42161, garden: GARDEN }),
     {
@@ -122,6 +129,10 @@ function setUp(answers: { evidence: string[]; confirmation: string[] }) {
 
 describe("Report Visit over the real queue, for a wallet steward", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(async () => {
+    const jobs = await jobQueueDB.getJobs({ userAddress: STEWARD });
+    await Promise.all(jobs.map(({ id }) => jobQueueDB.deleteJob(id)));
+  });
 
   it("clears a declined report, so pressing again with the same entry sends it", async () => {
     const { store, acts, sent } = setUp({ evidence: [DECLINE], confirmation: [] });

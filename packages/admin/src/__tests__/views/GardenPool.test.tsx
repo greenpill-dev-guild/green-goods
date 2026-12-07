@@ -718,13 +718,14 @@ describe("GardenPoolTab (W7)", () => {
         { ...queued, jobId: "job-a", title: "Compost workshop" },
         { ...queued, jobId: "job-b", title: "Seed swap", direction: "REQUEST" as const },
         { ...queued, jobId: "job-c", title: "Tool library" },
+        { ...queued, jobId: "job-d", title: "Garden signs" },
       ],
-      queuedPhase: (jobId: string) =>
-        jobId === "job-b"
-          ? { status: "signing", key: "job-b" }
-          : jobId === "job-c"
-            ? { status: "failed", key: "job-c" }
-            : { status: "idle" },
+      queuedPhase: (jobId: string) => {
+        if (jobId === "job-b") return { status: "signing", key: jobId };
+        if (jobId === "job-c") return { status: "failed", key: jobId };
+        if (jobId === "job-d") return { status: "confirming", key: jobId, hash: "0x1234" };
+        return { status: "idle" };
+      },
     });
     renderTab();
     const rows = within(screen.getByTestId("pool-queued")).getAllByRole("listitem");
@@ -732,7 +733,10 @@ describe("GardenPoolTab (W7)", () => {
     expect(phaseLine(rows[0])).toBeNull();
     expect(within(rows[0]).getByText("Not sent")).toBeInTheDocument();
     // The act in flight takes the pill and leads the details, and its line is still announced.
-    expect(within(rows[1]).getByText("Confirming…")).toBeInTheDocument();
+    const pill = (row: HTMLElement) => row.querySelector('[role="status"][title]');
+    expect(pill(rows[1])).toHaveTextContent("Confirm in your wallet");
+    expect(within(rows[1]).queryByText("Confirming…")).not.toBeInTheDocument();
+    expect(pill(rows[3])).toHaveTextContent("Confirming…");
     expect(phaseLine(rows[1])).toHaveAttribute("role", "status");
     expect(phaseLine(rows[1])).toHaveTextContent("Confirm in your wallet");
     expect(rows[1].querySelector(".gg-item-row-details")).toHaveTextContent(

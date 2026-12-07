@@ -1,11 +1,5 @@
 /**
- * useCommitmentDialogController Hook
- *
- * One commitment in the steward's dialect (W10, uiux-spec §6.7): the
- * record with its roster, claims, requirements and timeline, the reader's
- * authority over it, and the acts that authority and the record's state
- * allow. The admin dialog renders from this and never asks the chain or the
- * indexer itself.
+ * The promise inspector's reads, steward authority, and available acts.
  *
  * Ordinary confirmation uses the reader's seat. Fallback requires an unreachable
  * ordinary path and excludes contributors. Local garden authority takes precedence
@@ -15,7 +9,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommitmentDialogController, DisputeResolutionKey } from "./controller.types";
 
 import { INDEXER_LAG_SCHEDULE_MS, STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
@@ -53,7 +47,10 @@ import { useClaimDecisions } from "./useClaimDecisions";
 import { useCommitmentQueuedSends } from "./useCommitmentQueuedSends";
 import { useEditsTermsFromGroup } from "./useEditsTermsFromGroup";
 import { claimActKey } from "../../../modules/transactions/act-phase";
-import { useCommitmentWorkDecisions } from "../../commitment-pooling/useCommitmentWorkDecisions";
+import {
+  useCommitmentWorkDecisions,
+  useMarkReadyCheck,
+} from "../../commitment-pooling/useCommitmentWorkDecisions";
 import {
   useCommitment,
   useCommitmentActivity,
@@ -258,8 +255,6 @@ export function useCommitmentDialogController(input: {
     : false;
   const membershipNotRequired = isConfirmerByAccount(commitment, viewer);
 
-  // Twelve plain booleans off already-derived state: cheaper to recompute than
-  // to memoise behind a fifteen-entry dependency list.
   const can = selectCommitmentActPermissions({
     commitment,
     viewer,
@@ -283,6 +278,14 @@ export function useCommitmentDialogController(input: {
       !mutation.isPending,
   });
 
+  const { status: markReadyStatus, refetch: refetchMarkReady } = useMarkReadyCheck({
+    chainId,
+    commitmentId,
+    account: viewer,
+    enabled: can.markReady && isOnline,
+  });
+  const canMarkReady =
+    can.markReady && (markReadyStatus === "eligible" || markReadyStatus === "notApplicable");
   const reconciliationBatch = selectNextWorkDecisionSyncBatch(
     workDecisions.reconciliationCandidates
   );
@@ -324,8 +327,10 @@ export function useCommitmentDialogController(input: {
           reason,
           gardenAddress: garden,
         }),
-      markReady: (reason: string) =>
-        mutation.mutateAsync({ action: "markReadyForConfirmation", commitmentId, reason }),
+      markReady: async (reason: string) => {
+        if (!canMarkReady || !isOnline) throw new Error("Mark Ready is unavailable");
+        return mutation.mutateAsync({ action: "markReadyForConfirmation", commitmentId, reason });
+      },
       sendForConfirmation: queued.sendForConfirmation,
       attachAssessment: (assessmentUID: `0x${string}`) =>
         mutation.mutateAsync({ action: "attachAssessment", commitmentId, assessmentUID }),
@@ -391,6 +396,8 @@ export function useCommitmentDialogController(input: {
       queued,
       commitmentId,
       garden,
+      canMarkReady,
+      isOnline,
       reconciliationBatch,
       reconciliationDecisionUIDs,
       detailQuery,
@@ -400,17 +407,15 @@ export function useCommitmentDialogController(input: {
     ]
   );
 
-  const refetch = useCallback(
-    () =>
-      Promise.all([
-        detailQuery.refetch(),
-        activity.refetch(),
-        poolsQuery.refetch(),
-        cycleQuery.refetch(),
-        workDecisions.refetch(),
-      ]),
-    [detailQuery, activity, poolsQuery, cycleQuery, workDecisions]
-  );
+  const refetch = () =>
+    Promise.all([
+      detailQuery.refetch(),
+      activity.refetch(),
+      poolsQuery.refetch(),
+      cycleQuery.refetch(),
+      workDecisions.refetch(),
+      refetchMarkReady?.(),
+    ]);
 
   // A query that never ran leaves no record; that is unavailable, not missing.
   const unavailable = detailQuery.availability.status !== "available";
@@ -449,7 +454,8 @@ export function useCommitmentDialogController(input: {
     confirmation,
     isDue,
     hasPendingJob,
-    can,
+    can: { ...can, markReady: canMarkReady },
+    markReadyStatus,
     reconciliation: {
       candidates: workDecisions.reconciliationCandidates,
       count: workDecisions.reconciliationCandidates.length,

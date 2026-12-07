@@ -224,6 +224,34 @@ interface ReceiptFields {
 }
 
 /**
+ * The read-only previews a write step in another file waits on (previewPassed in qa-membership.ts
+ * and app-join-request.writes.ts, memberStatePassed in garden-membership.writes.ts). The writes
+ * config runs these first in a job, whatever their file, so a role restore never stops Blocked
+ * because its preview's file sorts after it. A gate missing here fails loudly when it is read.
+ */
+export const GATE_PREVIEWS = [
+  "QA-DEPARTURE-SHEET",
+  "QA-GARDEN-JOINING",
+  "QA-JOIN-APP-QUEUE",
+  "QA-JOIN-ASK-FORM",
+  "QA-JOIN-QUEUE",
+  "QA-MEMBER-PASTE",
+  "QA-MEMBER-ROLES",
+  "QA-MEMBER-STATE",
+  "QA-STEWARD-ENTRY",
+  "QA-STEWARD-QUEUE",
+] as const;
+
+/** A write step's gate: `preview` must be one GATE_PREVIEWS names, and have passed in this job. */
+export function gatePreviewVerdict(preview: string, evidenceDir: string): PreviewDecision {
+  if (!(GATE_PREVIEWS as readonly string[]).includes(preview))
+    throw new Error(
+      `${preview} gates a write step but is not in GATE_PREVIEWS (tests/fixtures/qa-write-safety.ts), so the writes config would not run it first`
+    );
+  return previewVerdict(preview, evidenceDir);
+}
+
+/**
  * Whether the live case may write: its read-only preview (a `QA-*` case in the same file) must
  * have passed in this job and environment, as its receipt in `evidenceDir` says. The receipt
  * carries the preview's final verdict, so a refused write or an injected-state failure at its
