@@ -15,6 +15,7 @@ import type {
   GardenJoinRequestQueueItem,
   GardenJoinRequestSelfRecord,
 } from "../../packages/shared/src/public-contracts/join-requests";
+import { appears } from "./qa-app-promise";
 import { exactRole, hubMembers, membershipTarget } from "./qa-membership";
 import {
   blocked,
@@ -88,10 +89,9 @@ async function requesterDialog(qa: QaCase) {
   await skipTermsWhenAsked(page);
   await connectHubWallet(page);
   const noAccess = page.getByTestId("canvas-no-garden-access");
-  await expect(noAccess.or(page.getByTestId("main-sheet")).first()).toBeVisible({
-    timeout: 45_000,
-  });
-  if (!(await noAccess.isVisible()))
+  await expect(page.getByTestId("main-sheet")).toBeVisible({ timeout: 45_000 });
+  // The no-access state draws inside the main sheet, after it; isVisible() would not wait for it.
+  if (!(await appears(noAccess, 30_000)))
     blocked("Needs a QA requester without access to any Hub workspace.");
   await serviceReady(page);
   await noAccess
@@ -99,7 +99,11 @@ async function requesterDialog(qa: QaCase) {
     .click();
   const dialog = page.getByRole("dialog", { name: /Steward (?:Access|Request)/ });
   const search = dialog.getByRole("textbox", { name: "Garden name or link" });
-  if (await search.isVisible().catch(() => false)) {
+  const check = dialog.getByRole("button", { name: "Check Status", exact: true });
+  // The dialog opens on its garden chooser, or straight on the garden when the Hub already knows
+  // a request there: its review, or the request's status. Both of those offer Check Status.
+  await expect(search.or(check).first()).toBeVisible({ timeout: 45_000 });
+  if (await search.isVisible()) {
     await search.fill(garden);
     const option = dialog
       .getByRole("listitem")
@@ -108,7 +112,7 @@ async function requesterDialog(qa: QaCase) {
     await expect(option).toBeVisible({ timeout: 45_000 });
     await option.click();
   }
-  await expect(dialog.getByRole("heading", { name: "Review Your Request" })).toBeVisible();
+  await expect(check).toBeVisible({ timeout: 45_000 });
   return { page, dialog };
 }
 
@@ -220,8 +224,13 @@ test.describe("Read the steward request form without sending", () => {
   }) => {
     requesters();
     const { dialog } = await requesterDialog(qa);
-    await expect(dialog.getByRole("button", { name: "Send Request", exact: true })).toBeEnabled();
-    await expect(dialog.getByRole("button", { name: "Check Status", exact: true })).toBeVisible();
+    // A request left from an earlier run shows its status (with Withdraw) instead of the form.
+    await expect(
+      dialog
+        .getByRole("button", { name: "Send Request", exact: true })
+        .or(dialog.getByRole("button", { name: "Withdraw", exact: true }))
+        .first()
+    ).toBeEnabled();
   });
 });
 
@@ -241,9 +250,9 @@ test.describe("ADM-203 requester A asks", () => {
     const { a, b } = requesters();
     await expectNoRole(a, b);
     const { page, dialog } = await requesterDialog(qa);
+    // A pending request left by an earlier run is withdrawn first, so this job starts clean.
     const current = await readOwn(qa, page, dialog);
-    if (current?.state === "pending")
-      blocked("Requester A already has a pending steward request. Reconcile it before this job.");
+    if (current?.state === "pending") await withdraw(qa, page, dialog, current);
     await send(qa, page, dialog, a, "decline");
     expect(qa.broadcasts).toHaveLength(0);
   });
@@ -254,9 +263,9 @@ test.describe("ADM-203 requester B asks", () => {
   test("ADM-203 Requester B sends the steward request it will withdraw", async ({ qa }) => {
     const { b } = requesters();
     const { page, dialog } = await requesterDialog(qa);
+    // A pending request left by an earlier run is withdrawn first, so this job starts clean.
     const current = await readOwn(qa, page, dialog);
-    if (current?.state === "pending")
-      blocked("Requester B already has a pending steward request. Reconcile it before this job.");
+    if (current?.state === "pending") await withdraw(qa, page, dialog, current);
     await send(qa, page, dialog, b, "withdraw");
     expect(qa.broadcasts).toHaveLength(0);
   });
