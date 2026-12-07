@@ -1328,7 +1328,6 @@
   "app.admin.work.submit.another": "Enviar otro",
   "app.admin.work.submit.backToGarden": "Volver al jardín",
   "app.admin.work.submit.changeAction": "Cambiar acción",
-  "app.admin.work.submit.chooseActionDescription": "Elige la acción que documenta este trabajo.",
   "app.admin.work.submit.chooseActionTitle": "Elige una acción",
   "app.admin.work.submit.connectWallet": "Conecta tu billetera para enviar trabajo",
   "app.admin.work.submit.description": "Enviar trabajo en nombre de un jardinero para este jardín",

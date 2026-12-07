@@ -161,6 +161,7 @@ export function SubmitWorkStepContent({
           id="feedback"
           rows={3}
           error={showValidation ? errors.feedback?.message : undefined}
+          reserveMessage
           placeholder={formatMessage({ id: "app.admin.work.submit.feedbackPlaceholder" })}
           {...register("feedback")}
         />

@@ -8,10 +8,6 @@ import {
   AdminCardTitle,
 } from "./AdminCard";
 
-// ============================================================================
-// Line scale (DL-218)
-// ============================================================================
-
 /**
  * Text-line skeleton tiers matching the Hub's four type line boxes:
  * - `12/16`: meta / small labels (`type-meta`, `type-label-sm`)
@@ -63,10 +59,6 @@ export function AdminSkeletonLine({
 }
 
 AdminSkeletonLine.displayName = "AdminSkeletonLine";
-
-// ============================================================================
-// 88px item row skeleton
-// ============================================================================
 
 export interface AdminSkeletonItemRowProps {
   /** Match the loaded row's 56px lead: icon tile, circular avatar, or square photo. */
@@ -122,11 +114,7 @@ export function AdminSkeletonItemRow({
 
 AdminSkeletonItemRow.displayName = "AdminSkeletonItemRow";
 
-// ============================================================================
-// Card skeleton helper
-// ============================================================================
-
-export type AdminSkeletonLineEntry =
+type AdminSkeletonLineEntry =
   | AdminSkeletonLineSize
   | { size: AdminSkeletonLineSize; className?: string; barClassName?: string };
 
