@@ -20,7 +20,7 @@
  * @module modules/commitment-pooling/voucher-console
  */
 
-import { parseUnits, type Hex } from "viem";
+import { type Hex, parseUnits } from "viem";
 import type { Address } from "../../types/domain";
 import type { IssuerSafeThreshold } from "./service-access-wallet-types";
 
@@ -243,16 +243,6 @@ export interface VoucherIssuerReserve {
  */
 export type { IssuerSafeThreshold } from "./service-access-wallet-types";
 
-/**
- * `route-changed`: a reviewed voucher contract no longer matches its pin and needs a team review;
- * retrying cannot help. `chain-unreadable`: the route or a booking could not be read from chain.
- * `index-unavailable`: the indexer could not list the garden's bookings.
- */
-export type VoucherConsoleUnavailableReason =
-  | "route-changed"
-  | "chain-unreadable"
-  | "index-unavailable";
-
 export interface VoucherConsoleSnapshot {
   /** Labels live observations and keeps rehearsal seeds isolated from live refreshes. */
   evidence?: "onchain" | "local-rehearsal";
@@ -260,11 +250,8 @@ export interface VoucherConsoleSnapshot {
   incomplete?: boolean;
   /** Unavailable until the voucher pilot deployment is adopted and its reads are wired. */
   status: "observed" | "unavailable";
-  /**
-   * Why a live read is unavailable, so a steward can tell a contract change that needs review
-   * from a read that may succeed on retry. Absent on observed and rehearsal snapshots.
-   */
-  reason?: VoucherConsoleUnavailableReason;
+  /** Why a live read is unavailable (see VoucherConsoleUnavailableReason); absent otherwise. */
+  reason?: "route-changed" | "chain-unreadable" | "index-unavailable";
   /** The source time the read was taken at; checks never trust a device clock alone. */
   observedAt: number;
   asks: readonly VoucherAsk[];

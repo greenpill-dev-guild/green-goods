@@ -14,14 +14,12 @@ import {
   serviceUint,
 } from "./service-access-chain-values";
 import { serviceLiveCall } from "./service-access-live-commands";
-import { ServiceRouteChangedError } from "./service-access-live-route";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
-  type VoucherConsoleUnavailableReason,
   type VoucherIssuerReserve,
 } from "./voucher-console";
 import { readBookingHubDays } from "./voucher-console-hub-days";
@@ -32,6 +30,7 @@ import {
   voucherReserveTargets,
 } from "./voucher-reserve-live";
 import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
+import { unavailableReason, type VoucherConsoleUnavailableReason } from "./voucher-unavailable";
 import { voucherVisitHours } from "./voucher-visit-report";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
@@ -113,8 +112,7 @@ export async function readLiveVoucherConsole(
     logger.warn("Voucher discovery freshness is unknown", { error, garden: input.garden });
     return false;
   });
-  // The index lists candidates first; once every row has passed its identity check, a failure
-  // comes from the chain reads that own each booking.
+  // Once every index row passes its identity check, a failure comes from the chain reads.
   let failing: VoucherConsoleUnavailableReason = "index-unavailable";
   try {
     const result = await reader.query<{ VoucherServiceSetup: unknown[] }>(
@@ -135,7 +133,7 @@ export async function readLiveVoucherConsole(
     if (!Array.isArray(result.data.VoucherServiceSetup))
       throw new Error("Voucher console discovery unavailable");
     const seen = new Set<Hex>();
-    const candidates: { setupId: Hex; commitmentId: string; buyer: unknown }[] = [];
+    const candidates: { setupId: Hex; commitmentId: bigint; buyer: Address }[] = [];
     // The issuer's live offers in this garden as read, for the terms they share.
     const offers = new Map<bigint, { revision: bigint; unitLabel: string; serviceUnits: bigint }>();
     for (const value of result.data.VoucherServiceSetup.slice(0, 100)) {
@@ -164,7 +162,8 @@ export async function readLiveVoucherConsole(
       )
         throw new Error("Voucher console discovery identity mismatch");
       seen.add(setupId);
-      candidates.push({ setupId, commitmentId: row.commitmentId, buyer: row.buyer });
+      const commitmentId = serviceUint(BigInt(row.commitmentId));
+      candidates.push({ setupId, commitmentId, buyer: serviceAddress(row.buyer) });
     }
     failing = "chain-unreadable";
     const asks: VoucherAsk[] = [];
@@ -172,11 +171,7 @@ export async function readLiveVoucherConsole(
     // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
     let awaitingActivation = false;
     for (const { setupId, commitmentId, buyer } of candidates) {
-      const { snapshot: source, setup } = await ctx.booking(
-        serviceUint(BigInt(commitmentId)),
-        serviceAddress(buyer),
-        setupId
-      );
+      const { snapshot: source, setup } = await ctx.booking(commitmentId, buyer, setupId);
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
       // Only the offers paid in this garden's own issuer's vouchers say its reserve's terms.
       const voucher = source.offer?.voucher;
@@ -187,7 +182,7 @@ export async function readLiveVoucherConsole(
         same(voucher.asset.token, asset.token) &&
         same(voucher.issuer, asset.issuer)
       )
-        offers.set(serviceUint(BigInt(commitmentId)), {
+        offers.set(commitmentId, {
           revision: source.offer.revision,
           unitLabel: source.offer.unitLabel,
           serviceUnits: source.offer.serviceUnits,
@@ -329,21 +324,11 @@ export async function readLiveVoucherConsole(
       !(await current);
   } catch (error) {
     snapshot.status = "unavailable";
-    snapshot.reason = unavailableReason(error, failing);
-    logger.warn("Voucher console discovery is unavailable", {
-      error,
-      reason: snapshot.reason,
-      garden: input.garden,
-    });
+    const reason = unavailableReason(error, failing);
+    snapshot.reason = reason;
+    logger.warn("Voucher discovery is unavailable", { error, reason, garden: input.garden });
   }
   return snapshot;
-}
-
-function unavailableReason(
-  error: unknown,
-  otherwise: VoucherConsoleUnavailableReason
-): VoucherConsoleUnavailableReason {
-  return error instanceof ServiceRouteChangedError ? "route-changed" : otherwise;
 }
 
 /**
