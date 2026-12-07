@@ -12,11 +12,13 @@ import {
   call,
   expectPrompts,
   isContributor,
+  jobFixture,
   moduleAddress,
   openPromise,
   openWatchedApp,
   poolPromises,
   readPromise,
+  SERVICE_FIXTURES,
   STATE,
   type LocalContext,
 } from "./qa-app-promise";
@@ -35,18 +37,21 @@ async function readyForSteward(app: Page, ctx: LocalContext): Promise<bigint> {
     ctx,
     "state:{_eq:READY_FOR_CONFIRMATION},commitmentType:{_eq:SUPPORT_SERVICE}"
   );
-  for (const id of ids) {
-    const row = await readPromise(id);
-    if (row.poolId !== ctx.poolId || row.state !== STATE.ready || row.commitmentType !== 1)
-      continue;
-    if (await isContributor(id, ctx.creator)) continue;
-    const named = ((await read("getConfirmers", id)) as string[]).map((a) => getAddress(a));
-    const forWhom = row.direction === 1 ? row.creator : row.counterparty;
-    if (named.length ? named.includes(ctx.creator) : getAddress(forWhom) === ctx.creator) return id;
-  }
+  for (const id of ids) if (await confirmableBySteward(ctx, id)) return id;
   return blocked(
     "Needs a service promise ready for confirmation in the test garden with the QA steward as an eligible confirmer outside its team."
   );
+}
+
+/** Whether the QA steward may confirm the ready service promise now, from outside its team. */
+async function confirmableBySteward(ctx: LocalContext, id: bigint): Promise<boolean> {
+  const row = await readPromise(id);
+  if (row.poolId !== ctx.poolId || row.state !== STATE.ready || row.commitmentType !== 1)
+    return false;
+  if (await isContributor(id, ctx.creator)) return false;
+  const named = ((await read("getConfirmers", id)) as string[]).map((a) => getAddress(a));
+  const forWhom = row.direction === 1 ? row.creator : row.counterparty;
+  return named.length ? named.includes(ctx.creator) : getAddress(forWhom) === ctx.creator;
 }
 
 /** Presses the promise's confirm act and the sheet's confirm, which asks the wallet. */
@@ -75,18 +80,33 @@ function queuedConfirmation(app: Page) {
   };
 }
 
-/** The steward's context and the promise, and the exact call its confirmation must be. */
-async function stewardPromise(app: Page) {
+/**
+ * The steward's context and the promise, and the exact call its confirmation must be: the case's
+ * own ready fixture from this job (SERVICE_FIXTURES) for a catalog case, otherwise the oldest.
+ */
+async function stewardPromise(app: Page, caseId?: "PWA-130" | "PWA-131") {
   const ctx = await context();
   if (!ctx.canSeed) blocked("Needs the QA steward to steward the test garden.");
-  const id = await readyForSteward(app, ctx);
+  let id: bigint;
+  if (caseId) {
+    const fixture = SERVICE_FIXTURES[caseId];
+    id = await jobFixture(fixture, ctx);
+    if (!(await confirmableBySteward(ctx, id)))
+      blocked(
+        `This job's ${fixture} request is not ready for the QA steward to confirm; the gardener takes it up, adds proof and sends it first.`
+      );
+  } else id = await readyForSteward(app, ctx);
   return { ctx, id, expected: call("confirmFulfillment", [id]) };
 }
 
 /** Starts the confirmation with its prompt held, then closes the App's tab. */
-async function confirmThenCloseTab(qa: QaCase, answer: "pass" | "close") {
+async function confirmThenCloseTab(
+  qa: QaCase,
+  answer: "pass" | "close",
+  caseId: "PWA-130" | "PWA-131"
+) {
   const app = await openWatchedApp(qa, ["hold"]);
-  const { ctx, id, expected } = await stewardPromise(app);
+  const { ctx, id, expected } = await stewardPromise(app, caseId);
   await qa.authorizeWrite(app, ctx.garden, {
     requests: [],
     contracts: [moduleAddress],
@@ -140,7 +160,7 @@ test.describe("Lost confirmations", () => {
   test("PWA-130 A lost approval decision that was sent is found without another send", async ({
     qa,
   }) => {
-    const { id, reopened } = await confirmThenCloseTab(qa, "pass");
+    const { id, reopened } = await confirmThenCloseTab(qa, "pass", "PWA-130");
     await landedOnce(qa);
     const row = queuedConfirmation(reopened);
     await expect(row.notice).toContainText("May already be sent", { timeout: 90_000 });
@@ -166,7 +186,7 @@ test.describe("Lost confirmations", () => {
     qa,
   }) => {
     test.setTimeout(55 * 60_000);
-    const { id, reopened, asked } = await confirmThenCloseTab(qa, "close");
+    const { id, reopened, asked } = await confirmThenCloseTab(qa, "close", "PWA-131");
     const looks: { at: number; outcome: "held" | "reopened" }[] = [];
     let row = queuedConfirmation(reopened);
     for (;;) {

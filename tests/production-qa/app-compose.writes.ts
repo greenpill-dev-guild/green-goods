@@ -16,7 +16,7 @@ import { arbitrum } from "viem/chains";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
-import { appears, memberContext, readPromise } from "./qa-app-promise";
+import { appears, memberContext, readPromise, SERVICE_FIXTURES } from "./qa-app-promise";
 import { metadata } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
@@ -32,11 +32,14 @@ import {
 } from "./qa-test";
 
 type Composed = "PWA-081" | "PWA-108" | "PWA-109";
-/**
- * The fixture requests PWA-134 and PWA-119 start from (app-linked-work.writes.ts), and the ones the
- * passkey's PWA-112, PWA-120 and PWA-121 take up (app-passkey-queue.writes.ts).
- */
-type Fixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS" | "QA-FIXTURE-PASSKEY-REQUEST";
+/** The fixture requests PWA-134 and PWA-119 start from (app-linked-work.writes.ts). */
+type WorkFixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS";
+/** The service requests the Lane B App cases start from (qa-app-promise.ts). */
+const SERVICE_FIXTURE_IDS = Object.values(SERVICE_FIXTURES);
+type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
+/** The help requests the passkey's PWA-112, PWA-120 and PWA-121 take up (app-passkey-queue.writes.ts). */
+type PasskeyFixture = "QA-FIXTURE-PASSKEY-REQUEST";
+type Fixture = WorkFixture | ServiceFixture | PasskeyFixture;
 type Placed = Composed | Fixture;
 
 interface Spec {
@@ -67,7 +70,8 @@ const WORK_REQUEST = {
   doneBody: "Neighbors can see it and offer to help once it lands.",
 } as const;
 
-const HELP_REQUEST = {
+/** An open help-or-service request, for a fixture someone takes up at once. */
+const SERVICE_REQUEST = {
   direction: "request",
   kind: "Help or a service",
   work: false,
@@ -78,6 +82,8 @@ const HELP_REQUEST = {
     /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
   doneBody: "Neighbors can see it and offer to help once it lands.",
   rows: 1,
+  claim: "OPEN",
+  days: 30,
 } as const;
 
 /** What each case places, and the words the composer shows for it. */
@@ -97,12 +103,17 @@ const SPECS: Record<Placed, Spec> = {
   },
   // Approval-gated, so a synthetic Request waits for a steward instead of a stranger.
   "PWA-108": { ...WORK_REQUEST, rows: 1, claim: "APPROVAL_GATED", days: 7 },
-  "PWA-109": { ...HELP_REQUEST, claim: "APPROVAL_GATED", days: 7 },
+  "PWA-109": { ...SERVICE_REQUEST, claim: "APPROVAL_GATED", days: 7 },
   // Open, so the QA gardener takes them up at once; a month, so the linked Work has time.
   "QA-FIXTURE-LINKED-WORK": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
   "QA-FIXTURE-TWO-WORKS": { ...WORK_REQUEST, rows: 2, claim: "OPEN", days: 30 },
-  // Open, so the passkey account takes each up at once.
-  "QA-FIXTURE-PASSKEY-REQUEST": { ...HELP_REQUEST, claim: "OPEN", days: 30 },
+  // Open, with an open team and a month to run, so each case's own step can follow at once.
+  ...(Object.fromEntries(SERVICE_FIXTURE_IDS.map((id) => [id, SERVICE_REQUEST])) as Record<
+    ServiceFixture,
+    Spec
+  >),
+  // The same, for the passkey account's take-ups.
+  "QA-FIXTURE-PASSKEY-REQUEST": SERVICE_REQUEST,
 };
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
@@ -381,6 +392,9 @@ test.describe("Fixture request preview", () => {
   test("QA-FIXTURE-REQUEST-FORM Walk the steward's open two-Work garden request to an enabled Ask for This Work", async ({
     qa,
   }) => preview(qa, "QA-FIXTURE-TWO-WORKS"));
+  test("QA-FIXTURE-SERVICE-FORM Walk the steward's open service request to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-PROOF"));
   test("QA-FIXTURE-PASSKEY-REQUEST-FORM Walk the steward's open help request to an enabled Make This Request", async ({
     qa,
   }) => preview(qa, "QA-FIXTURE-PASSKEY-REQUEST"));
@@ -394,6 +408,13 @@ test.describe("Fixture requests for linked Work", () => {
   test("QA-FIXTURE-TWO-WORKS Place an open garden-work request for two Learning Reflections as the steward", async ({
     qa,
   }) => place(qa, "QA-FIXTURE-TWO-WORKS"));
+});
+
+test.describe("Fixture service requests for the Lane B App cases", () => {
+  test.use({ identity: "steward", writes: true });
+  for (const id of SERVICE_FIXTURE_IDS)
+    test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
+      place(qa, id));
 });
 
 test.describe("Fixture requests for the passkey's take-ups", () => {

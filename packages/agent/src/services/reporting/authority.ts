@@ -10,6 +10,7 @@ import { commitLifecycle, lifecycleState } from "./coordinator/draft-commit";
 import { askGrantChoice, gardenLabel } from "./coordinator/prompting";
 import { inTransaction } from "./database";
 import { loadDraft } from "./drafts";
+import { isFirstReport } from "./first-report";
 import { grantUsability, liveGrant } from "./grants-store";
 import { enqueueJob, type ClaimedJob } from "./jobs";
 import { conversationRealm, participantWriter } from "./notify";
@@ -21,8 +22,9 @@ import type { JobOutcome } from "./worker";
 /**
  * Chooses how a confirmed report will be authorized. It links an account when none is bound, asks
  * for publication consent naming that account when the confirmation predates the link, checks the
- * account's current garden role, then picks exact owner signing (EOAs and Kernel sign-once) or a
- * usable delegated grant. A missing role keeps the draft; nothing here signs or publishes.
+ * account's current garden role, then picks exact owner signing (EOAs, Kernel sign-once and a
+ * Kernel account's first report) or a usable delegated grant. A missing role keeps the draft;
+ * nothing here signs or publishes.
  */
 export interface AuthorityDeps {
   core: ReportingCore;
@@ -178,12 +180,17 @@ export async function resolveAuthority(deps: AuthorityDeps, job: ClaimedJob): Pr
       : unusable === "exhausted" || (unusable === null && outOfGas)
         ? "grant.spent"
         : null;
+  // A first report is signed by itself; reporting in chat is offered once it lands.
+  const first =
+    grant === null && isFirstReport(core, { chainId: garden.chainId, account: account.address });
   const mode =
     account.kind === "eoa" || !delegationReady || spent
       ? "owner"
       : unusable === null && grant !== null
         ? "delegated"
-        : "grant_choice";
+        : first
+          ? "owner"
+          : "grant_choice";
 
   inTransaction(core.db, () => {
     const current = loadDraft(core, draft.id);

@@ -14,6 +14,7 @@ import {
   designatedPool,
   dialogNamed,
   holdSends,
+  jobPromise,
   NOTHING_CHANGED,
   poolConsole,
   poolingCall,
@@ -525,12 +526,20 @@ async function openSeeded(qa: QaCase, mode: Mode) {
 }
 
 async function approveClaim(qa: QaCase, mode: Mode) {
-  const { garden, pool } = await designatedPool();
+  const { garden, signer, pool } = await designatedPool();
   if (pool.state !== 3) blocked("Needs an open QA pool; a paused pool holds take-up requests.");
   const { hub } = await poolConsole(qa, garden);
   const card = hub.getByTestId("pool-claims");
   await expect(card).toBeVisible({ timeout: 45_000 });
-  const waiting = card.locator('[data-testid^="pool-claim-"][data-state="waiting"]');
+  // The write approves only the ask on this job's gated offer (QA-FIXTURE-GATED-OFFER), never the
+  // decline fixture's ask PWA-103 handles.
+  const target =
+    mode === "write" ? `pool-claim-${await jobPromise("QA-FIXTURE-GATED-OFFER", signer)}` : "";
+  const waiting = card.locator(
+    target
+      ? `[data-testid="${target}"][data-state="waiting"]`
+      : '[data-testid^="pool-claim-"][data-state="waiting"]'
+  );
   const found = await waiting
     .first()
     .waitFor({ timeout: 30_000 })
@@ -539,12 +548,16 @@ async function approveClaim(qa: QaCase, mode: Mode) {
   if (!found) {
     await expect(card.getByText("Nothing to review.", { exact: true })).toBeVisible();
     return blocked(
-      "Needs a pending take-up request on a disposable approval-gated QA promise (PWA-085's write), not on the decline fixture PWA-103 keeps open."
+      target
+        ? "Needs this job's QA-FIXTURE-GATED-ASK: the gardener's pending ask on QA-FIXTURE-GATED-OFFER."
+        : "Needs a pending take-up request on an approval-gated QA promise."
     );
   }
-  const row = waiting.first();
-  const commitmentId = BigInt((await row.getAttribute("data-testid"))!.replace("pool-claim-", ""));
-  await expect(row).toContainText(/^(?:Offer|Request) · /m);
+  // Pinned by its own id: the row leaves the waiting state as soon as Approve is pressed.
+  const testId = (await waiting.first().getAttribute("data-testid"))!;
+  const row = card.getByTestId(testId);
+  const commitmentId = BigInt(testId.replace("pool-claim-", ""));
+  await expect(row).toContainText(/(?:Offer|Request) · /);
   const approve = row.getByRole("button", { name: "Approve", exact: true });
   const sends = await holdSends(hub);
   if (mode === "write") {
@@ -567,11 +580,14 @@ async function approveClaim(qa: QaCase, mode: Mode) {
   expect(asked.args?.[0]).toBe(commitmentId);
   await expect(row).toHaveAttribute("data-state", "signing");
   await expect(row.getByText(CONFIRM_IN_WALLET)).toBeVisible();
-  await expect(row.getByRole("button", { name: /^Decline/ })).toBeDisabled();
+  // While it signs, the Hub takes the row's acts off it: no second answer can start.
+  await expect(row.getByRole("button", { name: /^(?:Decline|Approve)/ })).toHaveCount(0);
   if (mode === "preview") {
     await sends.decline();
     await expect(row).toHaveAttribute("data-state", "failed", { timeout: 30_000 });
-    await expect(row.getByText("Didn’t go through", { exact: true })).toBeVisible();
+    await expect(row.getByRole("status")).toHaveText(
+      /^Didn’t go through\s*, and nothing changed\. You can try again\.$/
+    );
     await expect(row.getByRole("button", { name: "Try Again", exact: true })).toBeEnabled();
     return;
   }
