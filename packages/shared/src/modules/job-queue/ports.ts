@@ -103,7 +103,7 @@ export interface ProofAndSendAdmission {
   chainId: number;
 }
 
-export interface AdmittedProofAndSend {
+interface AdmittedProofAndSend {
   proofJobId: string;
   followUpJobId?: string;
 }
