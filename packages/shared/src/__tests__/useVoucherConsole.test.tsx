@@ -35,6 +35,28 @@ vi.mock("../hooks/work/useUploadPolicy", () => ({
 vi.mock("../modules/commitment-pooling/data-commitments", () => ({
   getCommitmentDetail: detail.get,
 }));
+// The queue the report act reads for an earlier attempt's proof and its send.
+const queue = vi.hoisted(() => ({
+  jobs: [] as { id: string; kind: string; payload: unknown; synced: boolean; chainId: number }[],
+}));
+vi.mock("../modules/job-queue/default-instance", () => ({
+  jobQueue: {
+    getJobs: async (_owner: string, filter: { kind?: string }) =>
+      queue.jobs.filter((job) => job.kind === filter.kind),
+    discardJob: async (id: string) => {
+      queue.jobs = queue.jobs.filter((job) => job.id !== id);
+      return true;
+    },
+  },
+}));
+/** The send Add and Send queued for the promise, waiting for its second signature. */
+const queuedSend = () => ({
+  id: "send",
+  kind: "confirmation",
+  payload: { action: "submit", commitmentId: 63n },
+  synced: false,
+  chainId: 42161,
+});
 const input = { chainId: 42161, garden: "0x0000000000000000000000000000000000000001" as const };
 const key = commitmentPoolingKeys.voucherConsole(input.chainId, input.garden);
 const observed: VoucherConsoleSnapshot = {
@@ -154,7 +176,10 @@ describe("Report Visit", () => {
     jobs.sendsProofWithItsSend = false;
     consent.request.mockResolvedValue({ policyVersion: "2026-11-05", uploaderAddress: STEWARD });
     detail.get.mockResolvedValue({ commitment: { leadProvider: PROVIDER, creator: PROVIDER } });
+    queue.jobs = [];
     jobs.enqueue.mockImplementation(async ({ report }) => {
+      // A wallet's Add and Send lands the proof and leaves its send queued for the second signature.
+      if (!jobs.sendsProofWithItsSend) queue.jobs.push(queuedSend());
       report?.({ stage: "admitted", jobId: "proof", followUpJobId: "send" });
       report?.({ stage: "landed", txHash: null });
       return "proof";
@@ -217,12 +242,31 @@ describe("Report Visit", () => {
       photos: 1,
     };
     await render().reportVisit(visit(report, false));
-    expect(jobs.enqueue).toHaveBeenCalledWith({
-      act: "sendForConfirmation",
-      commitmentId: 63n,
-      gardenAddress: input.garden,
-    });
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        act: "sendForConfirmation",
+        commitmentId: 63n,
+        gardenAddress: input.garden,
+      })
+    );
     expect(consent.request).not.toHaveBeenCalled();
+    // The send Add and Send already queued is the one sent again, never a second one.
+    jobs.enqueue.mockClear();
+    queue.jobs = [queuedSend()];
+    await render().reportVisit(visit(report, false));
+    expect(jobs.enqueue).not.toHaveBeenCalled();
+    expect(jobs.sendQueued).toHaveBeenCalledWith({ jobId: "send", commitmentId: 63n });
+  });
+
+  it("refuses a visit already sent, and a day after today", async () => {
+    await expect(render().reportVisit(visit(null, true), entry(4))).rejects.toThrow("already sent");
+    await expect(
+      render().reportVisit(visit(), { ...entry(4), visitedOn: "2999-01-01" })
+    ).rejects.toThrow("before its day");
+    await expect(render().reportVisit(visit(), { ...entry(4), checkedIn: false })).rejects.toThrow(
+      "check-in"
+    );
+    expect(jobs.enqueue).not.toHaveBeenCalled();
   });
 
   it("sends nothing for a report outside the day's hours", async () => {

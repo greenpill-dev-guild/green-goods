@@ -77,13 +77,19 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
 
 /**
  * The report record the steward's entry pins as evidence, checked as a reader will check it: a
- * day that exists, attendance, and usable hours within the visit's hours. Throws on anything else,
- * so a malformed report is never sent.
+ * day that exists, attendance, and usable hours within the visit's hours. It also refuses a day
+ * after `today` (`YYYY-MM-DD`, the steward's own), and a member who never checked in yet had the
+ * whole day. Throws on anything else, so a malformed report is never sent.
  */
 export function voucherVisitReportRecord(
   entry: Pick<VoucherVisitReportEntry, "visitedOn" | "checkedIn" | "usableHours">,
-  ofHours: number
+  ofHours: number,
+  today?: string
 ): CommitmentVisitRecord {
+  if (today !== undefined && entry.visitedOn > today)
+    throw new Error("A visit can't be reported before its day");
+  if (!entry.checkedIn && entry.usableHours >= ofHours)
+    throw new Error("A visit without a check-in can't have had the whole day");
   const record = {
     visitedOn: entry.visitedOn,
     checkedIn: entry.checkedIn,

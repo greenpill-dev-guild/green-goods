@@ -246,6 +246,34 @@ describe("the issuer's acts in the Promises console", () => {
     );
   });
 
+  // The report landed but its send didn't: the dialog says so and why, and turns into the send.
+  it("says a report added but not sent, and offers its send in place of the report", async () => {
+    const notSent = Object.assign(
+      new Error("The report was added, but not sent for confirmation"),
+      { name: "ReportAddedNotSent", reason: "queued" }
+    );
+    const reportVisit = vi.fn().mockRejectedValueOnce(notSent).mockResolvedValue(undefined);
+    offers([visit], { reportVisit });
+
+    fireEvent.click(screen.getByRole("button", { name: "Report Visit…" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Day of the visit/), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Report Visit" }));
+    expect(
+      await within(dialog).findByText(
+        "The report was added, but not sent for confirmation. Its send is waiting in this browser's queue. Send it for confirmation now."
+      )
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/nothing changed/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    // The second press sends only: no report entry goes with it.
+    await waitFor(() => expect(reportVisit).toHaveBeenCalledTimes(2));
+    expect(reportVisit.mock.lastCall?.[0]).toBe(visit);
+    expect(reportVisit.mock.lastCall?.[1]).toBeUndefined();
+  });
+
   it("offers Propose Return in the same sheet when the day was cut short", async () => {
     const proposeReturn = vi.fn().mockResolvedValue(undefined);
     offers([visit], { proposeReturn });

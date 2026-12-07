@@ -9594,5 +9594,8 @@
   "hub.garden.pool.voucher.queue.due": "Due {date}",
   "hub.garden.pool.voucher.queue.pastDue": "Past due {date}, anyone can expire it",
   "hub.garden.pool.voucher.queue.sentToConfirm": "Sent to confirm",
-  "hub.garden.pool.voucher.row.visitSent": "{hours}-hour hub day · sent to confirm"
+  "hub.garden.pool.voucher.row.visitSent": "{hours}-hour hub day · sent to confirm",
+  "hub.garden.pool.voucher.report.addedNotSent": "The report was added, but not sent for confirmation.",
+  "hub.garden.pool.voucher.report.sendQueued": "Its send is waiting in this browser's queue.",
+  "hub.garden.pool.voucher.report.sendNow": "Send it for confirmation now."
 }

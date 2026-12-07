@@ -9594,5 +9594,8 @@
   "hub.garden.pool.voucher.queue.due": "Vence el {date}",
   "hub.garden.pool.voucher.queue.pastDue": "Venció el {date}, cualquiera puede darla por vencida",
   "hub.garden.pool.voucher.queue.sentToConfirm": "Enviado para confirmar",
-  "hub.garden.pool.voucher.row.visitSent": "Día en el hub de {hours} horas · enviado para confirmar"
+  "hub.garden.pool.voucher.row.visitSent": "Día en el hub de {hours} horas · enviado para confirmar",
+  "hub.garden.pool.voucher.report.addedNotSent": "El informe se añadió, pero no se envió para confirmar.",
+  "hub.garden.pool.voucher.report.sendQueued": "Su envío espera en la cola de este navegador.",
+  "hub.garden.pool.voucher.report.sendNow": "Envíalo para confirmar ahora."
 }
