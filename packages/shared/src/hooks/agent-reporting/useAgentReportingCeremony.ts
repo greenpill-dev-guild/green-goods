@@ -42,6 +42,7 @@ import {
   stageForOperation,
 } from "./ceremony-stage";
 import { type CommunityOffer, readCommunityOffer } from "./community-offer";
+import { useAccountStepChoice } from "./useAccountStepChoice";
 import { useCeremonyAccount } from "./useCeremonyAccount";
 import { useReportingCeremonyRecords } from "./useCeremonyRecords";
 import { sendGardenJoin } from "../../modules/agent-reporting/garden-join";
@@ -73,6 +74,7 @@ export function useAgentReportingCeremony(
     channelLabel: null as string | null,
     pairingCode: null as string | null,
     linkedAccount: null as Address | null,
+    carriesOn: null as "waiting" | "ready" | null,
     communityOffer: null as CommunityOffer | null,
     joinFailure: null as "declined" | "not_sent" | null,
     joinSending: false,
@@ -164,7 +166,11 @@ export function useAgentReportingCeremony(
   const afterChallenge = useCallback(
     async (challenge: ChallengeResponse) => {
       challengeRef.current = challenge.challengeId;
-      update({ purpose: challenge.purpose, channelLabel: challenge.channelLabel, error: null });
+      update({
+        purpose: challenge.purpose,
+        channelLabel: challenge.channelLabel,
+        error: null,
+      });
       if (!PURPOSES.has(challenge.purpose)) return update({ stage: "unsupported" });
       const linkedAccount = (challenge.account as Address | undefined) ?? null;
       // The invitation is read for the account the challenge proved and settled before the link
@@ -190,6 +196,8 @@ export function useAgentReportingCeremony(
             return update({
               stage: "linked",
               linkedAccount,
+              // Linked for a confirmed report: the page waits here to open its signing.
+              carriesOn: challenge.carriesOn ?? null,
               communityOffer: settled ? stateRef.current.communityOffer : await invitation(),
             });
           }
@@ -238,6 +246,39 @@ export function useAgentReportingCeremony(
     [client, requestId]
   );
 
+  /**
+   * The linked account's report is confirmed in the chat and ready to sign: this page opens that
+   * signing in place, recognized by the proof it made, as the chat's own link would. A page that
+   * can no longer carry on, its time up or the report gone, ends at "Account linked" and the chat
+   * keeps its link.
+   */
+  const carryOn = useCallback(
+    async (challengeId: string) => {
+      let next: ChallengeResponse;
+      try {
+        const current = await client.challenge(challengeId);
+        if (current.carriesOn !== "ready") {
+          update({ carriesOn: current.carriesOn ?? null });
+          return current.carriesOn ?? null;
+        }
+        next = await client.continueChallenge(challengeId);
+      } catch {
+        update({ carriesOn: null });
+        return null;
+      }
+      try {
+        // The note stays until signing has loaded: no "Go back to your chat" on the way.
+        await afterChallenge(next);
+        update({ carriesOn: null });
+      } catch (error) {
+        update({ carriesOn: null });
+        fail(error);
+      }
+      return "continued";
+    },
+    [afterChallenge, client, fail, update]
+  );
+
   useQuery({
     queryKey: ceremonyPollKey(state, challengeRef.current),
     enabled: shouldPollCeremony(state),
@@ -249,6 +290,9 @@ export function useAgentReportingCeremony(
         const challenge = await client.challenge(challengeRef.current);
         if (challenge.state !== "proof_verified") await afterChallenge(challenge);
         return challenge.state;
+      }
+      if (stateRef.current.stage === "linked" && challengeRef.current) {
+        return carryOn(challengeRef.current);
       }
       if (stateRef.current.grant) {
         const grant = await client.grant(stateRef.current.grant.grantId);
@@ -278,41 +322,6 @@ export function useAgentReportingCeremony(
       fail(error);
     }
   }, [afterChallenge, client, fail, requestId, update]);
-
-  // The person chose an account on the account step, by letting one go or by connecting or
-  // creating one where none was, and a different account than this device last saw has signed
-  // in: the app remounted for it. They had already continued in this tab, so the page opens its
-  // account step again. The mark is spent either way, so nothing else ever continues by itself.
-  const connectedRef = useRef(account.account);
-  connectedRef.current = account.account;
-  useAsyncEffect(
-    async ({ isMounted }) => {
-      const stored = readCeremony(requestId);
-      if (!stored?.accountChoice) return;
-      const { accountChoice, ...kept } = stored;
-      writeCeremony(requestId, kept);
-      const connected = connectedRef.current;
-      const another =
-        connected !== null && connected.toLowerCase() !== accountChoice.from?.toLowerCase();
-      // A page that already holds a session resumes that instead, in the effect above.
-      if (!another || kept.accessId) return;
-      if (isMounted() && stateRef.current.stage === "intro") await start();
-    },
-    [requestId]
-  );
-
-  // Only the account step is returned to: its challenge is still unused. Anywhere else the page
-  // keeps its place, and what it shows still belongs to the account that proved it.
-  const markAccountChoice = useCallback(
-    (from: Address | null) => {
-      if (stateRef.current.stage !== "connect") return;
-      const stored = readCeremony(requestId);
-      // A choice that began by letting an account go keeps naming that account.
-      if (from === null && stored?.accountChoice) return;
-      writeCeremony(requestId, { ...stored, accountChoice: { from } });
-    },
-    [requestId]
-  );
 
   const prove = useCallback(async () => {
     const challengeId = challengeRef.current;
@@ -437,23 +446,16 @@ export function useAgentReportingCeremony(
     update({ stage: "intro", access: null, resource: null, operation: null, grant: null });
   }, [client, requestId, update]);
 
-  const letGo = account.changeAccount;
-  const changeAccount = useCallback(async () => {
-    const from = connectedRef.current;
-    const released = await letGo();
-    if (released && from) markAccountChoice(from);
-    update({ error: null });
-    return released;
-  }, [letGo, markAccountChoice, update]);
-
-  // The account about to be connected or created may be another than this device last saw,
-  // which remounts the page as letting one go does.
-  const choosing =
-    <Args extends unknown[], Result>(act: (...args: Args) => Result) =>
-    (...args: Args): Result => {
-      markAccountChoice(connectedRef.current);
-      return act(...args);
-    };
+  const clearError = useCallback(() => update({ error: null }), [update]);
+  const choices = useAccountStepChoice({
+    requestId,
+    account,
+    stageRef: stateRef,
+    challengeRef,
+    start,
+    prove,
+    clearError,
+  });
 
   const installGrant = useGrantInstallation({
     account: account.account,
@@ -474,6 +476,7 @@ export function useAgentReportingCeremony(
     channelLabel: state.channelLabel,
     pairingCode: state.pairingCode,
     linkedAccount: state.linkedAccount,
+    continuesToSigning: state.stage === "linked" && state.carriesOn !== null,
     communityOffer: state.communityOffer,
     joinFailure: state.joinFailure,
     joinSending: state.joinSending,
@@ -486,10 +489,7 @@ export function useAgentReportingCeremony(
     grant: state.grant,
     issues: issuesFor(state.operation),
     error: state.error,
-    changeAccount,
-    connectPasskey: choosing(account.connectPasskey),
-    connectWallet: choosing(account.connectWallet),
-    createAccount: choosing(account.createAccount),
+    ...choices,
     start,
     prove,
     publish,

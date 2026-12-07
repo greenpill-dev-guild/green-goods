@@ -6793,6 +6793,7 @@
   "public.reporting.intro.title": "Continue From Your Chat",
   "public.reporting.leave": "Sign Out of This Page",
   "public.reporting.linked.body": "Go back to your chat to continue. You can close this page.",
+  "public.reporting.linked.continues": "Press Publish in your chat. Then come back here: this page opens your report to sign.",
   "public.reporting.linked.title": "Account linked",
   "public.reporting.loading.body": "Preparing the exact publication. This takes a moment.",
   "public.reporting.loading.title": "Getting your report ready",

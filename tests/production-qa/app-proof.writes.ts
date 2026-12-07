@@ -14,11 +14,13 @@ import {
   appears,
   expectPrompts,
   isContributor,
+  jobFixture,
   memberContext,
   moduleAddress,
   openWatchedApp,
   poolPromises,
   readPromise,
+  SERVICE_FIXTURES,
   STATE,
   type LocalContext,
 } from "./qa-app-promise";
@@ -35,16 +37,7 @@ const LINK = "https://greengoods.app/";
 /** The oldest in-progress promise in the test garden that the QA gardener keeps or helps with. */
 async function keptByGardener(app: Page, ctx: LocalContext): Promise<bigint> {
   const ids = await poolPromises(app, ctx, "state:{_eq:ACCEPTED}");
-  for (const id of ids) {
-    const row = await readPromise(id);
-    if (
-      row.poolId === ctx.poolId &&
-      row.state === STATE.accepted &&
-      !row.contributorsFrozen &&
-      (getAddress(row.leadProvider) === ctx.gardener || (await isContributor(id, ctx.gardener)))
-    )
-      return id;
-  }
+  for (const id of ids) if (await keptNow(ctx, id)) return id;
   return blocked(
     "Needs an in-progress promise in the test garden that the QA gardener keeps or has joined (a PWA-114, PWA-125 or PWA-092 write would make one)."
   );
@@ -133,9 +126,35 @@ async function walkGates(app: Page, ctx: LocalContext, id: bigint): Promise<stri
   await app.getByRole("button", { name: "Add Link", exact: true }).click();
   await b.review.click();
   await expect(app.getByText(words, { exact: true }).first()).toBeVisible();
-  await expect(app.getByText(LINK).first()).toBeVisible();
+  // Review shows a link without its scheme and keeps the whole address as its title.
+  await expect(
+    app.getByTitle(LINK, { exact: true }).first(),
+    "Review lists the link"
+  ).toBeVisible();
   await expect(b.add).toBeEnabled();
   return words;
+}
+
+/** Whether the promise is in progress and the QA gardener keeps it or helps with it. */
+async function keptNow(ctx: LocalContext, id: bigint): Promise<boolean> {
+  const row = await readPromise(id);
+  return (
+    row.poolId === ctx.poolId &&
+    row.state === STATE.accepted &&
+    !row.contributorsFrozen &&
+    (getAddress(row.leadProvider) === ctx.gardener || (await isContributor(id, ctx.gardener)))
+  );
+}
+
+/** This job's proof fixture, once the gardener has taken it up (QA-FIXTURE-PROOF). */
+async function jobKept(ctx: LocalContext): Promise<bigint> {
+  const fixture = SERVICE_FIXTURES["PWA-137"];
+  const id = await jobFixture(fixture, ctx);
+  if (!(await keptNow(ctx, id)))
+    blocked(
+      `This job's ${fixture} request is not in progress with the QA gardener; the gardener takes it up first.`
+    );
+  return id;
 }
 
 async function preview(qa: QaCase) {
@@ -148,9 +167,9 @@ async function preview(qa: QaCase) {
 }
 
 async function addProof(qa: QaCase) {
-  const ctx = await memberContext();
+  const ctx = await memberContext({ seat: false });
   const app = await openWatchedApp(qa, ["pass"]);
-  const id = await keptByGardener(app, ctx);
+  const id = await jobKept(ctx);
   const before = (await readPromise(id)).evidenceCount;
   const words = await walkGates(app, ctx, id);
   await qa.authorizeWrite(app, ctx.garden, {

@@ -446,7 +446,9 @@ const offerWithSeparateConfirmer: ScenarioBuilder = async (ctx) => {
 /**
  * PWA-148: the QA pool's open season still runs for 30 days, and one untaken promise that neither
  * QA identity made is due when it ends, so Home has a current cycle and a promise both identities
- * could take part in. Records already in that state are left as they are.
+ * could take part in. Records already in that state are left as they are. When the pool has no
+ * such promise left (once a season's are wound down, every live one may be a QA identity's own),
+ * the season's newest promise another member made, which nobody took up, reads as open again.
  */
 const runningSeasonWithOpenPromise: ScenarioBuilder = async (ctx) => {
   const qa = [account(ctx, "gardener"), account(ctx, "steward")];
@@ -476,23 +478,45 @@ const runningSeasonWithOpenPromise: ScenarioBuilder = async (ctx) => {
     ["REQUESTED", "OFFERED"].includes(row.state) &&
     !row.leadProvider &&
     !qa.includes(row.creator.toLowerCase());
-  const promise =
+  const live =
     rows.find((row) => untaken(row) && String(row.cycleId) === String(season.cycleId)) ??
     rows.find(untaken);
-  if (!promise) throw new Error("The QA pool has no untaken promise another member made.");
+  const lapsed = live
+    ? undefined
+    : rows.find(
+        (row) =>
+          String(row.cycleId) === String(season.cycleId) &&
+          !row.leadProvider &&
+          !qa.includes(row.creator.toLowerCase())
+      );
+  const promise = live ?? lapsed;
+  if (!promise)
+    throw new Error(
+      "The QA pool's open season has no promise another member made to read as open."
+    );
+  const open = promise.direction === "OFFER" ? "OFFERED" : "REQUESTED";
   const past = (second: string | null) => !second || BigInt(second) <= now;
   const overlays: Scenario["overlays"] = [];
   if (past(season.endTime))
     overlays.push({ entity: "CommitmentCycle", key: { id: season.id }, set: { endTime: end } });
-  if (promise.dueDate && BigInt(promise.dueDate) !== 0n && past(promise.dueDate))
+  if (lapsed)
+    overlays.push({
+      entity: "Commitment",
+      key: key(ctx, promise.commitmentId),
+      set: { state: open, dueDate: end },
+    });
+  else if (promise.dueDate && BigInt(promise.dueDate) !== 0n && past(promise.dueDate))
     overlays.push({
       entity: "Commitment",
       key: key(ctx, promise.commitmentId),
       set: { dueDate: end },
     });
   const until = new Date(Number(end) * 1000).toISOString().slice(0, 10);
+  const kind = promise.direction === "OFFER" ? "offer" : "request";
   return {
-    summary: `Season ${season.cycleId} runs until ${until}, and ${promise.direction === "OFFER" ? "offer" : "request"} ${promise.commitmentId}, untaken and made by another member, is due then.`,
+    summary: lapsed
+      ? `Season ${season.cycleId} runs until ${until}, and ${kind} ${promise.commitmentId}, made by another member and never taken up, reads as open (${open}, really ${lapsed.state}) and due then.`
+      : `Season ${season.cycleId} runs until ${until}, and ${kind} ${promise.commitmentId}, untaken and made by another member, is due then.`,
     overlays,
   };
 };

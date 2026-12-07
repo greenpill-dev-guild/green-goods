@@ -280,6 +280,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.signLabel": "Revisar y publicar",
   "publish.grantOffer":
     "Tu cuenta con passkey puede permitir que Green Goods publique tus próximos reportes en {garden} después de que confirmes cada uno aquí: hasta {count} reportes en 24 horas, solo reportes, revocable cuando quieras. O publica solo este reporte.",
+  "publish.grantLater":
+    "La próxima vez, tu cuenta con passkey puede permitir que Green Goods publique tus reportes en {garden} después de que confirmes cada uno aquí: hasta {count} reportes en 24 horas, solo reportes, revocable cuando quieras. Te lo preguntaré con tu próximo reporte.",
   "publish.allowReporting": "Permitir reportes en el chat",
   "publish.thisReportOnly": "Publicar solo este reporte",
   "publish.roleMissing":

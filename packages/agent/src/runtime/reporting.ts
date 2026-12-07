@@ -162,7 +162,10 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     watch_owner_attempt: async (job) => watchOwnerAttempt(core, job),
     watch_signing_link: async (job) => watchSigningLinkJob(core, job),
     reconcile_operation: (job) =>
-      reconcileOperation({ core, chain: options.chain, scanWindowBlocks: 50_000n }, job),
+      reconcileOperation(
+        { core, chain: options.chain, scanWindowBlocks: 50_000n, delegationModules },
+        job
+      ),
     review_list: (job) => listPendingReviews(reviewDeps, job),
     review_open: (job) => openReview(reviewDeps, job),
     review_authority: (job) => resolveReviewAuthority(reviewDeps, job),

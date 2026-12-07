@@ -56,6 +56,7 @@
         "packages/shared/src/hooks/admin-ui/review/useCreateAssessmentController.ts",
         "packages/shared/src/hooks/admin-ui/review/useReviewWorkbenchController.ts",
         "packages/shared/src/hooks/admin-ui/useAdminAccessState.ts",
+        "packages/shared/src/hooks/agent-reporting/useAccountStepChoice.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingCeremony.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingPermissions.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingRecovery.ts",
