@@ -27,7 +27,7 @@ export interface Dependencies {
   /** The reviewed issuer catalogs, which say which vouchers redeem for hub visits. */
   issuerRoutes?: readonly ServiceIssuerRoute[];
   /** An evidence document by CID, for hub-day visit reports; the document store by default. */
-  readJson?: (cid: string) => Promise<unknown>;
+  readJson?: (cid: string, options?: { timeoutMs?: number }) => Promise<unknown>;
   /** A garden's role changes, newest first, for who may report a visit; the index by default. */
   roleChanges?: (scope: {
     garden: Address;

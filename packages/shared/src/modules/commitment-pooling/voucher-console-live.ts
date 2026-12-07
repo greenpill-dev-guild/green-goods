@@ -30,9 +30,12 @@ import {
  * An evidence document by CID. The document store loads only when a hub day's evidence is read:
  * it binds the IPFS gateway as it loads, which the rest of the console never needs.
  */
-async function readEvidenceDocument(cid: string): Promise<unknown> {
+async function readEvidenceDocument(
+  cid: string,
+  options?: { timeoutMs?: number }
+): Promise<unknown> {
   const { commitmentDocumentStore } = await import("./document-store");
-  return commitmentDocumentStore.readJson(cid);
+  return commitmentDocumentStore.readJson(cid, options);
 }
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
@@ -225,6 +228,8 @@ export async function readLiveVoucherConsole(
         },
         deps.issuerRoutes
       );
+      // The escrow keeps only the ceiling: whether a return was authorized at zero is its event's.
+      const returnAuthorized = d.issuerReturnAuthorized ?? (d.issuerReturnCeiling ?? 0n) > 0n;
       const releaseNeedsExecution = needsExecution(final?.release);
       const refundNeedsExecution = needsExecution(final?.refund);
       bookings.push({
@@ -233,6 +238,7 @@ export async function readLiveVoucherConsole(
         setupId,
         issuer,
         voucherUnits: a.voucherUnits,
+        expirable: source.coreState === "ACCEPTED" || source.coreState === "READY_FOR_CONFIRMATION",
         service:
           visitHours !== null
             ? {
@@ -245,6 +251,7 @@ export async function readLiveVoucherConsole(
                 returnLimit:
                   d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
                 returnCeiling: d.issuerReturnCeiling ?? 0n,
+                returnAuthorized,
               }
             : {
                 kind: "units",
@@ -276,6 +283,7 @@ export async function readLiveVoucherConsole(
                   kind: "ended-early",
                   returnLimit: a.voucherUnits,
                   returnCeiling: d.issuerReturnCeiling ?? 0n,
+                  returnAuthorized,
                 }
               : { kind: "in-progress" },
       });
@@ -296,9 +304,10 @@ export async function readLiveVoucherConsole(
       {
         chainId: input.chainId,
         garden: input.garden,
-        promises: visits.map(({ commitmentId }) => ({
+        promises: visits.map(({ commitmentId, service }) => ({
           commitmentId,
           leadProvider: facts?.get(commitmentId)?.leadProvider ?? null,
+          hours: service.kind === "visit" ? service.hours : undefined,
         })),
       },
       { reader, readJson: deps.readJson ?? readEvidenceDocument, roleChanges: deps.roleChanges }

@@ -91,6 +91,15 @@ describe("which bookings are hub days", () => {
   });
 });
 
+/** Evidence CIDs in the shape a pinned document has: bare CIDv1, as the chain records them. */
+const CID = {
+  REPORT: `bafybei${"a".repeat(52)}`,
+  SHORT: `bafybei${"b".repeat(52)}`,
+  PHOTO_NOTE: `bafybei${"c".repeat(52)}`,
+  MALFORMED: `bafybei${"d".repeat(52)}`,
+  UNPINNED: `bafybei${"e".repeat(52)}`,
+};
+
 describe("reading visit reports from a promise's evidence", () => {
   const GARDEN = "0x6166e1964447e0959bc7c8d543db3ab82db65044" as Address;
   const LEAD = "0x2aa64e6d80390f5c017f0313cb908051be2fd35e" as Address;
@@ -120,10 +129,10 @@ describe("reading visit reports from a promise's evidence", () => {
       query: vi.fn(async () => ({ data: { CommitmentEvent: events } })),
     }) as unknown as GraphQLReader;
   const documents: Record<string, unknown> = {
-    "bafy-report": report(),
-    "bafy-short": report({ usableHours: 2 }),
-    "bafy-photo-note": { version: 1, note: "Panels cleaned" },
-    "bafy-malformed": report({ usableHours: 9 }),
+    [CID.REPORT]: report(),
+    [CID.SHORT]: report({ usableHours: 2 }),
+    [CID.PHOTO_NOTE]: { version: 1, note: "Panels cleaned" },
+    [CID.MALFORMED]: report({ usableHours: 9 }),
   };
   const readJson = vi.fn(async (cid: string) => {
     if (cid in documents) return documents[cid];
@@ -148,9 +157,9 @@ describe("reading visit reports from a promise's evidence", () => {
   it("takes each promise's newest evidence that parses as a report", async () => {
     const { reports, unreadable } = await read(
       [
-        event("63", "bafy-photo-note", 300),
-        event("63", "bafy-report", 200),
-        event("64", "bafy-malformed", 250),
+        event("63", CID.PHOTO_NOTE, 300),
+        event("63", CID.REPORT, 200),
+        event("64", CID.MALFORMED, 250),
       ],
       [
         { commitmentId: 63n, leadProvider: LEAD },
@@ -165,7 +174,7 @@ describe("reading visit reports from a promise's evidence", () => {
 
   it("counts a report from a steward of the pool when they held the role, or from the lead", async () => {
     const steward = (at: number) =>
-      read([event("63", "bafy-report", at, { actor: STEWARD })]).then(({ reports }) =>
+      read([event("63", CID.REPORT, at, { actor: STEWARD })]).then(({ reports }) =>
         reports.has(63n)
       );
     expect(await steward(300)).toBe(true);
@@ -173,38 +182,93 @@ describe("reading visit reports from a promise's evidence", () => {
     expect(await steward(50)).toBe(false);
     expect(await steward(100)).toBe(false);
     expect(await steward(600)).toBe(false);
-    const contributor = await read([event("63", "bafy-report", 300, { actor: CONTRIBUTOR })]);
+    const contributor = await read([event("63", CID.REPORT, 300, { actor: CONTRIBUTOR })]);
     expect(contributor.reports.has(63n)).toBe(false);
     // The lead's report needs no role history.
     roleChanges.mockClear();
-    expect((await read([event("63", "bafy-report", 300)])).reports.has(63n)).toBe(true);
+    expect((await read([event("63", CID.REPORT, 300)])).reports.has(63n)).toBe(true);
     expect(roleChanges).not.toHaveBeenCalled();
   });
 
   it("takes the latest report attached before the promise went ReadyForConfirmation", async () => {
     const send = `0x${"f".repeat(64)}`;
     const { reports } = await read([
-      event("63", "bafy-short", 400),
+      event("63", CID.SHORT, 400),
       event("63", null, 300, { type: "READY_FOR_CONFIRMATION", tx: send, logIndex: 4 }),
-      event("63", "bafy-report", 300, { tx: send, logIndex: 3 }),
-      event("63", "bafy-short", 200),
+      event("63", CID.REPORT, 300, { tx: send, logIndex: 3 }),
+      event("63", CID.SHORT, 200),
     ]);
     // The report sent with Add and Send counts; the one attached after the send doesn't.
     expect(reports.get(63n)).toMatchObject({ usableHours: 4 });
   });
 
   it("says when evidence or the role history couldn't be read, so no report isn't taken as none", async () => {
-    const missing = await read([event("63", "bafy-unpinned", 400)]);
+    const missing = await read([event("63", CID.UNPINNED, 400)]);
     expect(missing.reports.size).toBe(0);
     expect(missing.unreadable).toBe(true);
     roleChanges.mockRejectedValueOnce(new Error("indexer down"));
-    const roles = await read([event("63", "bafy-report", 300, { actor: STEWARD })]);
+    const roles = await read([event("63", CID.REPORT, 300, { actor: STEWARD })]);
     expect(roles).toMatchObject({ unreadable: true });
     expect(roles.reports.size).toBe(0);
   });
 
+  it("counts a report from the garden's Owner, as from a Steward", async () => {
+    const OWNER = "0x3333333333333333333333333333333333333333" as Address;
+    const { reports } = await readVoucherVisitReports(
+      { chainId: 42161, garden: GARDEN, promises: [{ commitmentId: 63n, leadProvider: LEAD }] },
+      {
+        reader: reader([event("63", CID.REPORT, 300, { actor: OWNER })]),
+        readJson,
+        roleChanges: async () => [
+          {
+            id: "o1",
+            account: OWNER,
+            role: "owner" as const,
+            kind: "joined" as const,
+            at: 100_000,
+          },
+        ],
+      }
+    );
+    expect(reports.get(63n)).toMatchObject({ usableHours: 4 });
+  });
+
+  // A report's CID is fetched only through the configured gateways: a bare CID or ipfs://.
+  it("reads a bare or ipfs:// CID, and never fetches any other reference", async () => {
+    const fetched = vi.fn(async () => report());
+    const readFrom = (data: string) =>
+      readVoucherVisitReports(
+        { chainId: 42161, garden: GARDEN, promises: [{ commitmentId: 63n, leadProvider: LEAD }] },
+        { reader: reader([event("63", data, 300)]), readJson: fetched, roleChanges }
+      );
+    expect((await readFrom(`ipfs://${CID.SHORT}`)).reports.has(63n)).toBe(true);
+    expect(fetched).toHaveBeenCalledWith(CID.SHORT, { timeoutMs: expect.any(Number) });
+    fetched.mockClear();
+    for (const data of [`https://evil.example/${CID.REPORT}`, "bafy-not-a-cid", "../etc"]) {
+      expect((await readFrom(data)).reports.has(63n)).toBe(false);
+    }
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it("reads each document once, and takes a report only for the visit's own hours", async () => {
+    const once = vi.fn(async () => report());
+    const readWith = (hours: number) =>
+      readVoucherVisitReports(
+        {
+          chainId: 42161,
+          garden: GARDEN,
+          promises: [{ commitmentId: 63n, leadProvider: LEAD, hours }],
+        },
+        { reader: reader([event("63", CID.REPORT, 300)]), readJson: once, roleChanges }
+      );
+    expect((await readWith(4)).reports.has(63n)).toBe(true);
+    // A report for an 8-hour day on a 4-hour booking is ordinary evidence.
+    expect((await readWith(8)).reports.has(63n)).toBe(false);
+    expect(once).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses evidence from another chain or promise", async () => {
-    await expect(read([event("99", "bafy-report", 100)])).rejects.toThrow("scope mismatch");
+    await expect(read([event("99", CID.REPORT, 100)])).rejects.toThrow("scope mismatch");
   });
 
   it("asks nothing when no booking is a hub day", async () => {
