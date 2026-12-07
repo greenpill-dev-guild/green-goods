@@ -41,7 +41,7 @@ const gardenAbi = parseAbi([
  * another job's record for its own. The App's composer and the Hub's seed form keep 60 characters
  * (COMMITMENT_TITLE_MAX_LENGTH), so a long ID shortens the job token.
  */
-export function fixtureTitle(id: string, copy?: number): string {
+function fixtureTitle(id: string, copy?: number): string {
   const head = `SYNTHETIC QA ONLY - ${id}${copy ? ` ${copy}` : ""}`;
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
