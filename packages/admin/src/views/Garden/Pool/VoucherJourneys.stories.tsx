@@ -798,7 +798,7 @@ export const ApproveMovesTheWalkOn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Approve Offer…" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Approve Booking" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve Bookings" }));
     await expect(await canvas.findByText("Step 2 of 9", { exact: false })).toBeVisible();
   },
 };
