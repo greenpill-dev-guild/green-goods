@@ -1,0 +1,235 @@
+// What the App's Lane B write cases share about a promise in the test garden: picking one from
+// live data that fits the case, reading it from chain, and opening its page in the installed App.
+import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
+import { query } from "./qa-indexer";
+import { abi, context, moduleAddress, rpc, type LocalContext } from "./qa-local-commitment";
+import { blocked, expect, profile, signInApp, skipTermsWhenAsked, type QaCase } from "./qa-test";
+import { promptedSends, type PromptAnswer, watchWalletPrompts } from "./qa-wallet-prompt";
+
+export { moduleAddress, type LocalContext };
+
+/** A promise as the pooling module returns it, with the fields these cases read. */
+interface PromiseRow {
+  poolId: bigint;
+  creator: Address;
+  counterparty: Address;
+  leadProvider: Address;
+  direction: number;
+  commitmentType: number;
+  state: number;
+  claimType: number;
+  claimMode: number;
+  contributorPolicy: number;
+  dueDate: bigint;
+  evidenceCount: number;
+  confirmationCount: number;
+  confirmationThreshold: number;
+  contributorsFrozen: boolean;
+  metadataCID: string;
+  consideration: { amount: bigint };
+}
+
+/** The pooling module's on-chain states, by name. */
+export const STATE = {
+  offered: 1,
+  requested: 2,
+  accepted: 3,
+  ready: 4,
+  fulfilled: 5,
+} as const;
+
+export const readPromise = (id: bigint) =>
+  rpc.readContract({
+    address: moduleAddress,
+    abi,
+    functionName: "getCommitment",
+    args: [id],
+  }) as Promise<PromiseRow>;
+
+export const isContributor = (id: bigint, who: Address) =>
+  rpc.readContract({
+    address: moduleAddress,
+    abi,
+    functionName: "isContributor",
+    args: [id, who],
+  }) as Promise<boolean>;
+
+export const pendingClaim = async (id: bigint, who: Address) =>
+  (
+    (await rpc.readContract({
+      address: moduleAddress,
+      abi,
+      functionName: "getPendingClaim",
+      args: [id, who],
+    })) as { active: boolean }
+  ).active;
+
+/** The exact call data of a pooling module function, for an unsigned-preview check. */
+export const call = (functionName: string, args: unknown[]): Hex =>
+  encodeFunctionData({ abi, functionName, args });
+
+/**
+ * Opens the installed App signed in as the case's identity, with its wallet prompts answered from
+ * `plan` (qa-wallet-prompt.ts); any send past it is rejected before it reaches the QA wallet.
+ */
+export async function openWatchedApp(qa: QaCase, plan: PromptAnswer[] = []): Promise<Page> {
+  watchIndexer(qa.browser.context);
+  await watchWalletPrompts(qa.browser.context, plan);
+  const app = await qa.openApp();
+  await skipTermsWhenAsked(app);
+  await signInApp(app);
+  return app;
+}
+
+/** The indexer endpoint each browser's App was seen to query. */
+const indexers = new WeakMap<BrowserContext, string>();
+
+/**
+ * Notes the deployed indexer the App queries, from the browser's own requests: the installed App
+ * loads too many files for its resource timings to keep the indexer's entry.
+ */
+export function watchIndexer(context: BrowserContext) {
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol === "https:" && url.pathname.endsWith("/v1/graphql") && !indexers.has(context))
+      indexers.set(context, url.origin + url.pathname);
+  });
+}
+
+/** The indexer the App on this page queries; the garden page queries it if nothing has yet. */
+async function appIndexer(page: Page, ctx: LocalContext): Promise<string> {
+  const context = page.context();
+  if (!indexers.has(context)) {
+    await page.goto(new URL(`/home/${ctx.garden}`, profile.appOrigin).href);
+    await expect
+      .poll(() => indexers.get(context), { message: "the App's indexer", timeout: 45_000 })
+      .toBeTruthy();
+  }
+  return indexers.get(context)!;
+}
+
+/**
+ * Promise IDs in the test garden's pool from the deployed indexer, oldest first, filtered on the
+ * indexer's own enums. Each case then checks its pick on chain, which is what the App acts on.
+ */
+export async function poolPromises(
+  page: Page,
+  ctx: LocalContext,
+  where: string
+): Promise<bigint[]> {
+  const endpoint = await appIndexer(page, ctx);
+  const { Commitment: rows } = await query<{ Commitment: { commitmentId: string }[] }>(
+    page,
+    endpoint,
+    `query($pool:numeric!){Commitment(where:{chainId:{_eq:42161},poolId:{_eq:$pool},${where}},order_by:{commitmentId:asc},limit:40){commitmentId}}`,
+    { pool: String(ctx.poolId) }
+  );
+  return rows.map((row) => BigInt(row.commitmentId));
+}
+
+/** Whether a due date (seconds, 0 for none) is still ahead. */
+export const notDue = (dueDate: bigint) =>
+  dueDate === 0n || dueDate > BigInt(Math.floor(Date.now() / 1000) + 3600);
+
+/** A Request the QA gardener can take up, and the act the App offers for it. */
+export interface TakeUpTarget {
+  id: bigint;
+  /** "takeUp" in open claim mode; "askToTakeUp" when a steward approves who takes it. */
+  act: "takeUp" | "askToTakeUp";
+}
+
+/**
+ * The oldest open, untaken, zero-reward Request for one person in the test garden's pool, before
+ * its due date, that someone else made and the QA gardener has not asked for. Its claim mode says
+ * whether the gardener takes it up at once or asks a steward.
+ */
+export async function openRequestForTakeUp(page: Page, ctx: LocalContext): Promise<TakeUpTarget> {
+  const ids = await poolPromises(
+    page,
+    ctx,
+    "state:{_eq:REQUESTED},claimType:{_eq:INDIVIDUAL},direction:{_eq:REQUEST}"
+  );
+  for (const id of ids) {
+    const row = await readPromise(id);
+    if (
+      row.poolId === ctx.poolId &&
+      row.state === STATE.requested &&
+      row.claimType === 1 &&
+      row.consideration.amount === 0n &&
+      getAddress(row.creator) !== ctx.gardener &&
+      notDue(row.dueDate) &&
+      !(await isContributor(id, ctx.gardener)) &&
+      !(await pendingClaim(id, ctx.gardener))
+    )
+      return { id, act: row.claimMode === 1 ? "askToTakeUp" : "takeUp" };
+  }
+  return blocked(
+    "Needs an open, untaken, zero-reward Request in the test garden, before its due date, that the QA gardener can take up."
+  );
+}
+
+/**
+ * The oldest open, zero-reward Request for one person in the test garden, before its due date,
+ * whoever reads it: for a reader whose own seat the case checks in the App, such as a non-member or
+ * the passkey account.
+ */
+export async function openRequestBeforeDue(page: Page, ctx: LocalContext): Promise<bigint> {
+  const ids = await poolPromises(
+    page,
+    ctx,
+    "state:{_eq:REQUESTED},claimType:{_eq:INDIVIDUAL},direction:{_eq:REQUEST}"
+  );
+  for (const id of ids) {
+    const row = await readPromise(id);
+    if (row.state === STATE.requested && row.consideration.amount === 0n && notDue(row.dueDate))
+      return id;
+  }
+  return blocked("Needs an open, zero-reward Request in the test garden before its due date.");
+}
+
+/** Opens a promise's page in the App and waits for its status band. */
+export async function openPromise(app: Page, ctx: LocalContext, id: bigint): Promise<void> {
+  await app.goto(new URL(`/home/${ctx.garden}/commitments/${id}`, profile.appOrigin).href);
+  await expect(
+    app.locator('[data-component="CommitmentStatusBand"]'),
+    "the promise's status band"
+  ).toBeVisible({ timeout: 90_000 });
+}
+
+/**
+ * Whether `locator` becomes visible within `timeout` ms. Playwright's `isVisible()` never waits (its
+ * timeout option is ignored), so a check for something that may appear uses this instead.
+ */
+export const appears = (locator: Locator, timeout: number): Promise<boolean> =>
+  locator.waitFor({ state: "visible", timeout }).then(
+    () => true,
+    () => false
+  );
+
+/** The page's one act button in the fixed bar, by the act's kind (data-act). */
+export const actButton = (app: Page, kind: string) =>
+  app.locator(`[data-component="CommitmentActionBar"][data-act="${kind}"]`);
+
+/** Waits until the page has asked the wallet for `count` sends, and returns them. */
+export async function expectPrompts(app: Page, count: number) {
+  await expect
+    .poll(async () => (await promptedSends(app)).length, {
+      message: `the App asked the wallet ${count} time(s)`,
+      timeout: 90_000,
+    })
+    .toBe(count);
+  return promptedSends(app);
+}
+
+/**
+ * The test garden's context with the QA gardener a member there and, unless `seat` is false, with
+ * a free open-promise slot to take a promise. Steps that only work on a promise the gardener
+ * already keeps pass `seat: false`, so the fixtures' own take-ups cannot block them.
+ */
+export async function memberContext({ seat = true } = {}): Promise<LocalContext> {
+  const ctx = await context();
+  if (!ctx.canClaim) blocked("Needs the QA gardener's membership in the test garden.");
+  if (seat && !ctx.hasRoom) blocked("Needs a free open-promise slot for the QA gardener.");
+  return ctx;
+}

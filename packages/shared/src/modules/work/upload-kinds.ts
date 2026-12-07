@@ -31,6 +31,7 @@ import type { QueuedAttestation } from "../../utils/eas/transaction-builder";
 import { resolveWorkSubmissionTitle } from "../../utils/work/workTitles";
 import { jobQueueDB } from "../job-queue/db";
 import { convertQueuedHeicMedia } from "../job-queue/job-media-conversion";
+import { attemptIdOf } from "../job-queue/queue-policy";
 import type { saveUnderClaim, WorkClaim } from "../job-queue/work-claims";
 import type { TransactionSender } from "../transactions/types";
 import {
@@ -38,10 +39,10 @@ import {
   buildQueuedWorkDraft,
   resolveQueuedWorkTitle,
 } from "./queued-work-draft";
-import { UploadItemAlreadyDone, UploadItemUnchecked } from "./upload-item-refusals";
-import type { UploadPreparation } from "./upload-state";
-import { assertWorkUploadConsent } from "./upload-policy";
 import { APPROVAL_ALREADY_DECIDED_REASON } from "./submit-approval-command";
+import { UploadItemAlreadyDone, UploadItemUnchecked } from "./upload-item-refusals";
+import { assertWorkUploadConsent } from "./upload-policy";
+import type { UploadPreparation } from "./upload-state";
 
 // The simulation and the encoders load on first use: the offline shell must not carry them.
 type Simulation = typeof import("./simulate");
@@ -116,6 +117,7 @@ async function encodeQueuedWork(
   return encodeWork(draft, chainId, {
     uploaderAddress: job.userAddress as `0x${string}`,
     clientWorkId: payload.clientWorkId,
+    attemptId: attemptIdOf(job),
     checkpoint: payload.uploadCheckpoint,
     onCheckpoint: async (progress) => {
       await save(claim, job.id, (stored) => {

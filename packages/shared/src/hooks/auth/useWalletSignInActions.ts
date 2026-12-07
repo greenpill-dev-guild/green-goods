@@ -5,6 +5,7 @@ import type { Config } from "wagmi";
 import { getAppKit } from "../../config/appkit";
 import { WalletModalContext } from "./useWalletModalOpen";
 import { logger } from "../../modules/app/logger";
+import { beginSignIn } from "../../modules/app/signInAttempts";
 import {
   setAuthMode,
   setEmbeddedAddress,
@@ -107,13 +108,16 @@ export function useWalletSignInActions({
     walletRestoreAttemptedRef.current = false;
     if (walletModal) {
       const open = () => {
-        if (!syncSignOut()) walletModal.openWallets();
+        if (syncSignOut()) return;
+        beginSignIn("wallet");
+        walletModal.openWallets();
       };
       if (!afterWalletRelease(open)) open();
       return;
     }
     const askForWallet = () => {
       if (syncSignOut()) return;
+      beginSignIn("wallet");
       setAuthMode("wallet");
       manualWalletLoginPendingRef.current = true;
       getAppKit()?.open();
@@ -126,6 +130,7 @@ export function useWalletSignInActions({
     // incorrectly log the user in with wallet (the guard checks this value).
     setAuthMode("wallet");
     manualWalletLoginPendingRef.current = true;
+    beginSignIn("wallet");
 
     if (walletAnswered && wagmiWalletAddress) {
       if (isAppKitEmbeddedConnector(connector)) {

@@ -128,7 +128,8 @@ describe("what each kind of queued job brings to Upload all", () => {
   });
 
   it("turns a work into a work attestation from what preparation saved, for whoever signs", async () => {
-    const queued = workJob();
+    // The Submit's attempt rides on the job, so its uploads name it (PRD-1601).
+    const queued = { ...workJob(), meta: { attemptId: "submit-attempt-1" } };
     const { context: ctx } = context();
 
     await expect(UPLOAD_KINDS.work.attestation(queued as never, ctx)).resolves.toEqual({
@@ -144,6 +145,7 @@ describe("what each kind of queued job brings to Upload all", () => {
         checkpoint: queued.payload.uploadCheckpoint,
         gardenAddress: GARDEN,
         authMode: "wallet",
+        attemptId: "submit-attempt-1",
       })
     );
   });

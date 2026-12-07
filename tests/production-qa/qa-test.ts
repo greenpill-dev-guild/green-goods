@@ -14,15 +14,13 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { getAddress } from "viem";
 import { GuardRefusal, preflight, WITHDRAWAL_ID } from "../fixtures/production-qa-guard";
 import { approvedWithdrawalVault, WITHDRAWAL_HUB } from "../fixtures/qa-withdrawal";
 import { launchQaBrowser, type QaBrowser } from "../fixtures/qa-browser";
-import { type Injection, installInjection, type ScenarioBuilder } from "../fixtures/qa-injection";
-import { chainHandler } from "../fixtures/qa-injection-chain";
-import { easHandler } from "../fixtures/qa-injection-eas";
-import { QA_SCENARIOS } from "./qa-scenarios";
-import { CHAIN_SCENARIOS } from "./qa-scenarios-chain";
-import { EAS_SCENARIOS } from "./qa-scenarios-eas";
+import { takeWriteSafety } from "../fixtures/qa-write-safety";
+import { type Injection, installInjection } from "../fixtures/qa-injection";
+import { loadInjectedState } from "../fixtures/qa-registries";
 import {
   KEPT_LOCAL,
   loadQaProfile,
@@ -45,6 +43,7 @@ import {
   isOpenfortSignIn,
   publicRpcUrl,
   QA_WALLET_NAME,
+  switchAccount,
 } from "../fixtures/qa-wallet";
 
 export { expect };
@@ -82,6 +81,12 @@ export interface QaCase {
   confirmBroadcasts(): Promise<void>;
   /** Whether Afo's approval lets the QA accounts accept the App's upload Terms of Use. */
   acceptsUploadTerms(): boolean;
+  /**
+   * Selects another QA identity's account in the browser's wallet, as its owner would in their
+   * wallet, for a case with test.use({ switchableWallet: true }). Open pages hear accountsChanged;
+   * the next sign-in reads the new account. The browser's storage stays: one device, two accounts.
+   */
+  switchWallet(identity: Exclude<Identity, "visitor">): Promise<void>;
 }
 
 /** The address a wallet identity answers with, from the private settings. */
@@ -94,13 +99,13 @@ export function identityAddress(identity: Identity): string | undefined {
 /** beta or production, from the App origin the run targets. */
 const environment = new URL(profile.appOrigin).hostname.startsWith("beta.") ? "beta" : "production";
 
-/** Every case's injected-state scenario, from the indexer, EAS and contract-read registries. */
-const SCENARIOS: Record<string, ScenarioBuilder> = {};
-for (const registry of [QA_SCENARIOS, EAS_SCENARIOS, CHAIN_SCENARIOS])
-  for (const [caseId, build] of Object.entries(registry)) {
-    if (SCENARIOS[caseId]) throw new Error(`${caseId} has two injected-state scenarios.`);
-    SCENARIOS[caseId] = build;
-  }
+/**
+ * Every case's injected-state scenario, from each `qa-scenarios*.ts` registry, and the request
+ * handlers that answer outside the indexer, from each `qa-injection-*.ts` module: found by file and
+ * export name (tests/fixtures/qa-registries.ts), so a new registry or handler changes no list here.
+ * A case ID two registries claim stops the suite, naming both.
+ */
+const { scenarios: SCENARIOS, handlers: HANDLERS } = await loadInjectedState();
 
 /**
  * Marks the case Blocked: the live data does not meet its preconditions, so it was not judged.
@@ -120,6 +125,8 @@ export type QaPasskeyGiven =
 /** What a write case may do once authorized: the requests that write, and the contracts it calls. */
 interface WriteScope {
   joinProof?: JoinIntent;
+  /** The App's profile photo messages the case signs, in order ("set" saves, "clear" removes). */
+  profileAvatar?: ("set" | "clear")[];
   requests: RegExp[];
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
@@ -136,6 +143,8 @@ export const test = base.extend<
     identity: Identity;
     writes: boolean;
     webMcpBrave: boolean;
+    /** Lets the case switch the wallet's account with qa.switchWallet; read cases only. */
+    switchableWallet: boolean;
     walletListing?: Pick<QaWalletConfig["info"], "name" | "rdns">;
     qa: QaCase;
   },
@@ -145,6 +154,7 @@ export const test = base.extend<
   writes: [false, { option: true }],
   walletListing: [undefined, { option: true }],
   webMcpBrave: [false, { option: true }],
+  switchableWallet: [false, { option: true }],
 
   qaKeys: [
     // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for a fixture with no dependencies.
@@ -169,11 +179,13 @@ export const test = base.extend<
   ],
 
   qa: async (
-    { identity, writes: writeCase, walletListing, webMcpBrave, qaKeys },
+    { identity, writes: writeCase, walletListing, webMcpBrave, switchableWallet, qaKeys },
     provide,
     testInfo
   ) => {
     const startedAt = new Date();
+    // The write-safety helpers record into the case that calls them; drop any earlier case's record.
+    takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
     // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
@@ -203,6 +215,9 @@ export const test = base.extend<
     // A write case's signer: its identity's key, and the page it last authorized for its origin and garden.
     let writePage: { page: Page; gardenAddress: string } | undefined;
     let injection: Injection | undefined;
+    // The account the wallet answers with, and the identities a switching case moved to, in order.
+    let selectedAddress = address;
+    const walletSwitches: string[] = [];
     let signer: QaSigner | undefined;
     if (writeCase) {
       const role = identity as SignerRole;
@@ -292,6 +307,8 @@ export const test = base.extend<
     }
     try {
       await refusePasskeyCreation(browser.context, (what) => writes.push(`refused ${what}`));
+      if (switchableWallet && (writeCase || !address))
+        throw new Error("Only a read case signed in with a wallet switches accounts");
       if (address && profile.chainId) {
         await installQaWallet(
           browser.context,
@@ -314,7 +331,8 @@ export const test = base.extend<
                 onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
               }
             : undefined,
-          walletListing
+          walletListing,
+          switchableWallet ? () => getAddress(selectedAddress ?? address) : undefined
         );
       }
       await browser.context.route("**/*", async (route) => {
@@ -364,7 +382,7 @@ export const test = base.extend<
               evaluator: identityAddress("evaluator"),
             },
           },
-          [easHandler, chainHandler]
+          HANDLERS
         );
       } else if (process.env.GREEN_GOODS_QA_INJECT === "1" && !writeCase) {
         testInfo.annotations.push({
@@ -395,6 +413,18 @@ export const test = base.extend<
           await signer.confirm();
         },
         acceptsUploadTerms: () => signer?.acceptsUploadTerms ?? false,
+        switchWallet: async (next) => {
+          if (!switchableWallet)
+            throw new Error(
+              "Only a case with test.use({ switchableWallet: true }) switches accounts"
+            );
+          const nextAddress = identityAddress(next);
+          if (!nextAddress)
+            throw new Error(`The private QA settings name no ${next} address (signers.${next})`);
+          selectedAddress = nextAddress;
+          walletSwitches.push(next);
+          await switchAccount(browser.context, getAddress(nextAddress));
+        },
         authorizeWrite: async (page, gardenAddress, scope) => {
           if (!signer) throw new Error("Only a case with test.use({ writes: true }) may write");
           writePage = { page, gardenAddress };
@@ -403,7 +433,8 @@ export const test = base.extend<
               scope.contracts,
               scope.calldata,
               scope.acceptsCall,
-              scope.joinProof
+              scope.joinProof,
+              scope.profileAvatar
             );
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
@@ -423,6 +454,12 @@ export const test = base.extend<
     } finally {
       // Close first, so nothing more is requested; then the receipt and the write check read the same final list.
       await browser.close().catch(() => undefined);
+      if (walletSwitches.length) {
+        testInfo.annotations.push({
+          type: "wallet accounts",
+          description: [identity, ...walletSwitches].join(" → "),
+        });
+      }
       if (signInRequests.length) {
         testInfo.annotations.push({
           type: "Hub sign-in requests",
@@ -434,17 +471,19 @@ export const test = base.extend<
           type: "injected state",
           description: injection.error
             ? `scenario failed: ${injection.error}`
-            : `${injection.summary ?? "scenario not reached"} (${injection.pageAnswers} answers to the page, ${injection.queries} in all)`,
+            : `${injection.summary ?? "scenario not reached"}${injection.device ? `; on this device: ${injection.device}` : ""} (${injection.pageAnswers} answers to the page, ${injection.queries} in all${injection.deviceRows ? `, ${injection.deviceRows} rows written to the device` : ""})`,
         });
       }
       const refused = [...writes];
       const blockedNote = testInfo.annotations.find((a) => a.type === "blocked")?.description;
-      // A pass with injected state needs the page itself to have read the changed records.
+      // A pass with injected state needs the page itself to have read the changed records, or rows
+      // written to the device, which the case then saw the page show.
       const unproven =
         injection !== undefined &&
         !blockedNote &&
         testInfo.status === "passed" &&
-        injection.pageAnswers === 0;
+        injection.pageAnswers === 0 &&
+        injection.deviceRows === 0;
       const verdict =
         refused.length || injection?.error || unproven
           ? "fail"
@@ -453,6 +492,7 @@ export const test = base.extend<
             : testInfo.status === "passed"
               ? "pass"
               : "fail";
+      const writeSafety = takeWriteSafety();
       try {
         writeReceipt(profile.evidenceDir, receiptName, {
           kind: caseId,
@@ -469,6 +509,8 @@ export const test = base.extend<
           analyticsKeptLocal: keptLocal,
           refusedWrites: refused,
           ...(injection ? { injectedState: injection } : {}),
+          ...(process.env.GREEN_GOODS_QA_JOB ? { job: process.env.GREEN_GOODS_QA_JOB } : {}),
+          ...(writeSafety ? { writeSafety } : {}),
           ...(writeCase
             ? {
                 allowedWrites,

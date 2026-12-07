@@ -1,14 +1,19 @@
 // Injected QA state for the deployed read suites. A case that is Blocked only because the live
 // indexer holds no record in the state it needs can run with GREEN_GOODS_QA_INJECT=1: its scenario
-// changes named fields on real records (an overlay) or adds complete records (a virtual row), and
-// every indexer query the page sends, the App's and the test's alike, answers as if the indexer
-// held that state. The deployed build, the chain reads and every other record stay real.
+// changes named fields on real records (an overlay), adds complete records (a virtual row) or
+// takes real records away (a hidden row), and every indexer query the page sends, the App's and
+// the test's alike, answers as if the indexer held that state. The deployed build, the chain reads
+// and every other record stay real.
 //
 // The rewrite keeps the query's meaning. Conditions on an overlaid field are taken out of the
 // request and checked here against the changed value; ordering, distinct_on, offset and limit are
-// applied again after rows are added or removed. A query shape this module cannot answer
-// faithfully (an aggregate over a changed entity, a relation filter on a changed field, a nested
-// selection on a virtual row) throws, so the route fails instead of returning a wrong answer.
+// applied again after rows are added or removed. An aggregate reads through when nothing it counts
+// changed, and a hidden row's share of a count or sum is taken back out of it. A query shape this
+// module cannot answer faithfully (any other aggregate over a changed entity, a by_pk read of one,
+// a relation filter on a changed field, a nested selection on a virtual row) throws, so the route
+// fails instead of returning a wrong answer. The scenario changes top-level reads of an entity: a
+// nested selection that reaches a changed entity through another entity's relation reads it as it
+// is, so a scenario picks records no such selection on its pages reaches.
 import type { BrowserContext, Route } from "@playwright/test";
 import {
   type ArgumentNode,
@@ -43,11 +48,18 @@ type VirtualRow =
   | { entity: string; row: Row }
   | { entity: string; from: Record<string, string | number | boolean>; set: Row };
 
+/** A real record that reads as absent from every query that would return it, matched by key. */
+interface HiddenRow {
+  entity: string;
+  key: Record<string, string | number | boolean>;
+}
+
 export interface Scenario {
   /** One sentence for the receipt and the report: what the run pretends the indexer holds. */
   summary: string;
   overlays?: Overlay[];
   rows?: VirtualRow[];
+  hide?: HiddenRow[];
   /** IPFS documents by CID, answered on any gateway URL that names the CID. */
   documents?: Record<string, unknown>;
   /** State for the request handlers outside the indexer, keyed by handler name. */
@@ -275,6 +287,46 @@ function argument(field: FieldNode, name: string): ArgumentNode | undefined {
   return field.arguments?.find((a) => a.name.value === name);
 }
 
+/** Whether a row carries every key value, compared as the indexer would. */
+function keyMatches(row: Row, key: Record<string, string | number | boolean>): boolean {
+  return Object.entries(key).every(([field, value]) => same(row[field], value));
+}
+
+function nameNode(value: string): { kind: Kind.NAME; value: string } {
+  return { kind: Kind.NAME, value };
+}
+
+function fieldNode(fieldName: string): FieldNode {
+  return { kind: Kind.FIELD, name: nameNode(fieldName) };
+}
+
+/** `{a: {_eq: 1}, b: {_eq: "x"}}` for a key, as request syntax. */
+function keyCondition(key: Record<string, string | number | boolean>): ValueNode {
+  return {
+    kind: Kind.OBJECT,
+    fields: Object.entries(key).map(([column, value]) => ({
+      kind: Kind.OBJECT_FIELD,
+      name: nameNode(column),
+      value: {
+        kind: Kind.OBJECT,
+        fields: [{ kind: Kind.OBJECT_FIELD, name: nameNode("_eq"), value: literal(value) }],
+      },
+    })),
+  };
+}
+
+/** Every field name a selection reads, at any depth. */
+function selectedNames(selection: FieldNode): Set<string> {
+  const names = new Set<string>();
+  if (selection.selectionSet)
+    visit(selection.selectionSet, {
+      Field: (node) => {
+        names.add(node.name.value);
+      },
+    });
+  return names;
+}
+
 interface FieldPlan {
   key: string;
   entity: string;
@@ -290,6 +342,32 @@ interface FieldPlan {
   rows: VirtualRow[];
   /** The helper field each clone's template is read from, for this selection alone. */
   clones: Map<VirtualRow, string>;
+  hidden: HiddenRow[];
+}
+
+/** An aggregate over an entity with hidden rows: their share is read alongside and taken out. */
+interface AggregatePlan {
+  key: string;
+  /** The response key of the one `aggregate` field. */
+  aggregate: string;
+  count: string;
+  /** Whether `count` was added to the request and must leave the answer. */
+  addedCount: boolean;
+  /** Each `sum` field's response key and the columns it sums, by response key and name. */
+  sums: Array<{ key: string; columns: Array<{ key: string; name: string }> }>;
+  /** The alias of the read that returns the hidden rows this aggregate counted. */
+  hiddenAlias: string;
+}
+
+/** `total` minus `parts`, keeping the indexer's number or numeric-string shape. */
+function subtract(total: unknown, parts: unknown[]): unknown {
+  const present = parts.filter((part) => part !== null && part !== undefined);
+  if (total === null || total === undefined || !present.length) return total;
+  if (isInteger(total) && present.every(isInteger)) {
+    const rest = present.reduce<bigint>((sum, part) => sum - BigInt(part), BigInt(total));
+    return typeof total === "string" ? rest.toString() : Number(rest);
+  }
+  return Number(total) - present.reduce<number>((sum, part) => sum + Number(part), 0);
 }
 
 export interface Plan {
@@ -335,17 +413,141 @@ export function planQuery(
   }
   const overlays = scenario.overlays ?? [];
   const virtual = scenario.rows ?? [];
-  const touched = new Set([...overlays.map((o) => o.entity), ...virtual.map((r) => r.entity)]);
+  const hidden = scenario.hide ?? [];
+  const touched = new Set([
+    ...overlays.map((o) => o.entity),
+    ...virtual.map((r) => r.entity),
+    ...hidden.map((h) => h.entity),
+  ]);
   const plans: FieldPlan[] = [];
+  const aggregatePlans: AggregatePlan[] = [];
   const cloneFields: FieldNode[] = [];
+  const shareFields: FieldNode[] = [];
+
+  // An aggregate is faithful when nothing it reads changed: overlays change no row's presence, so
+  // it reads through, and a hidden row's share of a count or sum is read beside it and taken out.
+  const planAggregate = (selection: FieldNode, base: string): FieldNode => {
+    const label = selection.name.value;
+    if (virtual.some((r) => r.entity === base)) unsupported(`${label} over added rows`);
+    const other = (selection.arguments ?? []).find((a) => a.name.value !== "where");
+    if (other) unsupported(`${label} with ${other.name.value}`);
+    const whereArg = argument(selection, "where");
+    const where = whereArg ? (valueFromASTUntyped(whereArg.value, variables) as Where) : undefined;
+    const changed = new Set(
+      overlays.filter((o) => o.entity === base).flatMap((o) => Object.keys(o.set))
+    );
+    const read = [...fieldsOf(where), ...selectedNames(selection)].find((f) => changed.has(f));
+    if (read) unsupported(`${label} reads the changed ${read}`);
+    const entityHidden = hidden.filter((h) => h.entity === base);
+    if (!entityHidden.length) return selection;
+    const parts = selection.selectionSet?.selections ?? [];
+    const aggregate = parts[0];
+    if (
+      parts.length !== 1 ||
+      aggregate.kind !== Kind.FIELD ||
+      aggregate.name.value !== "aggregate" ||
+      !aggregate.selectionSet
+    )
+      unsupported(`${label} beyond one aggregate over hidden rows`);
+    let count: string | undefined;
+    const sums: AggregatePlan["sums"] = [];
+    for (const part of aggregate.selectionSet.selections) {
+      if (part.kind !== Kind.FIELD) unsupported(`fragments in ${label}`);
+      const key = part.alias?.value ?? part.name.value;
+      if (part.name.value === "__typename") continue;
+      if (part.name.value === "count" && !part.arguments?.length && count === undefined) {
+        count = key;
+        continue;
+      }
+      if (part.name.value !== "sum" || !part.selectionSet)
+        unsupported(`${part.name.value} in ${label} over hidden rows`);
+      if (part.selectionSet.selections.some((s) => s.kind !== Kind.FIELD))
+        unsupported(`fragments in ${label}`);
+      sums.push({
+        key,
+        columns: scalarSelection(part)
+          .filter((c) => c.name.value !== "__typename")
+          .map((c) => ({ key: c.alias?.value ?? c.name.value, name: c.name.value })),
+      });
+    }
+    const addedCount = count === undefined;
+    if (addedCount && sums.some((s) => s.key === "count"))
+      unsupported(`${label} names a sum count`);
+    const hiddenAlias = `qaHidden${aggregatePlans.length}`;
+    const isHidden: ValueNode = {
+      kind: Kind.OBJECT,
+      fields: [
+        {
+          kind: Kind.OBJECT_FIELD,
+          name: nameNode("_or"),
+          value: { kind: Kind.LIST, values: entityHidden.map((h) => keyCondition(h.key)) },
+        },
+      ],
+    };
+    const columns = [...new Set(sums.flatMap((s) => s.columns.map((c) => c.name)))];
+    shareFields.push({
+      kind: Kind.FIELD,
+      alias: nameNode(hiddenAlias),
+      name: nameNode(base),
+      arguments: [
+        {
+          kind: Kind.ARGUMENT,
+          name: nameNode("where"),
+          value: whereArg
+            ? {
+                kind: Kind.OBJECT,
+                fields: [
+                  {
+                    kind: Kind.OBJECT_FIELD,
+                    name: nameNode("_and"),
+                    value: { kind: Kind.LIST, values: [whereArg.value, isHidden] },
+                  },
+                ],
+              }
+            : isHidden,
+        },
+      ],
+      selectionSet: {
+        kind: Kind.SELECTION_SET,
+        selections: (columns.length ? columns : Object.keys(entityHidden[0].key)).map(fieldNode),
+      },
+    });
+    aggregatePlans.push({
+      key: selection.alias?.value ?? label,
+      aggregate: aggregate.alias?.value ?? "aggregate",
+      count: count ?? "count",
+      addedCount,
+      sums,
+      hiddenAlias,
+    });
+    if (!addedCount) return selection;
+    return {
+      ...selection,
+      selectionSet: {
+        kind: Kind.SELECTION_SET,
+        selections: [
+          {
+            ...aggregate,
+            selectionSet: {
+              ...aggregate.selectionSet,
+              selections: [...aggregate.selectionSet.selections, fieldNode("count")],
+            },
+          },
+        ],
+      },
+    };
+  };
+
   const selections = operation.selectionSet.selections.map((selection) => {
     if (selection.kind !== Kind.FIELD) unsupported("top-level fragments");
     const name = selection.name.value;
     const base = name.replace(/_(aggregate|by_pk)$/, "");
     if (!touched.has(base)) return selection;
+    if (name === `${base}_aggregate`) return planAggregate(selection, base);
     if (name !== base) unsupported(`${name} over a changed entity`);
     const entityOverlays = overlays.filter((o) => o.entity === name);
     const entityRows = virtual.filter((r) => r.entity === name);
+    const entityHidden = hidden.filter((h) => h.entity === name);
     const changed = new Set(entityOverlays.flatMap((o) => Object.keys(o.set)));
     const whereArg = argument(selection, "where");
     const where = whereArg ? (valueFromASTUntyped(whereArg.value, variables) as Where) : undefined;
@@ -389,6 +591,7 @@ export function planQuery(
       ...(entityRows.length && where ? fieldsOf(where) : []),
       ...entityRows.flatMap((r) => ("from" in r ? Object.keys(r.set) : [])),
       ...entityOverlays.flatMap((o) => Object.keys(o.key)),
+      ...entityHidden.flatMap((h) => Object.keys(h.key)),
       ...(local ? fieldsOf(local) : []),
       ...order.map((term) => term.field),
       ...distinct,
@@ -465,6 +668,7 @@ export function planQuery(
       overlays: entityOverlays,
       rows: entityRows,
       clones,
+      hidden: entityHidden,
     });
     return {
       ...selection,
@@ -480,10 +684,13 @@ export function planQuery(
       },
     } as FieldNode;
   });
-  if (!plans.length) return undefined;
+  if (!plans.length && !aggregatePlans.length) return undefined;
   const draft: OperationDefinitionNode = {
     ...operation,
-    selectionSet: { ...operation.selectionSet, selections: [...selections, ...cloneFields] },
+    selectionSet: {
+      ...operation.selectionSet,
+      selections: [...selections, ...cloneFields, ...shareFields],
+    },
   };
   // A variable read only by a condition now checked here is no longer sent, or the indexer rejects
   // the operation for declaring a variable it never uses.
@@ -511,14 +718,12 @@ export function planQuery(
     const out = { ...data };
     for (const plan of plans) {
       const real = (out[plan.key] as Row[] | null) ?? [];
-      let rows = real.map((row) => {
-        const overlay =
-          withScenario &&
-          plan.overlays.find((o) =>
-            Object.entries(o.key).every(([field, value]) => same(row[field], value))
-          );
-        return overlay ? { ...row, ...pick(overlay.set, row) } : row;
-      });
+      let rows = real
+        .filter((row) => !withScenario || !plan.hidden.some((h) => keyMatches(row, h.key)))
+        .map((row) => {
+          const overlay = withScenario && plan.overlays.find((o) => keyMatches(row, o.key));
+          return overlay ? { ...row, ...pick(overlay.set, row) } : row;
+        });
       if (plan.local) rows = rows.filter((row) => matchesWhere(row, plan.local));
       for (const virtual of withScenario ? plan.rows : []) {
         let row: Row;
@@ -560,6 +765,38 @@ export function planQuery(
         for (const field of plan.added) delete copy[field];
         return copy;
       });
+    }
+    for (const plan of aggregatePlans) {
+      const shares = (data[plan.hiddenAlias] as Row[] | null) ?? [];
+      delete out[plan.hiddenAlias];
+      const result = out[plan.key] as Row | null;
+      const totals = result?.[plan.aggregate] as Row | null | undefined;
+      if (!result || !totals) continue;
+      // Live, the indexer's totals already are the answer; the scenario takes the hidden share out.
+      const count = Number(totals[plan.count]) - (withScenario ? shares.length : 0);
+      const next: Row = { ...totals, [plan.count]: count };
+      for (const sum of withScenario ? plan.sums : []) {
+        const values = totals[sum.key] as Row | null | undefined;
+        if (!values) continue;
+        // A sum over no rows is null, as the indexer answers it.
+        next[sum.key] = Object.fromEntries(
+          Object.entries(values).map(([key, value]) => {
+            const column = sum.columns.find((c) => c.key === key);
+            if (!column) return [key, value];
+            return [
+              key,
+              count === 0
+                ? null
+                : subtract(
+                    value,
+                    shares.map((s) => s[column.name])
+                  ),
+            ];
+          })
+        );
+      }
+      if (plan.addedCount) delete next[plan.count];
+      out[plan.key] = { ...result, [plan.aggregate]: next };
     }
     for (const plan of plans) for (const alias of plan.clones.values()) delete out[alias];
     return out;
@@ -608,8 +845,15 @@ export interface Injection {
   error?: string;
   /** Requests answered with the scenario applied, the page's and the test's own. */
   queries: number;
-  /** Of those, the answers the page itself received: an injected pass needs at least one. */
+  /**
+   * Of those, the answers the page itself received. An injected pass needs at least one, or a row
+   * written to the device that the page then read.
+   */
   pageAnswers: number;
+  /** Rows the test wrote into the page's own storage (`qa-injection-device.ts`). */
+  deviceRows: number;
+  /** What those rows hold, for the receipt and the report. */
+  device?: string;
   /** An IPFS document the scenario supplies, for test helpers that fetch outside the browser. */
   document(cid: string): unknown | undefined;
   /** Answers a query the test sends itself, outside the browser, with the scenario applied. */
@@ -666,6 +910,7 @@ export async function installInjection(
   const injection: Injection = {
     queries: 0,
     pageAnswers: 0,
+    deviceRows: 0,
     document: (cid) => (built ? documentFor(built, cid) : undefined),
     async answer(endpoint, query, variables, post) {
       foundEndpoint(endpoint);

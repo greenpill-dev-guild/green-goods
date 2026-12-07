@@ -1,5 +1,9 @@
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readReportingBrowserContext } from "../../../hooks/agent-reporting/useReportingBrowser";
+import {
+  readReportingBrowserContext,
+  useReportingBrowser,
+} from "../../../hooks/agent-reporting/useReportingBrowser";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,5 +55,27 @@ describe("reporting browser context", () => {
       inApp: false,
       passkeyUnavailable: false,
     });
+  });
+});
+
+describe("opening the page in the person's own browser", () => {
+  it("hands over the page and the chat's language, and nothing else from the query", async () => {
+    const postEvent = vi.fn();
+    vi.stubGlobal("TelegramWebviewProxy", { postEvent });
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      origin: "https://greengoods.app",
+      pathname: "/agent/reporting/abc123",
+      search: "?next=https%3A%2F%2Fexample.com&lang=es&chosen=1797000000",
+    });
+    const { result } = renderHook(() => useReportingBrowser());
+    await act(() => result.current.openInBrowser());
+
+    const handedOver = JSON.parse(String(postEvent.mock.calls[0]?.[1])) as { url: string };
+    expect(handedOver.url).toBe(
+      "https://greengoods.app/agent/reporting/abc123?lang=es&chosen=1797000000"
+    );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(handedOver.url);
   });
 });

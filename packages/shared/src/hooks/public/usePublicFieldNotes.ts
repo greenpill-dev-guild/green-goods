@@ -35,6 +35,11 @@ import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { getWorks } from "../../modules/data/eas";
 import { getGardens } from "../../modules/data/greengoods";
+import {
+  cancellableReader,
+  createEasClient,
+  greenGoodsIndexer,
+} from "../../modules/data/graphql-client";
 import { readPublicApprovedWorks } from "./publicReportingRecords";
 import type { Address } from "../../types/domain";
 import type { EASWork } from "../../types/eas-responses";
@@ -93,13 +98,13 @@ export function usePublicFieldNotes(opts: UsePublicFieldNotesOptions = {}) {
       limit,
       cursor,
     }),
-    queryFn: async (): Promise<PublicFieldNotesPage> => {
+    queryFn: async ({ signal }): Promise<PublicFieldNotesPage> => {
       // Resolve the recipient set the EAS query should target.
       let recipient: string | string[] | undefined;
       if (gardenAddress) {
         recipient = gardenAddress;
       } else {
-        const gardens = await getGardens();
+        const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
         const ids = gardens.filter(isGardenPubliclyVisible).map((g) => g.id as Address);
         if (ids.length === 0) {
           return { fieldNotes: [], hasMore: false, total: 0, partialData: false };
@@ -108,7 +113,7 @@ export function usePublicFieldNotes(opts: UsePublicFieldNotesOptions = {}) {
       }
 
       const { works, partial } = await readPublicApprovedWorks(
-        await getWorks(recipient, chainId),
+        await getWorks(recipient, chainId, cancellableReader(createEasClient(chainId), signal)),
         chainId
       );
 

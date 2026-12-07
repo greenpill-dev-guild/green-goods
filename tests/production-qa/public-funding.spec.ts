@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { activeInjection } from "../fixtures/qa-injection";
+import { INJECTED_RECEIPT } from "./qa-scenarios-funds";
 import { blocked, expect, profile, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
@@ -224,7 +226,10 @@ test("PUB-051 A private receipt shows its record and a tokenless link explains r
   qa,
 }) => {
   const page = await qa.openSite("/fund");
-  const supplied = process.env.GREEN_GOODS_QA_RECEIPT_URL;
+  // With injected state the agent answers the scenario's receipt (qa-scenarios-funds.ts).
+  const supplied = activeInjection()
+    ? `${new URL("/fund", profile.appOrigin).href}?intent=${INJECTED_RECEIPT.intentId}#receiptToken=${INJECTED_RECEIPT.token}`
+    : process.env.GREEN_GOODS_QA_RECEIPT_URL;
   const absentGarden = "qa-no-such-funding-garden";
   const banner = (tab: Page) =>
     tab.getByText(/couldn.t find a garden matching|couldn.t tell which garden/i);

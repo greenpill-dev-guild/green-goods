@@ -25,7 +25,6 @@ type Story = StoryObj<typeof PublicEvidencePipeline>;
 export const Default: Story = {
   render: () => (
     <PublicEvidencePipeline
-      kicker="§ 03: The cycle"
       title="From need to learning, season after season."
       titleId="story-pipeline-title"
       intro="Each Garden moves through four stages and starts again. The cycle is what turns a place's needs into something the public can verify."

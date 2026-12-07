@@ -1,11 +1,6 @@
 import { createHash } from "node:crypto";
-import { PostHog } from "posthog-node";
-import { createLogger } from "./logger";
-import type { InboundMessage, OutboundResponse, Platform } from "../types";
 import {
-  classifyTestTraffic,
   normalizeTelemetryAddress,
-  parseTestTrafficAddresses,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,
 } from "@green-goods/shared/public-contracts";
@@ -13,6 +8,9 @@ import type {
   GardenJoinRequestedVia,
   GardenJoinRequestKind,
 } from "@green-goods/shared/public-contracts/join-requests";
+import { PostHog } from "posthog-node";
+import type { InboundMessage, OutboundResponse, Platform } from "../types";
+import { createLogger } from "./logger";
 
 const log = createLogger("analytics");
 const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
@@ -31,7 +29,9 @@ export type AgentAnalyticsEvent =
   | "join_request_expired"
   | "funding_intent_started"
   | "funding_intent_ended"
-  | "upload_sign_ended";
+  | "upload_sign_ended"
+  | "report_stage_changed"
+  | "reports_stuck_counted";
 
 type AgentAnalyticsProperties = Record<string, boolean | number | string | null | undefined>;
 
@@ -78,47 +78,44 @@ export interface InitAgentAnalyticsOptions {
   /** The deployment environment and release the Agent's Sentry reports carry (PRD-1560). */
   environment?: string;
   release?: string;
-  /** Comma-separated test account and garden addresses, from the deployment's secrets. */
-  testAccounts?: string;
-  testGardens?: string;
 }
 
-/** The account and garden an event is about, placed against the test records and never sent. */
+/**
+ * What an event is about. The garden's public address and a Card Endow campaign's name go on the
+ * event, so PostHog's test account filter, which lists the test gardens, applies to Agent events
+ * too. The account is never sent.
+ */
 export interface AgentEventSubject {
   account?: string | null;
   garden?: string | null;
+  /** A Card Endow campaign's name, which names no garden address (PRD-1601). */
+  campaign?: string | null;
 }
 
-interface AgentSegmentationRecords {
+interface AgentSegmentationContext {
   environment: string;
   release: string;
-  testAccounts: ReadonlySet<string> | null;
-  testGardens: ReadonlySet<string> | null;
 }
 
-const UNSEGMENTED: AgentSegmentationRecords = {
+const UNSEGMENTED: AgentSegmentationContext = {
   environment: TELEMETRY_UNKNOWN,
   release: TELEMETRY_UNKNOWN,
-  testAccounts: null,
-  testGardens: null,
 };
 
 let client: AgentAnalyticsClient | null = null;
-let records: AgentSegmentationRecords = UNSEGMENTED;
+let context: AgentSegmentationContext = UNSEGMENTED;
 
-function agentSegmentation(subject: AgentEventSubject = {}): TelemetrySegmentation {
+function agentSegmentation(
+  subject: AgentEventSubject = {}
+): TelemetrySegmentation & { garden_address?: string; campaign?: string } {
+  const garden = normalizeTelemetryAddress(subject.garden);
+  const campaign = subject.campaign?.trim();
   return {
-    environment: records.environment,
+    environment: context.environment,
     app_surface: "agent",
-    release: records.release,
-    is_test_account: classifyTestTraffic(
-      records.testAccounts,
-      normalizeTelemetryAddress(subject.account)
-    ),
-    is_test_garden: classifyTestTraffic(
-      records.testGardens,
-      normalizeTelemetryAddress(subject.garden)
-    ),
+    release: context.release,
+    ...(garden ? { garden_address: garden } : {}),
+    ...(campaign ? { campaign } : {}),
   };
 }
 
@@ -127,14 +124,10 @@ export function initAgentAnalytics({
   enabled,
   environment,
   release,
-  testAccounts,
-  testGardens,
 }: InitAgentAnalyticsOptions): void {
-  records = {
+  context = {
     environment: environment?.trim() || TELEMETRY_UNKNOWN,
     release: release?.trim() || TELEMETRY_UNKNOWN,
-    testAccounts: parseTestTrafficAddresses(testAccounts),
-    testGardens: parseTestTrafficAddresses(testGardens),
   };
   const trimmedKey = apiKey?.trim();
   if (!enabled || !trimmedKey) {
@@ -149,7 +142,7 @@ export function initAgentAnalytics({
 
 export function resetAgentAnalyticsForTests(): void {
   client = null;
-  records = UNSEGMENTED;
+  context = UNSEGMENTED;
 }
 
 export function hashAgentDistinctId(platform: Platform, platformId: string): string {
@@ -231,13 +224,13 @@ type FundingIntentAnalyticsProperties = {
 export function trackFundingIntentEvent(
   event: "funding_intent_started" | "funding_intent_ended",
   properties: FundingIntentAnalyticsProperties,
-  garden: string
+  subject: AgentEventSubject
 ): Promise<void> {
   return trackAgentEvent(
     event,
     RUNTIME_DISTINCT_ID,
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
-    { garden }
+    subject
   );
 }
 
@@ -247,6 +240,8 @@ type UploadSignAnalyticsProperties = {
   reason?: "invalid_request" | "provider_unavailable";
   category?: string;
   mime_type?: string;
+  /** The App's attempt the upload belongs to, when its build sends one (PRD-1601). */
+  attempt_id?: string;
 };
 
 /** One upload signing request's outcome. */
@@ -260,6 +255,33 @@ export function trackUploadSignEnded(
     { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
     { garden }
   );
+}
+
+/**
+ * A report's publication or decision entered a stage (PRD-1508). Its ids are the Agent's own, and
+ * nothing names the reporter, the chat or what was reported.
+ */
+export function trackReportStageChanged(
+  properties: {
+    operation_id: string;
+    report_kind: string;
+    stage: string;
+    previous_stage: string | null;
+    failure_code?: string;
+  },
+  garden?: string
+): Promise<void> {
+  return trackAgentEvent(
+    "report_stage_changed",
+    RUNTIME_DISTINCT_ID,
+    { ...properties, schema_version: AGENT_ATTEMPT_SCHEMA_VERSION },
+    { garden }
+  );
+}
+
+/** The regular count of reports stuck in a stage they should pass (PRD-1508). */
+export function trackReportsStuckCounted(properties: Record<string, number>): Promise<void> {
+  return trackAgentEvent("reports_stuck_counted", RUNTIME_DISTINCT_ID, properties);
 }
 
 export async function trackAgentMessageReceived(message: InboundMessage): Promise<void> {

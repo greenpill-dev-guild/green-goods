@@ -24,6 +24,10 @@ const config: KnipConfig = {
         "tests/production-qa/*.controlled.ts",
         "tests/production-qa/playwright.withdrawal.config.ts",
         "tests/production-qa/vault.withdrawal.ts",
+        // The suite's injected-state registries and request handlers, which qa-test.ts loads by
+        // file and export name (tests/fixtures/qa-registries.ts), never by an import knip can see.
+        "tests/production-qa/qa-scenarios*.ts",
+        "tests/fixtures/qa-injection-*.ts",
       ],
       // PM2 loads ecosystem.config.cjs directly. Disable Knip's PM2 plugin so
       // dead-code analysis never executes that config's root-env bootstrap.

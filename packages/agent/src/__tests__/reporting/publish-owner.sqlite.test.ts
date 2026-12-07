@@ -1,6 +1,7 @@
 import {
   buildEnvelope,
   envelopeIssues,
+  type ResourceView,
   type WorkEnvelope,
 } from "@green-goods/shared/modules/agent-reporting";
 import { privateKeyToAccount } from "viem/accounts";
@@ -735,6 +736,12 @@ describe("owner publication", () => {
       transaction_hash: null,
       reason_code: "safe_signers",
     });
+    // A page reloaded now learns the wait is on the Safe's signers, so it is never a stall.
+    const reloaded = await browser.request<ResourceView>(
+      "GET",
+      `/messaging/drafts/${view.resourceId}`
+    );
+    expect(reloaded.body.operation?.attempt).toMatchObject({ awaitingSigners: true });
     await harness.drain();
     expect(count(SAFE_SIGNERS)).toBe(1);
 
@@ -1182,7 +1189,7 @@ describe("browser ceremony boundaries", () => {
   it("does not consume a link when a preview fetches the page without the bootstrap header", async () => {
     await confirmLinkAndPublish(harness);
     const url = latestLink(harness);
-    const requestId = url.split("/").at(-1);
+    const requestId = new URL(url).pathname.split("/").at(-1);
     const preview = await harness.app.request("/messaging/challenges", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://greengoods.test" },

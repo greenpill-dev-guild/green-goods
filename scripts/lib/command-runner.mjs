@@ -1,9 +1,19 @@
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
-export const isDirectRun = (url) => process.argv[1] && fileURLToPath(url) === path.resolve(process.argv[1]);
+// Real paths on both sides: ESM resolves import.meta.url through symlinks, but argv[1] keeps the path as typed.
+const realPathOrResolved = (file) => {
+  try {
+    return realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+};
+export const isDirectRun = (url) =>
+  Boolean(process.argv[1]) && realPathOrResolved(process.argv[1]) === realPathOrResolved(fileURLToPath(url));
 
 /** One invocation scope: cancellation remains terminal even if a child handles its signal successfully. */
 export function createCommandRunner({ spawnImpl = spawn, signalHost = process, env = process.env } = {}) {
