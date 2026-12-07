@@ -208,7 +208,7 @@ Each tab's loading state is its real layout with every card drawn as a skeleton 
 
 - **Real chrome, skeleton content:** the workspace title and tabs render as real elements; header actions, stats, and card content render as skeletons. Expose one screen-reader status per loading view (for example, "Loading Promises").
 - **Zero layout shift (`AdminCardSkeleton`):** every placeholder bar sits inside a box the exact height of the text line it replaces (`12/16`, `14/20`, `16/24`, `22/28`) so loaded text lands where the bar stood, and list rows match the 88px item row.
-- **Tokens and motion:** skeleton fill (`--admin-skeleton-fill`) is `#ECE9E2` on `#FFFFFF` in light mode and `#4A4138` on `#2A221B` in dark mode. Bars run a 1.6s opacity pulse (`--admin-skeleton-pulse-duration`, `.admin-skeleton-pulse`) that stops under `prefers-reduced-motion`.
+- **Tokens and motion:** skeleton fill (`--admin-skeleton-fill`) is `#ECE9E2` on `#FFFFFF` in light mode and `#4A4138` on `#2A221B` in dark mode. Bars run a 1.6s opacity pulse (`--admin-skeleton-pulse-duration`, `.admin-skeleton-bar`) that stops under `prefers-reduced-motion`.
 
 ### Flows and two-answer questions
 
