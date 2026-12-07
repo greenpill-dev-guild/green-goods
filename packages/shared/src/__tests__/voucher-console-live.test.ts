@@ -392,9 +392,11 @@ describe("live voucher steward integration", () => {
     it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
       const f = hubDay(true, { "bafy-report": visitReport(1) });
       const view = await readLiveVoucherConsole(f.input, f.deps);
+      // Reported, but not yet ReadyForConfirmation: not fully reported until it is sent.
       expect(view.bookings[0]!.service).toMatchObject({
         kind: "visit",
         report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 1, ofHours: 1 },
+        sent: false,
       });
     });
 

@@ -1,7 +1,9 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { FormField } from "@green-goods/shared/components/Form/FormFieldWrapper";
-import { type ReactNode, useId } from "react";
+import { useCopyToClipboard } from "@green-goods/shared/hooks/utils/useCopyToClipboard";
+import { RiCheckLine, RiFileCopyLine } from "@remixicon/react";
+import { type ReactNode, useId, useState } from "react";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
 import { useIntl } from "react-intl";
 import { PairedActs } from "./CeremonyBar";
@@ -307,5 +309,50 @@ export function EntryLinks({
         </StepLink>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The code a chat with no account yet needs, large enough to read across, with a button that
+ * copies it to paste into the chat. A browser that cannot copy says so, and the code stays there
+ * to type.
+ */
+export function PairingCode({ code }: { code: string }) {
+  const intl = useIntl();
+  const [failed, setFailed] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    onSuccess: () => setFailed(false),
+    onError: () => setFailed(true),
+  });
+  // A copy that fails says so even right after one that worked.
+  const done = copied && !failed;
+  const label = failed
+    ? { id: "app.toast.copyFailed", defaultMessage: "Copy failed" }
+    : done
+      ? { id: "app.toast.copied", defaultMessage: "Copied" }
+      : { id: "public.reporting.pairing.copy", defaultMessage: "Copy Code" };
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-3">
+      <p
+        className="w-full rounded-2xl border border-stroke-soft-200 bg-bg-weak-50 px-4 py-6 text-center font-mono text-3xl font-semibold tracking-[0.2em] text-text-strong-950 [overflow-wrap:anywhere] sm:text-4xl"
+        aria-label={code.split("").join(" ")}
+      >
+        {code}
+      </p>
+      {/* The label turns to Copied or Copy failed, which a screen reader then reads out. */}
+      <div aria-live="polite">
+        <Button
+          type="button"
+          size="md"
+          emphasis="secondary"
+          leadingIcon={
+            done ? <RiCheckLine aria-hidden="true" /> : <RiFileCopyLine aria-hidden="true" />
+          }
+          onClick={() => void copy(code)}
+        >
+          {intl.formatMessage(label)}
+        </Button>
+      </div>
+    </div>
   );
 }

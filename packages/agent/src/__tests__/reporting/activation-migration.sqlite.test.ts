@@ -17,6 +17,7 @@ let rollbackPath: string;
 beforeEach(async () => {
   harness = new Harness();
   harness.chain.kernels.add(KERNEL);
+  harness.reportedBefore(KERNEL);
   harness.chain.grantRole(TAS.address, KERNEL, { gardener: true });
   harness.delegationModules.push({
     moduleRef: "kernel-0.3.1-permission-v0.0.4",

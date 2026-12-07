@@ -9582,5 +9582,12 @@
   "hub.garden.pool.voucher.report.ofHours": "Das {hours} horas do dia",
   "hub.garden.pool.voucher.report.hoursInvalid": "De 0 a {hours} horas",
   "hub.garden.pool.voucher.report.photos": "Fotos",
-  "hub.garden.pool.voucher.report.note": "Nota (opcional)"
+  "hub.garden.pool.voucher.report.note": "Nota (opcional)",
+  "public.home.proof.across": "Em {gardens, plural, one {# jardim} other {# jardins}} com trabalho aprovado, e {assessments, plural, =0 {nenhuma avaliação publicada ainda} one {# avaliação publicada} other {# avaliações publicadas}}.",
+  "public.home.proof.acrossGardens": "Em {gardens, plural, one {# jardim} other {# jardins}} com trabalho aprovado.",
+  "public.reporting.linked.continues": "Toque em Publicar no seu chat. Depois volte aqui: esta página abre seu relato para assinar.",
+  "public.reporting.pairing.copy": "Copiar código",
+  "hub.garden.pool.voucher.act.send": "Enviar para confirmação…",
+  "hub.garden.pool.voucher.queue.reportedNotSent": "Informado, não enviado",
+  "hub.garden.pool.voucher.queue.sent": "Enviado"
 }

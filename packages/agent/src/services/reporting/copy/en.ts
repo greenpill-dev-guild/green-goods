@@ -42,10 +42,9 @@ export const EN_REPORTING_COPY = {
     "You've stopped the assistant. I won't read new messages until you send START. Published reports stay public; unpublished drafts are being removed. Support: {support}",
   "consent.deleted":
     "Your unpublished drafts and files are being deleted. Published reports stay public on chain and IPFS and can't be removed. Support: {support}",
-  help: "Green Goods reporting:\n• Describe your work and send photos to start a report.\n• NEW starts a new report, STATUS shows where you are, CANCEL cancels the current report.\n• GARDEN changes the garden for your report, and JOIN shows how to join another garden.\n• Stewards: send REVIEW to see work waiting for review.\n• CONNECT, or your account address on its own, links your Green Goods account: open the verification link I send and send the six-digit code alone in this chat. RECOVER reconnects an account after losing chat access.\n• ACCOUNT shows which account this chat uses, DISCONNECT unlinks it, and SWITCH links a different one.\n• LANGUAGE lets you choose English, Spanish or Portuguese.\n• STOP stops processing, DELETE removes unpublished data.{menu}\nSupport: {support}",
-  "menu.commands": "\n• Tap Menu, next to where you type, to see these commands.",
-  "menu.account":
-    " Account commands are in the Menu too: /account, /connect, /switch and /disconnect.",
+  help: "Green Goods reporting:\n• Describe your work and send photos to start a report.\n• NEW starts a new report, STATUS shows where you are, CANCEL cancels the current report.\n• GARDEN changes the garden for your report, and JOIN shows how to join another garden.\n• Stewards: send REVIEW to see work waiting for review.\n• CONNECT, or your account address on its own, links your Green Goods account: open the verification link I send and send the six-digit code alone in this chat. RECOVER reconnects an account after losing chat access.\n• ACCOUNT shows which account this chat uses, DISCONNECT unlinks it, and SWITCH links a different one.\n• LANGUAGE lets you choose English, Spanish or Portuguese.\n• STOP stops processing and START resumes it. DELETE removes unpublished data.{menu}\nSupport: {support}",
+  "menu.commands": "\n• Tap Menu, next to where you type, for the main commands.",
+  "menu.account": " To check this chat's account later, tap /account in the Menu.",
   "language.ask": "Which language would you like me to use?{how}",
   "language.askWords": " Send LANG EN (English), LANG ES (Español) or LANG PT (Português).",
   "language.en": "English",
@@ -233,7 +232,14 @@ export const EN_REPORTING_COPY = {
   "link.pairHint": "When the page shows a code, send the six digits alone here.",
   "link.otherAccountHint":
     "The page opens with the account your browser last used. To link another, tap “Use a different account” there.",
-  "link.paired": "Your account {account} is now linked.{gardens}",
+  "link.paired": "Your account {account} is now linked.{gardens}{next}",
+  "link.nextReport":
+    "\nNow tell me what you worked on, in your own words, and send photos if you have them.",
+  "link.nextReview": " To see work waiting for your review, send REVIEW.",
+  "link.nextJoin":
+    "\nI don't see it in a garden yet. To report, join the Community Garden below, or ask a steward of your garden to add this account. A garden you just joined can take a few minutes to show here.",
+  "link.nextJoinSteward":
+    "\nI don't see it in a garden yet. To report, ask a steward of your garden to add this account. It can take a few minutes to show here once they do.",
   "link.gardens": "\nYour gardens: {gardens}.",
   "link.gardensMore": "{gardens} and {count} more",
   "link.gardensUnknown": "\nI can't load your gardens right now.",
@@ -270,6 +276,8 @@ export const EN_REPORTING_COPY = {
   "publish.signLabel": "Review and publish",
   "publish.grantOffer":
     "Your passkey account can let Green Goods publish your future reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. Or publish just this report.",
+  "publish.grantLater":
+    "Next time, your passkey account can let Green Goods publish your reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. I'll ask with your next report.",
   "publish.allowReporting": "Allow reporting in chat",
   "publish.thisReportOnly": "Publish this report only",
   "publish.roleMissing":

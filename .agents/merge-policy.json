@@ -10,7 +10,7 @@
   },
   "tiers": {
     "critical": {
-      "about": "AGENTS.md Change Criticality: contract source and release tooling, and Shared code that signs, sends a transaction, moves funds, or changes auth, session or queue state. The check selector's risk (`bun run check --plan`) decides a change's tier: it also escalates every file in scripts/data/validation-policy.json criticalOverrides and any Shared file that reaches a sharedMutationPrimitives call, so these paths are only its prefixes. It merges into develop without the owner's approval once three things hold on the current head: the selector's critical override has passed, CI Gate is green, and a fresh agent's adversarial review is addressed. Until the Merge Gate status is required, an agent merges by hand with the reviewed head SHA as the expected head (gh pr merge --match-head-commit), and stops if the head has moved; auto-merge would also merge a later push. The owner's approval sits at the release boundary instead (see release). Code-owner review cannot gate this tier, because GitHub refuses approval of one's own pull request.",
+      "about": "AGENTS.md Change Criticality: contract source and release tooling, and Shared code that signs, sends a transaction, moves funds, or changes auth, session or queue state. The check selector's risk (`bun run check --plan`) decides a change's tier: it also escalates every file in scripts/data/validation-policy.json criticalOverrides and any Shared file that reaches a sharedMutationPrimitives call, so these paths are only its prefixes. It merges into develop without the owner's approval once three things hold on the current head: the selector's critical override has passed, CI Gate is green, and a fresh agent's adversarial review is addressed within the review rounds (.agents/adapter.md, review, Merge rounds). The Merge Gate status, a required check on develop, holds the pull request until markers name the current head by its full SHA, so an agent turns on auto-merge once its task authorizes the merge: a later push waits for its own proof. The owner's approval sits at the release boundary instead (see release). Code-owner review cannot gate this tier, because GitHub refuses approval of one's own pull request.",
       "paths": [
         ".github/release.yml",
         ".github/workflows/release.yml",
@@ -56,6 +56,7 @@
         "packages/shared/src/hooks/admin-ui/review/useCreateAssessmentController.ts",
         "packages/shared/src/hooks/admin-ui/review/useReviewWorkbenchController.ts",
         "packages/shared/src/hooks/admin-ui/useAdminAccessState.ts",
+        "packages/shared/src/hooks/agent-reporting/useAccountStepChoice.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingCeremony.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingPermissions.ts",
         "packages/shared/src/hooks/agent-reporting/useAgentReportingRecovery.ts",
@@ -204,10 +205,10 @@
         "scripts/contracts/**upgrade**"
       ],
       "requireCodeOwnerReview": false,
-      "autoMerge": false
+      "autoMerge": true
     },
     "sensitive": {
-      "about": "AGENTS.md Change Criticality and Essential rules: agent runtime, indexer lifecycle, plan evidence, validation and migration tooling, admin workflow state, client journeys, read-only Shared hooks, and manifests, lockfiles, CI, agent instructions and harness configuration. The selector's risk decides the tier here too. It merges once CI Gate is green and a fresh agent's adversarial review is addressed, both on the current head. Until the Merge Gate status is required, an agent merges by hand with the reviewed head SHA as the expected head (gh pr merge --match-head-commit), and stops if the head has moved.",
+      "about": "AGENTS.md Change Criticality and Essential rules: agent runtime, indexer lifecycle, plan evidence, validation and migration tooling, admin workflow state, client journeys, read-only Shared hooks, and manifests, lockfiles, CI, agent instructions and harness configuration. The selector's risk decides the tier here too. It merges once CI Gate is green and a fresh agent's adversarial review is addressed within the review rounds (.agents/adapter.md, review, Merge rounds), both on the current head. The required Merge Gate status holds it until then, so it auto-merges as the critical tier does.",
       "paths": [
         ".github/**",
         ".agents/**",
@@ -248,7 +249,7 @@
         "packages/shared/src/hooks/greenwill/**"
       ],
       "requireCodeOwnerReview": false,
-      "autoMerge": false
+      "autoMerge": true
     },
     "routine": {
       "about": "Everything else, as the check selector classifies it: product code outside the sensitive and critical paths, documentation, stories and tests. Auto-merges once CI Gate is green.",

@@ -9582,5 +9582,12 @@
   "hub.garden.pool.voucher.report.ofHours": "Of the day’s {hours} hours",
   "hub.garden.pool.voucher.report.hoursInvalid": "From 0 to {hours} hours",
   "hub.garden.pool.voucher.report.photos": "Photos",
-  "hub.garden.pool.voucher.report.note": "Note (optional)"
+  "hub.garden.pool.voucher.report.note": "Note (optional)",
+  "public.home.proof.across": "Across {gardens, plural, one {# garden} other {# gardens}} with approved work, and {assessments, plural, =0 {no published assessments yet} one {# published assessment} other {# published assessments}}.",
+  "public.home.proof.acrossGardens": "Across {gardens, plural, one {# garden} other {# gardens}} with approved work.",
+  "public.reporting.linked.continues": "Press Publish in your chat. Then come back here: this page opens your report to sign.",
+  "public.reporting.pairing.copy": "Copy Code",
+  "hub.garden.pool.voucher.act.send": "Send for Confirmation…",
+  "hub.garden.pool.voucher.queue.reportedNotSent": "Reported but not sent",
+  "hub.garden.pool.voucher.queue.sent": "Sent"
 }

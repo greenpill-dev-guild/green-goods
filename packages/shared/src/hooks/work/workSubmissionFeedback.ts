@@ -84,11 +84,19 @@ export function beginWorkSubmissionAttempt(
   press: Pick<WorkSubmissionAttempt, "journeyId" | "authMode" | "actionUID" | "gardenAddress">,
   userAddress: Address | null | undefined
 ): WorkSubmissionAttempt {
+  const pressedBy = pressAccount(userAddress);
+  const target = [pressedBy.account, press.journeyId, press.gardenAddress?.toLowerCase()];
+  const retryKey = [...target, press.actionUID].join(":");
+  return { ...press, ...pressOnSameWork(retryKey), ...pressedBy, retryKey };
+}
+
+/** The account a press is made under: from its own session, as telemetry would place it. */
+export type PressAccount = Pick<WorkSubmissionAttempt, "account" | "accountGeneration">;
+
+/** Who pressed: the press's own address, and how many times sign-in has placed one so far. */
+export function pressAccount(userAddress: Address | null | undefined): PressAccount {
   const account = normalizeTelemetryAddress(userAddress);
-  const target = [account, press.journeyId, press.gardenAddress?.toLowerCase(), press.actionUID];
-  const retryKey = target.join(":");
-  const accountGeneration = getTelemetryAccountGeneration();
-  return { ...press, ...pressOnSameWork(retryKey), account, accountGeneration, retryKey };
+  return { account, accountGeneration: getTelemetryAccountGeneration() };
 }
 
 /** The properties every record of the attempt carries. */
@@ -268,7 +276,7 @@ export function recordWorkSubmissionStart(
  * auth is ready, so a press can come first: an empty place still counts as that account until
  * sign-in or sign-out places one, and then only that account does.
  */
-export function pressedByCurrentAccount(attempt: WorkSubmissionAttempt): boolean {
+export function pressedByCurrentAccount(attempt: PressAccount): boolean {
   const current = getTelemetryAccount();
   if (current === attempt.account) return true;
   return current === null && getTelemetryAccountGeneration() === attempt.accountGeneration;

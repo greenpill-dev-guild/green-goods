@@ -151,6 +151,18 @@ export function queueBookingTag(
   const { formatMessage } = intl;
   const note = voucherOfferRow(booking.commitmentId, vouchers, intl, nowMs)?.note;
   const detail = note ? noteText(note) : "";
+  if (act === "send" && booking.service.kind === "visit") {
+    return {
+      tag: {
+        label: formatMessage({
+          id: "hub.garden.pool.voucher.queue.reportedNotSent",
+          defaultMessage: "Reported but not sent",
+        }),
+        tone: "warning",
+      },
+      detail,
+    };
+  }
   if (act === "report" && booking.service.kind === "visit") {
     return {
       tag: {
@@ -210,7 +222,7 @@ export function queueDoneTag(
   name: string,
   formatMessage: IntlShape["formatMessage"]
 ): QueueBookingTag | null {
-  if (act === "report") {
+  if (act === "report" || act === "send") {
     const hours =
       booking.service.kind === "visit" && booking.service.report
         ? formatMessage(
@@ -288,6 +300,11 @@ export function queueDoneLabel(
       return formatMessage({
         id: "hub.garden.pool.voucher.queue.reported",
         defaultMessage: "Reported",
+      });
+    case "send":
+      return formatMessage({
+        id: "hub.garden.pool.voucher.queue.sent",
+        defaultMessage: "Sent",
       });
     case "propose":
       return formatMessage({

@@ -98,15 +98,19 @@ interface PollState {
   error: CeremonyFailure | null;
   operation: OperationView | null;
   grant: GrantView | null;
+  /** A page that linked the account for a confirmed report, waiting to carry on to its signing. */
+  carriesOn?: "waiting" | "ready" | null;
 }
 
 /**
- * Whether the page keeps asking the Agent where things stand: while a chat pairs, while a request
- * is prepared or on its way, and for as long as an outcome is unknown, whichever stage that
- * surfaced in. Without an operation or grant there is nothing to ask about.
+ * Whether the page keeps asking the Agent where things stand: while a chat pairs, while a linked
+ * account waits to carry on to its report's signing, while a request is prepared or on its way,
+ * and for as long as an outcome is unknown, whichever stage that surfaced in. Without an operation
+ * or grant there is nothing to ask about.
  */
 export function shouldPollCeremony(state: PollState): boolean {
   if (state.stage === "pairing" || state.stage === "grant_submitted") return true;
+  if (state.stage === "linked" && state.carriesOn) return true;
   const waiting =
     state.stage === "loading" || state.stage === "submitted" || state.error === "outcome_unknown";
   return waiting && Boolean(state.operation || state.grant);
@@ -118,7 +122,8 @@ export function shouldPollCeremony(state: PollState): boolean {
  * signers. The Agent says so after a reload; before it knows, the wallet's answer said so.
  */
 export function waitsOnSystem(state: PollState & { awaitingSigners: boolean }): boolean {
-  if (state.stage === "pairing") return false;
+  // Pairing waits on the person's code, and carrying on waits on their Publish in the chat.
+  if (state.stage === "pairing" || state.stage === "linked") return false;
   if (state.awaitingSigners || state.operation?.attempt?.awaitingSigners) return false;
   return shouldPollCeremony(state);
 }
@@ -144,7 +149,7 @@ export function ceremonyPollKey(state: PollState, challengeId: string | null) {
   if (state.grant && (state.stage === "grant_submitted" || state.stage === "loading")) {
     return agentReportingKeys.activation(state.grant.grantId);
   }
-  return state.stage === "pairing"
+  return state.stage === "pairing" || (state.stage === "linked" && state.carriesOn)
     ? agentReportingKeys.challenge(challengeId ?? "none")
     : agentReportingKeys.operation(state.operation?.operationId ?? "none");
 }
@@ -167,6 +172,11 @@ export interface AgentReportingCeremony extends Omit<CeremonyAccount, "prove"> {
   pairingCode: string | null;
   /** The account this browser's challenge proved: the one the chat links, whatever is connected. */
   linkedAccount: Address | null;
+  /**
+   * The account was linked for a confirmed report, and this page opens that report's signing once
+   * the chat confirms it, instead of ending at "Account linked".
+   */
+  continuesToSigning: boolean;
   /** Settled before the link step opens, so the code screen never turns into an invitation. */
   communityOffer: CommunityOffer | null;
   joinFailure: "declined" | "not_sent" | null;

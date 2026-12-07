@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { useIntl } from "react-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useActionTranslation } from "../../hooks/translation/useActionTranslation";
+import { storeLanguage } from "../../modules/app/locale-messages";
 import { AppProvider, useApp } from "../../providers/App";
 import type { Action } from "../../types/domain";
 
@@ -66,9 +68,9 @@ function LanguageProbe() {
   );
 }
 
-function renderApp() {
+function renderApp(linkedLanguage?: { locale: "en" | "es" | "pt"; chosenAt: number | null }) {
   return render(
-    <AppProvider allowPosthogKeyFallback={false}>
+    <AppProvider allowPosthogKeyFallback={false} linkedLanguage={linkedLanguage}>
       <LanguageProbe />
     </AppProvider>
   );
@@ -85,6 +87,7 @@ describe("AppProvider page language", () => {
   beforeEach(() => {
     localStorage.clear();
     document.cookie = "gg-language=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = "gg-language-at=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
     renders.length = 0;
     // What the page says before the app runs where index.html has not declared the reader's
     // language already, as in the admin.
@@ -152,9 +155,11 @@ describe("AppProvider page language", () => {
     });
     const written = vi.spyOn(document, "cookie", "set");
     fireEvent.click(screen.getByRole("button", { name: "switch to es" }));
-    expect(written).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^gg-language=es; .*Domain=greengoods\.app; Secure$/)
-    );
+    // The choice and the time it was made both go there, so every site weighs them together.
+    expect(written.mock.calls.map(([cookie]) => cookie)).toEqual([
+      expect.stringMatching(/^gg-language=es; .*Domain=greengoods\.app; Secure$/),
+      expect.stringMatching(/^gg-language-at=\d+; .*Domain=greengoods\.app; Secure$/),
+    ]);
   });
 
   // A choice stored before the cookie existed is shared on the next visit.
@@ -162,6 +167,133 @@ describe("AppProvider page language", () => {
     localStorage.setItem("gg-language", "pt");
     renderApp();
     expect(document.cookie).toContain("gg-language=pt");
+  });
+
+  // PRD-1494: a chat's link to a reporting page names the chat's language, and when the person
+  // chose it there, if they did. A choice beats a guess, and the later choice wins.
+  const CHOSE_ON_SITE = Date.now() - 10 * 24 * 60 * 60 * 1000;
+  it.each([
+    {
+      case: "a guess where nothing is stored opens the visit in it and keeps nothing",
+      saved: null,
+      linked: { locale: "es", chosenAt: null },
+      language: "es",
+      kept: null,
+    },
+    {
+      case: "a guess yields to a stored choice",
+      saved: { locale: "en", at: CHOSE_ON_SITE },
+      linked: { locale: "es", chosenAt: null },
+      language: "en",
+      kept: { locale: "en", at: String(CHOSE_ON_SITE) },
+    },
+    {
+      case: "a later chat choice replaces the stored one, with its own time",
+      saved: { locale: "en", at: CHOSE_ON_SITE },
+      linked: { locale: "es", chosenAt: CHOSE_ON_SITE + 60_000 },
+      language: "es",
+      kept: { locale: "es", at: String(CHOSE_ON_SITE + 60_000) },
+    },
+    {
+      case: "a later site choice outranks an older chat choice",
+      saved: { locale: "en", at: CHOSE_ON_SITE },
+      linked: { locale: "es", chosenAt: CHOSE_ON_SITE - 60_000 },
+      language: "en",
+      kept: { locale: "en", at: String(CHOSE_ON_SITE) },
+    },
+    {
+      case: "a choice time ahead of the clock counts as a guess",
+      saved: { locale: "en", at: CHOSE_ON_SITE },
+      linked: { locale: "es", chosenAt: Date.now() + 365 * 24 * 60 * 60 * 1000 },
+      language: "en",
+      kept: { locale: "en", at: String(CHOSE_ON_SITE) },
+    },
+  ] as const)("$case", async ({ saved, linked, language, kept }) => {
+    if (saved) {
+      localStorage.setItem("gg-language", saved.locale);
+      localStorage.setItem("gg-language-at", String(saved.at));
+      document.cookie = `gg-language=${saved.locale}; Path=/`;
+      document.cookie = `gg-language-at=${saved.at}; Path=/`;
+    }
+    renderApp(linked);
+
+    expect(document.documentElement.lang).toBe(language);
+    await waitFor(() =>
+      expect({
+        locale: localStorage.getItem("gg-language"),
+        at: localStorage.getItem("gg-language-at"),
+      }).toEqual(kept ? { locale: kept.locale, at: kept.at } : { locale: null, at: null })
+    );
+    if (kept) expect(document.cookie).toContain(`gg-language-at=${kept.at}`);
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("leaves a choice made elsewhere after the page opened, rather than saving the chat's over it", async () => {
+    const chatChoseAt = CHOSE_ON_SITE + 60_000;
+    const laterAt = chatChoseAt + 60_000;
+    // Another tab saves Portuguese after this page chose the chat's Spanish and before it saves
+    // it. A child's effect runs before its provider's, so this one lands in that gap.
+    function ChoiceInAnotherTab() {
+      useEffect(() => {
+        storeLanguage("pt", laterAt);
+      }, []);
+      return null;
+    }
+    localStorage.setItem("gg-language", "en");
+    localStorage.setItem("gg-language-at", String(CHOSE_ON_SITE));
+    render(
+      <AppProvider
+        allowPosthogKeyFallback={false}
+        linkedLanguage={{ locale: "es", chosenAt: chatChoseAt }}
+      >
+        <ChoiceInAnotherTab />
+      </AppProvider>
+    );
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(localStorage.getItem("gg-language")).toBe("pt");
+    expect(localStorage.getItem("gg-language-at")).toBe(String(laterAt));
+    expect(document.cookie).toContain(`gg-language-at=${laterAt}`);
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("keeps a language picked on the page over the chat's, on a browser whose clock runs behind", async () => {
+    // The chat's clock is two minutes ahead of this browser's, inside the allowed skew.
+    const link = { locale: "en", chosenAt: Date.now() + 2 * 60_000 } as const;
+    const first = renderApp(link);
+    expect(document.documentElement.lang).toBe("en");
+    await waitFor(() => expect(localStorage.getItem("gg-language")).toBe("en"));
+    // A pick on the page now, by this browser's clock, is still the later choice.
+    fireEvent.click(screen.getByRole("button", { name: "switch to es" }));
+    expect(Number(localStorage.getItem("gg-language-at"))).toBeGreaterThan(link.chosenAt);
+    await act(() => vi.dynamicImportSettled());
+    first.unmount();
+    // The same link opened again, as a reload does, leaves the page's pick alone.
+    renderApp(link);
+    expect(document.documentElement.lang).toBe("es");
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("shares a choice kept only in this site's storage with its time, so an older chat choice can't win", async () => {
+    const pickedAt = CHOSE_ON_SITE;
+    localStorage.setItem("gg-language", "es");
+    localStorage.setItem("gg-language-at", String(pickedAt));
+    // The shared cookie lapsed; the chat's Portuguese was chosen before the site's Spanish.
+    renderApp({ locale: "pt", chosenAt: pickedAt - 60_000 });
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(document.cookie).toContain(`gg-language-at=${pickedAt}`);
+    expect(localStorage.getItem("gg-language")).toBe("es");
+    await act(() => vi.dynamicImportSettled());
+  });
+
+  it("stamps a language chosen on the site with when it was chosen", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(CHOSE_ON_SITE);
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "switch to es" }));
+    expect(localStorage.getItem("gg-language-at")).toBe(String(CHOSE_ON_SITE));
+    expect(document.cookie).toContain(`gg-language-at=${CHOSE_ON_SITE}`);
+    await act(() => vi.dynamicImportSettled());
   });
 
   it("keeps the old language until the new copy is on screen", async () => {

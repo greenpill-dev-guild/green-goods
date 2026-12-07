@@ -13,12 +13,13 @@ import { arbitrum } from "viem/chains";
 import type { CommitmentCreationPayload } from "../../packages/shared/src/modules/commitment-pooling/job-types";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi, moduleAddress, type LocalContext } from "./qa-local-commitment";
-import { memberContext, readPromise } from "./qa-app-promise";
+import { appears, memberContext, readPromise, SERVICE_FIXTURES } from "./qa-app-promise";
 import { metadata } from "./qa-promise-transition";
 import { canonicalReceipt } from "./qa-receipt";
 import {
   blocked,
   expect,
+  identityAddress,
   profile,
   signInApp,
   skipTermsNotice,
@@ -28,9 +29,60 @@ import {
 } from "./qa-test";
 
 type Composed = "PWA-081" | "PWA-108" | "PWA-109";
+/** The fixture requests PWA-134 and PWA-119 start from (app-linked-work.writes.ts). */
+type WorkFixture = "QA-FIXTURE-LINKED-WORK" | "QA-FIXTURE-TWO-WORKS";
+/** The service requests the Lane B App cases start from (qa-app-promise.ts). */
+const SERVICE_FIXTURE_IDS = Object.values(SERVICE_FIXTURES);
+type ServiceFixture = (typeof SERVICE_FIXTURE_IDS)[number];
+type Fixture = WorkFixture | ServiceFixture;
+type Placed = Composed | Fixture;
+
+interface Spec {
+  direction: "offer" | "request";
+  kind: "Garden work" | "Help or a service";
+  work: boolean;
+  unit: string;
+  place: string;
+  confirmer: string;
+  consequence: RegExp;
+  doneBody: string;
+  /** Approved Learning Reflections the request needs (garden work only). */
+  rows: 1 | 2;
+  /** Who may take it up; an offer is always open. */
+  claim: "OPEN" | "APPROVAL_GATED";
+  /** Days until it lapses. */
+  days: 7 | 30;
+}
+
+const WORK_REQUEST = {
+  direction: "request",
+  kind: "Garden work",
+  work: true,
+  unit: "hours",
+  place: "Ask for This Work",
+  confirmer: "You confirm it once the stewards have approved the work.",
+  consequence: /^A garden-work request travels the work rails/,
+  doneBody: "Neighbors can see it and offer to help once it lands.",
+} as const;
+
+/** An open help-or-service request, for a fixture someone takes up at once. */
+const SERVICE_REQUEST = {
+  direction: "request",
+  kind: "Help or a service",
+  work: false,
+  unit: "sessions",
+  place: "Make This Request",
+  confirmer: "You confirm it, because you asked.",
+  consequence:
+    /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
+  doneBody: "Neighbors can see it and offer to help once it lands.",
+  rows: 1,
+  claim: "OPEN",
+  days: 30,
+} as const;
 
 /** What each case places, and the words the composer shows for it. */
-const SPECS = {
+const SPECS: Record<Placed, Spec> = {
   "PWA-081": {
     direction: "offer",
     kind: "Garden work",
@@ -40,17 +92,12 @@ const SPECS = {
     confirmer: "Whoever takes it up confirms it.",
     consequence: /^Placing this puts it in your garden's pool where neighbors can take it up\./,
     doneBody: "Neighbors can take it up once it lands.",
+    rows: 1,
+    claim: "OPEN",
+    days: 7,
   },
-  "PWA-108": {
-    direction: "request",
-    kind: "Garden work",
-    work: true,
-    unit: "hours",
-    place: "Ask for This Work",
-    confirmer: "You confirm it once the stewards have approved the work.",
-    consequence: /^A garden-work request travels the work rails/,
-    doneBody: "Neighbors can see it and offer to help once it lands.",
-  },
+  // Approval-gated, so a synthetic Request waits for a steward instead of a stranger.
+  "PWA-108": { ...WORK_REQUEST, rows: 1, claim: "APPROVAL_GATED", days: 7 },
   "PWA-109": {
     direction: "request",
     kind: "Help or a service",
@@ -61,15 +108,26 @@ const SPECS = {
     consequence:
       /^Placing this puts it in your garden's pool where neighbors can offer to take it on\./,
     doneBody: "Neighbors can see it and offer to help once it lands.",
+    rows: 1,
+    claim: "APPROVAL_GATED",
+    days: 7,
   },
-} as const;
+  // Open, so the QA gardener takes them up at once; a month, so the linked Work has time.
+  "QA-FIXTURE-LINKED-WORK": { ...WORK_REQUEST, rows: 1, claim: "OPEN", days: 30 },
+  "QA-FIXTURE-TWO-WORKS": { ...WORK_REQUEST, rows: 2, claim: "OPEN", days: 30 },
+  // Open, with an open team and a month to run, so each case's own step can follow at once.
+  ...(Object.fromEntries(SERVICE_FIXTURE_IDS.map((id) => [id, SERVICE_REQUEST])) as Record<
+    ServiceFixture,
+    Spec
+  >),
+};
 
 /** The synthetic details every placed promise carries (under the composer's 280 characters). */
-const NOTE =
-  "Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own seven days after it was placed.";
+const note = (days: number) =>
+  `Synthetic record from Green Goods automated QA. Nothing is really being offered or asked for here, so please leave it as it is. It carries no reward, and it lapses on its own ${days === 7 ? "seven" : "thirty"} days after it was placed.`;
 
 /** One title per job and case, so a rerun never mistakes another job's record for its own. */
-function titleFor(id: Composed): string {
+function titleFor(id: Placed): string {
   const token = createHash("sha256")
     .update(process.env.GREEN_GOODS_QA_JOB ?? "read-only preview")
     .digest("hex")
@@ -99,7 +157,7 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
   );
   // A fresh QA browser has no draft; one from an earlier step of this case is never resumed.
   const draft = app.getByRole("dialog", { name: "Resume Your Draft?" });
-  if (await draft.isVisible({ timeout: 3_000 }).catch(() => false))
+  if (await appears(draft, 3_000))
     await draft.getByRole("button", { name: "Start Fresh", exact: true }).click();
 }
 
@@ -107,7 +165,7 @@ async function openComposer(app: Page, ctx: LocalContext, direction: "offer" | "
  * Walks the composer to Review with every gate the case names, and returns the place button
  * once the review has been read to the end, with what the call must carry.
  */
-async function compose(app: Page, ctx: LocalContext, id: Composed) {
+async function compose(app: Page, ctx: LocalContext, id: Placed) {
   const spec = SPECS[id];
   const title = titleFor(id);
   await openComposer(app, ctx, spec.direction);
@@ -144,7 +202,7 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
   await app.getByRole("button", { name: spec.unit, exact: true }).click();
   await expect(unit).toHaveValue(spec.unit);
   await app.locator("#compose-units").fill("1");
-  await app.getByRole("button", { name: "7 days", exact: true }).click();
+  await app.getByRole("button", { name: `${spec.days} days`, exact: true }).click();
   let actionUID: bigint | undefined;
   if (spec.work) {
     await expect(next, "no action row holds Next").toBeDisabled();
@@ -162,12 +220,16 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
     await expect(rows).toHaveCount(1);
     const count = rows.first().locator('input[type="number"]');
     await expect(count).toHaveValue("1");
+    if (spec.rows !== 1) {
+      await rows
+        .first()
+        .getByRole("button", { name: `× ${spec.rows}`, exact: true })
+        .click();
+      await expect(count).toHaveValue(String(spec.rows));
+    }
     actionUID = BigInt((await count.getAttribute("id"))!.replace(/^compose-row-/, ""));
   }
-  if (spec.direction === "request") {
-    // Approval-gated, so the synthetic Request waits for a steward instead of a stranger.
-    await app.locator("#compose-claim-APPROVAL_GATED").check();
-  }
+  if (spec.direction === "request") await app.locator(`#compose-claim-${spec.claim}`).check();
   await expect(reason).toHaveCount(0);
   await expect(next).toBeEnabled();
   await next.click();
@@ -178,7 +240,7 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
   await expect(app.locator("#compose-open-team")).toBeChecked();
   await expect(app.locator("#compose-fallback")).toBeChecked();
   // A note long enough that Review runs past the App's phone-sized window, so its gate shows.
-  await app.locator("#compose-note").fill(NOTE);
+  await app.locator("#compose-note").fill(note(spec.days));
   await next.click();
 
   // Review: the facts, what placing does, and the read-to-end gate on the place button.
@@ -187,7 +249,7 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
   const kindLabel = spec.work ? "Garden work" : "A service";
   await expect(app.getByText(`${title} · ${kindLabel}`, { exact: true })).toBeVisible();
   await expect(app.getByText(spec.consequence)).toBeVisible();
-  await expect(app.getByText(NOTE, { exact: true })).toBeVisible();
+  await expect(app.getByText(note(spec.days), { exact: true })).toBeVisible();
   await expect(
     app.getByText(
       "Placing it asks your wallet to send the promise. If that doesn't go through, it stays on this phone to send again or discard.",
@@ -195,7 +257,12 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
     )
   ).toBeAttached();
   if (spec.direction === "request")
-    await expect(app.getByText("A neighbor your stewards choose", { exact: true })).toBeVisible();
+    await expect(
+      app.getByText(
+        spec.claim === "OPEN" ? "Any neighbor in this garden" : "A neighbor your stewards choose",
+        { exact: true }
+      )
+    ).toBeVisible();
   const place = app.getByRole("button", { name: spec.place, exact: true });
   const readToEnd = app.getByRole("button", { name: "Read to the end", exact: true });
   await expect(readToEnd, "the review asks to be read to the end").toBeVisible();
@@ -206,7 +273,7 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
   await expect(readToEnd).toBeHidden();
   await expect(place).toBeEnabled();
 
-  const due = BigInt(Math.floor(Date.now() / 1000) + 7 * 86_400);
+  const due = BigInt(Math.floor(Date.now() / 1000) + spec.days * 86_400);
   const acceptsCall = (data: Hex) => {
     const decoded = decodeFunctionData({ abi, data });
     if (decoded.functionName !== "createCommitment") return false;
@@ -219,7 +286,7 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
       p.direction === (spec.direction === "offer" ? 0 : 1) &&
       p.commitmentType === (spec.work ? 0 : 1) &&
       p.claimType === 1 &&
-      p.claimMode === (spec.direction === "offer" ? 0 : 1) &&
+      p.claimMode === (spec.claim === "OPEN" ? 0 : 1) &&
       p.contributorPolicy === 0 &&
       p.unitLabel === spec.unit &&
       p.targetUnits === 1n &&
@@ -236,14 +303,14 @@ async function compose(app: Page, ctx: LocalContext, id: Composed) {
       (spec.work
         ? p.requirements.length === 1 &&
           p.requirements[0].actionUID === actionUID &&
-          p.requirements[0].requiredCount === 1
+          p.requirements[0].requiredCount === spec.rows
         : p.requirements.length === 0)
     );
   };
   return { title, place, acceptsCall };
 }
 
-async function preview(qa: QaCase, id: Composed) {
+async function preview(qa: QaCase, id: Placed) {
   const ctx = await memberContext();
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
@@ -252,7 +319,7 @@ async function preview(qa: QaCase, id: Composed) {
   expect(qa.broadcasts).toEqual([]);
 }
 
-async function place(qa: QaCase, id: Composed) {
+async function place(qa: QaCase, id: Placed) {
   const ctx = await memberContext();
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
@@ -278,10 +345,12 @@ async function place(qa: QaCase, id: Composed) {
   });
   const commitmentId = (created.args as { commitmentId: bigint }).commitmentId;
   const row = await readPromise(commitmentId);
+  const placer = identityAddress(qa.identity);
+  if (!placer) throw new Error(`The private QA settings name no ${qa.identity} address`);
   expect(row).toMatchObject({
     poolId: ctx.poolId,
-    creator: ctx.gardener,
-    claimMode: SPECS[id].direction === "offer" ? 0 : 1,
+    creator: getAddress(placer),
+    claimMode: SPECS[id].claim === "OPEN" ? 0 : 1,
     consideration: { amount: 0n },
   });
   expect((await metadata(app, row.metadataCID)).title).toBe(title);
@@ -316,4 +385,31 @@ test.describe("Placing promises", () => {
   test("PWA-108 Place a garden-work request with action rows", async ({ qa }) =>
     place(qa, "PWA-108"));
   test("PWA-109 Place a help-or-service request", async ({ qa }) => place(qa, "PWA-109"));
+});
+
+test.describe("Fixture request preview", () => {
+  test.use({ identity: "steward" });
+  test("QA-FIXTURE-REQUEST-FORM Walk the steward's open two-Work garden request to an enabled Ask for This Work", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-TWO-WORKS"));
+  test("QA-FIXTURE-SERVICE-FORM Walk the steward's open service request to an enabled Make This Request", async ({
+    qa,
+  }) => preview(qa, "QA-FIXTURE-PROOF"));
+});
+
+test.describe("Fixture requests for linked Work", () => {
+  test.use({ identity: "steward", writes: true });
+  test("QA-FIXTURE-LINKED-WORK Place an open garden-work request for one Learning Reflection as the steward", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-LINKED-WORK"));
+  test("QA-FIXTURE-TWO-WORKS Place an open garden-work request for two Learning Reflections as the steward", async ({
+    qa,
+  }) => place(qa, "QA-FIXTURE-TWO-WORKS"));
+});
+
+test.describe("Fixture service requests for the Lane B App cases", () => {
+  test.use({ identity: "steward", writes: true });
+  for (const id of SERVICE_FIXTURE_IDS)
+    test(`${id} Place an open zero-reward service request as the steward`, async ({ qa }) =>
+      place(qa, id));
 });

@@ -7,7 +7,15 @@
 // makes the one write Afo's approval names, with its exact call checked before signing.
 import type { Locator, Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { decodeFunctionData, encodeFunctionData, getAddress, parseAbi, type Address } from "viem";
+import {
+  decodeFunctionData,
+  encodeFunctionData,
+  getAddress,
+  parseAbi,
+  type Address,
+  BaseError,
+  ContractFunctionRevertedError,
+} from "viem";
 import deployment from "../../packages/contracts/deployments/42161-latest.json";
 import { getJsonByHash } from "../../packages/shared/src/modules/data/ipfs/resolve";
 import { abi, pooling } from "./qa-request-journey";
@@ -18,6 +26,7 @@ import {
   designatedPool,
   holdSends,
   type IndexedPromise,
+  jobPromise,
   NOTHING_CHANGED,
   openInspector,
   poolConsole,
@@ -143,18 +152,56 @@ async function expireNow(qa: QaCase, mode: Mode) {
   await expect(panel).toHaveAttribute("data-state", "expired", { timeout: 90_000 });
 }
 
+/** Why the chain would refuse this steward's override on the promise, or null if it accepts it. */
+async function overrideRefusal(id: bigint, reason: string, signer: Address) {
+  try {
+    await rpc.simulateContract({
+      address: pooling,
+      abi,
+      functionName: "markReadyForConfirmation",
+      args: [id, reason],
+      account: signer,
+    });
+    return null;
+  } catch (error) {
+    const revert =
+      error instanceof BaseError
+        ? (error.walk(
+            (e) => e instanceof ContractFunctionRevertedError
+          ) as ContractFunctionRevertedError | null)
+        : null;
+    return revert?.data?.errorName ?? "reverted";
+  }
+}
+
 async function markReady(qa: QaCase, mode: Mode) {
-  const { garden, hub, promises } = await setup(qa);
+  const { garden, signer, hub, promises } = await setup(qa);
   const accepted = promises.filter((p) => p.state === "ACCEPTED");
   if (!accepted.length) return blocked("Needs an accepted promise in the designated QA pool.");
-  const found = await firstOffering(hub, garden, accepted, (panel) =>
+  const reason = "QA steward override " + marker("ADM-079");
+  // The Hub can offer the override where the chain refuses it (for example IncompleteDecisionHistory
+  // on a promise with linked work), so only promises the chain would accept are candidates.
+  const refused: string[] = [];
+  const acceptable: IndexedPromise[] = [];
+  for (const promise of accepted) {
+    const why = await overrideRefusal(BigInt(promise.commitmentId), reason, signer);
+    if (why) refused.push(`#${promise.commitmentId} ${why}`);
+    else acceptable.push(promise);
+  }
+  if (refused.length)
+    test
+      .info()
+      .annotations.push({ type: "chain refuses the override", description: refused.join(", ") });
+  const found = await firstOffering(hub, garden, acceptable, (panel) =>
     panel
       .getByRole("region", { name: "Recovery" })
       .getByRole("button", { name: /^Mark Ready(?:…|\.\.\.)$/ })
   );
   if (!found)
     return blocked(
-      "Needs an accepted promise a steward can mark ready: verified credit above zero and a reachable confirmer in an open pool and cycle. None of the designated pool's accepted promises qualifies."
+      refused.length
+        ? `Needs an accepted promise the chain lets a steward mark ready. The chain refuses the override on ${refused.join(", ")}, though the Hub can offer Mark Ready… there.`
+        : "Needs an accepted promise a steward can mark ready: verified credit above zero and a reachable confirmer in an open pool and cycle. None of the designated pool's accepted promises qualifies."
     );
   writeTarget(found.id);
   await found.button.click();
@@ -164,7 +211,6 @@ async function markReady(qa: QaCase, mode: Mode) {
   );
   const confirm = dialog.getByRole("button", { name: "Mark Ready", exact: true });
   await expect(confirm).toBeDisabled();
-  const reason = "QA steward override " + marker("ADM-079");
   await dialog.getByRole("textbox", { name: /^Reason/ }).fill(reason);
   await expect(confirm).toBeEnabled();
   const data = encodeFunctionData({
@@ -295,18 +341,33 @@ async function cancelPromise(qa: QaCase, mode: Mode) {
   expect(qa.broadcasts).toHaveLength(1);
   await qa.confirmBroadcasts();
   expect(await stateOf(found.id)).toBe(6);
-  const { panel } = await openInspector(hub, garden, found.id);
-  await expect(panel).toHaveAttribute("data-state", "cancelled", { timeout: 90_000 });
-  await expect(panel).toContainText(reason, { timeout: 90_000 });
+  // The canceled promise's inspector is read again after a reload when the Hub fails to start
+  // once; the failed start is recorded, since it is the Hub's, not the cancel's.
+  const failedStart = hub.getByRole("heading", { name: "Green Goods Hub could not start" });
+  await expect(async () => {
+    const { panel } = await openInspector(hub, garden, found.id).catch(async (error) => {
+      if (await failedStart.isVisible())
+        test.info().annotations.push({ type: "Hub start failure", description: hub.url() });
+      throw error;
+    });
+    await expect(panel).toHaveAttribute("data-state", "cancelled", { timeout: 30_000 });
+    await expect(panel).toContainText(reason, { timeout: 30_000 });
+  }).toPass({ intervals: [5_000, 15_000], timeout: 180_000 });
   return blocked(
     "Cancel verified in the Hub and on chain. Reading it under History in the App's drawer needs the promise's provider identity, a read-only follow-on run."
   );
 }
 
 async function countLinkedWork(qa: QaCase, mode: Mode) {
-  const { garden, hub, promises } = await setup(qa);
+  const { garden, signer, hub, promises } = await setup(qa);
+  const fixture =
+    mode === "write" ? String(await jobPromise("QA-FIXTURE-COUNT-REQUEST", signer)) : undefined;
+  // The write counts only this job's fixture (QA-FIXTURE-COUNT-REQUEST); the preview looks at any.
   const domain = promises.filter(
-    (p) => p.state === "ACCEPTED" && p.commitmentType === "DOMAIN_IMPACT"
+    (p) =>
+      (!fixture || p.commitmentId === fixture) &&
+      p.state === "ACCEPTED" &&
+      p.commitmentType === "DOMAIN_IMPACT"
   );
   const found = await firstOffering(hub, garden, domain, (panel) =>
     panel
@@ -365,10 +426,14 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
 
 async function sendForConfirmation(qa: QaCase, mode: Mode) {
   const { garden, signer, hub, promises } = await setup(qa);
+  const fixture =
+    mode === "write" ? String(await jobPromise("QA-FIXTURE-PROOF-OFFER", signer)) : undefined;
   // Proof-only promises with proof attached; the steward as provider first, as the catalog asks.
+  // The write sends only this job's fixture (QA-FIXTURE-PROOF-OFFER); the preview looks at any.
   const ready = promises
     .filter(
       (p) =>
+        (!fixture || p.commitmentId === fixture) &&
         p.state === "ACCEPTED" &&
         p.commitmentType !== "DOMAIN_IMPACT" &&
         p.requirementCount === 0 &&
