@@ -15,7 +15,7 @@ import {
 import { arbitrum } from "viem/chains";
 import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
 import { deployedIndexer, query } from "./qa-indexer";
-import { abi, pooling, root, steward } from "./qa-request-journey";
+import { abi, eas, event, hashes, pooling, root, steward } from "./qa-request-journey";
 import {
   blocked,
   expect,
@@ -270,4 +270,26 @@ export async function sendFromWallet(qa: QaCase, to: Address, data: Hex) {
   } finally {
     await tab.close();
   }
+}
+
+/** The id of the promise this job's `caseId` created, signed by `signer`, from its receipt. */
+export async function jobPromise(caseId: string, signer: Address) {
+  if (!process.env.GREEN_GOODS_QA_JOB || !process.env.GREEN_GOODS_QA_LEDGER)
+    return blocked(`Needs this job's ${caseId} receipt, from a guarded run.`);
+  const { garden } = await designatedPool();
+  const [hash] = hashes(caseId, garden, signer);
+  if (!hash) return blocked(`Needs this job's ${caseId} record first.`);
+  const created = await event(hash, pooling, signer, "CommitmentCreated");
+  return created.commitmentId as bigint;
+}
+
+/** The Work this job's `caseId` attested, signed by `signer`, from its receipt. */
+export async function jobWork(caseId: string, signer: Address) {
+  if (!process.env.GREEN_GOODS_QA_JOB || !process.env.GREEN_GOODS_QA_LEDGER)
+    return blocked(`Needs this job's ${caseId} receipt, from a guarded run.`);
+  const { garden } = await designatedPool();
+  const [hash] = hashes(caseId, garden, signer);
+  if (!hash) return blocked(`Needs this job's ${caseId} Work first.`);
+  const attested = await event(hash, eas, signer, "Attested");
+  return attested.uid as Hex;
 }

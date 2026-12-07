@@ -113,6 +113,83 @@ test("DOCS-003 Public glossary links scroll to their terms and a cross-link retu
   await expect(page.locator("article #garden")).toBeInViewport();
 });
 
+test("DOCS-004 The docs shell contains tables, code and diagrams at mobile and desktop widths", async ({
+  qa,
+}, testInfo) => {
+  const page = await openDocs(qa, "/builders/testing");
+  for (const width of [375, 1440]) {
+    await test.step(`Check the shell at ${width}px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      const article = page.locator("main article");
+      const diagram = article.locator("svg.flowchart");
+      await expect(diagram.first()).toBeVisible(loaded);
+      await expect(article.locator("table").first()).toBeVisible();
+      await expect(article.locator("pre code").first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await testInfo.attach(`docs-shell-${width}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      if (width === 375) {
+        const drawer = page.locator(".navbar-sidebar");
+        await page.getByRole("button", { name: /toggle navigation bar/i }).click();
+        const close = drawer.getByRole("button", { name: /close navigation bar/i });
+        await expect(close).toBeInViewport();
+        await expect(drawer.getByRole("link").first()).toBeInViewport();
+        await close.click();
+        await expect(drawer).not.toBeInViewport();
+        await expect(article.getByRole("heading", { level: 1 })).toBeInViewport();
+      }
+
+      const pageOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect
+        .soft(pageOverflow, `horizontal page overflow in pixels at ${width}px`)
+        .toBeLessThanOrEqual(1);
+      const problems = await article.locator("table, pre, svg.flowchart").evaluateAll((blocks) => {
+        const errors: string[] = [];
+        for (const block of blocks) {
+          const bounds = block.getBoundingClientRect();
+          let left = bounds.left;
+          let right = Math.max(bounds.right, left + block.scrollWidth);
+          for (let el: Element | null = block; el; el = el.parentElement) {
+            const rect = el.getBoundingClientRect();
+            const start = rect.left + el.clientLeft;
+            const end = start + el.clientWidth;
+            const overflow = getComputedStyle(el).overflowX;
+            if (left < start - 1 || right > end + 1) {
+              if (/^(auto|scroll)$/.test(overflow) && el.scrollWidth > el.clientWidth) {
+                // A left-to-right scroller reaches nothing before its start edge, so a block that
+                // starts there is cut off whichever way the reader scrolls. Measured from the
+                // scroll origin, since the wrapper may already be scrolled.
+                if (left + el.scrollLeft < start - 1) {
+                  errors.push(block.tagName + " starts before the left edge of " + el.tagName);
+                  break;
+                }
+                const previous = el.scrollLeft;
+                el.scrollLeft = el.scrollWidth;
+                if (el.scrollLeft < 1)
+                  errors.push(block.tagName + " cannot scroll inside " + el.tagName);
+                el.scrollLeft = previous;
+                left = start;
+                right = end;
+              } else if (/^(clip|hidden)$/.test(overflow) || el.matches("article")) {
+                errors.push(block.tagName + " exceeds " + el.tagName + " without local scrolling");
+                break;
+              }
+            }
+            if (el.matches("article")) break;
+          }
+        }
+        return errors;
+      });
+      expect.soft(problems, `local scrolling at ${width}px`).toEqual([]);
+    });
+  }
+});
+
 test("DOCS-005 A keyboard reader sees focus through the header, sidebar and article and can skip navigation", async ({
   qa,
 }) => {

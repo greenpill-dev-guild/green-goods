@@ -26,6 +26,7 @@ import {
   designatedPool,
   holdSends,
   type IndexedPromise,
+  jobPromise,
   NOTHING_CHANGED,
   openInspector,
   poolConsole,
@@ -358,9 +359,15 @@ async function cancelPromise(qa: QaCase, mode: Mode) {
 }
 
 async function countLinkedWork(qa: QaCase, mode: Mode) {
-  const { garden, hub, promises } = await setup(qa);
+  const { garden, signer, hub, promises } = await setup(qa);
+  const fixture =
+    mode === "write" ? String(await jobPromise("QA-FIXTURE-COUNT-REQUEST", signer)) : undefined;
+  // The write counts only this job's fixture (QA-FIXTURE-COUNT-REQUEST); the preview looks at any.
   const domain = promises.filter(
-    (p) => p.state === "ACCEPTED" && p.commitmentType === "DOMAIN_IMPACT"
+    (p) =>
+      (!fixture || p.commitmentId === fixture) &&
+      p.state === "ACCEPTED" &&
+      p.commitmentType === "DOMAIN_IMPACT"
   );
   const found = await firstOffering(hub, garden, domain, (panel) =>
     panel
@@ -419,10 +426,14 @@ async function countLinkedWork(qa: QaCase, mode: Mode) {
 
 async function sendForConfirmation(qa: QaCase, mode: Mode) {
   const { garden, signer, hub, promises } = await setup(qa);
+  const fixture =
+    mode === "write" ? String(await jobPromise("QA-FIXTURE-PROOF-OFFER", signer)) : undefined;
   // Proof-only promises with proof attached; the steward as provider first, as the catalog asks.
+  // The write sends only this job's fixture (QA-FIXTURE-PROOF-OFFER); the preview looks at any.
   const ready = promises
     .filter(
       (p) =>
+        (!fixture || p.commitmentId === fixture) &&
         p.state === "ACCEPTED" &&
         p.commitmentType !== "DOMAIN_IMPACT" &&
         p.requirementCount === 0 &&
