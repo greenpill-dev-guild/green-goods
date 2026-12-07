@@ -698,7 +698,7 @@ abstract contract CLCVoucherJourneyFixture is CLCPurchaseFixture {
         assertEq(endpoint.LOCAL_CHAIN_ID(), chain);
         assertEq(endpoint.owner(), journeyCommunity);
         assertEq(endpoint.guardian(), journeyGuardian);
-        assertEq(endpoint.UPGRADE_DELAY(), 0);
+        assertEq(endpoint.UPGRADE_DELAY(), 24 hours);
     }
 
     function _checkSafeDependencies() private {

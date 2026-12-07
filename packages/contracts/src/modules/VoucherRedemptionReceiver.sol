@@ -120,7 +120,7 @@ abstract contract VoucherRedemptionReceiver is VoucherEndpoint {
         bytes32 kind = Service.messageKind(message.data);
         if (kind == Service.AUTHORIZATION_KIND) {
             Service.SetupAuthorization memory a = Service.decodeAuthorization(message.data);
-            if (_recordAuthorization(a, message.messageId)) _changedSetup(Service.setupId(a));
+            if (_recordAuthorization(a, message.messageId)) _onAuthorized(Service.setupId(a));
         } else if (kind == Service.DECISION_KIND) {
             (Service.SetupAuthorization memory a, Service.SetupDecisionCommand memory command) =
                 Service.decodeDecision(message.data);
@@ -318,4 +318,7 @@ abstract contract VoucherRedemptionReceiver is VoucherEndpoint {
         return Service.decodeAuthorization(Store.state().executions[id].authorization);
     }
     function _attemptSetup(bytes32 id) internal virtual;
+
+    /// @dev A fresh authorization message; the escrow may take the deposit here. Never on a decision message.
+    function _onAuthorized(bytes32 id) internal virtual;
 }

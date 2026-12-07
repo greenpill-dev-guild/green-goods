@@ -57,6 +57,7 @@ import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/us
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
 import { useClaimDecisions, useClaimDecisionVisit } from "./useClaimDecisions";
 import { useFinishCreating } from "./useFinishCreating";
+import { useVoucherDeclineAbort } from "./useVoucherDeclineAbort";
 import { useVoucherStart } from "./useVoucherStart";
 
 // The voucher console sits beside this one on the same public leaf (PRD-1297 surface 6), and so
@@ -73,6 +74,15 @@ export {
   type VoucherStartProgress,
   type VoucherStartStepStatus,
 } from "./useVoucherStart";
+
+/**
+ * A declined voucher booking's abort is sent after the decline lands; the decline stands if it
+ * fails, so the failure goes through the shared toast rather than the decline's own dialog.
+ */
+const reportDeclineAbortError = createMutationErrorHandler({
+  source: "usePoolConsoleController",
+  toastContext: "voucher return",
+});
 
 /** Queue acts are not mutations, so their failures go through the same handler by hand. */
 const reportQueuedSendError = createMutationErrorHandler({
@@ -234,6 +244,7 @@ export function usePoolConsoleController(input: {
     [pendingAsks]
   );
   const voucherStart = useVoucherStart({ chainId, garden });
+  const abortDeclinedVoucher = useVoucherDeclineAbort({ chainId, garden });
   const startVoucherBooking = voucherStart.start;
   const resetVoucherStart = voucherStart.reset;
   // A voucher booking is the ask's decision on the same line, so its row
@@ -337,8 +348,8 @@ export function usePoolConsoleController(input: {
         if (!setupId) return "notSent" as const;
         return startVoucherBooking({ commitmentId: ask.commitmentId, buyer: ask.buyer, setupId });
       },
-      declineClaim: (commitmentId: bigint, claimant: Address, reason: string) =>
-        declineClaim(
+      declineClaim: async (commitmentId: bigint, claimant: Address, reason: string) => {
+        const declined = await declineClaim(
           commitmentId,
           claimant,
           () =>
@@ -350,7 +361,18 @@ export function usePoolConsoleController(input: {
               gardenAddress: garden,
             }),
           askedAt(commitmentId, claimant)
-        ),
+        );
+        // A voucher booking's Decline also sends its abort, so the deposit comes back (PRD-1599).
+        try {
+          await abortDeclinedVoucher(commitmentId, claimant);
+        } catch (error) {
+          reportDeclineAbortError(error, {
+            gardenAddress: garden,
+            metadata: { act: "declineVoucherAbort", commitmentId: commitmentId.toString() },
+          });
+        }
+        return declined;
+      },
       // The admin mounts no queue provider, so nothing sends a queued creation
       // unless the steward does. The row is re-read either way: a failed retry
       // changes what it says.
@@ -397,6 +419,7 @@ export function usePoolConsoleController(input: {
       commitmentMutation,
       approveClaim,
       declineClaim,
+      abortDeclinedVoucher,
       askedAt,
       acceptVoucherBooking,
       startVoucherBooking,
