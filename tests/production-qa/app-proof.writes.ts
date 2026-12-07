@@ -11,6 +11,7 @@ import { decodeFunctionData, getAddress } from "viem";
 import { passUploadTerms, UPLOADS } from "./qa-learning-reflection";
 import { abi } from "./qa-local-commitment";
 import {
+  appears,
   expectPrompts,
   isContributor,
   memberContext,
@@ -172,7 +173,7 @@ async function addProof(qa: QaCase) {
   // An interruption before the queue takes it: closing the upload rules keeps every answer.
   await b.add.click();
   const terms = app.getByRole("dialog").filter({ hasText: "Before You Share" });
-  if (await terms.isVisible({ timeout: 10_000 }).catch(() => false)) {
+  if (await appears(terms, 10_000)) {
     await terms.getByRole("button", { name: /^cancel$/i }).click();
     await expect(terms).toBeHidden();
     await expect(app.getByText(words, { exact: true }).first()).toBeVisible();

@@ -1,6 +1,6 @@
 // What the App's Lane B write cases share about a promise in the test garden: picking one from
 // live data that fits the case, reading it from chain, and opening its page in the installed App.
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { query } from "./qa-indexer";
 import { abi, context, moduleAddress, rpc, type LocalContext } from "./qa-local-commitment";
@@ -89,7 +89,7 @@ const indexers = new WeakMap<BrowserContext, string>();
  * Notes the deployed indexer the App queries, from the browser's own requests: the installed App
  * loads too many files for its resource timings to keep the indexer's entry.
  */
-function watchIndexer(context: BrowserContext) {
+export function watchIndexer(context: BrowserContext) {
   context.on("request", (request) => {
     const url = new URL(request.url());
     if (url.protocol === "https:" && url.pathname.endsWith("/v1/graphql") && !indexers.has(context))
@@ -169,6 +169,25 @@ export async function openRequestForTakeUp(page: Page, ctx: LocalContext): Promi
   );
 }
 
+/**
+ * The oldest open, zero-reward Request for one person in the test garden, before its due date,
+ * whoever reads it: for a reader whose own seat the case checks in the App, such as a non-member or
+ * the passkey account.
+ */
+export async function openRequestBeforeDue(page: Page, ctx: LocalContext): Promise<bigint> {
+  const ids = await poolPromises(
+    page,
+    ctx,
+    "state:{_eq:REQUESTED},claimType:{_eq:INDIVIDUAL},direction:{_eq:REQUEST}"
+  );
+  for (const id of ids) {
+    const row = await readPromise(id);
+    if (row.state === STATE.requested && row.consideration.amount === 0n && notDue(row.dueDate))
+      return id;
+  }
+  return blocked("Needs an open, zero-reward Request in the test garden before its due date.");
+}
+
 /** Opens a promise's page in the App and waits for its status band. */
 export async function openPromise(app: Page, ctx: LocalContext, id: bigint): Promise<void> {
   await app.goto(new URL(`/home/${ctx.garden}/commitments/${id}`, profile.appOrigin).href);
@@ -177,6 +196,16 @@ export async function openPromise(app: Page, ctx: LocalContext, id: bigint): Pro
     "the promise's status band"
   ).toBeVisible({ timeout: 90_000 });
 }
+
+/**
+ * Whether `locator` becomes visible within `timeout` ms. Playwright's `isVisible()` never waits (its
+ * timeout option is ignored), so a check for something that may appear uses this instead.
+ */
+export const appears = (locator: Locator, timeout: number): Promise<boolean> =>
+  locator.waitFor({ state: "visible", timeout }).then(
+    () => true,
+    () => false
+  );
 
 /** The page's one act button in the fixed bar, by the act's kind (data-act). */
 export const actButton = (app: Page, kind: string) =>
@@ -193,10 +222,14 @@ export async function expectPrompts(app: Page, count: number) {
   return promptedSends(app);
 }
 
-/** The test garden's context with the QA gardener able to take a promise. */
-export async function memberContext(): Promise<LocalContext> {
+/**
+ * The test garden's context with the QA gardener a member there and, unless `seat` is false, with
+ * a free open-promise slot to take a promise. Steps that only work on a promise the gardener
+ * already keeps pass `seat: false`, so the fixtures' own take-ups cannot block them.
+ */
+export async function memberContext({ seat = true } = {}): Promise<LocalContext> {
   const ctx = await context();
   if (!ctx.canClaim) blocked("Needs the QA gardener's membership in the test garden.");
-  if (!ctx.hasRoom) blocked("Needs a free open-promise slot for the QA gardener.");
+  if (seat && !ctx.hasRoom) blocked("Needs a free open-promise slot for the QA gardener.");
   return ctx;
 }

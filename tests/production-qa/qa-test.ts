@@ -125,6 +125,8 @@ export type QaPasskeyGiven =
 /** What a write case may do once authorized: the requests that write, and the contracts it calls. */
 interface WriteScope {
   joinProof?: JoinIntent;
+  /** The App's profile photo messages the case signs, in order ("set" saves, "clear" removes). */
+  profileAvatar?: ("set" | "clear")[];
   requests: RegExp[];
   contracts: string[];
   /** Hex fragments every transaction's calldata must carry: the garden, work or person it is about. */
@@ -431,7 +433,8 @@ export const test = base.extend<
               scope.contracts,
               scope.calldata,
               scope.acceptsCall,
-              scope.joinProof
+              scope.joinProof,
+              scope.profileAvatar
             );
           } catch (error) {
             // An approval that is missing this case or has run out is a precondition, not a product failure.
