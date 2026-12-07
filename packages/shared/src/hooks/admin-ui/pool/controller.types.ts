@@ -1,4 +1,6 @@
 import type { CommitmentCycleNameMap } from "../../commitment-pooling/useCommitmentCycleNames";
+import type { SettlementActStatus } from "./settlement-controller.types";
+import type { PoolPayouts } from "./usePoolPayouts";
 import type { CommitmentMetadataMap } from "../../commitment-pooling/useCommitmentMetadata";
 import type { CommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import type { CommitmentReasonResolution } from "../../commitment-pooling/useCommitmentReason";
@@ -60,17 +62,6 @@ import type {
   PoolFundingSnapshot,
   PoolFundingTransferBlock,
 } from "../../../modules/commitment-pooling/pool-funding";
-import type {
-  CommitmentSettlementChainState,
-  SettlementChainAccount,
-} from "../../../modules/commitment-pooling/data-settlement-chain";
-import type {
-  SettlementChainPlan,
-  SettlementChainRow,
-  SettlementEligibility,
-  SettlementPayoutKind,
-  SettlementWorkflow,
-} from "../../../modules/commitment-pooling/settlement-workflow";
 
 export interface PoolFundingControllerView {
   snapshot: PoolFundingSnapshot | null;
@@ -158,6 +149,8 @@ export interface PoolConsoleController {
   finishingGroupId: string | null;
   queueUnavailable: boolean;
   funding: PoolFundingControllerView;
+  /** Kept promises this garden still owes a G$ payout, and the act that pays them together. */
+  payouts: PoolPayouts;
   acts: PoolConsoleActs;
   /** Where an Approve started from this claimant's row stands, here or in the inspector. */
   claimPhase: (commitmentId: bigint, claimant: Address) => TxActPhase;
@@ -174,6 +167,10 @@ export interface PoolConsoleController {
   isActing: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** A refresh failed while an earlier read is still on screen. */
+  refreshFailed: boolean;
+  /** When the pool on screen was read, in milliseconds since the epoch. */
+  readAt: number;
   refetch: () => Promise<unknown[]>;
 }
 
@@ -338,115 +335,16 @@ export interface CommitmentDialogController {
   isActing: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** A refresh failed while an earlier read is still on screen. */
+  refreshFailed: boolean;
+  /** When the record on screen was read, in milliseconds since the epoch. */
+  readAt: number;
   unavailable: boolean;
   notFound: boolean;
   refetch: () => Promise<unknown[]>;
 }
 
-/** `proposed`: a Safe took it as a proposal, and it holds until the chain shows it ran. */
-/** `still-confirming`: sent past its receipt limit, so it may still land and holds like a proposal. */
-export type SettlementActPhase =
-  | "signing"
-  | "submitted"
-  | "proposed"
-  | "still-confirming"
-  | "confirmed"
-  | "failed";
-
-export type SettlementActKind =
-  | "queue-funding"
-  | "create-plan"
-  | "finalize-plan"
-  | "prepare-beneficiary"
-  | "prepare-contributor"
-  | "dispatch"
-  | "retry"
-  | "requeue"
-  | "cancel"
-  | "set-gardener-delivery";
-
-/** The last settlement transaction a panel sent: wallet, confirmed or failed feedback. */
-export interface SettlementActStatus {
-  kind: SettlementActKind;
-  phase: SettlementActPhase;
-  hash?: HexString;
-  error?: unknown;
-}
-
-export interface CommitmentSettlementActs {
-  createPlan: () => Promise<HexString>;
-  finalizePlan: () => Promise<HexString>;
-  prepareBeneficiary: () => Promise<HexString>;
-  prepareContributor: (contributor: Address) => Promise<HexString>;
-  dispatch: (disbursementId: bigint) => Promise<HexString>;
-  retry: (disbursementId: bigint) => Promise<HexString>;
-  requeue: (disbursementId: bigint) => Promise<HexString>;
-  /** The reason is pinned first; the chain stores its CID. */
-  cancel: (disbursementId: bigint, reason: string) => Promise<HexString>;
-}
-
-export interface SettlementAuthority {
-  /** Steward or owner of the garden that pays: may create, finalize and prepare. */
-  isPayerSteward: boolean;
-  /** Executor-garden steward or exact dispatcher: may dispatch and retry. */
-  canDispatchOrRetry: boolean;
-  /** Executor-garden steward only: may requeue and cancel. */
-  canRequeueOrCancel: boolean;
-  /** False while any role read is still in flight. */
-  resolved: boolean;
-}
-
-export interface CommitmentSettlementController {
-  chainId: number;
-  commitmentId: bigint;
-  viewer?: Address;
-  isOnline: boolean;
-  availability: CommitmentPoolingAvailability;
-  eligibility: SettlementEligibility;
-  kind: SettlementPayoutKind | null;
-  payerGarden: Address | null;
-  payerAccount: SettlementChainAccount | null;
-  beneficiaryGarden: Address | null;
-  beneficiaryAccount: SettlementChainAccount | null;
-  declaredAmount: bigint | null;
-  token: Address | null;
-  chain: CommitmentSettlementChainState | null;
-  chainRead: "ready" | "pending" | "failed";
-  plan: SettlementChainPlan | null;
-  rows: SettlementChainRow[];
-  workflow: SettlementWorkflow;
-  /** The payer garden's funding snapshot: caps, fee and peer readiness, Safe balance. */
-  funding: PoolFundingControllerView;
-  authority: SettlementAuthority;
-  acts: CommitmentSettlementActs;
-  lastAct: SettlementActStatus | null;
-  isActing: boolean;
-  refetch: () => Promise<unknown>;
-}
-
-export interface SettlementOperationsController {
-  chainId: number;
-  viewer?: Address;
-  availability: CommitmentPoolingAvailability;
-  /** Null until the chain has answered. */
-  gardenerDeliveryEnabled: boolean | null;
-  sourcePaused: boolean | null;
-  owner: Address | null;
-  isSettlementOwner: boolean;
-  isProtocolTeam: boolean;
-  /** Only the module owner may flip the gate; the chain enforces the same rule. */
-  canConfigureDelivery: boolean;
-  /** Owners and deployers see the card; everyone else does not. */
-  showControl: boolean;
-  isLoading: boolean;
-  isError: boolean;
-  isPending: boolean;
-  lastAct: SettlementActStatus | null;
-  setGardenerDelivery: (enabled: boolean) => Promise<HexString>;
-  /** Re-read the switch and confirm a submitted request only when the chain matches it. */
-  checkDeliveryStatus: () => Promise<void>;
-  refetch: () => Promise<unknown>;
-}
+export type * from "./settlement-controller.types";
 
 export type ProtocolFundingDisplayState =
   | "queued"

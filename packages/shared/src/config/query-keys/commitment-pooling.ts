@@ -290,6 +290,24 @@ export const commitmentPoolingKeys = {
    */
   settlementChain: (chainId: number, commitmentId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-chain", String(commitmentId)] as const,
+  /** Whether the deployed settlement module takes a whole payout as one call (`payCommitments`). */
+  settlementPaymentsSupport: (chainId: number) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-payments-support"] as const,
+  /** What one commitment's payment would cost its steward in Arbitrum gas, for the review. */
+  settlementPaymentFee: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    account: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "settlement-payment-fee",
+      String(commitmentId),
+      account.toLowerCase(),
+    ] as const,
+  /** The Arbitrum transactions that sent each CCIP message, from the index, by message id. */
+  settlementMessageTxs: (chainId: number, messageIds: string) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-message-txs", messageIds] as const,
   /** Whether a wallet has run one settlement proposal, by the identifier it returned for it. */
   settlementProposal: (chainId: number, proposal: string) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-proposal", proposal] as const,

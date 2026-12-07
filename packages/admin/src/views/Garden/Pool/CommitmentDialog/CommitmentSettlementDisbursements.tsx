@@ -9,16 +9,19 @@ import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { formatGdollar, shortAddress } from "../poolFundingPresentation";
 import { type TransferAct, TransferReviewDialog } from "../TransferReviewDialog";
 import { blockerMessage, displayChip } from "./commitmentSettlementPresentation";
+import { deliveryDetail, deliveryLinks, resendNote } from "./settlementDeliveryPresentation";
 
 type RowAct = TransferAct;
 type OpenDialog = { act: RowAct | "cancel"; disbursementId: bigint } | null;
 
 /**
- * Every child disbursement of the payout plan with the state the chain
- * reports and only the acts LifecycleLib still accepts for that state: dispatch
- * a queued child, resend the same command for a dispatched one, start a new
- * attempt for a failed one, or cancel an unbatched queued or failed one with
- * a recorded reason.
+ * Every child disbursement of the payout plan with where it stands, its trail
+ * (the Arbitrum transaction, the CCIP message and the Celo transaction, as far
+ * as each is known) and only the acts LifecycleLib still accepts for that
+ * state: dispatch a queued child, start a new attempt for a failed one, cancel
+ * an unbatched queued or failed one with a recorded reason, or resend a
+ * dispatched one, which shows only once Celo has had no record of it for longer
+ * than delivery takes (PRD-1648).
  */
 export function CommitmentSettlementDisbursements({
   settlement,
@@ -36,6 +39,17 @@ export function CommitmentSettlementDisbursements({
   if (rows.length === 0) return null;
   const who = (address: string) => shortAddress(address as `0x${string}`);
   const idLabel = (id: bigint) => `#${id.toString()}`;
+  const celoChainId = settlement.payerAccount?.chainId ?? 42220;
+  // A one-call payment sent every row it queued in one transaction, known before the index has it.
+  const paidIn =
+    settlement.lastAct?.kind === "pay" && settlement.lastAct.phase === "confirmed"
+      ? (settlement.lastAct.hash ?? null)
+      : null;
+  const sourceTxOf = (view: SettlementDisbursementView) => {
+    const messageId = view.disbursement.commandMessageId;
+    if (!messageId || view.disbursement.state === "QUEUED") return null;
+    return settlement.messageTx(messageId) ?? paidIn;
+  };
 
   const runRowAct = async (act: RowAct, disbursementId: bigint) => {
     const hash = await (act === "dispatch"
@@ -159,6 +173,27 @@ export function CommitmentSettlementDisbursements({
                   {chip.label}
                 </StatusBadge>
               </div>
+              {deliveryDetail(view, intl) ? (
+                <p className="type-meta text-text-soft" data-testid="settlement-delivery-detail">
+                  {deliveryDetail(view, intl)}
+                </p>
+              ) : null}
+              {resendNote(view, intl) ? (
+                <p className="type-meta text-text-soft" data-testid="settlement-resend-note">
+                  {resendNote(view, intl)}
+                </p>
+              ) : null}
+              <DeliveryLinks
+                links={deliveryLinks(
+                  view,
+                  {
+                    sourceChainId: settlement.chainId,
+                    celoChainId,
+                    sourceTx: sourceTxOf(view),
+                  },
+                  intl
+                )}
+              />
               {view.retryBlocker ? (
                 <p className="type-meta text-text-soft" data-testid="settlement-resend-block">
                   {blockerMessage(view.retryBlocker, intl)}
@@ -217,5 +252,26 @@ export function CommitmentSettlementDisbursements({
         onError={() => undefined}
       />
     </div>
+  );
+}
+
+function DeliveryLinks({ links }: { links: ReturnType<typeof deliveryLinks> }) {
+  if (links.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 type-meta" data-testid="settlement-links">
+      {links.map((link) => (
+        <li key={link.key}>
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            className="text-text-sub underline underline-offset-2 hover:text-text-strong"
+            data-link={link.key}
+          >
+            {link.label}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

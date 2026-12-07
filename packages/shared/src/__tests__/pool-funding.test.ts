@@ -8,6 +8,7 @@ import {
   type PoolFundingDisbursement,
   type PoolFundingFeePolicy,
   type SettlementUnavailableReason,
+  selectBatchTransferBlock,
   selectExceededTransferLimit,
   selectPoolFundingSnapshot,
   selectQueuedTransferBlock,
@@ -137,6 +138,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [
               { id: "row-1", amount: 100n, recipient: OTHER, disbursementId: 1n },
               { id: "row-2", amount: 50n, recipient: OTHER, disbursementId: null },
@@ -165,6 +167,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [{ id: "row-1", amount: 100n, recipient: OTHER, disbursementId: 1n }],
           },
         ],
@@ -184,6 +187,7 @@ describe("selectPoolFundingSnapshot", () => {
           payoutPlanId: 3n,
           commitmentId: 10n,
           finalized: true,
+          payablePayoutCount: 1,
           rows: [{ id: "row-1", amount: 100n, recipient: OTHER, disbursementId: 1n }],
         },
       ],
@@ -217,6 +221,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [{ id: "row-1", amount: 80n, recipient: OTHER, disbursementId: null }],
           },
         ],
@@ -284,6 +289,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [{ id: "row-1", amount: 100n, recipient: OTHER, disbursementId: 1n }],
           },
         ],
@@ -454,6 +460,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [
               { id: "row-1", amount: 300n, recipient: OTHER, disbursementId: null },
               { id: "row-2", amount: 300n, recipient: OTHER, disbursementId: null },
@@ -592,6 +599,7 @@ describe("selectPoolFundingSnapshot", () => {
             payoutPlanId: 3n,
             commitmentId: 10n,
             finalized: true,
+            payablePayoutCount: 1,
             rows: [{ id: "row-1", amount: 100n, recipient: OTHER, disbursementId: 1n }],
           },
         ],
@@ -782,6 +790,37 @@ describe("selectExceededTransferLimit", () => {
     expect(
       selectQueuedTransferBlock(queuedRead({ quote, limits }), { disbursementId: 8n, amount: 900n })
     ).toBe(expected);
+  });
+
+  // Resending a batch resends every member: each must fit alone, and together they draw down the
+  // same allowances and balance (PRD-1647).
+  it("selectBatchTransferBlock: checks a batch's members alone and together", () => {
+    const base = queuedRead({
+      limits: { cap: 1_000n, period: 5_000n, roles: 5_000n, balance: 1_500n },
+      batchId: 3n,
+    });
+    const [row] = base.snapshot.disbursements;
+    const [quote] = base.snapshot.feeQuotes;
+    const read = {
+      ...base,
+      snapshot: {
+        ...base.snapshot,
+        disbursements: [
+          ...base.snapshot.disbursements,
+          { ...row!, id: "42161-9", disbursementId: 9n },
+        ],
+        feeQuotes: [...base.snapshot.feeQuotes, { ...quote!, id: "42161-9" }],
+      },
+    };
+    const member = (disbursementId: bigint, amount = 900n) => ({
+      disbursementId,
+      amount,
+      batchId: 3n,
+    });
+    // Each 900 fits the 1,000 cap and the 1,500 balance alone; the two together don't.
+    expect(selectBatchTransferBlock(read, [member(8n)])).toBeNull();
+    expect(selectBatchTransferBlock(read, [member(8n), member(9n)])).toBe("balance");
+    expect(selectBatchTransferBlock(read, [member(8n), member(9n, 1_100n)])).toBe("transfer_cap");
   });
 
   // Celo refuses these apart from any limit, and only after the CCIP fee is spent.
