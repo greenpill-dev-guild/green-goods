@@ -304,6 +304,17 @@ describe.each(LOCALES)("reporting with models off, in %s", (locale) => {
     expect(report()).toMatchObject({ state: "review", revision: corrected.revision });
   });
 
+  it("accepts a punctuated reply to the time unit question", async () => {
+    await begin(locale, words.plain, milestone);
+    await harness.say(person, "1");
+    await harness.say(person, "5");
+    await harness.say(person, "12");
+    expect(report().question).toBe("time_unit");
+
+    await harness.say(person, locale === "es" ? "horas." : "min.");
+    expect(report().minutes).toBe(locale === "es" ? 720 : 12);
+  });
+
   it("asks a milestone for what was installed first, then for its amount in that unit", async () => {
     const adopted = await begin(locale, words.plain, milestone);
     expect(report().question).toBe("field:milestoneType");
@@ -311,6 +322,15 @@ describe.each(LOCALES)("reporting with models off, in %s", (locale) => {
 
     const [asked] = await harness.say(person, "1");
     expect(asked).toContain(words.solar);
+    await harness.say(person, "a dozen");
+    const approximate = await harness.say(person, "about a dozen seedlings");
+    expect(approximate).not.toContain(reportingText(locale, "report.askExactCount"));
+    expect(report()).toMatchObject({
+      details: { milestoneType: "Solar kW installed" },
+      question: "field:milestoneValue",
+    });
+    expect(report().details.milestoneValue).toBeUndefined();
+
     // An amount in another unit is asked again, not converted and not kept.
     await harness.say(person, "5 kWh");
     expect(report().details.milestoneValue).toBeUndefined();
@@ -478,6 +498,28 @@ describe("what a profile decides, and what it leaves alone", () => {
     expect(report().details).toEqual({ milestoneType: "Retrofit completed" });
     await harness.say(ADA, "2");
     expect(report().details).toEqual({ milestoneType: "Retrofit completed", milestoneValue: 2 });
+  });
+
+  it.each([
+    false,
+    true,
+  ])("accepts a fractional solar measurement after a count clarification (answered: %s)", async (answered) => {
+    await begin("en", "We worked on the hub today", milestone);
+    await harness.say(ADA, "Retrofit completed");
+    await harness.say(ADA, "about a dozen");
+    expect(report().question).toBe("clarify_count:milestoneValue");
+    if (answered) {
+      await harness.say(ADA, "2");
+      expect(report().details.milestoneValue).toBe(2);
+    }
+
+    await harness.say(ADA, "EDIT");
+    await harness.press(ADA, "Milestone Type");
+    await harness.say(ADA, "Solar kW installed");
+    expect(report().question).toBe("field:milestoneValue");
+
+    await harness.say(ADA, "2.5 kW");
+    expect(report().details).toEqual({ milestoneType: "Solar kW installed", milestoneValue: 2.5 });
   });
 
   it("asks a milestone's amount again when a model gave it before the type", async () => {

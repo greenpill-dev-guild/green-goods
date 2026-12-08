@@ -1,4 +1,5 @@
 import { GREEN_GOODS_ACCESS_MANAGER } from "./service-access-chain-values";
+import { GNOSIS_VOUCHER_ADAPTER_IMPLEMENTATION } from "./service-access-live-config";
 import type {
   ServiceIssuerProxyPin,
   ServiceIssuerRoute,
@@ -37,10 +38,7 @@ export const GREEN_GOODS_ISSUER_DEPLOYMENT = {
     owner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
     accessManager: GREEN_GOODS_ACCESS_MANAGER,
     runtimeCodeHash: "0x60fd6321ecf59eb9beedf71da3689269f96cf3565fa30dc5dc84d89842516fe7",
-    implementation: {
-      address: "0x021368bf9958f4d535d39d571bc45f74d20e4666",
-      runtimeCodeHash: "0x1a384cfbcf8d8bfe9eee1a652f9135ae8d3f0bb7e7a851144ec8b6ecacd19010",
-    },
+    implementation: GNOSIS_VOUCHER_ADAPTER_IMPLEMENTATION,
     receipt: {
       transactionHash: "0xccc83bcd2a4778a113d8e42c993fa7d190d01d62df8d00452e2783baf581479f",
       blockNumber: 48925701n,

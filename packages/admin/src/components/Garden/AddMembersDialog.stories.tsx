@@ -184,7 +184,7 @@ export const FailedRoleRetry: Story = {
   play: async () => {
     await userEvent.click(await body().findByRole("radio", { name: "Steward" }));
     await userEvent.click(body().getByRole("button", { name: "Add Steward Role" }));
-    await expect(await body().findByText("Failed to add member")).toBeVisible();
+    await waitFor(() => expect(body().getByText("Failed to add member")).toBeVisible());
     await expect(body().getByRole("button", { name: "Add Steward Role" })).toBeEnabled();
     await expect(body().getByRole("radio", { name: "Steward" })).toBeDisabled();
   },
