@@ -4,6 +4,7 @@ import {
   usePoolConsoleController,
   useVoucherConsole,
 } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
@@ -68,8 +69,10 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
   const [cycleDialog, setCycleDialog] = useState<CycleDialog>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fundingOpen, setFundingOpen] = useState(false);
+  const [reviewSheetOpen, setReviewSheetOpen] = useState(false);
   const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
   const fundingDetailsButtonRef = useRef<HTMLButtonElement>(null);
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const { model } = pool;
 
   const openCommitment = useCallback(
@@ -212,7 +215,15 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
                   id: "hub.garden.pool.summary.note.nothingWaiting",
                   defaultMessage: "Nothing waiting",
                 }),
-          onOpen: preOpen ? undefined : () => jumpTo("pool-claims"),
+          onOpen: preOpen
+            ? undefined
+            : () => {
+                if (isPhone && reviewCount > 3) {
+                  setReviewSheetOpen(true);
+                  return;
+                }
+                jumpTo("pool-claims");
+              },
         },
         {
           id: "pastDue",
@@ -285,8 +296,13 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
           onOpen: preOpen
             ? undefined
             : () => {
-                setFocus(null);
-                setScope("confirmed");
+                if (model.season) {
+                  setScope("confirmed");
+                  setFocus("keptThisSeason");
+                } else {
+                  setFocus(null);
+                  setScope("past");
+                }
                 jumpTo("pool-commitments");
               },
         },
@@ -328,7 +344,7 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
   return (
     <div className="garden-tab-shell" data-component="GardenPoolTab" data-region="garden-pool">
       {statStrip}
-      <div className="garden-tab-layout">
+      <div className="garden-tab-layout garden-tab-layout--wide-rail garden-tab-layout--lead-scroll">
         {voucherNotice || refreshNote ? (
           <div className="garden-tab-notice space-y-3">
             {refreshNote}
@@ -352,6 +368,8 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
                 onDecline={(row) => setReasonDialog({ kind: "decline-claim", row })}
                 onOpen={(row) => openCommitment(row.commitment, "waiting")}
                 onOpenPromise={(commitment) => openCommitment(commitment)}
+                sheetOpen={reviewSheetOpen}
+                onSheetOpenChange={setReviewSheetOpen}
               />
             ) : null}
           </div>
@@ -407,7 +425,9 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
               setScope("open");
               jumpTo("pool-commitments");
             }}
+            onSetUp={() => setFlow({ intent: "first-run" })}
             onOpenFundingDetails={() => setFundingOpen(true)}
+            detailsButtonRef={fundingDetailsButtonRef}
             protocolContext={isProtocolPool}
           />
           {vouchers.snapshot.reserve && !preOpen && !finished ? (

@@ -1,16 +1,14 @@
-import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatTile } from "@green-goods/shared/components/Cards/StatTile";
-import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { GardenRange } from "@green-goods/shared/types/garden-detail";
 import { truncateAddress } from "@green-goods/shared/utils/blockchain/address";
-import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { useIntl } from "react-intl";
-import { Link } from "react-router-dom";
-import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
+import { AdminCard } from "@/components/AdminCard";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
-import { formatReviewTime } from "./GardenDetailHelpers";
 import { RANGE_OPTIONS } from "./gardenDetail.constants";
+import type { GardenHealthPoolSummary } from "./GardenStatusCard";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface GardenHealthStatStripProps {
   selectedRange: GardenRange;
@@ -20,9 +18,9 @@ export interface GardenHealthStatStripProps {
   memberCount?: number;
   approvedInRangeCount: number;
   impactVelocityDelta: number;
-  lastActivityValue: string;
   pendingWorkCount: number;
-  medianReviewLatencyMs: number | null;
+  oldestPendingAt?: number | null;
+  poolSummary?: GardenHealthPoolSummary | null;
 }
 
 export function GardenHealthStatStrip({
@@ -33,12 +31,68 @@ export function GardenHealthStatStrip({
   memberCount,
   approvedInRangeCount,
   impactVelocityDelta,
-  lastActivityValue,
   pendingWorkCount,
-  medianReviewLatencyMs,
+  oldestPendingAt = null,
+  poolSummary,
 }: GardenHealthStatStripProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
+
+  const oldestDays =
+    pendingWorkCount > 0 && oldestPendingAt !== null
+      ? Math.max(0, Math.floor((Date.now() - oldestPendingAt) / DAY_MS))
+      : null;
+
+  const waitingNote =
+    pendingWorkCount === 0
+      ? formatMessage({
+          id: "hub.garden.pool.summary.note.nothingWaiting",
+          defaultMessage: "Nothing waiting",
+        })
+      : oldestDays === null
+        ? undefined
+        : oldestDays === 0
+          ? formatMessage({
+              id: "hub.garden.health.stat.oldestToday",
+              defaultMessage: "Oldest waiting today",
+            })
+          : formatMessage(
+              {
+                id: "hub.garden.health.stat.oldestDays",
+                defaultMessage: "Oldest waiting {days, plural, one {# day} other {# days}}",
+              },
+              { days: oldestDays }
+            );
+
+  const openPromisesValue =
+    poolSummary === undefined || poolSummary === null
+      ? "—"
+      : intl.formatNumber(poolSummary.openCount);
+  const openPromisesNote =
+    poolSummary === null
+      ? formatMessage({
+          id: "hub.garden.health.stat.noPool",
+          defaultMessage: "No pool yet",
+        })
+      : poolSummary === undefined
+        ? undefined
+        : poolSummary.pastDueCount > 0
+          ? formatMessage(
+              {
+                id: "hub.garden.health.stat.pastDueCount",
+                defaultMessage: "{count} past due",
+              },
+              { count: poolSummary.pastDueCount }
+            )
+          : poolSummary.openCount > 0
+            ? formatMessage({
+                id: "hub.garden.pool.summary.note.offersAndRequests",
+                defaultMessage: "Offers and requests",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.summary.note.noPromises",
+                defaultMessage: "No promises yet",
+              });
 
   return (
     <>
@@ -108,124 +162,27 @@ export function GardenHealthStatStrip({
           </div>
           <div className="px-4 py-3 sm:px-6 sm:py-4">
             <StatTile
-              label={formatMessage({ id: "app.garden.detail.metric.lastActivity" })}
-              value={lastActivityValue}
-              delta={
-                pendingWorkCount > 0
-                  ? `${intl.formatNumber(pendingWorkCount)} ${formatMessage({
-                      id: "hub.garden.health.stat.waitingReview",
-                      defaultMessage: "Waiting on Review",
-                    }).toLocaleLowerCase(intl.locale)}`
-                  : undefined
-              }
+              label={formatMessage({
+                id: "hub.garden.health.stat.waitingReview",
+                defaultMessage: "Waiting on Review",
+              })}
+              value={intl.formatNumber(pendingWorkCount)}
+              delta={waitingNote}
             />
           </div>
           <div className="px-4 py-3 sm:px-6 sm:py-4">
             <StatTile
-              label={formatMessage({ id: "app.garden.detail.metric.executionThroughput" })}
-              value={formatReviewTime(medianReviewLatencyMs, formatMessage)}
-              delta={formatMessage({
-                id: "hub.garden.impact.stat.submittedToDecided",
-                defaultMessage: "Submitted to decided",
+              label={formatMessage({
+                id: "hub.garden.health.stat.openPromises",
+                defaultMessage: "Open Promises",
               })}
+              value={openPromisesValue}
+              delta={openPromisesNote}
             />
           </div>
         </div>
       </AdminCard>
     </>
-  );
-}
-
-export interface GardenStatusCardProps {
-  gardenId: string;
-  treasuryBalance: string;
-  endowmentPaused: boolean;
-  canAccessCommunity: boolean;
-  canManage: boolean;
-}
-
-export function GardenStatusCard({
-  gardenId,
-  treasuryBalance,
-  endowmentPaused,
-  canAccessCommunity,
-  canManage,
-}: GardenStatusCardProps) {
-  const { formatMessage } = useIntl();
-
-  return (
-    <AdminCard density="none" data-component="GardenStatusCard">
-      <AdminCardHeader>
-        <AdminCardTitle as="h2">
-          {formatMessage({
-            id: "hub.garden.health.statusTitle",
-            defaultMessage: "Garden Status",
-          })}
-        </AdminCardTitle>
-      </AdminCardHeader>
-      <AdminCardBody className="divide-y divide-stroke-soft p-0">
-        <div className="flex flex-col gap-1 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="type-body font-semibold text-text-strong">
-              {formatMessage({
-                id: "hub.garden.health.status.endowment",
-                defaultMessage: "Endowment",
-              })}
-            </span>
-            <StatusBadge
-              variant={endowmentPaused ? "warning" : "neutral"}
-              size="sm"
-              showIcon={false}
-            >
-              {endowmentPaused
-                ? formatMessage({
-                    id: "hub.garden.health.status.depositsPaused",
-                    defaultMessage: "Deposits Paused",
-                  })
-                : treasuryBalance}
-            </StatusBadge>
-          </div>
-          {endowmentPaused ? (
-            <p className="type-meta text-text-sub">
-              {formatMessage({
-                id: "hub.garden.health.status.depositsPausedDetail",
-                defaultMessage: "New deposits are paused. Existing positions are unchanged.",
-              })}
-            </p>
-          ) : null}
-          {canAccessCommunity ? (
-            <Button emphasis="tertiary" size="compact" className="self-start" asChild>
-              <Link to={adminRoutes.communityEndowment({ gardenId })}>
-                {formatMessage({
-                  id: "hub.garden.health.status.openEndowment",
-                  defaultMessage: "Open Endowment",
-                })}
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-        {canManage ? (
-          <div className="flex flex-col gap-1 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="type-body font-semibold text-text-strong">
-                {formatMessage({
-                  id: "hub.garden.pool.tab",
-                  defaultMessage: "Promises",
-                })}
-              </span>
-            </div>
-            <Button emphasis="tertiary" size="compact" className="self-start" asChild>
-              <Link to={adminRoutes.gardenPool({ gardenId })}>
-                {formatMessage({
-                  id: "hub.garden.health.status.openPromises",
-                  defaultMessage: "Open Promises",
-                })}
-              </Link>
-            </Button>
-          </div>
-        ) : null}
-      </AdminCardBody>
-    </AdminCard>
   );
 }
 

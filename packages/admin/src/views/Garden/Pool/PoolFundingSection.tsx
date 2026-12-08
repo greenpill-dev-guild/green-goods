@@ -12,6 +12,7 @@ import {
   formatGdollar,
   fundingReadIssueMessage,
   fundingStateMessage,
+  fundingStateVariant,
   primaryUnavailableReason,
   readinessReasonMessage,
 } from "./poolFundingPresentation";
@@ -22,13 +23,6 @@ export interface PoolFundingSectionProps {
   protocolContext?: boolean;
   onOpenDetails: () => void;
   detailsButtonRef?: RefObject<HTMLButtonElement | null>;
-}
-
-function fundingVariant(state: NonNullable<PoolFundingControllerView["snapshot"]>["fundingState"]) {
-  if (state === "healthy" || state === "no-demand") return "success" as const;
-  if (state === "low") return "warning" as const;
-  if (state === "insufficient") return "error" as const;
-  return "neutral" as const;
 }
 
 /**
@@ -167,7 +161,7 @@ export function PoolFundingSection({
 
           <div className="flex flex-wrap gap-1.5">
             <StatusBadge
-              variant={fundingVariant(
+              variant={fundingStateVariant(
                 derivedUnavailable ? "unavailable" : (snapshot?.fundingState ?? "unavailable")
               )}
               size="sm"

@@ -5,6 +5,7 @@ import {
   useCommitments,
 } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
+import type { PoolConsoleStatus } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { Address } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +14,7 @@ import {
   CanvasWorkspaceSelectionGate,
 } from "@/components/Layout/CanvasRouteState";
 import { EditGardenDialog } from "./EditGardenDialog";
+import type { GardenHealthPoolSummary } from "./GardenStatusCard";
 import { GardenTabSkeleton, type GardenSkeletonTab } from "./GardenTabSkeleton";
 import { OverviewTab } from "./OverviewTab";
 import { ImpactTab } from "./ImpactTab";
@@ -22,6 +24,25 @@ import { GardenPoolTab } from "../Pool";
 
 interface GardenWorkspaceContentProps {
   workspace: ReturnType<typeof useGardenWorkspaceController>;
+}
+
+function poolStatusFromState(state: string | null | undefined): PoolConsoleStatus {
+  switch (state) {
+    case "NOT_READY":
+      return "not-ready";
+    case "READY":
+      return "ready";
+    case "OPEN":
+      return "open";
+    case "PAUSED":
+      return "paused";
+    case "CLOSED":
+      return "closed";
+    case "COMPOSTED":
+      return "composted";
+    default:
+      return "unknown";
+  }
 }
 
 function skeletonTabOf(
@@ -91,6 +112,13 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
     workspace.garden?.id as Address | undefined,
     { enabled: Boolean(workspace.garden?.id) && workspace.view === "health" }
   );
+  const healthPoolsQuery = useCommitmentPools(
+    {
+      chainId: workspace.garden?.chainId ?? 0,
+      garden: workspace.garden?.id as Address | undefined,
+    },
+    { enabled: Boolean(workspace.garden?.id) && workspace.view === "health" }
+  );
 
   if (!workspace.selectedGarden) {
     return (
@@ -125,6 +153,18 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
   }
 
   const endowmentPaused = gardenVaults.some((vault) => vault.paused);
+  const healthPool = healthPoolsQuery.pools[0] ?? null;
+  const poolSummary: GardenHealthPoolSummary | null | undefined = healthPool
+    ? {
+        status: poolStatusFromState(healthPool.state),
+        hasSeason: healthPool.openSeasonCycleId !== null,
+        openCount: Number(healthPool.liveCommitmentCount),
+        pastDueCount: Number(healthPool.commitmentsDue),
+        keptCount: Number(healthPool.commitmentsFulfilled),
+      }
+    : healthPoolsQuery.isSuccess
+      ? null
+      : undefined;
 
   return (
     <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">
@@ -151,13 +191,14 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
           selectedItem={workspace.selectedItem}
           selectedRange={workspace.range}
           clearSection={workspace.clearSection}
-          openSection={workspace.openSection}
           updateQueryState={workspace.updateOverviewQueryState}
           overviewAlerts={workspace.derived.overviewAlerts}
           gardenHealthLabel={workspace.derived.gardenHealthLabel}
           approvedInRangeCount={workspace.derived.approvedInRangeCount}
           impactVelocityDelta={workspace.derived.impactVelocityDelta}
-          medianReviewLatencyMs={workspace.derived.reviewQueue.medianReviewLatencyMs}
+          oldestPendingAt={workspace.derived.reviewQueue.oldestPendingAt}
+          poolSummary={poolSummary}
+          openJoining={workspace.garden.openJoining}
           activityFilter={workspace.activityFilter}
           setActivityFilter={workspace.setActivityFilter}
           filteredActivityEvents={workspace.canvasActivityEvents}

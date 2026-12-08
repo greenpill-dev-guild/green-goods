@@ -1,4 +1,6 @@
+import { Button } from "@green-goods/shared/components/Button";
 import type { TabBadgeSeverity } from "@green-goods/shared/types/garden-detail";
+import { useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
 import { AlertRow } from "./GardenDetailHelpers";
@@ -19,11 +21,13 @@ export interface GardenAlertsCardProps {
 
 /**
  * Attention Needed / What Needs You: what the garden needs from its steward next.
- * Bounded preview on the Health tab (Main.dc.html).
+ * Bounded preview on the Health tab (Main.dc.html) with "Show All N" when more wait.
  */
 export function GardenAlertsCard({ alerts, title, emptyText, maxItems }: GardenAlertsCardProps) {
   const { formatMessage } = useIntl();
-  const visibleAlerts = maxItems !== undefined ? alerts.slice(0, maxItems) : alerts;
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = maxItems !== undefined && alerts.length > maxItems && !expanded;
+  const visibleAlerts = canExpand ? alerts.slice(0, maxItems) : alerts;
 
   return (
     <AdminCard density="none" data-component="GardenAlertsCard">
@@ -48,6 +52,20 @@ export function GardenAlertsCard({ alerts, title, emptyText, maxItems }: GardenA
                 onAction={alert.onAction}
               />
             ))}
+            {canExpand ? (
+              <Button
+                type="button"
+                emphasis="tertiary"
+                size="compact"
+                className="self-start"
+                onClick={() => setExpanded(true)}
+              >
+                {formatMessage(
+                  { id: "hub.garden.health.alerts.showAll", defaultMessage: "Show All {count}" },
+                  { count: alerts.length }
+                )}
+              </Button>
+            ) : null}
           </div>
         )}
       </AdminCardBody>

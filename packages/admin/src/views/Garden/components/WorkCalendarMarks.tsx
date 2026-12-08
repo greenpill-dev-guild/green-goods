@@ -35,7 +35,7 @@ const STATUS_MARK: Record<
   unknown: { icon: RiQuestionMark, ink: "text-text-soft", fill: "bg-bg-sub" },
 };
 
-export const WORK_CALENDAR_STATUS_LABEL: Record<
+const WORK_CALENDAR_STATUS_LABEL: Record<
   WorkCalendarStatus,
   { id: string; defaultMessage: string }
 > = {

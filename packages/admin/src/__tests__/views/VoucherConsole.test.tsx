@@ -813,5 +813,27 @@ describe("the issuer's acts in the Promises console", () => {
       expect(within(dialog).getByText("20 issued")).toBeInTheDocument();
       expect(within(dialog).getByText("Allowance for promised rewards")).toBeInTheDocument();
     });
+
+    it("keeps the booked holder's name visible on voucher rows on phones", () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("639px"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      try {
+        offers([visit]);
+        const row = screen.getByTestId("pool-commitment-43");
+        expect(within(row).getByText("Mara")).toBeInTheDocument();
+        expect(within(row).getByText("booked")).toBeInTheDocument();
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
   });
 });

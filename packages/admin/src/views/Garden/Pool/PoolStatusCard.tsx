@@ -5,11 +5,12 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import { goodDollarWeiToUsdCents } from "@green-goods/shared/modules/wallet/good-dollar-price";
-import { useRef, useState } from "react";
+import { RiAlertLine, RiCheckLine, RiInformationLine } from "@remixicon/react";
+import { type RefObject, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { PoolDetailsDialog } from "./PoolDetailsDialog";
-import { formatGdollar } from "./poolFundingPresentation";
+import { formatGdollar, fundingStateMessage, fundingStateVariant } from "./poolFundingPresentation";
 import { formatUsdSummary, poolStatusChip } from "./poolPresentation";
 
 export interface PoolStatusCardProps {
@@ -20,16 +21,18 @@ export interface PoolStatusCardProps {
   onCompostPool: () => void;
   onReopenPool: () => void;
   onReviewLive: () => void;
+  onSetUp?: () => void;
   onOpenFundingDetails?: () => void;
+  detailsButtonRef?: RefObject<HTMLButtonElement | null>;
   protocolContext?: boolean;
 }
 
 /**
  * Compact Pool summary card on the Promises tab's right rail (Garden-Promises.dc.html):
- * - Not set up: lists what is missing before the pool opens, with Set Up Promises.
- * - Running / paused / closed / archived: shows status pill, available funding,
- *   promise limit, any paused notice, and "Pool Details" opening the Medium
- *   PoolDetailsDialog that joins live Pool Status and Pool Funding content.
+ * - Not set up: lists what is missing before the pool opens, the setup note, and Set Up Promises.
+ * - Running / paused / closed / archived: shows status pill, funding state badge, available
+ *   funding, promise limit, state notes (paused/closed/archived), and "Pool Details" opening the
+ *   Medium PoolDetailsDialog that joins live Pool Status and Pool Funding content.
  */
 export function PoolStatusCard({
   console: pool,
@@ -39,13 +42,17 @@ export function PoolStatusCard({
   onCompostPool,
   onReopenPool,
   onReviewLive,
+  onSetUp,
   onOpenFundingDetails,
+  detailsButtonRef: externalDetailsButtonRef,
   protocolContext = false,
 }: PoolStatusCardProps) {
-  const { formatMessage, locale } = useIntl();
+  const intl = useIntl();
+  const { formatMessage, locale } = intl;
   const price = useGoodDollarPrice();
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const detailsButtonRef = useRef<HTMLButtonElement>(null);
+  const internalDetailsButtonRef = useRef<HTMLButtonElement>(null);
+  const detailsButtonRef = externalDetailsButtonRef ?? internalDetailsButtonRef;
   const { model, isOnline, funding } = pool;
   const chip = poolStatusChip(model.status, model.season !== null, formatMessage);
   const inSetup = model.status === "not-ready";
@@ -54,6 +61,8 @@ export function PoolStatusCard({
   const snapshot = funding.snapshot;
   const stale = (funding.isError || funding.hasStaleBalance) && snapshot !== null;
   const unavailable = stale || snapshot?.fundingState === "unavailable";
+  const fundingState = unavailable ? "unavailable" : (snapshot?.fundingState ?? "unavailable");
+  const showFundingBadge = !funding.isLoading || snapshot !== null;
   const available = unavailable ? null : (snapshot?.available ?? null);
   const availableText =
     available !== null && price.state.status === "ready"
@@ -139,6 +148,28 @@ export function PoolStatusCard({
                 }
               />
             </FactList>
+            <p className="type-meta text-text-soft">
+              {formatMessage({
+                id: "hub.garden.pool.setup.note",
+                defaultMessage:
+                  "Setting up writes how this pool works and opens its first season, in four short steps. Your wallet will ask up to six times, fewer when it can take several changes at once.",
+              })}
+            </p>
+            {onSetUp ? (
+              <Button
+                type="button"
+                emphasis="tertiary"
+                size="compact"
+                className="self-start"
+                onClick={onSetUp}
+                disabled={!isOnline}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.act.setUp",
+                  defaultMessage: "Set Up Promises",
+                })}
+              </Button>
+            ) : null}
           </>
         ) : (
           <>
@@ -161,7 +192,52 @@ export function PoolStatusCard({
               </Alert>
             ) : null}
 
+            {model.status === "closed" ? (
+              <p className="type-body text-text-sub">
+                {formatMessage({
+                  id: "hub.garden.pool.closed.note",
+                  defaultMessage:
+                    "The pool is closed. Its history stays with the garden. Archiving it keeps that history; reopening starts the next era.",
+                })}
+              </p>
+            ) : null}
+
+            {model.status === "composted" ? (
+              <p className="type-body text-text-sub">
+                {formatMessage({
+                  id: "hub.garden.pool.composted.note",
+                  defaultMessage:
+                    "This pool is archived. Reopening preserves its history; members can't take part again until a season opens.",
+                })}
+              </p>
+            ) : null}
+
             <FactList frame="inset">
+              {showFundingBadge ? (
+                <FactRow
+                  label={formatMessage({
+                    id: "hub.garden.pool.details.fundingTitle",
+                    defaultMessage: "Funding",
+                  })}
+                  value={
+                    <StatusBadge
+                      variant={fundingStateVariant(fundingState)}
+                      size="sm"
+                      icon={
+                        fundingState === "unavailable" ? (
+                          <RiAlertLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : fundingState === "healthy" || fundingState === "no-demand" ? (
+                          <RiCheckLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <RiInformationLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        )
+                      }
+                    >
+                      {fundingStateMessage(fundingState, intl)}
+                    </StatusBadge>
+                  }
+                />
+              ) : null}
               <FactRow
                 label={formatMessage({
                   id: "hub.garden.pool.funding.availablePromises",

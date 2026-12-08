@@ -125,14 +125,13 @@ export function timelineTime(intl: TimeIntl, ms: number, nowMs: number): string 
 }
 
 /**
- * A due date in a row, for "due {date}":
- * - within 48 hours: "today, 6:00 PM" or "tomorrow, 3:42 PM"
- * - within a week (2 to 6 calendar days ahead): "in {days} days" (or "tomorrow" when 1 day ahead)
- * - otherwise: the date ("Dec 14", with the year when it isn't this one).
+ * A due date in a row, for "due {date}": the date ("Oct 12", with the year
+ * when it isn't this one), and the time too when it falls within the next 48
+ * hours ("today, 6:00 PM", "tomorrow, 3:42 PM").
  */
 export function dueDateText(intl: TimeIntl, ms: number, nowMs: number): string {
-  const offset = dayOffset(intl, ms, nowMs);
   if (ms >= nowMs && ms - nowMs <= TWO_DAYS_MS) {
+    const offset = dayOffset(intl, ms, nowMs);
     const time = clockTime(intl, ms);
     if (offset === 0) {
       return intl.formatMessage(
@@ -153,26 +152,40 @@ export function dueDateText(intl: TimeIntl, ms: number, nowMs: number): string {
       minute: "2-digit",
     });
   }
-  if (offset === 1) {
-    return intl.formatMessage({
-      id: "hub.garden.pool.time.dueTomorrowPlain",
-      defaultMessage: "tomorrow",
-    });
-  }
-  if (offset >= 2 && offset < 7) {
-    return intl.formatMessage(
-      { id: "hub.garden.pool.time.dueInDays", defaultMessage: "in {days} days" },
-      { days: offset }
-    );
-  }
   return dayText(intl, ms, nowMs);
 }
 
 /**
- * A row's due date as its detail: "due tomorrow, 3:42 PM" within 48 hours, its date
- * otherwise, with the exact moment behind it (DL-069). Null when there is none.
+ * Full due-date phrase for Offers and Requests rows:
+ * - within 48 hours: "due today, 6:00 PM", "due tomorrow, 3:42 PM", or date + time
+ * - beyond 48 hours and within a week (2 to 6 calendar days ahead): full localized
+ *   "due in N days" message (avoiding doubled prepositions in es/pt)
+ * - otherwise (7+ days or past due): "due Oct 12".
  */
-export function rowDueDetail(
+export function promiseRowDueText(intl: TimeIntl, ms: number, nowMs: number): string {
+  if (ms > nowMs + TWO_DAYS_MS) {
+    const offset = dayOffset(intl, ms, nowMs);
+    if (offset >= 2 && offset < 7) {
+      return intl.formatMessage(
+        {
+          id: "hub.garden.pool.row.dueInDays",
+          defaultMessage: "due in {days, plural, one {# day} other {# days}}",
+        },
+        { days: offset }
+      );
+    }
+  }
+  return intl.formatMessage(
+    { id: "hub.garden.pool.row.due", defaultMessage: "due {date}" },
+    { date: dueDateText(intl, ms, nowMs) }
+  );
+}
+
+/**
+ * Offers and Requests row due detail with relative wording within a week and exact
+ * moment behind `<time>` (Garden-Promises.dc.html, DL-069). Null when there is none.
+ */
+export function promiseRowDueDetail(
   intl: TimeIntl,
   dueDate: bigint | number | null | undefined,
   nowMs: number
@@ -181,10 +194,7 @@ export function rowDueDetail(
   const ms = Number(dueDate) * 1000;
   if (!Number.isFinite(ms) || ms <= 0) return null;
   return {
-    text: intl.formatMessage(
-      { id: "hub.garden.pool.row.due", defaultMessage: "due {date}" },
-      { date: dueDateText(intl, ms, nowMs) }
-    ),
+    text: promiseRowDueText(intl, ms, nowMs),
     dateTime: isoTime(ms),
     title: exactTime(intl, ms),
   };

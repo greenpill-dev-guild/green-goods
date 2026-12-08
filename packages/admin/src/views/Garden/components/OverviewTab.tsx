@@ -6,16 +6,12 @@ import { Fragment, type ReactNode, useState } from "react";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
 import type { AdminWorkspaceSectionTab } from "@green-goods/shared/hooks/admin-ui/navigation/workspaceNavigation";
-import {
-  useLocalizedEventTime,
-  useLocalizedRelativeTime,
-} from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
+import { useLocalizedEventTime } from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
 import type { KarmaIntegrationController } from "@green-goods/shared/hooks/garden/useKarmaIntegration";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type {
   ActivityFilter,
   GardenActivityEvent,
-  GardenDetailTab,
   GardenRange,
 } from "@green-goods/shared/types/garden-detail";
 import { findActionByUID } from "@green-goods/shared/utils/action/parsers";
@@ -28,7 +24,8 @@ import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/com
 import { AdminFilterChip } from "@/components/AdminFilterChip";
 import { type GardenAlert, GardenAlertsCard } from "./GardenAlertsCard";
 import { SectionStateCard } from "./GardenDetailHelpers";
-import { GardenAboutFactList, GardenHealthStatStrip, GardenStatusCard } from "./GardenHealthCards";
+import { GardenAboutFactList, GardenHealthStatStrip } from "./GardenHealthCards";
+import { type GardenHealthPoolSummary, GardenStatusCard } from "./GardenStatusCard";
 import { GardenTabSkeleton } from "./GardenTabSkeleton";
 import { ACTIVITY_CARD_CLASS } from "./gardenDetail.constants";
 import { GardenSetupPanel } from "./GardenSetupCard";
@@ -43,7 +40,6 @@ export interface OverviewTabProps {
   selectedItem: string | undefined;
   selectedRange: GardenRange;
   clearSection: () => void;
-  openSection: (tab: GardenDetailTab, section: string, itemId?: string) => void;
   updateQueryState: (
     updates: {
       tab?: AdminWorkspaceSectionTab;
@@ -57,8 +53,12 @@ export interface OverviewTabProps {
   gardenHealthLabel: string;
   approvedInRangeCount: number;
   impactVelocityDelta: number;
-  /** Median time from submission to decision; null before any decision has a known time. */
-  medianReviewLatencyMs: number | null;
+  /** Oldest pending work submission timestamp (ms), or null when nothing waits. */
+  oldestPendingAt?: number | null;
+  /** Pool summary for Health's Open Promises stat and Promise Pool status row. */
+  poolSummary?: GardenHealthPoolSummary | null;
+  /** Whether anyone can join this garden directly. */
+  openJoining?: boolean;
   activityFilter: ActivityFilter;
   setActivityFilter: (filter: ActivityFilter) => void;
   filteredActivityEvents: GardenActivityEvent[];
@@ -94,13 +94,14 @@ export function OverviewTab({
   selectedItem,
   selectedRange,
   clearSection,
-  openSection: _openSection,
   updateQueryState,
   overviewAlerts,
   gardenHealthLabel,
   approvedInRangeCount,
   impactVelocityDelta,
-  medianReviewLatencyMs,
+  oldestPendingAt = null,
+  poolSummary,
+  openJoining,
   activityFilter,
   setActivityFilter,
   filteredActivityEvents,
@@ -122,7 +123,6 @@ export function OverviewTab({
   const [page, setPage] = useState({ filter: activityFilter, limit: 20 });
   const activityEventLimit = page.filter === activityFilter ? page.limit : 20;
   const { formatMessage } = intl;
-  const formatActivityTime = useLocalizedRelativeTime();
   // Below the 1024px desktop split, alerts lead the stacked main column (DL-051).
   const isStacked = !useMediaQuery("(min-width: 1024px)");
   const isHealthMode = mode === "health";
@@ -197,13 +197,11 @@ export function OverviewTab({
       endowmentPaused={endowmentPaused}
       canAccessCommunity={canAccessCommunity}
       canManage={canManage}
+      poolSummary={poolSummary}
+      openJoining={openJoining}
+      karmaStatus={karmaIntegration.isLoading ? null : karmaIntegration.status.status}
     />
   );
-
-  const lastActivityValue =
-    filteredActivityEvents.length > 0
-      ? formatActivityTime(filteredActivityEvents[0].timestamp)
-      : formatMessage({ id: "app.garden.detail.metric.noActivity" });
 
   return (
     <div className="garden-tab-shell">
@@ -216,9 +214,9 @@ export function OverviewTab({
           memberCount={memberCount}
           approvedInRangeCount={approvedInRangeCount}
           impactVelocityDelta={impactVelocityDelta}
-          lastActivityValue={lastActivityValue}
           pendingWorkCount={pendingWorkCount}
-          medianReviewLatencyMs={medianReviewLatencyMs}
+          oldestPendingAt={oldestPendingAt}
+          poolSummary={poolSummary}
         />
       ) : null}
 

@@ -169,7 +169,12 @@ export function GardenTabSkeleton({ tab }: { tab: GardenSkeletonTab }) {
       {tab === "health" || tab === "impact" ? <StatStripSkeleton count={4} /> : null}
       {tab === "promises" ? <StatStripSkeleton count={5} /> : null}
 
-      <div className="garden-tab-layout">
+      <div
+        className={cn(
+          "garden-tab-layout",
+          (tab === "promises" || tab === "activity") && "garden-tab-layout--wide-rail"
+        )}
+      >
         <div className="garden-tab-main">
           {tab === "health" ? (
             <>

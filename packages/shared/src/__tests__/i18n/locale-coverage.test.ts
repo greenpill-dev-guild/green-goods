@@ -146,6 +146,7 @@ const allowedIdenticalProductValues = new Set([
   "Hypercerts",
   "IoT",
   "IPFS",
+  "Karma GAP",
   "kg",
   "kWh",
   "Linear (1-2-3)",

@@ -69,6 +69,9 @@ export interface PoolClaimsCardProps {
    * transfer, so only booking rows show.
    */
   bookingsOnly?: boolean;
+  /** Optional controlled open state for the phone "Review All" sheet (e.g. from the To Review tile). */
+  sheetOpen?: boolean;
+  onSheetOpenChange?: (open: boolean) => void;
 }
 
 /** A Safe file changes nothing until the signers execute it, so only a sent act has an outcome. */
@@ -90,6 +93,8 @@ export function PoolClaimsCard({
   onOpen,
   onOpenPromise,
   bookingsOnly = false,
+  sheetOpen: controlledSheetOpen,
+  onSheetOpenChange,
 }: PoolClaimsCardProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -99,9 +104,16 @@ export function PoolClaimsCard({
   const [approving, setApproving] = useState<VoucherAsk | null>(null);
   const [accepting, setAccepting] = useState<VoucherAsk | null>(null);
   const [bookingAct, setBookingAct] = useState<VoucherBookingAct>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  // Accept and Start (DL-193). A failed acceptance throws and the dialog says so. Once the
-  // acceptance lands, a start that didn't fully go is said here: the booking stays accepted.
+  const [internalSheetOpen, setInternalSheetOpen] = useState(false);
+  const sheetOpen = controlledSheetOpen ?? internalSheetOpen;
+  const setSheetOpen = (next: boolean) => {
+    setInternalSheetOpen(next);
+    onSheetOpenChange?.(next);
+  };
+  const closeSheetAnd = (fn: () => void) => () => {
+    setSheetOpen(false);
+    fn();
+  };
   const acceptAndStart = async (ask: VoucherAsk, now: number) => {
     const outcome = await acts.acceptAndStartBooking(ask, now);
     if (outcome !== "started") toastService.info(acceptAndStartNotice(outcome, intl));
@@ -250,7 +262,7 @@ export function PoolClaimsCard({
                   id: "hub.garden.pool.voucher.act.approveOffer",
                   defaultMessage: "Approve Offer…",
                 }),
-                onAct: () => setApproving(ask),
+                onAct: closeSheetAnd(() => setApproving(ask)),
                 escrow: true,
               }
             : {
@@ -258,7 +270,7 @@ export function PoolClaimsCard({
                   id: "hub.garden.pool.voucher.act.acceptStart",
                   defaultMessage: "Accept and Start…",
                 }),
-                onAct: () => setAccepting(ask),
+                onAct: closeSheetAnd(() => setAccepting(ask)),
               },
     };
   };
@@ -288,7 +300,10 @@ export function PoolClaimsCard({
                   booking={booking}
                   act={due}
                   disabled={disabled}
-                  onOpen={(kind) => setBookingAct({ kind, booking })}
+                  onOpen={(kind) => {
+                    setSheetOpen(false);
+                    setBookingAct({ kind, booking });
+                  }}
                   onRetry={vouchers.acts.retryTransfer}
                 />
               ),
@@ -323,7 +338,7 @@ export function PoolClaimsCard({
                   : null
           }
           nowMs={nowMs}
-          onOpen={promise ? () => onOpenPromise(promise) : undefined}
+          onOpen={promise ? closeSheetAnd(() => onOpenPromise(promise)) : undefined}
         />,
       ];
     }
@@ -339,13 +354,13 @@ export function PoolClaimsCard({
         chainId={chainId}
         paused={model.isPaused}
         disabled={disabled}
-        onOpen={() => onOpen(item.row)}
+        onOpen={closeSheetAnd(() => onOpen(item.row))}
         onApprove={() =>
           void acts
             .acceptClaim(item.row.claim.commitmentId, item.row.claim.claimant)
             .catch(() => undefined)
         }
-        onDecline={() => onDecline(item.row)}
+        onDecline={closeSheetAnd(() => onDecline(item.row))}
         voucher={voucher}
       />,
     ];
@@ -364,6 +379,11 @@ export function PoolClaimsCard({
   });
   const visibleRows = isPhone && rows.length > 3 ? rows.slice(0, 3) : rows;
 
+  const reviewTitle = formatMessage({
+    id: "hub.garden.pool.approvals.title",
+    defaultMessage: "Review Promises",
+  });
+
   return (
     <div className="relative min-w-0 lg:min-h-[452px] lg:flex-1">
       <AdminCard
@@ -377,12 +397,7 @@ export function PoolClaimsCard({
       >
         <AdminCardHeader className="flex-col items-start gap-1 sm:px-6 sm:pt-5 sm:pb-3">
           <div className="flex w-full items-center justify-between gap-3">
-            <AdminCardTitle as="h2">
-              {formatMessage({
-                id: "hub.garden.pool.approvals.title",
-                defaultMessage: "Review Promises",
-              })}
-            </AdminCardTitle>
+            <AdminCardTitle as="h2">{reviewTitle}</AdminCardTitle>
             <span className="shrink-0 type-meta text-text-sub">{queueMeta}</span>
           </div>
           {rows.length > 0 ? <p className="type-meta text-text-soft">{description}</p> : null}
@@ -429,10 +444,7 @@ export function PoolClaimsCard({
         <AdminDialog
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          title={formatMessage({
-            id: "hub.garden.pool.approvals.title",
-            defaultMessage: "Review Promises",
-          })}
+          title={reviewTitle}
           description={queueMeta}
           size="medium"
           sheetSize="full"

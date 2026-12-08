@@ -3,7 +3,7 @@ import { IconButton } from "@green-goods/shared/components/IconButton";
 import { RiSendPlaneLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import type { PoolCommitmentGroup } from "./poolCommitmentRows";
-import { rowDueDetail } from "./poolTime";
+import { promiseRowDueDetail } from "./poolTime";
 
 export interface PoolGroupRowProps {
   group: PoolCommitmentGroup;
@@ -125,6 +125,7 @@ export function PoolGroupRow({
   return (
     <CommitmentRow
       data-component="PoolGroupRow"
+      detailLayout="hub"
       direction={first.direction}
       title={title}
       units={booked ? voucher?.takes : undefined}
@@ -154,7 +155,7 @@ export function PoolGroupRow({
                 tone: counts.available > 0 ? "info" : "neutral",
               }
       }
-      due={rowDueDetail(intl, first.dueDate, Date.now())}
+      due={promiseRowDueDetail(intl, first.dueDate, Date.now())}
       group={{
         size: counts.published,
         // A voucher offer's counts are in the right slot, or in the line beside Finish Creating.

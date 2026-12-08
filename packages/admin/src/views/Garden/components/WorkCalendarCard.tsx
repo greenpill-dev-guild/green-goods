@@ -349,7 +349,7 @@ export function WorkCalendarCard({
         ))}
       </div>
 
-      <div className="garden-tab-layout">
+      <div className="garden-tab-layout garden-tab-layout--wide-rail">
         <div className="garden-tab-main">{calendarCard}</div>
         <aside className="garden-tab-rail relative flex min-h-0 flex-col lg:min-h-[320px]">
           <ActivityDayRail

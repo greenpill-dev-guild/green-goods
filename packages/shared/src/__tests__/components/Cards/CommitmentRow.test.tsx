@@ -205,4 +205,14 @@ describe("CommitmentRow", () => {
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
+
+  it("orders Hub Promises detail lines as Offer/Request, holder, then time left without duplicating direction on the icon", () => {
+    renderRow({ detailLayout: "hub" });
+
+    const details = [...document.querySelectorAll(".gg-item-row-detail")].map(
+      (detail) => detail.textContent
+    );
+    expect(details).toEqual(["Offer", "maria.eth", "due 24 Oct"]);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
 });

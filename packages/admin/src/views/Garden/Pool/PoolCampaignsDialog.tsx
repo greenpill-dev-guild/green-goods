@@ -46,6 +46,11 @@ export function PoolCampaignsDialog({
   const openCampaigns = model.campaigns.filter((cycle) => cycle.state !== "SEEDED");
   const waitingCampaigns = model.campaigns.filter((cycle) => cycle.state === "SEEDED");
   const finishedCycles = model.finishedCycles;
+  const closeAnd =
+    (fn: (cycle: CommitmentCycleRecord) => void, cycle: CommitmentCycleRecord) => () => {
+      onOpenChange(false);
+      fn(cycle);
+    };
 
   const endBlockedNote = (cycle: CommitmentCycleRecord) => {
     const act = selectCycleEndAct(cycle);
@@ -148,7 +153,7 @@ export function PoolCampaignsDialog({
                         tone="danger"
                         size="compact"
                         disabled={actDisabled}
-                        onClick={() => onCancelCycle(cycle)}
+                        onClick={closeAnd(onCancelCycle, cycle)}
                       >
                         {formatMessage({
                           id: "hub.garden.pool.cycle.act.cancel",
@@ -162,7 +167,7 @@ export function PoolCampaignsDialog({
                         emphasis="secondary"
                         size="compact"
                         disabled={actDisabled}
-                        onClick={() => onEndCycle(cycle)}
+                        onClick={closeAnd(onEndCycle, cycle)}
                         aria-labelledby={`pool-dialog-cycle-end-${cycle.cycleId.toString()} pool-dialog-cycle-name-${cycle.cycleId.toString()}`}
                       >
                         <span id={`pool-dialog-cycle-end-${cycle.cycleId.toString()}`}>
@@ -231,7 +236,7 @@ export function PoolCampaignsDialog({
                         tone="danger"
                         size="compact"
                         disabled={actDisabled}
-                        onClick={() => onCancelCycle(cycle)}
+                        onClick={closeAnd(onCancelCycle, cycle)}
                       >
                         {formatMessage({
                           id: "hub.garden.pool.cycle.act.cancel",
@@ -244,7 +249,7 @@ export function PoolCampaignsDialog({
                       emphasis="secondary"
                       size="compact"
                       disabled={actDisabled || model.status !== "open"}
-                      onClick={() => onOpenCampaign(cycle)}
+                      onClick={closeAnd(onOpenCampaign, cycle)}
                     >
                       {formatMessage({
                         id: "hub.garden.pool.cycle.act.open",
@@ -322,7 +327,7 @@ export function PoolCampaignsDialog({
                       emphasis="secondary"
                       size="compact"
                       disabled={actDisabled}
-                      onClick={() => onArchiveCycle(cycle)}
+                      onClick={closeAnd(onArchiveCycle, cycle)}
                       aria-labelledby={`pool-dialog-cycle-archive-${cycle.cycleId.toString()} pool-dialog-cycle-name-${cycle.cycleId.toString()}`}
                     >
                       <span id={`pool-dialog-cycle-archive-${cycle.cycleId.toString()}`}>

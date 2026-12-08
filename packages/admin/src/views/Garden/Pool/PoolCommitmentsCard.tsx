@@ -38,7 +38,7 @@ import {
   withVoucherRecovery,
 } from "./poolCommitmentRows";
 import { commitmentStateChip } from "./poolPresentation";
-import { rowDueDetail } from "./poolTime";
+import { promiseRowDueDetail } from "./poolTime";
 import { voucherBookingOptionalAct } from "./voucherBookingActs";
 import { voucherOfferRow } from "./voucherPresentation";
 import { isVoucherOffer, voucherOfferTakes } from "./voucherQueue";
@@ -119,12 +119,19 @@ export function PoolCommitmentsCard({
     return commitment ? titleOf(commitment) : "";
   };
 
+  const seasonCycleId = model.season?.cycleId ?? null;
+  const keptThisSeasonCount =
+    seasonCycleId !== null
+      ? model.groups.confirmed.filter((row) => row.cycleId === seasonCycleId).length
+      : model.groups.confirmed.length;
+
   const rows = selectPoolCommitmentRows({
     model,
     commitments: pool.commitments,
     metadataByCID: titles,
     scope,
     focus,
+    seasonCycleId,
     search,
     titleOf,
   });
@@ -159,6 +166,7 @@ export function PoolCommitmentsCard({
     openCount: model.groups.open.length,
     pastDueCount: model.dueLive.length,
     recoveryCount: model.needsRecovery.length,
+    keptThisSeasonCount,
     scope,
     focus,
     formatMessage,
@@ -309,7 +317,7 @@ export function PoolCommitmentsCard({
                       ? commitmentRewardDisplay(commitment, locale, formatMessage)
                       : null;
                     const due = buildCommitmentDueDetail({
-                      dueDetail: rowDueDetail(intl, commitment.dueDate, now),
+                      dueDetail: promiseRowDueDetail(intl, commitment.dueDate, now),
                       isPhone,
                       slotTaken,
                       reward,
@@ -319,23 +327,23 @@ export function PoolCommitmentsCard({
                     const row = (holderName: string | null) => {
                       const rowNote =
                         voucher?.note ?? formatCommitmentProgressNote(commitment, formatMessage);
-                      const rowAmount =
-                        !slotTaken && !isPhone
-                          ? voucher?.booking && holderName
-                            ? {
-                                value: holderName,
-                                truncate: true,
-                                caption: formatMessage({
-                                  id: "hub.garden.pool.voucher.row.holder",
-                                  defaultMessage: "booked",
-                                }),
-                              }
-                            : reward
-                              ? { value: reward.amount, caption: reward.note }
-                              : undefined
-                          : undefined;
+                      const rowAmount = !slotTaken
+                        ? voucher?.booking && holderName
+                          ? {
+                              value: holderName,
+                              truncate: true,
+                              caption: formatMessage({
+                                id: "hub.garden.pool.voucher.row.holder",
+                                defaultMessage: "booked",
+                              }),
+                            }
+                          : !isPhone && reward
+                            ? { value: reward.amount, caption: reward.note }
+                            : undefined
+                        : undefined;
                       return (
                         <CommitmentRow
+                          detailLayout="hub"
                           direction={commitment.direction}
                           title={titleOf(commitment)}
                           status={

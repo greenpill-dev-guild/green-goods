@@ -510,9 +510,14 @@ describe("GardenPoolTab (W7)", () => {
     expect(screen.getByText(/what this pool is for/i)).toBeInTheDocument();
     expect(screen.getByText(/promise limit/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^missing$/i).length).toBeGreaterThanOrEqual(2);
+    // Setup note and Set Up Promises link appear on the Pool summary card as well as the empty card.
+    const statusCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(statusCard).toHaveTextContent(/four short steps/i);
     // Before the pool is ready the first-run flow owns the charter and the cap.
     expect(screen.queryByRole("button", { name: /edit pool/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /set up promises/i }));
+    const setUpButtons = screen.getAllByRole("button", { name: /set up promises/i });
+    expect(setUpButtons).toHaveLength(2);
+    fireEvent.click(within(statusCard).getByRole("button", { name: /set up promises/i }));
     expect(screen.getByTestId("pool-setup-flow")).toHaveTextContent("first-run");
   });
 
@@ -1488,11 +1493,123 @@ describe("GardenPoolTab (W7)", () => {
       commitments: [],
     });
     renderTab();
-    const setUp = screen.getByRole("button", { name: /set up promises/i });
+    const card = document.querySelector("[data-component='PoolNotReadyCard']") as HTMLElement;
+    const setUp = within(card).getByRole("button", { name: /set up promises/i });
     expect(setUp).toBeDisabled();
+    // The Pool card's Set Up Promises link is also disabled offline.
+    const statusCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(within(statusCard).getByRole("button", { name: /set up promises/i })).toBeDisabled();
     // The reason sits with the act it holds, not only in the status card.
-    const card = setUp.closest("[data-component='PoolNotReadyCard']") as HTMLElement;
     expect(within(card).getByRole("status")).toHaveTextContent(/needs a connection/i);
+  });
+
+  it("shows the funding-state badge on PoolStatusCard and in PoolDetailsDialog, plus closed and archived notes", async () => {
+    const healthyFunding = {
+      ...controller().funding,
+      isLoading: false,
+      snapshot: {
+        poolId: 7n,
+        safe: "0x0000000000000000000000000000000000000abc" as const,
+        balance: { value: 1_000n * 10n ** 18n, readAt: 1_780_000_000 },
+        committed: 100n * 10n ** 18n,
+        available: 900n * 10n ** 18n,
+        fundingState: "healthy" as const,
+        settlementReadiness: "ready" as const,
+        fundingUnavailableReasons: [],
+        settlementUnavailableReasons: [],
+        obligations: [],
+        feeQuote: null,
+        allowance: null,
+        periodAllowance: null,
+        transferCap: null,
+        batchCap: null,
+        batchSizeLimit: null,
+      },
+    };
+    mocks.controller = controller({
+      pool: pool({ state: "CLOSED" }),
+      cycles: [],
+      commitments: [],
+      funding: healthyFunding as unknown as PoolConsoleController["funding"],
+    });
+    const closed = renderTab();
+    const closedCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(closedCard).toHaveTextContent(/the pool is closed\. its history stays/i);
+    expect(closedCard).toHaveTextContent(/healthy/i);
+    fireEvent.click(within(closedCard).getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(details).toHaveTextContent(/healthy/i);
+    closed.unmount();
+
+    mocks.controller = controller({
+      pool: pool({ state: "COMPOSTED" }),
+      cycles: [],
+      commitments: [],
+    });
+    renderTab();
+    const archivedCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(archivedCard).toHaveTextContent(/this pool is archived\. reopening preserves/i);
+  });
+
+  it("closes PoolCampaignsDialog before opening a cycle confirmation dialog", async () => {
+    const endableCampaign = cycle({
+      id: "42161-99",
+      cycleId: 99n,
+      cycleType: "CAMPAIGN",
+      state: "OPEN",
+      liveCommitmentCount: 0n,
+    });
+    mocks.controller = controller({
+      cycles: [cycle(), endableCampaign],
+      cycleNames: new Map([
+        ["12", { status: "resolved", name: "Season of First Rains" }],
+        ["99", { status: "resolved", name: "Mulch Week" }],
+      ]),
+    });
+    renderTab();
+    fireEvent.click(screen.getByRole("button", { name: /mulch week/i }));
+    const campaignsDialog = await screen.findByRole("dialog", { name: /campaigns/i });
+    fireEvent.click(within(campaignsDialog).getByRole("button", { name: /end campaign/i }));
+    expect(screen.queryByRole("dialog", { name: /campaigns/i })).not.toBeInTheDocument();
+  });
+
+  it("filters Kept This Season tile to the active season's kept promises", () => {
+    const currentSeason = cycle({
+      cycleId: 1n,
+      commitmentsAccepted: 4n,
+      commitmentsFulfilled: 1n,
+    });
+    const keptCurrent = commitment({
+      id: "kept-current",
+      commitmentId: 21n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      cycleId: 1n,
+      metadataCID: "bafy-kept-current",
+    });
+    const keptOlder = commitment({
+      id: "kept-older",
+      commitmentId: 22n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      cycleId: 99n,
+      metadataCID: "bafy-kept-older",
+    });
+    mocks.controller = controller({
+      cycles: [currentSeason],
+      commitments: [keptCurrent, keptOlder],
+      titles: new Map([
+        ["bafy-kept-current", { version: 1, title: "Current season promise" }],
+        ["bafy-kept-older", { version: 1, title: "Previous season promise" }],
+      ]),
+    });
+    renderTab();
+    const keptTile = document.querySelector("[data-stat='kept'] button") as HTMLElement;
+    fireEvent.click(keptTile);
+    expect(screen.getByText("Current season promise")).toBeInTheDocument();
+    expect(screen.queryByText("Previous season promise")).not.toBeInTheDocument();
   });
 
   it("disables every online act and says why when the device is offline", async () => {

@@ -18,7 +18,7 @@ interface KarmaStatusPresentation {
   variant: "success" | "warning" | "error" | "info" | "neutral";
 }
 
-const STATUS_PRESENTATION = {
+export const KARMA_STATUS_PRESENTATION = {
   unsupported: {
     badgeId: "hub.garden.karma.status.unsupported",
     badgeDefault: "Unavailable",
@@ -113,7 +113,7 @@ export function KarmaIntegrationPanel({ integration }: KarmaIntegrationPanelProp
     );
   }
 
-  const presentation = STATUS_PRESENTATION[integration.status.status];
+  const presentation = KARMA_STATUS_PRESENTATION[integration.status.status];
   const { hold, progress, signatures } = integration;
   // A sync nobody can confirm yet pauses the next one until it is checked or moved on from.
   const canRunReconcile =

@@ -5,7 +5,7 @@ import { IconButton } from "@green-goods/shared/components/IconButton";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
-import { RiRefreshLine } from "@remixicon/react";
+import { RiAlertLine, RiCheckLine, RiInformationLine, RiRefreshLine } from "@remixicon/react";
 import { type RefObject, useState } from "react";
 import { useIntl } from "react-intl";
 import { ActPhaseLine } from "@/components/ActPhaseLine";
@@ -13,6 +13,8 @@ import { AdminDialog } from "@/components/AdminDialog";
 import { buildPoolDetailsActions, buildPoolFundingFacts } from "./poolDetailsActions";
 import {
   fundingReadIssueMessage,
+  fundingStateMessage,
+  fundingStateVariant,
   primaryUnavailableReason,
   readinessReasonMessage,
 } from "./poolFundingPresentation";
@@ -69,6 +71,10 @@ export function PoolDetailsDialog({
   const stale = (funding.isError || funding.hasStaleBalance) && snapshot !== null;
   const readIssue = fundingReadIssueMessage(funding, intl);
   const derivedUnavailable = stale || snapshot?.fundingState === "unavailable";
+  const fundingState = derivedUnavailable
+    ? "unavailable"
+    : (snapshot?.fundingState ?? "unavailable");
+  const showFundingBadge = !funding.isLoading || snapshot !== null;
   const blockedBy =
     snapshot && (derivedUnavailable || snapshot.settlementReadiness !== "ready")
       ? primaryUnavailableReason(snapshot)
@@ -212,12 +218,31 @@ export function PoolDetailsDialog({
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="type-title-sm font-semibold text-text-strong">
-            {formatMessage({
-              id: "hub.garden.pool.details.fundingTitle",
-              defaultMessage: "Funding",
-            })}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="type-title-sm font-semibold text-text-strong">
+              {formatMessage({
+                id: "hub.garden.pool.details.fundingTitle",
+                defaultMessage: "Funding",
+              })}
+            </h2>
+            {showFundingBadge ? (
+              <StatusBadge
+                variant={fundingStateVariant(fundingState)}
+                size="sm"
+                icon={
+                  fundingState === "unavailable" ? (
+                    <RiAlertLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : fundingState === "healthy" || fundingState === "no-demand" ? (
+                    <RiCheckLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <RiInformationLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  )
+                }
+              >
+                {fundingStateMessage(fundingState, intl)}
+              </StatusBadge>
+            ) : null}
+          </div>
           <span className="inline-flex items-center gap-1 type-meta text-text-sub">
             {snapshot?.balance?.readAt
               ? `${stale ? formatMessage({ id: "hub.garden.pool.funding.lastRead", defaultMessage: "Last read" }) : formatMessage({ id: "hub.garden.pool.funding.readAt", defaultMessage: "Read" })} ${formatTime(snapshot.balance.readAt * 1_000, { hour: "numeric", minute: "2-digit" })}`

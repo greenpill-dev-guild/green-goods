@@ -19,7 +19,7 @@ import { formatGoodDollars } from "./poolPresentation";
 export type PoolCommitmentScope = "open" | "confirmed" | "past";
 
 /** A stats count's own list; null is the scope chips' ordinary list. */
-export type PoolCommitmentFocus = "pastDue" | "recovery" | null;
+export type PoolCommitmentFocus = "pastDue" | "recovery" | "keptThisSeason" | null;
 
 /** One row of Offers and Asks: a promise, or a group of copies made together. */
 export type PoolCommitmentEntry = DisplayEntry<CommitmentReadModel>;
@@ -83,6 +83,7 @@ export function selectPoolCommitmentRows({
   metadataByCID,
   scope,
   focus,
+  seasonCycleId,
   search,
   titleOf,
 }: {
@@ -92,6 +93,8 @@ export function selectPoolCommitmentRows({
   metadataByCID: PoolConsoleController["titles"];
   scope: PoolCommitmentScope;
   focus: PoolCommitmentFocus;
+  /** Current season's cycleId when filtering for `focus === "keptThisSeason"`. */
+  seasonCycleId?: bigint | null;
   search: string;
   titleOf: (row: CommitmentReadModel) => string;
 }): PoolCommitmentEntry[] {
@@ -100,7 +103,11 @@ export function selectPoolCommitmentRows({
       ? model.dueLive
       : focus === "recovery"
         ? model.needsRecovery
-        : model.groups[scope];
+        : focus === "keptThisSeason"
+          ? seasonCycleId !== null && seasonCycleId !== undefined
+            ? model.groups.confirmed.filter((row) => row.cycleId === seasonCycleId)
+            : model.groups.confirmed
+          : model.groups[scope];
   const needle = search.trim().toLowerCase();
   const rows = needle ? base.filter((row) => titleOf(row).toLowerCase().includes(needle)) : base;
   if (focus !== null) return rows.map((record) => ({ kind: "single", record }));
@@ -314,6 +321,7 @@ export function buildCommitmentScopeChips(params: {
   openCount: number;
   pastDueCount: number;
   recoveryCount: number;
+  keptThisSeasonCount?: number;
   scope: PoolCommitmentScope;
   focus: PoolCommitmentFocus;
   formatMessage: IntlShape["formatMessage"];
@@ -324,6 +332,7 @@ export function buildCommitmentScopeChips(params: {
     openCount,
     pastDueCount,
     recoveryCount,
+    keptThisSeasonCount = 0,
     scope,
     focus,
     formatMessage,
@@ -366,6 +375,22 @@ export function buildCommitmentScopeChips(params: {
             ),
             selected: focus === "recovery",
             onToggle: () => onFocusChange(focus === "recovery" ? null : "recovery"),
+          },
+        ]
+      : []),
+    ...(focus === "keptThisSeason"
+      ? [
+          {
+            key: "keptThisSeason",
+            label: formatMessage(
+              {
+                id: "hub.garden.pool.commitments.keptThisSeason",
+                defaultMessage: "Kept this season ({count})",
+              },
+              { count: keptThisSeasonCount }
+            ),
+            selected: true,
+            onToggle: () => onFocusChange(null),
           },
         ]
       : []),
