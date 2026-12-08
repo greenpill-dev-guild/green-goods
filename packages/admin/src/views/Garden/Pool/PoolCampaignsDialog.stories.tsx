@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { PoolCampaignsDialog } from "./PoolCampaignsDialog";
 import { storyPoolConsole } from "./poolStoryControllers";
 import { STORY_CYCLES } from "./poolStoryFixtures";
@@ -38,8 +38,8 @@ type Story = StoryObj<typeof PoolCampaignsDialog>;
 
 export const Default: Story = {
   play: async () => {
-    const dialog = within(document.body).getByRole("dialog", { name: "Campaigns" });
-    await expect(dialog).toBeVisible();
+    const dialog = await screen.findByRole("dialog", { name: "Campaigns" });
+    await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByRole("button", { name: /Archive/i })).toBeVisible();
   },
 };

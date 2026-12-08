@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { PoolDetailsDialog } from "./PoolDetailsDialog";
 import { storyPoolConsole } from "./poolStoryControllers";
 
@@ -28,8 +28,8 @@ type Story = StoryObj<typeof PoolDetailsDialog>;
 
 export const Default: Story = {
   play: async () => {
-    const dialog = within(document.body).getByRole("dialog");
-    await expect(dialog).toBeVisible();
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByText("How This Pool Works")).toBeVisible();
     await expect(within(dialog).getByRole("button", { name: "Edit Pool" })).toBeVisible();
   },

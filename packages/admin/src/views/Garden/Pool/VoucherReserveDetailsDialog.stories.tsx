@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { VoucherReserveDetailsDialog } from "./VoucherReserveDetailsDialog";
 import { STORY_TECH_AND_SUN_SAFE, STORY_TECH_AND_SUN_SHORT } from "./poolStoryVouchers";
 
@@ -26,8 +26,8 @@ type Story = StoryObj<typeof VoucherReserveDetailsDialog>;
 
 export const Default: Story = {
   play: async () => {
-    const dialog = within(document.body).getByRole("dialog", { name: "Reserve Details" });
-    await expect(dialog).toBeVisible();
+    const dialog = await screen.findByRole("dialog", { name: "Reserve Details" });
+    await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByText("Issuer cap")).toBeVisible();
   },
 };
