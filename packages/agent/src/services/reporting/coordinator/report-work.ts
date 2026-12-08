@@ -4,7 +4,6 @@ import {
   type FieldChange,
   type FieldProvenance,
   outstandingFieldQuestions,
-  parseDurationAnswer,
   reconcileDetailsWithAction,
   type ReportContent,
   type ReportField,
@@ -23,20 +22,14 @@ import {
   type ReportingGarden,
   soleGarden,
 } from "../gardens";
-import { profiledInput } from "../questions";
 import { commitContentChange, lifecycleState, questionProfileOf } from "./draft-commit";
 import { announceGarden } from "./garden-step";
 import type { Suggestion } from "./last-report";
 import { keepProfileRules } from "./profile-rules";
-import {
-  type CatalogView,
-  gardenLabel,
-  pendingAmountClarifications,
-  promptNextStep,
-} from "./prompting";
+import { modelChanges, modelFact } from "./model-facts";
+import { type CatalogView, gardenLabel, promptNextStep } from "./prompting";
 import { acknowledgement, alignDescription } from "./read-back";
 import { readStory } from "./story-answers";
-import { isCountInput, spokenAmount } from "./story-words";
 import type { TurnWriter } from "./writer";
 
 /**
@@ -306,88 +299,6 @@ export function autoFill(
   }
 }
 
-const modelFact = (
-  result: InterpretationResult,
-  sources: FieldProvenance["sources"],
-  kind: FieldProvenance["kind"],
-  original?: string,
-  unit?: string
-): FieldProvenance => ({
-  kind,
-  origin: "model",
-  sources,
-  ...(original ? { original } : {}),
-  ...(unit ? { originalUnit: unit } : {}),
-  model: result.models.join(","),
-  gardenerStated: false,
-});
-
-const sameUnit = (one: string, other: string) =>
-  one.trim().toLowerCase().replace(/s$/u, "") === other.trim().toLowerCase().replace(/s$/u, "");
-
-/**
- * Applies the values a model read. An amount stated in a unit other than its field's is left out:
- * the core does not convert, and the field is asked instead. `only` keeps a reading to the fields
- * the report does not have yet.
- */
-function applyModelFacts(
-  writer: TurnWriter,
-  draft: DraftRecord,
-  work: Working,
-  result: InterpretationResult,
-  sources: FieldProvenance["sources"],
-  text: string | null,
-  only: "empty" | "any" = "any"
-): void {
-  // What a model reads is a proposal: one that disagrees with what the gardener stated becomes a
-  // question, never the value.
-  const profile = questionProfileOf(writer.core, draft, work.snapshot);
-  const spoken = spokenAmount(text ?? "");
-  const prompt = writer.ctx.prompt;
-  const pending = pendingAmountClarifications(writer.core, draft);
-  const facts = result.facts.filter((fact) => {
-    if (pending.has(fact.field)) return false;
-    const key = fact.field.startsWith("details.") ? fact.field.slice("details.".length) : null;
-    const definition = key
-      ? work.snapshot?.definition.inputs.find((input) => input.key === key)
-      : null;
-    const input = definition ? profiledInput(profile, definition, work.content.details) : null;
-    if (input?.unit && fact.unit && !sameUnit(input.unit, fact.unit)) return false;
-    const original = fact.original?.trim() ?? "";
-    const amount = spokenAmount(original);
-    if (input?.type === "number") {
-      const count = isCountInput(input, profile, work.content.details);
-      if (
-        [amount, spoken].some(
-          (read) => read === "approximate-dozen" || read === "approximate-seedlings"
-        )
-      )
-        return false;
-      if ((amount === 12 || spoken === 12) && (!count || fact.value !== 12)) return false;
-      if (prompt?.kind === "clarify_count" && prompt.fieldKey === key) return false;
-    }
-    if (fact.field === "timeSpentMinutes") {
-      // While time needs clarification, only the gardener can supply the new duration.
-      if (prompt?.kind === "clarify_time") return false;
-      if (amount === "half-day" || spoken === "half-day") return false;
-      const duration = parseDurationAnswer(original);
-      if (duration.ok && duration.minutes !== fact.value) return false;
-    }
-    if (only === "any") return true;
-    return key
-      ? work.content.details[key] === undefined
-      : fact.field === "timeSpentMinutes" && work.content.timeSpentMinutes === null;
-  });
-  apply(
-    work,
-    facts.map((fact) => ({
-      field: fact.field,
-      value: fact.value,
-      provenance: modelFact(result, sources, fact.kind, fact.original, fact.unit),
-    }))
-  );
-}
-
 /**
  * Takes what a model read in this turn's message: the garden it named, then the garden and
  * activity the chat's gardens leave no doubt about, then the activity it named, then the values,
@@ -429,7 +340,7 @@ export function applyInterpretation(
   // they state is theirs and a model's different reading becomes a question, never the value.
   if (readStatedFacts && said && work.snapshot && work.snapshot.digest !== draft.snapshot?.digest)
     applyStory(writer, draft, work, said);
-  applyModelFacts(writer, draft, work, result, sources, said);
+  apply(work, modelChanges(writer, draft, work, result, sources, said));
 }
 
 /**
@@ -452,14 +363,17 @@ export function finish(
     // What a model read in the story for the activity just taken fills what is still empty.
     const story = work.content.provenance.feedback;
     if (external.reread && story && work.content.actionUID !== draft.content.actionUID)
-      applyModelFacts(
-        writer,
-        draft,
+      apply(
         work,
-        external.reread,
-        story.sources,
-        work.content.feedback,
-        "empty"
+        modelChanges(
+          writer,
+          draft,
+          work,
+          external.reread,
+          story.sources,
+          work.content.feedback,
+          "empty"
+        )
       );
   }
   keepProfileRules(writer.core, draft, work);
