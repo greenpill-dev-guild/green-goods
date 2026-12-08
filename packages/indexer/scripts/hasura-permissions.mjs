@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import path from "node:path";
+import { existsSync, realpathSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -251,8 +251,11 @@ async function main() {
   throw new Error(`Unknown command: ${command ?? "<missing>"}`);
 }
 
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
-if (invokedPath === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   main().catch((error) => {
     process.stderr.write(`hasura-permissions: ${error.message}\n`);
     process.exitCode = 1;

@@ -31,8 +31,15 @@ function RecipientReceipt({ leg, share }: { leg: RewardLeg; share: RewardShareSt
 
 export function UsdcRequestReceiptRows({
   reward,
+  isReading = false,
 }: {
-  reward: NonNullable<ReturnType<typeof useUsdcRequestReward>["reward"]>;
+  reward: {
+    leg: RewardLeg;
+    shares: readonly RewardShareState[];
+    remaining: bigint | null;
+    needsReconciliation?: boolean;
+  };
+  isReading?: boolean;
 }) {
   const { formatMessage, locale } = useIntl();
   const { leg, shares, remaining, needsReconciliation } = reward;
@@ -41,7 +48,9 @@ export function UsdcRequestReceiptRows({
       ? formatMessage({
           id: needsReconciliation
             ? "app.commitment.reward.receiptsDisagree"
-            : "app.commitment.reward.receiptsUnavailable",
+            : isReading
+              ? "app.commitment.reward.checkingReceipts"
+              : "app.commitment.reward.receiptsUnavailable",
         })
       : formatMessage(
           { id: "app.commitment.reward.tokenAmount" },

@@ -1,6 +1,7 @@
 /**
- * VaultEventHistory pages through a garden's vault activity, links each transaction to the chain's
- * explorer, and says when there is no activity or no amount.
+ * VaultEventHistory filters a garden's vault activity by kind, scrolls inside its card on desktop,
+ * pages with Show More on phones, links each transaction to the chain's explorer, and says when
+ * there is no activity or no amount.
  */
 
 import type { VaultEvent } from "@green-goods/shared/types/vaults";
@@ -55,23 +56,74 @@ beforeEach(() => {
 });
 
 describe("VaultEventHistory", () => {
-  // Four events fill the last page exactly, which is where an off-by-one keeps the control.
+  it("renders all matching events inside a scroll-inside card on desktop with kind filters pinned", () => {
+    vaultEvents.current.events = [
+      vaultEvent(1, { eventType: "DEPOSIT" }),
+      vaultEvent(2, { eventType: "HARVEST" }),
+      vaultEvent(3, { eventType: "WITHDRAW" }),
+      vaultEvent(4, { eventType: "DEPOSIT" }),
+    ];
+    const { container } = renderWithProviders(
+      <VaultEventHistory gardenAddress={GARDEN} initialVisibleCount={2} />
+    );
+
+    expect(
+      container.querySelector('[data-component="AdminCard"][data-scrollable="true"]')
+    ).toBeInTheDocument();
+    const cardBody = container.querySelector(
+      '[data-component="AdminCardBody"][data-scrollable="true"]'
+    );
+    expect(cardBody).toBeInTheDocument();
+    expect(cardBody).toHaveClass("sm:overflow-x-auto");
+    // Table sits directly inside AdminCardBody (no nested overflow-x-auto wrapper) so thead stays pinned.
+    const table = screen.getByRole("table");
+    expect(table.parentElement).toBe(cardBody);
+    expect(table.querySelector("thead")).toHaveClass("sticky", "top-0");
+    // Desktop scrolls all rows inside the card without a pager.
+    expect(tableRows()).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Show More" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Deposits" }));
+    expect(tableRows()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Harvests" }));
+    expect(tableRows()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(tableRows()).toHaveLength(4);
+  });
+
   it.each([
     { total: 5, shownAfterEachPage: [2, 4, 5] },
     { total: 4, shownAfterEachPage: [2, 4] },
-  ])("shows one page of $total events at a time and drops the control once every event is shown", ({
+  ])("shows one page of $total events at a time on phones and drops Show More once all are shown", ({
     total,
     shownAfterEachPage: [firstPage, ...laterPages],
   }) => {
-    vaultEvents.current.events = Array.from({ length: total }, (_, index) => vaultEvent(index));
-    renderWithProviders(<VaultEventHistory gardenAddress={GARDEN} initialVisibleCount={2} />);
+    const originalMatchMedia = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      vaultEvents.current.events = Array.from({ length: total }, (_, index) => vaultEvent(index));
+      renderWithProviders(<VaultEventHistory gardenAddress={GARDEN} initialVisibleCount={2} />);
 
-    expect(tableRows()).toHaveLength(firstPage);
-    for (const shown of laterPages) {
-      fireEvent.click(screen.getByRole("button", { name: "Load More" }));
-      expect(tableRows()).toHaveLength(shown);
+      expect(tableRows()).toHaveLength(firstPage);
+      for (const shown of laterPages) {
+        fireEvent.click(screen.getByRole("button", { name: "Show More" }));
+        expect(tableRows()).toHaveLength(shown);
+      }
+      expect(screen.queryByRole("button", { name: "Show More" })).toBeNull();
+    } finally {
+      vi.stubGlobal("matchMedia", originalMatchMedia);
     }
-    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
   });
 
   it("links each transaction to the chain's block explorer", () => {
