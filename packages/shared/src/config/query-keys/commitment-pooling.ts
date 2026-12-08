@@ -358,6 +358,22 @@ export const commitmentPoolingKeys = {
       safe.toLowerCase(),
       shareIds,
     ] as const,
+  /** A garden reward Safe's ERC-20 balance on the payout chain (PRD-1696). */
+  rewardSafeBalance: (chainId: number, safe: string, token: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-balance",
+      safe.toLowerCase(),
+      token.toLowerCase(),
+    ] as const,
+  /** A steward wallet's ERC-20 balance used for funding a garden reward Safe (PRD-1696). */
+  rewardSafeWalletBalance: (chainId: number, account: string, token: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-wallet-balance",
+      account.toLowerCase(),
+      token.toLowerCase(),
+    ] as const,
   /** Owner, pause flag and gardener-delivery gate of the settlement module. */
   settlementOperations: (chainId: number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-operations"] as const,

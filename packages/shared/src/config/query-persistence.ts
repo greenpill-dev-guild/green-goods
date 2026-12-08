@@ -337,6 +337,14 @@ export function createShouldDehydrateQuery({
     // since moved past, so its owners would approve a transaction that can no longer run.
     if (key[1] === "commitment-pooling" && key[3] === "reward-safe-payment") return false;
 
+    // Reward Safe top-up balances are live on-chain reads and must not restore stale amounts.
+    if (
+      key[1] === "commitment-pooling" &&
+      (key[3] === "reward-safe-balance" || key[3] === "reward-safe-wallet-balance")
+    ) {
+      return false;
+    }
+
     // A list whose instructions fell back to the built-in copy stays usable for
     // this session but must not become the durable offline copy.
     if (key[1] === "actions" && hasFallbackInstructions(query.state.data)) return false;

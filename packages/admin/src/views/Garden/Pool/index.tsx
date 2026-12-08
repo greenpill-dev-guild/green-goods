@@ -420,6 +420,7 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
             onOpenFundingDetails={() => setFundingOpen(true)}
             detailsButtonRef={fundingDetailsButtonRef}
             protocolContext={isProtocolPool}
+            target={target}
           />
           {vouchers.snapshot.reserve && !preOpen && !finished ? (
             <VoucherReserveCard
