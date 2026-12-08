@@ -9,6 +9,7 @@ import {
 } from "./core";
 
 export { derivePublicGardenSlug } from "./garden-slug";
+export { rawCommitmentMetadataCid } from "./commitment-metadata";
 export {
   PUBLIC_GARDEN_IMPACT_DEFAULT_RECENT_LIMIT,
   PUBLIC_GARDEN_IMPACT_DOMAINS,

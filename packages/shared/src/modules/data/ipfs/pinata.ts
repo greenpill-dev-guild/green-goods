@@ -1,5 +1,6 @@
 import type { UploadErrorCategory } from "../../app/error-tracking";
 import {
+  getCommitmentMetadataBackupUrl,
   getGatewayUrl,
   getPinataGatewayUrl,
   getPinataJwt,
@@ -16,7 +17,7 @@ import {
 // TYPES
 // ============================================================================
 
-export interface PinataUploadResponse {
+interface PinataUploadResponse {
   data?: { cid?: string };
   message?: string;
   error?: { reason?: string };
@@ -25,6 +26,8 @@ export interface PinataUploadResponse {
 type UploadSignResponse =
   | { ok?: true; url?: string; message?: string; errorCode?: string }
   | { ok: false; message?: string; errorCode?: string };
+
+const COMMITMENT_METADATA_BACKUP_TIMEOUT_MS = 15_000;
 
 // ============================================================================
 // HELPERS
@@ -329,4 +332,32 @@ async function verifyGatewayAvailability(
 export async function verifyPinataGatewayAvailability(cid: string): Promise<void> {
   const gatewayBaseUrl = getPinataGatewayUrl() ?? getGatewayUrl();
   await verifyGatewayAvailability(`ipfs://${cid}`, gatewayBaseUrl, "Pinata gateway");
+}
+
+export async function verifyAndBackUpCommitmentMetadata(
+  cid: string
+): Promise<"backed-up" | "route-unavailable"> {
+  const url = getCommitmentMetadataBackupUrl();
+  if (!url) throw new Error("The commitment metadata backup endpoint is not configured");
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cid }),
+      signal: AbortSignal.timeout(COMMITMENT_METADATA_BACKUP_TIMEOUT_MS),
+    });
+  } catch (error) {
+    // Browsers report a missing CORS preflight on older Agents as a fetch TypeError.
+    if (error instanceof TypeError) return "route-unavailable";
+    throw error;
+  }
+  if (response.status === 404) return "route-unavailable";
+  if (!response.ok) throw new Error(`Commitment metadata backup failed (${response.status})`);
+  const receipt: { ok?: boolean; cid?: string } | null = await response.json();
+  if (receipt?.ok !== true || receipt.cid !== cid) {
+    throw new Error("The backup service did not confirm this commitment metadata CID");
+  }
+  return "backed-up";
 }
