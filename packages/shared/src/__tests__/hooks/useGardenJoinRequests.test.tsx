@@ -264,10 +264,19 @@ describe("useGardenJoinRequests", () => {
       const first = renderHook(() => useStewardReadGrant({ requestOnSignIn: true }));
       await waitFor(() => expect(first.result.current.hasGrant).toBe(true));
       expect(mocks.sign).toHaveBeenCalledOnce();
-      expect(String(mocks.sign.mock.calls[0][0])).toContain("Green Goods Hub Sign-in");
+      // Sign-In with Ethereum shape, naming the page's own origin (PRD-1694).
+      const message = String(mocks.sign.mock.calls[0][0]);
+      expect(message).toMatch(
+        new RegExp(
+          `^${new URL(window.location.origin).host} wants you to sign in with your Ethereum account:\n`
+        )
+      );
+      expect(message).toContain(`URI: ${window.location.origin}`);
+      expect(message).toContain("Green Goods Hub sign-in");
       expect(mocks.stewardGrant.mock.calls[0][0]).toMatchObject({
         version: 1,
         chainId: 42161,
+        origin: window.location.origin,
         accountAddress: mocks.accountAddress,
         signature: "0x1234",
       });

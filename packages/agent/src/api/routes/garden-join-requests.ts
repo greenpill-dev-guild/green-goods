@@ -286,7 +286,7 @@ async function authenticateQueueReader(
     }
     const grants = ctx.deps.gardenJoinRequestCountGrants;
     if (!grants) return { ok: false, response: gardenJoinRequestsUnavailable(c, ctx) };
-    const subject = grants.verify(stewardToken, ctx.deps.now?.() ?? Date.now());
+    const subject = grants.verify(stewardToken, ctx.deps.now?.() ?? Date.now(), "steward_read");
     if (
       subject?.scope !== "steward_read" ||
       subject.chainId !== ctx.deps.gardenJoinRequestChainId
@@ -359,11 +359,11 @@ async function handleCount(c: Context, ctx: GardenJoinRequestRouteContext) {
   if (!store || !chain || !grants) return gardenJoinRequestsUnavailable(c, ctx);
   const now = ctx.deps.now?.() ?? Date.now();
   const authorization = c.req.header("authorization");
-  const subject = grants.verify(
-    decodeGardenJoinStewardAuthorization(authorization) ??
-      decodeGardenJoinCountAuthorization(authorization),
-    now
-  );
+  const stewardToken = decodeGardenJoinStewardAuthorization(authorization);
+  const subject =
+    stewardToken !== null
+      ? grants.verify(stewardToken, now, "steward_read")
+      : grants.verify(decodeGardenJoinCountAuthorization(authorization), now, "count");
   // Every bad token gets one answer, before any read, so it says nothing about the garden. A
   // steward grant names no garden; a count grant reads only the garden it was issued for.
   if (

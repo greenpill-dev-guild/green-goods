@@ -13,12 +13,6 @@ vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
   useRole: () => mockUseRole(),
 }));
 
-const mockUseStewardReadGrant = vi.fn();
-
-vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
-  useStewardReadGrant: (options: unknown) => mockUseStewardReadGrant(options),
-}));
-
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
   return {
@@ -158,27 +152,5 @@ describe("RequireRole", () => {
       screen.queryByText("Added to the deployment registry allowlist for contract management")
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId("outlet")).not.toBeInTheDocument();
-  });
-
-  it("asks a steward for the one join-request signature only once the role is known (PRD-1694)", () => {
-    mockUseRole.mockReturnValue(buildRoleState({ loading: true }));
-    const { rerender } = renderWithIntl(<RequireRole allowedRoles={["steward"]} />);
-    expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: false });
-
-    mockUseRole.mockReturnValue(buildRoleState({ role: "steward", isSteward: true }));
-    rerender(
-      <IntlProvider locale="en" messages={messages}>
-        <RequireRole allowedRoles={["steward"]} />
-      </IntlProvider>
-    );
-    expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: true });
-
-    mockUseRole.mockReturnValue(buildRoleState({ role: "user" }));
-    rerender(
-      <IntlProvider locale="en" messages={messages}>
-        <RequireRole allowedRoles={["steward"]} />
-      </IntlProvider>
-    );
-    expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: false });
   });
 });

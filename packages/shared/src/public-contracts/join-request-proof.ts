@@ -235,6 +235,9 @@ export function validateGardenJoinStewardGrantProof(
   if (options.allowedChainIds && !options.allowedChainIds.includes(candidate.chainId)) {
     return { ok: false, error: error("Unsupported chain.", "chainId", "chain_unsupported") };
   }
+  if (!isSigningOrigin(candidate.origin)) {
+    return { ok: false, error: error("Invalid sign-in origin.", "origin") };
+  }
   const accountAddress = normalizeAddress(candidate.accountAddress);
   if (!accountAddress)
     return { ok: false, error: error("Invalid account address.", "accountAddress") };
@@ -277,6 +280,7 @@ export function validateGardenJoinStewardGrantProof(
     value: {
       version: 1,
       chainId: candidate.chainId,
+      origin: candidate.origin,
       accountAddress,
       nonce: candidate.nonce as `0x${string}`,
       issuedAt: candidate.issuedAt,
@@ -287,4 +291,19 @@ export function validateGardenJoinStewardGrantProof(
         : {}),
     },
   };
+}
+
+/** An origin a browser can sign on: https, or plain http on this machine only. */
+function isSigningOrigin(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.origin === value &&
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+    );
+  } catch {
+    return false;
+  }
 }

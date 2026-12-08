@@ -216,6 +216,7 @@ function stewardGrantProof(
   return {
     version: 1,
     chainId: CHAIN_ID,
+    origin: ORIGIN,
     accountAddress,
     nonce: `0x${nonce.toString(16).padStart(64, "0")}`,
     issuedAt: Math.floor(NOW / 1000),
@@ -225,11 +226,11 @@ function stewardGrantProof(
   };
 }
 
-function requestStewardGrant(app: ReturnType<typeof createServer>, body: unknown) {
+function requestStewardGrant(app: ReturnType<typeof createServer>, body: unknown, origin = ORIGIN) {
   return app.request("/public/join-requests/steward-grant", {
     method: "POST",
     headers: {
-      origin: ORIGIN,
+      origin,
       "x-gg-test-socket-ip": "198.51.100.10",
       "content-type": "application/json",
     },
@@ -382,6 +383,59 @@ describe("steward read grant (PRD-1694)", () => {
       401
     );
     expect(chainReader.canManage).not.toHaveBeenCalled();
+  });
+
+  it("accepts a sign-in only from the origin it names, and refuses one that names none", async () => {
+    const other = "https://other.greengoods.app";
+    const { app } = createApp({ origins: [other] });
+    // Signed for one allowed origin, sent from another.
+    const elsewhere = await requestStewardGrant(app, { proof: stewardGrantProof() }, other);
+    expect(elsewhere.status).toBe(401);
+    expect(await elsewhere.json()).not.toHaveProperty("grant");
+    // A lookalike page's origin, sent as if from the Hub.
+    const lookalike = await requestStewardGrant(app, {
+      proof: stewardGrantProof(OPERATOR, { origin: "https://greengoods.app.evil.example" }),
+    });
+    expect(lookalike.status).toBe(401);
+    const { origin: _omitted, ...unnamed } = stewardGrantProof();
+    expect((await requestStewardGrant(app, { proof: unnamed })).status).toBe(400);
+    expect(
+      (
+        await requestStewardGrant(app, {
+          proof: stewardGrantProof(OPERATOR, { origin: "http://greengoods.app" }),
+        })
+      ).status
+    ).toBe(400);
+    expect((await requestStewardGrant(app, { proof: stewardGrantProof() })).status).toBe(200);
+  });
+
+  it("keeps count grants and steward grants apart, each under its own key", async () => {
+    const { app, countGrants } = createApp();
+    await submit(app);
+    const countGrant = countGrants.issue(
+      { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    const stewardGrant = countGrants.issueStewardRead(
+      { chainId: CHAIN_ID, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    // A count grant sent as a steward grant reads no queue, and no count either.
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(countGrant)
+    );
+    expect(listed.status).toBe(401);
+    expect(await listed.json()).not.toHaveProperty("items");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(countGrant))).status).toBe(
+      401
+    );
+    // A steward grant sent as a count grant is refused too.
+    expect((await readCount(app, encodeGardenJoinCountAuthorization(stewardGrant))).status).toBe(
+      401
+    );
+    expect(countGrants.verify(countGrant, NOW, "steward_read")).toBeUndefined();
+    expect(countGrants.verify(stewardGrant, NOW, "count")).toBeUndefined();
   });
 
   it("refuses a stale or malformed sign-in proof without issuing a grant", async () => {

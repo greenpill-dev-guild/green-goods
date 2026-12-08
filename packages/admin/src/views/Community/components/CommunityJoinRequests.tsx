@@ -22,7 +22,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { isCancelledTxError } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { RiCheckLine, RiCloseLine, RiInbox2Line } from "@remixicon/react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
@@ -114,18 +114,27 @@ function CommunityJoinRequestQueue({
   }
 
   // The steward signed once at Hub sign-in (PRD-1694), so who is asking shows as the page opens.
-  // Without that grant nothing is read here until the steward asks.
-  const { loadQueue } = join;
-  const queueLoading = join.queueState.isLoading;
+  // Without that grant nothing is read here until the steward asks. The page reads on its own
+  // once per garden, queue and grant: a refused or failed read waits for the steward's button.
+  const autoReadKey =
+    isAvailable && stewardGrant.grantExpiresAt !== undefined
+      ? `${gardenAddress.toLowerCase()}:${kind}:${stewardGrant.grantExpiresAt}`
+      : null;
+  const autoReadTried = useRef<string | null>(null);
+  // The latest read and handler, so a new function identity never restarts or drops the read.
+  const latest = useRef({ loadQueue: join.loadQueue, onCountGrant });
+  latest.current = { loadQueue: join.loadQueue, onCountGrant };
   useAsyncEffect(
     async ({ isMounted }) => {
-      if (!isAvailable || !stewardGrant.hasGrant || loaded || queueLoading) return;
-      const response = await loadQueue({ allowSignature: false }).catch(() => null);
+      if (!autoReadKey || loaded || autoReadTried.current === autoReadKey) return;
+      autoReadTried.current = autoReadKey;
+      const response = await latest.current.loadQueue({ allowSignature: false }).catch(() => null);
+      // Unmounted, or another garden, queue or grant since: this answer is not theirs.
       if (!isMounted() || !response) return;
       setLoaded(true);
-      if (response.countGrant) onCountGrant(response.countGrant);
+      if (response.countGrant) latest.current.onCountGrant(response.countGrant);
     },
-    [isAvailable, stewardGrant.hasGrant, loaded, queueLoading, loadQueue, onCountGrant]
+    [autoReadKey, loaded]
   );
 
   async function welcome(request: GardenJoinRequestQueueItem) {

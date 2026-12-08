@@ -37,7 +37,12 @@ export type GardenJoinRequestCountGrants = {
     subject: GardenJoinRequestStewardGrantSubject,
     nowMs: number
   ): GardenJoinRequestCountGrant;
-  verify(token: string | null, nowMs: number): GardenJoinRequestGrantSubject | undefined;
+  /** `scope` is what the caller's authorization prefix says the token is; each has its own key. */
+  verify(
+    token: string | null,
+    nowMs: number,
+    scope: GardenJoinRequestGrantSubject["scope"]
+  ): GardenJoinRequestGrantSubject | undefined;
 };
 
 type CountGrantPayload = GardenJoinRequestCountGrantSubject & { version: 1; expiresAt: number };
@@ -56,11 +61,14 @@ type StewardGrantPayload = GardenJoinRequestStewardGrantSubject & {
  * that earned it may read, for as long as it keeps its role.
  */
 export function createGardenJoinRequestCountGrants(
-  cipher: Pick<GardenJoinRequestCipher, "countGrantKey">
+  cipher: Pick<GardenJoinRequestCipher, "countGrantKey" | "stewardGrantKey">
 ): GardenJoinRequestCountGrants {
+  const keyFor = (scope: GardenJoinRequestGrantSubject["scope"]) =>
+    scope === "count" ? cipher.countGrantKey : cipher.stewardGrantKey;
   function sign(payload: CountGrantPayload | StewardGrantPayload): GardenJoinRequestCountGrant {
     const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    return { token: `${encoded}.${cipher.countGrantKey(encoded)}`, expiresAt: payload.expiresAt };
+    const mac = keyFor(payload.version === 1 ? "count" : "steward_read")(encoded);
+    return { token: `${encoded}.${mac}`, expiresAt: payload.expiresAt };
   }
   return {
     issue(subject, nowMs) {
@@ -77,11 +85,11 @@ export function createGardenJoinRequestCountGrants(
         expiresAt,
       });
     },
-    verify(token, nowMs) {
+    verify(token, nowMs, scope) {
       const [payload, signature, extra] = token?.split(".") ?? [];
       if (!payload || !signature || extra !== undefined) return undefined;
       const supplied = Buffer.from(signature);
-      const expected = Buffer.from(cipher.countGrantKey(payload));
+      const expected = Buffer.from(keyFor(scope)(payload));
       if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
         return undefined;
       }
@@ -89,7 +97,7 @@ export function createGardenJoinRequestCountGrants(
         | CountGrantPayload
         | StewardGrantPayload;
       if (grant.expiresAt <= Math.floor(nowMs / 1000)) return undefined;
-      if (grant.version === 1) {
+      if (grant.version === 1 && scope === "count") {
         return {
           scope: "count",
           chainId: grant.chainId,
@@ -97,7 +105,7 @@ export function createGardenJoinRequestCountGrants(
           accountAddress: grant.accountAddress,
         };
       }
-      if (grant.version === 2 && grant.scope === "steward_read") {
+      if (grant.version === 2 && grant.scope === "steward_read" && scope === "steward_read") {
         return {
           scope: "steward_read",
           chainId: grant.chainId,

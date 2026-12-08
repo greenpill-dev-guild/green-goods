@@ -55,6 +55,8 @@ const inFlight = new Map<string, Promise<boolean>>();
 export interface StewardReadGrant {
   /** This browser keeps a usable steward read grant for the signed-in account. */
   hasGrant: boolean;
+  /** When the kept grant lapses (seconds), which also tells one grant from the next. */
+  grantExpiresAt: number | undefined;
   /** A signature or the grant request is in progress. */
   isRequesting: boolean;
   /** Ask for the signature and keep the grant it earns. False if declined or refused. */
@@ -68,9 +70,10 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
     useAuth();
   const { signMessageAsync } = useSignMessage();
   const scope = joinRequestCountGrantScope(chainId, accountAddress);
-  const hasGrant = useJoinRequestCountGrantStore((state) =>
-    Boolean(usableStewardGrant(state.stewardGrantByScope, scope))
+  const grantExpiresAt = useJoinRequestCountGrantStore(
+    (state) => usableStewardGrant(state.stewardGrantByScope, scope)?.expiresAt
   );
+  const hasGrant = grantExpiresAt !== undefined;
   const [isRequesting, setIsRequesting] = useState(false);
 
   const request = useCallback(async (): Promise<boolean> => {
@@ -94,6 +97,7 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
       const unsigned: Omit<GardenJoinStewardGrantProof, "signature" | "factory" | "factoryData"> = {
         version: 1,
         chainId,
+        origin: window.location.origin,
         accountAddress:
           accountAddress.toLowerCase() as GardenJoinStewardGrantProof["accountAddress"],
         nonce: randomNonce(),
@@ -164,7 +168,7 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
     void request();
   }, [shouldAsk, scope, request]);
 
-  return { hasGrant, isRequesting, request };
+  return { hasGrant, grantExpiresAt, isRequesting, request };
 }
 
 function randomNonce(): `0x${string}` {

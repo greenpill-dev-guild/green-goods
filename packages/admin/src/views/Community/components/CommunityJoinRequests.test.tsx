@@ -46,6 +46,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
     const [hasGrant, setHasGrant] = useState(grantAtStart);
     return {
       hasGrant,
+      grantExpiresAt: hasGrant ? 4_000_000_000 : undefined,
       isRequesting: false,
       request: async () => {
         requestStewardGrant();
@@ -54,26 +55,37 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
       },
     };
   },
-  useGardenJoinRequests: () => ({
-    queue: [
-      {
-        id: "request-1",
-        kind: stewardship ? "steward_access" : "garden_membership",
-        accountAddress: "0x2222222222222222222222222222222222222222",
-        displayName: "Maya",
-        note: "I can help with seedlings.",
-        state: "pending",
-        revision: 0,
-        requestedAt: "2026-08-27T12:00:00.000Z",
+  useGardenJoinRequests: () => {
+    // Loading moves as a real read does, so the read the page starts by itself sees it change.
+    const [isLoading, setIsLoading] = useState(false);
+    return {
+      queue: [
+        {
+          id: "request-1",
+          kind: stewardship ? "steward_access" : "garden_membership",
+          accountAddress: "0x2222222222222222222222222222222222222222",
+          displayName: "Maya",
+          note: "I can help with seedlings.",
+          state: "pending",
+          revision: 0,
+          requestedAt: "2026-08-27T12:00:00.000Z",
+        },
+      ],
+      nextCursor: undefined,
+      queueState: { isLoading, error: null },
+      mutationState: { isLoading: false, error: mutationError },
+      rateLimitedRecently,
+      loadQueue: async (options?: unknown) => {
+        setIsLoading(true);
+        try {
+          return await loadQueue(options);
+        } finally {
+          setIsLoading(false);
+        }
       },
-    ],
-    nextCursor: undefined,
-    queueState: { isLoading: false, error: null },
-    mutationState: { isLoading: false, error: mutationError },
-    rateLimitedRecently,
-    loadQueue,
-    resolveRequest,
-  }),
+      resolveRequest,
+    };
+  },
 }));
 
 vi.mock("@green-goods/shared/hooks/garden/useGardenOperations", () => ({
@@ -157,6 +169,17 @@ describe("CommunityJoinRequests", () => {
     expect(requestStewardGrant).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Check Who's Asking" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
+
+  it("reads on its own once, and leaves a refused or failed read to the steward's button", async () => {
+    grantAtStart = true;
+    loadQueue.mockRejectedValueOnce(new Error("refused"));
+    renderQueue();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledOnce());
+    // Give a looping read every chance to run again.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(loadQueue).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Check Who's Asking" })).toBeInTheDocument();
   });
 
   it("reads nothing when the sign-in signature was declined, until the steward asks", async () => {

@@ -401,6 +401,7 @@ describe("garden join request transport", () => {
     const signIn = {
       version: 1 as const,
       chainId: 42161,
+      origin: "https://admin.greengoods.app",
       accountAddress: proof.accountAddress,
       nonce: proof.nonce,
       issuedAt: 1,

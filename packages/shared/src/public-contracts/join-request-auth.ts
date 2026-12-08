@@ -1,3 +1,4 @@
+import { getAddress } from "viem";
 import type {
   GardenJoinProofContent,
   GardenJoinProofEnvelope,
@@ -89,19 +90,26 @@ export function decodeGardenJoinCountAuthorization(
     : null;
 }
 
-/** What a steward signs at Hub sign-in to read join requests without signing again. */
+/**
+ * What a steward signs at Hub sign-in, in the Sign-In with Ethereum (EIP-4361) shape, so a wallet
+ * that checks the signing site against the domain named here can warn on a lookalike page. The
+ * service accepts it only from the origin it names.
+ */
 export function buildGardenJoinStewardGrantMessage(
   proof: Omit<GardenJoinStewardGrantProof, "signature" | "factory" | "factoryData">
 ): string {
   return [
-    "Green Goods Hub Sign-in",
+    `${new URL(proof.origin).host} wants you to sign in with your Ethereum account:`,
+    getAddress(proof.accountAddress),
+    "",
+    "Green Goods Hub sign-in: read join requests in gardens where this account is a steward, for 30 days.",
+    "",
+    `URI: ${proof.origin}`,
     "Version: 1",
     `Chain ID: ${proof.chainId}`,
-    `Account: ${proof.accountAddress.toLowerCase()}`,
-    "Allow: read join requests in gardens where this account is a steward, for 30 days",
     `Nonce: ${proof.nonce.toLowerCase()}`,
-    `Issued at: ${proof.issuedAt}`,
-    `Expires at: ${proof.expiresAt}`,
+    `Issued At: ${new Date(proof.issuedAt * 1000).toISOString()}`,
+    `Expiration Time: ${new Date(proof.expiresAt * 1000).toISOString()}`,
   ].join("\n");
 }
 

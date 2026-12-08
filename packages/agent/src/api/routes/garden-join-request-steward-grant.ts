@@ -47,6 +47,17 @@ export async function handleGardenJoinRequestStewardGrant(
     return publicBrowserCorsResponse(c, ctx.deps, validation.error, status);
   }
   const proof = validation.value;
+  // The signed origin must be the one sending it, which `checkOrigin` has already allowed. A page
+  // on another origin that collects the signature cannot redeem it from there.
+  if (proof.origin !== c.req.header("origin")) {
+    return gardenJoinRequestFailure(
+      c,
+      ctx,
+      "signature_invalid",
+      "The sign-in origin does not match.",
+      401
+    );
+  }
   const { signature, factory, factoryData, ...message } = proof;
   let stage = "signature_verification";
   try {

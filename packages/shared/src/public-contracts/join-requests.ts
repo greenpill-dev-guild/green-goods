@@ -82,6 +82,8 @@ export type GardenJoinProofEnvelope = {
 export type GardenJoinStewardGrantProof = {
   version: 1;
   chainId: number;
+  /** The Hub origin the steward signed on; the service accepts only the origin that sends it. */
+  origin: string;
   accountAddress: Address;
   nonce: `0x${string}`;
   issuedAt: number;
