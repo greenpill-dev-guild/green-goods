@@ -34,8 +34,8 @@ Apply these settings in GitHub after the repo-backed rollout files are merged. T
 
 ## 4. Protected Path Governance
 
-- [ ] Require code-owner review on `main` and `develop` so `.github/CODEOWNERS` protects high-risk paths.
-- [ ] Keep automatic Copilot review enabled even on protected paths, but preserve human merge authority for:
+- [ ] On `develop`, require **CI Gate** and **Merge Gate**. Leave **Require review from Code Owners** off, as specified in the [merge policy](../.agents/merge-policy.json).
+- [ ] Keep automatic Copilot review enabled for the high-risk paths below. The repository owner approves promotions to `main` and releases.
   - `.github/workflows/**`, `.github/copilot-instructions.md`, `.github/instructions/**`, `.github/dependabot.yml`, `.github/CODEOWNERS`
   - `AGENTS.md`, `packages/*/AGENTS.md`, `.codex/**`, `.claude/**`, `CLAUDE.md`
   - `.env*`, `env.schema`
