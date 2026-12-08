@@ -68,11 +68,14 @@ export function CommunityWorkspaceContent({ workspace }: CommunityWorkspaceConte
     <CommunityMembersTab
       garden={workspace.garden}
       canManage={workspace.canManage}
+      canManageStewards={workspace.canManageStewards}
+      isOwner={workspace.isOwner}
       memberCount={workspace.memberCount}
       memberSearch={workspace.memberSearch}
       noteJoinRequestsRead={workspace.noteJoinRequestsRead}
       keepJoinRequestCountGrant={workspace.keepJoinRequestCountGrant}
       roleSummary={workspace.roleSummary}
+      scheduleBackgroundRefetch={workspace.scheduleBackgroundRefetch}
       setMemberSearch={workspace.setMemberSearch}
       visibleDirectory={workspace.visibleDirectory}
     />
