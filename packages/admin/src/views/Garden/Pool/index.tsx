@@ -31,7 +31,12 @@ import { PoolStatsCard } from "./PoolStatsCard";
 import { PoolStatusCard } from "./PoolStatusCard";
 import { PoolStatusCasts } from "./PoolStatusCasts";
 import { VoucherReserveCard } from "./VoucherReserveCard";
-import { countCampaignKept, currentGroup, withVoucherRecovery } from "./poolCommitmentRows";
+import {
+  currentGroup,
+  formatKeptThisSeasonNote,
+  summarizeKeptThisSeason,
+  withVoucherRecovery,
+} from "./poolCommitmentRows";
 import type { ConfirmDialog, CycleDialog, FlowState, ReasonDialog } from "./poolDialogState";
 import { queueBookingsDue } from "./voucherQueue";
 
@@ -168,28 +173,14 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
     ? 0
     : withVoucherRecovery(model, pool.commitments, vouchers).counts.needsRecovery;
   const openCount = preOpen ? 0 : model.groups.open.length;
-  const seasonKept = !preOpen && model.season ? Number(model.season.commitmentsFulfilled) : 0;
-  const seasonMade = !preOpen && model.season ? Number(model.season.commitmentsAccepted) : 0;
-  const campaignKept = preOpen ? 0 : countCampaignKept(model.campaigns);
-
-  const keptNote =
-    preOpen || !model.season
-      ? formatMessage({
-          id: "hub.garden.pool.summary.note.noSeason",
-          defaultMessage: "No season yet",
-        })
-      : campaignKept > 0
-        ? formatMessage(
-            {
-              id: "hub.garden.pool.summary.note.keptWithCampaigns",
-              defaultMessage: "of {made} · {campaignKept} more in campaigns",
-            },
-            { made: seasonMade, campaignKept }
-          )
-        : formatMessage(
-            { id: "hub.garden.pool.summary.note.keptOfMade", defaultMessage: "of {made} made" },
-            { made: seasonMade }
-          );
+  const keptSummary = summarizeKeptThisSeason({
+    season: preOpen ? null : model.season,
+    campaigns: preOpen ? [] : model.campaigns,
+    commitments: pool.commitments,
+    confirmed: model.groups.confirmed,
+  });
+  const seasonKept = keptSummary.kept;
+  const keptNote = formatKeptThisSeasonNote(keptSummary, formatMessage);
 
   const statStrip = !finished ? (
     <PoolStatsCard

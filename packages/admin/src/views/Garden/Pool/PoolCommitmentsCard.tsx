@@ -34,6 +34,7 @@ import {
   type PoolCommitmentGroup,
   type PoolCommitmentScope,
   selectCommitmentsEmptyCopy,
+  selectKeptThisSeasonRows,
   selectPoolCommitmentRows,
   withVoucherRecovery,
 } from "./poolCommitmentRows";
@@ -120,10 +121,10 @@ export function PoolCommitmentsCard({
   };
 
   const seasonCycleId = model.season?.cycleId ?? null;
-  const keptThisSeasonCount =
-    seasonCycleId !== null
-      ? model.groups.confirmed.filter((row) => row.cycleId === seasonCycleId).length
-      : model.groups.confirmed.length;
+  const keptThisSeasonCount = selectKeptThisSeasonRows(
+    model.groups.confirmed,
+    seasonCycleId
+  ).length;
 
   const rows = selectPoolCommitmentRows({
     model,

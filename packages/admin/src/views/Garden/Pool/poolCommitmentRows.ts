@@ -104,9 +104,7 @@ export function selectPoolCommitmentRows({
       : focus === "recovery"
         ? model.needsRecovery
         : focus === "keptThisSeason"
-          ? seasonCycleId !== null && seasonCycleId !== undefined
-            ? model.groups.confirmed.filter((row) => row.cycleId === seasonCycleId)
-            : model.groups.confirmed
+          ? selectKeptThisSeasonRows(model.groups.confirmed, seasonCycleId)
           : model.groups[scope];
   const needle = search.trim().toLowerCase();
   const rows = needle ? base.filter((row) => titleOf(row).toLowerCase().includes(needle)) : base;
@@ -126,9 +124,86 @@ export function selectPoolCommitmentRows({
   });
 }
 
-/** Total promises kept across active campaigns (view-side derivation from controller cycles). */
-export function countCampaignKept(campaigns: readonly CommitmentCycleRecord[]): number {
-  return campaigns.reduce((total, cycle) => total + Number(cycle.commitmentsFulfilled), 0);
+function isMadeCommitment(row: CommitmentReadModel): boolean {
+  if (
+    row.onchainState === "ACCEPTED" ||
+    row.onchainState === "READY_FOR_CONFIRMATION" ||
+    row.onchainState === "FULFILLED" ||
+    row.onchainState === "DISPUTED" ||
+    row.derivedState === "RECONCILED"
+  ) {
+    return true;
+  }
+  if (row.onchainState !== "CANCELLED" && row.onchainState !== "EXPIRED") return false;
+  return typeof row.acceptanceAt === "number" || Boolean(row.counterparty);
+}
+
+/** Confirmed promises belonging to the current season cycle. */
+export function selectKeptThisSeasonRows(
+  confirmed: readonly CommitmentReadModel[],
+  seasonCycleId: bigint | null | undefined
+): CommitmentReadModel[] {
+  return seasonCycleId === null || seasonCycleId === undefined
+    ? []
+    : confirmed.filter((row) => row.cycleId === seasonCycleId);
+}
+
+/** Derive the "Kept This Season" tile count, made total, and open-campaign kept count from rows. */
+export function summarizeKeptThisSeason(params: {
+  season: Pick<CommitmentCycleRecord, "cycleId"> | null;
+  campaigns: readonly Pick<CommitmentCycleRecord, "cycleId" | "state">[];
+  commitments: readonly CommitmentReadModel[];
+  confirmed: readonly CommitmentReadModel[];
+}): { hasSeason: boolean; kept: number; made: number; campaignKept: number } {
+  const { season, campaigns, commitments, confirmed } = params;
+  if (!season) return { hasSeason: false, kept: 0, made: 0, campaignKept: 0 };
+  const keptRows = selectKeptThisSeasonRows(confirmed, season.cycleId);
+  const madeIds = new Set(
+    commitments
+      .filter((row) => row.cycleId === season.cycleId && isMadeCommitment(row))
+      .map((row) => row.id)
+  );
+  for (const row of keptRows) madeIds.add(row.id);
+  const openCampaignIds = new Set(
+    campaigns
+      .filter((cycle) => cycle.state === "OPEN" && cycle.cycleId !== season.cycleId)
+      .map((cycle) => cycle.cycleId)
+  );
+  const campaignKept = confirmed.filter(
+    (row) => row.cycleId !== null && openCampaignIds.has(row.cycleId)
+  ).length;
+  return {
+    hasSeason: true,
+    kept: keptRows.length,
+    made: Math.max(keptRows.length, madeIds.size),
+    campaignKept,
+  };
+}
+
+/** Format the supporting note under the "Kept This Season" stat tile. */
+export function formatKeptThisSeasonNote(
+  summary: ReturnType<typeof summarizeKeptThisSeason>,
+  formatMessage: IntlShape["formatMessage"]
+): string {
+  if (!summary.hasSeason) {
+    return formatMessage({
+      id: "hub.garden.pool.summary.note.noSeason",
+      defaultMessage: "No season yet",
+    });
+  }
+  if (summary.campaignKept > 0) {
+    return formatMessage(
+      {
+        id: "hub.garden.pool.summary.note.keptWithCampaigns",
+        defaultMessage: "of {made} · {campaignKept} more in campaigns",
+      },
+      { made: summary.made, campaignKept: summary.campaignKept }
+    );
+  }
+  return formatMessage(
+    { id: "hub.garden.pool.summary.note.keptOfMade", defaultMessage: "of {made} made" },
+    { made: summary.made }
+  );
 }
 
 /** Open, waiting-to-open, and finished cycle counts for the Campaigns footer and dialog. */

@@ -1607,9 +1607,99 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     const keptTile = document.querySelector("[data-stat='kept'] button") as HTMLElement;
+    expect(keptTile).toHaveTextContent("1");
+    expect(keptTile).toHaveTextContent("of 1 made");
     fireEvent.click(keptTile);
     expect(screen.getByText("Current season promise")).toBeInTheDocument();
     expect(screen.queryByText("Previous season promise")).not.toBeInTheDocument();
+  });
+
+  it("keeps Kept This Season count <= made and notes open campaign kept separately across season states", () => {
+    const currentSeason = cycle({
+      cycleId: 12n,
+      commitmentsAccepted: 1n,
+      commitmentsFulfilled: 3n,
+    });
+    const openCampaign = cycle({
+      id: "42161-13",
+      cycleId: 13n,
+      cycleType: "CAMPAIGN",
+      state: "OPEN",
+      commitmentsAccepted: 2n,
+      commitmentsFulfilled: 1n,
+    });
+    const seasonKept = commitment({
+      id: "season-kept",
+      commitmentId: 31n,
+      cycleId: 12n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      metadataCID: "bafy-season-kept",
+    });
+    const seasonActive = commitment({
+      id: "season-active",
+      commitmentId: 32n,
+      cycleId: 12n,
+      onchainState: "ACCEPTED",
+      derivedState: "ACTIVE",
+      state: "ACCEPTED",
+      metadataCID: "bafy-season-active",
+    });
+    const campaignKept = commitment({
+      id: "campaign-kept",
+      commitmentId: 33n,
+      cycleId: 13n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      metadataCID: "bafy-campaign-kept",
+    });
+    const titles = new Map([
+      ["bafy-season-kept", { version: 1, title: "Season kept promise" }],
+      ["bafy-season-active", { version: 1, title: "Season active promise" }],
+      ["bafy-campaign-kept", { version: 1, title: "Campaign kept promise" }],
+    ]);
+
+    // 1. Season with no campaigns
+    mocks.controller = controller({
+      cycles: [currentSeason],
+      commitments: [seasonKept, seasonActive],
+      titles,
+    });
+    const noCampaigns = renderTab();
+    const noCampaignTile = document.querySelector("[data-stat='kept']") as HTMLElement;
+    expect(noCampaignTile).toHaveTextContent("1");
+    expect(noCampaignTile).toHaveTextContent("of 2 made");
+    noCampaigns.unmount();
+
+    // 2. Season plus an open campaign with kept promises
+    mocks.controller = controller({
+      cycles: [currentSeason, openCampaign],
+      commitments: [seasonKept, seasonActive, campaignKept],
+      titles,
+    });
+    const withCampaign = renderTab();
+    const withCampaignTile = document.querySelector("[data-stat='kept'] button") as HTMLElement;
+    expect(withCampaignTile).toHaveTextContent("1");
+    expect(withCampaignTile).toHaveTextContent("of 2 · 1 more in campaigns");
+    fireEvent.click(withCampaignTile);
+    expect(screen.getByText("Season kept promise")).toBeInTheDocument();
+    expect(screen.queryByText("Campaign kept promise")).not.toBeInTheDocument();
+    withCampaign.unmount();
+
+    // 3. No season running
+    mocks.controller = controller({
+      pool: pool({ openSeasonCycleId: null }),
+      cycles: [],
+      commitments: [campaignKept],
+      titles,
+    });
+    renderTab();
+    const noSeasonTile = document.querySelector("[data-stat='kept']") as HTMLElement;
+    expect(noSeasonTile).toHaveTextContent("0");
+    expect(noSeasonTile).toHaveTextContent("No season yet");
+    expect(noSeasonTile.querySelector("button")).toBeNull();
   });
 
   it("disables every online act and says why when the device is offline", async () => {
