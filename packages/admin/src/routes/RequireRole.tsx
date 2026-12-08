@@ -1,4 +1,5 @@
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
+import { useStewardReadGrant } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useRole, type UserRole } from "@green-goods/shared/hooks/gardener/useRole";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
@@ -14,6 +15,12 @@ interface RequireRoleProps {
 export default function RequireRole({ allowedRoles, loadingFallback }: RequireRoleProps) {
   const { role, isProtocolTeam, isProductLead, loading, deploymentPermissionsError } = useRole();
   const { formatMessage } = useIntl();
+  const allowed =
+    allowedRoles.includes(role) ||
+    ((isProtocolTeam || isProductLead) && allowedRoles.includes("steward"));
+  // A steward signs once as the Hub opens, so join requests show without a signature of their own
+  // (PRD-1694). The service checks the role in each garden on every read.
+  useStewardReadGrant({ requestOnSignIn: !loading && allowed === true });
 
   if (loading) {
     return (
@@ -26,10 +33,6 @@ export default function RequireRole({ allowedRoles, loadingFallback }: RequireRo
       </>
     );
   }
-
-  const allowed =
-    allowedRoles.includes(role) ||
-    ((isProtocolTeam || isProductLead) && allowedRoles.includes("steward"));
 
   // A deployer whose permission read never answered is unknown, not refused: offer a retry.
   if (!allowed && allowedRoles.includes("deployer") && deploymentPermissionsError) {

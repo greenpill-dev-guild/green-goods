@@ -2,16 +2,24 @@ import { GardenJoinRequestTransportError } from "@green-goods/shared/modules/gar
 import type { Address } from "@green-goods/shared/types/domain";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const loadQueue = vi.fn(
-  async (): Promise<{
+  async (
+    _options?: unknown
+  ): Promise<{
     ok: boolean;
     items: never[];
     countGrant?: { token: string; expiresAt: number };
-  }> => ({ ok: true, items: [] })
+  } | null> => ({ ok: true, items: [] })
 );
+// The steward read grant from Hub sign-in (PRD-1694): whether one is kept as the page opens, and
+// whether asking for the signature earns one.
+let grantAtStart = false;
+let grantFromSignature = true;
+const requestStewardGrant = vi.fn();
 const resolveRequest = vi.fn(async () => ({ ok: true, pendingOnchainMembership: false }));
 let rateLimitedRecently = false;
 let mutationError: Error | null = null;
@@ -34,6 +42,18 @@ const addSteward = vi.fn(
 vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
   useAwaitingJoinRequests: () => new Set<string>(),
   useGardenJoinRequestAvailability: (kind?: string) => kind !== "steward_access" || stewardship,
+  useStewardReadGrant: () => {
+    const [hasGrant, setHasGrant] = useState(grantAtStart);
+    return {
+      hasGrant,
+      isRequesting: false,
+      request: async () => {
+        requestStewardGrant();
+        setHasGrant(grantFromSignature);
+        return grantFromSignature;
+      },
+    };
+  },
   useGardenJoinRequests: () => ({
     queue: [
       {
@@ -124,6 +144,28 @@ describe("CommunityJoinRequests", () => {
     rateLimitedRecently = false;
     mutationError = null;
     stewardship = false;
+    grantAtStart = false;
+    grantFromSignature = true;
+  });
+
+  it("shows who is asking as the page opens, with no signature, after Hub sign-in (PRD-1694)", async () => {
+    grantAtStart = true;
+    const onRead = vi.fn();
+    renderQueue(onRead);
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledWith({ allowSignature: false }));
+    await waitFor(() => expect(onRead).toHaveBeenCalledWith("garden_membership", 1));
+    expect(requestStewardGrant).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Check Who's Asking" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
+
+  it("reads nothing when the sign-in signature was declined, until the steward asks", async () => {
+    grantFromSignature = false;
+    const user = userEvent.setup();
+    renderQueue();
+    await user.click(screen.getByRole("button", { name: "Check Who's Asking" }));
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    expect(loadQueue).not.toHaveBeenCalled();
   });
 
   it("loads explicitly and welcomes through the on-chain membership operation first", async () => {
@@ -131,7 +173,9 @@ describe("CommunityJoinRequests", () => {
     renderQueue();
     expect(loadQueue).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Check Who's Asking" }));
-    expect(loadQueue).toHaveBeenCalledOnce();
+    // The click asks for the one sign-in signature; the queue reads with the grant it earns.
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledOnce());
 
     await user.click(screen.getByRole("button", { name: "Welcome" }));
     await waitFor(() => expect(addGardener).toHaveBeenCalledOnce());

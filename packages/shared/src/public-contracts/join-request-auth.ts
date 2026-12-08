@@ -1,7 +1,12 @@
-import type { GardenJoinProofContent, GardenJoinProofEnvelope } from "./join-requests";
+import type {
+  GardenJoinProofContent,
+  GardenJoinProofEnvelope,
+  GardenJoinStewardGrantProof,
+} from "./join-requests";
 
 const AUTHORIZATION_PREFIX = "GG-JoinProof ";
 const COUNT_AUTHORIZATION_PREFIX = "GG-JoinCount ";
+const STEWARD_AUTHORIZATION_PREFIX = "GG-JoinSteward ";
 
 function escapeProofField(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
@@ -81,5 +86,33 @@ export function decodeGardenJoinCountAuthorization(
 ): string | null {
   return value?.startsWith(COUNT_AUTHORIZATION_PREFIX)
     ? value.slice(COUNT_AUTHORIZATION_PREFIX.length)
+    : null;
+}
+
+/** What a steward signs at Hub sign-in to read join requests without signing again. */
+export function buildGardenJoinStewardGrantMessage(
+  proof: Omit<GardenJoinStewardGrantProof, "signature" | "factory" | "factoryData">
+): string {
+  return [
+    "Green Goods Hub Sign-in",
+    "Version: 1",
+    `Chain ID: ${proof.chainId}`,
+    `Account: ${proof.accountAddress.toLowerCase()}`,
+    "Allow: read join requests in gardens where this account is a steward, for 30 days",
+    `Nonce: ${proof.nonce.toLowerCase()}`,
+    `Issued at: ${proof.issuedAt}`,
+    `Expires at: ${proof.expiresAt}`,
+  ].join("\n");
+}
+
+export function encodeGardenJoinStewardAuthorization(token: string): string {
+  return `${STEWARD_AUTHORIZATION_PREFIX}${token}`;
+}
+
+export function decodeGardenJoinStewardAuthorization(
+  value: string | null | undefined
+): string | null {
+  return value?.startsWith(STEWARD_AUTHORIZATION_PREFIX)
+    ? value.slice(STEWARD_AUTHORIZATION_PREFIX.length)
     : null;
 }

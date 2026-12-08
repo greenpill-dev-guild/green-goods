@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   withdraw: vi.fn(),
   list: vi.fn(),
+  listWithStewardGrant: vi.fn(),
+  stewardGrant: vi.fn(),
   resolve: vi.fn(),
   trackFailed: vi.fn(),
   availability: vi.fn(),
@@ -47,6 +49,7 @@ vi.mock("../../hooks/auth/useAuth", () => ({
       ? { account: mocks.smartAccount, chain: { id: 42161 } }
       : null,
     resolveSmartAccountClient: mocks.resolveSmartClient,
+    isReady: true,
   }),
 }));
 
@@ -70,13 +73,15 @@ vi.mock("../../modules/garden-join-requests/analytics", () => ({
   trackGardenJoinRequestFailed: (...args: unknown[]) => mocks.trackFailed(...args),
 }));
 
-vi.mock("../../modules/garden-join-requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../modules/garden-join-requests")>()),
+vi.mock("../../modules/garden-join-requests/transport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../modules/garden-join-requests/transport")>()),
   gardenJoinRequestTransport: {
     mine: (...args: unknown[]) => mocks.mine(...args),
     create: (...args: unknown[]) => mocks.create(...args),
     withdraw: (...args: unknown[]) => mocks.withdraw(...args),
     list: (...args: unknown[]) => mocks.list(...args),
+    listWithStewardGrant: (...args: unknown[]) => mocks.listWithStewardGrant(...args),
+    stewardGrant: (...args: unknown[]) => mocks.stewardGrant(...args),
     resolve: (...args: unknown[]) => mocks.resolve(...args),
     availability: (...args: unknown[]) => mocks.availability(...args),
   },
@@ -87,7 +92,12 @@ import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequestAvailabilityState,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "../../hooks/garden/useGardenJoinRequests";
+import {
+  joinRequestCountGrantScope,
+  useJoinRequestCountGrantStore,
+} from "../../stores/useJoinRequestCountGrantStore";
 import { GardenJoinRequestTransportError } from "../../modules/garden-join-requests";
 import { pendingJoinGardenIds } from "../../modules/garden/pending-joins";
 import {
@@ -111,6 +121,7 @@ function renderHook<Result, Props>(
 
 const GARDEN_A = "0x1111111111111111111111111111111111111111" as const;
 const GARDEN_B = "0x3333333333333333333333333333333333333333" as const;
+const STEWARD_GRANT = { token: "steward.grant", expiresAt: 4_000_000_000 };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -172,6 +183,98 @@ describe("useGardenJoinRequests", () => {
       chain: { id: 42161 },
     });
     mocks.availability.mockResolvedValue({ ok: true, enabled: true });
+    mocks.listWithStewardGrant.mockResolvedValue(queueResponse);
+    mocks.stewardGrant.mockResolvedValue(STEWARD_GRANT);
+    useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
+  });
+
+  describe("steward read grant (PRD-1694)", () => {
+    const scope = () => joinRequestCountGrantScope(42161, mocks.accountAddress)!;
+
+    it("reads the queue with the sign-in grant and asks for no signature", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      const { result } = renderHook(() =>
+        useGardenJoinRequests(GARDEN_A, { kind: "steward_access" })
+      );
+      await act(async () => {
+        await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(mocks.listWithStewardGrant).toHaveBeenCalledWith(
+        GARDEN_A,
+        { limit: 25, kind: "steward_access" },
+        STEWARD_GRANT.token
+      );
+      expect(mocks.sign).not.toHaveBeenCalled();
+      expect(mocks.list).not.toHaveBeenCalled();
+      expect(result.current.queue).toEqual(queueResponse.items);
+    });
+
+    it("reads nothing and signs nothing without a grant when no signature is allowed", async () => {
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      let response: unknown;
+      await act(async () => {
+        response = await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(response).toBeNull();
+      expect(mocks.listWithStewardGrant).not.toHaveBeenCalled();
+      expect(mocks.sign).not.toHaveBeenCalled();
+      expect(result.current.queueState).toEqual({ isLoading: false, error: null });
+    });
+
+    it("forgets a grant the service refuses as expired, and falls back to a signature only on request", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      mocks.listWithStewardGrant.mockRejectedValue(
+        new GardenJoinRequestTransportError("expired", 401, "signature_invalid")
+      );
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      let response: unknown;
+      await act(async () => {
+        response = await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(response).toBeNull();
+      expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[scope()]).toBeUndefined();
+      expect(mocks.sign).not.toHaveBeenCalled();
+
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      await act(async () => {
+        await result.current.loadQueue();
+      });
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      expect(mocks.list).toHaveBeenCalledOnce();
+    });
+
+    it("shows a refused role, and keeps the grant: it names no garden", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      mocks.listWithStewardGrant.mockRejectedValue(
+        new GardenJoinRequestTransportError("no role", 403, "garden_role_required")
+      );
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      await act(async () => {
+        await result.current.loadQueue({ allowSignature: false }).catch(() => undefined);
+      });
+      expect(result.current.queue).toEqual([]);
+      expect(result.current.queueState.error).toBeInstanceOf(GardenJoinRequestTransportError);
+      expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[scope()]).toEqual(
+        STEWARD_GRANT
+      );
+      expect(mocks.sign).not.toHaveBeenCalled();
+    });
+
+    it("asks for the one sign-in signature once, and keeps the grant it earns", async () => {
+      const first = renderHook(() => useStewardReadGrant({ requestOnSignIn: true }));
+      await waitFor(() => expect(first.result.current.hasGrant).toBe(true));
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      expect(String(mocks.sign.mock.calls[0][0])).toContain("Green Goods Hub Sign-in");
+      expect(mocks.stewardGrant.mock.calls[0][0]).toMatchObject({
+        version: 1,
+        chainId: 42161,
+        accountAddress: mocks.accountAddress,
+        signature: "0x1234",
+      });
+      // Another mount with the grant kept asks for nothing.
+      renderHook(() => useStewardReadGrant({ requestOnSignIn: true }));
+      expect(mocks.sign).toHaveBeenCalledOnce();
+    });
   });
 
   it("does not advertise steward support from a legacy membership-only API", async () => {

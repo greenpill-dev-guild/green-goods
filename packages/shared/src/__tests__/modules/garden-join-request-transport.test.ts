@@ -362,6 +362,61 @@ describe("garden join request transport", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reads a queue with the sign-in grant in the header, and refuses another kind's items (PRD-1694)", async () => {
+    const steward = { id: "r", kind: "steward_access", state: "pending" };
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ ok: true, items: [steward], rateLimitedRecently: false })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await gardenJoinRequestTransport.listWithStewardGrant(
+      GARDEN,
+      { limit: 25, kind: "steward_access" },
+      "steward.grant",
+      "https://agent.example"
+    );
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
+      `https://agent.example/public/gardens/${GARDEN}/join-requests?state=pending&limit=25&kind=steward_access`
+    );
+    expect(url).not.toContain("steward.grant");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "GG-JoinSteward steward.grant"
+    );
+    await expect(
+      gardenJoinRequestTransport.listWithStewardGrant(
+        GARDEN,
+        { limit: 25, kind: "garden_membership" },
+        "steward.grant",
+        "https://agent.example"
+      )
+    ).rejects.toThrow("Invalid garden request queue.");
+    vi.unstubAllGlobals();
+  });
+
+  it("trades the sign-in proof for a grant, and refuses a malformed answer", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ ok: true, grant: { token: "steward.grant", expiresAt: 4_000_000_000 } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const signIn = {
+      version: 1 as const,
+      chainId: 42161,
+      accountAddress: proof.accountAddress,
+      nonce: proof.nonce,
+      issuedAt: 1,
+      expiresAt: 2,
+      signature: "0x1234" as const,
+    };
+    await expect(
+      gardenJoinRequestTransport.stewardGrant(signIn, "https://agent.example")
+    ).resolves.toEqual({ token: "steward.grant", expiresAt: 4_000_000_000 });
+    fetchMock.mockImplementationOnce(async () => Response.json({ ok: true, grant: { token: "" } }));
+    await expect(
+      gardenJoinRequestTransport.stewardGrant(signIn, "https://agent.example")
+    ).rejects.toThrow("Invalid steward read grant.");
+    vi.unstubAllGlobals();
+  });
+
   it("reads the server-owned activation state without sending a proof", async () => {
     const fetchMock = vi.fn(async () => Response.json({ ok: true, enabled: false }));
     vi.stubGlobal("fetch", fetchMock);

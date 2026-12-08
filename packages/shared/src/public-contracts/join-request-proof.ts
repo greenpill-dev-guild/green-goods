@@ -5,6 +5,7 @@ import {
   type GardenJoinProofEnvelope,
   type GardenJoinRequestApiError,
   type GardenJoinRequestKind,
+  type GardenJoinStewardGrantProof,
   type GardenJoinValidationResult,
 } from "./join-requests";
 
@@ -205,6 +206,82 @@ export function validateGardenJoinProofEnvelope(
       ...(candidate.expectedRevision !== undefined
         ? { expectedRevision: candidate.expectedRevision }
         : {}),
+      ...(factory && candidate.factoryData
+        ? { factory, factoryData: candidate.factoryData as `0x${string}` }
+        : {}),
+    },
+  };
+}
+
+/**
+ * Check the shape and freshness of a steward's sign-in proof. The signature itself is checked by
+ * the service, which alone can read the account's code.
+ */
+export function validateGardenJoinStewardGrantProof(
+  input: unknown,
+  options: {
+    nowSeconds?: number;
+    allowedChainIds?: readonly number[];
+  } = {}
+): GardenJoinValidationResult<GardenJoinStewardGrantProof> {
+  const candidate = input as Partial<GardenJoinStewardGrantProof> | null;
+  if (!candidate || typeof candidate !== "object") {
+    return { ok: false, error: error("Sign-in proof is required.") };
+  }
+  if (candidate.version !== 1) return { ok: false, error: error("Unsupported proof version.") };
+  if (!isSafeNonNegativeInteger(candidate.chainId) || candidate.chainId === 0) {
+    return { ok: false, error: error("Invalid chain ID.", "chainId") };
+  }
+  if (options.allowedChainIds && !options.allowedChainIds.includes(candidate.chainId)) {
+    return { ok: false, error: error("Unsupported chain.", "chainId", "chain_unsupported") };
+  }
+  const accountAddress = normalizeAddress(candidate.accountAddress);
+  if (!accountAddress)
+    return { ok: false, error: error("Invalid account address.", "accountAddress") };
+  if (typeof candidate.nonce !== "string" || !NONCE_PATTERN.test(candidate.nonce)) {
+    return { ok: false, error: error("Invalid proof nonce.", "nonce") };
+  }
+  if (typeof candidate.signature !== "string" || !HEX_PATTERN.test(candidate.signature)) {
+    return { ok: false, error: error("A hexadecimal signature is required.", "signature") };
+  }
+  if (
+    !isSafeNonNegativeInteger(candidate.issuedAt) ||
+    !isSafeNonNegativeInteger(candidate.expiresAt)
+  ) {
+    return { ok: false, error: error("Invalid proof timestamps.") };
+  }
+  const now = options.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const maxAge = GARDEN_JOIN_PROOF_MAX_AGE_SECONDS;
+  if (
+    candidate.expiresAt < now ||
+    candidate.issuedAt > now + 30 ||
+    candidate.expiresAt <= candidate.issuedAt ||
+    candidate.expiresAt - candidate.issuedAt > maxAge ||
+    now - candidate.issuedAt > maxAge
+  ) {
+    return {
+      ok: false,
+      error: error("Sign-in proof has expired.", "expiresAt", "signature_expired"),
+    };
+  }
+  const hasFactory = candidate.factory !== undefined;
+  const factory = hasFactory ? normalizeAddress(candidate.factory) : null;
+  if (
+    hasFactory !== (candidate.factoryData !== undefined) ||
+    (hasFactory && (!factory || !HEX_PATTERN.test(candidate.factoryData!)))
+  ) {
+    return { ok: false, error: error("Invalid counterfactual account data.", "factory") };
+  }
+  return {
+    ok: true,
+    value: {
+      version: 1,
+      chainId: candidate.chainId,
+      accountAddress,
+      nonce: candidate.nonce as `0x${string}`,
+      issuedAt: candidate.issuedAt,
+      expiresAt: candidate.expiresAt,
+      signature: candidate.signature as `0x${string}`,
       ...(factory && candidate.factoryData
         ? { factory, factoryData: candidate.factoryData as `0x${string}` }
         : {}),

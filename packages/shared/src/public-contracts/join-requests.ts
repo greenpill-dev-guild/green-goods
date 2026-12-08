@@ -4,10 +4,16 @@ export {
   buildGardenJoinProofMessage,
   decodeGardenJoinAuthorization,
   decodeGardenJoinCountAuthorization,
+  decodeGardenJoinStewardAuthorization,
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
+  encodeGardenJoinStewardAuthorization,
+  buildGardenJoinStewardGrantMessage,
 } from "./join-request-auth";
-export { validateGardenJoinProofEnvelope } from "./join-request-proof";
+export {
+  validateGardenJoinProofEnvelope,
+  validateGardenJoinStewardGrantProof,
+} from "./join-request-proof";
 
 export const GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE = 25;
 export const GARDEN_JOIN_REQUEST_MAX_PAGE_SIZE = 100;
@@ -68,6 +74,23 @@ export type GardenJoinProofEnvelope = {
   readSelf?: { audience: string; content: CreateGardenJoinRequestInput };
 };
 
+/**
+ * A steward's one signature, made at Hub sign-in, that the service trades for a steward read grant
+ * (`GardenJoinRequestStewardGrant`). It names no garden: the grant reads any garden's queue, and
+ * the service checks the account's role in that garden on every read.
+ */
+export type GardenJoinStewardGrantProof = {
+  version: 1;
+  chainId: number;
+  accountAddress: Address;
+  nonce: `0x${string}`;
+  issuedAt: number;
+  expiresAt: number;
+  signature: `0x${string}`;
+  factory?: Address;
+  factoryData?: `0x${string}`;
+};
+
 export type GardenJoinProofContent = {
   displayName?: string;
   note?: string | null;
@@ -121,6 +144,18 @@ export type GardenJoinRequestCountGrant = {
   token: string;
   /** Seconds since the epoch. */
   expiresAt: number;
+};
+
+/**
+ * What a steward's sign-in signature earns: reading the queue and the count of any garden the
+ * account stewards, without another signature, until it expires. The service checks the role on
+ * chain at every read, so a grant held by an account that is not a steward there reads nothing.
+ */
+export type GardenJoinRequestStewardGrant = GardenJoinRequestCountGrant;
+
+export type GardenJoinRequestStewardGrantResponse = {
+  ok: true;
+  grant: GardenJoinRequestStewardGrant;
 };
 
 export type GardenJoinRequestQueueResponse = {

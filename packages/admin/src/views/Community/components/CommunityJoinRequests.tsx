@@ -4,7 +4,9 @@ import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAsyncEffect } from "@green-goods/shared/hooks/utils/useAsyncEffect";
 import { useGardenOperations } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import {
   gardenJoinRequestErrorMessage,
@@ -82,6 +84,7 @@ function CommunityJoinRequestQueue({
   const stewardRequest = kind === "steward_access";
   const isAvailable = useGardenJoinRequestAvailability(kind);
   const join = useGardenJoinRequests(gardenAddress, { kind });
+  const stewardGrant = useStewardReadGrant();
   const queue = join.queue.filter((request) => (request.kind ?? "garden_membership") === kind);
   const operations = useGardenOperations(gardenAddress);
   const [loaded, setLoaded] = useState(false);
@@ -103,11 +106,27 @@ function CommunityJoinRequestQueue({
     await join
       .loadQueue({ cursor, append: Boolean(cursor) })
       .then((response) => {
+        if (!response) return;
         setLoaded(true);
         if (response.countGrant) onCountGrant(response.countGrant);
       })
       .catch(() => undefined);
   }
+
+  // The steward signed once at Hub sign-in (PRD-1694), so who is asking shows as the page opens.
+  // Without that grant nothing is read here until the steward asks.
+  const { loadQueue } = join;
+  const queueLoading = join.queueState.isLoading;
+  useAsyncEffect(
+    async ({ isMounted }) => {
+      if (!isAvailable || !stewardGrant.hasGrant || loaded || queueLoading) return;
+      const response = await loadQueue({ allowSignature: false }).catch(() => null);
+      if (!isMounted() || !response) return;
+      setLoaded(true);
+      if (response.countGrant) onCountGrant(response.countGrant);
+    },
+    [isAvailable, stewardGrant.hasGrant, loaded, queueLoading, loadQueue, onCountGrant]
+  );
 
   async function welcome(request: GardenJoinRequestQueueItem) {
     setActiveId(request.id);
@@ -201,13 +220,16 @@ function CommunityJoinRequestQueue({
               </p>
             )}
           </div>
+          {/* With the grant from Hub sign-in this reads, or reads again, with no signature. Without
+              it (the signature was declined or lapsed) it asks for that same one signature, and
+              the queue reads once the grant arrives. */}
           <Button
             type="button"
             className="ml-auto"
             emphasis="secondary"
             size="compact"
-            loading={join.queueState.isLoading}
-            onClick={() => void load()}
+            loading={join.queueState.isLoading || stewardGrant.isRequesting}
+            onClick={() => void (loaded || stewardGrant.hasGrant ? load() : stewardGrant.request())}
           >
             {formatMessage({
               id: loaded ? "app.common.refresh" : "hub.community.joinRequests.load",
