@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { getAddress, Interface } from "ethers";
-import { describe, expect, it } from "vitest";
+import { getAddress, Interface, keccak256 } from "ethers";
+import { describe, expect, it, vi } from "vitest";
 import clc from "../../config/clc-garden-exchanges.json";
 import packet from "../../config/voucher-golive-packet.json";
-import { reviewedEndpointDeployments } from "./voucher-golive-endpoints";
+import committedEndpointRecord from "../../deployments/100-voucher-endpoint-implementations.json";
+import {
+  reviewedEndpointDeployments,
+  submitEndpointCreate,
+  verifyEndpointDeploymentRecord,
+} from "./voucher-golive-endpoints";
 import {
   buildVoucherGoLivePlan,
   inspectVoucherGoLiveManifest,
@@ -34,6 +39,82 @@ const decodeManaged = (data: string) => {
   const inner = endpoint.parseTransaction({ data: parsed.args[1] })!;
   return `${parsed.name} ${getAddress(parsed.args[0])}.${inner.name}(${inner.args.join(",")})`;
 };
+
+describe("voucher go-live endpoint execution", () => {
+  const { from, deployments } = reviewedEndpointDeployments(buildVoucherGoLivePlan(packet, clc));
+  const runtime = "0x1234";
+  const transactions = deployments.map((deployment) => {
+    const data = `0x60${deployment.nonce.toString(16)}`;
+    return { ...deployment, from, data, creationCodeHash: keccak256(data), runtimeHash: keccak256(runtime) };
+  });
+
+  it.each(["nonce check", "gas estimate"])("skips submission when canceled during the %s", async (step) => {
+    const controller = new AbortController();
+    const cancellation = new Error("operator canceled");
+    const tx = transactions[0];
+    const submit = vi.fn();
+    const pending = submitEndpointCreate(
+      {
+        send: async () => {
+          if (step === "nonce check") controller.abort(cancellation);
+          return tx.nonce;
+        },
+        getCode: async () => "0x",
+        estimateGas: async () => {
+          if (step === "gas estimate") controller.abort(cancellation);
+          return 1n;
+        },
+      },
+      tx,
+      2n,
+      controller.signal,
+      submit,
+    );
+    await expect(pending).rejects.toBe(cancellation);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("reverifies all recorded CREATEs from canonical transactions and rejects changed evidence", async () => {
+    const { releaseId, sourceCommit, planHash, manifestHash, deployer } = committedEndpointRecord;
+    const release = { releaseId, sourceCommit, planHash, manifestHash, deployer };
+    const record = {
+      ...committedEndpointRecord,
+      contracts: committedEndpointRecord.contracts.map((receipt, index) => ({
+        ...receipt,
+        contract: transactions[index].contract,
+        creationCodeHash: transactions[index].creationCodeHash,
+        runtimeHash: transactions[index].runtimeHash,
+      })),
+    };
+    const evidence = record.contracts.map((receipt, index) => ({ receipt, tx: transactions[index] }));
+    const byHash = (hash: string) => evidence.find(({ receipt }) => receipt.transactionHash === hash)!;
+    const provider = {
+      getTransactionReceipt: vi.fn(async (hash: string) => {
+        const { receipt } = byHash(hash);
+        return { ...receipt, status: 1, contractAddress: receipt.address, fee: BigInt(receipt.actualCostWei) };
+      }),
+      getTransaction: async (hash: string) => {
+        const { tx, receipt } = byHash(hash);
+        return { ...tx, chainId: 100n, to: null, value: 0n, blockHash: receipt.blockHash };
+      },
+      getBlock: async (block: number) => {
+        const { receipt } = evidence.find(({ receipt }) => receipt.blockNumber === block)!;
+        return { hash: receipt.blockHash, transactions: [receipt.transactionHash] };
+      },
+      getCode: async () => runtime,
+    };
+    const client = provider as unknown as Parameters<typeof verifyEndpointDeploymentRecord>[0];
+    await expect(verifyEndpointDeploymentRecord(client, release, transactions, record)).resolves.toEqual(
+      record.contracts,
+    );
+    expect(provider.getTransactionReceipt.mock.calls.flat()).toEqual(
+      record.contracts.map((row) => row.transactionHash),
+    );
+    await expect(
+      verifyEndpointDeploymentRecord(client, release, transactions, { ...record, planHash: "changed" }),
+    ).rejects.toThrow("differ from the committed endpoint deployment record");
+  });
+});
 
 describe("voucher go-live packet (PRD-1100)", () => {
   it("matches the committed transaction plan", () => {

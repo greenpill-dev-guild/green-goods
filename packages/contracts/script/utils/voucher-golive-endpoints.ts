@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { concat, getCreateAddress, Interface, JsonRpcProvider, keccak256, toQuantity } from "ethers";
 import { assertIsolatedRpc, minedIsolatedReceipt, startIsolatedFork } from "./isolated-fork";
 import { linkBytecode } from "./release-manifest";
@@ -6,6 +8,7 @@ import type { GoLiveDeployment, VoucherGoLiveManifest, VoucherGoLivePlan } from 
 import { type VoucherArtifact, VOUCHER_CONTRACTS } from "./voucher-release";
 
 const ENDPOINT_CONTRACTS = ["VoucherEscrowLib", "GnosisVoucherEscrow", "GnosisVoucherAdapter"] as const;
+export const ENDPOINT_TRANSACTION_HASH = /^0x[0-9a-f]{64}$/;
 export const GO_LIVE_ENDPOINT_SOURCES = ENDPOINT_CONTRACTS.map(
   (name) => VOUCHER_CONTRACTS.find((contract) => contract.name === name)!,
 );
@@ -98,7 +101,12 @@ export async function assertEndpointDependencies(
   if ((await provider.getCode(router)) === "0x") throw new Error("Gnosis CCIP router has no code");
 }
 
-export async function assertUnusedEndpointCreate(provider: JsonRpcProvider, tx: EndpointCreate) {
+type EndpointPreflightClient = Pick<JsonRpcProvider, "send" | "getCode" | "estimateGas">;
+
+export async function assertUnusedEndpointCreate(
+  provider: Pick<EndpointPreflightClient, "send" | "getCode">,
+  tx: EndpointCreate,
+) {
   assertEndpointAddress(tx.from, tx);
   for (const tag of ["latest", "pending"]) {
     const nonce = Number(await provider.send("eth_getTransactionCount", [tx.from, tag]));
@@ -107,7 +115,25 @@ export async function assertUnusedEndpointCreate(provider: JsonRpcProvider, tx: 
   if ((await provider.getCode(tx.address)) !== "0x") throw new Error(`CREATE address already used: ${tx.address}`);
 }
 
-export async function verifyEndpointCreate(provider: JsonRpcProvider, tx: EndpointCreate, hash: string) {
+export async function submitEndpointCreate(
+  provider: EndpointPreflightClient,
+  tx: EndpointCreate,
+  limit: bigint,
+  signal: AbortSignal,
+  submit: () => string,
+) {
+  await assertUnusedEndpointCreate(provider, tx);
+  signal.throwIfAborted();
+  const gas = await provider.estimateGas({ from: tx.from, data: tx.data, value: 0n, nonce: tx.nonce });
+  // Keep the final cancellation check and submission in the same event loop turn.
+  signal.throwIfAborted();
+  if (gas > limit) throw new Error(`Live gas exceeds rehearsal for ${tx.contract}`);
+  return submit();
+}
+
+type EndpointReceiptClient = Pick<JsonRpcProvider, "getTransactionReceipt" | "getTransaction" | "getBlock" | "getCode">;
+
+export async function verifyEndpointCreate(provider: EndpointReceiptClient, tx: EndpointCreate, hash: string) {
   const receipt = await provider.getTransactionReceipt(hash);
   const sent = await provider.getTransaction(hash);
   if (
@@ -143,6 +169,48 @@ export async function verifyEndpointCreate(provider: JsonRpcProvider, tx: Endpoi
   };
 }
 
+type EndpointReceipt = Awaited<ReturnType<typeof verifyEndpointCreate>>;
+type EndpointRelease = {
+  releaseId: string;
+  sourceCommit: string;
+  planHash: string;
+  manifestHash: string;
+  deployer: string;
+};
+
+export function endpointDeploymentRecord(release: EndpointRelease, contracts: EndpointReceipt[]) {
+  return {
+    schemaVersion: 1,
+    evidence: "canonical-live",
+    chainId: 100,
+    ...release,
+    buildProfile: "production",
+    contracts,
+  };
+}
+
+export type EndpointDeploymentRecord = ReturnType<typeof endpointDeploymentRecord>;
+
+export async function verifyEndpointDeploymentRecord(
+  provider: EndpointReceiptClient,
+  release: EndpointRelease,
+  transactions: EndpointCreate[],
+  recorded: EndpointDeploymentRecord,
+) {
+  if (!Array.isArray(recorded.contracts) || recorded.contracts.length !== transactions.length)
+    throw new Error("Endpoint deployment record must contain all planned CREATEs");
+  const receipts = [];
+  for (const [index, tx] of transactions.entries()) {
+    const hash = recorded.contracts[index]?.transactionHash;
+    if (typeof hash !== "string" || !ENDPOINT_TRANSACTION_HASH.test(hash))
+      throw new Error(`Invalid recorded transaction hash for ${tx.contract}`);
+    receipts.push(await verifyEndpointCreate(provider, tx, hash));
+  }
+  if (!isDeepStrictEqual(endpointDeploymentRecord(release, receipts), recorded))
+    throw new Error("Canonical CREATEs differ from the committed endpoint deployment record");
+  return receipts;
+}
+
 export async function simulateEndpointCreates(
   rpc: string,
   upgrade: VoucherGoLiveManifest["endpointUpgrade"],
@@ -172,4 +240,33 @@ export async function simulateEndpointCreates(
     provider?.destroy();
     await fork.stop();
   }
+}
+
+export async function readEndpointRehearsal(
+  provider: JsonRpcProvider,
+  file: string,
+  planHash: string,
+  transactions: EndpointCreate[],
+) {
+  const proof: Awaited<ReturnType<typeof simulateEndpointCreates>> & { planHash: string; evidence: string } =
+    JSON.parse(readFileSync(file, "utf8"));
+  if (
+    proof.planHash !== planHash ||
+    proof.evidence !== "isolated-fork" ||
+    proof.receipts?.length !== transactions.length ||
+    (await provider.getBlock(proof.forkBlock))?.hash !== proof.forkBlockHash
+  )
+    throw new Error("Run simulation at this exact committed revision before broadcasting");
+  return transactions.map((tx, index) => {
+    const row = proof.receipts[index];
+    if (
+      row.nonce !== tx.nonce ||
+      row.address !== tx.address ||
+      row.creationCodeHash !== tx.creationCodeHash ||
+      row.runtimeHash !== tx.runtimeHash ||
+      !/^[1-9][0-9]*$/.test(row.gasLimit)
+    )
+      throw new Error(`Rehearsal differs for ${tx.contract}`);
+    return BigInt(row.gasLimit);
+  });
 }
