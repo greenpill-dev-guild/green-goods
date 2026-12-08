@@ -195,11 +195,17 @@ describe("Profile username registration", () => {
     await act(async () => {
       await expect(result.current.claim.mutateAsync()).rejects.toThrow("No bundler response");
     });
-    directory.mockResolvedValue({ ...ready, checkedAt: issued.grant.deadline - 1 });
+    const beforeExpiry = { ...ready, checkedAt: issued.grant.deadline - 1 };
+    directory.mockResolvedValue(beforeExpiry);
     await act(async () => {
       await result.current.status.refetch();
     });
-    expect(result.current.stillConfirming).toBe(true);
+    await waitFor(() => {
+      expect(result.current.status.data).toEqual(beforeExpiry);
+      expect(result.current.stillConfirming).toBe(true);
+    });
+    await act(() => result.current.claim.mutateAsync());
+    expect(send).toHaveBeenCalledTimes(1);
     directory.mockResolvedValue({ ...ready, checkedAt: issued.grant.deadline });
     await act(async () => {
       await result.current.status.refetch();
