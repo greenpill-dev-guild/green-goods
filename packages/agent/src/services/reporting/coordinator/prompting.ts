@@ -12,7 +12,7 @@ import type { DraftRecord } from "../drafts";
 import { findGarden, type GardenDirectory, isUnlisted, type ReportingGarden } from "../gardens";
 import { filesInProgress } from "../media-intake";
 import { questionId } from "../dialogue-proposal";
-import { closeConversationPrompt } from "../prompts";
+import { closeConversationPrompt, openPrompt } from "../prompts";
 import { profiledInput, type QuestionProfile } from "../questions";
 import { EDITABLE_STATES, lifecycleState, questionProfileOf } from "./draft-commit";
 import {
@@ -87,6 +87,24 @@ export function askAction(
       page,
     },
     () => writer.text("report.askAction", { garden })
+  );
+}
+
+/** Keeps the amount pending until the gardener answers the clarification. */
+export function askAmountClarification(
+  writer: ConversationWriter,
+  draft: DraftRecord,
+  fieldKey?: string
+): void {
+  writer.ask(
+    {
+      subjectKind: "draft",
+      resourceId: draft.id,
+      resourceRevision: draft.revision,
+      kind: fieldKey ? "clarify_count" : "clarify_time",
+      fieldKey,
+    },
+    () => writer.text(fieldKey ? "report.askExactCount" : "report.askTime")
   );
 }
 
@@ -346,6 +364,21 @@ export function promptNextStepFor(
   const first = requirements[0]?.kind;
   if ((first === "garden" || first === "action") && offerLastReport(writer, draft, suggestion))
     return;
+  const prompt = openPrompt(writer.core, draft.conversationId);
+  if (
+    first &&
+    FIELD_KINDS.has(first) &&
+    prompt?.subjectKind === "draft" &&
+    prompt.subjectId === draft.id
+  ) {
+    if (prompt.kind === "clarify_time" && requirements.some((need) => need.kind === "time"))
+      return askAmountClarification(writer, draft);
+    if (
+      prompt.kind === "clarify_count" &&
+      requirements.some((need) => need.kind === "detail" && need.key === prompt.fieldKey)
+    )
+      return askAmountClarification(writer, draft, prompt.fieldKey ?? undefined);
+  }
   const profile = questionProfileOf(writer.core, draft);
   askRequirement(
     writer,

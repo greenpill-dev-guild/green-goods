@@ -6,13 +6,14 @@ import {
 import type { CatalogResult } from "../catalog";
 import { type GardenScope, gardensIn, type ReportingGarden } from "../gardens";
 import type { InterpretationResult, ReportInterpreter } from "../interpretation";
-import type { PromptOption, PromptRecord } from "../prompts";
+import { type PromptOption, type PromptRecord, typedChoice } from "../prompts";
 import { QUESTION_PROFILES, questionProfileFor } from "../questions";
 import type { ReportingCore } from "../runtime";
 import type { TurnContext, TurnPlan } from "./context";
 import { interpretTurn } from "./dialogue-context";
+import { questionProfileOf } from "./draft-commit";
 import { readStory } from "./story-answers";
-import { spokenAmount } from "./story-words";
+import { spokenAmount, spokenCount } from "./story-words";
 
 /**
  * What models read in one turn, inside one deadline and in at most two calls. A message is read
@@ -52,6 +53,22 @@ export function answeredActivity(
   return actions.find((action) => action.definition.actionUID.toString() === uid) ?? null;
 }
 
+/** A stated duration, or a unit for the number the gardener already gave. */
+export function answeredDuration(
+  prompt: PromptRecord,
+  option: PromptOption | null,
+  text: string | null
+): ReturnType<typeof parseDurationAnswer> {
+  const stated = parseDurationAnswer(text ?? "");
+  if (prompt.kind !== "time_unit" && !(prompt.kind === "clarify_time" && prompt.options.length))
+    return stated;
+  const picked = option ?? typedChoice(prompt, text);
+  if (!picked && (stated.ok || stated.reason === "unit_required")) return stated;
+
+  const [unit, pending] = (picked ?? prompt.options[0])?.value.split(":") ?? [];
+  return parseDurationAnswer(`${pending ?? ""} ${(picked ? unit : text) ?? ""}`);
+}
+
 /** A report's questions that offer a list of choices. */
 const REPORT_CHOICES = new Set([
   "select_garden",
@@ -77,24 +94,27 @@ export function unansweredWords(
   if (plan.kind !== "answer" || plan.option !== null) return null;
   const { prompt } = plan;
   const text = plan.text?.trim();
-  if (!text) return null;
-  if (prompt.kind === "time" || (prompt.kind === "field" && prompt.options.length === 0)) {
-    const snapshot = ctx.draft?.snapshot ?? null;
+  if (!text || prompt.kind === "clarify_count" || prompt.kind === "clarify_time") return null;
+  const time = prompt.kind === "time" || prompt.kind === "time_unit";
+  if (time && spokenAmount(text) === "half-day") return null;
+  if (time || (prompt.kind === "field" && prompt.options.length === 0)) {
+    const draft = ctx.draft;
+    const snapshot = draft?.snapshot ?? null;
     const input = snapshot?.definition.inputs.find(({ key }) => key === prompt.fieldKey);
     // A text field takes any words as its answer.
-    if (prompt.kind === "field" && input?.type !== "number") return null;
-    const time = prompt.kind === "time";
-    // These answers already tell us to ask for a value in the field's own terms.
-    if (spokenAmount(text) === (time ? "half-day" : "approximate-dozen")) return null;
-    const amount = time ? parseDurationAnswer(text) : parseNumberAnswer(text);
+    if (!time && input?.type !== "number") return null;
+    const profile = draft ? questionProfileOf(core, draft) : null;
+    const details = draft?.content.details ?? {};
+    if (input && spokenCount(text, input, profile, details) === "approximate") return null;
+    const amount = time ? answeredDuration(prompt, null, text) : parseNumberAnswer(text);
     // A bare number at the time question is asked its unit; that needs no model either.
     if (amount.ok || amount.reason === "unit_required") return null;
     const named = readStory(text, {
       snapshot,
-      profile: questionProfileFor(snapshot, core.questions ?? QUESTION_PROFILES),
-      details: ctx.draft?.content.details ?? {},
+      profile,
+      details,
       locale: ctx.locale,
-      asked: prompt.kind === "time" ? "timeSpentMinutes" : `details.${prompt.fieldKey}`,
+      asked: time ? "timeSpentMinutes" : `details.${prompt.fieldKey}`,
     });
     return named.length > 0 ? null : text;
   }

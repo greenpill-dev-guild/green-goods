@@ -63,7 +63,10 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
   const askedKeys = new Set(asked.map((field) => field.replace(/^details\./u, "")));
   const askedNumbers = numbers.filter((input) => askedKeys.has(input.key));
   const askedNumber = askedNumbers[0] ?? null;
-  const spoken = askedNumbers.length === 1 ? W.spokenAmount(text) : null;
+  const spoken =
+    askedNumbers.length === 1 && askedNumber
+      ? W.spokenCount(text, askedNumber, profile, details)
+      : null;
   if (askedNumber && typeof spoken === "number") {
     return [
       {

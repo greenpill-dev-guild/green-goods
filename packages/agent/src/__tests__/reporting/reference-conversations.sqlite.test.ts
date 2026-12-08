@@ -311,6 +311,15 @@ describe.each(LOCALES)("reporting with models off, in %s", (locale) => {
 
     const [asked] = await harness.say(person, "1");
     expect(asked).toContain(words.solar);
+    await harness.say(person, "a dozen");
+    const approximate = await harness.say(person, "about a dozen seedlings");
+    expect(approximate).not.toContain(reportingText(locale, "report.askExactCount"));
+    expect(report()).toMatchObject({
+      details: { milestoneType: "Solar kW installed" },
+      question: "field:milestoneValue",
+    });
+    expect(report().details.milestoneValue).toBeUndefined();
+
     // An amount in another unit is asked again, not converted and not kept.
     await harness.say(person, "5 kWh");
     expect(report().details.milestoneValue).toBeUndefined();

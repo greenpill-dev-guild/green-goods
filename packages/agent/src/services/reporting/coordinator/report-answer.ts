@@ -2,7 +2,6 @@ import {
   type AnswerResult,
   type FieldChange,
   findInput,
-  parseDurationAnswer,
   parseFieldAnswer,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { CopyValues } from "../copy";
@@ -24,10 +23,16 @@ import {
   offeredGardens,
 } from "./garden-step";
 import { askField, fieldHint, fieldQuestionText } from "./field-questions";
-import { askAction, askAnotherGarden, gardenLabel, promptNextStep } from "./prompting";
+import {
+  askAction,
+  askAmountClarification,
+  askAnotherGarden,
+  gardenLabel,
+  promptNextStep,
+} from "./prompting";
 import { frozenReply } from "./report-commands";
 import { handleReportMessage } from "./report-message";
-import { namesTheCount, spokenAmount } from "./story-words";
+import { namesTheCount, spokenAmount, spokenCount } from "./story-words";
 import {
   adoptAction,
   apply,
@@ -39,7 +44,7 @@ import {
   type Working,
 } from "./report-work";
 import { NO_SUGGESTIONS, SUGGESTION_PROMPT, suggestedGarden, USE_SUGGESTION } from "./last-report";
-import { answeredActivity } from "./turn-reading";
+import { answeredActivity, answeredDuration } from "./turn-reading";
 import type { TurnWriter } from "./writer";
 
 function invalid(writer: TurnWriter, reason: string, values: CopyValues = {}): void {
@@ -247,12 +252,18 @@ export function handleReportAnswer(
       const counted = asked
         .map((field) => findInput(work.snapshot, field.slice("details.".length)))
         .find((input) => input?.type === "number");
-      if (counted && text && spokenAmount(text) === "approximate-dozen")
-        return writer.say("report.askExactCount");
+      const profile = questionProfileOf(core, draft);
+      if (
+        text &&
+        counted &&
+        spokenCount(text, counted, profile, work.content.details) === "approximate"
+      )
+        return askAmountClarification(writer, draft, counted.key);
       if (isGreeting(text)) writer.say("chat.hello");
       else if (counted) writer.say("report.explainNumberPlain", { title: counted.title, unit: "" });
       return promptNextStep(writer, draft, external.catalog);
     }
+    case "clarify_count":
     case "field": {
       const definition = findInput(work.snapshot, prompt.fieldKey ?? "");
       if (!definition) {
@@ -263,8 +274,9 @@ export function handleReportAnswer(
       // Read with the unit the report's profile gives the field, if it gives one.
       const profile = questionProfileOf(core, draft);
       const input = profiledInput(profile, definition, work.content.details);
-      const spoken = input.type === "number" && text && !option ? spokenAmount(text) : null;
-      if (spoken === "approximate-dozen") return writer.say("report.askExactCount");
+      const spoken =
+        text && !option ? spokenCount(text, input, profile, work.content.details) : null;
+      if (spoken === "approximate") return askAmountClarification(writer, draft, input.key);
       const answer: AnswerResult = option
         ? {
             ok: true as const,
@@ -277,6 +289,15 @@ export function handleReportAnswer(
       // An answer with more words than the value is read for every fact it names: "12 trees" at
       // the participants question counts trees. Words the reader cannot account for are not an
       // answer, so the first number in them is never taken on its own.
+      if (prompt.kind === "clarify_count") {
+        if (!answer.ok && answer.reason === "not_a_number")
+          return writer.say("report.askExactCount");
+        if (
+          answer.ok &&
+          (typeof answer.value !== "number" || !Number.isInteger(answer.value) || answer.value < 1)
+        )
+          return invalid(writer, "whole_number");
+      }
       const saysMore = !answer.ok || Boolean(answer.statedUnit);
       if (saysMore && text && applyStory(writer, draft, work, text, `details.${input.key}`)) break;
       // A value the report already holds, said again from the edit menu, changes nothing.
@@ -303,6 +324,7 @@ export function handleReportAnswer(
         return offChoice(writer, plan, external, () => askField(writer, draft, input, prompt.page));
       }
       if (unread || (!answer.ok && answer.reason === "not_a_number")) {
+        if (prompt.kind === "clarify_count") return writer.say("report.askExactCount");
         // A hello is answered, and the question put again.
         if (isGreeting(text)) {
           writer.say("chat.hello");
@@ -339,9 +361,11 @@ export function handleReportAnswer(
       if (input.type !== "number" || !answer.statedUnit) work.answered = `details.${input.key}`;
       break;
     }
+    case "clarify_time":
+    case "time_unit":
     case "time": {
-      if (text && spokenAmount(text) === "half-day") return writer.say("report.askTime");
-      const duration = parseDurationAnswer(text ?? "");
+      if (text && spokenAmount(text) === "half-day") return askAmountClarification(writer, draft);
+      const duration = answeredDuration(prompt, option, text);
       if (duration.ok) {
         work.answered = "timeSpentMinutes";
         apply(work, [
@@ -354,6 +378,11 @@ export function handleReportAnswer(
         break;
       }
       if (text && applyStory(writer, draft, work, text, "timeSpentMinutes")) break;
+      if (prompt.kind === "time_unit") {
+        return offChoice(writer, plan, external, () =>
+          askEditField(writer, draft, "timeSpentMinutes", external.catalog)
+        );
+      }
       if (duration.reason === "unit_required") {
         const value = (text ?? "").trim();
         writer.ask(
@@ -361,7 +390,7 @@ export function handleReportAnswer(
             subjectKind: "draft",
             resourceId: draft.id,
             resourceRevision: draft.revision,
-            kind: "time_unit",
+            kind: prompt.kind === "clarify_time" ? "clarify_time" : "time_unit",
             options: [
               { id: "h", label: writer.text("report.hours"), value: `hours:${value}` },
               { id: "m", label: writer.text("report.minutes"), value: `minutes:${value}` },
@@ -377,34 +406,10 @@ export function handleReportAnswer(
         );
         return;
       }
+      if (prompt.kind === "clarify_time") return writer.say("report.askTime");
       if (usableReading(external.interpretation))
         return handleReportMessage(writer, { kind: "message", text, media: [] }, external);
       return invalid(writer, duration.reason, { unit: "hours", stated: duration.statedUnit ?? "" });
-    }
-    case "time_unit": {
-      const typed = text?.trim().toLowerCase() ?? "";
-      const chosen =
-        option ??
-        (typed === "1" || typed.startsWith("h")
-          ? prompt.options[0]
-          : typed === "2" || typed.startsWith("m")
-            ? prompt.options[1]
-            : undefined);
-      const [unit, value] = (chosen?.value ?? "").split(":");
-      const duration = parseDurationAnswer(`${value ?? ""} ${unit ?? ""}`);
-      if (!duration.ok) {
-        return offChoice(writer, plan, external, () =>
-          promptNextStep(writer, draft, external.catalog)
-        );
-      }
-      apply(work, [
-        {
-          field: "timeSpentMinutes",
-          value: duration.minutes,
-          provenance: gardenerFact(sourceEntryId, duration.original, duration.unit),
-        },
-      ]);
-      break;
     }
     case "title":
     case "feedback":

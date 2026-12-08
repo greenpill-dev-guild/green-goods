@@ -34,10 +34,12 @@ export function formatDetail(input: WorkInput, value: unknown): string {
 function askedQuestions(writer: ConversationWriter, draft: DraftRecord): ReportRequirement[] {
   return promptsAsked(writer.core, "draft", draft.id).flatMap(
     ({ kind, fieldKey }): ReportRequirement[] => {
-      if (kind === "field") return fieldKey ? [{ kind: "detail", key: fieldKey }] : [];
+      if (kind === "field" || kind === "clarify_count")
+        return fieldKey ? [{ kind: "detail", key: fieldKey }] : [];
       if (kind === "fields")
         return (fieldKey ?? "").split(",").map((key) => ({ kind: "detail", key }));
-      if (kind === "time" || kind === "time_unit") return [{ kind: "time" }];
+      if (kind === "time" || kind === "time_unit" || kind === "clarify_time")
+        return [{ kind: "time" }];
       if (kind === "title" || kind === "feedback") return [{ kind }];
       return kind === "evidence" ? [{ kind: "evidence", minimum: 0, have: 0 }] : [];
     }

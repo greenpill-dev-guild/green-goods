@@ -144,7 +144,8 @@ export function handleReportMessage(
       sourceEntryId,
       scope,
       fill,
-      plan.media.length === 0 ? text : null
+      text,
+      plan.media.length === 0
     );
   } else {
     if (text && ctx.draft && !work.content.feedback)
