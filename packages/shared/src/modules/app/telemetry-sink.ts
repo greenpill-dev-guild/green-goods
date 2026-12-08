@@ -34,6 +34,7 @@ export interface TelemetrySink {
   getDistinctId?(): string;
   register?(properties: Record<string, unknown>): void;
   isReady?(): boolean;
+  setReplayPath?(pathname: string): void;
 }
 
 type HeldCall =

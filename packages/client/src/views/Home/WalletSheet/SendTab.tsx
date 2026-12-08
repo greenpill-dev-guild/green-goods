@@ -32,6 +32,8 @@ import { GoodDollarFeeSummary } from "./Send/GoodDollarFeeSummary";
 import { ReceiveView } from "./Send/ReceiveView";
 import { RecipientPicker } from "./Send/RecipientPicker";
 import { ReviewStep } from "./Send/ReviewStep";
+import { ValrCashOutAction } from "./Send/ValrCashOutAction";
+import { isDignityGardener, VALR_CASH_OUT_NETWORK, VALR_CASH_OUT_TOKEN } from "./Send/valrCashOut";
 import { WalletSupportHistory } from "./Send/WalletSupportHistory";
 
 const WALLET_MODES: ReadonlyArray<{ value: WalletMode; labelId: string }> = [
@@ -57,6 +59,14 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
   const sendMutation = useSendToken();
   const celoWallet = useCeloWallet();
   const { data: gardens } = useGardens();
+  const cashOutSponsored = isSmartAccountAuthMode(authMode);
+  const cashOutAccount =
+    primaryAddress &&
+    chainId === VALR_CASH_OUT_NETWORK.id &&
+    (authMode === "wallet" || cashOutSponsored) &&
+    isDignityGardener(gardens, primaryAddress)
+      ? primaryAddress
+      : null;
   const eligibleCeloRecipients = React.useMemo(
     () =>
       new Set(
@@ -216,7 +226,22 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
                     balanceLoading: celoWallet.balanceLoading,
                     details: <CeloWalletStatus wallet={celoWallet} />,
                   }
-                : {}),
+                : cashOutAccount &&
+                    token.chainId === VALR_CASH_OUT_NETWORK.id &&
+                    token.address.toLowerCase() === VALR_CASH_OUT_TOKEN?.address.toLowerCase()
+                  ? {
+                      details: (
+                        <ValrCashOutAction
+                          key={`${authMode}:${cashOutAccount}`}
+                          account={cashOutAccount}
+                          sponsored={cashOutSponsored}
+                          token={token}
+                          isOnline={isOnline}
+                          sendMutation={sendMutation}
+                        />
+                      ),
+                    }
+                  : {}),
             }))}
             isLoading={isLoading && celoWallet.balanceLoading}
             isError={isError}

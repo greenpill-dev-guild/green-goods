@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { ActPhaseLine, actPhaseText } from "@/components/ActPhaseLine";
 import { queuedCreationPill } from "./poolPresentation";
-import { rowDueDetail } from "./poolTime";
+import { promiseRowDueDetail } from "./poolTime";
 
 /** A group past its deadline can't be finished; one with none never lapses. */
 export function isPastDeadline(dueDate: bigint | null | undefined, now: number): boolean {
@@ -125,7 +125,9 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
               pending={pill.pending}
               note={note}
               units={units}
-              due={row.groupDueDate ? rowDueDetail(intl, BigInt(row.groupDueDate), now) : null}
+              due={
+                row.groupDueDate ? promiseRowDueDetail(intl, BigInt(row.groupDueDate), now) : null
+              }
               action={
                 // Stacked below 480px of row, so two acts take one button's width; with
                 // no gap their 44px finger boxes fill the 88px row exactly.

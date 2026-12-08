@@ -20,6 +20,11 @@ import { getTelemetrySink, isTelemetryReady } from "./telemetry-sink";
 const IS_DEV = import.meta.env.DEV;
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
+/** Update the recorder after the public router commits a page. */
+export function setBrowserReplayPath(pathname: string): void {
+  getTelemetrySink().setReplayPath?.(pathname);
+}
+
 // EXCEPTION PAYLOAD COMPATIBILITY
 
 /**

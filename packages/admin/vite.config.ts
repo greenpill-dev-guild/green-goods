@@ -16,6 +16,7 @@ import {
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
+import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
 import { telemetryBuildDefines } from "../../scripts/lib/telemetry-build";
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions, type UserConfig } from "vite";
 import mkcert from "vite-plugin-mkcert";
@@ -187,11 +188,19 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // The PostHog upload lane (scripts/ops/upload-sourcemaps.js) sets
   // GG_ENABLE_SOURCEMAPS so a production build emits maps for server-side upload
   // even when Sentry is not configured — that is the current production path.
-  // Sentry upload keeps emitting them too. Any other build (Vercel deploy, local
-  // prod build) sets neither flag and ships no maps.
+  // Staging Vercel builds upload the emitted maps in place. Sentry builds also emit
+  // maps for their existing upload whenever configured.
+  const posthogSourceMaps = stagingPostHogSourceMaps(
+    command,
+    rootDir,
+    "admin",
+    appVersion,
+    shouldUploadSentrySourceMaps
+  );
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
-    command === "build" && (requestedSourceMaps || shouldUploadSentrySourceMaps);
+    command === "build" &&
+    (requestedSourceMaps || shouldUploadSentrySourceMaps || Boolean(posthogSourceMaps));
   const sentryDsn = resolveAdminSentryDsn();
   const sentryEnvironment = resolveSentryEnvironment(mode);
   // The Sentry environment above is the last reader of Vercel's VITE_-prefixed copies.
@@ -241,6 +250,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   }
 
   const plugins = [
+    posthogSourceMaps,
     devTunnelPlugin(),
     hubInstallPlugin(createHubInstallBranding(resolveHubFlavor(process.env))),
     // Below the browser minimum every Hub page shows an update screen.

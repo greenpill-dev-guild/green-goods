@@ -1,17 +1,27 @@
 import { GardenJoinRequestTransportError } from "@green-goods/shared/modules/garden-join-requests";
 import type { Address } from "@green-goods/shared/types/domain";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const loadQueue = vi.fn(
-  async (): Promise<{
+  async (
+    _options?: unknown
+  ): Promise<{
     ok: boolean;
     items: never[];
     countGrant?: { token: string; expiresAt: number };
-  }> => ({ ok: true, items: [] })
+  } | null> => ({ ok: true, items: [] })
 );
+// The steward read grant from Hub sign-in (PRD-1694): whether one is kept as the page opens, and
+// whether asking for the signature earns one.
+let grantAtStart = false;
+let grantFromSignature = true;
+let grantError: Error | null = null;
+let setGrantForTest: (hasGrant: boolean) => void = () => {};
+const requestStewardGrant = vi.fn();
 const resolveRequest = vi.fn(async () => ({ ok: true, pendingOnchainMembership: false }));
 let rateLimitedRecently = false;
 let mutationError: Error | null = null;
@@ -34,26 +44,52 @@ const addSteward = vi.fn(
 vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
   useAwaitingJoinRequests: () => new Set<string>(),
   useGardenJoinRequestAvailability: (kind?: string) => kind !== "steward_access" || stewardship,
-  useGardenJoinRequests: () => ({
-    queue: [
-      {
-        id: "request-1",
-        kind: stewardship ? "steward_access" : "garden_membership",
-        accountAddress: "0x2222222222222222222222222222222222222222",
-        displayName: "Maya",
-        note: "I can help with seedlings.",
-        state: "pending",
-        revision: 0,
-        requestedAt: "2026-08-27T12:00:00.000Z",
+  useStewardReadGrant: () => {
+    const [hasGrant, setHasGrant] = useState(grantAtStart);
+    setGrantForTest = setHasGrant;
+    return {
+      hasGrant,
+      grantExpiresAt: hasGrant ? 4_000_000_000 : undefined,
+      isRequesting: false,
+      error: grantError,
+      request: async () => {
+        requestStewardGrant();
+        setHasGrant(grantFromSignature);
+        return grantFromSignature;
       },
-    ],
-    nextCursor: undefined,
-    queueState: { isLoading: false, error: null },
-    mutationState: { isLoading: false, error: mutationError },
-    rateLimitedRecently,
-    loadQueue,
-    resolveRequest,
-  }),
+    };
+  },
+  useGardenJoinRequests: () => {
+    // Loading moves as a real read does, so the read the page starts by itself sees it change.
+    const [isLoading, setIsLoading] = useState(false);
+    return {
+      queue: [
+        {
+          id: "request-1",
+          kind: stewardship ? "steward_access" : "garden_membership",
+          accountAddress: "0x2222222222222222222222222222222222222222",
+          displayName: "Maya",
+          note: "I can help with seedlings.",
+          state: "pending",
+          revision: 0,
+          requestedAt: "2026-08-27T12:00:00.000Z",
+        },
+      ],
+      nextCursor: undefined,
+      queueState: { isLoading, error: null },
+      mutationState: { isLoading: false, error: mutationError },
+      rateLimitedRecently,
+      loadQueue: async (options?: unknown) => {
+        setIsLoading(true);
+        try {
+          return await loadQueue(options);
+        } finally {
+          setIsLoading(false);
+        }
+      },
+      resolveRequest,
+    };
+  },
 }));
 
 vi.mock("@green-goods/shared/hooks/garden/useGardenOperations", () => ({
@@ -124,6 +160,65 @@ describe("CommunityJoinRequests", () => {
     rateLimitedRecently = false;
     mutationError = null;
     stewardship = false;
+    grantAtStart = false;
+    grantFromSignature = true;
+    grantError = null;
+  });
+
+  it("renews the account-wide grant when a shown queue has lost it, then reads again", async () => {
+    grantAtStart = true;
+    const user = userEvent.setup();
+    renderQueue();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument()
+    );
+    expect(loadQueue).toHaveBeenCalledOnce();
+
+    // The grant lapsed or was refused while the queue was on screen.
+    act(() => setGrantForTest(false));
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledTimes(2));
+  });
+
+  it("says why the sign-in grant could not be kept, and offers to ask again", () => {
+    grantError = new GardenJoinRequestTransportError("down", 503, "provider_unavailable");
+    renderQueue();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This isn’t available right now. Please try again later."
+    );
+    expect(screen.getByRole("button", { name: "Check Who's Asking" })).toBeEnabled();
+  });
+
+  it("shows who is asking as the page opens, with no signature, after Hub sign-in (PRD-1694)", async () => {
+    grantAtStart = true;
+    const onRead = vi.fn();
+    renderQueue(onRead);
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledWith({ allowSignature: false }));
+    await waitFor(() => expect(onRead).toHaveBeenCalledWith("garden_membership", 1));
+    expect(requestStewardGrant).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Check Who's Asking" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
+
+  it("reads on its own once, and leaves a refused or failed read to the steward's button", async () => {
+    grantAtStart = true;
+    loadQueue.mockRejectedValueOnce(new Error("refused"));
+    renderQueue();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledOnce());
+    // Give a looping read every chance to run again.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(loadQueue).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Check Who's Asking" })).toBeInTheDocument();
+  });
+
+  it("reads nothing when the sign-in signature was declined, until the steward asks", async () => {
+    grantFromSignature = false;
+    const user = userEvent.setup();
+    renderQueue();
+    await user.click(screen.getByRole("button", { name: "Check Who's Asking" }));
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    expect(loadQueue).not.toHaveBeenCalled();
   });
 
   it("loads explicitly and welcomes through the on-chain membership operation first", async () => {
@@ -131,7 +226,9 @@ describe("CommunityJoinRequests", () => {
     renderQueue();
     expect(loadQueue).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Check Who's Asking" }));
-    expect(loadQueue).toHaveBeenCalledOnce();
+    // The click asks for the one sign-in signature; the queue reads with the grant it earns.
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledOnce());
 
     await user.click(screen.getByRole("button", { name: "Welcome" }));
     await waitFor(() => expect(addGardener).toHaveBeenCalledOnce());

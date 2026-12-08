@@ -38,12 +38,13 @@ const commitment = (overrides = {}) => ({
 });
 function setup({
   works = [] as unknown[],
+  hiddenWorks = [] as unknown[],
   reviews = [] as unknown[],
   events = [] as unknown[],
   commitments = [commitment()] as unknown[],
   excluded = [] as string[],
 } = {}) {
-  const easQuery = vi.fn().mockResolvedValue({ data: { works, reviews } });
+  const easQuery = vi.fn().mockResolvedValue({ data: { works, hiddenWorks, reviews } });
   const indexerQuery = vi.fn().mockImplementation((_query, _variables, operation) =>
     Promise.resolve({
       data:
@@ -146,7 +147,7 @@ describe("getGardenMemberContributions", () => {
       status: "unavailable",
     });
   });
-  it("excludes rehearsal work and its reviews without filtering feedback text", async () => {
+  it("can count a visible review whose feedback mentions hidden work", async () => {
     const { read, easQuery } = setup({
       reviews: [
         attestation(100, true, {
@@ -162,12 +163,41 @@ describe("getGardenMemberContributions", () => {
     expect(easQuery.mock.calls[0][1].works.id.notIn).toEqual([uid(1)]);
     expect(easQuery.mock.calls[0][1].reviews).not.toHaveProperty("decodedDataJson");
   });
+  it("uses the hidden submission date when the member reviews another gardener's hidden work", async () => {
+    const hiddenSubmission = attestation(100);
+    const reviewedSubmission = attestation(150, false, { attester: otherAccount });
+    const excluded = [hiddenSubmission.id, reviewedSubmission.id];
+    const { read, easQuery } = setup({
+      hiddenWorks: [hiddenSubmission],
+      reviews: [
+        attestation(200, true, {
+          decodedDataJson: JSON.stringify([
+            { name: "workUID", value: { value: reviewedSubmission.id } },
+          ]),
+        }),
+      ],
+      excluded,
+    });
+    expect((await read())[account]).toEqual({ status: "recorded", at: 100000 });
+    expect(easQuery.mock.calls[0][1].hiddenWorks.id.in).toEqual(excluded);
+  });
+
+  it("uses the latest visible submission when a member also sent more recent hidden work", async () => {
+    const { read } = setup({
+      works: [attestation(80)],
+      hiddenWorks: [attestation(100)],
+      excluded: [uid(100)],
+    });
+    expect((await read())[account]).toEqual({ status: "recorded", at: 80000 });
+  });
+
   it("pages past hidden reviews to find an older public review", async () => {
     const { read, easQuery } = setup({ excluded: [uid(1)] });
     easQuery
       .mockResolvedValueOnce({
         data: {
           works: [],
+          hiddenWorks: [],
           reviews: Array.from({ length: 50 }, (_, i) => attestation(1000 - i, true)),
         },
       })

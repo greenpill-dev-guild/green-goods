@@ -24,21 +24,27 @@ interface QRScannerProps {
   onResult: (address: Address) => void;
   onClose: () => void;
   scannerPort?: BarcodeScannerPort;
+  depositChainId?: number;
 }
 
 /** Reads `0x…` or `ethereum:0x…` QR payloads and resolves them to an address. */
-function extractAddress(raw: string): Address | null {
-  const value = raw
-    .trim()
-    .replace(/^ethereum:/i, "")
-    .split(/[?@]/)[0];
-  return isAddress(value) ? (value as Address) : null;
+function extractAddress(raw: string, depositChainId?: number): Address | null {
+  const target = raw.trim().replace(/^ethereum:/i, "");
+  // A deposit QR may name its network. Payment requests and other networks are not deposits.
+  if (depositChainId !== undefined) {
+    const match = /^(0x[\da-f]{40})(?:@(\d+))?$/i.exec(target);
+    if (!match || (match[2] && match[2] !== String(depositChainId))) return null;
+    return isAddress(match[1]) ? match[1] : null;
+  }
+  const address = target.split(/[?@]/)[0];
+  return isAddress(address) ? address : null;
 }
 
 export function QRScanner({
   onResult,
   onClose,
   scannerPort = browserBarcodeScanner,
+  depositChainId,
 }: QRScannerProps) {
   const { formatMessage } = useIntl();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -57,8 +63,11 @@ export function QRScanner({
         if (!videoRef.current) return;
         const rawValue = await scannerPort.scan(videoRef.current, controller.signal);
         if (controller.signal.aborted) return;
-        const address = extractAddress(rawValue);
+        const address = extractAddress(rawValue, depositChainId);
         if (address) onResult(address);
+        else if (depositChainId !== undefined) {
+          setError(formatMessage({ id: "app.cashOut.invalidAddress" }));
+        }
       } catch {
         if (controller.signal.aborted) return;
         setError(formatMessage({ id: "app.send.qr.permissionDenied" }));
@@ -66,7 +75,7 @@ export function QRScanner({
     })();
 
     return () => controller.abort();
-  }, [formatMessage, onResult, scannerPort]);
+  }, [depositChainId, formatMessage, onResult, scannerPort]);
 
   return (
     <div className="space-y-3 rounded-lg border border-stroke-soft-200 bg-bg-white-0 p-3">

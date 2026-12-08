@@ -9,6 +9,16 @@ const REPORTING_LOCATOR =
   /(\/agent\/reporting\/(?:recover\/)?)[A-Za-z0-9_-]{16,}(?:\?[^\s#"'<>]*)?/g;
 const REPORTING_PAGE = /^\/agent\/reporting\/(?!permissions\/?$)./;
 
+/** Replay also excludes the reporting permissions screen. */
+export function isReportingReplayPath(pathname: string): boolean {
+  try {
+    pathname = decodeURI(pathname);
+  } catch {
+    // A malformed escape does not make a recognizable reporting prefix safe.
+  }
+  return /^\/agent\/reporting(?:\/|$)/i.test(pathname);
+}
+
 export function redactPrivatePaths(value: string): string {
   return value.replace(REPORTING_LOCATOR, "$1:requestId");
 }

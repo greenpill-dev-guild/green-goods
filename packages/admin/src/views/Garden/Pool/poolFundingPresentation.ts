@@ -48,6 +48,15 @@ export function shortAddress(address: Address): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
+export function fundingStateVariant(
+  state: PoolFundingState
+): "success" | "warning" | "error" | "neutral" {
+  if (state === "healthy" || state === "no-demand") return "success";
+  if (state === "low") return "warning";
+  if (state === "insufficient") return "error";
+  return "neutral";
+}
+
 export function fundingStateMessage(state: PoolFundingState, intl: IntlShape): string {
   const messages: Record<PoolFundingState, { id: string; defaultMessage: string }> = {
     unavailable: {

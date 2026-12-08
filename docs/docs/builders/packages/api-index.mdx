@@ -32,7 +32,7 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:33329b831540629b1423a83355f2c7ecd2a16bc7308bb04bed633ffb457d2f33"
+source_digest: "sha256:c81ad3a8c5866b61907e201686bf302ea78417fa142a0da60db86767fd175dce"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
@@ -86,6 +86,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 | `/public/gardens/:garden/join-requests/:requestId/resolve` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
 | `/public/gardens/:garden/join-requests/count` | `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
 | `/public/gardens/:garden/join-requests/me` | `DELETE`, `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
+| `/public/join-requests/steward-grant` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
 | `/public/passkeys/rpc` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.passkeyDirectory` | `routes/passkey-directory.ts` |
 | `/public/profile-avatars/:chainId` | `GET`, `OPTIONS` | `PROFILE_AVATAR_BATCH_ROUTE` | `routes/profile-avatars.ts` |
 | `/public/profile-avatars/:chainId/:address` | `GET`, `OPTIONS`, `POST` | `PROFILE_AVATAR_ROUTE` | `routes/profile-avatars.ts` |

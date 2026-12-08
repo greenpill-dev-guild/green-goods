@@ -4,6 +4,7 @@ import { useSignMessage } from "wagmi";
 import {
   GardenJoinRequestTransportError,
   gardenJoinRequestTransport,
+  readQueueWithStewardGrant,
 } from "../../modules/garden-join-requests";
 import {
   createAccountMessageSigner,
@@ -29,6 +30,7 @@ import {
   type GardenJoinRequestFailure,
   trackGardenJoinRequestFailed,
 } from "../../modules/garden-join-requests/analytics";
+import { joinRequestCountGrantScope } from "../../stores/useJoinRequestCountGrantStore";
 import type { Address } from "../../types/domain";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useAuth } from "../auth/useAuth";
@@ -347,22 +349,31 @@ export function useGardenJoinRequests(
     setHasCheckedStatus,
   ]);
 
+  /**
+   * Read a page of the queue. With the steward read grant from Hub sign-in (PRD-1694) no signature
+   * is asked for; a grant the service refuses as invalid or expired is forgotten. Without a usable
+   * grant, `allowSignature: false` reads nothing and answers null, and otherwise a signed list
+   * proof reads the page, as before.
+   */
   const loadQueue = useCallback(
-    async (options: { cursor?: string; append?: boolean } = {}) => {
+    async (options: { cursor?: string; append?: boolean; allowSignature?: boolean } = {}) => {
       const operationScope = scopeKey;
+      const limit = GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE;
+      const page = { limit, ...(options.cursor ? { cursor: options.cursor } : {}) };
+      const grantScope = joinRequestCountGrantScope(chainId, accountAddress);
       setQueueState({ isLoading: true, error: null });
       try {
-        const limit = GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE;
-        const proof = await signProof(
-          "list",
-          { state: "pending", limit },
-          { cursor: options.cursor }
-        );
-        const response = await gardenJoinRequestTransport.list(
-          gardenAddress!,
-          { limit, ...(options.cursor ? { cursor: options.cursor } : {}) },
-          proof
-        );
+        const read = await readQueueWithStewardGrant(grantScope, gardenAddress!, { ...page, kind });
+        let response = typeof read === "string" ? null : read;
+        if (!response && options.allowSignature === false) return null;
+        if (!response) {
+          const proof = await signProof(
+            "list",
+            { state: "pending", limit },
+            { cursor: options.cursor }
+          );
+          response = await gardenJoinRequestTransport.list(gardenAddress!, page, proof);
+        }
         if (isCurrentScope(operationScope)) {
           setQueue((current) =>
             options.append ? [...current, ...response.items] : response.items
@@ -383,7 +394,7 @@ export function useGardenJoinRequests(
         }
       }
     },
-    [gardenAddress, isCurrentScope, scopeKey, signProof]
+    [accountAddress, chainId, gardenAddress, isCurrentScope, kind, scopeKey, signProof]
   );
 
   const resolveRequest = useCallback(
@@ -475,8 +486,8 @@ function failureToShow(
 }
 
 // The declared join-request entrypoint also exposes the service's availability, the dialog's
-// presentation lifecycle, the gardens awaiting review and what a signed queue read does for the
-// waiting count, each kept in its own module.
+// presentation lifecycle, the gardens awaiting review, what a signed queue read does for the
+// waiting count and the steward read grant from Hub sign-in, each kept in its own module.
 export { useGardenJoinRequestActivity } from "./useGardenJoinRequestActivity";
 export {
   useGardenJoinRequestAvailability,
@@ -484,3 +495,4 @@ export {
 } from "./useGardenJoinRequestAvailability";
 export { useAwaitingJoinRequests } from "./useGardenJoinRequestSession";
 export { useJoinRequestCountUpdates } from "./useJoinRequestCount";
+export { useStewardReadGrant } from "./useStewardReadGrant";

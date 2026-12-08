@@ -47,6 +47,8 @@ export function GardenJoinRequestsQueue({ gardenAddress }: { gardenAddress: Addr
     await join
       .loadQueue({ cursor, append: Boolean(cursor) })
       .then((response) => {
+        // Null only for a read that allowed no signature; this one always may sign.
+        if (!response) return;
         setLoaded(true);
         if (response.countGrant) keepCountGrant(response.countGrant);
       })

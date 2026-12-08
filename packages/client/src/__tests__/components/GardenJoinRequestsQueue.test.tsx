@@ -116,6 +116,18 @@ describe("GardenJoinRequestsQueue", () => {
     expect(keepCountGrant).not.toHaveBeenCalled();
   });
 
+  it("treats a read that returned nothing as unchecked, not as an empty queue (PRD-1694)", async () => {
+    queue.current = [];
+    loadQueue.mockResolvedValue(null);
+    renderQueue();
+
+    await userEvent.click(screen.getByRole("button", { name: "Check Who's Asking" }));
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledOnce());
+    expect(screen.queryByText("Nobody is asking to join right now.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check Who's Asking" })).toBeInTheDocument();
+    expect(keepCountGrant).not.toHaveBeenCalled();
+  });
+
   it("keeps the count grant a signed check returns, and asks for the count again after an answer", async () => {
     const countGrant = { token: "grant.token", expiresAt: 4_000_000_000 };
     loadQueue.mockResolvedValue({

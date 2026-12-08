@@ -163,8 +163,7 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
   const canManage = permissions.canManageGarden(garden);
   const canEmergencyPause = permissions.isOwnerOfGarden(garden);
   // layout="sheet" is only rendered by the endowment tab, which supplies a right rail that owns
-  // the contract-details reference and wants a compact inline history (recent activity above the
-  // fold). layout="page" (standalone) keeps both inline and shows the full history.
+  // the contract-details reference and supporters list. layout="page" (standalone) keeps both inline.
   const isEmbedded = layout === "sheet";
   const content = (
     <>
@@ -276,7 +275,7 @@ export default function GardenVaultView({ layout = "page" }: GardenVaultViewProp
         </section>
       )}
 
-      <VaultEventHistory gardenAddress={gardenAddress} initialVisibleCount={isEmbedded ? 5 : 20} />
+      <VaultEventHistory gardenAddress={gardenAddress} />
 
       {!isEmbedded && !vaultsLoading && vaults.length > 0 && (
         <GardenSupporters gardenAddress={gardenAddress} />

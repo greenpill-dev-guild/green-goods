@@ -344,6 +344,24 @@ vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => ({
   useAuthState: () => mockAuthState.current,
 }));
 
+const { mockUseRole, mockUseStewardReadGrant } = vi.hoisted(() => ({
+  mockUseRole: vi.fn(() => ({
+    isSteward: true,
+    isProtocolTeam: false,
+    isProductLead: false,
+    loading: false,
+  })),
+  mockUseStewardReadGrant: vi.fn(),
+}));
+
+vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
+  useRole: () => mockUseRole(),
+}));
+
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
+  useStewardReadGrant: (options: unknown) => mockUseStewardReadGrant(options),
+}));
+
 vi.mock("@green-goods/shared/hooks/blockchain/prefetch", () => ({
   ensureBaseLists: mockEnsureBaseLists,
 }));
@@ -1038,6 +1056,34 @@ describe("CanvasShell access states", () => {
     renderCanvasShell("/review/work");
 
     expect(mockCommitmentCompletionRefresh).toHaveBeenCalled();
+  });
+
+  it("asks a steward for the one join-request signature once the role is known, and never a gardener (PRD-1694)", () => {
+    const role = (overrides: Record<string, unknown>) => ({
+      isSteward: false,
+      isProtocolTeam: false,
+      isProductLead: false,
+      loading: false,
+      ...overrides,
+    });
+
+    mockUseRole.mockReturnValue(role({ isSteward: true, loading: true }));
+    renderCanvasShell("/review/work");
+    expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: false });
+
+    for (const [overrides, asks] of [
+      [{ isSteward: true }, true],
+      [{ isSteward: true, role: "deployer" }, true],
+      [{ isProtocolTeam: true }, true],
+      [{ isProductLead: true }, true],
+      [{ role: "deployer" }, false],
+      [{ role: "user" }, false],
+    ] as const) {
+      mockUseStewardReadGrant.mockClear();
+      mockUseRole.mockReturnValue(role(overrides));
+      renderCanvasShell("/review/work");
+      expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: asks });
+    }
   });
 
   it("keeps CanvasLayout as the ready shell for direct canvas bookmarks", () => {

@@ -2,7 +2,11 @@ import { type CaptureResult, posthog } from "posthog-js";
 import { flushCrashReports } from "./crash-reports";
 import { classifyExternalError, externalErrorTags } from "./external-errors";
 import { getAppContext, restoreExceptionTopLevelProps, track } from "./posthog";
-import { isReportingCeremonyPath, redactPrivatePaths } from "./private-paths";
+import {
+  isReportingCeremonyPath,
+  isReportingReplayPath,
+  redactPrivatePaths,
+} from "./private-paths";
 import { getTelemetrySegmentation } from "./telemetry-context";
 import { registerTelemetrySink } from "./telemetry-sink";
 import { setEnsRegistrationEnabled } from "../ens/registration-rollout";
@@ -161,7 +165,31 @@ export function dropDevelopmentHostExceptions(event: CaptureResult | null): Capt
 }
 
 // Element-level capture can carry what a ceremony page displays: pairing codes, accounts, reports.
-const CEREMONY_ELEMENT_EVENTS = new Set(["$snapshot", "$autocapture", "$rageclick", "$dead_click"]);
+const CEREMONY_ELEMENT_EVENTS = new Set(["$autocapture", "$rageclick", "$dead_click"]);
+
+function isReportingReplayLocation(location: Pick<Location, "pathname" | "hash">): boolean {
+  const hash = location.hash ?? "";
+  const hashPath = hash.startsWith("#/") ? (hash.slice(1).split(/[?#]/, 1)[0] ?? "") : "";
+  return isReportingReplayPath(location.pathname) || isReportingReplayPath(hashPath);
+}
+
+function isReportingReplayPage(): boolean {
+  return typeof window !== "undefined" && isReportingReplayLocation(window.location);
+}
+
+function hasReportingReplayFrame(frames: unknown): boolean {
+  if (!Array.isArray(frames)) return false;
+  // rrweb type 4 identifies the recorded page, even when the batch is sent after navigation.
+  return frames.some((frame) => {
+    const href = frame?.data?.href;
+    if (frame?.type !== 4 || typeof href !== "string") return false;
+    try {
+      return isReportingReplayLocation(new URL(href, "https://greengoods.invalid"));
+    } catch {
+      return false;
+    }
+  });
+}
 
 function redactStrings(value: unknown, depth: number): unknown {
   if (typeof value === "string") return redactPrivatePaths(value);
@@ -175,6 +203,12 @@ function redactStrings(value: unknown, depth: number): unknown {
 /** Keep reporting ceremony links and page content out of analytics. */
 export function protectReportingCeremonies(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
+  if (
+    event.event === "$snapshot" &&
+    (isReportingReplayPage() || hasReportingReplayFrame(event.properties?.$snapshot_data))
+  ) {
+    return null;
+  }
   const onCeremony =
     typeof window !== "undefined" && isReportingCeremonyPath(window.location.pathname);
   if (onCeremony && CEREMONY_ELEMENT_EVENTS.has(event.event)) return null;
@@ -198,9 +232,12 @@ export function protectReportingCeremonies(event: CaptureResult | null): Capture
 export function initializePostHog(apiKey: string): void {
   if (!apiKey || initializedKey === apiKey) return;
 
+  let replayBlocked = isReportingReplayPage();
   posthog.init(apiKey, {
     api_host: POSTHOG_API_HOST,
     capture_exceptions: true,
+    disable_session_recording: replayBlocked,
+    session_recording: { maskAllInputs: true },
     before_send: [
       protectReportingCeremonies,
       dropDevelopmentHostExceptions,
@@ -244,6 +281,13 @@ export function initializePostHog(apiKey: string): void {
     getDistinctId: () => posthog.get_distinct_id(),
     register: (properties) => posthog.register(properties),
     isReady: () => typeof posthog.config?.api_host === "string",
+    setReplayPath: (pathname) => {
+      const blocked = isReportingReplayPath(pathname);
+      if (blocked === replayBlocked) return;
+      replayBlocked = blocked;
+      if (blocked) posthog.stopSessionRecording();
+      else posthog.startSessionRecording();
+    },
   });
   // Crashes from before the transport existed, this visit or an earlier one, go out now, and any
   // that wait for a connection go out when it returns. The listener lives as long as the page.

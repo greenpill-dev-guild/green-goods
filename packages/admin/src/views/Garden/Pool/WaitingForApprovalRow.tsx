@@ -226,11 +226,12 @@ export function WaitingForApprovalRow({
           onClick: onApprove,
         };
     action = (
-      <>
+      <div className="flex w-full items-center gap-2">
         <Button
           type="button"
-          emphasis="tertiary"
-          size="compact"
+          emphasis="secondary"
+          size="sm"
+          className="flex-1"
           onClick={onDecline}
           disabled={disabled}
         >
@@ -243,14 +244,15 @@ export function WaitingForApprovalRow({
           <Button
             type="button"
             emphasis="primary"
-            size="compact"
+            size="sm"
+            className="flex-1"
             onClick={primary.onClick}
             disabled={disabled}
           >
             {primary.label}
           </Button>
         ) : null}
-      </>
+      </div>
     );
   }
 
@@ -351,23 +353,39 @@ export function QueueRowFrame({
   tag: { tag: { label: string; tone: ItemRowTone }; detail: string } | null;
 }) {
   const heading = (
-    <>
-      <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
-        {/* The name keeps its length and the age gives way first (D6); only a
-          name wider than the whole line is cut. */}
-        <span className="max-w-full shrink-0 truncate type-body text-text-sub">{who}</span>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="max-w-full min-w-0 truncate type-body font-semibold text-text-strong">
+          {who}
+        </span>
         {marker}
-        {when}
+        {tag ? (
+          <StatusBadge
+            variant={tag.tag.tone}
+            size="sm"
+            showIcon={false}
+            className="min-w-0 max-w-full shrink-0 whitespace-nowrap"
+            title={tag.tag.label}
+          >
+            <span className="min-w-0 truncate">{tag.tag.label}</span>
+          </StatusBadge>
+        ) : null}
       </span>
-      <span className="mt-0.5 block truncate type-meta text-text-sub" title={line}>
+      <span className="line-clamp-2 type-meta text-text-sub" title={line}>
         {line}
       </span>
-    </>
+      {tag?.detail ? (
+        <span className="truncate type-meta text-text-sub" title={tag.detail}>
+          {tag.detail}
+        </span>
+      ) : null}
+      {when ? <span className="block">{when}</span> : null}
+    </div>
   );
   return (
     <li
       className={cn(
-        "grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 ps-3",
+        "flex flex-col gap-3 rounded-(--gg-row-radius) bg-bg-weak p-3",
         directionEdgeClass(direction),
         isNew && "bg-information-lighter"
       )}
@@ -377,38 +395,14 @@ export function QueueRowFrame({
       {onOpen ? (
         <AdminListRow
           onClick={onOpen}
-          className="min-w-0 rounded-[var(--m3-shape-sm)] border-0 bg-transparent px-1 py-0.5"
+          className="min-w-0 rounded-sm border-0 bg-transparent p-0 text-left"
         >
           {heading}
         </AdminListRow>
       ) : (
-        // A row whose promise isn't read yet opens nothing, so it is text, not a button.
-        <div className="min-w-0 px-1 py-0.5">{heading}</div>
+        <div className="min-w-0">{heading}</div>
       )}
-      <div className="flex min-h-7 items-center justify-end gap-1">{action}</div>
-      {tag ? (
-        <p className="col-span-2 mt-1 flex min-w-0 items-center gap-2 px-1">
-          {/* The line takes only the room the pill leaves; the pill, which can name a person,
-              gives way only when it alone is wider than the row. */}
-          <StatusBadge
-            variant={tag.tag.tone}
-            size="sm"
-            showIcon={false}
-            className="min-w-0 max-w-full whitespace-nowrap"
-            title={tag.tag.label}
-          >
-            <span className="min-w-0 truncate">{tag.tag.label}</span>
-          </StatusBadge>
-          {tag.detail ? (
-            <span
-              className="min-w-0 flex-1 basis-0 truncate type-meta text-text-soft"
-              title={tag.detail}
-            >
-              {tag.detail}
-            </span>
-          ) : null}
-        </p>
-      ) : null}
+      {action ? <div className="flex min-h-8 items-center gap-2">{action}</div> : null}
     </li>
   );
 }

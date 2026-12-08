@@ -314,6 +314,8 @@ const RECORDED_ELSEWHERE: Record<string, string> = {
   "blockchain/useTransactionSender.ts": "the primitive itself; its callers record the act",
   "garden/createGardenOperation.ts": "member changes record admin_member_*",
   "garden/useGardenJoinRequests.ts": "signs an API session, not a send; garden_join_request_*",
+  "garden/useStewardReadGrant.ts":
+    "signs the Hub sign-in for a read grant (PRD-1694), not a send; logs a refused grant",
   "yield/useHarvestDistribution.ts": "records admin_harvest_distribution_*",
 };
 

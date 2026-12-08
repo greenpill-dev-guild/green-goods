@@ -6,6 +6,9 @@ import {
   buildGardenJoinProofMessage,
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
+  encodeGardenJoinStewardAuthorization,
+  buildGardenJoinStewardGrantMessage,
+  type GardenJoinStewardGrantProof,
   type GardenJoinProofAction,
   type GardenJoinProofEnvelope,
 } from "@green-goods/shared/public-contracts/join-requests";
@@ -204,6 +207,273 @@ function readCount(
     },
   });
 }
+
+function stewardGrantProof(
+  accountAddress: Address = OPERATOR,
+  overrides: Partial<GardenJoinStewardGrantProof> = {}
+): GardenJoinStewardGrantProof {
+  nonce += 1;
+  return {
+    version: 1,
+    chainId: CHAIN_ID,
+    origin: ORIGIN,
+    accountAddress,
+    nonce: `0x${nonce.toString(16).padStart(64, "0")}`,
+    issuedAt: Math.floor(NOW / 1000),
+    expiresAt: Math.floor(NOW / 1000) + 300,
+    signature: "0x1234",
+    ...overrides,
+  };
+}
+
+function requestStewardGrant(app: ReturnType<typeof createServer>, body: unknown, origin = ORIGIN) {
+  return app.request("/public/join-requests/steward-grant", {
+    method: "POST",
+    headers: {
+      origin,
+      "x-gg-test-socket-ip": "198.51.100.10",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function listWithAuthorization(
+  app: ReturnType<typeof createServer>,
+  authorization: string | undefined,
+  kind?: string
+) {
+  const query = kind ? `&kind=${encodeURIComponent(kind)}` : "";
+  return app.request(`/public/gardens/${GARDEN}/join-requests?state=pending&limit=25${query}`, {
+    headers: {
+      origin: ORIGIN,
+      "x-gg-test-socket-ip": "198.51.100.10",
+      ...(authorization ? { authorization } : {}),
+    },
+  });
+}
+
+describe("steward read grant (PRD-1694)", () => {
+  it("lets a steward list who is asking, notes included, with no signature after sign-in", async () => {
+    const signatureVerifier = vi.fn(async () => true);
+    const { app, chainReader } = createApp({ signatureVerifier });
+    await submit(app);
+    await submitSteward(app);
+
+    const issued = await requestStewardGrant(app, { proof: stewardGrantProof() });
+    expect(issued.status).toBe(200);
+    const { grant } = await issued.json();
+    expect(grant.expiresAt).toBe(Math.floor(NOW / 1000) + 30 * 24 * 60 * 60);
+
+    signatureVerifier.mockClear();
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      displayName: "Maya",
+      note: "I would like to help with the food forest.",
+    });
+    const stewardQueue = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token),
+      "steward_access"
+    );
+    expect((await stewardQueue.json()).items).toHaveLength(1);
+    const counted = await readCount(app, encodeGardenJoinStewardAuthorization(grant.token));
+    expect(await counted.json()).toEqual({ ok: true, waiting: 2 });
+    expect(signatureVerifier).not.toHaveBeenCalled();
+    expect(chainReader.canManage).toHaveBeenCalledWith(GARDEN, OPERATOR);
+  });
+
+  it("verifies the sign-in message with the account's real signature, once", async () => {
+    const account = privateKeyToAccount(`0x${"ab".repeat(32)}`);
+    const verifier = createGardenJoinRequestSignatureVerifier({
+      chain: arbitrum,
+      rpcUrl: "http://127.0.0.1:3009",
+    });
+    const { app } = createApp({ signatureVerifier: verifier });
+    const unsigned = stewardGrantProof(account.address.toLowerCase() as Address);
+    const { signature: _unused, ...message } = unsigned;
+    const signature = await account.signMessage({
+      message: buildGardenJoinStewardGrantMessage(message),
+    });
+    const signed = { ...unsigned, signature };
+
+    expect((await requestStewardGrant(app, { proof: signed })).status).toBe(200);
+    // A proof is used once.
+    expect((await requestStewardGrant(app, { proof: signed })).status).toBe(401);
+    // Another account's address under the same signature is refused.
+    // Another account's address under the same signature is refused: the account has no code
+    // that could vouch for it either.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ jsonrpc: "2.0", id: 1, result: "0x" }))
+    );
+    try {
+      const forged = { ...signed, accountAddress: OPERATOR, nonce: stewardGrantProof().nonce };
+      const refused = await requestStewardGrant(app, { proof: forged });
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).not.toHaveProperty("grant");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("returns nothing to an account that is not a steward of the garden, names and notes least of all", async () => {
+    const { app } = createApp();
+    await submit(app);
+    const issued = await requestStewardGrant(app, { proof: stewardGrantProof(APPLICANT) });
+    const { grant } = await issued.json();
+
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(listed.status).toBe(403);
+    const body = await listed.json();
+    expect(body).not.toHaveProperty("items");
+    expect(JSON.stringify(body)).not.toContain("Maya");
+    expect(JSON.stringify(body)).not.toContain("food forest");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(grant.token))).status).toBe(
+      403
+    );
+  });
+
+  it("refuses a missing, expired, tampered or other-chain grant before reading the role", async () => {
+    let now = NOW;
+    const { app, chainReader, countGrants } = createApp({ now: () => now });
+    await submit(app);
+    const { grant } = await (await requestStewardGrant(app, { proof: stewardGrantProof() })).json();
+    chainReader.canManage.mockClear();
+
+    // No authorization at all asks for a signed proof, and reads nothing.
+    const missing = await listWithAuthorization(app, undefined);
+    expect([400, 401]).toContain(missing.status);
+    expect(await missing.json()).not.toHaveProperty("items");
+
+    const [payload, mac] = grant.token.split(".");
+    const tampered = `${payload}.${mac.slice(0, -2)}xx`;
+    const otherChain = countGrants.issueStewardRead(
+      { chainId: 1, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    // A count grant reads one number, never the queue.
+    const countOnly = countGrants.issue(
+      { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    for (const token of [tampered, otherChain, countOnly, "not-a-token"]) {
+      const refused = await listWithAuthorization(app, encodeGardenJoinStewardAuthorization(token));
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).not.toHaveProperty("items");
+    }
+
+    now = NOW + 30 * 24 * 60 * 60 * 1000;
+    const expired = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).not.toHaveProperty("items");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(grant.token))).status).toBe(
+      401
+    );
+    expect(chainReader.canManage).not.toHaveBeenCalled();
+  });
+
+  it("accepts a sign-in only from the origin it names, and refuses one that names none", async () => {
+    const other = "https://other.greengoods.app";
+    const { app } = createApp({ origins: [other] });
+    // Signed for one allowed origin, sent from another.
+    const elsewhere = await requestStewardGrant(app, { proof: stewardGrantProof() }, other);
+    expect(elsewhere.status).toBe(401);
+    expect(await elsewhere.json()).not.toHaveProperty("grant");
+    // A lookalike page's origin, sent as if from the Hub.
+    const lookalike = await requestStewardGrant(app, {
+      proof: stewardGrantProof(OPERATOR, { origin: "https://greengoods.app.evil.example" }),
+    });
+    expect(lookalike.status).toBe(401);
+    const { origin: _omitted, ...unnamed } = stewardGrantProof();
+    expect((await requestStewardGrant(app, { proof: unnamed })).status).toBe(400);
+    expect(
+      (
+        await requestStewardGrant(app, {
+          proof: stewardGrantProof(OPERATOR, { origin: "http://greengoods.app" }),
+        })
+      ).status
+    ).toBe(400);
+    expect((await requestStewardGrant(app, { proof: stewardGrantProof() })).status).toBe(200);
+  });
+
+  it("keeps count grants and steward grants apart, each under its own key", async () => {
+    const { app, countGrants } = createApp();
+    await submit(app);
+    const countGrant = countGrants.issue(
+      { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    const stewardGrant = countGrants.issueStewardRead(
+      { chainId: CHAIN_ID, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    // A count grant sent as a steward grant reads no queue, and no count either.
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(countGrant)
+    );
+    expect(listed.status).toBe(401);
+    expect(await listed.json()).not.toHaveProperty("items");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(countGrant))).status).toBe(
+      401
+    );
+    // A steward grant sent as a count grant is refused too.
+    expect((await readCount(app, encodeGardenJoinCountAuthorization(stewardGrant))).status).toBe(
+      401
+    );
+    expect(countGrants.verify(countGrant, NOW, "steward_read")).toBeUndefined();
+    expect(countGrants.verify(stewardGrant, NOW, "count")).toBeUndefined();
+  });
+
+  it("refuses an oversized body before reading it, and a proof that expires during verification", async () => {
+    let now = NOW;
+    const signatureVerifier = vi.fn(async () => {
+      // Verification outlasts the proof's five minutes.
+      now = NOW + 301 * 1000;
+      return true;
+    });
+    const { app } = createApp({ signatureVerifier, now: () => now });
+    const padded = await requestStewardGrant(app, {
+      proof: stewardGrantProof(),
+      padding: "x".repeat(8 * 1024),
+    });
+    expect(padded.status).toBe(413);
+    expect(signatureVerifier).not.toHaveBeenCalled();
+
+    const late = await requestStewardGrant(app, { proof: stewardGrantProof() });
+    expect(late.status).toBe(401);
+    expect(await late.json()).not.toHaveProperty("grant");
+  });
+
+  it("refuses a stale or malformed sign-in proof without issuing a grant", async () => {
+    const { app } = createApp();
+    const stale = stewardGrantProof(OPERATOR, {
+      issuedAt: Math.floor(NOW / 1000) - 600,
+      expiresAt: Math.floor(NOW / 1000) - 300,
+    });
+    const expired = await requestStewardGrant(app, { proof: stale });
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).not.toHaveProperty("grant");
+    const wrongChain = await requestStewardGrant(app, {
+      proof: stewardGrantProof(OPERATOR, { chainId: 1 }),
+    });
+    expect(wrongChain.status).toBe(400);
+    expect((await requestStewardGrant(app, {})).status).toBe(400);
+  });
+});
 
 describe("garden join request count", () => {
   it("reads one number with the grant a signed queue read issues, and asks for no signature", async () => {

@@ -13,7 +13,7 @@ import type { Address, Garden } from "../../types/domain";
 import { isAddressInList } from "../../utils/blockchain/address";
 import { usePrimaryAddress } from "../auth/usePrimaryAddress";
 
-/** These public facts are displayed only to this garden's stewards and owners. */
+/** Contribution dates are displayed only to this garden's stewards and owners. */
 export function useGardenMemberContributions({
   garden,
   accounts,

@@ -616,15 +616,16 @@ describe("the issuer's acts in the Promises console", () => {
     expect(within(group).getByText(/1 booked · 2 of 3 open/)).toBeInTheDocument();
   });
 
-  // Decision 3 of the hub-day review: three numbers first, the rest folded.
-  it("leads Your Reserve with what it holds, what is promised and what is booked, and folds the rest", () => {
+  // Decision 3 of the hub-day review: three numbers first, the rest in the Reserve Details dialog.
+  it("leads Your Reserve with what it holds, what is promised and what is booked, and opens Reserve Details for the rest", async () => {
     card(2n * VOUCHER);
     const tiles = screen.getAllByTestId("voucher-reserve-stat");
     expect(tiles.map((tile) => tile.textContent)).toEqual(["In reserve8", "Promised3", "Booked3"]);
-    const details = screen.getByText("Reserve details").closest("details")!;
-    expect(details).not.toHaveAttribute("open");
-    expect(within(details).getByText("Allowance for Riverside Commons")).toBeInTheDocument();
-    expect(within(details).getByText("Issuer cap")).toBeInTheDocument();
+    expect(screen.queryByText("Allowance for Riverside Commons")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reserve Details" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Allowance for Riverside Commons")).toBeInTheDocument();
+    expect(within(dialog).getByText("Issuer cap")).toBeInTheDocument();
   });
 
   it("shows a reward waiting on a used-up allowance, and raises the allowance to what the steward enters", async () => {
@@ -760,7 +761,7 @@ describe("the issuer's acts in the Promises console", () => {
       ).toBeVisible();
     });
 
-    it("shows the allowance ceiling on its own line, and terms that vary by offer", () => {
+    it("shows the allowance ceiling on its own line, and terms that vary by offer", async () => {
       renderWithProviders(
         <VoucherReserveCard
           reserve={{ ...reserve(0n), terms: "varies" }}
@@ -769,12 +770,13 @@ describe("the issuer's acts in the Promises console", () => {
           onRaiseAllowance={vi.fn()}
         />
       );
-      const details = screen.getByText("Reserve details").closest("details")!;
-      expect(within(details).getByText("Allowance ceiling")).toBeInTheDocument();
-      expect(within(details).getByText("Varies by offer")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Reserve Details" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Allowance ceiling")).toBeInTheDocument();
+      expect(within(dialog).getByText("Varies by offer")).toBeInTheDocument();
     });
 
-    it("shows the reserve without a policy, and says Raise Allowance waits on it", () => {
+    it("shows the reserve without a policy, and says Raise Allowance waits on it", async () => {
       renderWithProviders(
         <VoucherReserveCard
           reserve={{
@@ -806,8 +808,32 @@ describe("the issuer's acts in the Promises console", () => {
           "The allowance for promised rewards is used up. It can be raised once your published reserve policy sets an allowance ceiling. Promised rewards don’t set vouchers aside."
         )
       ).toBeInTheDocument();
-      expect(screen.getByText("20 issued")).toBeInTheDocument();
-      expect(screen.getByText("Allowance for promised rewards")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Reserve Details" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("20 issued")).toBeInTheDocument();
+      expect(within(dialog).getByText("Allowance for promised rewards")).toBeInTheDocument();
+    });
+
+    it("keeps the booked holder's name visible on voucher rows on phones", () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("639px"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      try {
+        offers([visit]);
+        const row = screen.getByTestId("pool-commitment-43");
+        expect(within(row).getByText("Mara")).toBeInTheDocument();
+        expect(within(row).getByText("booked")).toBeInTheDocument();
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
     });
   });
 });

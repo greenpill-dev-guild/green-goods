@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {existsSync, realpathSync} from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -149,7 +150,11 @@ export async function checkSearchIndex({
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(__filename)
+) {
   try {
     const result = await checkSearchIndex();
     process.stdout.write(

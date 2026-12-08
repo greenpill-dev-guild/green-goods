@@ -19,6 +19,7 @@ import {
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
+import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
 import { telemetryBuildDefines } from "../../scripts/lib/telemetry-build";
 import { resolveTunnelHmrConfig } from "../../scripts/lib/vite-tunnel-hmr.js";
 import {
@@ -233,11 +234,19 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // The PostHog upload lane (scripts/ops/upload-sourcemaps.js) sets
   // GG_ENABLE_SOURCEMAPS so a production build emits maps for server-side upload
   // even when Sentry is not configured — that is the current production path.
-  // Sentry upload keeps emitting them too. Any other build (Vercel deploy, local
-  // prod build) sets neither flag and ships no maps.
+  // Staging Vercel builds upload the emitted maps in place. Sentry builds also emit
+  // maps for their existing upload whenever configured.
+  const posthogSourceMaps = stagingPostHogSourceMaps(
+    command,
+    rootDir,
+    "client",
+    appVersion,
+    shouldUploadSentrySourceMaps
+  );
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
-    command === "build" && (requestedSourceMaps || shouldUploadSentrySourceMaps);
+    command === "build" &&
+    (requestedSourceMaps || shouldUploadSentrySourceMaps || Boolean(posthogSourceMaps));
   const sentryDsn = resolveClientSentryDsn();
   const sentryEnvironment = resolveSentryEnvironment(mode);
   // The PWA flavor and the Sentry environment above are the last readers of Vercel's
@@ -293,6 +302,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const iconLeaves = createIconLeaves(CLIENT_STARTUP_ROOTS.map((path) => resolve(__dirname, path)));
 
   const plugins = [
+    posthogSourceMaps,
     devTunnelPlugin(),
     pwaHtmlMetadataPlugin(pwaBranding),
     // The page shell paints each static page's real hero before the app loads.

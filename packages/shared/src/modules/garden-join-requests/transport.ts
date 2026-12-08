@@ -1,6 +1,7 @@
 import {
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
+  encodeGardenJoinStewardAuthorization,
   type CreateGardenJoinRequestInput,
   type GardenJoinRequestAvailabilityResponse,
   type GardenJoinProofEnvelope,
@@ -10,12 +11,15 @@ import {
   type GardenJoinRequestKind,
   type GardenJoinRequestQueueResponse,
   type GardenJoinRequestSelfResponse,
+  type GardenJoinRequestStewardGrantResponse,
+  type GardenJoinStewardGrantProof,
   type ResolveGardenJoinRequestInput,
 } from "../../public-contracts/join-requests";
 import type { Address } from "../../types/domain";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const AVAILABILITY_ROUTE = "/public/features/garden-join-requests";
+const STEWARD_GRANT_ROUTE = "/public/join-requests/steward-grant";
 
 export class GardenJoinRequestTransportError extends Error {
   constructor(
@@ -148,6 +152,17 @@ function isCountGrant(value: unknown): boolean {
   return typeof token === "string" && token.length > 0 && Number.isSafeInteger(expiresAt);
 }
 
+function assertQueueResponse(payload: object, kind: GardenJoinRequestKind): void {
+  if (
+    !("items" in payload) ||
+    !Array.isArray(payload.items) ||
+    !payload.items.every((record) => hasRequestKind(record, kind)) ||
+    ("countGrant" in payload && !isCountGrant(payload.countGrant))
+  ) {
+    throw new Error("Invalid garden request queue.");
+  }
+}
+
 function hasRequestKind(record: unknown, kind: GardenJoinRequestKind): boolean {
   return Boolean(
     record &&
@@ -229,15 +244,7 @@ async function request<T>(
         throw new Error("Invalid garden request status.");
       }
     }
-    if (
-      proof?.action === "list" &&
-      (!("items" in payload) ||
-        !Array.isArray(payload.items) ||
-        !payload.items.every((record) => hasRequestKind(record, expectedKind)) ||
-        ("countGrant" in payload && !isCountGrant(payload.countGrant)))
-    ) {
-      throw new Error("Invalid garden request queue.");
-    }
+    if (proof?.action === "list") assertQueueResponse(payload, expectedKind);
     if (
       (proof?.action === "welcome" || proof?.action === "decline") &&
       (!("request" in payload) || !hasRequestKind(payload.request, expectedKind))
@@ -339,18 +346,62 @@ export const gardenJoinRequestTransport = {
     );
   },
 
-  /** The garden's waiting total, or one queue's with `kind`; an older service sends the total. */
+  /**
+   * One queue page read with the steward read grant from Hub sign-in (PRD-1694): no signature.
+   * The service still checks the account's role in this garden before it answers.
+   */
+  async listWithStewardGrant(
+    gardenAddress: Address,
+    options: { limit: number; cursor?: string; kind: GardenJoinRequestKind },
+    token: string,
+    baseUrl?: string
+  ) {
+    const params = new URLSearchParams({ state: "pending", limit: String(options.limit) });
+    if (options.cursor) params.set("cursor", options.cursor);
+    if (options.kind !== "garden_membership") params.set("kind", options.kind);
+    const response = await request<GardenJoinRequestQueueResponse>(
+      `${collectionRoute(gardenAddress)}?${params}`,
+      null,
+      { method: "GET", headers: { Authorization: encodeGardenJoinStewardAuthorization(token) } },
+      baseUrl
+    );
+    assertQueueResponse(response, options.kind);
+    return response;
+  },
+
+  /** Trade the steward's sign-in signature for a steward read grant. */
+  async stewardGrant(proof: GardenJoinStewardGrantProof, baseUrl?: string) {
+    const response = await request<GardenJoinRequestStewardGrantResponse>(
+      STEWARD_GRANT_ROUTE,
+      null,
+      { method: "POST", body: JSON.stringify({ proof }) },
+      baseUrl
+    );
+    if (!isCountGrant(response.grant)) {
+      throw new GardenJoinRequestTransportError("Invalid steward read grant.");
+    }
+    return response.grant;
+  },
+
+  /**
+   * The garden's waiting total, or one queue's with `kind`; an older service sends the total.
+   * `grant` says which grant the token is: a garden's count grant or the steward read grant.
+   */
   async count(
     gardenAddress: Address,
     token: string,
-    options: { kind?: GardenJoinRequestKind } = {},
+    options: { kind?: GardenJoinRequestKind; grant?: "count" | "steward" } = {},
     baseUrl?: string
   ) {
     const query = options.kind ? `?kind=${encodeURIComponent(options.kind)}` : "";
+    const authorization =
+      options.grant === "steward"
+        ? encodeGardenJoinStewardAuthorization(token)
+        : encodeGardenJoinCountAuthorization(token);
     const response = await request<GardenJoinRequestCountResponse>(
       `${collectionRoute(gardenAddress)}/count${query}`,
       null,
-      { method: "GET", headers: { Authorization: encodeGardenJoinCountAuthorization(token) } },
+      { method: "GET", headers: { Authorization: authorization } },
       baseUrl
     );
     if (!Number.isSafeInteger(response.waiting) || response.waiting < 0) {

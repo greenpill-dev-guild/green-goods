@@ -191,7 +191,7 @@ export const commitmentComposerSchema = z
      * garden's Safe once it's kept (seeding only, PRD-1556). Absent is G$ only.
      */
     rewardMatchedUsdc: z.boolean().optional(),
-    /** Exact token units for an individual USDC-only Request, before conversion to base units. */
+    /** Exact USDC units on an individual Request, alone or with Celo settlement. */
     rewardUsdcAmount: z.string().trim().optional(),
   })
   .superRefine((values, context) => {
@@ -235,9 +235,11 @@ export const commitmentComposerSchema = z
     }
     if (values.rewardUsdcAmount !== undefined) {
       if (
-        values.considerationRail !== "ARBITRUM_EXTERNAL" ||
+        (values.considerationRail !== "ARBITRUM_EXTERNAL" &&
+          values.considerationRail !== "CELO_SETTLEMENT") ||
         values.direction !== "REQUEST" ||
-        values.claimType === "GARDEN"
+        values.claimType === "GARDEN" ||
+        values.rewardMatchedUsdc
       ) {
         context.addIssue({
           code: "custom",
@@ -251,7 +253,7 @@ export const commitmentComposerSchema = z
           message: COMMITMENT_COMPOSER_ERROR_IDS.rewardUsdcAmount,
         });
       }
-      return;
+      if (values.considerationRail === "ARBITRUM_EXTERNAL") return;
     }
     if (values.considerationRail === "ARBITRUM_EXTERNAL") {
       if (!addressSchema.safeParse(values.considerationSource).success) {

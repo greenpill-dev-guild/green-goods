@@ -2,6 +2,7 @@ import { isAddress } from "viem";
 import { getEASConfig } from "../../config/blockchain";
 import type { Address } from "../../types/domain";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
+import { logger } from "../app/logger";
 import { withLatestApproval } from "../work/work-list";
 import { readWorkVisibility, type WorkVisibilitySnapshot } from "../work/work-visibility";
 import { readWorkApprovalsForWorks } from "./eas-work-list";
@@ -25,7 +26,7 @@ export type GardenMemberReadiness =
       firstSentAt: number | null;
       /**
        * When the earliest of their approved works was approved (ms), each work by the decision
-       * that stands; null when none of their work stands approved.
+       * that stands; null when there is no approval or the history is only partly read.
        */
       firstApprovedAt: number | null;
     };
@@ -85,16 +86,19 @@ async function readOne(
   let whole = false;
   for (let page = 0; page < MAX_PAGES; page++) {
     signal?.throwIfAborted();
+    // Only the last page needs a probe: an exactly full history is still complete.
+    const take = page === MAX_PAGES - 1 ? PAGE_SIZE + 1 : PAGE_SIZE;
     const { data, error } = await reader.query(
       QUERY,
-      { where, take: PAGE_SIZE, skip: page * PAGE_SIZE },
+      { where, take, skip: page * PAGE_SIZE },
       "getMemberReadinessWorks",
       signal
     );
     if (error || !Array.isArray(data?.attestations)) throw error ?? new Error("Works unavailable");
     // A row that could not be read is one this member's evidence cannot rule out.
-    const rows = validatedAttestations(data.attestations, "getMemberReadinessWorks");
-    if (rows.length < data.attestations.length) throw new Error("Malformed work in evidence");
+    const pageRows = data.attestations.slice(0, PAGE_SIZE);
+    const rows = validatedAttestations(pageRows, "getMemberReadinessWorks");
+    if (rows.length < pageRows.length) throw new Error("Malformed work in evidence");
     for (const row of rows) {
       if (row.attester.toLowerCase() !== account.toLowerCase()) {
         throw new Error("Work outside the member's evidence");
@@ -109,7 +113,7 @@ async function readOne(
         ),
       });
     }
-    if (data.attestations.length < PAGE_SIZE) {
+    if (data.attestations.length < take) {
       whole = true;
       break;
     }
@@ -133,7 +137,10 @@ async function readOne(
     scope.chainId,
     reader
   );
-  if (failedWorkUIDs.length > 0) return { status: "unavailable" };
+  // An unread decision may approve a work or reverse the approval we read.
+  if (failedWorkUIDs.length > 0 || dropped > 0) {
+    throw new Error("Work approvals could not be read in full");
+  }
   const excluded = new Set(visibility.excludedApprovalUIDs.map((uid) => uid.toLowerCase()));
   const byWork = new Map<string, typeof approvals>();
   for (const approval of approvals) {
@@ -148,16 +155,14 @@ async function readOne(
     return latest?.approved ? [latest.createdAt * 1000] : [];
   });
   const firstApprovedAt = approvedAt.length > 0 ? Math.min(...approvedAt) : null;
-  // A decision row that could not be read may be the approval, or a later decision reversing
-  // one, so with any of them unread the stage is unknown.
-  if (dropped > 0) return { status: "unavailable" };
   // Past the read's limit, a member with no approval found may still have one.
   if (firstApprovedAt === null && !whole) return { status: "unavailable" };
   return {
     status: "read",
     stage: readinessStage(firstSentAt, firstApprovedAt),
     firstSentAt,
-    firstApprovedAt,
+    // An approval of an omitted work may predate the earliest one we read.
+    firstApprovedAt: whole ? firstApprovedAt : null,
   };
 }
 
@@ -178,9 +183,19 @@ export async function getGardenMemberReadiness(
     throw new Error("Invalid readiness scope");
   }
   if (isZeroBytes32(getEASConfig(scope.chainId).WORK.uid)) throw new Error("No work schema");
-  const visibility = await readWorkVisibility(scope.chainId);
-  const result: Record<string, GardenMemberReadiness> = {};
   const accounts = [...new Set(scope.accounts.map((account) => account.toLowerCase() as Address))];
+  const logScope = { chainId: scope.chainId, garden: scope.garden };
+  let visibility: WorkVisibilitySnapshot;
+  try {
+    visibility = await readWorkVisibility(scope.chainId);
+  } catch (error) {
+    if (!signal?.aborted) {
+      logger.warn("Failed to read garden readiness visibility", { ...logScope, accounts });
+    }
+    throw error;
+  }
+
+  const result: Record<string, GardenMemberReadiness> = {};
   // Bounded, as the contribution read is, so a large roster does not flood the reader.
   for (let start = 0; start < accounts.length; start += 5) {
     await Promise.all(
@@ -189,6 +204,7 @@ export async function getGardenMemberReadiness(
           result[account] = await readOne(scope, account, reader, visibility, signal);
         } catch (error) {
           if (signal?.aborted) throw error;
+          logger.warn("Failed to read garden member readiness", { ...logScope, account });
           result[account] = { status: "unavailable" };
         }
       })

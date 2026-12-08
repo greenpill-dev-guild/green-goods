@@ -77,10 +77,12 @@ function MembersHarness({
   memberCount = storyDirectory.length,
   memberSearch = "",
   roleSummary = storyRoleSummary,
+  visibleDirectory = storyDirectory,
 }: {
   memberCount?: number;
   memberSearch?: string;
   roleSummary?: typeof storyRoleSummary;
+  visibleDirectory?: typeof storyDirectory;
 }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -106,7 +108,7 @@ function MembersHarness({
         keepJoinRequestCountGrant={() => {}}
         roleSummary={roleSummary}
         setMemberSearch={() => {}}
-        visibleDirectory={storyDirectory}
+        visibleDirectory={visibleDirectory}
       />
     </>
   );
@@ -254,5 +256,53 @@ describe("CommunityMembersTab", () => {
 
     expect(screen.getByText("ana-souza.eth")).toBeInTheDocument();
     expect(screen.queryByText(`${storyDirectory[0]!.address.slice(0, 6)}…`)).toBeNull();
+  });
+
+  it("renders the directory inside a filling scroll-inside card from sm upward", () => {
+    const { container } = renderMembers();
+
+    const directoryCard = screen
+      .getByRole("heading", { name: "Member Directory" })
+      .closest('[data-component="AdminCard"]');
+    expect(directoryCard).toHaveAttribute("data-scrollable", "true");
+    expect(directoryCard).toHaveClass("flex-1", "min-h-0");
+    const scrollBody = container.querySelector(
+      '[data-component="AdminCardBody"][data-scrollable="true"]'
+    );
+    expect(scrollBody).toBeInTheDocument();
+    expect(scrollBody).toHaveClass("sm:absolute", "sm:inset-0");
+    expect(screen.queryByRole("link", { name: "Remove Member" })).toBeNull();
+  });
+
+  it("shows 10 rows then Show More on phone viewports without a Previous/Next pager", async () => {
+    const originalMatchMedia = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      const user = userEvent.setup();
+      const longDirectory = Array.from({ length: 13 }, (_, index) => ({
+        address:
+          `0x${String(index + 1).padStart(40, "a")}` as (typeof storyDirectory)[number]["address"],
+        roles: ["gardener"] as (typeof storyDirectory)[number]["roles"],
+      }));
+      renderMembers({ memberCount: longDirectory.length, visibleDirectory: longDirectory });
+
+      expect(screen.getAllByRole("listitem")).toHaveLength(10);
+      expect(screen.queryByRole("button", { name: /previous|next/i })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Show More" }));
+      expect(screen.getAllByRole("listitem")).toHaveLength(13);
+      expect(screen.queryByRole("button", { name: "Show More" })).not.toBeInTheDocument();
+    } finally {
+      vi.stubGlobal("matchMedia", originalMatchMedia);
+    }
   });
 });

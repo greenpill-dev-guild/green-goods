@@ -3,6 +3,8 @@
  * @vitest-environment happy-dom
  */
 
+import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
+import { getTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
 import { waitFor } from "@testing-library/react";
@@ -80,6 +82,7 @@ let mockIsOnline = true;
 let mockRealConfirm = false;
 let mockGardeners: string[] = [MEMBER];
 let mockExtraMember = false;
+let mockGardenTokenId = 2n;
 
 let mockTokensState: { tokens: SendableTokenBalance[]; isLoading: boolean; isError: boolean } = {
   tokens: [usdcToken],
@@ -138,6 +141,8 @@ vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", async (importOrigin
       data: [
         {
           id: "0xgarden",
+          chainId: 42161,
+          tokenID: mockGardenTokenId,
           name: "Garden Alpha",
           gardeners: mockGardeners,
           stewards: mockExtraMember ? [SELF, NON_GARDENER] : [SELF],
@@ -222,6 +227,7 @@ vi.mock("@green-goods/shared/config/pimlico", async (importOriginal) => ({
 }));
 
 import { SendTab } from "../../views/Home/WalletSheet/SendTab";
+import { ZAR_RATE_QUERY_KEY } from "../../views/Home/WalletSheet/Send/valrCashOut";
 
 async function pickMemberAndToken(user: ReturnType<typeof userEvent.setup>, tokenName: RegExp) {
   // The Tokens tab opens on Balance — switch to the Send flow first.
@@ -244,9 +250,101 @@ describe("SendTab", () => {
     mockAuthMode = "passkey";
     mockChainId = 42161;
     mockGardeners = [MEMBER];
+    mockGardenTokenId = 2n;
     mockExtraMember = false;
     mockCeloState = makeCeloState();
     mockTokensState = { tokens: [goodsToken, usdcToken], isLoading: false, isError: false };
+  });
+
+  it.each([
+    "openfort",
+    "passkey",
+    "wallet",
+  ])("guides a Dignity %s account through an Arbitrum USDC send", async (authMode) => {
+    const user = userEvent.setup();
+    const nativeUsdc = getStablecoinSendableTokens(42161).find((token) => token.symbol === "USDC")!;
+    localStorage.clear();
+    getTestQueryClient().setQueryData(ZAR_RATE_QUERY_KEY, {
+      rate: 17.5,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    mockGardenTokenId = 18n;
+    mockGardeners = [SELF];
+    mockAuthMode = authMode;
+    mockTokensState = { ...mockTokensState, tokens: [{ ...usdcToken, ...nativeUsdc }] };
+    mockSend.mockImplementation((_params, callbacks) =>
+      authMode === "passkey"
+        ? callbacks.onError(
+            Object.assign(new Error("Receipt timeout"), {
+              name: "WaitForUserOperationReceiptTimeoutError",
+            })
+          )
+        : callbacks.onSuccess({
+            sponsored: authMode !== "wallet",
+            hash: `0x${"1".repeat(64)}`,
+            account: SELF,
+          })
+    );
+
+    render(<SendTab />);
+    expect(screen.getByText(/balance is worth about R100 or more/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cash out to bank" }));
+    expect(screen.getByRole("link", { name: "Open VALR" })).toHaveAttribute(
+      "href",
+      "https://www.valr.com/"
+    );
+    const address = screen.getByRole("textbox", { name: "VALR deposit address" });
+    await user.type(address, "0xinvalid");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await user.clear(address);
+    await user.type(address, MEMBER);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByRole("textbox", { name: "How much" }), "10");
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByText(MEMBER)).toBeVisible();
+    expect(screen.getByText(/175\.00/)).toBeVisible();
+    expect(
+      screen.getByText(
+        authMode === "wallet"
+          ? /you pay the arbitrum network fee in eth/i
+          : /green goods covers the network fee/i
+      )
+    ).toBeVisible();
+    expect(mockSend).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send to VALR" }));
+    expect(mockSend).toHaveBeenCalledOnce();
+    expect(mockSend.mock.calls[0][0]).toMatchObject({
+      token: nativeUsdc,
+      to: MEMBER,
+      amount: 10_000_000n,
+    });
+    if (authMode === "passkey") {
+      expect(screen.getByText(/This transfer may still arrive/)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Send to VALR" })).not.toBeInTheDocument();
+      expect(screen.queryByText("USDC sent to your VALR address")).not.toBeInTheDocument();
+      return;
+    }
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Cash out to bank" }));
+    expect(screen.getByRole("textbox", { name: "VALR deposit address" })).toHaveValue(MEMBER);
+  });
+
+  it.each([
+    [2n, 42161, "passkey", true],
+    [18n, 42220, "passkey", true],
+    [18n, 42161, "embedded", true],
+    [18n, 42161, "wallet", false],
+    [18n, 42161, "passkey", false],
+  ])("hides the pilot for garden %s, wallet chain %s, auth mode %s, gardener %s", (garden, chain, auth, member) => {
+    const nativeUsdc = getStablecoinSendableTokens(42161).find((token) => token.symbol === "USDC")!;
+    mockGardenTokenId = garden;
+    mockGardeners = [member ? SELF : MEMBER];
+    mockChainId = chain;
+    mockAuthMode = auth;
+    mockTokensState = { ...mockTokensState, tokens: [{ ...usdcToken, ...nativeUsdc }] };
+    render(<SendTab />);
+    expect(screen.queryByRole("button", { name: "Cash out to bank" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Send USDC/ })).toBeVisible();
   });
 
   it("walks recipient → token+amount → review and confirms a USDC send", async () => {

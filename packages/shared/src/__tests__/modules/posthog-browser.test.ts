@@ -12,7 +12,7 @@ import {
 } from "../../modules/app/posthog-browser";
 import { getTelemetrySegmentation } from "../../modules/app/telemetry-context";
 import { recordCrash } from "../../modules/app/crash-reports";
-import { restoreExceptionTopLevelProps } from "../../modules/app/posthog";
+import { restoreExceptionTopLevelProps, setBrowserReplayPath } from "../../modules/app/posthog";
 
 const posthogMock = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -25,6 +25,8 @@ const posthogMock = vi.hoisted(() => ({
   onFeatureFlags: vi.fn(),
   register: vi.fn(),
   reset: vi.fn(),
+  startSessionRecording: vi.fn(),
+  stopSessionRecording: vi.fn(),
 }));
 
 vi.mock("posthog-js", () => ({ posthog: posthogMock }));
@@ -277,6 +279,33 @@ describe("initializePostHog", () => {
     );
   });
 
+  it("starts with replay disabled on permissions and resumes only after leaving reporting", () => {
+    vi.stubGlobal("window", { location: { pathname: "/agent/reporting/permissions", hash: "" } });
+    try {
+      initializePostHog("reporting-replay-key");
+
+      expect(posthogMock.init).toHaveBeenCalledWith(
+        "reporting-replay-key",
+        expect.objectContaining({
+          disable_session_recording: true,
+          session_recording: { maskAllInputs: true },
+        })
+      );
+      setBrowserReplayPath("/agent/reporting/recover/request");
+      expect(posthogMock.startSessionRecording).not.toHaveBeenCalled();
+
+      setBrowserReplayPath("/gardens");
+      setBrowserReplayPath("/gardens/another");
+      expect(posthogMock.startSessionRecording).toHaveBeenCalledTimes(1);
+
+      setBrowserReplayPath("/agent/reporting/permissions");
+      setBrowserReplayPath("/agent/reporting/recover/request");
+      expect(posthogMock.stopSessionRecording).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("sends a crash kept before the transport connected, at the time it happened", () => {
     // Offline holds the report back, as a crash before analytics loads would.
     vi.stubGlobal("navigator", { onLine: false });
@@ -372,6 +401,25 @@ describe("protectReportingCeremonies", () => {
     expect(out?.properties.path).toBe("/agent/reporting/recover/:requestId");
   });
 
+  it("drops a buffered recording of permissions after the visitor has left the page", () => {
+    const frame = (href: string) => ({ type: 4, data: { href } });
+    const publicFrame = frame("https://www.greengoods.app/gardens");
+    const makeSnapshot = (frames: ReturnType<typeof frame>[]) =>
+      makeEvent({ $snapshot_data: frames }, "$snapshot");
+
+    expect(
+      protectReportingCeremonies(
+        makeSnapshot([publicFrame, frame("https://www.greengoods.app/agent/reporting/permissions")])
+      )
+    ).toBeNull();
+    expect(
+      protectReportingCeremonies(
+        makeSnapshot([frame("https://www.greengoods.app/#/agent/reporting/permissions")])
+      )
+    ).toBeNull();
+    expect(protectReportingCeremonies(makeSnapshot([publicFrame]))).not.toBeNull();
+  });
+
   // A page view sends the query apart from the path, so the path holds no locator to match.
   it.each([
     [`/agent/reporting/${LOCATOR}`, false],
@@ -392,7 +440,8 @@ describe("protectReportingCeremonies", () => {
       expect(protectReportingCeremonies(makeEvent({}, "$autocapture"))).toBeNull();
       expect(protectReportingCeremonies(makeEvent({}, "page_view"))).not.toBeNull();
       vi.stubGlobal("window", { location: { pathname: "/agent/reporting/permissions" } });
-      expect(protectReportingCeremonies(makeEvent({}, "$snapshot"))).not.toBeNull();
+      expect(protectReportingCeremonies(makeEvent({}, "$snapshot"))).toBeNull();
+      expect(protectReportingCeremonies(makeEvent({}, "page_view"))).not.toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }

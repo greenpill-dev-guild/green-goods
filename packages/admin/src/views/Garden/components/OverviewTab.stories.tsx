@@ -6,7 +6,11 @@ import type {
 import type { KarmaIntegrationController } from "@green-goods/shared/hooks/garden/useKarmaIntegration";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { FIXTURE_IMAGE_AGROFORESTRY, hoursAgo } from "../../../../../shared/.storybook/fixtures";
+import {
+  daysAgo,
+  FIXTURE_IMAGE_AGROFORESTRY,
+  hoursAgo,
+} from "../../../../../shared/.storybook/fixtures";
 import { withAdminIdentity, withRouter } from "../../../../../shared/.storybook/decorators";
 import { STORYBOOK_PRIMARY_ADMIN_GARDEN } from "../../../../../shared/.storybook/adminFixtures";
 import { OverviewTab } from "./OverviewTab";
@@ -90,13 +94,20 @@ const meta: Meta<typeof OverviewTab> = {
     selectedItem: undefined,
     selectedRange: "30d" as GardenRange,
     clearSection: fn(),
-    openSection: fn(),
     updateQueryState: fn(),
     overviewAlerts: [],
     gardenHealthLabel: "Healthy",
     approvedInRangeCount: 14,
     impactVelocityDelta: 12,
-    medianReviewLatencyMs: 2.4 * 24 * 60 * 60 * 1000,
+    oldestPendingAt: daysAgo(2) * 1000,
+    poolSummary: {
+      status: "open",
+      hasSeason: true,
+      openCount: 14,
+      pastDueCount: 1,
+      keptCount: 21,
+    },
+    openJoining: true,
     activityFilter: "all" as ActivityFilter,
     setActivityFilter: fn(),
     filteredActivityEvents: MOCK_ACTIVITY,
@@ -132,7 +143,7 @@ export const WithAlerts: Story = {
 export const StalledQueue: Story = {
   args: {
     gardenHealthLabel: "Critical",
-    medianReviewLatencyMs: 23 * 24 * 60 * 60 * 1000,
+    oldestPendingAt: daysAgo(23) * 1000,
     overviewAlerts: [
       {
         key: "work-critical",
@@ -148,7 +159,7 @@ export const StalledQueue: Story = {
 export const WorkWaitingOverAWeek: Story = {
   args: {
     gardenHealthLabel: "Needs attention",
-    medianReviewLatencyMs: 3 * 24 * 60 * 60 * 1000,
+    oldestPendingAt: daysAgo(8) * 1000,
     overviewAlerts: [
       {
         key: "work-warning",
