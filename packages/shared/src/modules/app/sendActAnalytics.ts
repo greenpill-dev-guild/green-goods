@@ -57,6 +57,7 @@ type SendActName =
   | "hypercert_listing"
   | "marketplace_approval"
   // A person's own account and profile
+  | "ens_registration"
   | "pilot_enrollment"
   | "gardener_profile"
   | "profile_avatar"

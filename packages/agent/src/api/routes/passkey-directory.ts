@@ -3,6 +3,7 @@ import {
   PASSKEY_DISPLAY_NAMES_METHOD,
   PUBLIC_AGENT_ROUTES,
 } from "@green-goods/shared/public-contracts";
+import { ENS_NAME_REGISTRATION_METHOD } from "@green-goods/shared/public-contracts/ens-registration";
 import type { Context, Hono } from "hono";
 import { loggers } from "../../services/logger";
 import {
@@ -56,7 +57,7 @@ type RpcCall = { id: RpcId; method: string; params: unknown[] };
 type RpcMethod = {
   rateLimit: Extract<
     PublicRouteClass,
-    "passkey_registration" | "passkey_lookup" | "passkey_display_names"
+    "passkey_registration" | "passkey_lookup" | "passkey_display_names" | "passkey_ens_registration"
   >;
   /** The name the call concerns, so one name cannot be hammered from one address. */
   name(params: unknown[]): unknown;
@@ -94,6 +95,12 @@ const METHODS: Record<string, RpcMethod> = {
         userName: userNameOf(params[0]),
         accountProfileVersion: profileVersionOf(params[0]),
       }),
+  },
+  [ENS_NAME_REGISTRATION_METHOD]: {
+    rateLimit: "passkey_ens_registration",
+    name: (params) => userNameOf(params[0]),
+    run: (directory, params, origin) =>
+      directory.getEnsRegistration?.(params[0], origin) ?? Promise.resolve({ status: "off" }),
   },
   [PASSKEY_DISPLAY_NAMES_METHOD]: {
     rateLimit: "passkey_display_names",
