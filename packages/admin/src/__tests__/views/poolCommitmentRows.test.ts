@@ -114,4 +114,34 @@ describe("pool commitment row projection", () => {
     }).map(idOf);
     expect(rows).toEqual(["group-00000002"]);
   });
+
+  it("filters keptThisSeason focus to confirmed promises in the current season cycle", () => {
+    const seasonKept = commitmentFixture({
+      id: "kept-s2",
+      commitmentId: 31n,
+      onchainState: "FULFILLED",
+      cycleId: 2n,
+    });
+    const olderKept = commitmentFixture({
+      id: "kept-s1",
+      commitmentId: 32n,
+      onchainState: "FULFILLED",
+      cycleId: 1n,
+    });
+    const rows = selectPoolCommitmentRows({
+      model: {
+        groups: { open: [], confirmed: [seasonKept, olderKept], past: [] },
+        dueLive: [],
+        needsRecovery: [],
+      },
+      commitments: [seasonKept, olderKept],
+      metadataByCID: new Map(),
+      scope: "confirmed",
+      focus: "keptThisSeason",
+      seasonCycleId: 2n,
+      search: "",
+      titleOf,
+    });
+    expect(rows.map(idOf)).toEqual(["kept-s2"]);
+  });
 });

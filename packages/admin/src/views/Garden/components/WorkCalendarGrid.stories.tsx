@@ -54,20 +54,20 @@ export const DayList: Story = {
 };
 
 /**
- * A month cut four days back, at phone width: each day the read never reached is a row of its
- * own that opens its dialog, as the grid's day does, so a phone can reach View in Work.
+ * A month cut four days back, at phone width: each day the read never reached stays clickable
+ * in the compact month grid, so a phone can select the day and reach its work.
  */
 export const CutDayList: Story = {
   tags: ["storybook-ci"],
   args: { calendar: storyCutCalendar() },
   decorators: DayList.decorators,
   play: async ({ args, canvasElement }) => {
-    const list = within(canvasElement).getByRole("list", {
-      name: "January 2026, newest day first",
+    const grid = within(canvasElement).getByRole("grid", {
+      name: "January 2026, by day",
     });
-    const unread = within(list).getAllByRole("button", { name: /: not read$/ });
+    const unread = within(grid).getAllByRole("button", { name: /: not read$/ });
     await expect(unread.length).toBeGreaterThan(0);
-    await userEvent.click(unread[unread.length - 1]);
+    await userEvent.click(unread[0]!);
     await expect(args.calendar.handleOpenDay).toHaveBeenCalledWith(storyDayKey(3));
   },
 };

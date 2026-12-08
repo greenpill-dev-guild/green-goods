@@ -11,11 +11,15 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import {
   RiCheckLine,
   RiCloseLine,
+  RiGroupLine,
+  RiLeafLine,
+  RiMedalLine,
   RiQuestionMark,
   RiTimeLine,
   type RemixiconComponentType,
 } from "@remixicon/react";
 import { type IntlShape, useIntl } from "react-intl";
+import { ACTIVITY_KIND_ORDER, type ActivityEventKind } from "./activityCalendarModel";
 
 const STATUS_ORDER: readonly WorkCalendarStatus[] = ["approved", "pending", "rejected", "unknown"];
 
@@ -31,7 +35,7 @@ const STATUS_MARK: Record<
   unknown: { icon: RiQuestionMark, ink: "text-text-soft", fill: "bg-bg-sub" },
 };
 
-export const WORK_CALENDAR_STATUS_LABEL: Record<
+const WORK_CALENDAR_STATUS_LABEL: Record<
   WorkCalendarStatus,
   { id: string; defaultMessage: string }
 > = {
@@ -129,6 +133,56 @@ export function StatusBar({
           style={{ width: `${(counts[status] / counts.total) * 100}%` }}
         />
       ))}
+    </span>
+  );
+}
+
+const ACTIVITY_KIND_ICON: Record<ActivityEventKind, RemixiconComponentType> = {
+  work: RiLeafLine,
+  impact: RiMedalLine,
+  community: RiGroupLine,
+};
+
+/**
+ * Per-day activity kind marks for Garden → Activity's month calendar (Garden-Activity.dc.html):
+ * - `counts`: icon + number per active kind on desktop cells.
+ * - `dots`: compact 6px dots on phone cells.
+ */
+export function ActivityKindMarks({
+  countsByKind,
+  mode,
+}: {
+  countsByKind: Record<ActivityEventKind, number>;
+  mode: "counts" | "dots";
+}) {
+  const intl = useIntl();
+  const active = ACTIVITY_KIND_ORDER.filter((kind) => countsByKind[kind] > 0);
+  if (active.length === 0) return null;
+
+  if (mode === "dots") {
+    return (
+      <span aria-hidden className="flex flex-wrap gap-1">
+        {active.map((kind) => (
+          <span key={kind} className="h-1.5 w-1.5 rounded-full bg-text-sub" />
+        ))}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      aria-hidden
+      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 type-label-sm font-medium tabular-nums text-text-strong"
+    >
+      {active.map((kind) => {
+        const Icon = ACTIVITY_KIND_ICON[kind];
+        return (
+          <span key={kind} className="inline-flex items-center gap-1">
+            <Icon aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-sub" />
+            {intl.formatNumber(countsByKind[kind])}
+          </span>
+        );
+      })}
     </span>
   );
 }

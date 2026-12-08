@@ -144,4 +144,45 @@ describe("ImpactTab", () => {
 
     expect(screen.getByText("Sep 23, 2026")).toBeInTheDocument();
   });
+
+  it("groups approved work by domain and action inside one card with domain totals", () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    renderImpact({
+      approvedWorks: [
+        {
+          id: "w-1",
+          actionUID: 1,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x1111111111111111111111111111111111111111",
+          media: ["ipfs://a", "ipfs://b"],
+        },
+        {
+          id: "w-2",
+          actionUID: 1,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x2222222222222222222222222222222222222222",
+          media: ["ipfs://c"],
+        },
+        {
+          id: "w-3",
+          actionUID: 2,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x1111111111111111111111111111111111111111",
+          media: [],
+        },
+      ],
+      actions: [
+        { id: "42161-1", title: "Tree and shrub planting", domain: 1 },
+        { id: "42161-2", title: "Seedling care", domain: 1 },
+      ],
+    });
+
+    const card = screen.getByTestId("impact-work-by-domain-action");
+    expect(card).toHaveTextContent("Work by Domain and Action");
+    expect(card).toHaveTextContent("Agroforestry");
+    expect(card).toHaveTextContent("Tree and shrub planting");
+    expect(card).toHaveTextContent("Seedling care");
+    expect(card).toHaveTextContent("2 gardeners");
+    expect(card).toHaveTextContent("1 gardener");
+  });
 });

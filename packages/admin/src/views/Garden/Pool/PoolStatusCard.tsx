@@ -3,11 +3,15 @@ import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { RiCheckLine, RiCloseLine } from "@remixicon/react";
+import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
+import { goodDollarWeiToUsdCents } from "@green-goods/shared/modules/wallet/good-dollar-price";
+import { RiAlertLine, RiCheckLine, RiInformationLine } from "@remixicon/react";
+import { type RefObject, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { ActPhaseLine } from "@/components/ActPhaseLine";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
-import { poolStatusChip } from "./poolPresentation";
+import { PoolDetailsDialog } from "./PoolDetailsDialog";
+import { formatGdollar, fundingStateMessage, fundingStateVariant } from "./poolFundingPresentation";
+import { formatUsdSummary, poolStatusChip } from "./poolPresentation";
 
 export interface PoolStatusCardProps {
   console: PoolConsoleController;
@@ -17,32 +21,18 @@ export interface PoolStatusCardProps {
   onCompostPool: () => void;
   onReopenPool: () => void;
   onReviewLive: () => void;
+  onSetUp?: () => void;
+  onOpenFundingDetails?: () => void;
+  detailsButtonRef?: RefObject<HTMLButtonElement | null>;
   protocolContext?: boolean;
 }
 
-function Checkline({ done, label }: { done: boolean; label: string }) {
-  const Icon = done ? RiCheckLine : RiCloseLine;
-  return (
-    <li className="flex items-center gap-2 type-body text-text-strong">
-      <Icon
-        className={
-          done
-            ? "h-4 w-4 shrink-0 text-[rgb(var(--tone-on-surface-accent))]"
-            : "h-4 w-4 shrink-0 text-text-sub"
-        }
-        aria-hidden
-      />
-      <span>{label}</span>
-    </li>
-  );
-}
-
 /**
- * The pool is the container; this card is its one home in the rail: status,
- * the setup facts while a garden is being set up, the one rule a steward
- * consults once it runs (the commitment limit), the charter sentence, and the
- * lifecycle acts. The destructive exit is separated from the safe cluster.
- * Pool Funding is its own card below this one (PRD-1025 D9).
+ * Compact Pool summary card on the Promises tab's right rail (Garden-Promises.dc.html):
+ * - Not set up: lists what is missing before the pool opens, the setup note, and Set Up Promises.
+ * - Running / paused / closed / archived: shows status pill, funding state badge, available
+ *   funding, promise limit, state notes (paused/closed/archived), and "Pool Details" opening the
+ *   Medium PoolDetailsDialog that joins live Pool Status and Pool Funding content.
  */
 export function PoolStatusCard({
   console: pool,
@@ -52,318 +42,266 @@ export function PoolStatusCard({
   onCompostPool,
   onReopenPool,
   onReviewLive,
+  onSetUp,
+  onOpenFundingDetails,
+  detailsButtonRef: externalDetailsButtonRef,
   protocolContext = false,
 }: PoolStatusCardProps) {
-  const { formatMessage } = useIntl();
-  const { model, isOnline, isActing, acts } = pool;
+  const intl = useIntl();
+  const { formatMessage, locale } = intl;
+  const price = useGoodDollarPrice();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const internalDetailsButtonRef = useRef<HTMLButtonElement>(null);
+  const detailsButtonRef = externalDetailsButtonRef ?? internalDetailsButtonRef;
+  const { model, isOnline, funding } = pool;
   const chip = poolStatusChip(model.status, model.season !== null, formatMessage);
-  // Only a pool that has never been marked ready hands the charter and the cap
-  // to the first-run flow. From Ready onward `setPoolCharter` and
-  // `setProviderOpenCommitmentCap` carry no state guard (`PoolsLib`), and the
-  // Start season flow asks for neither, so a steward who reopened an archived
-  // pool or left setup half-way corrects them from here.
   const inSetup = model.status === "not-ready";
-  const running = model.status === "open" || model.status === "paused";
-  const offline = !isOnline;
   const cap = pool.pool?.providerOpenCommitmentCap ?? 0n;
-  const offlineNote = formatMessage({
-    id: "hub.garden.pool.offline",
-    defaultMessage: "Needs a connection. Pool changes are sent right away, not queued.",
+
+  const snapshot = funding.snapshot;
+  const stale = (funding.isError || funding.hasStaleBalance) && snapshot !== null;
+  const unavailable = stale || snapshot?.fundingState === "unavailable";
+  const fundingState = unavailable ? "unavailable" : (snapshot?.fundingState ?? "unavailable");
+  const showFundingBadge = !funding.isLoading || snapshot !== null;
+  const available = unavailable ? null : (snapshot?.available ?? null);
+  const availableText =
+    available !== null && price.state.status === "ready"
+      ? formatUsdSummary(goodDollarWeiToUsdCents(available, price.state.price), locale)
+      : formatGdollar(available, locale);
+  const settlementReady = Boolean(snapshot?.safe) || snapshot?.settlementReadiness === "ready";
+
+  const missingLabel = formatMessage({
+    id: "hub.garden.pool.status.missing",
+    defaultMessage: "Missing",
   });
-  const actDisabled = offline || isActing;
-  // Resume stays closed from the wallet until the pool reads open again, and while a resume
-  // still confirming, waiting on a Safe's signers, or stopped in a wallet that may still hold
-  // it may land.
-  const { status: resumeStatus } = pool.resumePhase;
-  const resumeHeld = resumeStatus !== "idle" && resumeStatus !== "failed";
+  const readyLabel = formatMessage({
+    id: "hub.garden.pool.status.readyShort",
+    defaultMessage: "Ready",
+  });
 
   return (
-    <AdminCard variant="elevated" data-component="PoolStatusCard" className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <AdminCardTitle>
-            {formatMessage({
-              id: "hub.garden.pool.status.title",
-              defaultMessage: "Pool Status",
-            })}
+    <>
+      <AdminCard
+        variant="elevated"
+        data-component="PoolStatusCard"
+        className="flex flex-col gap-2 p-4 sm:px-6"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <AdminCardTitle as="h2">
+            {formatMessage({ id: "hub.garden.pool.status.summaryTitle", defaultMessage: "Pool" })}
           </AdminCardTitle>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {/* The protocol pool is managed from its garden like any pool; the
-              chip says so before any dialog does (A14). */}
-          {protocolContext ? (
-            <StatusBadge variant="neutral" size="sm">
-              {formatMessage({
-                id: "hub.garden.pool.status.protocol",
-                defaultMessage: "Protocol pool",
-              })}
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {protocolContext ? (
+              <StatusBadge variant="neutral" size="sm" showIcon={false}>
+                {formatMessage({
+                  id: "hub.garden.pool.status.protocol",
+                  defaultMessage: "Protocol pool",
+                })}
+              </StatusBadge>
+            ) : null}
+            <StatusBadge variant={chip.variant} size="sm" showIcon={false}>
+              {chip.label}
             </StatusBadge>
-          ) : null}
-          <StatusBadge variant={chip.variant} size="sm">
-            {chip.label}
-          </StatusBadge>
+          </div>
         </div>
-      </div>
 
-      {model.status === "not-ready" ? (
-        <ul
-          className="space-y-1.5"
-          aria-label={formatMessage({
-            id: "hub.garden.pool.setup.checklist",
-            defaultMessage: "Setup checklist",
-          })}
-        >
-          <Checkline
-            done={model.readiness.charter}
-            label={
-              model.readiness.charter
-                ? formatMessage({
-                    id: "hub.garden.pool.setup.charterDone",
-                    defaultMessage: "Agreement written",
-                  })
-                : formatMessage({
-                    id: "hub.garden.pool.setup.charterMissing",
-                    defaultMessage: "Agreement not written yet",
-                  })
-            }
-          />
-          <Checkline
-            done={model.readiness.cap}
-            label={
-              model.readiness.cap
-                ? formatMessage({
-                    id: "hub.garden.pool.setup.capDone",
-                    defaultMessage: "Promise limit set",
-                  })
-                : formatMessage({
-                    id: "hub.garden.pool.setup.capMissing",
-                    defaultMessage: "Promise limit not set",
-                  })
-            }
-          />
-        </ul>
-      ) : (
-        <FactList frame="inset">
-          {pool.charter.charter ? (
-            <FactRow
-              label={formatMessage({
-                id: "hub.garden.pool.status.charter",
-                defaultMessage: "What this pool is for",
+        {inSetup ? (
+          <>
+            <p className="type-body text-text-sub">
+              {formatMessage({
+                id: "hub.garden.pool.status.notReadyIntro",
+                defaultMessage: "The pool opens once each of these is done.",
               })}
-              value={
-                <span className="line-clamp-3" title={pool.charter.charter.purpose}>
-                  {pool.charter.charter.purpose}
-                </span>
-              }
-            />
-          ) : pool.charter.isUnavailable ? (
-            <FactRow
-              label={formatMessage({
-                id: "hub.garden.pool.status.charter",
-                defaultMessage: "What this pool is for",
-              })}
-              value={
-                <span className="font-normal text-text-soft">
-                  {formatMessage({
-                    id: "hub.garden.pool.status.charterUnavailable",
-                    defaultMessage: "The agreement could not be read right now.",
-                  })}
-                </span>
-              }
-            />
-          ) : null}
-          <FactRow
-            label={formatMessage({
-              id: "hub.garden.pool.status.cap",
-              defaultMessage: "Promise limit",
-            })}
-            value={formatMessage(
-              {
-                id: "hub.garden.pool.status.capValue",
-                defaultMessage: "{count} per person at once",
-              },
-              { count: cap.toString() }
-            )}
-          />
-        </FactList>
-      )}
-
-      {model.status === "not-ready" ? (
-        <p className="type-meta text-text-soft">
-          {formatMessage({
-            id: "hub.garden.pool.setup.note",
-            defaultMessage:
-              "Setting up writes how this pool works and opens its first season, in four short steps. Your wallet will ask up to six times, fewer when it can take several changes at once.",
-          })}
-        </p>
-      ) : null}
-
-      {model.status === "paused" ? (
-        <Alert variant="warning">
-          {pool.pauseReason.reason
-            ? formatMessage(
-                {
-                  id: "hub.garden.pool.paused.withReason",
-                  defaultMessage:
-                    "Paused: “{reason}”. Members keep adding proof and recovering promises; making, claiming, and confirming wait.",
-                },
-                { reason: pool.pauseReason.reason.reason }
-              )
-            : formatMessage({
-                id: "hub.garden.pool.paused.noReason",
+            </p>
+            <FactList frame="inset">
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.status.charter",
+                  defaultMessage: "What this pool is for",
+                })}
+                value={
+                  <span className={model.readiness.charter ? undefined : "text-warning-dark"}>
+                    {model.readiness.charter ? readyLabel : missingLabel}
+                  </span>
+                }
+              />
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.status.cap",
+                  defaultMessage: "Promise limit",
+                })}
+                value={
+                  <span className={model.readiness.cap ? undefined : "text-warning-dark"}>
+                    {model.readiness.cap ? readyLabel : missingLabel}
+                  </span>
+                }
+              />
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.status.settlementAccount",
+                  defaultMessage: "Settlement account",
+                })}
+                value={
+                  <span className={settlementReady ? undefined : "text-warning-dark"}>
+                    {settlementReady ? readyLabel : missingLabel}
+                  </span>
+                }
+              />
+            </FactList>
+            <p className="type-meta text-text-soft">
+              {formatMessage({
+                id: "hub.garden.pool.setup.note",
                 defaultMessage:
-                  "Paused. Members keep adding proof and recovering promises; making, claiming, and confirming wait.",
+                  "Setting up writes how this pool works and opens its first season, in four short steps. Your wallet will ask up to six times, fewer when it can take several changes at once.",
               })}
-        </Alert>
-      ) : null}
+            </p>
+            {onSetUp ? (
+              <Button
+                type="button"
+                emphasis="tertiary"
+                size="compact"
+                className="self-start"
+                onClick={onSetUp}
+                disabled={!isOnline}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.act.setUp",
+                  defaultMessage: "Set Up Promises",
+                })}
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {model.status === "paused" ? (
+              <Alert variant="warning">
+                {pool.pauseReason.reason
+                  ? formatMessage(
+                      {
+                        id: "hub.garden.pool.paused.withReason",
+                        defaultMessage:
+                          "Paused: “{reason}”. Members keep adding proof and recovering promises; making, claiming, and confirming wait.",
+                      },
+                      { reason: pool.pauseReason.reason.reason }
+                    )
+                  : formatMessage({
+                      id: "hub.garden.pool.paused.noReason",
+                      defaultMessage:
+                        "Paused. Members keep adding proof and recovering promises; making, claiming, and confirming wait.",
+                    })}
+              </Alert>
+            ) : null}
 
-      {running && !model.closure.allowed ? (
-        <p className="type-meta text-text-soft" data-slot="close-blocked">
-          {formatMessage(
-            {
-              id: "hub.garden.pool.close.blocked",
-              defaultMessage:
-                "{live, plural, one {# live promise} other {# live promises}} and {cycles, plural, one {# unfinished cycle} other {# unfinished cycles}} must be wound down before this pool can close.",
-            },
-            {
-              live: (pool.pool?.liveCommitmentCount ?? 0n).toString(),
-              cycles: (pool.pool?.nonTerminalCycleCount ?? 0n).toString(),
-            }
-          )}{" "}
-          {(pool.pool?.liveCommitmentCount ?? 0n) > 0n ? (
-            <Button type="button" emphasis="tertiary" size="compact" onClick={onReviewLive}>
-              {formatMessage({
-                id: "hub.garden.pool.close.reviewLive",
-                defaultMessage: "Review Live Promises",
-              })}
-            </Button>
-          ) : null}
-        </p>
-      ) : null}
+            {model.status === "closed" ? (
+              <p className="type-body text-text-sub">
+                {formatMessage({
+                  id: "hub.garden.pool.closed.note",
+                  defaultMessage:
+                    "The pool is closed. Its history stays with the garden. Archiving it keeps that history; reopening starts the next era.",
+                })}
+              </p>
+            ) : null}
 
-      {offline && !inSetup ? (
-        <p className="type-meta text-warning-dark" role="status">
-          {offlineNote}
-        </p>
-      ) : null}
+            {model.status === "composted" ? (
+              <p className="type-body text-text-sub">
+                {formatMessage({
+                  id: "hub.garden.pool.composted.note",
+                  defaultMessage:
+                    "This pool is archived. Reopening preserves its history; members can't take part again until a season opens.",
+                })}
+              </p>
+            ) : null}
 
-      {!inSetup && model.status !== "closed" && model.status !== "composted" ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            emphasis="secondary"
-            size="compact"
-            onClick={onEditSettings}
-            disabled={actDisabled}
-          >
-            {formatMessage({ id: "hub.garden.pool.act.editPool", defaultMessage: "Edit Pool" })}
-          </Button>
-          {model.status === "paused" ? (
+            <FactList frame="inset">
+              {showFundingBadge ? (
+                <FactRow
+                  label={formatMessage({
+                    id: "hub.garden.pool.details.fundingTitle",
+                    defaultMessage: "Funding",
+                  })}
+                  value={
+                    <StatusBadge
+                      variant={fundingStateVariant(fundingState)}
+                      size="sm"
+                      icon={
+                        fundingState === "unavailable" ? (
+                          <RiAlertLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : fundingState === "healthy" || fundingState === "no-demand" ? (
+                          <RiCheckLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <RiInformationLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        )
+                      }
+                    >
+                      {fundingStateMessage(fundingState, intl)}
+                    </StatusBadge>
+                  }
+                />
+              ) : null}
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.funding.availablePromises",
+                  defaultMessage: "Available for new promises",
+                })}
+                value={availableText}
+              />
+              <FactRow
+                label={formatMessage({
+                  id: "hub.garden.pool.status.cap",
+                  defaultMessage: "Promise limit",
+                })}
+                value={formatMessage(
+                  {
+                    id: "hub.garden.pool.status.capValue",
+                    defaultMessage: "{count} per person at once",
+                  },
+                  { count: cap.toString() }
+                )}
+              />
+            </FactList>
+
             <Button
+              ref={detailsButtonRef}
               type="button"
-              emphasis="primary"
+              emphasis="tertiary"
               size="compact"
-              onClick={() => void acts.resume().catch(() => undefined)}
-              disabled={actDisabled || resumeHeld}
+              className="self-start"
+              onClick={() => setDetailsOpen(true)}
             >
               {formatMessage({
-                id: "hub.garden.pool.act.resume",
-                defaultMessage: "Resume Pool",
+                id: "hub.garden.pool.status.openDetails",
+                defaultMessage: "Pool Details",
               })}
             </Button>
-          ) : model.status === "open" ? (
-            <Button
-              type="button"
-              emphasis="secondary"
-              size="compact"
-              onClick={onPause}
-              disabled={actDisabled}
-            >
-              {formatMessage({ id: "hub.garden.pool.act.pause", defaultMessage: "Pause…" })}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {model.status === "paused" ? (
-        <ActPhaseLine
-          phase={pool.resumePhase}
-          confirmed={formatMessage({
-            id: "hub.garden.pool.act.resumed",
-            defaultMessage: "Resumed. The pool reads open once the index shows it.",
-          })}
+            {isOnline ? null : (
+              <p className="type-meta text-warning-dark" role="status">
+                {formatMessage({
+                  id: "hub.garden.pool.offline",
+                  defaultMessage:
+                    "Needs a connection. Pool changes are sent right away, not queued.",
+                })}
+              </p>
+            )}
+          </>
+        )}
+      </AdminCard>
+
+      {!inSetup ? (
+        <PoolDetailsDialog
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+          console={pool}
+          protocolContext={protocolContext}
+          returnFocusRef={detailsButtonRef}
+          onEditSettings={onEditSettings}
+          onPause={onPause}
+          onClosePool={onClosePool}
+          onCompostPool={onCompostPool}
+          onReopenPool={onReopenPool}
+          onReviewLive={onReviewLive}
+          onOpenFundingDetails={onOpenFundingDetails ?? (() => undefined)}
         />
       ) : null}
-
-      {running && model.closure.allowed ? (
-        // Its own row, outlined where it sits: the red is for the confirm
-        // inside the dialog, which names what closing affects.
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            emphasis="secondary"
-            size="compact"
-            onClick={onClosePool}
-            disabled={actDisabled}
-          >
-            {formatMessage({
-              id: "hub.garden.pool.act.closePool",
-              defaultMessage: "Close Pool…",
-            })}
-          </Button>
-        </div>
-      ) : null}
-
-      {model.status === "closed" ? (
-        <div className="space-y-3">
-          <p className="type-body text-text-sub">
-            {formatMessage({
-              id: "hub.garden.pool.closed.note",
-              defaultMessage:
-                "The pool is closed. Its history stays with the garden. Archiving it keeps that history; reopening starts the next era.",
-            })}
-          </p>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              type="button"
-              emphasis="secondary"
-              size="compact"
-              onClick={onCompostPool}
-              disabled={actDisabled}
-            >
-              {formatMessage({
-                id: "hub.garden.pool.act.compostPool",
-                defaultMessage: "Archive Pool…",
-              })}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {model.status === "composted" ? (
-        <div className="space-y-3">
-          <p className="type-body text-text-sub">
-            {formatMessage({
-              id: "hub.garden.pool.composted.note",
-              defaultMessage:
-                "This pool is archived. Reopening preserves its history; members can't take part again until a season opens.",
-            })}
-          </p>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              type="button"
-              emphasis="primary"
-              size="compact"
-              onClick={onReopenPool}
-              disabled={actDisabled}
-            >
-              {formatMessage({
-                id: "hub.garden.pool.act.reopenPool",
-                defaultMessage: "Reopen Pool…",
-              })}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </AdminCard>
+    </>
   );
 }

@@ -23,6 +23,7 @@ const meta: Meta<typeof PoolStatusCard> = {
     onCompostPool: noop,
     onReopenPool: noop,
     onReviewLive: noop,
+    onSetUp: noop,
   },
   decorators: [
     (Story) => (

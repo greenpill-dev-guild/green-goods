@@ -1,6 +1,6 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { PoolCyclesCard } from "./PoolCyclesCard";
 import { STORY_NOW } from "./poolStoryActors";
 import { storyCycle, storyPool, storyPoolConsole } from "./poolStoryFixtures";
@@ -69,7 +69,11 @@ export const ReadyToEnd: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("button", { name: "End Season…" })).toBeInTheDocument();
-    await expect(canvas.getByRole("button", { name: "End…" })).toBeInTheDocument();
+    await userEvent.click(within(canvas.getByTestId("pool-cycle-13")).getByRole("button"));
+    const dialog = within(document.body).getByRole("dialog", { name: "Campaigns" });
+    await expect(
+      within(dialog).getByRole("button", { name: /End Campaign…/i })
+    ).toBeInTheDocument();
   },
 };
 
@@ -110,11 +114,15 @@ export const ReconciledSeason: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Show All 2" }));
+    const dialog = within(document.body).getByRole("dialog", { name: "Campaigns" });
     await expect(
-      within(canvas.getByTestId("pool-cycle-12")).getByRole("button", { name: "Archive…" })
+      within(within(dialog).getByTestId("pool-dialog-cycle-12")).getByRole("button", {
+        name: /Archive…/i,
+      })
     ).toBeInTheDocument();
     await expect(
-      within(canvas.getByTestId("pool-cycle-11")).queryByRole("button")
+      within(within(dialog).getByTestId("pool-dialog-cycle-11")).queryByRole("button")
     ).not.toBeInTheDocument();
   },
 };

@@ -1,22 +1,62 @@
 /**
- * Garden › Activity's month calendar: every submission of a month on the day it was sent.
- * The card says which month it shows, steps between months, and tells a month still being
- * read, one that could not be read and one only partly read apart from a quiet month.
+ * Garden → Activity's month calendar + selected day rail (Garden-Activity.dc.html):
+ * kind filter chips above apply to both the calendar's per-day marks and the fixed-height
+ * scroll-inside selected day rail beside it (or below the compact dot calendar on phones).
  */
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { IconButton } from "@green-goods/shared/components/IconButton";
-import { SkeletonText } from "@green-goods/shared/components/Skeleton";
 import type { GardenWorkCalendar } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
-import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
+import type { ActivityFilter, GardenActivityEvent } from "@green-goods/shared/types/garden-detail";
+import {
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiGroupLine,
+  RiLeafLine,
+  RiMedalLine,
+} from "@remixicon/react";
+import { useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
+import { AdminFilterChip } from "@/components/AdminFilterChip";
+import { ActivityDayRail } from "./ActivityDayRail";
+import { buildActivityCalendarModel } from "./activityCalendarModel";
 import { WorkCalendarGrid } from "./WorkCalendarGrid";
 import { describeWorkCounts } from "./WorkCalendarMarks";
 
-export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar }) {
+const ACTIVITY_FILTERS: readonly ActivityFilter[] = ["all", "work", "impact", "community"];
+
+export interface WorkCalendarCardProps {
+  calendar: GardenWorkCalendar;
+  /** Unfiltered garden activity events so non-work kinds join the calendar and day rail. */
+  activityEvents?: readonly GardenActivityEvent[];
+  /** Active kind filter shared by calendar marks and selected day list. */
+  activityFilter?: ActivityFilter;
+  onActivityFilterChange?: (filter: ActivityFilter) => void;
+  gardenId?: string;
+  chainId?: number;
+  onOpenEvent?: (href: string) => void;
+}
+
+function filterIcon(filter: ActivityFilter) {
+  if (filter === "work") return RiLeafLine;
+  if (filter === "impact") return RiMedalLine;
+  if (filter === "community") return RiGroupLine;
+  return undefined;
+}
+
+export function WorkCalendarCard({
+  calendar,
+  activityEvents,
+  activityFilter = "all",
+  onActivityFilterChange,
+  gardenId,
+  chainId,
+  onOpenEvent,
+}: WorkCalendarCardProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
+  const [pickedByMonth, setPickedByMonth] = useState<Record<string, string>>({});
   const monthLabel = intl.formatDate(calendar.monthDate, { month: "long", year: "numeric" });
   const zone =
     new Intl.DateTimeFormat(intl.locale, { timeZoneName: "short" })
@@ -28,43 +68,116 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
   });
   const nextLabel = formatMessage({ id: "hub.garden.calendar.next", defaultMessage: "Next Month" });
 
-  return (
-    <AdminCard density="none" data-component="WorkCalendarCard">
-      <AdminCardHeader className="flex-wrap gap-3">
+  const combinedMode = onActivityFilterChange !== undefined;
+
+  const model = useMemo(
+    () =>
+      combinedMode
+        ? buildActivityCalendarModel({
+            calendar,
+            activityEvents: activityEvents ?? [],
+            filter: activityFilter,
+            gardenId,
+            formatMessage,
+          })
+        : null,
+    [combinedMode, calendar, activityEvents, activityFilter, gardenId, formatMessage]
+  );
+
+  const selectedDay = model
+    ? (pickedByMonth[calendar.month] ?? calendar.openDay?.day ?? model.fallbackDay)
+    : null;
+  const selectedDaySummary = model && selectedDay ? model.byDay.get(selectedDay) : undefined;
+
+  const kindWord =
+    activityFilter === "all"
+      ? ""
+      : formatMessage({
+          id: `app.garden.detail.activity.filter.${activityFilter}`,
+        }).toLocaleLowerCase(intl.locale);
+
+  const monthSummary = (() => {
+    if (calendar.state !== "ready") {
+      return formatMessage({
+        id: "hub.garden.calendar.description",
+        defaultMessage: "Work submitted to this garden, by day.",
+      });
+    }
+    if (model) {
+      if (model.monthTotal === 0) {
+        return activityFilter === "all"
+          ? formatMessage({
+              id: "hub.garden.activity.monthEmpty",
+              defaultMessage: "Nothing happened this month.",
+            })
+          : formatMessage(
+              {
+                id: "hub.garden.activity.monthEmptyFiltered",
+                defaultMessage: "No {kind} events this month.",
+              },
+              { kind: kindWord }
+            );
+      }
+      return activityFilter === "all"
+        ? formatMessage(
+            {
+              id: "hub.garden.activity.monthSummary",
+              defaultMessage:
+                "{total, plural, one {# event} other {# events}} on {days, plural, one {# day} other {# days}} · times in {zone}",
+            },
+            { total: model.monthTotal, days: model.daysWithEvents, zone }
+          )
+        : formatMessage(
+            {
+              id: "hub.garden.activity.monthSummaryFiltered",
+              defaultMessage:
+                "{total, plural, one {# {kind} event} other {# {kind} events}} on {days, plural, one {# day} other {# days}} · times in {zone}",
+            },
+            { total: model.monthTotal, kind: kindWord, days: model.daysWithEvents, zone }
+          );
+    }
+    if (!calendar.complete && calendar.counts.total === 0) {
+      return formatMessage({
+        id: "hub.garden.calendar.description",
+        defaultMessage: "Work submitted to this garden, by day.",
+      });
+    }
+    return calendar.counts.total === 0
+      ? formatMessage({
+          id: "hub.garden.calendar.summaryEmpty",
+          defaultMessage: "Nothing submitted this month.",
+        })
+      : formatMessage(
+          calendar.complete
+            ? {
+                id: "hub.garden.calendar.summary",
+                defaultMessage: "{summary}, on {days, plural, one {# day} other {# days}}.",
+              }
+            : {
+                id: "hub.garden.calendar.summaryPartial",
+                defaultMessage:
+                  "{summary}, on at least {days, plural, one {# day} other {# days}}.",
+              },
+          {
+            // A cut month's totals are only a minimum.
+            summary: describeWorkCounts(calendar.counts, intl, !calendar.complete),
+            days: calendar.daysWithWork,
+          }
+        );
+  })();
+
+  const calendarCard = (
+    <AdminCard
+      density="none"
+      data-component="WorkCalendarCard"
+      className="flex flex-1 flex-col lg:min-h-[520px]"
+    >
+      <AdminCardHeader className="flex-wrap gap-3 sm:px-6 sm:pt-5 sm:pb-4">
         <div className="min-w-0">
           <AdminCardTitle as="h2" aria-live="polite">
             {monthLabel}
           </AdminCardTitle>
-          <p className="mt-1 type-body text-text-sub">
-            {calendar.state !== "ready" || (!calendar.complete && calendar.counts.total === 0)
-              ? formatMessage({
-                  id: "hub.garden.calendar.description",
-                  defaultMessage: "Work submitted to this garden, by day.",
-                })
-              : calendar.counts.total === 0
-                ? formatMessage({
-                    id: "hub.garden.calendar.summaryEmpty",
-                    defaultMessage: "Nothing submitted this month.",
-                  })
-                : formatMessage(
-                    calendar.complete
-                      ? {
-                          id: "hub.garden.calendar.summary",
-                          defaultMessage:
-                            "{summary}, on {days, plural, one {# day} other {# days}}.",
-                        }
-                      : {
-                          id: "hub.garden.calendar.summaryPartial",
-                          defaultMessage:
-                            "{summary}, on at least {days, plural, one {# day} other {# days}}.",
-                        },
-                    {
-                      // A cut month's totals are only a minimum.
-                      summary: describeWorkCounts(calendar.counts, intl, !calendar.complete),
-                      days: calendar.daysWithWork,
-                    }
-                  )}
-          </p>
+          <p className="mt-0.5 type-meta text-text-sub">{monthSummary}</p>
         </div>
         <div className="flex items-center gap-1.5">
           {calendar.isCurrentMonth ? null : (
@@ -98,7 +211,7 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
           />
         </div>
       </AdminCardHeader>
-      <AdminCardBody className="flex flex-col gap-3">
+      <AdminCardBody className="flex flex-1 flex-col gap-3 sm:p-6">
         {calendar.state === "loading" ? (
           <div
             role="status"
@@ -106,8 +219,16 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
               id: "hub.garden.calendar.loading",
               defaultMessage: "Reading this month's work",
             })}
+            className="grid flex-1 grid-cols-7 gap-1.5"
+            style={{ gridAutoRows: "minmax(56px, 1fr)" }}
           >
-            <SkeletonText lines={6} />
+            {Array.from({ length: 35 }, (_, index) => (
+              <span
+                key={`cal-sk-${index}`}
+                aria-hidden="true"
+                className="admin-skeleton-bar rounded-md"
+              />
+            ))}
           </div>
         ) : calendar.state === "error" ? (
           <Alert
@@ -148,7 +269,6 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
           </Alert>
         ) : (
           <>
-            {/* A month read before going offline keeps its grid and says it is the last read. */}
             {calendar.stale ? (
               <Alert
                 variant="info"
@@ -163,7 +283,6 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
                 })}
               </Alert>
             ) : null}
-            {/* Online, a reread that failed keeps the last grid, says so and offers a retry. */}
             {calendar.refreshFailed ? (
               <Alert
                 variant="warning"
@@ -206,38 +325,55 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
                 })}
               </Alert>
             )}
-            <WorkCalendarGrid calendar={calendar} monthLabel={monthLabel} />
-            <p className="type-meta text-text-soft">
-              {calendar.refreshFailed
-                ? formatMessage(
-                    {
-                      id: "hub.garden.calendar.basisLastRead",
-                      defaultMessage:
-                        "Work counts on the day it was sent, by your device's clock ({zone}). Statuses are as last read.",
-                    },
-                    { zone }
-                  )
-                : calendar.stale
-                  ? formatMessage(
-                      {
-                        id: "hub.garden.calendar.basisStale",
-                        defaultMessage:
-                          "Work counts on the day it was sent, by your device's clock ({zone}). Statuses are as last read, before you went offline.",
-                      },
-                      { zone }
-                    )
-                  : formatMessage(
-                      {
-                        id: "hub.garden.calendar.basis",
-                        defaultMessage:
-                          "Work counts on the day it was sent, by your device's clock ({zone}). Statuses are as they stand today.",
-                      },
-                      { zone }
-                    )}
-            </p>
+            <WorkCalendarGrid
+              calendar={calendar}
+              monthLabel={monthLabel}
+              dayActivity={model?.byDay}
+              selectedDay={selectedDay}
+              onSelectDay={
+                combinedMode
+                  ? (day) => setPickedByMonth((prev) => ({ ...prev, [calendar.month]: day }))
+                  : undefined
+              }
+            />
           </>
         )}
       </AdminCardBody>
     </AdminCard>
+  );
+
+  if (!combinedMode || !selectedDay) return calendarCard;
+
+  return (
+    <div className="garden-tab-shell" data-component="GardenActivityTab">
+      <div
+        role="group"
+        aria-label={formatMessage({ id: "hub.garden.activity.showFilter", defaultMessage: "Show" })}
+        className="flex items-center gap-2 overflow-x-auto admin-scroll-hidden"
+      >
+        {ACTIVITY_FILTERS.map((filter) => (
+          <AdminFilterChip
+            key={filter}
+            label={formatMessage({ id: `app.garden.detail.activity.filter.${filter}` })}
+            leadingIcon={filterIcon(filter)}
+            selected={activityFilter === filter}
+            onToggle={() => onActivityFilterChange(filter)}
+          />
+        ))}
+      </div>
+
+      <div className="garden-tab-layout garden-tab-layout--wide-rail">
+        <div className="garden-tab-main">{calendarCard}</div>
+        <aside className="garden-tab-rail relative flex min-h-0 flex-col lg:min-h-[320px]">
+          <ActivityDayRail
+            daySummary={selectedDaySummary}
+            selectedDay={selectedDay}
+            filter={activityFilter}
+            chainId={chainId}
+            onOpenEvent={onOpenEvent}
+          />
+        </aside>
+      </div>
+    </div>
   );
 }

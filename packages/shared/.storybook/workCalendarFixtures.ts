@@ -44,12 +44,6 @@ const UNREAD = new Set(["w-8"]);
 
 const pad = (value: number) => `${value}`.padStart(2, "0");
 
-/** The fixture's busiest day, as the calendar keys it. */
-export function storyBusyDay(): string {
-  const day = new Date(STORY_CALENDAR_WORKS[0].createdAt * 1000);
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-}
-
 /** The day `days` before Storybook's clock, as the calendar keys it. */
 export function storyDayKey(days: number): string {
   const day = new Date((daysAgo(days) + 10 * 3600) * 1000);

@@ -56,12 +56,41 @@ function RouteProbe() {
 
 function renderOverview({
   activity = [],
-  medianReviewLatencyMs = null,
+  pendingWorkCount = 0,
+  oldestPendingAt = null,
+  poolSummary = {
+    status: "open" as const,
+    hasSeason: true,
+    openCount: 14,
+    pastDueCount: 1,
+    keptCount: 21,
+  },
+  openJoining = true,
   mode = "health",
+  overviewAlerts = [],
+  endowmentPaused = false,
+  isLoading = false,
 }: {
   activity?: GardenActivityEvent[];
-  medianReviewLatencyMs?: number | null;
+  pendingWorkCount?: number;
+  oldestPendingAt?: number | null;
+  poolSummary?: {
+    status: "open" | "paused" | "not-ready" | "ready" | "closed" | "composted" | "unknown";
+    hasSeason: boolean;
+    openCount: number;
+    pastDueCount: number;
+    keptCount: number;
+  } | null;
+  openJoining?: boolean;
   mode?: "health" | "activity";
+  overviewAlerts?: Array<{
+    key: string;
+    severity: "warn" | "critical";
+    label: string;
+    onAction: () => void;
+  }>;
+  endowmentPaused?: boolean;
+  isLoading?: boolean;
 }) {
   return render(
     <IntlProvider locale="pt" messages={pt}>
@@ -75,21 +104,24 @@ function renderOverview({
           selectedItem={undefined}
           selectedRange="30d"
           clearSection={vi.fn()}
-          openSection={vi.fn()}
           updateQueryState={vi.fn()}
-          overviewAlerts={[]}
+          overviewAlerts={overviewAlerts}
           gardenHealthLabel="Saudável"
           approvedInRangeCount={1}
           impactVelocityDelta={0}
-          medianReviewLatencyMs={medianReviewLatencyMs}
+          oldestPendingAt={oldestPendingAt}
+          poolSummary={poolSummary}
+          openJoining={openJoining}
           activityFilter="all"
           setActivityFilter={vi.fn()}
           filteredActivityEvents={activity}
-          pendingWorkCount={0}
+          isLoading={isLoading}
+          pendingWorkCount={pendingWorkCount}
           assessmentCount30d={0}
           gardenerCount={1}
           treasuryBalance="0"
           karmaIntegration={karmaIntegration}
+          endowmentPaused={endowmentPaused}
         />
       </MemoryRouter>
     </IntlProvider>
@@ -97,44 +129,68 @@ function renderOverview({
 }
 
 describe("OverviewTab", () => {
-  it.each([
-    [375, true],
-    [768, true],
-    [900, true],
-    [1023, true],
-    [1024, false],
-    [1440, false],
-  ] as const)("places alerts first at %spx: %s (DL-051)", (width, alertsLead) => {
-    const matchMedia = vi.mocked(window.matchMedia);
-    const original = matchMedia.getMockImplementation();
-    matchMedia.mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("min-width")
-            ? width >= Number(query.match(/min-width: (\d+)px/)?.[1])
-            : width <= Number(query.match(/max-width: (\d+)px/)?.[1]),
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }) as unknown as MediaQueryList
+  it("renders a full-width stat strip, expandable What Needs You, latest 5 Recent Activity with Open Activity link, and full Garden Status rows", () => {
+    const activity = Array.from({ length: 8 }, (_, index) => ({
+      id: `event-${index}`,
+      category: "work" as const,
+      title: `Work ${index}`,
+      description: "Submitted work",
+      statusLabel: "Pending",
+      href: `/review/work/event-${index}`,
+      timestamp: Date.now() - index * DAY_MS,
+    }));
+    const alerts = Array.from({ length: 7 }, (_, index) => ({
+      key: `alert-${index}`,
+      severity: "warn" as const,
+      label: `Alert ${index}`,
+      onAction: vi.fn(),
+    }));
+    const { container } = renderOverview({
+      activity,
+      overviewAlerts: alerts,
+      endowmentPaused: true,
+      pendingWorkCount: 3,
+      oldestPendingAt: Date.now() - 2 * DAY_MS,
+    });
+
+    // Health stats match the board: Waiting on Review + Open Promises.
+    expect(screen.getByText(pt["hub.garden.health.stat.waitingReview"])).toBeInTheDocument();
+    expect(screen.getByText(pt["hub.garden.health.stat.openPromises"])).toBeInTheDocument();
+    expect(screen.getByText("14")).toBeInTheDocument();
+
+    // Bounded preview shows 5 alerts, then "Show All 7" reveals the rest.
+    expect(screen.getByText("Alert 4")).toBeInTheDocument();
+    expect(screen.queryByText("Alert 5")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todas (7)" }));
+    expect(screen.getByText("Alert 5")).toBeInTheDocument();
+    expect(screen.getByText("Alert 6")).toBeInTheDocument();
+
+    expect(container.querySelectorAll(".gg-item-row")).toHaveLength(5);
+    expect(screen.queryByText("Work 5")).not.toBeInTheDocument();
+
+    const openActivity = screen.getByRole("link", {
+      name: pt["hub.garden.health.openActivity"],
+    });
+    expect(openActivity).toHaveAttribute(
+      "href",
+      "/garden/activity?gardenId=0x1111111111111111111111111111111111111111"
     );
-    try {
-      renderOverview({});
-      const alerts = screen.getAllByText("Atenção necessária");
-      expect(alerts).toHaveLength(1);
-      const health = screen.getByText("Saúde do jardim");
-      const followsAlerts = Boolean(
-        alerts[0].compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING
-      );
-      expect(followsAlerts).toBe(alertsLead);
-      expect(Boolean(alerts[0].closest("aside"))).toBe(!alertsLead);
-    } finally {
-      if (original) matchMedia.mockImplementation(original);
-    }
+
+    // Garden Status holds Endowment (Deposits Paused), Promise Pool pill, Joining, and Karma GAP.
+    const statusCard = container.querySelector('[data-component="GardenStatusCard"]');
+    expect(statusCard).not.toBeNull();
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.depositsPaused"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.promisePool"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.pool.status.open"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.joining"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.joiningOpen"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.karmaGap"]);
+    expect(statusCard).toHaveTextContent(pt["hub.garden.karma.status.synced"]);
+  });
+
+  it("renders GardenTabSkeleton when loading without spinners", () => {
+    renderOverview({ isLoading: true });
+    expect(screen.getByText(pt["hub.garden.loading.health"])).toHaveAttribute("role", "status");
   });
 
   it.each([
@@ -160,8 +216,6 @@ describe("OverviewTab", () => {
 
     expect(screen.getByText(/^Registro de colheita/)).toBeInTheDocument();
     expect(screen.queryByText(/^Harvest & Yield Record/)).not.toBeInTheDocument();
-    // Last Activity reads as an age; an activity row older than a week reads as its date.
-    expect(screen.getAllByText("há 1 mês")).toHaveLength(1);
     expect(
       screen.getByText(
         new Intl.DateTimeFormat("pt", { dateStyle: "medium" }).format(activity[0].timestamp)
@@ -170,15 +224,15 @@ describe("OverviewTab", () => {
     expect(screen.queryByText("1 month ago")).not.toBeInTheDocument();
   });
 
-  it.each([
-    [null, "Não disponível"],
-    [5 * 60 * 60 * 1000, "Menos de um dia"],
-    [3 * DAY_MS, "3 dias"],
-    [21 * DAY_MS, "3 semanas"],
-  ])("shows a %s ms median review time as %s", (medianReviewLatencyMs, label) => {
-    renderOverview({ medianReviewLatencyMs });
+  it("shows Waiting on Review oldest age and Open Promises empty-pool fallback", () => {
+    renderOverview({
+      pendingWorkCount: 4,
+      oldestPendingAt: Date.now() - 3 * DAY_MS,
+      poolSummary: null,
+    });
 
-    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText("Mais antiga aguardando há 3 dias")).toBeInTheDocument();
+    expect(screen.getByText(pt["hub.garden.health.stat.noPool"])).toBeInTheDocument();
   });
   it("shows twenty ItemRows under day labels before Show More reveals the rest", () => {
     const activity = Array.from({ length: 23 }, (_, index) => ({

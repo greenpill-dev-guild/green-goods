@@ -10,15 +10,7 @@ import {
 } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
-
-function SkeletonRail() {
-  return (
-    <div className="space-y-3" aria-hidden>
-      <div className="h-24 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-      <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-    </div>
-  );
-}
+import { GardenTabSkeleton } from "../components/GardenTabSkeleton";
 
 /**
  * The pool console before it has a console to show: loading, a read error, a
@@ -62,21 +54,8 @@ export function PoolStatusCasts({
 
   if (pool.isLoading) {
     return (
-      <div
-        className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
-        role="status"
-        aria-label={formatMessage({
-          id: "hub.garden.pool.loading",
-          defaultMessage: "Loading the pool",
-        })}
-        data-component="GardenPoolTab"
-      >
-        <div className="space-y-3" aria-hidden>
-          <div className="h-16 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-          <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-          <div className="h-56 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-        </div>
-        <SkeletonRail />
+      <div data-component="GardenPoolTab">
+        <GardenTabSkeleton tab="promises" />
       </div>
     );
   }

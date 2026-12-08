@@ -1002,5 +1002,27 @@ describe("PoolClaimsCard (Review Promises)", () => {
       expect(within(dialog).getByRole("button", { name: "Approve Bookings" })).toBeDisabled();
       expect(approveOffer).not.toHaveBeenCalled();
     });
+
+    it("closes the Review All sheet before opening a decline dialog", async () => {
+      const onSheetOpenChange = vi.fn();
+      const onDecline = vi.fn();
+      const pool = poolConsoleControllerFixture({ claims: [ines], titles });
+      renderWithProviders(
+        <PoolClaimsCard
+          console={pool}
+          vouchers={vouchersFor([])}
+          target={TARGET}
+          sheetOpen
+          onSheetOpenChange={onSheetOpenChange}
+          onDecline={onDecline}
+          onOpen={vi.fn()}
+          onOpenPromise={vi.fn()}
+        />
+      );
+      const sheet = await screen.findByRole("dialog", { name: /review promises/i });
+      fireEvent.click(within(sheet).getByRole("button", { name: /decline/i }));
+      expect(onSheetOpenChange).toHaveBeenCalledWith(false);
+      expect(onDecline).toHaveBeenCalledWith(ines);
+    });
   });
 });
