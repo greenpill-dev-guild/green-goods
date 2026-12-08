@@ -56,6 +56,7 @@ function isFixedCommitmentRefusal(error: unknown): error is BaseError {
 }
 
 type UploadJson = typeof import("../data/ipfs/upload").uploadJSONToIPFS;
+type BackUpMetadata = typeof import("../data/ipfs/pinata").verifyAndBackUpCommitmentMetadata;
 
 export type CommitmentExecutorStore = Pick<
   typeof jobQueueDB,
@@ -70,6 +71,7 @@ export interface CommitmentQueueExecutorDeps {
   reads?: CommitmentChainReads;
   store?: CommitmentExecutorStore;
   uploadJson?: UploadJson;
+  backUpMetadata?: BackUpMetadata;
   publishEvidence?: typeof publishPendingEvidence;
   demoActive?: () => boolean;
   resolveWorkIdentity?: (input: {
@@ -95,6 +97,26 @@ export type CommitmentQueueExecution =
 
 /** As many tries as any other job gets, so a dead gateway cannot queue forever. */
 const MAX_METADATA_ATTEMPTS = 5;
+class CommitmentMetadataBackupError extends Error {}
+
+async function recordMetadataFailure(
+  job: Job,
+  store: CommitmentExecutorStore,
+  error: unknown
+): Promise<Extract<CommitmentQueueExecution, { status: "waiting" | "unavailable" }>> {
+  const attempts = Number(job.meta?.metadataAttempts ?? 0) + 1;
+  // The caller also writes the in-memory job after a waiting return.
+  job.meta = { ...(job.meta ?? {}), metadataAttempts: attempts };
+  await store.updateJob({ ...job });
+  logger.warn("[JobQueue] Commitment metadata publication failed", {
+    jobId: job.id,
+    attempts,
+    error: error instanceof Error ? error.message : String(error),
+  });
+  return attempts >= MAX_METADATA_ATTEMPTS
+    ? { status: "unavailable", reason: "metadata-unavailable" }
+    : { status: "waiting", reason: "metadata-unpublished" };
+}
 
 /** Whether this job's call goes out in one atomic request with `earlier`'s, after it. */
 function goesAfter(sender: TransactionSender, earlier: string, jobId: string): boolean {
@@ -147,10 +169,10 @@ async function publishPendingCommitmentMetadata(
   job: Job,
   store: CommitmentExecutorStore,
   uploadJson?: UploadJson
-): Promise<{ published: true } | { published: false; reason: string; terminal?: boolean }> {
-  if (job.kind !== "commitment") return { published: true };
+): Promise<Extract<CommitmentQueueExecution, { status: "waiting" | "unavailable" }> | null> {
+  if (job.kind !== "commitment") return null;
   const payload = job.payload as CommitmentCreationPayload;
-  if (!payload.metadata || payload.metadataCID) return { published: true };
+  if (!payload.metadata || payload.metadataCID) return null;
 
   try {
     const upload = uploadJson ?? (await import("../data/ipfs/upload")).uploadJSONToIPFS;
@@ -161,24 +183,9 @@ async function publishPendingCommitmentMetadata(
     });
     payload.metadataCID = cid;
     await store.updateJob({ ...job, payload });
-    return { published: true };
+    return null;
   } catch (error) {
-    const attempts = Number(job.meta?.metadataAttempts ?? 0) + 1;
-    // Mutated, not replaced. The caller writes the job again on the waiting
-    // path, spreading the meta it still holds — so a count written only to
-    // storage is erased on the same attempt and the ceiling never arrives.
-    // The success path above mutates `payload` for exactly this reason.
-    job.meta = { ...(job.meta ?? {}), metadataAttempts: attempts };
-    await store.updateJob({ ...job });
-    logger.warn("[JobQueue] Commitment metadata upload failed", {
-      jobId: job.id,
-      attempts,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    if (attempts >= MAX_METADATA_ATTEMPTS) {
-      return { published: false, reason: "metadata-unavailable", terminal: true };
-    }
-    return { published: false, reason: "metadata-unpublished" };
+    return recordMetadataFailure(job, store, error);
   }
 }
 
@@ -248,20 +255,16 @@ export async function executeCommitmentQueueJob(
     if (standing === "unreadable") return { status: "waiting", reason: "windows-unavailable" };
     if (standing !== "open") return { status: "unavailable", reason: standing };
   }
-  const publishEvidence = deps.publishEvidence ?? publishPendingEvidence;
-  const published =
-    job.kind === "evidence"
-      ? await publishEvidence(jobId, job)
-      : await publishPendingCommitmentMetadata(job, store, deps.uploadJson);
-  if (!published.published) {
-    // Not an identity conflict: nothing about this commitment disagrees with
-    // the chain, a gateway was simply unreachable. Reporting it as one puts a
-    // data-integrity signal in the member's job record and makes real conflicts
-    // indistinguishable in the metrics.
-    return published.terminal
-      ? { status: "unavailable", reason: published.reason }
-      : { status: "waiting", reason: published.reason };
+  if (job.kind === "evidence") {
+    const published = await (deps.publishEvidence ?? publishPendingEvidence)(jobId, job);
+    if (!published.published) {
+      return published.terminal
+        ? { status: "unavailable", reason: published.reason }
+        : { status: "waiting", reason: published.reason };
+    }
   }
+  const uploadFailure = await publishPendingCommitmentMetadata(job, store, deps.uploadJson);
+  if (uploadFailure) return uploadFailure;
   let executionJob = job;
   if (job.kind === "workLink") {
     const payload = job.payload as WorkLinkJobPayload;
@@ -305,6 +308,23 @@ export async function executeCommitmentQueueJob(
       ...chainReads,
       resolveSeriesId: (clientSeriesId) => store.getSeriesIdByClientId(clientSeriesId),
       send: async ({ kind, payload, moduleAddress: target, chainId: targetChain }) => {
+        // Recovery or a pending receipt can complete without reading IPFS.
+        // A fresh send of composed metadata needs the durable backup receipt.
+        if (kind === "commitment") {
+          const { metadata, metadataCID } = payload as CommitmentCreationPayload;
+          if (metadata) {
+            try {
+              const backUp =
+                deps.backUpMetadata ??
+                (await import("../data/ipfs/pinata")).verifyAndBackUpCommitmentMetadata;
+              await backUp(metadataCID, metadata as unknown as Record<string, unknown>);
+            } catch (error) {
+              throw new CommitmentMetadataBackupError("Could not verify and back up the metadata", {
+                cause: error,
+              });
+            }
+          }
+        }
         const claim = kind === "claim" ? (payload as ClaimJobPayload) : null;
         const beforeBroadcast = claim
           ? () =>
@@ -384,6 +404,9 @@ export async function executeCommitmentQueueJob(
       },
     });
   } catch (error) {
+    if (error instanceof CommitmentMetadataBackupError) {
+      return recordMetadataFailure(job, store, error.cause);
+    }
     const waiting = waitingForRecordedSend(error);
     if (waiting) return waiting;
     if (error instanceof EarnedRewardWaiting && !hasRecordedSend(job))

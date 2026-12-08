@@ -140,6 +140,12 @@ The Green Goods `bug-intake` routine consumes captured topic messages from `/api
 
 Deploys: pushing to `main` ships the agent via Fly's GitHub integration. The `flyctl deploy` command above is for the cold-start / disconnected setup path, not the day-to-day flow.
 
+Deploy the Agent's commitment metadata backup route before rolling out App or Hub builds that
+require its receipt. The Agent verifies the raw bytes served by the dedicated Pinata gateway and
+stores them by CID in `commitment_metadata_backups` on the existing SQLite volume. For recovery,
+read the `bytes` BLOB for the CID from `DB_PATH` and write it to a file byte-for-byte before
+uploading it. Keep the Agent volume snapshots available independently of Pinata.
+
 ## Deploy to Railway (legacy)
 
 > Alternate path. Use Fly.io for new deployments; this section is retained for existing Railway-hosted instances. Cheapest/quickest path on Railway: start in polling mode so you don't need HTTPS/Webhook yet.

@@ -574,26 +574,61 @@ describe("commitment queue executor", () => {
     ).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
   });
 
-  it("publishes pending metadata before sending the commitment", async () => {
+  it("waits for a verified backup before sending and reuses the uploaded CID on retry", async () => {
     const queueStore = store();
     const sender = createMockTransactionSender();
-    const queued = job(
-      "commitment",
-      commitmentPayload({ metadataCID: "", metadata: { version: 1, title: "Compost" } as never })
-    );
-
-    await expect(
-      executeCommitmentQueueJob("job-commitment", queued, 42161, sender, {
+    const metadata = { version: 1, title: "Compost" };
+    const queued = job("commitment", commitmentPayload({ metadataCID: "", metadata }));
+    const uploadJson = vi.fn().mockResolvedValue({ cid: "bafy-published" });
+    const backUpMetadata = vi.fn().mockRejectedValueOnce(new Error("gateway down"));
+    const run = () =>
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
         demoActive: () => false,
         reads: reads(chainClock()),
         store: queueStore,
-        uploadJson: vi.fn().mockResolvedValue({ cid: "bafy-published" }),
-      })
-    ).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+        uploadJson,
+        backUpMetadata,
+      });
 
-    expect((queued.payload as CommitmentCreationPayload).metadataCID).toBe("bafy-published");
-    expect(queueStore.updateJob).toHaveBeenCalledOnce();
+    await expect(run()).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+    expect(queueStore.updateJob).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ metadataCID: "bafy-published" }),
+        meta: expect.objectContaining({ metadataAttempts: 1 }),
+      })
+    );
+
+    await expect(run()).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+    expect(uploadJson).toHaveBeenCalledOnce();
+    expect(backUpMetadata).toHaveBeenCalledTimes(2);
+    expect(backUpMetadata).toHaveBeenLastCalledWith("bafy-published", metadata);
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
+  });
+
+  it("recovers an onchain commitment without requiring a fresh metadata backup", async () => {
+    const sender = createMockTransactionSender();
+    const payload = commitmentPayload({ metadata: { version: 1, title: "Compost" } });
+    const queued = job("commitment", payload);
+    const backUpMetadata = vi.fn().mockRejectedValue(new Error("gateway down"));
+
+    await expect(
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+        demoActive: () => false,
+        reads: reads({
+          readCommitmentId: vi.fn().mockResolvedValue(9n),
+          readCommitment: vi.fn().mockResolvedValue({
+            poolId: payload.poolId,
+            creator: USER,
+            creationPayloadHash: hashCommitmentCreationPayload(payload),
+          }),
+        }),
+        store: store(),
+        backUpMetadata,
+      })
+    ).resolves.toMatchObject({ status: "complete", entityId: 9n });
+    expect(backUpMetadata).not.toHaveBeenCalled();
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps a creation whose receipt outlasted the queue's limit as submitted, with its nonce", async () => {

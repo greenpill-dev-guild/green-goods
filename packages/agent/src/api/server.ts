@@ -26,6 +26,7 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerMessageRoutes } from "./routes/messages";
 import { registerSubscribeRoutes } from "./routes/subscribe";
 import { registerUploadSignRoutes } from "./routes/upload-sign";
+import { registerCommitmentMetadataBackupRoute } from "./routes/commitment-metadata-backup";
 import { registerProfileAvatarRoutes } from "./routes/profile-avatars";
 import { createSqliteProfileAvatarStore } from "../services/profile-avatars";
 import { registerSavedOfferRoutes } from "./routes/saved-offers";
@@ -180,6 +181,7 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   const routeContext: ApiRouteContext = { deps, auth: requireApiAuth(deps) };
   registerHealthRoutes(app, routeContext);
   registerUploadSignRoutes(app, routeContext);
+  registerCommitmentMetadataBackupRoute(app, routeContext);
   registerMessageRoutes(app, routeContext);
   registerSubscribeRoutes(app, routeContext);
   registerVoucherAwardRoutes(app, routeContext);
