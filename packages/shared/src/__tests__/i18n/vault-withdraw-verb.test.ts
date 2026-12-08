@@ -27,25 +27,6 @@ describe("vault copy keeps the voucher verb out", () => {
     expect(offending).toEqual([]);
   });
 
-  it.each([
-    ["en", en],
-    ["es", es],
-    ["pt", pt],
-  ] as const)("defines endowment history kind filter labels in %s", (_locale, catalog) => {
-    const messages = catalog as Record<string, string>;
-    for (const key of [
-      "app.treasury.filterAll",
-      "app.treasury.filterAria",
-      "app.treasury.filterDeposits",
-      "app.treasury.filterHarvests",
-      "app.treasury.filterWithdrawals",
-      "app.treasury.eventsCount",
-      "app.treasury.eventsEmptyFiltered",
-    ]) {
-      expect(messages[key]?.trim().length).toBeGreaterThan(0);
-    }
-  });
-
   // A vault form shows a hook's raw guard message as it is (`useTxErrorMessages`), in English.
   it("says withdraw, never redeem, in the guard messages a vault hook throws", () => {
     const thrown = readdirSync(VAULT_HOOKS)

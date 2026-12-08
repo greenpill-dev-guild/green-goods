@@ -121,7 +121,10 @@ export function VaultEventHistory({
         ) : null}
       </div>
 
-      <AdminCardBody scrollable className="px-4 pt-0 pb-4 sm:max-h-[26rem] sm:px-6 sm:pb-6">
+      <AdminCardBody
+        scrollable
+        className="px-4 pt-0 pb-4 sm:max-h-96 sm:overflow-x-auto sm:px-6 sm:pb-6"
+      >
         {events.length === 0 ? (
           <EmptyState
             icon={<RiHistoryLine />}
@@ -134,67 +137,77 @@ export function VaultEventHistory({
           />
         ) : (
           <>
-            {/* Desktop table — scrolls inside AdminCardBody with header row pinned */}
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="min-w-full divide-y divide-stroke-soft type-body">
-                <thead className="sticky top-0 bg-bg-white">
-                  <tr className="text-left type-label-sm text-text-soft">
-                    <th className="py-2 pr-4">{formatMessage({ id: "app.treasury.type" })}</th>
-                    <th className="py-2 pr-4">{formatMessage({ id: "app.treasury.asset" })}</th>
-                    <th className="py-2 pr-4">{formatMessage({ id: "app.treasury.amount" })}</th>
-                    <th className="py-2 pr-4">{formatMessage({ id: "app.treasury.actor" })}</th>
-                    <th className="py-2 pr-4">{formatMessage({ id: "app.treasury.tx" })}</th>
-                    <th className="py-2">{formatMessage({ id: "app.treasury.timestamp" })}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stroke-soft">
-                  {visibleEvents.map((event) => (
-                    <tr key={event.id}>
-                      <td className="py-2.5 pr-4">
-                        <span
-                          className={`rounded-full px-2 py-0.5 type-label-sm ${
-                            EVENT_BADGE_CLASS[event.eventType] ?? "bg-bg-weak text-text-sub"
-                          }`}
+            {/* Desktop table — AdminCardBody is the single scroll container so the header stays pinned */}
+            <table className="hidden min-w-full divide-y divide-stroke-soft type-body sm:table">
+              <thead className="sticky top-0 z-10 bg-bg-white">
+                <tr className="text-left type-label-sm text-text-soft">
+                  <th className="bg-bg-white py-2 pr-4">
+                    {formatMessage({ id: "app.treasury.type" })}
+                  </th>
+                  <th className="bg-bg-white py-2 pr-4">
+                    {formatMessage({ id: "app.treasury.asset" })}
+                  </th>
+                  <th className="bg-bg-white py-2 pr-4">
+                    {formatMessage({ id: "app.treasury.amount" })}
+                  </th>
+                  <th className="bg-bg-white py-2 pr-4">
+                    {formatMessage({ id: "app.treasury.actor" })}
+                  </th>
+                  <th className="bg-bg-white py-2 pr-4">
+                    {formatMessage({ id: "app.treasury.tx" })}
+                  </th>
+                  <th className="bg-bg-white py-2">
+                    {formatMessage({ id: "app.treasury.timestamp" })}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stroke-soft">
+                {visibleEvents.map((event) => (
+                  <tr key={event.id}>
+                    <td className="py-2.5 pr-4">
+                      <span
+                        className={`rounded-full px-2 py-0.5 type-label-sm ${
+                          EVENT_BADGE_CLASS[event.eventType] ?? "bg-bg-weak text-text-sub"
+                        }`}
+                      >
+                        {EVENT_TYPE_I18N[event.eventType]
+                          ? formatMessage({ id: EVENT_TYPE_I18N[event.eventType] })
+                          : event.eventType}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      {getVaultAssetSymbol(event.asset, event.chainId)}
+                    </td>
+                    <td className="py-2.5 pr-4 font-medium">
+                      {event.amount !== null
+                        ? formatTokenAmount(
+                            event.amount,
+                            getVaultAssetDecimals(event.asset, event.chainId)
+                          )
+                        : formatMessage({ id: "app.treasury.none" })}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <EnsAddressText address={event.actor} variant="default" />
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      {blockExplorer ? (
+                        <a
+                          href={`${blockExplorer}/tx/${event.txHash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary-base hover:text-primary-darker"
                         >
-                          {EVENT_TYPE_I18N[event.eventType]
-                            ? formatMessage({ id: EVENT_TYPE_I18N[event.eventType] })
-                            : event.eventType}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {getVaultAssetSymbol(event.asset, event.chainId)}
-                      </td>
-                      <td className="py-2.5 pr-4 font-medium">
-                        {event.amount !== null
-                          ? formatTokenAmount(
-                              event.amount,
-                              getVaultAssetDecimals(event.asset, event.chainId)
-                            )
-                          : formatMessage({ id: "app.treasury.none" })}
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <EnsAddressText address={event.actor} variant="default" />
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        {blockExplorer ? (
-                          <a
-                            href={`${blockExplorer}/tx/${event.txHash}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-primary-base hover:text-primary-darker"
-                          >
-                            {formatMessage({ id: "app.treasury.viewTx" })}
-                          </a>
-                        ) : (
-                          formatAddress(event.txHash, { variant: "card" })
-                        )}
-                      </td>
-                      <td className="py-2.5 text-text-sub">{formatDateTime(event.timestamp)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          {formatMessage({ id: "app.treasury.viewTx" })}
+                        </a>
+                      ) : (
+                        formatAddress(event.txHash, { variant: "card" })
+                      )}
+                    </td>
+                    <td className="py-2.5 text-text-sub">{formatDateTime(event.timestamp)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
             {/* Mobile list — shows pageStep rows then Show More */}
             <div className="space-y-3 sm:hidden">

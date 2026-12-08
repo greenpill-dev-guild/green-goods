@@ -70,9 +70,15 @@ describe("VaultEventHistory", () => {
     expect(
       container.querySelector('[data-component="AdminCard"][data-scrollable="true"]')
     ).toBeInTheDocument();
-    expect(
-      container.querySelector('[data-component="AdminCardBody"][data-scrollable="true"]')
-    ).toBeInTheDocument();
+    const cardBody = container.querySelector(
+      '[data-component="AdminCardBody"][data-scrollable="true"]'
+    );
+    expect(cardBody).toBeInTheDocument();
+    expect(cardBody).toHaveClass("sm:overflow-x-auto");
+    // Table sits directly inside AdminCardBody (no nested overflow-x-auto wrapper) so thead stays pinned.
+    const table = screen.getByRole("table");
+    expect(table.parentElement).toBe(cardBody);
+    expect(table.querySelector("thead")).toHaveClass("sticky", "top-0");
     // Desktop scrolls all rows inside the card without a pager.
     expect(tableRows()).toHaveLength(4);
     expect(screen.queryByRole("button", { name: "Show More" })).toBeNull();

@@ -258,19 +258,20 @@ describe("CommunityMembersTab", () => {
     expect(screen.queryByText(`${storyDirectory[0]!.address.slice(0, 6)}…`)).toBeNull();
   });
 
-  it("renders the directory inside a scroll-inside card with Remove action links", () => {
+  it("renders the directory inside a filling scroll-inside card from sm upward", () => {
     const { container } = renderMembers();
 
     const directoryCard = screen
       .getByRole("heading", { name: "Member Directory" })
       .closest('[data-component="AdminCard"]');
     expect(directoryCard).toHaveAttribute("data-scrollable", "true");
-    expect(
-      container.querySelector('[data-component="AdminCardBody"][data-scrollable="true"]')
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Remove Member" })).toHaveLength(
-      storyDirectory.length
+    expect(directoryCard).toHaveClass("flex-1", "min-h-0");
+    const scrollBody = container.querySelector(
+      '[data-component="AdminCardBody"][data-scrollable="true"]'
     );
+    expect(scrollBody).toBeInTheDocument();
+    expect(scrollBody).toHaveClass("sm:absolute", "sm:inset-0");
+    expect(screen.queryByRole("link", { name: "Remove Member" })).toBeNull();
   });
 
   it("shows 10 rows then Show More on phone viewports without a Previous/Next pager", async () => {

@@ -72,6 +72,7 @@ export function SeedStepWhat({
                 })}
                 value={field.value}
                 onChange={field.onChange}
+                columns="auto"
                 optionClassName="sm:min-h-10"
                 options={[
                   {
@@ -113,6 +114,7 @@ export function SeedStepWhat({
                 defaultMessage: "What type of work is it?",
               })}
               value={field.value}
+              columns="auto"
               onChange={(kind) => {
                 field.onChange(kind);
               }}

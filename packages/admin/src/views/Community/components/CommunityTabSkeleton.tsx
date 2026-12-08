@@ -26,10 +26,12 @@ function SkeletonRequestBlocks({ count }: { count: number }) {
   return (
     <div className="flex flex-col gap-2">
       {Array.from({ length: count }, (_, index) => (
-        <div
+        <AdminCard
           key={index}
+          variant="filled"
+          density="compact"
           aria-hidden="true"
-          className="flex flex-col gap-3 rounded-2xl bg-bg-soft p-3"
+          className="flex flex-col gap-3"
         >
           <div className="flex items-center gap-3">
             <span className="admin-skeleton-bar block h-10 w-10 shrink-0 rounded-full" />
@@ -42,7 +44,7 @@ function SkeletonRequestBlocks({ count }: { count: number }) {
             <span className="admin-skeleton-bar block h-8 flex-1 rounded-full" />
             <span className="admin-skeleton-bar block h-8 flex-1 rounded-full" />
           </div>
-        </div>
+        </AdminCard>
       ))}
     </div>
   );

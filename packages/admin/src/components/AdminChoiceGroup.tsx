@@ -13,18 +13,20 @@ export interface AdminChoiceOption {
   title?: string;
 }
 
+type NumericColumns = 1 | 2 | 3 | 4;
+
 export interface AdminChoiceGroupProps {
   ariaLabel: string;
   value: string | null | undefined;
   options: AdminChoiceOption[];
   onChange: (value: string) => void;
-  columns?: 1 | 2 | 3 | 4;
+  columns?: NumericColumns | "auto";
   className?: string;
   optionClassName?: string;
   descriptionClassName?: string;
 }
 
-const columnsClassName: Record<NonNullable<AdminChoiceGroupProps["columns"]>, string> = {
+const columnsClassName: Record<NumericColumns, string> = {
   1: "grid-cols-1",
   2: "grid-cols-1 sm:grid-cols-2",
   3: "grid-cols-1 sm:grid-cols-3",
@@ -32,36 +34,52 @@ const columnsClassName: Record<NonNullable<AdminChoiceGroupProps["columns"]>, st
 };
 
 /**
- * Resolve the responsive grid class for a choice group (DL-219):
- * two-option questions fill the row in halves, three in thirds, and four in
- * quarters (or 2x2 until xl). Descriptionless two-option rows stay side by
- * side even on phones; options with descriptions stack below 640px.
+ * Resolve the column count and responsive grid classes for a choice group.
+ * Callers that omit `columns` default to a single column (`1`).
+ * With `columns="auto"` (DL-219), 2 options render in halves (side by side on
+ * phones when descriptionless, stacked below 640px otherwise), 3 in thirds,
+ * 4 in a 2x2 grid (`sm:grid-cols-2`), and other option counts in one column.
  */
-function resolveColumns(
+function resolveGridLayout(
   columns: AdminChoiceGroupProps["columns"],
-  optionCount: number
-): NonNullable<AdminChoiceGroupProps["columns"]> {
-  if (columns !== undefined) return columns;
-  if (optionCount === 2) return 2;
-  if (optionCount === 3) return 3;
-  return 1;
+  options: AdminChoiceOption[]
+): { resolvedColumns: NumericColumns; gridClassName: string } {
+  if (columns === "auto") {
+    if (options.length === 2) {
+      const hasDescriptions = options.some((option) => Boolean(option.description));
+      return {
+        resolvedColumns: 2,
+        gridClassName: hasDescriptions ? columnsClassName[2] : "grid-cols-2",
+      };
+    }
+    if (options.length === 3) {
+      return { resolvedColumns: 3, gridClassName: columnsClassName[3] };
+    }
+    if (options.length === 4) {
+      return { resolvedColumns: 2, gridClassName: columnsClassName[2] };
+    }
+    return { resolvedColumns: 1, gridClassName: columnsClassName[1] };
+  }
+
+  const resolvedColumns = columns ?? 1;
+  return { resolvedColumns, gridClassName: columnsClassName[resolvedColumns] };
 }
 
 /**
  * AdminChoiceGroup — compact single-select radio group.
  *
  * Use for simple one-of-N preferences or context switches inside dense admin
- * panels. Two-option groups default to halves and three-option groups to
- * thirds (DL-219); pass `columns={1}` for vertical entity lists such as garden
- * switchers. Rich title + description + metadata choices should keep using
- * AdminSelectableCard; route/view modes should keep using AdminTabRail.
+ * panels. Defaults to a single column (`columns={1}`); pass `columns="auto"`
+ * for two-, three-, or four-answer flow questions (DL-219) or an explicit
+ * numeric column count. Rich title + description + metadata choices should keep
+ * using AdminSelectableCard; route/view modes should keep using AdminTabRail.
  */
 export function AdminChoiceGroup({
   ariaLabel,
   value,
   options,
   onChange,
-  columns,
+  columns = 1,
   className,
   optionClassName,
   descriptionClassName,
@@ -69,10 +87,7 @@ export function AdminChoiceGroup({
   const refs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const enabledOptions = useMemo(() => options.filter((option) => !option.disabled), [options]);
   const hasSelectedOption = enabledOptions.some((option) => option.value === value);
-  const resolvedColumns = resolveColumns(columns, options.length);
-  const hasDescriptions = options.some((option) => Boolean(option.description));
-  const gridColumnsClass =
-    resolvedColumns === 2 && !hasDescriptions ? "grid-cols-2" : columnsClassName[resolvedColumns];
+  const { resolvedColumns, gridClassName } = resolveGridLayout(columns, options);
 
   const moveSelection = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, direction: "next" | "previous" | "first" | "last") => {
@@ -135,7 +150,7 @@ export function AdminChoiceGroup({
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={cn("grid gap-2", gridColumnsClass, className)}
+      className={cn("grid gap-2", gridClassName, className)}
     >
       {options.map((option) => {
         const selected = value === option.value;
@@ -200,7 +215,7 @@ export function AdminChoiceGroup({
               {option.description ? (
                 <span
                   className={cn(
-                    "mt-0.5 block type-meta",
+                    "mt-0.5 block line-clamp-2 type-meta",
                     selected
                       ? "text-[rgb(var(--m3-on-secondary-container)/0.78)]"
                       : "text-[rgb(var(--m3-on-surface-variant))]",

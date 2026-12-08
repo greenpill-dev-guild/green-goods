@@ -93,12 +93,12 @@ export function CommunityEndowmentTab({
             ) : null}
             <FactList frame="inset">
               <FactRow
-                label={formatMessage({ id: "app.treasury.totalHarvests" })}
-                value={countsUnread ? "—" : harvestCount}
-              />
-              <FactRow
-                label={formatMessage({ id: "app.treasury.depositorCount" })}
-                value={countsUnread ? "—" : depositorCount}
+                label={formatMessage({ id: "app.admin.nav.vault" })}
+                value={formatMessage({
+                  id: hasVaults
+                    ? "hub.community.endowment.configured"
+                    : "hub.community.endowment.notConfigured",
+                })}
               />
             </FactList>
           </AdminCard>

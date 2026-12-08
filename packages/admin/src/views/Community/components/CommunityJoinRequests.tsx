@@ -252,9 +252,12 @@ function CommunityJoinRequestQueue({
               const displayName =
                 formatEnsNameForDisplay(request.displayName) ?? request.displayName;
               return (
-                <article
+                <AdminCard
                   key={request.id}
-                  className="flex flex-col gap-3 rounded-2xl bg-bg-soft p-3"
+                  role="article"
+                  variant="filled"
+                  density="compact"
+                  className="flex flex-col gap-3"
                 >
                   <div className="flex items-start gap-3">
                     <span
@@ -322,7 +325,7 @@ function CommunityJoinRequestQueue({
                       })}
                     </Button>
                   </div>
-                </article>
+                </AdminCard>
               );
             })}
           </div>

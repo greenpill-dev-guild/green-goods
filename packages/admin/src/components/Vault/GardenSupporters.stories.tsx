@@ -50,8 +50,11 @@ function GardenSupportersHarness({
           </div>
         )}
       </div>
-      <AdminCardBody scrollable className="max-h-[24.5rem] px-4 pt-0 pb-4 sm:px-5 sm:pb-5">
-        <ul className="flex flex-col gap-2">
+      <AdminCardBody
+        scrollable
+        className="max-h-[calc(4*var(--gg-item-row-height)+3*var(--gg-list-gap))] px-4 pt-0 pb-4 sm:px-5 sm:pb-5"
+      >
+        <ul className="flex flex-col gap-(--gg-list-gap)">
           {funders.map((funder) => (
             <li key={funder.address}>
               <FunderRow funder={funder} />

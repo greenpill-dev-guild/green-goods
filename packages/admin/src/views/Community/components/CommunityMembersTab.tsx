@@ -15,7 +15,7 @@ import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
-import { RiGroupLine, RiUserSettingsLine, RiUserUnfollowLine } from "@remixicon/react";
+import { RiGroupLine, RiUserSettingsLine } from "@remixicon/react";
 import { useCallback, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
@@ -165,8 +165,8 @@ export function CommunityMembersTab({
   const hasMoreOnPhone = isPhone && filteredDirectory.length > displayedDirectory.length;
 
   return (
-    <div className="garden-tab-shell">
-      <div className="garden-tab-layout">
+    <div className="garden-tab-shell flex-1 min-h-0">
+      <div className="garden-tab-layout flex-1 min-h-0">
         {canManage && hasValidGardenAddress ? (
           <div className="garden-tab-lead flex flex-col gap-section">
             <CommunityJoinRequests
@@ -177,8 +177,13 @@ export function CommunityMembersTab({
           </div>
         ) : null}
 
-        <div className="garden-tab-main min-w-0">
-          <AdminCard variant="elevated" density="none" scrollable className="@container">
+        <div className="garden-tab-main min-w-0 flex-1 min-h-0">
+          <AdminCard
+            variant="elevated"
+            density="none"
+            scrollable
+            className="@container flex-1 min-h-0"
+          >
             <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-6 sm:pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-x-2">
@@ -289,10 +294,10 @@ export function CommunityMembersTab({
               ) : null}
             </div>
 
-            <div className="min-h-0 flex-1 lg:relative lg:min-h-[24.5rem]">
+            <div className="min-h-0 flex-1 sm:relative sm:min-h-[calc(4*var(--gg-item-row-height)+3*var(--gg-list-gap))]">
               <AdminCardBody
                 scrollable
-                className="px-4 pt-1 pb-4 sm:px-6 sm:pb-6 lg:absolute lg:inset-0"
+                className="px-4 pt-1 pb-4 sm:absolute sm:inset-0 sm:px-6 sm:pb-6"
               >
                 {filteredDirectory.length === 0 ? (
                   <EmptyState
@@ -369,9 +374,6 @@ export function CommunityMembersTab({
                         const manageRolesLabel = formatMessage({
                           id: "hub.community.members.manageRoles",
                         });
-                        const removeMemberLabel = formatMessage({
-                          id: "app.admin.garden.members.remove",
-                        });
                         return (
                           <li key={entry.address}>
                             <PersonRow
@@ -401,31 +403,17 @@ export function CommunityMembersTab({
                               // Readiness rows give the line its width; the header still opens Manage Roles.
                               action={
                                 canManage && !ready ? (
-                                  <span className="inline-flex items-center gap-0.5">
-                                    <IconButton
-                                      asChild
-                                      emphasis="tertiary"
-                                      size="sm"
-                                      aria-label={manageRolesLabel}
-                                      title={manageRolesLabel}
-                                    >
-                                      <Link to={memberDialogTo}>
-                                        <RiUserSettingsLine />
-                                      </Link>
-                                    </IconButton>
-                                    <IconButton
-                                      asChild
-                                      emphasis="tertiary"
-                                      size="sm"
-                                      className="hidden sm:inline-flex"
-                                      aria-label={removeMemberLabel}
-                                      title={removeMemberLabel}
-                                    >
-                                      <Link to={memberDialogTo}>
-                                        <RiUserUnfollowLine />
-                                      </Link>
-                                    </IconButton>
-                                  </span>
+                                  <IconButton
+                                    asChild
+                                    emphasis="tertiary"
+                                    size="sm"
+                                    aria-label={manageRolesLabel}
+                                    title={manageRolesLabel}
+                                  >
+                                    <Link to={memberDialogTo}>
+                                      <RiUserSettingsLine />
+                                    </Link>
+                                  </IconButton>
                                 ) : undefined
                               }
                             />
