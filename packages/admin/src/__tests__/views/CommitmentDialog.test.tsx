@@ -717,7 +717,10 @@ describe("CommitmentDialogPanel (W10)", () => {
     };
     const editReward = () => screen.queryByRole("button", { name: "Edit Reward" });
 
-    mocks.controller = controller({ commitment: untaken });
+    mocks.controller = controller({
+      commitment: untaken,
+      metadata: { version: 1, title: "Repair tool handles" },
+    });
     const alone = renderPanel();
     expect(editReward()).toBeInTheDocument();
     alone.unmount();
@@ -761,6 +764,35 @@ describe("CommitmentDialogPanel (W10)", () => {
     mocks.controller = controller({ commitment: { ...untaken, onchainState: "ACCEPTED" } });
     renderPanel();
     expect(editReward()).not.toBeInTheDocument();
+  });
+
+  it("keeps the G$ edit from changing a promise with a separate USDC reward", () => {
+    mocks.controller = controller({
+      commitment: {
+        direction: "REQUEST",
+        onchainState: "REQUESTED",
+        derivedState: "REQUESTED",
+        state: "REQUESTED",
+        considerationRail: "CELO_SETTLEMENT",
+        considerationAmount: 38_865n * 10n ** 18n,
+      },
+      metadata: {
+        version: 1,
+        title: "Repair tool handles",
+        rewardLegs: [
+          {
+            version: 2,
+            chainId: 42161,
+            token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+            amount: "20000000",
+          },
+        ],
+      },
+    });
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: "Edit Reward" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Confirmers" })).toBeInTheDocument();
   });
 
   it("sets Expire apart from the routine acts, in its own row", () => {

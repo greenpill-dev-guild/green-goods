@@ -16,6 +16,7 @@
  */
 
 import { formatUnits } from "viem";
+import { promiseRewardLegsOf } from "./reward-legs";
 import { previewUsdcRequestTerms } from "./usdc-request-preview";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Address } from "../../types/domain";
@@ -116,6 +117,16 @@ function stewardExtras(input: ComposeAgainInput): Partial<CommitmentComposerValu
       input.metadata?.rewardLegs?.some((leg) => leg.usdCents === cents.toString())
     ) {
       extras.rewardMatchedUsdc = true;
+    }
+    if (rail === "CELO_SETTLEMENT" && commitment.chainId && commitment.claimType === "INDIVIDUAL") {
+      const terms = promiseRewardLegsOf(
+        { ...commitment, chainId: commitment.chainId },
+        input.metadata
+      );
+      const usdc = terms?.legs.find(
+        (leg) => leg.rail === "garden-safe" && leg.usdCentsAsSet === null
+      );
+      if (usdc) extras.rewardUsdcAmount = formatUnits(usdc.amount, usdc.decimals);
     }
     // A Celo settlement stores zero-address sentinels and the module supplies the
     // real Safe and token, so only an external rail carries its own.

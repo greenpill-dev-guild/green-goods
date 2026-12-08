@@ -7879,6 +7879,7 @@
   "hub.garden.pool.seed.rewardPaidInMatchedHint": "The same amount again in USDC, from this garden's Safe",
   "hub.garden.pool.seed.rewardMatchedSummary": "Each one pays {amount} in G$ and {amount} in USDC once it's kept, shared by whoever keeps it. The USDC is paid from this garden's Safe then. Nothing is reserved or paid here.",
   "hub.garden.pool.seed.review.rewardDollarsMatched": "{amount} in G$ and {amount} in USDC, paid once it's kept",
+  "hub.garden.pool.seed.review.rewardMixedTotal": "{goodDollars} in G$ + {usdc}",
   "hub.garden.pool.seed.review.rewardInUsdc": "In USDC",
   "hub.garden.pool.seed.review.rewardUsdcFromSafe": "{amount} USDC each, paid from the garden's Safe once it's kept",
   "hub.garden.pool.seed.amountEach": "Amount",

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import { readUsdcRequestReward } from "../../modules/commitment-pooling/data-usdc-request";
 import type {
@@ -68,15 +67,6 @@ export function useUsdcRequestPayment(input: RequestRewardInput) {
   const { commitment } = input;
   const { reward } = read;
   const stillOwed = reward?.owed ?? [];
-  const request = `${commitment.chainId}:${commitment.commitmentId}`;
-  const [selection, setSelection] = useState<{ request: string; ids: readonly string[] } | null>(
-    null
-  );
-  const owedIds = stillOwed.map((share) => share.shareId);
-  // Once edited, only those exact selected receipts can enter the proposal, even
-  // after a failed read or another steward's payment changes what is still owed.
-  const selectedIds =
-    selection?.request === request ? owedIds.filter((id) => selection.ids.includes(id)) : owedIds;
   const pay = useRewardSharePayment({
     chainId: commitment.chainId,
     commitmentId: commitment.commitmentId,
@@ -88,7 +78,7 @@ export function useUsdcRequestPayment(input: RequestRewardInput) {
     isReading: read.isReading,
     readFailed: read.readFailed || reward?.remaining === null,
     selection: {
-      ids: selectedIds,
+      source: "recognition",
       verify: async () => {
         const fresh = await read.readFresh();
         return (
@@ -100,18 +90,5 @@ export function useUsdcRequestPayment(input: RequestRewardInput) {
       },
     },
   });
-  return {
-    read,
-    pay,
-    selectedIds,
-    select: (id: string, checked: boolean) =>
-      setSelection((previous) => {
-        const prior = previous?.request === request ? previous.ids : owedIds;
-        const ids = prior.filter((value) => value !== id);
-        return {
-          request,
-          ids: checked ? [...ids, id] : ids,
-        };
-      }),
-  };
+  return { read, pay, selectedIds: pay.selectedIds, select: pay.select };
 }
