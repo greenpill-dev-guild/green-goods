@@ -13,8 +13,9 @@ import { useJoinRequestCount, useJoinRequestCountUpdates } from "../../garden/us
  * state because the Community view remounts between some of its tabs; that state lasts the
  * browser tab's session and clears when a different account signs in.
  */
-export function useJoinRequestsWaiting(gardenKey: string) {
-  const { waiting: counted } = useJoinRequestCount(gardenKey);
+export function useJoinRequestsWaiting(gardenKey: string, options: { enabled?: boolean } = {}) {
+  const enabled = options.enabled !== false;
+  const { waiting: counted } = useJoinRequestCount(gardenKey, { enabled });
   const { keepCountGrant, readCountAgain } = useJoinRequestCountUpdates(gardenKey);
   const lastChecks = useGardenStateStore(
     (state) => state.getGardenWorkspaceState(gardenKey, "community").joinRequestsWaiting
@@ -33,8 +34,9 @@ export function useJoinRequestsWaiting(gardenKey: string) {
   );
 
   return {
-    joinRequestsWaiting:
-      counted ?? (lastChecks?.garden_membership ?? 0) + (lastChecks?.steward_access ?? 0),
+    joinRequestsWaiting: enabled
+      ? (counted ?? (lastChecks?.garden_membership ?? 0) + (lastChecks?.steward_access ?? 0))
+      : 0,
     noteJoinRequestsRead,
     keepJoinRequestCountGrant: keepCountGrant,
   };
