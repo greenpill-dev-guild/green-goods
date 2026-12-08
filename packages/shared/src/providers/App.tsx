@@ -62,6 +62,8 @@ export interface AppDataProps {
    * translations, amounts, dates) reads the language on screen from `useIntl().locale` instead.
    */
   locale: Locale;
+  /** The first catalogue read is still pending. */
+  isLocaleCatalogueLoading: boolean;
   availableLocales: readonly Locale[];
   deferredPrompt: InstallPromptEvent | null;
   promptInstall: () => void;
@@ -106,6 +108,7 @@ export const AppContext = React.createContext<AppDataProps>({
   presentationMode: "website",
   wasInstalled: false,
   locale: "en",
+  isLocaleCatalogueLoading: false,
   availableLocales: supportedLanguages,
   deferredPrompt: null,
   platform: "unknown",
@@ -114,9 +117,7 @@ export const AppContext = React.createContext<AppDataProps>({
   switchLanguage: () => {},
 });
 
-export const useApp = () => {
-  return useContext(AppContext);
-};
+export const useApp = () => useContext(AppContext);
 
 interface AppProviderProps {
   children: React.ReactNode;
@@ -138,7 +139,6 @@ export const AppProvider = ({
   importCatalogue,
   linkedLanguage,
 }: AppProviderProps) => {
-  // Use provided key or fall back to default client key
   const apiKey = posthogKey || (allowPosthogKeyFallback ? import.meta.env.VITE_POSTHOG_KEY : "");
   const [requested] = useState(() => readRequestedLocale(linkedLanguage));
   const [locale, setLocale] = useState<Locale>(requested.locale);
@@ -151,8 +151,8 @@ export const AppProvider = ({
   }, [requested]);
   // Null until the first catalogue lands; components show their English fallback copy meanwhile.
   const [catalogue, setCatalogue] = useState<LocaleCatalogue | null>(null);
-  const shownCatalogue = catalogue ?? ENGLISH_FALLBACK;
-  const localeMessages = shownCatalogue.messages;
+  const isLocaleCatalogueLoading = catalogue === null;
+  const { locale: shownLocale, messages: localeMessages } = catalogue ?? ENGLISH_FALLBACK;
   const [deferredPrompt, setDeferredPrompt] = useState<InstallPromptEvent | null>(null);
   // Chromium fires `beforeinstallprompt` only while the app is not installed, so
   // observing it is a verified negative that outlives the prompt itself: consuming
@@ -461,6 +461,7 @@ export const AppProvider = ({
       wasInstalled,
       platform,
       locale,
+      isLocaleCatalogueLoading,
       availableLocales: supportedLanguages,
       deferredPrompt,
       promptInstall,
@@ -479,6 +480,7 @@ export const AppProvider = ({
       wasInstalled,
       platform,
       locale,
+      isLocaleCatalogueLoading,
       deferredPrompt,
       promptInstall,
       handleInstallCheck,
@@ -486,15 +488,13 @@ export const AppProvider = ({
     ]
   );
 
-  const appContent = (
+  return (
     <AppContext.Provider value={contextValue}>
       {/* The locale here is the language of the catalogue on screen, not the one requested:
           react-intl formats the copy with it, and display code reads it as the language to show. */}
-      <IntlProvider locale={shownCatalogue.locale} messages={localeMessages}>
+      <IntlProvider locale={shownLocale} messages={localeMessages}>
         {children}
       </IntlProvider>
     </AppContext.Provider>
   );
-
-  return appContent;
 };

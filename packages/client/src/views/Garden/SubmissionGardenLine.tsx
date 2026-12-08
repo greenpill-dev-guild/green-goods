@@ -30,11 +30,11 @@ export function SubmissionGardenLine({
   const intl = useIntl();
   const sentence = intl.formatMessage(LINE_MESSAGES[kind], { garden: garden.name });
   return (
-    <p
+    <div
       data-testid="submission-garden"
       className="flex min-w-0 items-center gap-2 type-label-sm text-text-sub-600"
     >
-      <span
+      <div
         aria-hidden="true"
         className="relative h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full"
       >
@@ -44,7 +44,7 @@ export function SubmissionGardenLine({
           className="absolute inset-0 h-full w-full object-cover"
           backgroundFallback={<GardenBannerFallback name={garden.name} />}
         />
-      </span>
+      </div>
       <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" title={sentence}>
         {intl.formatMessage(LINE_MESSAGES[kind], {
           garden: (
@@ -54,6 +54,6 @@ export function SubmissionGardenLine({
           ),
         })}
       </span>
-    </p>
+    </div>
   );
 }
