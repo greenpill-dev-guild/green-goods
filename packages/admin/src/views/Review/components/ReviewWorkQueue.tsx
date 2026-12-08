@@ -362,28 +362,31 @@ function ReviewWorkQueueList({
     );
   }
 
-  // A day whose decisions could not all be read leaves those works out of Pending and Approved,
-  // so an empty scope there is not known to be empty. The day's whole list holds them.
-  if (items.length === 0 && scope !== "all" && onShowWholeDay && (unknownIds?.size ?? 0) > 0) {
-    return (
-      <EmptyStateShell>
-        <EmptyState
-          icon={<RiErrorWarningLine className="h-6 w-6" />}
-          title={formatMessage({
+  // Pending and Approved leave out works whose decisions could not be read.
+  const unreadNotice =
+    scope !== "all" && onShowWholeDay && (unknownIds?.size ?? 0) > 0
+      ? {
+          title: formatMessage({
             id: "hub.work.statusUnread.title",
             defaultMessage: "Some statuses could not be read",
-          })}
-          description={formatMessage({
+          }),
+          description: formatMessage({
             id: "hub.work.statusUnread.description",
             defaultMessage:
               "This day holds work whose decisions could not be read, so it is not listed here. The day's whole list shows it.",
-          })}
-          action={
+          }),
+          action: (
             <Button type="button" size="sm" emphasis="secondary" onClick={onShowWholeDay}>
               {formatMessage({ id: "hub.work.showWholeDay", defaultMessage: "Show Whole Day" })}
             </Button>
-          }
-        />
+          ),
+        }
+      : null;
+
+  if (items.length === 0 && unreadNotice) {
+    return (
+      <EmptyStateShell>
+        <EmptyState icon={<RiErrorWarningLine className="h-6 w-6" />} {...unreadNotice} />
       </EmptyStateShell>
     );
   }
@@ -409,6 +412,16 @@ function ReviewWorkQueueList({
 
   return (
     <>
+      {unreadNotice ? (
+        <Alert
+          variant="warning"
+          title={unreadNotice.title}
+          action={unreadNotice.action}
+          className="mb-3"
+        >
+          {unreadNotice.description}
+        </Alert>
+      ) : null}
       <ul
         className={isPhone ? PHONE_LIST_CLASS : "review-workbench-grid"}
         data-card-layout={cardLayout}

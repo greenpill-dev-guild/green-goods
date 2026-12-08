@@ -25,7 +25,7 @@ export type GardenMemberReadiness =
       firstSentAt: number | null;
       /**
        * When the earliest of their approved works was approved (ms), each work by the decision
-       * that stands; null when none of their work stands approved.
+       * that stands; null when there is no approval or the history is only partly read.
        */
       firstApprovedAt: number | null;
     };
@@ -85,16 +85,19 @@ async function readOne(
   let whole = false;
   for (let page = 0; page < MAX_PAGES; page++) {
     signal?.throwIfAborted();
+    // Only the last page needs a probe: an exactly full history is still complete.
+    const take = page === MAX_PAGES - 1 ? PAGE_SIZE + 1 : PAGE_SIZE;
     const { data, error } = await reader.query(
       QUERY,
-      { where, take: PAGE_SIZE, skip: page * PAGE_SIZE },
+      { where, take, skip: page * PAGE_SIZE },
       "getMemberReadinessWorks",
       signal
     );
     if (error || !Array.isArray(data?.attestations)) throw error ?? new Error("Works unavailable");
     // A row that could not be read is one this member's evidence cannot rule out.
-    const rows = validatedAttestations(data.attestations, "getMemberReadinessWorks");
-    if (rows.length < data.attestations.length) throw new Error("Malformed work in evidence");
+    const pageRows = data.attestations.slice(0, PAGE_SIZE);
+    const rows = validatedAttestations(pageRows, "getMemberReadinessWorks");
+    if (rows.length < pageRows.length) throw new Error("Malformed work in evidence");
     for (const row of rows) {
       if (row.attester.toLowerCase() !== account.toLowerCase()) {
         throw new Error("Work outside the member's evidence");
@@ -109,7 +112,7 @@ async function readOne(
         ),
       });
     }
-    if (data.attestations.length < PAGE_SIZE) {
+    if (data.attestations.length < take) {
       whole = true;
       break;
     }
@@ -157,7 +160,8 @@ async function readOne(
     status: "read",
     stage: readinessStage(firstSentAt, firstApprovedAt),
     firstSentAt,
-    firstApprovedAt,
+    // An approval of an omitted work may predate the earliest one we read.
+    firstApprovedAt: whole ? firstApprovedAt : null,
   };
 }
 

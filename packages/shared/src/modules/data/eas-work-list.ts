@@ -219,8 +219,8 @@ export interface WorkRangePage {
   /** The range holds more works than one read lists, so its latest works are missing. */
   truncated: boolean;
   /**
-   * When cut, the moment (seconds) of the last row read: works after it are missing, and so may
-   * be more works at that moment. Null when the whole range was read.
+   * When cut, the first omitted work's time (seconds), falling back to the last work read.
+   * Null when the range was read in full or no cutoff can be found.
    */
   readThrough: number | null;
   /**
@@ -301,7 +301,7 @@ export const getWorksInRange = async (
     if (readable.length < page.length) {
       const kept = new Set(readable.map((row) => row.id));
       for (const row of page as Array<{ id?: unknown; timeCreated?: unknown } | null>) {
-        if (!kept.has(String(row?.id))) droppedAt.push(Number(row?.timeCreated));
+        if (!kept.has(String(row?.id))) droppedAt.push(Number(row?.timeCreated ?? Number.NaN));
       }
     }
     // An attestation indexed between pages shifts the offsets, so a row can come back twice.
@@ -316,9 +316,14 @@ export const getWorksInRange = async (
     if (data.attestations.length <= wanted) {
       return { works, truncated: false, readThrough: null, droppedAt };
     }
-    // Taken from the raw row, so a malformed last row still marks how far the read got.
     if (read >= limit) {
-      const readThrough = Number(page[page.length - 1].timeCreated);
+      // Prefer the first omitted row, so a day ending before it still counts as whole.
+      const lastAt = Number(page.at(-1)?.timeCreated ?? Number.NaN);
+      const nextAt = Number(data.attestations[wanted]?.timeCreated ?? Number.NaN);
+      const readThrough =
+        lastAt >= from && nextAt >= lastAt && nextAt < to
+          ? nextAt
+          : (works.at(-1)?.createdAt ?? null);
       return { works, truncated: true, readThrough, droppedAt };
     }
   }

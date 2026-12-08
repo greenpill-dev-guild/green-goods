@@ -179,7 +179,7 @@ export function WorkDayDialog({
               {intl.formatMessage({
                 id: "hub.garden.calendar.dayPartial.description",
                 defaultMessage:
-                  "The month holds more work than the calendar reads at once, so this day's latest submissions are missing. View in Work reads the whole day.",
+                  "The month holds more work than the calendar reads at once, so this day's latest submissions are missing. View in Work reads the day on its own.",
               })}
             </Alert>
           ) : null}
