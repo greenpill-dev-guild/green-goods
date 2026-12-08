@@ -8,7 +8,7 @@ import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddr
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useExitPresence } from "@green-goods/shared/hooks/utils/useExitPresence";
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";

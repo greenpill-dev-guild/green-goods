@@ -22,7 +22,7 @@ import {
   useGardenOpenPromises,
   useGardenRecentActivity,
 } from "@green-goods/shared/hooks/garden/useGardenJournal";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useGardenNotifications } from "@green-goods/shared/hooks/garden/useGardenNotifications";
 import { useHasRole } from "@green-goods/shared/hooks/roles/useHasRole";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";

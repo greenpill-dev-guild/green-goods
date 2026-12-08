@@ -91,6 +91,7 @@ sb.mock(import("../src/hooks/ens/useGreenGoodsEnsName.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useProtocolMemberStatus.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useSlugAvailability.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useActiveGarden.ts"), { spy: true });
+sb.mock(import("../src/hooks/garden/useAwaitingJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJournal.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenNotifications.ts"), { spy: true });

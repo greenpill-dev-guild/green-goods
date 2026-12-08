@@ -53,7 +53,7 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   useGardens: () => ({ data: state.listed, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
+vi.mock("@green-goods/shared/hooks/garden/useAwaitingJoinRequests", () => ({
   useAwaitingJoinRequests: () => state.awaiting,
 }));
 const joinGarden = vi.hoisted(() => vi.fn());

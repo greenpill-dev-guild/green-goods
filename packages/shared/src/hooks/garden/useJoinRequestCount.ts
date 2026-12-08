@@ -24,10 +24,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { gardenJoinRequestKeys } from "../../config/query-keys/garden-join-requests";
-import {
-  GardenJoinRequestTransportError,
-  gardenJoinRequestTransport,
-} from "../../modules/garden-join-requests";
 import type {
   GardenJoinRequestCountGrant,
   GardenJoinRequestKind,
@@ -103,7 +99,11 @@ export function useJoinRequestCount(
 
   const read = useQuery({
     queryKey: gardenJoinRequestKeys.count(chainId, garden, accountKey, kind),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      const { GardenJoinRequestTransportError, gardenJoinRequestTransport } = await import(
+        "../../modules/garden-join-requests/transport"
+      );
+      signal.throwIfAborted();
       // The grant kept last, read as the request leaves: a signed check can replace it after this
       // render and ask for the count again before the next one.
       const current = countToken(useJoinRequestCountGrantStore.getState(), grantScope, garden);
