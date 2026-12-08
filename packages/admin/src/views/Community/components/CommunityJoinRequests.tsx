@@ -113,6 +113,15 @@ function CommunityJoinRequestQueue({
       .catch(() => undefined);
   }
 
+  // With a usable grant, read. Without one (declined, lapsed or refused), renew the one
+  // account-wide grant rather than signing for this garden alone. A queue already on screen is
+  // read again once the grant arrives; an unread one is read by the effect below.
+  async function readOrRenew() {
+    if (stewardGrant.hasGrant) return load();
+    const renewed = await stewardGrant.request();
+    if (renewed && loaded) await load();
+  }
+
   // The steward signed once at Hub sign-in (PRD-1694), so who is asking shows as the page opens.
   // Without that grant nothing is read here until the steward asks. The page reads on its own
   // once per garden, queue and grant: a refused or failed read waits for the steward's button.
@@ -238,7 +247,7 @@ function CommunityJoinRequestQueue({
             emphasis="secondary"
             size="compact"
             loading={join.queueState.isLoading || stewardGrant.isRequesting}
-            onClick={() => void (loaded || stewardGrant.hasGrant ? load() : stewardGrant.request())}
+            onClick={() => void readOrRenew()}
           >
             {formatMessage({
               id: loaded ? "app.common.refresh" : "hub.community.joinRequests.load",

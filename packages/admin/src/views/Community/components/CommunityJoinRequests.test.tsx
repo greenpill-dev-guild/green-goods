@@ -1,6 +1,6 @@
 import { GardenJoinRequestTransportError } from "@green-goods/shared/modules/garden-join-requests";
 import type { Address } from "@green-goods/shared/types/domain";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { IntlProvider } from "react-intl";
@@ -20,6 +20,7 @@ const loadQueue = vi.fn(
 let grantAtStart = false;
 let grantFromSignature = true;
 let grantError: Error | null = null;
+let setGrantForTest: (hasGrant: boolean) => void = () => {};
 const requestStewardGrant = vi.fn();
 const resolveRequest = vi.fn(async () => ({ ok: true, pendingOnchainMembership: false }));
 let rateLimitedRecently = false;
@@ -45,6 +46,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
   useGardenJoinRequestAvailability: (kind?: string) => kind !== "steward_access" || stewardship,
   useStewardReadGrant: () => {
     const [hasGrant, setHasGrant] = useState(grantAtStart);
+    setGrantForTest = setHasGrant;
     return {
       hasGrant,
       grantExpiresAt: hasGrant ? 4_000_000_000 : undefined,
@@ -161,6 +163,22 @@ describe("CommunityJoinRequests", () => {
     grantAtStart = false;
     grantFromSignature = true;
     grantError = null;
+  });
+
+  it("renews the account-wide grant when a shown queue has lost it, then reads again", async () => {
+    grantAtStart = true;
+    const user = userEvent.setup();
+    renderQueue();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument()
+    );
+    expect(loadQueue).toHaveBeenCalledOnce();
+
+    // The grant lapsed or was refused while the queue was on screen.
+    act(() => setGrantForTest(false));
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    await waitFor(() => expect(loadQueue).toHaveBeenCalledTimes(2));
   });
 
   it("says why the sign-in grant could not be kept, and offers to ask again", () => {
