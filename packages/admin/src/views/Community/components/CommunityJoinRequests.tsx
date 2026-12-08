@@ -4,7 +4,9 @@ import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAsyncEffect } from "@green-goods/shared/hooks/utils/useAsyncEffect";
 import { useGardenOperations } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import {
   gardenJoinRequestErrorMessage,
@@ -20,7 +22,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { isCancelledTxError } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { RiCheckLine, RiCloseLine, RiInbox2Line } from "@remixicon/react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
@@ -82,6 +84,7 @@ function CommunityJoinRequestQueue({
   const stewardRequest = kind === "steward_access";
   const isAvailable = useGardenJoinRequestAvailability(kind);
   const join = useGardenJoinRequests(gardenAddress, { kind });
+  const stewardGrant = useStewardReadGrant();
   const queue = join.queue.filter((request) => (request.kind ?? "garden_membership") === kind);
   const operations = useGardenOperations(gardenAddress);
   const [loaded, setLoaded] = useState(false);
@@ -103,11 +106,45 @@ function CommunityJoinRequestQueue({
     await join
       .loadQueue({ cursor, append: Boolean(cursor) })
       .then((response) => {
+        if (!response) return;
         setLoaded(true);
         if (response.countGrant) onCountGrant(response.countGrant);
       })
       .catch(() => undefined);
   }
+
+  // With a usable grant, read. Without one (declined, lapsed or refused), renew the one
+  // account-wide grant rather than signing for this garden alone. A queue already on screen is
+  // read again once the grant arrives; an unread one is read by the effect below.
+  async function readOrRenew() {
+    if (stewardGrant.hasGrant) return load();
+    const renewed = await stewardGrant.request();
+    if (renewed && loaded) await load();
+  }
+
+  // The steward signed once at Hub sign-in (PRD-1694), so who is asking shows as the page opens.
+  // Without that grant nothing is read here until the steward asks. The page reads on its own
+  // once per garden, queue and grant: a refused or failed read waits for the steward's button.
+  const autoReadKey =
+    isAvailable && stewardGrant.grantExpiresAt !== undefined
+      ? `${gardenAddress.toLowerCase()}:${kind}:${stewardGrant.grantExpiresAt}`
+      : null;
+  const autoReadTried = useRef<string | null>(null);
+  // The latest read and handler, so a new function identity never restarts or drops the read.
+  const latest = useRef({ loadQueue: join.loadQueue, onCountGrant });
+  latest.current = { loadQueue: join.loadQueue, onCountGrant };
+  useAsyncEffect(
+    async ({ isMounted }) => {
+      if (!autoReadKey || loaded || autoReadTried.current === autoReadKey) return;
+      autoReadTried.current = autoReadKey;
+      const response = await latest.current.loadQueue({ allowSignature: false }).catch(() => null);
+      // Unmounted, or another garden, queue or grant since: this answer is not theirs.
+      if (!isMounted() || !response) return;
+      setLoaded(true);
+      if (response.countGrant) latest.current.onCountGrant(response.countGrant);
+    },
+    [autoReadKey, loaded]
+  );
 
   async function welcome(request: GardenJoinRequestQueueItem) {
     setActiveId(request.id);
@@ -201,13 +238,16 @@ function CommunityJoinRequestQueue({
               </p>
             )}
           </div>
+          {/* With the grant from Hub sign-in this reads, or reads again, with no signature. Without
+              it (the signature was declined or lapsed) it asks for that same one signature, and
+              the queue reads once the grant arrives. */}
           <Button
             type="button"
             className="ml-auto"
             emphasis="secondary"
             size="compact"
-            loading={join.queueState.isLoading}
-            onClick={() => void load()}
+            loading={join.queueState.isLoading || stewardGrant.isRequesting}
+            onClick={() => void readOrRenew()}
           >
             {formatMessage({
               id: loaded ? "app.common.refresh" : "hub.community.joinRequests.load",
@@ -217,6 +257,13 @@ function CommunityJoinRequestQueue({
 
         <div aria-live="polite" className="space-y-2">
           {notice ? <Alert variant="success">{notice}</Alert> : null}
+          {/* The sign-in grant could not be kept (a declined signature is no failure): the button
+              asks again. */}
+          {stewardGrant.error && !loaded ? (
+            <Alert variant="error">
+              {formatMessage(gardenJoinRequestErrorMessage(stewardGrant.error))}
+            </Alert>
+          ) : null}
           {join.rateLimitedRecently ? (
             <Alert variant="warning">
               {formatMessage({ id: "app.garden.joinQueue.rateLimitedNotice" })}

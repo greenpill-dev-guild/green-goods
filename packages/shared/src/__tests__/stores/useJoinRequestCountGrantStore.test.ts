@@ -24,7 +24,7 @@ const state = () => useJoinRequestCountGrantStore.getState();
 
 beforeEach(() => {
   localStorage.clear();
-  useJoinRequestCountGrantStore.setState({ grantsByScope: {} });
+  useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
 });
 
 afterEach(() => {
@@ -197,5 +197,34 @@ describe("useJoinRequestCountGrantStore", () => {
     await useJoinRequestCountGrantStore.persist.rehydrate();
 
     expect(state().grantsByScope).toEqual({ [SCOPE]: { [A]: grant("usable") } });
+  });
+
+  it("keeps one steward read grant per scope, forgets only the refused one, and clears it at sign-out (PRD-1694)", async () => {
+    state().keepStewardGrant(SCOPE, grant("signin-token"));
+    state().forgetStewardGrant(SCOPE, "older");
+    expect(state().stewardGrantByScope[SCOPE]).toEqual(grant("signin-token"));
+
+    localStorage.setItem(
+      JOIN_REQUEST_COUNT_GRANTS_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          grantsByScope: {},
+          stewardGrantByScope: {
+            [SCOPE]: grant("signin-token"),
+            "1:0xlapsed": { token: "lapsed", expiresAt: 1 },
+            "1:0xbad": { token: 7, expiresAt: LATER },
+          },
+        },
+        version: 0,
+      })
+    );
+    await useJoinRequestCountGrantStore.persist.rehydrate();
+    expect(state().stewardGrantByScope).toEqual({ [SCOPE]: grant("signin-token") });
+
+    state().clearAll();
+    expect(state().stewardGrantByScope).toEqual({});
+    expect(localStorage.getItem(JOIN_REQUEST_COUNT_GRANTS_STORAGE_KEY)).not.toContain(
+      "signin-token"
+    );
   });
 });

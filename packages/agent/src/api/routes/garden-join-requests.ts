@@ -1,7 +1,10 @@
+import type { Address } from "@green-goods/shared/public-contracts";
 import {
   decodeGardenJoinCountAuthorization,
+  decodeGardenJoinStewardAuthorization,
   GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE,
   GARDEN_JOIN_REQUEST_MAX_PAGE_SIZE,
+  type GardenJoinRequestKind,
 } from "@green-goods/shared/public-contracts/join-requests";
 import type { Context, Hono } from "hono";
 import { toGardenJoinRequestSelfRecord } from "../../services/garden-join-requests";
@@ -22,6 +25,7 @@ import {
 import { createGardenJoinRequestBudget } from "./garden-join-request-budget";
 import { handleCreateGardenJoinRequest } from "./garden-join-request-create";
 import { handleGardenJoinRequestResolution } from "./garden-join-request-resolution";
+import { handleGardenJoinRequestStewardGrant } from "./garden-join-request-steward-grant";
 import { trackGardenJoinRequestEvent } from "../../services/analytics";
 
 export function registerGardenJoinRequestRoutes(
@@ -32,10 +36,13 @@ export function registerGardenJoinRequestRoutes(
   const count = "/public/gardens/:garden/join-requests/count";
   const mine = "/public/gardens/:garden/join-requests/me";
   const resolve = "/public/gardens/:garden/join-requests/:requestId/resolve";
+  const stewardGrant = "/public/join-requests/steward-grant";
   app.options(collection, (c) => publicBrowserCorsPreflight(c, ctx.deps));
   app.options(count, (c) => publicBrowserCorsPreflight(c, ctx.deps));
   app.options(mine, (c) => publicBrowserCorsPreflight(c, ctx.deps));
   app.options(resolve, (c) => publicBrowserCorsPreflight(c, ctx.deps));
+  app.options(stewardGrant, (c) => publicBrowserCorsPreflight(c, ctx.deps));
+  app.post(stewardGrant, (c) => handleGardenJoinRequestStewardGrant(c, ctx));
   app.post(collection, (c) => handleCreateGardenJoinRequest(c, ctx));
   app.get(collection, (c) => handleList(c, ctx));
   app.get(count, (c) => handleCount(c, ctx));
@@ -181,27 +188,15 @@ async function handleList(c: Context, ctx: GardenJoinRequestRouteContext) {
     return gardenJoinRequestFailure(c, ctx, "invalid_request", "Invalid page size.", 400);
   }
   const cursor = c.req.query("cursor");
-  const authenticated = await authenticateGardenJoinRequest(c, ctx, "list", {
-    state: "pending",
-    limit,
-  });
-  if (!authenticated.ok) return authenticated.response;
-  if ((authenticated.proof.cursor ?? undefined) !== cursor) {
-    return gardenJoinRequestFailure(
-      c,
-      ctx,
-      "invalid_request",
-      "The signed cursor does not match this page.",
-      400
-    );
-  }
+  const reader = await authenticateQueueReader(c, ctx, limit, cursor);
+  if (!reader.ok) return reader.response;
   const store = ctx.store;
   const chain = ctx.deps.gardenJoinRequestChainReader;
   if (!store || !chain) return gardenJoinRequestsUnavailable(c, ctx);
-  const kind = authenticated.proof.kind ?? "garden_membership";
+  const { kind, chainId, accountAddress } = reader;
   let stage = "role_read";
   try {
-    if (!(await chain.canManage(preflight.garden, authenticated.proof.accountAddress))) {
+    if (!(await chain.canManage(preflight.garden, accountAddress))) {
       return gardenJoinRequestFailure(
         c,
         ctx,
@@ -241,11 +236,7 @@ async function handleList(c: Context, ctx: GardenJoinRequestRouteContext) {
       }
     }
     const countGrant = ctx.deps.gardenJoinRequestCountGrants?.issue(
-      {
-        chainId: authenticated.proof.chainId,
-        gardenAddress: preflight.garden,
-        accountAddress: authenticated.proof.accountAddress,
-      },
+      { chainId, gardenAddress: preflight.garden, accountAddress },
       ctx.deps.now?.() ?? Date.now()
     );
     return publicBrowserCorsResponse(c, ctx.deps, {
@@ -263,6 +254,84 @@ async function handleList(c: Context, ctx: GardenJoinRequestRouteContext) {
     reportGardenJoinRequestUnavailable("list", stage, error);
     return gardenJoinRequestsUnavailable(c, ctx);
   }
+}
+
+/**
+ * Who reads a garden's queue: a steward read grant from Hub sign-in (PRD-1694), or a signed list
+ * proof from a browser without one. Either way the caller still checks the account's role in this
+ * garden before anything is read. A grant reads the kind the query names; a proof, the kind and
+ * cursor it signed. A count grant never reads the queue: it was issued to read one number.
+ */
+async function authenticateQueueReader(
+  c: Context,
+  ctx: GardenJoinRequestRouteContext,
+  limit: number,
+  cursor: string | undefined
+): Promise<
+  | { ok: true; kind: GardenJoinRequestKind; chainId: number; accountAddress: Address }
+  | { ok: false; response: Response }
+> {
+  const stewardToken = decodeGardenJoinStewardAuthorization(c.req.header("authorization"));
+  if (stewardToken !== null) {
+    const queryKind = c.req.query("kind");
+    if (
+      queryKind !== undefined &&
+      queryKind !== "garden_membership" &&
+      queryKind !== "steward_access"
+    ) {
+      return {
+        ok: false,
+        response: gardenJoinRequestFailure(c, ctx, "invalid_request", "Invalid request kind.", 400),
+      };
+    }
+    const grants = ctx.deps.gardenJoinRequestCountGrants;
+    if (!grants) return { ok: false, response: gardenJoinRequestsUnavailable(c, ctx) };
+    const subject = grants.verify(stewardToken, ctx.deps.now?.() ?? Date.now(), "steward_read");
+    if (
+      subject?.scope !== "steward_read" ||
+      subject.chainId !== ctx.deps.gardenJoinRequestChainId
+    ) {
+      return {
+        ok: false,
+        response: gardenJoinRequestFailure(
+          c,
+          ctx,
+          "signature_invalid",
+          "This sign-in authorization is invalid or expired.",
+          401
+        ),
+      };
+    }
+    return {
+      ok: true,
+      kind: queryKind ?? "garden_membership",
+      chainId: subject.chainId,
+      accountAddress: subject.accountAddress,
+    };
+  }
+  const authenticated = await authenticateGardenJoinRequest(c, ctx, "list", {
+    state: "pending",
+    limit,
+  });
+  if (!authenticated.ok) return authenticated;
+  if ((authenticated.proof.cursor ?? undefined) !== cursor) {
+    return {
+      ok: false,
+      response: gardenJoinRequestFailure(
+        c,
+        ctx,
+        "invalid_request",
+        "The signed cursor does not match this page.",
+        400
+      ),
+    };
+  }
+  return {
+    ok: true,
+    kind: authenticated.proof.kind ?? "garden_membership",
+    chainId: authenticated.proof.chainId,
+    accountAddress: authenticated.proof.accountAddress,
+  };
 }
 
 /**
@@ -289,14 +358,17 @@ async function handleCount(c: Context, ctx: GardenJoinRequestRouteContext) {
   const grants = ctx.deps.gardenJoinRequestCountGrants;
   if (!store || !chain || !grants) return gardenJoinRequestsUnavailable(c, ctx);
   const now = ctx.deps.now?.() ?? Date.now();
-  const subject = grants.verify(
-    decodeGardenJoinCountAuthorization(c.req.header("authorization")),
-    now
-  );
-  // Every bad token gets one answer, before any read, so it says nothing about the garden.
+  const authorization = c.req.header("authorization");
+  const stewardToken = decodeGardenJoinStewardAuthorization(authorization);
+  const subject =
+    stewardToken !== null
+      ? grants.verify(stewardToken, now, "steward_read")
+      : grants.verify(decodeGardenJoinCountAuthorization(authorization), now, "count");
+  // Every bad token gets one answer, before any read, so it says nothing about the garden. A
+  // steward grant names no garden; a count grant reads only the garden it was issued for.
   if (
     !subject ||
-    subject.gardenAddress !== preflight.garden ||
+    (subject.scope === "count" && subject.gardenAddress !== preflight.garden) ||
     subject.chainId !== ctx.deps.gardenJoinRequestChainId
   ) {
     return gardenJoinRequestFailure(

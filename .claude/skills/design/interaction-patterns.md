@@ -157,7 +157,7 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
   except the Attention Needed card, which leads above it, so the steward's next task is the first
   thing on screen (DL-051, amending DL-008's collapse order for that one card). Proof:
   [OverviewTab.tsx](../../../packages/admin/src/views/Garden/components/OverviewTab.tsx),
-  where `alertsLead` places `GardenAlertsCard` by `useMediaQuery`, so the rail keeps its landmark.
+  where `isStacked` places `GardenAlertsCard` by `useMediaQuery`, so the rail keeps its landmark.
 - **Group by proximity, not by boxes.** Cards contain one coherent subject each; don't wrap
   every list in nested containers. Information density is a feature on operational screens:
   organize it, don't dilute it. (Laws of UX proximity/common region; brief: no card-itis.)

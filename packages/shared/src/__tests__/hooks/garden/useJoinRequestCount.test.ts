@@ -40,7 +40,7 @@ function answers(status: number, body: unknown) {
 
 describe("useJoinRequestCount", () => {
   beforeEach(() => {
-    useJoinRequestCountGrantStore.setState({ grantsByScope: {} });
+    useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
     localStorage.clear();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
@@ -48,6 +48,43 @@ describe("useJoinRequestCount", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("reads with the sign-in grant where no count grant is kept, forgetting it only when it lapsed (PRD-1694)", async () => {
+    useJoinRequestCountGrantStore.getState().keepStewardGrant(SCOPE, GRANT);
+    answers(200, { ok: true, waiting: 3 });
+    const queryClient = createTestQueryClient();
+    const read = renderHookWithQueryClient(() => useJoinRequestCount(GARDEN), { queryClient });
+    await waitFor(() => expect(read.result.current.waiting).toBe(3));
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "GG-JoinSteward grant.token"
+    );
+
+    // A lapsed garden grant gives way to the sign-in grant.
+    useJoinRequestCountGrantStore
+      .getState()
+      .keepGrant(SCOPE, GARDEN, { token: "old", expiresAt: 1 });
+    await act(async () => read.result.current.refetch());
+    const lastInit = fetchMock.mock.calls.at(-1)?.[1] as RequestInit;
+    expect((lastInit.headers as Record<string, string>).Authorization).toBe(
+      "GG-JoinSteward grant.token"
+    );
+    fetchMock.mockClear();
+
+    // Not a steward of this garden: the grant still reads the account's other gardens.
+    answers(403, { ok: false, errorCode: "garden_role_required" });
+    const other = "0x9999999999999999999999999999999999999999";
+    const refused = renderHookWithQueryClient(() => useJoinRequestCount(other), { queryClient });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(refused.result.current.isFetching).toBe(false));
+    expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[SCOPE]).toEqual(GRANT);
+
+    answers(401, { ok: false, errorCode: "signature_invalid" });
+    await act(async () => read.result.current.refetch());
+    await waitFor(() =>
+      expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[SCOPE]).toBeUndefined()
+    );
   });
 
   it("reads nothing without a grant, and Try Again sends nothing either", () => {
