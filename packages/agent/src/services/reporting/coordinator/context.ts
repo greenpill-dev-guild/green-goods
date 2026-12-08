@@ -81,6 +81,8 @@ const TEXT_ANSWER_PROMPTS = new Set([
   "fields",
   "time",
   "time_unit",
+  "clarify_count",
+  "clarify_time",
   "title",
   "feedback",
   "conflict",

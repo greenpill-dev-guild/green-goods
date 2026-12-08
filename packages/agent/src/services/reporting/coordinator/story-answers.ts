@@ -61,7 +61,22 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
   const own = ownWords(inputs);
   const asked = [context.asked ?? []].flat();
   const askedKeys = new Set(asked.map((field) => field.replace(/^details\./u, "")));
-  const askedNumber = numbers.find((input) => askedKeys.has(input.key)) ?? null;
+  const askedNumbers = numbers.filter((input) => askedKeys.has(input.key));
+  const askedNumber = askedNumbers[0] ?? null;
+  const spoken =
+    askedNumbers.length === 1 && askedNumber
+      ? W.spokenCount(text, askedNumber, profile, details)
+      : null;
+  if (askedNumber && typeof spoken === "number") {
+    return [
+      {
+        field: `details.${askedNumber.key}`,
+        value: spoken,
+        original: text.trim(),
+        ...(askedNumber.unit ? { unit: askedNumber.unit } : {}),
+      },
+    ];
+  }
   // A number's partner in a question that asks the two together is answered with it.
   const partners = (profile?.groups ?? [])
     .filter((group) => askedNumber && group.fields.includes(askedNumber.key))

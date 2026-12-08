@@ -161,6 +161,7 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askChoice": "{title}",
   "report.askMulti": "{title} Você pode escolher mais de uma, por exemplo: 1, 3.",
   "report.askText": "{title}",
+  "report.askExactCount": "Qual foi a quantidade exata?",
   "report.askTime":
     "Quanto tempo você dedicou a este trabalho? Por exemplo: 2 horas ou 45 minutos.",
   "report.askTimeUnit": "Foram {value} horas ou {value} minutos?",
