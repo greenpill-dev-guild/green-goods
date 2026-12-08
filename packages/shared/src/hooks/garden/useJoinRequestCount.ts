@@ -100,10 +100,9 @@ export function useJoinRequestCount(
   const read = useQuery({
     queryKey: gardenJoinRequestKeys.count(chainId, garden, accountKey, kind),
     queryFn: async ({ signal }) => {
-      const { GardenJoinRequestTransportError, gardenJoinRequestTransport } = await import(
-        "../../modules/garden-join-requests/transport"
-      );
+      const transport = await import("../../modules/garden-join-requests/transport");
       signal.throwIfAborted();
+      const { GardenJoinRequestTransportError, gardenJoinRequestTransport } = transport;
       // The grant kept last, read as the request leaves: a signed check can replace it after this
       // render and ask for the count again before the next one.
       const current = countToken(useJoinRequestCountGrantStore.getState(), grantScope, garden);
