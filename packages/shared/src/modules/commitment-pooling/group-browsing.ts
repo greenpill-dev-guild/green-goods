@@ -32,7 +32,7 @@ import {
   type DisplayGroupEntry,
   displayBucketOf,
 } from "./display-groups";
-import { type DueClock, isOpenToTakeUp, isPastDue } from "./due-dates";
+import { type DueClock, isOpenToTakeUp, isPastDue, needsCycleEnd } from "./due-dates";
 import { selectSeedTrayRoom } from "./seed-tray";
 import { isCommitmentCreator, isSameAccount } from "./selectors";
 import type { CommitmentProviderExposureRecord, CommitmentReadModel } from "./types-core";
@@ -226,8 +226,34 @@ export interface TakeUpGroupEntry extends Omit<DisplayGroupEntry<CommitmentReadM
 /** A group counted for someone taking one up, and whether its availability could be read. */
 export interface CountedTakeUpGroup {
   group: TakeUpGroupEntry;
-  /** False while a steward-reviewed group's requests can't be read: its row says so. */
-  availabilityKnown: boolean;
+  availability: GroupAvailability;
+}
+
+export type GroupAvailability = "known" | "loading" | "unknown";
+
+export function groupRequestsAvailability(read: {
+  data: unknown;
+  isError: boolean;
+  fetchStatus: string;
+}): GroupAvailability {
+  if (read.isError) return "unknown";
+  if (read.data !== undefined) return "known";
+  return read.fetchStatus === "fetching" ? "loading" : "unknown";
+}
+
+export function groupAvailability(
+  copies: readonly GroupCopy[],
+  input: { clock: DueClock; requests: GroupAvailability; cycleEndsLoading: boolean }
+): GroupAvailability {
+  const requests = copies.some((copy) => copy.claimMode === "APPROVAL_GATED")
+    ? input.requests
+    : "known";
+  const needsCycle = copies.some(
+    (copy) => needsCycleEnd(copy) && !input.clock.cycleEndTimes.has(String(copy.cycleId))
+  );
+  if (requests === "unknown" || (needsCycle && !input.cycleEndsLoading)) return "unknown";
+  if (requests === "loading" || needsCycle) return "loading";
+  return "known";
 }
 
 /** A Promises tab or Take Part entry, its group counted as the group's page counts it. */
@@ -237,14 +263,17 @@ export type CountedPoolListEntry<R> =
 
 /**
  * A listed group counted as its page counts it (`groupTakeUpCounts`). `askedFor` is null when
- * the pool's requests could not be read: a steward-reviewed group's availability is then
- * unknown, as on its page, while an open group never reads requests.
+ * the pool's requests have no usable answer. An open group never reads requests.
  */
 export function countTakeUpGroup(
   group: DisplayGroupEntry<CommitmentReadModel>,
-  input: { clock: DueClock; askedFor: ReadonlySet<string> | null }
+  input: {
+    clock: DueClock;
+    askedFor: ReadonlySet<string> | null;
+    requests: GroupAvailability;
+    cycleEndsLoading: boolean;
+  }
 ): CountedTakeUpGroup {
-  const reviewed = group.children.some((copy) => copy.claimMode === "APPROVAL_GATED");
   return {
     group: {
       ...group,
@@ -253,7 +282,7 @@ export function countTakeUpGroup(
         askedFor: input.askedFor ?? NOBODY_ASKED,
       }),
     },
-    availabilityKnown: !reviewed || input.askedFor !== null,
+    availability: groupAvailability(group.children, input),
   };
 }
 

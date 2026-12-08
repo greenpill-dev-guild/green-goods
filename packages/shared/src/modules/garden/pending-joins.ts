@@ -83,9 +83,7 @@ export function addPendingJoin(gardenId: string, userAddress: string, submittedA
   notifyPendingJoinsChanged();
 }
 
-// Idempotent: must not notify when nothing changed. `hasFreshPendingJoin` runs on the render path
-// and cleans up an expired record here, and an unconditional notify would re-trigger any memo
-// subscribed to the record, producing an infinite render loop.
+// Multiple screens can try to clean up the same join. Notify only on a change.
 export function removePendingJoin(gardenId: string, account?: string, submittedBy = Infinity) {
   if (typeof window === "undefined") return;
   const pending = getPendingJoins();
@@ -109,15 +107,15 @@ export function removePendingJoin(gardenId: string, account?: string, submittedB
   notifyPendingJoinsChanged();
 }
 
-/** Whether this device holds a fresh open join for the account there. An expired record goes. */
+/** Whether this device holds a fresh open join for the account there. Safe during render. */
 export function hasFreshPendingJoin(gardenId: string, userAddress: string): boolean {
-  const pending = getPendingJoins()[gardenId];
-  if (!pending || pending.address.toLowerCase() !== userAddress.toLowerCase()) return false;
-  if (Date.now() - pending.timestamp > PENDING_JOIN_TTL) {
-    removePendingJoin(gardenId);
-    return false;
-  }
-  return true;
+  const pending = savedPendingJoins()[gardenId];
+  const limit = pendingJoinLimit(pending);
+  return (
+    pendingJoinAccount(pending) === userAddress.toLowerCase() &&
+    limit !== null &&
+    Date.now() <= limit
+  );
 }
 
 /** Saved pending joins, read as untrusted data: another build or a hand edit may have written them. */

@@ -18,6 +18,7 @@ import { fallsDueWithItsCycle, isPastDue } from "../../../modules/commitment-poo
 import {
   type CountedPoolListEntry,
   countTakeUpGroup,
+  groupRequestsAvailability,
   isViewerCopy,
   selectPoolListEntries,
   type TakeUpGroupEntry,
@@ -65,16 +66,15 @@ export function usePoolPromiseEntries<R extends { commitment: CommitmentReadMode
     };
   }, [rows, commitments, byCID, viewer]);
   // Ticks when a listed copy falls due, and reads the pool's cycles only for a listed copy without
-  // a due date of its own. A set whose cycle's end is still unread has no due date to pass yet, so
-  // it keeps the chain's counts, and no other set waits for it.
+  // a due date of its own. Only groups that need an unread cycle end hold their counts.
   const due = useDueClock({ chainId, poolId, commitments: listedCopies });
   // The requests the group's page reads, under its key, read only for a listed reviewed group.
   const asks = usePoolClaimRequests(
     { chainId, poolId, state: "PENDING" },
     { enabled: listedCopies.some((copy) => copy.claimMode === "APPROVAL_GATED") }
   );
-  // Unknown while the read failed or has answered nothing yet, its first read waiting for a
-  // connection included: an empty list is no proof that nobody asked.
+  const requests = groupRequestsAvailability(asks);
+  // An empty list is no proof that nobody asked until the read answers.
   const askedFor = useMemo(
     () =>
       asks.isError || asks.data === undefined
@@ -84,7 +84,15 @@ export function usePoolPromiseEntries<R extends { commitment: CommitmentReadMode
   );
   return entries.map((entry) =>
     entry.kind === "group"
-      ? { kind: "group" as const, ...countTakeUpGroup(entry.group, { clock: due.clock, askedFor }) }
+      ? {
+          kind: "group" as const,
+          ...countTakeUpGroup(entry.group, {
+            clock: due.clock,
+            askedFor,
+            requests,
+            cycleEndsLoading: due.cycleEndsLoading,
+          }),
+        }
       : entry
   );
 }

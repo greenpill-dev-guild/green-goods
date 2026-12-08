@@ -339,7 +339,7 @@ describe("GardenPool", () => {
       {
         kind: "group",
         group: { ...group, counts: { ...group.counts, requested: 0 } },
-        availabilityKnown: true,
+        availability: "known",
       },
     ]);
 
@@ -385,7 +385,7 @@ describe("GardenPool", () => {
     };
     mockUseCommitments.mockReturnValue(commitmentsResult({ commitments: copies }));
     mockUsePoolPromiseEntries.mockReturnValue([
-      { kind: "group", group: onClock, availabilityKnown: true },
+      { kind: "group", group: onClock, availability: "known" },
     ]);
 
     render(<GardenPool pool={pool()} />);

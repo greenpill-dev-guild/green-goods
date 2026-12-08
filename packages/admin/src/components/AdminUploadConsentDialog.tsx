@@ -1,11 +1,13 @@
 import { WorkUploadConsentContent } from "@green-goods/shared/components/Dialog/WorkUploadConsentDialog";
+import { useApp } from "@green-goods/shared/providers/App";
 import type { ComponentProps } from "react";
 import { AdminDialog } from "./AdminDialog";
 
 type ConsentProps = Pick<ComponentProps<typeof WorkUploadConsentContent>, "prompt" | "kind">;
 
 export function AdminUploadConsentDialog({ prompt, kind }: ConsentProps) {
-  if (!prompt) return null;
+  const { isLocaleCatalogueLoading } = useApp();
+  if (!prompt || isLocaleCatalogueLoading) return null;
   return (
     <WorkUploadConsentContent
       prompt={prompt}

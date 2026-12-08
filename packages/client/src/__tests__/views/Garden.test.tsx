@@ -381,6 +381,7 @@ describe("Garden (Work) View", () => {
 
     const line = screen.getByTestId("submission-garden");
     expect(line).toHaveTextContent("Logging work in Hilltop Garden");
+    expect(line.querySelector("p div, span div")).toBeNull();
     // A long name wraps rather than losing its end, clipped at two lines, with the whole
     // sentence in the title.
     expect(within(line).getByTitle("Logging work in Hilltop Garden")).toHaveClass("line-clamp-2");

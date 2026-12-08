@@ -55,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   refetchCommitments: vi.fn(),
   /** The pool's cycles; undefined while unread. */
   cycles: [] as CommitmentCycleRecord[] | undefined,
+  cyclesLoading: false,
   memberHere: true,
   claimGardens: {
     member: [] as Array<{ address: Address; name: string }>,
@@ -71,6 +72,7 @@ const mocks = vi.hoisted(() => ({
   retryMembership: vi.fn(),
   /** The copies with a request waiting on a steward, anyone's; null while the first read waits. */
   asks: [] as bigint[] | null,
+  asksLoading: false,
 }));
 
 vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({ usePrimaryAddress: () => LINA }));
@@ -93,7 +95,12 @@ vi.mock("../../../hooks/commitment-pooling/useCommitmentPooling", () => ({
     refetch: mocks.refetchCommitments,
     availability: { status: "available" },
   }),
-  useCommitmentCycles: () => ({ data: mocks.cycles, isError: false, refetch: vi.fn() }),
+  useCommitmentCycles: () => ({
+    data: mocks.cycles,
+    isError: false,
+    fetchStatus: mocks.cyclesLoading ? "fetching" : "idle",
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("../../../hooks/commitment-pooling/useCommitmentMetadata", () => ({
   useCommitmentMetadata: () => ({
@@ -108,7 +115,13 @@ vi.mock("../../../hooks/commitment-pooling/useCommitmentMetadata", () => ({
 vi.mock("../../../hooks/commitment-pooling/usePoolClaimRequests", () => ({
   usePoolClaimRequests: () => {
     const data = mocks.asks?.map((commitmentId) => ({ claim: { commitmentId } }));
-    return { data, rows: data ?? [], isLoading: false, isError: false, refetch: vi.fn() };
+    return {
+      data,
+      rows: data ?? [],
+      isError: false,
+      fetchStatus: mocks.asksLoading ? "fetching" : "paused",
+      refetch: vi.fn(),
+    };
   },
 }));
 vi.mock("../../../hooks/commitment-pooling/useCommitmentQueueState", () => ({
@@ -151,6 +164,7 @@ describe("usePromiseGroupController", () => {
     mocks.commitments = [copy(11), copy(12)];
     // The fixture copies carry no due date, so they fall due with their season: read, and open.
     mocks.cycles = [cycleFixture({ endTime: BigInt(Math.floor(Date.now() / 1000)) + 86_400n })];
+    mocks.cyclesLoading = false;
     mocks.memberHere = true;
     mocks.claimGardens = { member: [], stewarded: [] };
     mocks.limit = null;
@@ -158,6 +172,7 @@ describe("usePromiseGroupController", () => {
     mocks.metadataFailed = false;
     mocks.membershipUnavailable = false;
     mocks.asks = [];
+    mocks.asksLoading = false;
     mocks.detail.mockImplementation(async (id: bigint) =>
       commitmentDetailFixture({
         commitment:
@@ -197,14 +212,18 @@ describe("usePromiseGroupController", () => {
   it("offers no copy of an undated set once its cycle has ended, or while that end is unread", async () => {
     // Without due dates of their own, the copies fall due when their season ends.
     mocks.cycles = undefined;
+    mocks.cyclesLoading = true;
     const { result, rerender } = render();
+    expect(result.current.availability).toBe("loading");
     expect(result.current.bar?.hold).toBe("unknown");
     // The page's reward reads the same clock, so it has none to read while the end is unread.
     expect(result.current.dueClock).toBeNull();
 
     const endTime = BigInt(Math.floor(Date.now() / 1000)) - 60n;
     mocks.cycles = [cycleFixture({ endTime })];
+    mocks.cyclesLoading = false;
     rerender();
+    expect(result.current.availability).toBe("known");
     expect(result.current.bar?.hold).toBe("none");
     expect([...(result.current.dueClock?.cycleEndTimes.values() ?? [])]).toContain(endTime);
     // The counts agree with the held act: none available, the lapsed copies ended.
@@ -230,11 +249,16 @@ describe("usePromiseGroupController", () => {
     expect(result.current.bar).toEqual({ act: "askToTakeUp", hold: "none" });
     expect(result.current.counts).toMatchObject({ available: 0, requested: 2 });
 
-    // A first read of the requests that waits for a connection answers nothing: unknown, never
-    // a copy offered that someone may have asked for (Codex on #1610).
     mocks.asks = null;
+    mocks.asksLoading = true;
     rerender();
-    expect(result.current.availabilityKnown).toBe(false);
+    expect(result.current.availability).toBe("loading");
+    expect(result.current.bar).toEqual({ act: "askToTakeUp", hold: "unknown" });
+
+    // A first read waiting for a connection cannot say if someone has already asked.
+    mocks.asksLoading = false;
+    rerender();
+    expect(result.current.availability).toBe("unknown");
     expect(result.current.bar).toEqual({ act: "askToTakeUp", hold: "unknown" });
   });
 
