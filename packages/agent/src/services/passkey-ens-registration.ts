@@ -145,13 +145,15 @@ export function createPasskeyEnsRegistration(
       chain: mainnet,
       transport: http(ethereumRpcUrl(), { timeout: 5_000, retryCount: 0 }),
     });
-    const [importOpen, attestor, recordedReceiver, activeSender, activeGarden] = await Promise.all([
-      l2.readContract({ ...registrarRead, functionName: "importOpen" }),
-      l2.readContract({ ...registrarRead, functionName: "nameAttestor" }),
-      l2.readContract({ ...registrarRead, functionName: "l1Receiver" }),
-      l1.readContract({ ...receiverRead, functionName: "l2Sender" }),
-      l2.readContract({ address: garden, abi: chainReads, functionName: "ensModule" }),
-    ]);
+    const [importOpen, attestor, recordedReceiver, activeSender, activeGarden, block] =
+      await Promise.all([
+        l2.readContract({ ...registrarRead, functionName: "importOpen" }),
+        l2.readContract({ ...registrarRead, functionName: "nameAttestor" }),
+        l2.readContract({ ...registrarRead, functionName: "l1Receiver" }),
+        l1.readContract({ ...receiverRead, functionName: "l2Sender" }),
+        l2.readContract({ address: garden, abi: chainReads, functionName: "ensModule" }),
+        l2.getBlock(),
+      ]);
     if (
       importOpen ||
       !isAddressEqual(attestor, signer.address) ||
@@ -162,7 +164,12 @@ export function createPasskeyEnsRegistration(
       return DISABLED;
 
     const [l2Name, l1Name] = await Promise.all([
-      l2.readContract({ ...registrarRead, functionName: "ownerToSlug", args: [boundAccount] }),
+      l2.readContract({
+        ...registrarRead,
+        functionName: "ownerToSlug",
+        args: [boundAccount],
+        blockNumber: block.number,
+      }),
       l1.readContract({ ...receiverRead, functionName: "ownerToSlug", args: [boundAccount] }),
     ]);
     if (l2Name || l1Name) {
@@ -209,7 +216,7 @@ export function createPasskeyEnsRegistration(
     });
     if (!member) return INELIGIBLE;
 
-    const [used, [left], [cap, , dailyLimit], fee, refunds, balance, block] = await Promise.all([
+    const [used, [left], [cap, , dailyLimit], fee, refunds, balance] = await Promise.all([
       l2.readContract({
         ...registrarRead,
         functionName: "sponsoredClaimUsed",
@@ -224,7 +231,6 @@ export function createPasskeyEnsRegistration(
       }),
       l2.readContract({ ...registrarRead, functionName: "totalPendingRefunds" }),
       l2.getBalance({ address: registrar }),
-      l2.getBlock(),
     ]);
     if (used || dailyLimit === 0 || cap === 0n || fee > cap || balance < fee + refunds) {
       return { status: "sponsorship-unavailable" };
@@ -233,7 +239,7 @@ export function createPasskeyEnsRegistration(
       const retryAt = (Math.floor(Number(block.timestamp) / DAY_SECONDS) + 1) * DAY_SECONDS;
       return { status: "sponsorship-unavailable", retryAt };
     }
-    if (!requestGrant) return { status: "ready" };
+    if (!requestGrant) return { status: "ready", checkedAt: Number(block.timestamp) };
 
     const deadline = Number(block.timestamp) + GRANT_LIFETIME_SECONDS;
     const signature = await signer.signTypedData({

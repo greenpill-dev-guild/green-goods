@@ -1,11 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAddressEqual, type Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { readEnsNameRegistration } from "../../config/passkeyServer";
 import { ensKeys } from "../../config/query-keys/identity";
 import { recordSendAct, sendActEnding } from "../../modules/app/sendActAnalytics";
-import { TransactionRevertedError } from "../../modules/transactions/types";
+import {
+  TransactionRevertedError,
+  type BroadcastReference,
+} from "../../modules/transactions/types";
 import { isEnsRegistrationEnabled } from "../../modules/ens/registration-rollout";
 import {
   memberNameRegistrarAbi,
@@ -14,27 +16,59 @@ import {
 import { normalizePasskeyName } from "../../public-contracts/passkey-directory";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 
+type PendingSubmission = {
+  deadline: number;
+  reference?: BroadcastReference;
+  confirmed?: boolean;
+};
+
 export function useProfileEnsRegistration(account: Address, userName: string) {
   const sender = useTransactionSender();
   const queryClient = useQueryClient();
   const name = normalizePasskeyName(userName);
   const request = { account, userName: name };
   const queryKey = ensKeys.memberRegistration(account, name);
-  const pendingKey = [...queryKey, "submitted"] as const;
-  const [submitted, setSubmitted] = useState(() => queryClient.getQueryData(pendingKey) === true);
+  const pendingKey = ensKeys.memberRegistrationSubmission(account, name);
+  const { data: pending } = useQuery<PendingSubmission | null>({
+    queryKey: pendingKey,
+    queryFn: skipToken,
+    initialData: null,
+  });
   const status = useQuery({
     queryKey,
     queryFn: async () => {
+      const submitted = queryClient.getQueryData<PendingSubmission | null>(pendingKey);
       const result = await readEnsNameRegistration(request);
+      if (submitted) {
+        const receipt =
+          submitted.reference && !submitted.confirmed
+            ? await sender?.reconcileBroadcast?.(submitted.reference)
+            : undefined;
+        const confirmed = submitted.confirmed || receipt?.status === "confirmed";
+        // A ready read at or after expiry proves the previous grant cannot register now.
+        const expired = result.status === "ready" && (result.checkedAt ?? 0) >= submitted.deadline;
+        if (queryClient.getQueryData(pendingKey) === submitted) {
+          if (
+            result.status === "registered" ||
+            receipt?.status === "reverted" ||
+            (expired && !confirmed)
+          ) {
+            queryClient.setQueryData(pendingKey, null);
+          } else if (confirmed && !submitted.confirmed) {
+            queryClient.setQueryData(pendingKey, { ...submitted, confirmed: true });
+          }
+        }
+      }
       // Grants are short-lived authority for the current click. Keep them out of the read cache.
       return result.status === "grant" ? ({ status: "off" } as const) : result;
     },
+    refetchOnMount: "always",
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.status === "confirming" ||
-      (submitted && query.state.data?.status !== "registered")
-        ? 15_000
-        : false,
+    refetchInterval: (query) => {
+      if (pending || query.state.data?.status === "confirming") return 15_000;
+      if (query.state.data?.status === "off" || query.state.status === "error") return 30_000;
+      return false;
+    },
   });
 
   const claim = useMutation({
@@ -62,7 +96,7 @@ export function useProfileEnsRegistration(account: Address, userName: string) {
 
       let broadcastStarted = false;
       try {
-        await recordSendAct(
+        const sent = await recordSendAct(
           {
             act: "ens_registration",
             operation: "claimName",
@@ -81,13 +115,21 @@ export function useProfileEnsRegistration(account: Address, userName: string) {
                 value: 0n,
               },
               {
-                onBeforeBroadcast: async () => {
-                  if (!isEnsRegistrationEnabled() || queryClient.getQueryData(pendingKey)) {
+                onBeforeBroadcast: async (reference) => {
+                  if (
+                    !isEnsRegistrationEnabled() ||
+                    grant.deadline <= Date.now() / 1000 ||
+                    queryClient.getQueryData(pendingKey)
+                  ) {
                     throw new Error("Username registration is no longer available");
                   }
                   broadcastStarted = true;
-                  queryClient.setQueryData(pendingKey, true);
-                  setSubmitted(true);
+                  queryClient.setQueryData(pendingKey, { deadline: grant.deadline, reference });
+                },
+                onBroadcastReference: async (reference) => {
+                  queryClient.setQueryData<PendingSubmission | null>(pendingKey, (submitted) =>
+                    submitted?.deadline === grant.deadline ? { ...submitted, reference } : submitted
+                  );
                 },
               }
             ),
@@ -99,12 +141,20 @@ export function useProfileEnsRegistration(account: Address, userName: string) {
               : ending;
           }
         );
-        queryClient.setQueryData(pendingKey, true);
-        setSubmitted(true);
+        queryClient.setQueryData<PendingSubmission | null>(pendingKey, (submitted) =>
+          submitted?.deadline === grant.deadline
+            ? {
+                ...submitted,
+                reference: sent.broadcastReference ?? submitted.reference,
+                confirmed: sent.confirmation !== "pending",
+              }
+            : submitted
+        );
       } catch (error) {
         if (error instanceof TransactionRevertedError) {
-          queryClient.removeQueries({ queryKey: pendingKey, exact: true });
-          setSubmitted(false);
+          queryClient.setQueryData<PendingSubmission | null>(pendingKey, (submitted) =>
+            submitted?.deadline === grant.deadline ? null : submitted
+          );
         }
         throw error;
       } finally {
@@ -119,6 +169,7 @@ export function useProfileEnsRegistration(account: Address, userName: string) {
   });
 
   const data = status.data;
-  const stillConfirming = submitted && data?.status !== "registered" && data?.status !== "off";
+  const stillConfirming =
+    Boolean(pending) && data?.status !== "registered" && data?.status !== "off";
   return { status, claim, stillConfirming, canRegister: Boolean(sender) };
 }

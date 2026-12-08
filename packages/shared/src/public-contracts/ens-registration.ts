@@ -29,7 +29,8 @@ export type EnsNameGrant = {
 };
 
 export type EnsNameRegistration =
-  | { status: "off" | "ineligible" | "unavailable" | "confirming" | "ready" }
+  | { status: "off" | "ineligible" | "unavailable" | "confirming" }
+  | { status: "ready"; checkedAt?: number }
   | { status: "registered"; name: string }
   | { status: "sponsorship-unavailable"; retryAt?: number }
   | { status: "grant"; grant: EnsNameGrant };
@@ -44,8 +45,13 @@ export function parseEnsNameRegistration(value: unknown): EnsNameRegistration {
     case "ineligible":
     case "unavailable":
     case "confirming":
-    case "ready":
       return { status: value.status };
+    case "ready":
+      if (!("checkedAt" in value)) return { status: value.status };
+      if (typeof value.checkedAt === "number" && Number.isSafeInteger(value.checkedAt)) {
+        return { status: value.status, checkedAt: value.checkedAt };
+      }
+      return invalid();
     case "registered":
       if ("name" in value && typeof value.name === "string" && value.name) {
         return { status: value.status, name: value.name };

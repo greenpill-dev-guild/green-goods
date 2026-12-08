@@ -25,6 +25,15 @@ export const ensKeys = {
   registrationStatus: (slug: string) => ["greengoods", "ens", "registration", slug] as const,
   memberRegistration: (account: Address, username: string) =>
     ["greengoods", "ens", "memberRegistration", account.toLowerCase(), username] as const,
+  memberRegistrationSubmission: (account: Address, username: string) =>
+    [
+      "greengoods",
+      "ens",
+      "memberRegistration",
+      account.toLowerCase(),
+      username,
+      "submitted",
+    ] as const,
   availability: (slug: string) => ["greengoods", "ens", "availability", slug] as const,
   protocolName: (address: Address | string) =>
     ["greengoods", "ens", "protocolName", address] as const,

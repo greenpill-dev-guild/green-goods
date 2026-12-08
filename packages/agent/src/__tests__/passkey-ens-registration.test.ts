@@ -15,7 +15,7 @@ vi.mock("viem", async (importOriginal) => ({
   createPublicClient: () => ({
     readContract: read,
     getBalance: async () => 50n,
-    getBlock: async () => ({ timestamp: 86_402n }),
+    getBlock: async () => ({ number: 765_432n, timestamp: 86_402n }),
   }),
 }));
 vi.mock("../services/passkey-directory-adapters", () => ({
@@ -96,7 +96,10 @@ describe("directory-backed username grants", () => {
 
   it("refuses new grants after the runtime flag is disabled or cannot be evaluated", async () => {
     const registration = makeRegistration()!;
-    expect(await registration({ ...request, requestGrant: false })).toEqual({ status: "ready" });
+    expect(await registration({ ...request, requestGrant: false })).toEqual({
+      status: "ready",
+      checkedAt: 86_402,
+    });
     read.mockClear();
     fetchFlags.mockImplementationOnce(async () =>
       Response.json({ errorsWhileComputingFlags: false, flags: {} })
@@ -149,7 +152,13 @@ describe("directory-backed username grants", () => {
 
   it("returns status without a grant and signs only the exact directory name on an explicit request", async () => {
     const registration = makeRegistration()!;
-    expect(await registration({ ...request, requestGrant: false })).toEqual({ status: "ready" });
+    expect(await registration({ ...request, requestGrant: false })).toEqual({
+      status: "ready",
+      checkedAt: 86_402,
+    });
+    expect(read).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: "ownerToSlug", blockNumber: 765_432n })
+    );
     const outcome = await registration(request);
     if (outcome.status !== "grant") throw new Error("Expected a grant");
     expect(outcome.grant).toMatchObject({
