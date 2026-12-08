@@ -379,6 +379,7 @@ describe("Take Part", () => {
         derivedState: "REQUESTED",
         claimMode: "APPROVAL_GATED",
         metadataCID: "cid-set",
+        dueDate: CLOCK.now + 3600n,
       });
     const entriesWhile = (askedFor: ReadonlySet<string> | null) =>
       takePartEntries({
@@ -393,7 +394,7 @@ describe("Take Part", () => {
     // A neighbor asked for copy 40: copy 41 is still free, and the row says one waits on a steward.
     const [listed] = entriesWhile(new Set(["40"]));
     expect(listed?.copy.commitmentId).toBe(41n);
-    expect(listed?.kind === "group" && listed.availabilityKnown).toBe(true);
+    expect(listed?.kind === "group" && listed.availability).toBe("known");
     expect(listed?.kind === "group" && listed.group.counts).toMatchObject({
       available: 1,
       requested: 1,
@@ -403,7 +404,7 @@ describe("Take Part", () => {
     // Requests that could not be read leave the group listed, its availability unknown as on
     // its page, never "2 available".
     const [unread] = entriesWhile(null);
-    expect(unread?.kind === "group" && unread.availabilityKnown).toBe(false);
+    expect(unread?.kind === "group" && unread.availability).toBe("unknown");
     // A single reviewed ask stays listed beside a neighbor's request: a steward chooses between
     // asks on one promise, while a group sends each ask to its own copy (D5).
     const reviewedAsk = promise(50, {

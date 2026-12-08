@@ -64,7 +64,7 @@ function controller(overrides: Partial<PromiseGroupController> = {}): PromiseGro
     metadata: null,
     counts: group.counts,
     dueClock: null,
-    availabilityKnown: true,
+    availability: "known",
     yours: [],
     bar: { act: "takeUp", hold: null },
     choice: null,
