@@ -3,6 +3,7 @@ import traverse from "@babel/traverse";
 import type { JSXAttribute, Node, ObjectExpression } from "@babel/types";
 import fs from "node:fs";
 import path from "node:path";
+import { createIntl, createIntlCache } from "react-intl";
 import { describe, expect, it } from "vitest";
 
 import en from "../../i18n/en.json";
@@ -656,6 +657,24 @@ describe("i18n locale coverage", () => {
 
       expect(promised.length).toBeGreaterThan(100);
       expect(strays, `Use promesa / promessa (or prometer):\n${strays.join("\n")}`).toEqual([]);
+    });
+
+    it("formats app.treasury.eventsCount singular and plural across en, es, and pt", () => {
+      const locales: Array<[string, LocaleCatalog, string, string]> = [
+        ["en", en, "1 event", "4 events"],
+        ["es", es, "1 evento", "4 eventos"],
+        ["pt", pt, "1 evento", "4 eventos"],
+      ];
+      for (const [locale, messages, singular, plural] of locales) {
+        const errors: string[] = [];
+        const intl = createIntl(
+          { locale, messages, onError: (error) => errors.push(error.message) },
+          createIntlCache()
+        );
+        expect(intl.formatMessage({ id: "app.treasury.eventsCount" }, { count: 1 })).toBe(singular);
+        expect(intl.formatMessage({ id: "app.treasury.eventsCount" }, { count: 4 })).toBe(plural);
+        expect(errors).toEqual([]);
+      }
     });
   });
 });
