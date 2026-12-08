@@ -20,6 +20,7 @@ const loadQueue = vi.fn(
 let grantAtStart = false;
 let grantFromSignature = true;
 let grantError: Error | null = null;
+let grantErrorFromSignature: Error | null = null;
 let setGrantForTest: (hasGrant: boolean) => void = () => {};
 const requestStewardGrant = vi.fn();
 const resolveRequest = vi.fn(async () => ({ ok: true, pendingOnchainMembership: false }));
@@ -46,14 +47,21 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
   useGardenJoinRequestAvailability: (kind?: string) => kind !== "steward_access" || stewardship,
   useStewardReadGrant: () => {
     const [hasGrant, setHasGrant] = useState(grantAtStart);
+    const [error, setError] = useState<Error | null>(grantError);
     setGrantForTest = setHasGrant;
     return {
       hasGrant,
       grantExpiresAt: hasGrant ? 4_000_000_000 : undefined,
       isRequesting: false,
-      error: grantError,
+      error,
       request: async () => {
         requestStewardGrant();
+        setError(null);
+        if (grantErrorFromSignature) {
+          setHasGrant(false);
+          setError(grantErrorFromSignature);
+          return false;
+        }
         setHasGrant(grantFromSignature);
         return grantFromSignature;
       },
@@ -163,6 +171,7 @@ describe("CommunityJoinRequests", () => {
     grantAtStart = false;
     grantFromSignature = true;
     grantError = null;
+    grantErrorFromSignature = null;
   });
 
   it("renews the account-wide grant when a shown queue has lost it, then reads again", async () => {
@@ -179,6 +188,59 @@ describe("CommunityJoinRequests", () => {
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(requestStewardGrant).toHaveBeenCalledOnce();
     await waitFor(() => expect(loadQueue).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the renewal error when renewing the grant fails on a loaded queue", async () => {
+    grantAtStart = true;
+    const user = userEvent.setup();
+    renderQueue();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument()
+    );
+    expect(loadQueue).toHaveBeenCalledOnce();
+
+    // The grant lapsed while the queue was on screen, and renewing it fails.
+    grantErrorFromSignature = new GardenJoinRequestTransportError(
+      "down",
+      503,
+      "provider_unavailable"
+    );
+    act(() => setGrantForTest(false));
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    expect(loadQueue).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This isn’t available right now. Please try again later."
+    );
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  });
+
+  it("keeps a cancelled renewal signature quiet on a loaded queue", async () => {
+    grantAtStart = true;
+    grantFromSignature = false;
+    const user = userEvent.setup();
+    renderQueue();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument()
+    );
+    expect(loadQueue).toHaveBeenCalledOnce();
+
+    // The grant lapsed while the queue was on screen, and the steward cancels the signature.
+    act(() => setGrantForTest(false));
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(requestStewardGrant).toHaveBeenCalledOnce();
+    expect(loadQueue).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Even if a cancellation error surfaces on stewardGrant.error, keep it quiet.
+    grantErrorFromSignature = new Error("User rejected the request.");
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(requestStewardGrant).toHaveBeenCalledTimes(2);
+    expect(loadQueue).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says why the sign-in grant could not be kept, and offers to ask again", () => {

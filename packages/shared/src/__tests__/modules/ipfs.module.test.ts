@@ -17,7 +17,10 @@ import {
   uploadFileToIPFS,
   uploadJSONToIPFS,
 } from "../../modules/data/ipfs";
-import { verifyPinataGatewayAvailability } from "../../modules/data/ipfs/pinata";
+import {
+  verifyAndBackUpCommitmentMetadata,
+  verifyPinataGatewayAvailability,
+} from "../../modules/data/ipfs/pinata";
 import { UnpublishableImageError } from "../../modules/data/ipfs/upload";
 import { bytesOf, cameraPhoto, cleanPhoto, photoFile } from "../test-utils/photo-fixtures";
 import { videoFile, videoVariants } from "../test-utils/video-fixtures";
@@ -311,6 +314,37 @@ describe("modules/data/ipfs", () => {
     );
 
     expect(result).toEqual({ cid: validCid });
+  });
+
+  it("rejects a Pinata CID that differs from the bytes of a new promise upload", async () => {
+    await initializeIpfsFromEnv({ VITE_API_BASE_URL: "https://agent.example" });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ok: true, url: "https://uploads.pinata.test/signed" }))
+      .mockResolvedValueOnce(Response.json({ data: { cid: validCid } }));
+    globalThis.fetch = fetchMock;
+
+    await expect(
+      uploadJSONToIPFS({ version: 1, title: "Compost workshop" }, { metadataType: "commitment" })
+    ).rejects.toThrow("does not match the promise metadata");
+  });
+
+  it("requires a backup receipt for the requested CID", async () => {
+    const cid = "bafkreiblaso3hslip4iu7ni3vee3gbrn5crhercmurn75jzwsijearqkpa";
+    const api = "https://agent.example";
+    await initializeIpfsFromEnv({ VITE_API_BASE_URL: api });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ok: true, cid: validCid }))
+      .mockResolvedValueOnce(Response.json({ ok: true, cid }));
+    globalThis.fetch = fetchMock;
+
+    await expect(verifyAndBackUpCommitmentMetadata(cid)).rejects.toThrow("did not confirm");
+    await expect(verifyAndBackUpCommitmentMetadata(cid)).resolves.toBe("backed-up");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${api}/api/uploads/commitment-metadata/backup`,
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ cid }) })
+    );
   });
 
   it("retries Pinata gateway verification before succeeding", async () => {
