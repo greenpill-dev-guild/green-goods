@@ -497,7 +497,7 @@ describe("CommunityMembersTab", () => {
         scheduleBackgroundRefetch,
       });
 
-      await user.click(screen.getByRole("button", { name: /Remove 0x4444/i }));
+      await user.click(screen.getByRole("button", { name: /Remove 0x44\.\.\.444 from garden/i }));
       await user.click(screen.getByRole("button", { name: "Remove" }));
 
       const alert = await screen.findByRole("alert");
@@ -532,11 +532,15 @@ describe("CommunityMembersTab", () => {
       });
 
       // Steward can remove the gardener, but not the owner or themselves (steward).
-      expect(screen.queryByRole("button", { name: /Remove 0x1111/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Remove 0x11\.\.\.111 from garden/i })
+      ).not.toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Remove ana-souza.eth from garden" })
       ).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Remove 0x3333/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Remove 0x33\.\.\.333 from garden/i })
+      ).toBeInTheDocument();
       stewardRender.unmount();
 
       // Non-manager sees no Remove action at all.
