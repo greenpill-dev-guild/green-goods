@@ -1,6 +1,7 @@
 import { getDocumentScrollPosition } from "@green-goods/shared/hooks/ui/useDocumentScrollLock";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { consumeAppLaunchFallback } from "@green-goods/shared/utils/app/browser";
+import { setBrowserReplayPath } from "@green-goods/shared/modules/app/posthog";
 import { useIntl } from "react-intl";
 import { lazy, Suspense, type SyntheticEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
@@ -262,7 +263,11 @@ const FOCUSED_SHELL_PREFIX = "/agent/reporting/";
  */
 export default function PublicShell() {
   useEffect(markPublicContentReady, []);
-  const focused = useLocation().pathname.startsWith(FOCUSED_SHELL_PREFIX);
+  const { pathname } = useLocation();
+  const focused = pathname.startsWith(FOCUSED_SHELL_PREFIX);
+  useLayoutEffect(() => {
+    setBrowserReplayPath(pathname);
+  }, [pathname]);
   usePublicRouteScrollReset();
   const { formatMessage } = useIntl();
   const fallbackPositionRef = useRef<PublicScrollPosition | null>(null);
