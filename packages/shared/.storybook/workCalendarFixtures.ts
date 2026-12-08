@@ -66,7 +66,8 @@ export function storyWorkCalendar(
 ): GardenWorkCalendar {
   const now = new Date();
   const month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-  const built = buildWorkCalendar(works, UNREAD, month, now, readThrough);
+  const complete = readThrough === null;
+  const built = buildWorkCalendar(works, UNREAD, month, now, { complete, readThrough });
   return {
     month,
     monthDate: new Date(now.getFullYear(), now.getMonth(), 1),
@@ -76,7 +77,7 @@ export function storyWorkCalendar(
     state: "ready",
     stale: false,
     refreshFailed: false,
-    complete: readThrough === null,
+    complete,
     isFetching: false,
     isCurrentMonth: true,
     showPreviousMonth: fn(),
@@ -97,11 +98,11 @@ export function storyWorkCalendar(
  * read, and every later day is not read.
  */
 export function storyCutCalendar(openDay?: string): GardenWorkCalendar {
-  const readThrough = daysAgo(4) + 10 * 3600;
+  const firstOmittedAt = daysAgo(4) + 10 * 3600 + 1;
   return storyWorkCalendar(
-    STORY_CALENDAR_WORKS.filter((item) => item.createdAt <= readThrough),
+    STORY_CALENDAR_WORKS.filter((item) => item.createdAt < firstOmittedAt),
     {},
     openDay,
-    readThrough
+    firstOmittedAt
   );
 }

@@ -241,8 +241,8 @@ describe("getWorksInRange", () => {
     );
     expect(cut.works).toHaveLength(300);
     expect(cut.truncated).toBe(true);
-    // The 300th work was sent at 1299: anything after it is missing.
-    expect(cut.readThrough).toBe(1299);
+    // The probe is the first omitted work. Days ending before it are complete.
+    expect(cut.readThrough).toBe(1300);
     const exact = await getWorksInRange(
       GARDEN,
       { chainId: 42161, from: 1000, to: 1300, limit: 300 },
@@ -251,6 +251,18 @@ describe("getWorksInRange", () => {
     expect(exact.works).toHaveLength(300);
     expect(exact.truncated).toBe(false);
     expect(exact.readThrough).toBeNull();
+  });
+
+  it("falls back to the latest work read when the last included row has no time", async () => {
+    const query = vi.fn(async () => ({
+      data: { attestations: [workRow(1, 1000), null, workRow(3, 1002)] },
+    }));
+    const page = await getWorksInRange(GARDEN, { chainId: 42161, from: 1000, to: 1450, limit: 2 }, {
+      query,
+    } as unknown as GraphQLReader);
+    expect(page.works.map((work) => work.id)).toEqual([uid(1)]);
+    expect(page.truncated).toBe(true);
+    expect(page.readThrough).toBe(1000);
   });
 
   it("says when a row it left out as malformed was sent", async () => {

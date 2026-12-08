@@ -6,12 +6,26 @@ import type {
   GardenWorkCalendar,
   WorkCalendarDay,
 } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import type { Work } from "@green-goods/shared/types/domain";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkCalendarGrid } from "@/views/Garden/components/WorkCalendarGrid";
 import { ReviewWorkQueue } from "@/views/Review/components/ReviewWorkQueue";
 import { renderWithProviders } from "../test-utils";
+
+const PENDING_WORK: Work = {
+  id: "0xread",
+  title: "Watered the nursery beds",
+  actionUID: 1,
+  gardenerAddress: "0x1111111111111111111111111111111111111111",
+  gardenAddress: "0x2222222222222222222222222222222222222222",
+  feedback: "",
+  metadata: "{}",
+  media: [],
+  createdAt: 1_700_000_000,
+  status: "pending",
+};
 
 const NO_COUNTS = { total: 0, approved: 0, pending: 0, rejected: 0, unknown: 0 };
 
@@ -48,6 +62,31 @@ describe("a day whose statuses could not be read", () => {
     );
 
     expect(screen.queryByText("All caught up")).not.toBeInTheDocument();
+    expect(screen.getByText("Some statuses could not be read")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show Whole Day" }));
+    expect(onShowWholeDay).toHaveBeenCalledOnce();
+  });
+
+  it("keeps loaded work visible and offers the whole day when Pending leaves work out", () => {
+    const onShowWholeDay = vi.fn();
+    renderWithProviders(
+      <ReviewWorkQueue
+        items={[PENDING_WORK]}
+        scope="pending"
+        unknownIds={new Set(["0xunread"])}
+        onShowWholeDay={onShowWholeDay}
+        worksLoading={false}
+        hasDataError={false}
+        normalizedSearch=""
+        debouncedSearch=""
+        actionsMap={new Map()}
+        selectedWorkId={undefined}
+        onOpenWorkDetail={vi.fn()}
+        onClearSearch={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Watered the nursery beds")).toBeInTheDocument();
     expect(screen.getByText("Some statuses could not be read")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show Whole Day" }));
     expect(onShowWholeDay).toHaveBeenCalledOnce();

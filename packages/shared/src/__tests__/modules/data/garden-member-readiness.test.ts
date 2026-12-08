@@ -87,6 +87,46 @@ describe("getGardenMemberReadiness", () => {
     });
   });
 
+  it.each([
+    {
+      count: 500,
+      expected: {
+        status: "read",
+        stage: "gettingStarted",
+        firstSentAt: 1_000_000,
+        firstApprovedAt: null,
+      },
+    },
+    { count: 501, expected: { status: "unavailable" } },
+  ])("distinguishes a complete history from a cut read with $count works", async ({
+    count,
+    expected,
+  }) => {
+    const works = Array.from({ length: count }, (_, index) => workRow(index + 1, 1_000 + index));
+    const readiness = await getGardenMemberReadiness(
+      { ...scope, accounts: [sender] },
+      reader({ works: { [sender]: works } })
+    );
+    expect(readiness[sender]).toEqual(expected);
+  });
+
+  it("shows contributing without claiming the first approval date when the read is cut", async () => {
+    const works = Array.from({ length: 501 }, (_, index) => workRow(index + 1, 1_000 + index));
+    const readiness = await getGardenMemberReadiness(
+      { ...scope, accounts: [sender] },
+      reader({
+        works: { [sender]: works },
+        decisions: [decisionRow(600, 1, 2_000, true)],
+      })
+    );
+    expect(readiness[sender]).toEqual({
+      status: "read",
+      stage: "contributing",
+      firstSentAt: 1_000_000,
+      firstApprovedAt: null,
+    });
+  });
+
   it("counts hidden work as sent but never as approved", async () => {
     // A work hidden from the garden's record, with its approval hidden alongside it (Afo, 23 Nov
     // 2026: a member whose only work is hidden has still sent work).

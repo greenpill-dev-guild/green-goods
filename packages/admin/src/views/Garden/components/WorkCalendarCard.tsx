@@ -36,7 +36,7 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
             {monthLabel}
           </AdminCardTitle>
           <p className="mt-1 type-body text-text-sub">
-            {calendar.state !== "ready"
+            {calendar.state !== "ready" || (!calendar.complete && calendar.counts.total === 0)
               ? formatMessage({
                   id: "hub.garden.calendar.description",
                   defaultMessage: "Work submitted to this garden, by day.",
@@ -47,10 +47,17 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
                     defaultMessage: "Nothing submitted this month.",
                   })
                 : formatMessage(
-                    {
-                      id: "hub.garden.calendar.summary",
-                      defaultMessage: "{summary}, on {days, plural, one {# day} other {# days}}.",
-                    },
+                    calendar.complete
+                      ? {
+                          id: "hub.garden.calendar.summary",
+                          defaultMessage:
+                            "{summary}, on {days, plural, one {# day} other {# days}}.",
+                        }
+                      : {
+                          id: "hub.garden.calendar.summaryPartial",
+                          defaultMessage:
+                            "{summary}, on at least {days, plural, one {# day} other {# days}}.",
+                        },
                     {
                       // A cut month's totals are only a minimum.
                       summary: describeWorkCounts(calendar.counts, intl, !calendar.complete),
@@ -169,7 +176,7 @@ export function WorkCalendarCard({ calendar }: { calendar: GardenWorkCalendar })
                   {formatMessage({
                     id: "hub.garden.calendar.refreshFailed.description",
                     defaultMessage:
-                      "The calendar shows the month as last read, so its statuses may have changed since.",
+                      "This is the last read. Counts and statuses may have changed, and days that look empty may now have submissions.",
                   })}
                 </p>
                 <Button

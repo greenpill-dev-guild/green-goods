@@ -271,6 +271,21 @@ export const WithData: Story = {
   },
 };
 
+export const WithUnreadStatuses: Story = {
+  args: {
+    ...WithData.args,
+    unknownIds: new Set(["w-unread"]),
+    onShowWholeDay: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(PENDING_WORK[0].title)).toBeVisible();
+    await expect(canvas.getByRole("status")).toHaveTextContent("Some statuses could not be read");
+    await userEvent.click(canvas.getByRole("button", { name: "Show Whole Day" }));
+    await expect(args.onShowWholeDay).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const PublishedSubmitterName: Story = {
   args: {
     items: [PENDING_WORK[0]],
