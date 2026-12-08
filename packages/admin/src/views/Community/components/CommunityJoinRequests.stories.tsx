@@ -2,10 +2,11 @@ import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import type { GardenJoinRequestQueueItem } from "@green-goods/shared/public-contracts/join-requests";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, mocked, userEvent, within } from "storybook/test";
+import { expect, fn, mocked, within } from "storybook/test";
 import {
   withAdminIdentity,
   withSeededQueryClient,
@@ -26,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Steward review queue for pending garden membership requests. Loading is explicit so opening the members workspace never triggers a signature prompt.",
+          "Steward review queue for pending garden membership requests. With the read grant a steward signs for once at Hub sign-in (PRD-1694), the queue loads as the page opens; without one, Check Who's Asking asks for that same single signature.",
       },
     },
   },
@@ -45,7 +46,7 @@ export const ReadyToCheck: Story = {};
 type JoinRequests = ReturnType<typeof useGardenJoinRequests>;
 const IDLE = { isLoading: false, error: null };
 
-/** The steward's queue after Check Who's Asking, with every write a no-op. */
+/** The steward's queue as the page opens with the sign-in grant, with every write a no-op. */
 function joinRequests(overrides: Partial<JoinRequests> = {}): JoinRequests {
   return {
     accountAddress: "0x2222222222222222222222222222222222222222",
@@ -63,7 +64,11 @@ function joinRequests(overrides: Partial<JoinRequests> = {}): JoinRequests {
     checkStatus: fn(async () => null),
     submitRequest: fn(async () => undefined) as unknown as JoinRequests["submitRequest"],
     withdrawRequest: fn(async () => undefined) as unknown as JoinRequests["withdrawRequest"],
-    loadQueue: fn(async () => undefined) as unknown as JoinRequests["loadQueue"],
+    loadQueue: fn(async () => ({
+      ok: true as const,
+      items: overrides.queue ?? [],
+      rateLimitedRecently: overrides.rateLimitedRecently ?? false,
+    })) as unknown as JoinRequests["loadQueue"],
     resolveRequest: fn(async () => undefined) as unknown as JoinRequests["resolveRequest"],
     ...overrides,
   };
@@ -93,7 +98,17 @@ function withJoinRequests(overrides: Partial<JoinRequests> = {}) {
         overrides.queue?.some((item) => item.kind === "steward_access") === true
     );
     mocked(useGardenJoinRequests).mockReturnValue(joinRequests(overrides));
-    return resetHookMocks(useGardenJoinRequestAvailability, useGardenJoinRequests);
+    mocked(useStewardReadGrant).mockReturnValue({
+      hasGrant: true,
+      grantExpiresAt: 4_000_000_000,
+      isRequesting: false,
+      request: fn(async () => true),
+    });
+    return resetHookMocks(
+      useGardenJoinRequestAvailability,
+      useGardenJoinRequests,
+      useStewardReadGrant
+    );
   };
 }
 
@@ -107,7 +122,8 @@ async function checkRequests(
       kind === "steward_access" ? "community-steward-requests" : "community-join-requests"
     )
   );
-  await userEvent.click(await queue.findByRole("button", { name: "Check Who's Asking" }));
+  // The queue reads by itself with the sign-in grant: no signature, and then Refresh.
+  await queue.findByRole("button", { name: "Refresh" });
   return canvas;
 }
 

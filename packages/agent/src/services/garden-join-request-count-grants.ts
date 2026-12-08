@@ -27,7 +27,7 @@ type GardenJoinRequestStewardGrantSubject = {
  * What a verified token allows. A count grant reads one garden's waiting total and nothing else;
  * a steward grant also reads names and notes, in any garden where the account is a steward.
  */
-export type GardenJoinRequestGrantSubject =
+type GardenJoinRequestGrantSubject =
   | ({ scope: "count" } & GardenJoinRequestCountGrantSubject)
   | ({ scope: "steward_read" } & GardenJoinRequestStewardGrantSubject);
 
