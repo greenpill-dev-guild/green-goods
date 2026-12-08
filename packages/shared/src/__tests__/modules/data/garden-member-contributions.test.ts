@@ -163,18 +163,23 @@ describe("getGardenMemberContributions", () => {
     expect(easQuery.mock.calls[0][1].works.id.notIn).toEqual([uid(1)]);
     expect(easQuery.mock.calls[0][1].reviews).not.toHaveProperty("decodedDataJson");
   });
-  it("counts a hidden-only member's submission date and ignores a later review of that work", async () => {
+  it("uses the hidden submission date when the member reviews another gardener's hidden work", async () => {
+    const hiddenSubmission = attestation(100);
+    const reviewedSubmission = attestation(150, false, { attester: otherAccount });
+    const excluded = [hiddenSubmission.id, reviewedSubmission.id];
     const { read, easQuery } = setup({
-      hiddenWorks: [attestation(100)],
+      hiddenWorks: [hiddenSubmission],
       reviews: [
         attestation(200, true, {
-          decodedDataJson: JSON.stringify([{ name: "workUID", value: { value: uid(100) } }]),
+          decodedDataJson: JSON.stringify([
+            { name: "workUID", value: { value: reviewedSubmission.id } },
+          ]),
         }),
       ],
-      excluded: [uid(100)],
+      excluded,
     });
     expect((await read())[account]).toEqual({ status: "recorded", at: 100000 });
-    expect(easQuery.mock.calls[0][1].hiddenWorks.id.in).toEqual([uid(100)]);
+    expect(easQuery.mock.calls[0][1].hiddenWorks.id.in).toEqual(excluded);
   });
 
   it("uses the latest visible submission when a member also sent more recent hidden work", async () => {
