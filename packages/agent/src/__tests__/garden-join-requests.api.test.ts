@@ -438,6 +438,26 @@ describe("steward read grant (PRD-1694)", () => {
     expect(countGrants.verify(stewardGrant, NOW, "count")).toBeUndefined();
   });
 
+  it("refuses an oversized body before reading it, and a proof that expires during verification", async () => {
+    let now = NOW;
+    const signatureVerifier = vi.fn(async () => {
+      // Verification outlasts the proof's five minutes.
+      now = NOW + 301 * 1000;
+      return true;
+    });
+    const { app } = createApp({ signatureVerifier, now: () => now });
+    const padded = await requestStewardGrant(app, {
+      proof: stewardGrantProof(),
+      padding: "x".repeat(8 * 1024),
+    });
+    expect(padded.status).toBe(413);
+    expect(signatureVerifier).not.toHaveBeenCalled();
+
+    const late = await requestStewardGrant(app, { proof: stewardGrantProof() });
+    expect(late.status).toBe(401);
+    expect(await late.json()).not.toHaveProperty("grant");
+  });
+
   it("refuses a stale or malformed sign-in proof without issuing a grant", async () => {
     const { app } = createApp();
     const stale = stewardGrantProof(OPERATOR, {

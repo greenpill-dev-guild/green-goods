@@ -61,11 +61,22 @@ describe("useJoinRequestCount", () => {
       "GG-JoinSteward grant.token"
     );
 
+    // A lapsed garden grant gives way to the sign-in grant.
+    useJoinRequestCountGrantStore
+      .getState()
+      .keepGrant(SCOPE, GARDEN, { token: "old", expiresAt: 1 });
+    await act(async () => read.result.current.refetch());
+    const lastInit = fetchMock.mock.calls.at(-1)?.[1] as RequestInit;
+    expect((lastInit.headers as Record<string, string>).Authorization).toBe(
+      "GG-JoinSteward grant.token"
+    );
+    fetchMock.mockClear();
+
     // Not a steward of this garden: the grant still reads the account's other gardens.
     answers(403, { ok: false, errorCode: "garden_role_required" });
     const other = "0x9999999999999999999999999999999999999999";
     const refused = renderHookWithQueryClient(() => useJoinRequestCount(other), { queryClient });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(refused.result.current.isFetching).toBe(false));
     expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[SCOPE]).toEqual(GRANT);
 

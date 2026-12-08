@@ -14,7 +14,7 @@
  * @module hooks/garden/useStewardReadGrant
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useSignMessage } from "wagmi";
 import {
   createAccountMessageSigner,
@@ -38,6 +38,7 @@ import {
   usableStewardGrant,
   useJoinRequestCountGrantStore,
 } from "../../stores/useJoinRequestCountGrantStore";
+import { useStewardGrantRequestStore } from "../../stores/useStewardGrantRequestStore";
 import { isSmartAccountAuthMode } from "../../types/auth";
 import type { Address } from "../../types/domain";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
@@ -57,8 +58,10 @@ export interface StewardReadGrant {
   hasGrant: boolean;
   /** When the kept grant lapses (seconds), which also tells one grant from the next. */
   grantExpiresAt: number | undefined;
-  /** A signature or the grant request is in progress. */
+  /** A signature or the grant request is in progress, whichever component started it. */
   isRequesting: boolean;
+  /** Why the last request failed, until the next one; a declined signature is no failure. */
+  error: Error | null;
   /** Ask for the signature and keep the grant it earns. False if declined or refused. */
   request: () => Promise<boolean>;
 }
@@ -74,13 +77,20 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
     (state) => usableStewardGrant(state.stewardGrantByScope, scope)?.expiresAt
   );
   const hasGrant = grantExpiresAt !== undefined;
-  const [isRequesting, setIsRequesting] = useState(false);
+  const isRequesting = useStewardGrantRequestStore((state) =>
+    scope ? state.requestsByScope[scope]?.pending === true : false
+  );
+  const error = useStewardGrantRequestStore((state) =>
+    scope ? (state.requestsByScope[scope]?.error ?? null) : null
+  );
 
   const request = useCallback(async (): Promise<boolean> => {
     if (!scope || !accountAddress) return false;
     const running = inFlight.get(scope);
     if (running) return running;
     const generation = useJoinRequestCountGrantStore.getState().generation;
+    const requests = useStewardGrantRequestStore.getState();
+    requests.start(scope);
     const attempt = (async () => {
       let account = smartAccountClient?.account;
       if (isSmartAccountAuthMode(authMode)) {
@@ -126,11 +136,24 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
       });
       const store = useJoinRequestCountGrantStore.getState();
       // Sign-out, or another account, during the signature has the last word.
-      if (store.generation !== generation) return false;
+      if (store.generation !== generation) {
+        requests.finish(scope, null);
+        return false;
+      }
       store.keepStewardGrant(scope, grant);
+      requests.finish(scope, null);
       return true;
     })()
       .catch((error: unknown) => {
+        // A declined signature is a choice: nothing to show. Anything else is shown and logged.
+        requests.finish(
+          scope,
+          isCancelledTxError(error)
+            ? null
+            : error instanceof Error
+              ? error
+              : new Error("Could not keep the steward read grant.")
+        );
         if (!isCancelledTxError(error)) {
           logger.warn("Could not keep the steward read grant", {
             source: "useStewardReadGrant",
@@ -144,12 +167,7 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
       })
       .finally(() => inFlight.delete(scope));
     inFlight.set(scope, attempt);
-    setIsRequesting(true);
-    try {
-      return await attempt;
-    } finally {
-      setIsRequesting(false);
-    }
+    return attempt;
   }, [
     scope,
     accountAddress,
@@ -168,7 +186,7 @@ export function useStewardReadGrant(options: { requestOnSignIn?: boolean } = {})
     void request();
   }, [shouldAsk, scope, request]);
 
-  return { hasGrant, grantExpiresAt, isRequesting, request };
+  return { hasGrant, grantExpiresAt, isRequesting, error, request };
 }
 
 function randomNonce(): `0x${string}` {

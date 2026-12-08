@@ -3,6 +3,7 @@ import {
   validateGardenJoinStewardGrantProof,
 } from "@green-goods/shared/public-contracts/join-requests";
 import type { Context } from "hono";
+import { readLimitedJsonBody } from "../http/body";
 import { checkOrigin, checkRateLimit, publicBrowserCorsResponse } from "../http/public";
 import {
   type GardenJoinRequestRouteContext,
@@ -10,6 +11,9 @@ import {
   gardenJoinRequestsUnavailable,
   reportGardenJoinRequestUnavailable,
 } from "./garden-join-request-auth";
+
+/** A sign-in proof is a few hundred bytes; anything far larger is refused before it is parsed. */
+const BODY_LIMIT_BYTES = 4 * 1024;
 
 /**
  * Trade a steward's Hub sign-in signature for a steward read grant (PRD-1694), so the Community
@@ -31,12 +35,9 @@ export async function handleGardenJoinRequestStewardGrant(
   const store = ctx.store;
   if (!chainId || !verifier || !grants || !store) return gardenJoinRequestsUnavailable(c, ctx);
 
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return gardenJoinRequestFailure(c, ctx, "invalid_request", "Invalid sign-in proof.", 400);
-  }
+  const read = await readLimitedJsonBody<unknown>(c.req.raw, BODY_LIMIT_BYTES);
+  if (!read.ok) return publicBrowserCorsResponse(c, ctx.deps, read.error, read.status);
+  const body = read.value;
   const now = ctx.deps.now?.() ?? Date.now();
   const validation = validateGardenJoinStewardGrantProof(
     body && typeof body === "object" && "proof" in body ? body.proof : undefined,
@@ -74,6 +75,17 @@ export async function handleGardenJoinRequestStewardGrant(
         ctx,
         "signature_invalid",
         "The sign-in signature is invalid.",
+        401
+      );
+    }
+    // Verification can outlast the proof; an expired nonce may already be swept from the store,
+    // so it is refused here rather than claimed again.
+    if (proof.expiresAt * 1000 <= (ctx.deps.now?.() ?? Date.now())) {
+      return gardenJoinRequestFailure(
+        c,
+        ctx,
+        "signature_expired",
+        "This sign-in proof expired.",
         401
       );
     }

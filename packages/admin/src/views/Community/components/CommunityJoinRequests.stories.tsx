@@ -102,6 +102,7 @@ function withJoinRequests(overrides: Partial<JoinRequests> = {}) {
       hasGrant: true,
       grantExpiresAt: 4_000_000_000,
       isRequesting: false,
+      error: null,
       request: fn(async () => true),
     });
     return resetHookMocks(

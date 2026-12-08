@@ -65,8 +65,11 @@ function countToken(
   garden: string
 ): CountToken | undefined {
   if (!grantScope) return undefined;
-  const gardenGrant = state.grantsByScope[grantScope]?.[garden]?.token;
-  if (gardenGrant) return { token: gardenGrant, grant: "count" };
+  // A lapsed garden grant gives way to a steward grant that still reads.
+  const gardenGrant = state.grantsByScope[grantScope]?.[garden];
+  if (gardenGrant && gardenGrant.expiresAt > Math.floor(Date.now() / 1000)) {
+    return { token: gardenGrant.token, grant: "count" };
+  }
   const steward = usableStewardGrant(state.stewardGrantByScope, grantScope);
   return steward ? { token: steward.token, grant: "steward" } : undefined;
 }

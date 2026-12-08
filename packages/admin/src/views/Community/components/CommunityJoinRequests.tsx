@@ -248,6 +248,13 @@ function CommunityJoinRequestQueue({
 
         <div aria-live="polite" className="space-y-2">
           {notice ? <Alert variant="success">{notice}</Alert> : null}
+          {/* The sign-in grant could not be kept (a declined signature is no failure): the button
+              asks again. */}
+          {stewardGrant.error && !loaded ? (
+            <Alert variant="error">
+              {formatMessage(gardenJoinRequestErrorMessage(stewardGrant.error))}
+            </Alert>
+          ) : null}
           {join.rateLimitedRecently ? (
             <Alert variant="warning">
               {formatMessage({ id: "app.garden.joinQueue.rateLimitedNotice" })}

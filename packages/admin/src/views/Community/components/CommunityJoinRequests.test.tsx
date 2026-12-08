@@ -19,6 +19,7 @@ const loadQueue = vi.fn(
 // whether asking for the signature earns one.
 let grantAtStart = false;
 let grantFromSignature = true;
+let grantError: Error | null = null;
 const requestStewardGrant = vi.fn();
 const resolveRequest = vi.fn(async () => ({ ok: true, pendingOnchainMembership: false }));
 let rateLimitedRecently = false;
@@ -48,6 +49,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
       hasGrant,
       grantExpiresAt: hasGrant ? 4_000_000_000 : undefined,
       isRequesting: false,
+      error: grantError,
       request: async () => {
         requestStewardGrant();
         setHasGrant(grantFromSignature);
@@ -158,6 +160,16 @@ describe("CommunityJoinRequests", () => {
     stewardship = false;
     grantAtStart = false;
     grantFromSignature = true;
+    grantError = null;
+  });
+
+  it("says why the sign-in grant could not be kept, and offers to ask again", () => {
+    grantError = new GardenJoinRequestTransportError("down", 503, "provider_unavailable");
+    renderQueue();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This isn’t available right now. Please try again later."
+    );
+    expect(screen.getByRole("button", { name: "Check Who's Asking" })).toBeEnabled();
   });
 
   it("shows who is asking as the page opens, with no signature, after Hub sign-in (PRD-1694)", async () => {

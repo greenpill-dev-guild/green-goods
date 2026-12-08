@@ -98,6 +98,7 @@ import {
   joinRequestCountGrantScope,
   useJoinRequestCountGrantStore,
 } from "../../stores/useJoinRequestCountGrantStore";
+import { useStewardGrantRequestStore } from "../../stores/useStewardGrantRequestStore";
 import { GardenJoinRequestTransportError } from "../../modules/garden-join-requests";
 import { pendingJoinGardenIds } from "../../modules/garden/pending-joins";
 import {
@@ -186,6 +187,7 @@ describe("useGardenJoinRequests", () => {
     mocks.listWithStewardGrant.mockResolvedValue(queueResponse);
     mocks.stewardGrant.mockResolvedValue(STEWARD_GRANT);
     useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
+    useStewardGrantRequestStore.setState({ requestsByScope: {} });
   });
 
   describe("steward read grant (PRD-1694)", () => {
@@ -258,6 +260,50 @@ describe("useGardenJoinRequests", () => {
         STEWARD_GRANT
       );
       expect(mocks.sign).not.toHaveBeenCalled();
+    });
+
+    it("shows every component the request in flight, and a failed exchange after a signature", async () => {
+      let failExchange: (error: Error) => void = () => {};
+      mocks.stewardGrant.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            failExchange = reject;
+          })
+      );
+      const starter = renderHook(() => useStewardReadGrant());
+      const card = renderHook(() => useStewardReadGrant());
+      let settled: Promise<boolean> | undefined;
+      act(() => {
+        settled = starter.result.current.request();
+      });
+      await waitFor(() => expect(card.result.current.isRequesting).toBe(true));
+      // Asking again joins the same request rather than signing twice.
+      let again: Promise<boolean> | undefined;
+      act(() => {
+        again = card.result.current.request();
+      });
+      await act(async () => {
+        failExchange(new GardenJoinRequestTransportError("down", 503, "provider_unavailable"));
+        await expect(settled).resolves.toBe(false);
+        await expect(again).resolves.toBe(false);
+      });
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      expect(card.result.current.isRequesting).toBe(false);
+      expect(card.result.current.error).toBeInstanceOf(GardenJoinRequestTransportError);
+      expect(card.result.current.hasGrant).toBe(false);
+    });
+
+    it("treats a declined sign-in signature as a choice, with nothing to show", async () => {
+      mocks.sign.mockRejectedValueOnce(
+        Object.assign(new Error("User rejected the request."), { code: 4001 })
+      );
+      const { result } = renderHook(() => useStewardReadGrant());
+      await act(async () => {
+        await expect(result.current.request()).resolves.toBe(false);
+      });
+      expect(result.current.error).toBeNull();
+      expect(result.current.isRequesting).toBe(false);
+      expect(mocks.stewardGrant).not.toHaveBeenCalled();
     });
 
     it("asks for the one sign-in signature once, and keeps the grant it earns", async () => {
