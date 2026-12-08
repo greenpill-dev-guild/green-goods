@@ -359,6 +359,14 @@ describe("the approved dozen and half-day answers", () => {
     expect(replies).toContain(
       reportingText(locale, time ? "report.askTime" : "report.askExactCount")
     );
+    if (
+      locale === "en" &&
+      (text === "about a dozen seedlings" || (unit && text === "half a day"))
+    ) {
+      await harness.say(person, "EDIT");
+      await harness.press(person, time ? reportingText(locale, "edit.time") : "Seedlings planted");
+      expect(report()).toMatchObject(pending);
+    }
     if (time && unit) {
       await harness.say(person, "3");
       expect(report()).toMatchObject(pending);
@@ -366,6 +374,10 @@ describe("the approved dozen and half-day answers", () => {
     await harness.say(person, unsure);
     expect(model.sent).toHaveLength(0);
     expect(report()).toMatchObject(pending);
+    if (time && unit) {
+      await harness.say(person, "2");
+      expect(report()).toMatchObject(pending);
+    }
     if (!time) expect(report().content.details.seedlings).toBeUndefined();
 
     // A photo's caption takes the message path, which can still call the model.
@@ -386,7 +398,7 @@ describe("the approved dozen and half-day answers", () => {
       await harness.say(person, locale === "en" ? "3 hours" : "3 horas");
       expect(report().content.timeSpentMinutes).toBe(180);
     } else {
-      await harness.say(person, "11");
+      await harness.say(person, locale === "en" ? "We planted 11 seedlings" : "11");
       expect(report().content.details.seedlings).toBe(11);
     }
   });

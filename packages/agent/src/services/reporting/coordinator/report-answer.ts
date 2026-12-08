@@ -289,15 +289,12 @@ export function handleReportAnswer(
       // An answer with more words than the value is read for every fact it names: "12 trees" at
       // the participants question counts trees. Words the reader cannot account for are not an
       // answer, so the first number in them is never taken on its own.
-      if (prompt.kind === "clarify_count") {
-        if (!answer.ok && answer.reason === "not_a_number")
-          return writer.say("report.askExactCount");
-        if (
-          answer.ok &&
-          (typeof answer.value !== "number" || !Number.isInteger(answer.value) || answer.value < 1)
-        )
-          return invalid(writer, "whole_number");
-      }
+      if (
+        prompt.kind === "clarify_count" &&
+        answer.ok &&
+        (typeof answer.value !== "number" || !Number.isInteger(answer.value) || answer.value < 1)
+      )
+        return invalid(writer, "whole_number");
       const saysMore = !answer.ok || Boolean(answer.statedUnit);
       if (saysMore && text && applyStory(writer, draft, work, text, `details.${input.key}`)) break;
       // A value the report already holds, said again from the edit menu, changes nothing.
@@ -406,7 +403,7 @@ export function handleReportAnswer(
         );
         return;
       }
-      if (prompt.kind === "clarify_time") return writer.say("report.askTime");
+      if (prompt.kind === "clarify_time") return askAmountClarification(writer, draft);
       if (usableReading(external.interpretation))
         return handleReportMessage(writer, { kind: "message", text, media: [] }, external);
       return invalid(writer, duration.reason, { unit: "hours", stated: duration.statedUnit ?? "" });

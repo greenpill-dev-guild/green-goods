@@ -4,6 +4,7 @@ import {
   findInput,
   GRANT_LIMITS,
   outstandingRequirements,
+  type ReportField,
   type ReportRequirement,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { Address, WorkInput } from "@green-goods/shared/types/domain";
@@ -12,8 +13,9 @@ import type { DraftRecord } from "../drafts";
 import { findGarden, type GardenDirectory, isUnlisted, type ReportingGarden } from "../gardens";
 import { filesInProgress } from "../media-intake";
 import { questionId } from "../dialogue-proposal";
-import { closeConversationPrompt, openPrompt } from "../prompts";
+import { closeConversationPrompt, promptsAsked } from "../prompts";
 import { profiledInput, type QuestionProfile } from "../questions";
+import type { ReportingCore } from "../runtime";
 import { EDITABLE_STATES, lifecycleState, questionProfileOf } from "./draft-commit";
 import {
   askField,
@@ -87,6 +89,22 @@ export function askAction(
       page,
     },
     () => writer.text("report.askAction", { garden })
+  );
+}
+
+/** Missing amounts that the gardener has already been asked to clarify in this report. */
+export function pendingAmountClarifications(
+  core: ReportingCore,
+  draft: DraftRecord
+): ReadonlySet<ReportField> {
+  return new Set(
+    promptsAsked(core, "draft", draft.id).flatMap(({ kind, fieldKey }): ReportField[] => {
+      if (kind === "clarify_time" && draft.content.timeSpentMinutes === null)
+        return ["timeSpentMinutes"];
+      if (kind === "clarify_count" && fieldKey && draft.content.details[fieldKey] === undefined)
+        return [`details.${fieldKey}`];
+      return [];
+    })
   );
 }
 
@@ -364,29 +382,16 @@ export function promptNextStepFor(
   const first = requirements[0]?.kind;
   if ((first === "garden" || first === "action") && offerLastReport(writer, draft, suggestion))
     return;
-  const prompt = openPrompt(writer.core, draft.conversationId);
-  if (
-    first &&
-    FIELD_KINDS.has(first) &&
-    prompt?.subjectKind === "draft" &&
-    prompt.subjectId === draft.id
-  ) {
-    if (prompt.kind === "clarify_time" && requirements.some((need) => need.kind === "time"))
-      return askAmountClarification(writer, draft);
-    if (
-      prompt.kind === "clarify_count" &&
-      requirements.some((need) => need.kind === "detail" && need.key === prompt.fieldKey)
-    )
-      return askAmountClarification(writer, draft, prompt.fieldKey ?? undefined);
-  }
   const profile = questionProfileOf(writer.core, draft);
-  askRequirement(
-    writer,
-    draft,
-    nextRequirement(requirements, draft, profile, prefer),
-    view,
-    account
-  );
+  const next = nextRequirement(requirements, draft, profile, prefer);
+  if (next.kind === "detail" || next.kind === "time") {
+    const pending = pendingAmountClarifications(writer.core, draft);
+    if (next.kind === "time" && pending.has("timeSpentMinutes"))
+      return askAmountClarification(writer, draft);
+    if (next.kind === "detail" && pending.has(`details.${next.key}`))
+      return askAmountClarification(writer, draft, next.key);
+  }
+  askRequirement(writer, draft, next, view, account);
 }
 
 const CHOICE_INPUTS = new Set<WorkInput["type"]>(["select", "multi-select", "band"]);

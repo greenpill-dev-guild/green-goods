@@ -28,7 +28,12 @@ import { commitContentChange, lifecycleState, questionProfileOf } from "./draft-
 import { announceGarden } from "./garden-step";
 import type { Suggestion } from "./last-report";
 import { keepProfileRules } from "./profile-rules";
-import { type CatalogView, gardenLabel, promptNextStep } from "./prompting";
+import {
+  type CatalogView,
+  gardenLabel,
+  pendingAmountClarifications,
+  promptNextStep,
+} from "./prompting";
 import { acknowledgement, alignDescription } from "./read-back";
 import { readStory } from "./story-answers";
 import { isCountInput, spokenAmount } from "./story-words";
@@ -339,7 +344,9 @@ function applyModelFacts(
   const profile = questionProfileOf(writer.core, draft, work.snapshot);
   const spoken = spokenAmount(text ?? "");
   const prompt = writer.ctx.prompt;
+  const pending = pendingAmountClarifications(writer.core, draft);
   const facts = result.facts.filter((fact) => {
+    if (pending.has(fact.field)) return false;
     const key = fact.field.startsWith("details.") ? fact.field.slice("details.".length) : null;
     const definition = key
       ? work.snapshot?.definition.inputs.find((input) => input.key === key)
