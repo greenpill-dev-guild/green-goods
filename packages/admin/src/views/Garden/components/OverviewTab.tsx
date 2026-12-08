@@ -59,6 +59,8 @@ export interface OverviewTabProps {
   poolSummary?: GardenHealthPoolSummary | null;
   /** Whether anyone can join this garden directly. */
   openJoining?: boolean;
+  /** Pending join/steward requests waiting on steward review; omitted when unknown, zero, or non-steward. */
+  joinRequestsWaiting?: number;
   activityFilter: ActivityFilter;
   setActivityFilter: (filter: ActivityFilter) => void;
   filteredActivityEvents: GardenActivityEvent[];
@@ -102,6 +104,7 @@ export function OverviewTab({
   oldestPendingAt = null,
   poolSummary,
   openJoining,
+  joinRequestsWaiting,
   activityFilter,
   setActivityFilter,
   filteredActivityEvents,
@@ -199,6 +202,7 @@ export function OverviewTab({
       canManage={canManage}
       poolSummary={poolSummary}
       openJoining={openJoining}
+      joinRequestsWaiting={joinRequestsWaiting}
       karmaStatus={karmaIntegration.isLoading ? null : karmaIntegration.status.status}
     />
   );

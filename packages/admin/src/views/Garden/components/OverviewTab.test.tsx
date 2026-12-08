@@ -66,6 +66,7 @@ function renderOverview({
     keptCount: 21,
   },
   openJoining = true,
+  joinRequestsWaiting,
   mode = "health",
   overviewAlerts = [],
   endowmentPaused = false,
@@ -80,8 +81,12 @@ function renderOverview({
     openCount: number;
     pastDueCount: number;
     keptCount: number;
+    pendingReviewCount?: number;
+    seasonName?: string;
+    seasonKeptOfMade?: { kept: number; made: number };
   } | null;
   openJoining?: boolean;
+  joinRequestsWaiting?: number;
   mode?: "health" | "activity";
   overviewAlerts?: Array<{
     key: string;
@@ -112,6 +117,7 @@ function renderOverview({
           oldestPendingAt={oldestPendingAt}
           poolSummary={poolSummary}
           openJoining={openJoining}
+          joinRequestsWaiting={joinRequestsWaiting}
           activityFilter="all"
           setActivityFilter={vi.fn()}
           filteredActivityEvents={activity}
@@ -233,6 +239,76 @@ describe("OverviewTab", () => {
 
     expect(screen.getByText("Mais antiga aguardando há 3 dias")).toBeInTheDocument();
     expect(screen.getByText(pt["hub.garden.health.stat.noPool"])).toBeInTheDocument();
+  });
+
+  it("renders Health details (pending reviews, active season kept-of-made, and waiting join requests) and hides unloaded details", () => {
+    const { container, rerender } = renderOverview({
+      poolSummary: {
+        status: "open",
+        hasSeason: true,
+        openCount: 14,
+        pastDueCount: 1,
+        keptCount: 21,
+        pendingReviewCount: 2,
+        seasonName: "Inverno 2026",
+        seasonKeptOfMade: { kept: 21, made: 30 },
+      },
+      openJoining: true,
+      joinRequestsWaiting: 5,
+    });
+
+    expect(screen.getByText("2 para revisar, 1 vencidas")).toBeInTheDocument();
+    const statusCard = container.querySelector('[data-component="GardenStatusCard"]');
+    expect(statusCard).toHaveTextContent("Inverno 2026, 21 de 30 cumpridas.");
+    expect(statusCard).toHaveTextContent(
+      `${pt["hub.garden.health.status.joiningOpenDetail"]} 5 estão aguardando.`
+    );
+
+    rerender(
+      <IntlProvider locale="pt" messages={pt}>
+        <MemoryRouter>
+          <RouteProbe />
+          <OverviewTab
+            gardenId="0x1111111111111111111111111111111111111111"
+            canManage={false}
+            mode="health"
+            section={undefined}
+            selectedItem={undefined}
+            selectedRange="30d"
+            clearSection={vi.fn()}
+            updateQueryState={vi.fn()}
+            overviewAlerts={[]}
+            gardenHealthLabel="Saudável"
+            approvedInRangeCount={1}
+            impactVelocityDelta={0}
+            oldestPendingAt={null}
+            poolSummary={{
+              status: "open",
+              hasSeason: true,
+              openCount: 14,
+              pastDueCount: 1,
+              keptCount: 21,
+            }}
+            openJoining={true}
+            activityFilter="all"
+            setActivityFilter={vi.fn()}
+            filteredActivityEvents={[]}
+            isLoading={false}
+            pendingWorkCount={0}
+            assessmentCount30d={0}
+            gardenerCount={1}
+            treasuryBalance="0"
+            karmaIntegration={karmaIntegration}
+            endowmentPaused={false}
+          />
+        </MemoryRouter>
+      </IntlProvider>
+    );
+
+    expect(screen.getByText("1 vencidas")).toBeInTheDocument();
+    expect(screen.queryByText(/para revisar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cumpridas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aguardando\./)).not.toBeInTheDocument();
   });
   it("shows twenty ItemRows under day labels before Show More reveals the rest", () => {
     const activity = Array.from({ length: 23 }, (_, index) => ({

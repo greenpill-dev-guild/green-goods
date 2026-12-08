@@ -1,21 +1,19 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { KarmaIntegrationStatusName } from "@green-goods/shared/hooks/garden/useKarmaIntegration";
-import type { PoolConsoleStatus } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
 import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
 import { poolStatusChip } from "../Pool/poolPresentation";
+import {
+  formatJoiningStatusDetail,
+  formatPromisePoolStatusDetail,
+  type GardenHealthPoolSummary,
+} from "./gardenHealthSummary";
 import { KARMA_STATUS_PRESENTATION } from "./KarmaIntegrationPanel";
 
-export interface GardenHealthPoolSummary {
-  status: PoolConsoleStatus;
-  hasSeason: boolean;
-  openCount: number;
-  pastDueCount: number;
-  keptCount: number;
-}
+export type { GardenHealthPoolSummary } from "./gardenHealthSummary";
 
 export interface GardenStatusCardProps {
   gardenId: string;
@@ -25,6 +23,8 @@ export interface GardenStatusCardProps {
   canManage: boolean;
   poolSummary?: GardenHealthPoolSummary | null;
   openJoining?: boolean;
+  /** Pending join/steward requests waiting on steward review; omitted when unknown, zero, or non-steward. */
+  joinRequestsWaiting?: number;
   karmaStatus?: KarmaIntegrationStatusName | null;
 }
 
@@ -36,12 +36,14 @@ export function GardenStatusCard({
   canManage,
   poolSummary,
   openJoining,
+  joinRequestsWaiting,
   karmaStatus,
 }: GardenStatusCardProps) {
   const { formatMessage } = useIntl();
   const poolChip = poolSummary
     ? poolStatusChip(poolSummary.status, poolSummary.hasSeason, formatMessage)
     : null;
+  const poolDetail = formatPromisePoolStatusDetail(poolSummary, formatMessage);
   const karmaPresentation = karmaStatus ? KARMA_STATUS_PRESENTATION[karmaStatus] : null;
 
   return (
@@ -118,17 +120,7 @@ export function GardenStatusCard({
                 </StatusBadge>
               ) : null}
             </div>
-            {poolSummary ? (
-              <p className="type-meta text-text-sub">
-                {formatMessage(
-                  {
-                    id: "hub.garden.health.status.poolSummary",
-                    defaultMessage: "{open} open · {kept} kept",
-                  },
-                  { open: poolSummary.openCount, kept: poolSummary.keptCount }
-                )}
-              </p>
-            ) : null}
+            {poolDetail ? <p className="type-meta text-text-sub">{poolDetail}</p> : null}
             {canManage ? (
               <Button emphasis="tertiary" size="compact" className="self-start" asChild>
                 <Link to={adminRoutes.gardenPool({ gardenId })}>
@@ -164,15 +156,7 @@ export function GardenStatusCard({
               </StatusBadge>
             </div>
             <p className="type-meta text-text-sub">
-              {openJoining
-                ? formatMessage({
-                    id: "hub.garden.health.status.joiningOpenDetail",
-                    defaultMessage: "Anyone can join this garden.",
-                  })
-                : formatMessage({
-                    id: "hub.garden.health.status.joiningInviteDetail",
-                    defaultMessage: "Stewards invite or approve new members.",
-                  })}
+              {formatJoiningStatusDetail(openJoining, joinRequestsWaiting, formatMessage)}
             </p>
           </div>
         ) : null}

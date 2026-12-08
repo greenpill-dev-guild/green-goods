@@ -32,14 +32,14 @@ function answers(status: number, body: unknown) {
   fetchMock.mockImplementation(async () => Response.json(body, { status }));
 }
 
-function renderWaiting(gardenKey = GARDEN) {
-  return renderHookWithQueryClient(() => useJoinRequestsWaiting(gardenKey));
+function renderWaiting(gardenKey = GARDEN, options?: { enabled?: boolean }) {
+  return renderHookWithQueryClient(() => useJoinRequestsWaiting(gardenKey, options));
 }
 
 describe("useJoinRequestsWaiting", () => {
   beforeEach(() => {
     useGardenStateStore.setState({ gardenStates: {} });
-    useJoinRequestCountGrantStore.setState({ grantsByScope: {} });
+    useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
     sessionStorage.clear();
     localStorage.clear();
     fetchMock.mockReset();
@@ -154,5 +154,30 @@ describe("useJoinRequestsWaiting", () => {
 
     expect(result.current.joinRequestsWaiting).toBe(2);
     expect(useJoinRequestCountGrantStore.getState().grantsByScope[SCOPE]?.[GARDEN]).toEqual(GRANT);
+  });
+
+  it("reads through a stored steward read grant without prompting a signature", async () => {
+    useJoinRequestCountGrantStore.getState().keepStewardGrant(SCOPE, GRANT);
+    answers(200, { ok: true, waiting: 5 });
+
+    const { result } = renderWaiting();
+    await waitFor(() => expect(result.current.joinRequestsWaiting).toBe(5));
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain(`/public/gardens/${GARDEN}/join-requests/count`);
+    expect(new Headers(init?.headers).get("Authorization")).toBe("GG-JoinSteward grant.token");
+  });
+
+  it("makes no request and returns zero when disabled for non-stewards", () => {
+    useJoinRequestCountGrantStore.getState().keepStewardGrant(SCOPE, GRANT);
+    useGardenStateStore.getState().setGardenWorkspaceState(GARDEN, "community", {
+      joinRequestsWaiting: { garden_membership: 4 },
+    });
+
+    const { result } = renderWaiting(GARDEN, { enabled: false });
+
+    expect(result.current.joinRequestsWaiting).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
