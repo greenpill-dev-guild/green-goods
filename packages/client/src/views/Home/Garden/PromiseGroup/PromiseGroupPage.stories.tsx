@@ -40,7 +40,7 @@ const meta: Meta<typeof PromiseGroupPage> = {
     title: STORY_GROUP_TITLE,
     note: STORY_GROUP_NOTE,
     reward: null,
-    availabilityKnown: true,
+    availability: "known",
     cap: 2n,
     isPending: false,
     isOnline: true,
@@ -163,11 +163,22 @@ export const PoolNotOpen: Story = {
   },
 };
 
+export const CheckingAvailability: Story = {
+  args: { availability: "loading", bar: { act: "takeUp", hold: "unknown" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const counts = within(canvas.getByRole("region", { name: "Right now" }));
+    await expect(counts.getByRole("status")).toHaveTextContent("Checking availability…");
+    await expect(counts.queryByRole("button", { name: "Refresh" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Take Up One" })).toBeDisabled();
+  },
+};
+
 /** Availability couldn't be read (c9): unknown with Refresh, never 0, and the group stays. */
 export const AvailabilityUnknown: Story = {
   args: page(
     { available: 4, inProgress: 3, kept: 3 },
-    { availabilityKnown: false, bar: { act: "takeUp", hold: "unknown" } }
+    { availability: "unknown", bar: { act: "takeUp", hold: "unknown" } }
   ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

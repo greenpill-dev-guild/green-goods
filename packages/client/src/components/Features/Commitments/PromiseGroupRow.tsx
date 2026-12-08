@@ -1,4 +1,7 @@
-import type { GroupTakeUpCounts } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
+import type {
+  GroupAvailability,
+  GroupTakeUpCounts,
+} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
 import type { TakeUpGroupEntry } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
 import { CommitmentRow } from "@green-goods/shared/components/Cards/CommitmentRow/CommitmentRow";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
@@ -16,10 +19,11 @@ import { promiseDueDetail } from "./presentation";
 function groupCountsParts(
   intl: Pick<IntlShape, "formatMessage">,
   counts: GroupTakeUpCounts,
-  { unknown = false }: { unknown?: boolean } = {}
+  availability: GroupAvailability
 ): string[] {
   const { formatMessage } = intl;
-  if (unknown) return [formatMessage({ id: "app.pool.group.counts.unknown" })];
+  if (availability === "loading") return [formatMessage({ id: "app.pool.group.counts.loading" })];
+  if (availability === "unknown") return [formatMessage({ id: "app.pool.group.counts.unknown" })];
   const parts = [
     counts.available > 0
       ? formatMessage({ id: "app.pool.group.counts.available" }, { count: counts.available })
@@ -47,9 +51,9 @@ function groupCountsParts(
 export function groupCountsText(
   intl: Pick<IntlShape, "formatMessage">,
   counts: GroupTakeUpCounts,
-  options: { unknown?: boolean } = {}
+  availability: GroupAvailability
 ): string {
-  return groupCountsParts(intl, counts, options).join(" · ");
+  return groupCountsParts(intl, counts, availability).join(" · ");
 }
 
 export interface PromiseGroupRowProps {
@@ -57,8 +61,7 @@ export interface PromiseGroupRowProps {
   group: TakeUpGroupEntry;
   /** The promises' shared name, once their metadata has resolved. */
   title?: string | null;
-  /** The last read of the pool failed, so the counts may be out of date. */
-  availabilityUnknown?: boolean;
+  availability?: GroupAvailability;
   /** No copy is left to take up and the untaken ones are past due: the pill says Past due. */
   pastDue?: boolean;
   onOpen?: () => void;
@@ -75,7 +78,7 @@ export interface PromiseGroupRowProps {
 export function PromiseGroupRow({
   group,
   title,
-  availabilityUnknown = false,
+  availability = "known",
   pastDue = false,
   onOpen,
 }: PromiseGroupRowProps) {
@@ -86,24 +89,22 @@ export function PromiseGroupRow({
     ? formatCommitmentUnits(intl, sample.targetUnits, sample.unitLabel)
     : null;
   const primary = title ?? units ?? formatMessage({ id: "app.commitments.row.untitled" });
-  const [availability, ...rest] = groupCountsParts(intl, group.counts, {
-    unknown: availabilityUnknown,
-  });
+  const [availabilityLabel, ...rest] = groupCountsParts(intl, group.counts, availability);
 
   return (
     <CommitmentRow
       data-component="PromiseGroupRow"
-      data-availability={availabilityUnknown ? "unknown" : "known"}
+      data-availability={availability}
       direction={sample?.direction}
       title={primary}
       // Past due takes the availability's place, as on a single promise's row (DL-176); counts
       // that cannot be read say so instead.
       status={
-        pastDue && !availabilityUnknown
+        pastDue && availability === "known"
           ? { label: formatMessage({ id: "app.commitments.state.pastDue" }), tone: "warning" }
           : {
-              label: availability,
-              tone: !availabilityUnknown && group.counts.available > 0 ? "info" : "neutral",
+              label: availabilityLabel,
+              tone: availability === "known" && group.counts.available > 0 ? "info" : "neutral",
             }
       }
       due={promiseDueDetail(intl, sample?.dueDate)}

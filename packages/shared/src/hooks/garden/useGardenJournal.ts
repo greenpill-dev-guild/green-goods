@@ -200,9 +200,10 @@ export function useGardenOpenPromises(gardenId: string): GardenOpenPromises {
       poolOpen,
       takeUps,
       clock: due.clock,
+      cycleEndsLoading: due.cycleEndsLoading,
     };
     return { entries: takePartEntries(input), emptyReason: takePartEmptyReason(input) };
-  }, [listed, byCID, viewer, poolOpen, takeUps, due.clock]);
+  }, [listed, byCID, viewer, poolOpen, takeUps, due.clock, due.cycleEndsLoading]);
 
   const read = {
     available: commitments.availability.status === "available",

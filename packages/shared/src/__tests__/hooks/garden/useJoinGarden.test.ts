@@ -8,7 +8,8 @@
  *   2. Pending join optimistic state (localStorage, 15-min TTL)
  */
 
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { createElement, Fragment } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PENDING_JOINS_KEY = "greengoods:pending-joins";
@@ -166,6 +167,37 @@ describe("usePendingJoinsVersion at a join's limit", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(result.current).toBe(1);
+    expect(savedGardens()).toEqual([]);
+  });
+
+  it("can render a garden after the clock passes a pending join's limit without updating Home", () => {
+    const gardenId = "garden-opened-after-sleep";
+    saveJoins({ [gardenId]: Date.now() });
+
+    function Continue() {
+      usePendingJoinsVersion();
+      return null;
+    }
+
+    function GardenPage() {
+      return isGardenMember(user, [], [], gardenId) ? "Member" : "Visitor";
+    }
+
+    const renderHome = (open: boolean) =>
+      createElement(Fragment, null, createElement(Continue), open && createElement(GardenPage));
+    const view = render(renderHome(false));
+    vi.setSystemTime(Date.now() + LIMIT + 1);
+    const error = vi.spyOn(console, "error");
+
+    view.rerender(renderHome(true));
+
+    expect(view.getByText("Visitor")).toBeInTheDocument();
+    expect(
+      error.mock.calls.some(([message]) => String(message).includes("Cannot update a component"))
+    ).toBe(false);
+    expect(savedGardens()).toEqual([gardenId]);
+
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(savedGardens()).toEqual([]);
   });
 
@@ -386,9 +418,7 @@ describe("isGardenMember", () => {
     // Not in any list, expired pending join
     expect(isGardenMember(user, [], [], gardenId)).toBe(false);
 
-    // Should also clean up the expired entry
-    const stored = JSON.parse(localStorage.getItem(PENDING_JOINS_KEY) || "{}");
-    expect(stored[gardenId]).toBeUndefined();
+    expect(localStorage.getItem(PENDING_JOINS_KEY)).toBe(JSON.stringify(pendingJoins));
   });
 
   it("leaves a pending join to the roster read when the list names the user", () => {
