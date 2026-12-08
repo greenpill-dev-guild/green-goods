@@ -257,9 +257,9 @@ function CommunityJoinRequestQueue({
 
         <div aria-live="polite" className="space-y-2">
           {notice ? <Alert variant="success">{notice}</Alert> : null}
-          {/* The sign-in grant could not be kept (a declined signature is no failure): the button
-              asks again. */}
-          {stewardGrant.error && !loaded ? (
+          {/* The sign-in or renewal grant could not be kept (a declined signature is no failure):
+              the button asks again. */}
+          {stewardGrant.error && !isCancelledTxError(stewardGrant.error) ? (
             <Alert variant="error">
               {formatMessage(gardenJoinRequestErrorMessage(stewardGrant.error))}
             </Alert>
