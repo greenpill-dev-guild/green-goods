@@ -9,7 +9,7 @@ import type {
 } from "@green-goods/shared/hooks/garden/useGardenMemberContributions";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { RoleDirectoryEntry } from "@green-goods/shared/types/garden-detail";
-import { formatAddress } from "@green-goods/shared/utils/app/text";
+import { formatAddress, formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { RiUserSettingsLine, RiUserUnfollowLine } from "@remixicon/react";
@@ -258,7 +258,8 @@ export function CommunityMemberDirectoryItem({
     !isPhone && !ready && canRemoveMemberFromGarden(entry, removalViewer, ownerCount);
   const isConfirmingRow =
     !ready && removalState !== null && compareAddresses(removalState.address, entry.address);
-  const memberDisplayName = resolvedName ?? formatAddress(entry.address);
+  const memberDisplayName =
+    formatEnsNameForDisplay(resolvedName) ?? formatAddress(entry.address, { variant: "card" });
 
   return (
     <li>
