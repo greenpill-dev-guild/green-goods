@@ -26,6 +26,7 @@ import {
 } from "./field-questions";
 import { askGarden } from "./garden-step";
 import { offerLastReport, type Suggestion } from "./last-report";
+import { isCountInput } from "./story-words";
 import type { ConversationWriter, TurnWriter } from "./writer";
 
 export interface CatalogView {
@@ -97,13 +98,16 @@ export function pendingAmountClarifications(
   core: ReportingCore,
   draft: DraftRecord
 ): ReadonlySet<ReportField> {
+  const { details, timeSpentMinutes } = draft.content;
+  const profile = questionProfileOf(core, draft);
   return new Set(
     promptsAsked(core, "draft", draft.id).flatMap(({ kind, fieldKey }): ReportField[] => {
-      if (kind === "clarify_time" && draft.content.timeSpentMinutes === null)
-        return ["timeSpentMinutes"];
-      if (kind === "clarify_count" && fieldKey && draft.content.details[fieldKey] === undefined)
-        return [`details.${fieldKey}`];
-      return [];
+      if (kind === "clarify_time" && timeSpentMinutes === null) return ["timeSpentMinutes"];
+      if (kind !== "clarify_count" || !fieldKey || details[fieldKey] !== undefined) return [];
+      const definition = findInput(draft.snapshot, fieldKey);
+      if (!definition) return [];
+      const input = profiledInput(profile, definition, details);
+      return isCountInput(input, profile, details) ? [`details.${fieldKey}`] : [];
     })
   );
 }

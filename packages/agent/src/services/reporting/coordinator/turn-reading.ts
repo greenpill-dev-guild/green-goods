@@ -66,7 +66,8 @@ export function answeredDuration(
   if (!picked && (stated.ok || stated.reason === "unit_required")) return stated;
 
   const [unit, pending] = (picked ?? prompt.options[0])?.value.split(":") ?? [];
-  return parseDurationAnswer(`${pending ?? ""} ${(picked ? unit : text) ?? ""}`);
+  const reply = picked ? unit : text?.trim().replace(/[.!]+$/u, "");
+  return parseDurationAnswer(`${pending ?? ""} ${reply ?? ""}`);
 }
 
 /** A report's questions that offer a list of choices. */
