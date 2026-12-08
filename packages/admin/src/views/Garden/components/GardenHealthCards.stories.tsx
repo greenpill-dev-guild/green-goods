@@ -30,6 +30,7 @@ export const Active: Story = {
       openCount: 14,
       pastDueCount: 1,
       keptCount: 21,
+      pendingReviewCount: 2,
     },
   },
   play: async ({ canvasElement }) => {
@@ -37,5 +38,43 @@ export const Active: Story = {
     await expect(canvas.getByText("Waiting on Review")).toBeVisible();
     await expect(canvas.getByText("Open Promises")).toBeVisible();
     await expect(canvas.getByText("14")).toBeVisible();
+    await expect(canvas.getByText("2 to review, 1 past due")).toBeVisible();
+  },
+};
+
+export const PendingReviewOnly: Story = {
+  args: {
+    ...Active.args,
+    poolSummary: {
+      status: "open",
+      hasSeason: true,
+      openCount: 8,
+      pastDueCount: 0,
+      keptCount: 10,
+      pendingReviewCount: 3,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("3 to review")).toBeVisible();
+  },
+};
+
+export const ClaimsLoadingOrFailed: Story = {
+  args: {
+    ...Active.args,
+    poolSummary: {
+      status: "open",
+      hasSeason: true,
+      openCount: 14,
+      pastDueCount: 1,
+      keptCount: 21,
+      pendingReviewCount: undefined,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("1 past due")).toBeVisible();
+    await expect(canvas.queryByText(/to review/i)).toBeNull();
   },
 };

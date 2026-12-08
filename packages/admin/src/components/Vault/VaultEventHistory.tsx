@@ -1,24 +1,26 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { getNetworkConfig } from "@green-goods/shared/config/blockchain";
+import { useLocalizedEventTime } from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
 import { useCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { useVaultEvents } from "@green-goods/shared/hooks/vault/useVaultEvents";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
-import {
-  formatTokenAmount,
-  getVaultAssetDecimals,
-  getVaultAssetSymbol,
-} from "@green-goods/shared/utils/blockchain/vaults";
-import { formatDateTime } from "@green-goods/shared/utils/time";
+import { getVaultAssetSymbol } from "@green-goods/shared/utils/blockchain/vaults";
 import { RiHistoryLine } from "@remixicon/react";
 import { useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardBody, AdminCardTitle } from "@/components/AdminCard";
 import { AdminCardSkeleton } from "@/components/AdminCardSkeleton";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
-import { EnsAddressText } from "@/components/EnsAddressText";
+import { PersonName } from "@/components/PersonName";
+import {
+  formatVaultEventSignedAmount,
+  formatVaultEventWhen,
+  vaultEventKindLabel,
+  vaultEventPhoneHeadline,
+} from "./vaultEventHistoryPresentation";
 
 const PHONE_PAGE_SIZE = 10;
 
@@ -47,20 +49,14 @@ const EVENT_BADGE_CLASS: Record<string, string> = {
   EMERGENCY_PAUSED: "bg-error-lighter text-error-dark",
 };
 
-const EVENT_TYPE_I18N: Record<string, string> = {
-  DEPOSIT: "app.treasury.eventType.DEPOSIT",
-  WITHDRAW: "app.treasury.eventType.WITHDRAW",
-  HARVEST: "app.treasury.eventType.HARVEST",
-  EMERGENCY_PAUSED: "app.treasury.eventType.EMERGENCY_PAUSED",
-};
-
 export function VaultEventHistory({
   gardenAddress,
   initialVisibleCount = PHONE_PAGE_SIZE,
 }: VaultEventHistoryProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const chainId = useCurrentChain();
   const isPhone = useMediaQuery("(max-width: 639px)");
+  const formatEventTime = useLocalizedEventTime();
   const { events, isLoading } = useVaultEvents(gardenAddress, { limit: 200, enabled: true });
   const [kindFilter, setKindFilter] = useState<EventKindFilter>("ALL");
   const pageStep = Math.max(1, initialVisibleCount);
@@ -69,6 +65,14 @@ export function VaultEventHistory({
   const phoneVisibleCount = phonePagination.key === filterKey ? phonePagination.count : pageStep;
 
   const blockExplorer = useMemo(() => getNetworkConfig(chainId).blockExplorer, [chainId]);
+  const timezoneLabel = useMemo(() => {
+    const zone =
+      new Intl.DateTimeFormat(locale, { timeZoneName: "short" })
+        .formatToParts()
+        .find((part) => part.type === "timeZoneName")?.value ?? "";
+    return zone ? formatMessage({ id: "app.garden.detail.activity.timezone" }, { zone }) : "";
+  }, [formatMessage, locale]);
+
   const filteredEvents = useMemo(
     () =>
       kindFilter === "ALL" ? events : events.filter((event) => event.eventType === kindFilter),
@@ -80,10 +84,17 @@ export function VaultEventHistory({
   );
   const hasMoreOnPhone = isPhone && filteredEvents.length > visibleEvents.length;
 
+  const historyTitle = formatMessage({ id: "app.treasury.history", defaultMessage: "History" });
+  const noneLabel = formatMessage({ id: "app.treasury.none" });
+  const viewReceiptLabel = formatMessage({
+    id: "app.treasury.history.viewReceipt",
+    defaultMessage: "View",
+  });
+
   if (isLoading) {
     return (
       <AdminCardSkeleton
-        title={formatMessage({ id: "app.treasury.events" })}
+        title={historyTitle}
         lines={["14/20", "14/20", "14/20", "14/20", "14/20", "14/20"]}
         statusLabel={formatMessage({ id: "app.treasury.eventsLoading" })}
       />
@@ -95,10 +106,11 @@ export function VaultEventHistory({
     <AdminCard variant="elevated" density="none" scrollable>
       <div className="shrink-0 space-y-3 p-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <AdminCardTitle as="h2">{formatMessage({ id: "app.treasury.events" })}</AdminCardTitle>
+          <AdminCardTitle as="h2">{historyTitle}</AdminCardTitle>
           {events.length > 0 ? (
             <span className="type-meta text-text-sub">
               {formatMessage({ id: "app.treasury.eventsCount" }, { count: filteredEvents.length })}
+              {timezoneLabel ? ` · ${timezoneLabel}` : null}
             </span>
           ) : null}
         </div>
@@ -140,138 +152,153 @@ export function VaultEventHistory({
             {/* Desktop table — AdminCardBody is the single scroll container so the header stays pinned */}
             <table className="hidden min-w-full divide-y divide-stroke-soft type-body sm:table">
               <thead className="sticky top-0 z-10 bg-bg-white">
-                <tr className="text-left type-label-sm text-text-soft">
-                  <th className="bg-bg-white py-2 pr-4">
-                    {formatMessage({ id: "app.treasury.type" })}
+                <tr className="type-label-sm text-text-sub">
+                  <th scope="col" className="bg-bg-white py-2 pr-3 text-left font-medium">
+                    {formatMessage({ id: "app.treasury.history.event", defaultMessage: "Event" })}
                   </th>
-                  <th className="bg-bg-white py-2 pr-4">
-                    {formatMessage({ id: "app.treasury.asset" })}
+                  <th scope="col" className="bg-bg-white px-3 py-2 text-left font-medium">
+                    {formatMessage({ id: "app.treasury.history.by", defaultMessage: "By" })}
                   </th>
-                  <th className="bg-bg-white py-2 pr-4">
+                  <th scope="col" className="bg-bg-white px-3 py-2 text-left font-medium">
+                    {formatMessage({ id: "app.treasury.history.when", defaultMessage: "When" })}
+                  </th>
+                  <th scope="col" className="bg-bg-white px-3 py-2 text-right font-medium">
                     {formatMessage({ id: "app.treasury.amount" })}
                   </th>
-                  <th className="bg-bg-white py-2 pr-4">
-                    {formatMessage({ id: "app.treasury.actor" })}
-                  </th>
-                  <th className="bg-bg-white py-2 pr-4">
-                    {formatMessage({ id: "app.treasury.tx" })}
-                  </th>
-                  <th className="bg-bg-white py-2">
-                    {formatMessage({ id: "app.treasury.timestamp" })}
+                  <th scope="col" className="bg-bg-white py-2 pl-3 text-right font-medium">
+                    {formatMessage({
+                      id: "app.treasury.history.receipt",
+                      defaultMessage: "Receipt",
+                    })}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stroke-soft">
-                {visibleEvents.map((event) => (
-                  <tr key={event.id}>
-                    <td className="py-2.5 pr-4">
-                      <span
-                        className={`rounded-full px-2 py-0.5 type-label-sm ${
-                          EVENT_BADGE_CLASS[event.eventType] ?? "bg-bg-weak text-text-sub"
-                        }`}
-                      >
-                        {EVENT_TYPE_I18N[event.eventType]
-                          ? formatMessage({ id: EVENT_TYPE_I18N[event.eventType] })
-                          : event.eventType}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      {getVaultAssetSymbol(event.asset, event.chainId)}
-                    </td>
-                    <td className="py-2.5 pr-4 font-medium">
-                      {event.amount !== null
-                        ? formatTokenAmount(
-                            event.amount,
-                            getVaultAssetDecimals(event.asset, event.chainId)
-                          )
-                        : formatMessage({ id: "app.treasury.none" })}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <EnsAddressText address={event.actor} variant="default" />
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      {blockExplorer ? (
-                        <a
-                          href={`${blockExplorer}/tx/${event.txHash}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary-base hover:text-primary-darker"
-                        >
-                          {formatMessage({ id: "app.treasury.viewTx" })}
-                        </a>
-                      ) : (
-                        formatAddress(event.txHash, { variant: "card" })
-                      )}
-                    </td>
-                    <td className="py-2.5 text-text-sub">{formatDateTime(event.timestamp)}</td>
-                  </tr>
-                ))}
+                {visibleEvents.map((event) => {
+                  const kindLabel = vaultEventKindLabel(event.eventType, formatMessage);
+                  const assetSymbol = getVaultAssetSymbol(event.asset, event.chainId);
+                  const signedAmount = formatVaultEventSignedAmount(event, locale);
+                  const when = formatVaultEventWhen(event.timestamp, locale, formatEventTime);
+                  const receiptUrl = blockExplorer ? `${blockExplorer}/tx/${event.txHash}` : null;
+
+                  return (
+                    <tr key={event.id}>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 type-label-sm ${
+                              EVENT_BADGE_CLASS[event.eventType] ?? "bg-bg-weak text-text-sub"
+                            }`}
+                          >
+                            {kindLabel}
+                          </span>
+                          <span className="type-meta text-text-sub">{assetSymbol}</span>
+                        </div>
+                      </td>
+                      <td className="max-w-44 px-3 py-3">
+                        <PersonName address={event.actor} className="block font-medium" />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-text-sub">
+                        <time dateTime={when.dateTime} title={when.title}>
+                          {when.label}
+                        </time>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                        {signedAmount !== null ? (
+                          <span className="font-semibold text-text-strong">{signedAmount}</span>
+                        ) : (
+                          <span className="text-text-sub">{noneLabel}</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-3 pl-3 text-right">
+                        {receiptUrl ? (
+                          <a
+                            href={receiptUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-primary-dark hover:text-primary-darker hover:underline"
+                          >
+                            {viewReceiptLabel}
+                          </a>
+                        ) : (
+                          <span className="type-meta text-text-sub">
+                            {formatAddress(event.txHash, { variant: "card" })}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
-            {/* Mobile list — shows pageStep rows then Show More */}
-            <div className="space-y-3 sm:hidden">
-              {visibleEvents.map((event) => (
-                <div key={event.id} className="rounded-lg border border-stroke-soft bg-bg-soft p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
+            {/* Phone row layout — compact divided rows matching Phone-Endowment.dc.html */}
+            <div
+              className="divide-y divide-stroke-soft sm:hidden"
+              data-testid="vault-history-phone"
+            >
+              {visibleEvents.map((event) => {
+                const kindLabel = vaultEventKindLabel(event.eventType, formatMessage);
+                const assetSymbol = getVaultAssetSymbol(event.asset, event.chainId);
+                const signedAmount = formatVaultEventSignedAmount(event, locale);
+                const when = formatVaultEventWhen(event.timestamp, locale, formatEventTime);
+                const receiptUrl = blockExplorer ? `${blockExplorer}/tx/${event.txHash}` : null;
+                const headlinePrefix = vaultEventPhoneHeadline(
+                  kindLabel,
+                  assetSymbol,
+                  signedAmount !== null
+                );
+
+                const rowContent = (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      <PersonName address={event.actor}>
+                        {(actorName) => {
+                          const titleText = `${headlinePrefix} · ${actorName}`;
+                          return (
+                            <span
+                              className="block truncate type-body font-semibold text-text-strong"
+                              title={titleText}
+                            >
+                              {titleText}
+                            </span>
+                          );
+                        }}
+                      </PersonName>
+                      <time
+                        dateTime={when.dateTime}
+                        title={when.title}
+                        className="block type-meta text-text-sub"
+                      >
+                        {when.label}
+                      </time>
+                    </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 type-label-sm ${
-                        EVENT_BADGE_CLASS[event.eventType] ?? "bg-bg-weak text-text-sub"
+                      className={`shrink-0 whitespace-nowrap text-right type-body tabular-nums ${
+                        signedAmount !== null ? "font-semibold text-text-strong" : "text-text-sub"
                       }`}
                     >
-                      {EVENT_TYPE_I18N[event.eventType]
-                        ? formatMessage({ id: EVENT_TYPE_I18N[event.eventType] })
-                        : event.eventType}
+                      {signedAmount ?? noneLabel}
                     </span>
-                    <span className="type-meta text-text-sub">
-                      {formatDateTime(event.timestamp)}
-                    </span>
+                  </>
+                );
+
+                return receiptUrl ? (
+                  <a
+                    key={event.id}
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="m3-state-layer flex min-h-15 items-center gap-3 py-2 text-inherit no-underline"
+                  >
+                    {rowContent}
+                  </a>
+                ) : (
+                  <div key={event.id} className="flex min-h-15 items-center gap-3 py-2">
+                    {rowContent}
                   </div>
-                  <div className="space-y-1 type-body">
-                    <div className="flex justify-between">
-                      <span className="text-text-sub">
-                        {formatMessage({ id: "app.treasury.asset" })}
-                      </span>
-                      <span className="font-medium text-text-strong">
-                        {getVaultAssetSymbol(event.asset, event.chainId)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-text-sub">
-                        {formatMessage({ id: "app.treasury.amount" })}
-                      </span>
-                      <span className="font-medium text-text-strong">
-                        {event.amount !== null
-                          ? formatTokenAmount(
-                              event.amount,
-                              getVaultAssetDecimals(event.asset, event.chainId)
-                            )
-                          : formatMessage({ id: "app.treasury.none" })}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-text-sub">
-                        {formatMessage({ id: "app.treasury.actor" })}
-                      </span>
-                      <span className="text-text-strong">
-                        <EnsAddressText address={event.actor} />
-                      </span>
-                    </div>
-                    {blockExplorer ? (
-                      <div className="pt-1">
-                        <a
-                          href={`${blockExplorer}/tx/${event.txHash}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="type-meta text-primary-base hover:text-primary-darker"
-                        >
-                          {formatMessage({ id: "app.treasury.viewTx" })}
-                        </a>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {hasMoreOnPhone ? (

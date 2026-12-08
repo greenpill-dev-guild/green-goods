@@ -6,7 +6,7 @@ import { useIntl } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
 import { RANGE_OPTIONS } from "./gardenDetail.constants";
-import type { GardenHealthPoolSummary } from "./GardenStatusCard";
+import { formatOpenPromisesNote, type GardenHealthPoolSummary } from "./gardenHealthSummary";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -68,31 +68,7 @@ export function GardenHealthStatStrip({
     poolSummary === undefined || poolSummary === null
       ? "—"
       : intl.formatNumber(poolSummary.openCount);
-  const openPromisesNote =
-    poolSummary === null
-      ? formatMessage({
-          id: "hub.garden.health.stat.noPool",
-          defaultMessage: "No pool yet",
-        })
-      : poolSummary === undefined
-        ? undefined
-        : poolSummary.pastDueCount > 0
-          ? formatMessage(
-              {
-                id: "hub.garden.health.stat.pastDueCount",
-                defaultMessage: "{count} past due",
-              },
-              { count: poolSummary.pastDueCount }
-            )
-          : poolSummary.openCount > 0
-            ? formatMessage({
-                id: "hub.garden.pool.summary.note.offersAndRequests",
-                defaultMessage: "Offers and requests",
-              })
-            : formatMessage({
-                id: "hub.garden.pool.summary.note.noPromises",
-                defaultMessage: "No promises yet",
-              });
+  const openPromisesNote = formatOpenPromisesNote(poolSummary, formatMessage);
 
   return (
     <>

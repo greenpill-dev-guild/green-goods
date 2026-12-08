@@ -278,6 +278,14 @@ vi.mock("@green-goods/shared/providers/Auth", () => ({
   useAuthState: () => ({ isAuthenticated: true, authMode: "wallet" }),
 }));
 
+vi.mock("@green-goods/shared/hooks/admin-ui/community/useJoinRequestsWaiting", () => ({
+  useJoinRequestsWaiting: () => ({
+    joinRequestsWaiting: 0,
+    noteJoinRequestsRead: vi.fn(),
+    keepJoinRequestCountGrant: vi.fn(),
+  }),
+}));
+
 vi.mock("@green-goods/shared/stores/useGardenStateStore", () => ({
   useGardenStateStore: (selector: (state: unknown) => unknown) =>
     selector({
