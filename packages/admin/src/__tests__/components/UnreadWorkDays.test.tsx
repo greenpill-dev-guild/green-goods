@@ -96,7 +96,7 @@ describe("a day whose statuses could not be read", () => {
     expect(screen.queryByText("Some statuses could not be read")).not.toBeInTheDocument();
   });
 
-  it("opens from the phone's list of days, as a grid day does", () => {
+  it("opens from the month grid when a day's statuses were not read", () => {
     const handleOpenDay = vi.fn();
     const calendar = {
       weeks: [
@@ -116,8 +116,8 @@ describe("a day whose statuses could not be read", () => {
 
     renderWithProviders(<WorkCalendarGrid calendar={calendar} monthLabel="November 2026" />);
 
-    const list = screen.getByRole("list", { name: "November 2026, newest day first" });
-    fireEvent.click(within(list).getByRole("button", { name: /November 19: not read/ }));
+    const grid = screen.getByRole("grid", { name: "November 2026, by day" });
+    fireEvent.click(within(grid).getByRole("button", { name: /November 19: not read/ }));
     expect(handleOpenDay).toHaveBeenCalledWith("2026-11-19");
   });
 });

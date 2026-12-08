@@ -1,13 +1,20 @@
+import { cycleStanding } from "@green-goods/shared/commitment-pooling";
+import type { ItemRowDetail } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import type {
   PoolConsoleController,
   VoucherConsoleView,
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { IntlShape } from "react-intl";
 import {
   type DisplayEntry,
   type DisplayGroupEntry,
   groupCommitmentsForDisplay,
 } from "@green-goods/shared/modules/commitment-pooling/display-groups";
-import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
+import type {
+  CommitmentCycleRecord,
+  CommitmentReadModel,
+} from "@green-goods/shared/modules/commitment-pooling/types-core";
+import { formatGoodDollars } from "./poolPresentation";
 
 export type PoolCommitmentScope = "open" | "confirmed" | "past";
 
@@ -110,4 +117,278 @@ export function selectPoolCommitmentRows({
     placed.add(group.key);
     return [group];
   });
+}
+
+/** Total promises kept across active campaigns (view-side derivation from controller cycles). */
+export function countCampaignKept(campaigns: readonly CommitmentCycleRecord[]): number {
+  return campaigns.reduce((total, cycle) => total + Number(cycle.commitmentsFulfilled), 0);
+}
+
+/** Open, waiting-to-open, and finished cycle counts for the Campaigns footer and dialog. */
+export function summarizePoolCycles(
+  campaigns: readonly CommitmentCycleRecord[],
+  finishedCycles: readonly CommitmentCycleRecord[],
+  now: bigint
+): { openCount: number; waitingCount: number; finishedCount: number; totalCount: number } {
+  const openCount = campaigns.filter(
+    (cycle) => cycle.state === "OPEN" || cycleStanding(cycle, now) === "ended"
+  ).length;
+  const waitingCount = campaigns.filter((cycle) => cycle.state === "SEEDED").length;
+  const finishedCount = finishedCycles.length;
+  return {
+    openCount,
+    waitingCount,
+    finishedCount,
+    totalCount: campaigns.length + finishedCount,
+  };
+}
+
+/** Formatted G$ reward for a promise row; null when the promise carries no reward. */
+export function commitmentRewardDisplay(
+  commitment: Pick<
+    CommitmentReadModel,
+    "considerationAmount" | "considerationPaid" | "onchainState"
+  >,
+  locale: string,
+  formatMessage: (descriptor: { id: string; defaultMessage: string }) => string
+): { amount: string; note: string } | null {
+  const wei = commitment.considerationAmount;
+  if (wei === null || wei === undefined || wei <= 0n) return null;
+  const paid = commitment.considerationPaid || commitment.onchainState === "FULFILLED";
+  return {
+    amount: `${formatGoodDollars(wei, locale)} G$`,
+    note: paid
+      ? formatMessage({ id: "hub.garden.pool.row.rewardPaid", defaultMessage: "paid" })
+      : formatMessage({ id: "hub.garden.pool.row.rewardNote", defaultMessage: "reward" }),
+  };
+}
+
+/** Empty-state title and optional description for the active Offers and Requests scope/search. */
+export function selectCommitmentsEmptyCopy(
+  scope: PoolCommitmentScope,
+  focus: PoolCommitmentFocus,
+  search: string,
+  formatMessage: (descriptor: { id: string; defaultMessage: string }) => string
+): { title: string; description?: string } {
+  if (search.trim()) {
+    return {
+      title: formatMessage({
+        id: "hub.garden.pool.commitments.noMatch",
+        defaultMessage: "Nothing matches that search.",
+      }),
+    };
+  }
+  if (focus === "pastDue") {
+    return {
+      title: formatMessage({
+        id: "hub.garden.pool.promises.emptyDueTitle",
+        defaultMessage: "Nothing is past due",
+      }),
+      description: formatMessage({
+        id: "hub.garden.pool.promises.emptyDueBody",
+        defaultMessage: "A promise shows here once its due date has passed.",
+      }),
+    };
+  }
+  if (focus === "recovery") {
+    return {
+      title: formatMessage({
+        id: "hub.garden.pool.promises.emptyRecoveryTitle",
+        defaultMessage: "Nothing needs recovery",
+      }),
+      description: formatMessage({
+        id: "hub.garden.pool.promises.emptyRecoveryBody",
+        defaultMessage: "A promise that did not finish sending shows here.",
+      }),
+    };
+  }
+  if (scope === "past") {
+    return {
+      title: formatMessage({
+        id: "hub.garden.pool.promises.emptyPastTitle",
+        defaultMessage: "Nothing here yet",
+      }),
+      description: formatMessage({
+        id: "hub.garden.pool.promises.emptyPastBody",
+        defaultMessage: "Kept, expired and canceled promises show here.",
+      }),
+    };
+  }
+  return {
+    title: formatMessage({
+      id: "hub.garden.pool.commitments.noneInScope",
+      defaultMessage: "Nothing here right now.",
+    }),
+  };
+}
+
+export function formatCommitmentProgressNote(
+  commitment: Pick<CommitmentReadModel, "requirements" | "requirementsApproved">,
+  formatMessage: IntlShape["formatMessage"]
+): string | undefined {
+  const [target] = commitment.requirements ?? [];
+  const [approved] = commitment.requirementsApproved ?? [];
+  if (commitment.requirements?.length !== 1 || target === undefined || approved === undefined) {
+    return undefined;
+  }
+  return formatMessage(
+    { id: "hub.garden.pool.row.progress" },
+    { approved, target: target.requiredCount }
+  );
+}
+
+export function buildCommitmentDueDetail(params: {
+  dueDetail: ItemRowDetail | null;
+  isPhone: boolean;
+  slotTaken: boolean;
+  reward: { amount: string; note: string } | null;
+  formatMessage: IntlShape["formatMessage"];
+}): ItemRowDetail | null {
+  const { dueDetail, isPhone, slotTaken, reward, formatMessage } = params;
+  if (!isPhone || slotTaken || !reward) return dueDetail;
+  const inlineReward = formatMessage(
+    { id: "hub.garden.pool.row.rewardInline", defaultMessage: "{amount} {note}" },
+    { amount: reward.amount, note: reward.note }
+  );
+  if (!dueDetail) return inlineReward;
+  if (typeof dueDetail === "string") return `${dueDetail} · ${inlineReward}`;
+  return { ...dueDetail, text: `${dueDetail.text} · ${inlineReward}` };
+}
+
+export function claimsQueueCopy(params: {
+  bookingsOnly: boolean;
+  isPaused: boolean;
+  waiting: number;
+  decidedCount: number;
+  hasVoucherRows: boolean;
+  formatMessage: IntlShape["formatMessage"];
+}): { description: string; queueMeta: string } {
+  const { bookingsOnly, isPaused, waiting, decidedCount, hasVoucherRows, formatMessage } = params;
+  const description = bookingsOnly
+    ? formatMessage({
+        id: "hub.garden.pool.approvals.finishedDescription",
+        defaultMessage: "Bookings that still owe a transfer or a return.",
+      })
+    : isPaused
+      ? formatMessage({
+          id: "hub.garden.pool.claims.paused",
+          defaultMessage: "Anyone asking to take a promise up waits while the pool is paused.",
+        })
+      : decidedCount === 0
+        ? hasVoucherRows
+          ? formatMessage({
+              id: "hub.garden.pool.approvals.bookingsDescription",
+              defaultMessage:
+                "Everything waiting on you: people asking to take a promise up, bookings to approve, deposits to accept and visits to report.",
+            })
+          : formatMessage({
+              id: "hub.garden.pool.approvals.description",
+              defaultMessage:
+                "Neighbors asking to take a promise up. Approving one closes the others on that promise.",
+            })
+        : formatMessage(
+            {
+              id: "hub.garden.pool.approvals.decidedThisVisit",
+              defaultMessage:
+                "{waiting, plural, =0 {Nothing waiting now.} other {# waiting.}} {decided, plural, one {# decided this visit; it clears when you leave the Promises tab.} other {# decided this visit; they clear when you leave the Promises tab.}}",
+            },
+            { waiting, decided: decidedCount }
+          );
+  const queueMeta =
+    waiting > 0
+      ? formatMessage(
+          {
+            id: "hub.garden.pool.approvals.queueMeta",
+            defaultMessage: "{count} waiting, oldest first",
+          },
+          { count: waiting }
+        )
+      : formatMessage({
+          id: "hub.garden.pool.approvals.nothingWaiting",
+          defaultMessage: "Nothing waiting",
+        });
+  return { description, queueMeta };
+}
+
+export function buildCommitmentScopeChips(params: {
+  openCount: number;
+  pastDueCount: number;
+  recoveryCount: number;
+  scope: PoolCommitmentScope;
+  focus: PoolCommitmentFocus;
+  formatMessage: IntlShape["formatMessage"];
+  onScopeChange: (scope: PoolCommitmentScope) => void;
+  onFocusChange: (focus: PoolCommitmentFocus) => void;
+}): Array<{ key: string; label: string; selected: boolean; onToggle: () => void }> {
+  const {
+    openCount,
+    pastDueCount,
+    recoveryCount,
+    scope,
+    focus,
+    formatMessage,
+    onScopeChange,
+    onFocusChange,
+  } = params;
+  return [
+    {
+      key: "open",
+      label: `${formatMessage({ id: "hub.garden.pool.commitments.open", defaultMessage: "Open" })} ${openCount}`,
+      selected: scope === "open" && focus === null,
+      onToggle: () => {
+        onFocusChange(null);
+        onScopeChange("open");
+      },
+    },
+    ...(pastDueCount > 0 || focus === "pastDue"
+      ? [
+          {
+            key: "pastDue",
+            label: formatMessage(
+              { id: "hub.garden.pool.commitments.pastDue", defaultMessage: "Past due ({count})" },
+              { count: pastDueCount }
+            ),
+            selected: focus === "pastDue",
+            onToggle: () => onFocusChange(focus === "pastDue" ? null : "pastDue"),
+          },
+        ]
+      : []),
+    ...(recoveryCount > 0 || focus === "recovery"
+      ? [
+          {
+            key: "recovery",
+            label: formatMessage(
+              {
+                id: "hub.garden.pool.commitments.needsRecovery",
+                defaultMessage: "Needs recovery ({count})",
+              },
+              { count: recoveryCount }
+            ),
+            selected: focus === "recovery",
+            onToggle: () => onFocusChange(focus === "recovery" ? null : "recovery"),
+          },
+        ]
+      : []),
+    {
+      key: "confirmed",
+      label: formatMessage({
+        id: "hub.garden.pool.commitments.confirmed",
+        defaultMessage: "Confirmed",
+      }),
+      selected: scope === "confirmed" && focus === null,
+      onToggle: () => {
+        onFocusChange(null);
+        onScopeChange("confirmed");
+      },
+    },
+    {
+      key: "past",
+      label: formatMessage({ id: "hub.garden.pool.commitments.past", defaultMessage: "Past" }),
+      selected: scope === "past" && focus === null,
+      onToggle: () => {
+        onFocusChange(null);
+        onScopeChange("past");
+      },
+    },
+  ];
 }

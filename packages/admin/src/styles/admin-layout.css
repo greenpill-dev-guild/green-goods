@@ -93,7 +93,7 @@ button.garden-stat-row:hover {
   }
 }
 
-/* Desktop (1024px+): Two-column grid — main (5fr) + rail sidebar (3fr) */
+/* Desktop (1024px+): Two-column grid — main + 400px (25rem) rail sidebar */
 @media (min-width: 1024px) {
   .garden-tab-shell,
   .garden-tab-layout {
@@ -102,7 +102,7 @@ button.garden-stat-row:hover {
 
   .garden-tab-layout {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr);
+    grid-template-columns: minmax(0, 1fr) 25rem;
     align-items: stretch;
     gap: 1.5rem;
   }
@@ -111,12 +111,13 @@ button.garden-stat-row:hover {
     gap: 1.5rem;
   }
 
-  /* From two columns the lead cell tops the rail, and main spans both rows beside them. */
+  /* From two columns the lead cell tops the rail, and main spans both rows beside them.
+     The lead row takes 1fr so a scroll-inside queue fills down to the status cards below. */
   .garden-tab-layout:has(> .garden-tab-lead) {
     grid-template-areas:
       "main lead"
       "main rail";
-    grid-template-rows: auto 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .garden-tab-layout:has(> .garden-tab-lead) > .garden-tab-main {
@@ -125,6 +126,9 @@ button.garden-stat-row:hover {
 
   .garden-tab-layout:has(> .garden-tab-lead) > .garden-tab-lead {
     grid-area: lead;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 
   .garden-tab-layout:has(> .garden-tab-lead) > .garden-tab-rail {
@@ -133,15 +137,13 @@ button.garden-stat-row:hover {
 
   /* A notice tops the main column. The lead spans the notice's row and the next: the notice's
    * row keeps the notice's height, so main starts right under it, and the rail starts right
-   * under the lead in the flexible last row, which main shares. The notice and the lead carry
-   * the gap under them as a margin instead of a row gap, so a lead no taller than the notice
-   * leaves no second gap above the rail. */
+   * under the lead in the last row, which main shares. */
   .garden-tab-layout:has(> .garden-tab-lead):has(> .garden-tab-notice) {
     grid-template-areas:
       "notice lead"
       "main   lead"
       "main   rail";
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     row-gap: 0;
   }
 

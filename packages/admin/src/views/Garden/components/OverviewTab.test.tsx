@@ -58,10 +58,21 @@ function renderOverview({
   activity = [],
   medianReviewLatencyMs = null,
   mode = "health",
+  overviewAlerts = [],
+  endowmentPaused = false,
+  isLoading = false,
 }: {
   activity?: GardenActivityEvent[];
   medianReviewLatencyMs?: number | null;
   mode?: "health" | "activity";
+  overviewAlerts?: Array<{
+    key: string;
+    severity: "warn" | "critical";
+    label: string;
+    onAction: () => void;
+  }>;
+  endowmentPaused?: boolean;
+  isLoading?: boolean;
 }) {
   return render(
     <IntlProvider locale="pt" messages={pt}>
@@ -77,7 +88,7 @@ function renderOverview({
           clearSection={vi.fn()}
           openSection={vi.fn()}
           updateQueryState={vi.fn()}
-          overviewAlerts={[]}
+          overviewAlerts={overviewAlerts}
           gardenHealthLabel="Saudável"
           approvedInRangeCount={1}
           impactVelocityDelta={0}
@@ -85,11 +96,13 @@ function renderOverview({
           activityFilter="all"
           setActivityFilter={vi.fn()}
           filteredActivityEvents={activity}
+          isLoading={isLoading}
           pendingWorkCount={0}
           assessmentCount30d={0}
           gardenerCount={1}
           treasuryBalance="0"
           karmaIntegration={karmaIntegration}
+          endowmentPaused={endowmentPaused}
         />
       </MemoryRouter>
     </IntlProvider>
@@ -97,44 +110,51 @@ function renderOverview({
 }
 
 describe("OverviewTab", () => {
-  it.each([
-    [375, true],
-    [768, true],
-    [900, true],
-    [1023, true],
-    [1024, false],
-    [1440, false],
-  ] as const)("places alerts first at %spx: %s (DL-051)", (width, alertsLead) => {
-    const matchMedia = vi.mocked(window.matchMedia);
-    const original = matchMedia.getMockImplementation();
-    matchMedia.mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("min-width")
-            ? width >= Number(query.match(/min-width: (\d+)px/)?.[1])
-            : width <= Number(query.match(/max-width: (\d+)px/)?.[1]),
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }) as unknown as MediaQueryList
+  it("renders a full-width stat strip, bounded What Needs You, latest 5 Recent Activity with Open Activity link, and Deposits Paused in Garden Status", () => {
+    const activity = Array.from({ length: 8 }, (_, index) => ({
+      id: `event-${index}`,
+      category: "work" as const,
+      title: `Work ${index}`,
+      description: "Submitted work",
+      statusLabel: "Pending",
+      href: `/review/work/event-${index}`,
+      timestamp: Date.now() - index * DAY_MS,
+    }));
+    const alerts = Array.from({ length: 7 }, (_, index) => ({
+      key: `alert-${index}`,
+      severity: "warn" as const,
+      label: `Alert ${index}`,
+      onAction: vi.fn(),
+    }));
+    const { container } = renderOverview({
+      activity,
+      overviewAlerts: alerts,
+      endowmentPaused: true,
+    });
+
+    // Bounded previews: at most 5 alerts and latest 5 activity rows.
+    expect(screen.getByText("Alert 4")).toBeInTheDocument();
+    expect(screen.queryByText("Alert 5")).not.toBeInTheDocument();
+    expect(container.querySelectorAll(".gg-item-row")).toHaveLength(5);
+    expect(screen.queryByText("Work 5")).not.toBeInTheDocument();
+
+    const openActivity = screen.getByRole("link", {
+      name: pt["hub.garden.health.openActivity"],
+    });
+    expect(openActivity).toHaveAttribute(
+      "href",
+      "/garden/activity?gardenId=0x1111111111111111111111111111111111111111"
     );
-    try {
-      renderOverview({});
-      const alerts = screen.getAllByText("Atenção necessária");
-      expect(alerts).toHaveLength(1);
-      const health = screen.getByText("Saúde do jardim");
-      const followsAlerts = Boolean(
-        alerts[0].compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING
-      );
-      expect(followsAlerts).toBe(alertsLead);
-      expect(Boolean(alerts[0].closest("aside"))).toBe(!alertsLead);
-    } finally {
-      if (original) matchMedia.mockImplementation(original);
-    }
+
+    // Deposits Paused notice lives inside the Garden Status card in the rail.
+    const statusCard = container.querySelector('[data-component="GardenStatusCard"]');
+    expect(statusCard).not.toBeNull();
+    expect(statusCard).toHaveTextContent(pt["hub.garden.health.status.depositsPaused"]);
+  });
+
+  it("renders GardenTabSkeleton when loading without spinners", () => {
+    renderOverview({ isLoading: true });
+    expect(screen.getByText(pt["hub.garden.loading.health"])).toHaveAttribute("role", "status");
   });
 
   it.each([

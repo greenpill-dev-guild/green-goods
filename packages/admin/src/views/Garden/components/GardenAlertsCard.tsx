@@ -10,26 +10,36 @@ export interface GardenAlert {
   onAction: () => void;
 }
 
+export interface GardenAlertsCardProps {
+  alerts: GardenAlert[];
+  title?: string;
+  emptyText?: string;
+  maxItems?: number;
+}
+
 /**
- * Attention Needed: what the garden needs from its steward next. It sits in the
- * desktop rail, and leads above the main content in stacked layouts (DL-051).
+ * Attention Needed / What Needs You: what the garden needs from its steward next.
+ * Bounded preview on the Health tab (Main.dc.html).
  */
-export function GardenAlertsCard({ alerts }: { alerts: GardenAlert[] }) {
+export function GardenAlertsCard({ alerts, title, emptyText, maxItems }: GardenAlertsCardProps) {
   const { formatMessage } = useIntl();
+  const visibleAlerts = maxItems !== undefined ? alerts.slice(0, maxItems) : alerts;
 
   return (
     <AdminCard density="none" data-component="GardenAlertsCard">
       <AdminCardHeader>
-        <AdminCardTitle>{formatMessage({ id: "app.garden.detail.alerts.title" })}</AdminCardTitle>
+        <AdminCardTitle as="h2">
+          {title ?? formatMessage({ id: "app.garden.detail.alerts.title" })}
+        </AdminCardTitle>
       </AdminCardHeader>
       <AdminCardBody>
-        {alerts.length === 0 ? (
+        {visibleAlerts.length === 0 ? (
           <p className="type-body text-text-soft">
-            {formatMessage({ id: "app.garden.detail.alerts.none" })}
+            {emptyText ?? formatMessage({ id: "app.garden.detail.alerts.none" })}
           </p>
         ) : (
           <div className="space-y-2">
-            {alerts.map((alert) => (
+            {visibleAlerts.map((alert) => (
               <AlertRow
                 key={alert.key}
                 severity={alert.severity}

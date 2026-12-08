@@ -125,13 +125,14 @@ export function timelineTime(intl: TimeIntl, ms: number, nowMs: number): string 
 }
 
 /**
- * A due date in a row, for "due {date}": the date ("Oct 12", with the year
- * when it isn't this one), and the time too when it falls within the next 48
- * hours ("today, 6:00 PM", "tomorrow, 3:42 PM").
+ * A due date in a row, for "due {date}":
+ * - within 48 hours: "today, 6:00 PM" or "tomorrow, 3:42 PM"
+ * - within a week (2 to 6 calendar days ahead): "in {days} days" (or "tomorrow" when 1 day ahead)
+ * - otherwise: the date ("Dec 14", with the year when it isn't this one).
  */
 export function dueDateText(intl: TimeIntl, ms: number, nowMs: number): string {
+  const offset = dayOffset(intl, ms, nowMs);
   if (ms >= nowMs && ms - nowMs <= TWO_DAYS_MS) {
-    const offset = dayOffset(intl, ms, nowMs);
     const time = clockTime(intl, ms);
     if (offset === 0) {
       return intl.formatMessage(
@@ -151,6 +152,18 @@ export function dueDateText(intl: TimeIntl, ms: number, nowMs: number): string {
       hour: "numeric",
       minute: "2-digit",
     });
+  }
+  if (offset === 1) {
+    return intl.formatMessage({
+      id: "hub.garden.pool.time.dueTomorrowPlain",
+      defaultMessage: "tomorrow",
+    });
+  }
+  if (offset >= 2 && offset < 7) {
+    return intl.formatMessage(
+      { id: "hub.garden.pool.time.dueInDays", defaultMessage: "in {days} days" },
+      { days: offset }
+    );
   }
   return dayText(intl, ms, nowMs);
 }

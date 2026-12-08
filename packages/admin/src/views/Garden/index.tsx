@@ -3,6 +3,7 @@ import { buildGardenHeaderStats } from "@green-goods/shared/hooks/admin-ui/garde
 import { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { useMemo } from "react";
+import { AdminSkeletonLine } from "@/components/AdminCardSkeleton";
 import { AdminTabRail } from "@/components/AdminTabRail";
 import { AdminViewActions } from "@/components/AdminViewActions";
 import { CanvasRouteFrame, CanvasRouteHeader } from "@/components/Layout/CanvasRouteFrame";
@@ -54,11 +55,22 @@ export default function GardenView() {
       <CanvasRouteHeader
         title={formatMessage({ id: "hub.garden.title", defaultMessage: "Garden" })}
         metadata={
-          headerStats.length > 0 ? <MetaStrip items={headerStats} density="inline" /> : undefined
+          garden.selectedGarden && garden.fetching ? (
+            <AdminSkeletonLine size="12/16" className="w-48" />
+          ) : headerStats.length > 0 ? (
+            <MetaStrip items={headerStats} density="inline" />
+          ) : undefined
         }
         actions={
-          isDesktop && garden.desktopActions.length > 0 ? (
-            <AdminViewActions items={garden.desktopActions} />
+          isDesktop ? (
+            garden.selectedGarden && garden.fetching ? (
+              <div aria-hidden="true" className="flex items-center gap-2">
+                <span className="admin-skeleton-bar block h-8 w-28 rounded-full" />
+                <span className="admin-skeleton-bar block h-8 w-28 rounded-full" />
+              </div>
+            ) : garden.desktopActions.length > 0 ? (
+              <AdminViewActions items={garden.desktopActions} />
+            ) : undefined
           ) : undefined
         }
         variant="canvas"

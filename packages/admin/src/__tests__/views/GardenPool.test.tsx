@@ -507,8 +507,9 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     expect(screen.getByText(/not taking promises yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/agreement not written yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/promise limit not set/i)).toBeInTheDocument();
+    expect(screen.getByText(/what this pool is for/i)).toBeInTheDocument();
+    expect(screen.getByText(/promise limit/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/^missing$/i).length).toBeGreaterThanOrEqual(2);
     // Before the pool is ready the first-run flow owns the charter and the cap.
     expect(screen.queryByRole("button", { name: /edit pool/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /set up promises/i }));
@@ -527,7 +528,9 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
 
-    fireEvent.click(screen.getByRole("button", { name: /edit pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /edit pool/i }));
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByLabelText(/how many promises one person can hold at once/i)
@@ -548,7 +551,7 @@ describe("GardenPoolTab (W7)", () => {
     expect(screen.getByRole("button", { name: /start campaign/i })).toBeDisabled();
   });
 
-  it("names the running season, its campaigns, and the pool's rules", () => {
+  it("names the running season, its campaigns, and the pool's rules", async () => {
     mocks.controller = controller({
       cycles: [
         cycle(),
@@ -568,9 +571,12 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.getByText("Season of First Rains")).toBeInTheDocument();
     expect(screen.getByText("Market rides")).toBeInTheDocument();
-    expect(screen.getByText("Neighbourly help in Rocinha")).toBeInTheDocument();
     expect(screen.getByText(/24 per person at once/i)).toBeInTheDocument();
     expect(screen.getByText(/taking promises/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByText("Neighbourly help in Rocinha")).toBeInTheDocument();
+    fireEvent.click(within(details).getByRole("button", { name: /close/i }));
     fireEvent.click(screen.getByRole("button", { name: /start campaign/i }));
     expect(screen.getByTestId("pool-setup-flow")).toHaveTextContent("campaign");
   });
@@ -619,12 +625,12 @@ describe("GardenPoolTab (W7)", () => {
     expect(within(list).getByText("Prune the north beds")).toBeInTheDocument();
     expect(within(list).queryByText("Repair the greenhouse")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^confirmed/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^confirmed/i }));
     expect(within(list).getByText("Repair the greenhouse")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^past/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^past/i }));
     expect(within(list).getByText("Market rides")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^open/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^open/i }));
     fireEvent.click(within(list).getByText("Prune the north beds"));
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/garden\/pool\/1\?gardenId=/)
@@ -654,7 +660,9 @@ describe("GardenPoolTab (W7)", () => {
 
   it("pauses with a reason, and resumes without one", async () => {
     renderTab();
-    fireEvent.click(screen.getByRole("button", { name: /^pause/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /^pause/i }));
     const dialog = await screen.findByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: /pause pool/i });
     expect(confirm).toBeDisabled();
@@ -683,21 +691,25 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.getByText(/seasonal flooding, back after the rains/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^pause/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /resume pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).queryByRole("button", { name: /^pause/i })).not.toBeInTheDocument();
+    fireEvent.click(within(details).getByRole("button", { name: /resume pool/i }));
     await waitFor(() => expect(mocks.controller!.acts.resume).toHaveBeenCalled());
   });
 
-  it("holds Resume from the wallet until the pool reads open, and says where it stands", () => {
+  it("holds Resume from the wallet until the pool reads open, and says where it stands", async () => {
     mocks.controller = controller({
       pool: pool({ state: "PAUSED", pauseReasonCID: "bafy-reason" }),
       // The receipt landed; the pool read still lags behind it.
       resumePhase: { status: "confirmed", key: "resume-pool", hash: null },
     });
     renderTab();
-    expect(screen.getByRole("button", { name: /resume pool/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByRole("button", { name: /resume pool/i })).toBeDisabled();
     expect(
-      screen.getByText("Resumed. The pool reads open once the index shows it.")
+      within(details).getByText("Resumed. The pool reads open once the index shows it.")
     ).toBeInTheDocument();
   });
 
@@ -775,10 +787,12 @@ describe("GardenPoolTab (W7)", () => {
     );
   });
 
-  it("keeps Close pool out of reach while anything is live, and names the live count", () => {
+  it("keeps Close pool out of reach while anything is live, and names the live count", async () => {
     renderTab();
-    expect(screen.queryByRole("button", { name: /close pool/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/2 live promises/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).queryByRole("button", { name: /close pool/i })).not.toBeInTheDocument();
+    expect(within(details).getByText(/2 live promises/i)).toBeInTheDocument();
   });
 
   it("offers Close pool only once every cycle and commitment has finished", async () => {
@@ -788,7 +802,9 @@ describe("GardenPoolTab (W7)", () => {
       commitments: [],
     });
     renderTab();
-    fireEvent.click(screen.getByRole("button", { name: /close pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /close pool/i }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /close pool/i }));
     await waitFor(() => expect(mocks.controller!.acts.closePool).toHaveBeenCalled());
@@ -852,16 +868,16 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
     // Nobody waits, so its zero is text rather than a way in.
-    expect(within(stats).getByText("To review")).toBeInTheDocument();
+    expect(within(stats).getByText(/to review/i)).toBeInTheDocument();
     expect(within(stats).queryByRole("button", { name: /to review/i })).not.toBeInTheDocument();
 
     const list = screen.getByTestId("pool-commitments");
-    fireEvent.click(within(stats).getByRole("button", { name: /^needs recovery\s+2$/i }));
+    fireEvent.click(within(stats).getByRole("button", { name: /^needs recovery\s+2/i }));
     expect(within(list).queryByTestId("pool-commitment-1")).not.toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-2")).toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-3")).toBeInTheDocument();
 
-    fireEvent.click(within(stats).getByRole("button", { name: /^past due\s+1$/i }));
+    fireEvent.click(within(stats).getByRole("button", { name: /^past due\s+1/i }));
     expect(within(list).queryByTestId("pool-commitment-2")).not.toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-3")).toBeInTheDocument();
   });
@@ -901,7 +917,7 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
-    expect(within(stats).getByRole("button", { name: /^to review\s+1$/i })).toBeInTheDocument();
+    expect(within(stats).getByRole("button", { name: /^to review\s+1/i })).toBeInTheDocument();
   });
 
   // A pool can close with a transfer still owed: its retry stays reachable (PR #1740, Codex).
@@ -1086,7 +1102,7 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
-    expect(within(stats).getByRole("button", { name: /^to review\s+1$/i })).toBeInTheDocument();
+    expect(within(stats).getByRole("button", { name: /^to review\s+1/i })).toBeInTheDocument();
   });
 
   it("folds copies made together into one group row, which opens the group's inspector", async () => {
@@ -1228,7 +1244,8 @@ describe("GardenPoolTab (W7)", () => {
     expect(await screen.findByRole("dialog", { name: "Household water survey" })).toBeVisible();
     // A later read lists it again: the return stays closed until the steward opens it.
     mocks.vouchers = booked;
-    fireEvent.click(screen.getByRole("button", { name: "Open", hidden: true }));
+    const commitmentsCard = screen.getByTestId("pool-commitments");
+    fireEvent.click(within(commitmentsCard).getByRole("button", { name: /^Open/, hidden: true }));
     expect(screen.getByRole("dialog", { name: "Household water survey" })).toBeVisible();
     expect(screen.queryByRole("dialog", { name: /Propose a Return/ })).not.toBeInTheDocument();
   });
@@ -1429,26 +1446,19 @@ describe("GardenPoolTab (W7)", () => {
     const aside = screen.getByRole("complementary");
     const cards = Array.from(aside.querySelectorAll("[data-component]"), (node) =>
       node.getAttribute("data-component")
-    ).filter((name) => ["PoolStatusCard", "PoolFundingSection"].includes(name ?? ""));
-    expect(cards).toEqual(["PoolStatusCard", "PoolFundingSection"]);
-    // Each is headed by the name a steward reads (DL-077).
+    ).filter((name) => name === "PoolStatusCard");
+    expect(cards).toEqual(["PoolStatusCard"]);
+    // Each is headed by the name a steward reads (DL-077, Garden-Promises.dc.html).
     expect(
       within(layout as HTMLElement)
         .getAllByRole("heading")
         .map((heading) => heading.textContent)
-    ).toEqual(
-      expect.arrayContaining([
-        "Review Promises",
-        "Offers and Requests",
-        "Pool Status",
-        "Pool Funding",
-      ])
-    );
+    ).toEqual(expect.arrayContaining(["Review Promises", "Offers and Requests", "Pool"]));
     expect(
       within(aside)
         .getAllByRole("heading")
         .map((heading) => heading.textContent)
-    ).toEqual(["Pool Status", "Pool Funding"]);
+    ).toEqual(["Pool"]);
     // The promises stay on the left, so nothing on the right moves them.
     expect(within(aside).queryByTestId("pool-commitments")).not.toBeInTheDocument();
     expect(
@@ -1485,11 +1495,14 @@ describe("GardenPoolTab (W7)", () => {
     expect(within(card).getByRole("status")).toHaveTextContent(/needs a connection/i);
   });
 
-  it("disables every online act and says why when the device is offline", () => {
+  it("disables every online act and says why when the device is offline", async () => {
     mocks.controller = controller({ isOnline: false });
     renderTab();
-    expect(screen.getByRole("button", { name: /^pause/i })).toBeDisabled();
     expect(screen.getAllByText(/needs a connection/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByRole("button", { name: /^pause/i })).toBeDisabled();
+    expect(within(details).getByRole("button", { name: /edit pool/i })).toBeDisabled();
   });
 });
 

@@ -1,6 +1,4 @@
 import { Button } from "@green-goods/shared/components/Button";
-import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import { StatTile } from "@green-goods/shared/components/Cards/StatTile";
 import { ItemRow } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { resolveIPFSUrl } from "@green-goods/shared/modules/data/ipfs/resolve";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
@@ -21,19 +19,18 @@ import type {
   GardenRange,
 } from "@green-goods/shared/types/garden-detail";
 import { findActionByUID } from "@green-goods/shared/utils/action/parsers";
+import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { RiLeafLine, RiGroupLine, RiTimeLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { localizeWorkActivityTitle } from "@/components/Action/actionDisplay";
 import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
 import { type GardenAlert, GardenAlertsCard } from "./GardenAlertsCard";
-import { formatReviewTime, SectionStateCard } from "./GardenDetailHelpers";
-import {
-  ACTIVITY_CARD_CLASS,
-  RANGE_OPTIONS,
-  SECTION_CARD_MIN_HEIGHT,
-} from "./gardenDetail.constants";
+import { SectionStateCard } from "./GardenDetailHelpers";
+import { GardenAboutFactList, GardenHealthStatStrip, GardenStatusCard } from "./GardenHealthCards";
+import { GardenTabSkeleton } from "./GardenTabSkeleton";
+import { ACTIVITY_CARD_CLASS } from "./gardenDetail.constants";
 import { GardenSetupPanel } from "./GardenSetupCard";
 import { KarmaIntegrationPanel } from "./KarmaIntegrationPanel";
 
@@ -71,9 +68,22 @@ export interface OverviewTabProps {
   gardenerCount: number;
   treasuryBalance: string;
   karmaIntegration: KarmaIntegrationController;
-  /** Review Health, under Garden Health on the Health root (PRD-1578). */
+  /** Review Health, under What Needs You on the Health root (PRD-1578). */
   reviewHealth?: ReactNode;
+  /** True when at least one endowment vault has deposits paused (shown inside Garden Status). */
+  endowmentPaused?: boolean;
+  /** Whether the viewer can open Community / Endowment links. */
+  canAccessCommunity?: boolean;
+  /** Configured garden domains for the About card. */
+  domainLabels?: string[];
+  /** Distinct steward count for the About card. */
+  stewardCount?: number;
+  /** Distinct member count for the About card. */
+  memberCount?: number;
 }
+
+const RECENT_ACTIVITY_PREVIEW_LIMIT = 5;
+const WHAT_NEEDS_YOU_LIMIT = 5;
 
 export function OverviewTab({
   chainId,
@@ -84,7 +94,7 @@ export function OverviewTab({
   selectedItem,
   selectedRange,
   clearSection,
-  openSection,
+  openSection: _openSection,
   updateQueryState,
   overviewAlerts,
   gardenHealthLabel,
@@ -101,6 +111,11 @@ export function OverviewTab({
   treasuryBalance,
   karmaIntegration,
   reviewHealth,
+  endowmentPaused = false,
+  canAccessCommunity = false,
+  domainLabels = [],
+  stewardCount,
+  memberCount,
 }: OverviewTabProps) {
   const intl = useIntl();
   const navigate = useNavigate();
@@ -108,15 +123,13 @@ export function OverviewTab({
   const activityEventLimit = page.filter === activityFilter ? page.limit : 20;
   const { formatMessage } = intl;
   const formatActivityTime = useLocalizedRelativeTime();
-  // Below the 1024px desktop split, alerts lead the stacked main column;
-  // the rest of the rail still follows (DL-051).
-  const alertsLead = !useMediaQuery("(min-width: 1024px)");
-  const alertsCard = <GardenAlertsCard alerts={overviewAlerts} />;
+  // Below the 1024px desktop split, alerts lead the stacked main column (DL-051).
+  const isStacked = !useMediaQuery("(min-width: 1024px)");
   const isHealthMode = mode === "health";
   const isActivityMode = mode === "activity";
   const actions = useActionsByUID(
     filteredActivityEvents
-      .slice(0, activityEventLimit)
+      .slice(0, isHealthMode ? RECENT_ACTIVITY_PREVIEW_LIMIT : activityEventLimit)
       .flatMap((event) => (event.actionUID === undefined ? [] : [event.actionUID])),
     chainId
   );
@@ -135,63 +148,83 @@ export function OverviewTab({
       ? intl.formatDate(event.timestamp, { dateStyle: "full" })
       : formatMessage({ id: "app.garden.detail.activity.unknownDay" });
 
+  const timezoneLabel = formatMessage(
+    { id: "app.garden.detail.activity.timezone" },
+    {
+      zone:
+        new Intl.DateTimeFormat(intl.locale, { timeZoneName: "short" })
+          .formatToParts()
+          .find((part) => part.type === "timeZoneName")?.value ?? "",
+    }
+  );
+
   const keyMetrics = (
-    <FactList frame="inset">
-      <FactRow
-        label={formatMessage({ id: "app.garden.detail.keyMetrics.pendingWork" })}
-        value={pendingWorkCount}
-      />
-      <FactRow
-        label={formatMessage({ id: "app.garden.detail.keyMetrics.assessments30d" })}
-        value={assessmentCount30d}
-      />
-      <FactRow
-        label={formatMessage({ id: "app.garden.detail.keyMetrics.activeGardeners" })}
-        value={gardenerCount}
-      />
-      <FactRow
-        label={formatMessage({ id: "app.garden.detail.keyMetrics.treasury" })}
-        value={treasuryBalance}
-      />
-    </FactList>
+    <GardenAboutFactList
+      gardenId={gardenId}
+      domainLabels={domainLabels}
+      stewardCount={stewardCount}
+      memberCount={memberCount}
+      gardenerCount={gardenerCount}
+      pendingWorkCount={pendingWorkCount}
+      assessmentCount30d={assessmentCount30d}
+      treasuryBalance={treasuryBalance}
+    />
   );
 
   if (isLoading) {
-    return (
-      <div className="garden-tab-shell" role="status" aria-live="polite">
-        <span className="sr-only">
-          {formatMessage({
-            id: "app.garden.detail.overview.loading",
-            defaultMessage: "Loading overview data...",
-          })}
-        </span>
-        <div className="garden-tab-layout">
-          <div className="garden-tab-main space-y-4">
-            <div className="h-52 rounded-lg skeleton-shimmer" />
-            <div className="h-64 rounded-lg skeleton-shimmer" style={{ animationDelay: "0.1s" }} />
-          </div>
-          <aside className="garden-tab-rail">
-            <div className="garden-tab-rail-sticky space-y-4">
-              <div
-                className="h-28 rounded-lg skeleton-shimmer"
-                style={{ animationDelay: "0.15s" }}
-              />
-              <div
-                className="h-40 rounded-lg skeleton-shimmer"
-                style={{ animationDelay: "0.2s" }}
-              />
-            </div>
-          </aside>
-        </div>
-      </div>
-    );
+    return <GardenTabSkeleton tab={mode} />;
   }
+
+  const alertsCard = (
+    <GardenAlertsCard
+      alerts={overviewAlerts}
+      title={formatMessage({
+        id: "hub.garden.health.whatNeedsYou",
+        defaultMessage: "What Needs You",
+      })}
+      emptyText={formatMessage({
+        id: "hub.garden.health.nothingNeedsYou",
+        defaultMessage: "Nothing needs your attention right now.",
+      })}
+      maxItems={WHAT_NEEDS_YOU_LIMIT}
+    />
+  );
+
+  const gardenStatusCard = (
+    <GardenStatusCard
+      gardenId={gardenId}
+      treasuryBalance={treasuryBalance}
+      endowmentPaused={endowmentPaused}
+      canAccessCommunity={canAccessCommunity}
+      canManage={canManage}
+    />
+  );
+
+  const lastActivityValue =
+    filteredActivityEvents.length > 0
+      ? formatActivityTime(filteredActivityEvents[0].timestamp)
+      : formatMessage({ id: "app.garden.detail.metric.noActivity" });
 
   return (
     <div className="garden-tab-shell">
+      {isHealthMode && (section === undefined || section === "health") ? (
+        <GardenHealthStatStrip
+          selectedRange={selectedRange}
+          onSelectRange={(range) => updateQueryState({ range })}
+          gardenHealthLabel={gardenHealthLabel}
+          gardenerCount={gardenerCount}
+          memberCount={memberCount}
+          approvedInRangeCount={approvedInRangeCount}
+          impactVelocityDelta={impactVelocityDelta}
+          lastActivityValue={lastActivityValue}
+          pendingWorkCount={pendingWorkCount}
+          medianReviewLatencyMs={medianReviewLatencyMs}
+        />
+      ) : null}
+
       <div className="garden-tab-layout">
         <div className="garden-tab-main">
-          {alertsLead ? alertsCard : null}
+          {isActivityMode && isStacked ? alertsCard : null}
 
           {section ? (
             <SectionStateCard
@@ -204,72 +237,13 @@ export function OverviewTab({
             />
           ) : null}
 
-          {isHealthMode && (section === undefined || section === "health") && (
-            <AdminCard
-              density="none"
-              className={`${SECTION_CARD_MIN_HEIGHT} garden-tab-main-own-height`}
-            >
-              <AdminCardHeader className="flex-wrap gap-3">
-                <div>
-                  <AdminCardTitle>
-                    {formatMessage({ id: "app.garden.detail.health.title" })}
-                  </AdminCardTitle>
-                  <p className="mt-1 type-body text-text-sub">{gardenHealthLabel}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {RANGE_OPTIONS.map((range) => (
-                    <AdminFilterChip
-                      key={range}
-                      label={formatMessage({ id: `app.garden.detail.range.${range}` })}
-                      selected={selectedRange === range}
-                      onToggle={() => updateQueryState({ range })}
-                    />
-                  ))}
-                </div>
-              </AdminCardHeader>
-              <AdminCardBody>
-                {/* Grouped by proximity inside the one card, not boxed again (D33). */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-live="polite">
-                  <StatTile
-                    label={formatMessage({ id: "app.garden.detail.metric.lastActivity" })}
-                    value={
-                      filteredActivityEvents.length > 0
-                        ? formatActivityTime(filteredActivityEvents[0].timestamp)
-                        : formatMessage({ id: "app.garden.detail.metric.noActivity" })
-                    }
-                  />
-                  <StatTile
-                    label={formatMessage({ id: "app.garden.detail.metric.impactVelocity" })}
-                    value={intl.formatNumber(approvedInRangeCount)}
-                    delta={
-                      impactVelocityDelta === 0
-                        ? formatMessage({ id: "app.garden.detail.metric.noDelta" })
-                        : formatMessage(
-                            {
-                              id:
-                                impactVelocityDelta > 0
-                                  ? "app.garden.detail.metric.deltaUp"
-                                  : "app.garden.detail.metric.deltaDown",
-                            },
-                            { count: Math.abs(impactVelocityDelta) }
-                          )
-                    }
-                  />
-                  <StatTile
-                    label={formatMessage({ id: "app.garden.detail.metric.executionThroughput" })}
-                    value={formatReviewTime(medianReviewLatencyMs, formatMessage)}
-                  />
-                </div>
-                <div className="mt-4 border-t border-stroke-soft">{keyMetrics}</div>
-              </AdminCardBody>
-            </AdminCard>
-          )}
+          {isHealthMode && (section === undefined || section === "health") ? alertsCard : null}
 
           {isActivityMode && (section === undefined || section === "activity") && (
             <AdminCard density="none" className={ACTIVITY_CARD_CLASS}>
               <AdminCardHeader className="flex-wrap gap-3">
                 <div>
-                  <AdminCardTitle>
+                  <AdminCardTitle as="h2">
                     {formatMessage({ id: "app.garden.detail.activity.title" })}
                   </AdminCardTitle>
                   <p className="mt-1 type-body text-text-sub">
@@ -312,17 +286,7 @@ export function OverviewTab({
                   />
                 ) : (
                   <>
-                    <p className="mb-3 type-meta text-text-soft">
-                      {formatMessage(
-                        { id: "app.garden.detail.activity.timezone" },
-                        {
-                          zone:
-                            new Intl.DateTimeFormat(intl.locale, { timeZoneName: "short" })
-                              .formatToParts()
-                              .find((part) => part.type === "timeZoneName")?.value ?? "",
-                        }
-                      )}
-                    </p>
+                    <p className="mb-3 type-meta text-text-soft">{timezoneLabel}</p>
                     <div className="space-y-3">
                       {filteredActivityEvents
                         .slice(0, activityEventLimit)
@@ -367,12 +331,34 @@ export function OverviewTab({
           {isHealthMode ? (
             <AdminCard density="none">
               <AdminCardHeader>
-                <AdminCardTitle>
-                  {formatMessage({ id: "app.garden.detail.activity.title" })}
+                <AdminCardTitle as="h2">
+                  {formatMessage({
+                    id: "hub.garden.health.recentActivity",
+                    defaultMessage: "Recent Activity",
+                  })}
                 </AdminCardTitle>
+                <Button emphasis="tertiary" size="compact" asChild>
+                  <Link to={adminRoutes.gardenActivity({ gardenId })}>
+                    {formatMessage({
+                      id: "hub.garden.health.openActivity",
+                      defaultMessage: "Open Activity",
+                    })}
+                  </Link>
+                </Button>
               </AdminCardHeader>
               <AdminCardBody className="space-y-3">
-                {filteredActivityEvents.slice(0, 3).map((event) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["all", "work", "impact", "community"] as ActivityFilter[]).map((filter) => (
+                    <AdminFilterChip
+                      key={filter}
+                      label={formatMessage({ id: `app.garden.detail.activity.filter.${filter}` })}
+                      selected={activityFilter === filter}
+                      onToggle={() => setActivityFilter(filter)}
+                    />
+                  ))}
+                  <span className="ml-auto type-meta text-text-soft">{timezoneLabel}</span>
+                </div>
+                {filteredActivityEvents.slice(0, RECENT_ACTIVITY_PREVIEW_LIMIT).map((event) => (
                   <ActivityItem
                     key={event.id}
                     event={event}
@@ -386,17 +372,6 @@ export function OverviewTab({
                     {formatMessage({ id: "app.garden.detail.activity.empty" })}
                   </p>
                 ) : null}
-                <Button
-                  type="button"
-                  emphasis="tertiary"
-                  size="sm"
-                  onClick={() => openSection("overview", "activity")}
-                >
-                  {formatMessage(
-                    { id: "app.garden.detail.activity.viewAll" },
-                    { count: filteredActivityEvents.length }
-                  )}
-                </Button>
               </AdminCardBody>
             </AdminCard>
           ) : null}
@@ -404,15 +379,29 @@ export function OverviewTab({
 
         <aside className="garden-tab-rail">
           <div className="garden-tab-rail-sticky">
-            {alertsLead ? null : alertsCard}
+            {isActivityMode && !isStacked ? alertsCard : null}
 
+            {isHealthMode ? gardenStatusCard : null}
             {isHealthMode ? <GardenSetupPanel gardenId={gardenId} canManage={canManage} /> : null}
             {isHealthMode ? <KarmaIntegrationPanel integration={karmaIntegration} /> : null}
+            {isHealthMode ? (
+              <AdminCard density="none" data-component="GardenAboutCard">
+                <AdminCardHeader>
+                  <AdminCardTitle as="h2">
+                    {formatMessage({
+                      id: "hub.garden.health.aboutTitle",
+                      defaultMessage: "About",
+                    })}
+                  </AdminCardTitle>
+                </AdminCardHeader>
+                <AdminCardBody>{keyMetrics}</AdminCardBody>
+              </AdminCard>
+            ) : null}
 
             {isActivityMode ? (
               <AdminCard density="none">
                 <AdminCardHeader>
-                  <AdminCardTitle>
+                  <AdminCardTitle as="h2">
                     {formatMessage({ id: "app.garden.detail.keyMetrics" })}
                   </AdminCardTitle>
                 </AdminCardHeader>
