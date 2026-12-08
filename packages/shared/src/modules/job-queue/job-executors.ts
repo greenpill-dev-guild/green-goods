@@ -98,6 +98,7 @@ export type CommitmentQueueExecution =
 /** As many tries as any other job gets, so a dead gateway cannot queue forever. */
 const MAX_METADATA_ATTEMPTS = 5;
 class CommitmentMetadataBackupError extends Error {}
+class CommitmentMetadataBackupRouteUnavailable extends Error {}
 
 async function recordMetadataFailure(
   job: Job,
@@ -309,20 +310,24 @@ export async function executeCommitmentQueueJob(
       resolveSeriesId: (clientSeriesId) => store.getSeriesIdByClientId(clientSeriesId),
       send: async ({ kind, payload, moduleAddress: target, chainId: targetChain }) => {
         // Recovery or a pending receipt can complete without reading IPFS.
-        // A fresh send of composed metadata needs the durable backup receipt.
+        // The Agent backs up the bytes behind the CID, including reused group metadata
+        // whose parsed display fields may differ from the original JSON.
         if (kind === "commitment") {
           const { metadata, metadataCID } = payload as CommitmentCreationPayload;
           if (metadata) {
+            let backup: Awaited<ReturnType<BackUpMetadata>>;
             try {
               const backUp =
                 deps.backUpMetadata ??
                 (await import("../data/ipfs/pinata")).verifyAndBackUpCommitmentMetadata;
-              await backUp(metadataCID, metadata as unknown as Record<string, unknown>);
+              backup = await backUp(metadataCID);
             } catch (error) {
               throw new CommitmentMetadataBackupError("Could not verify and back up the metadata", {
                 cause: error,
               });
             }
+            if (backup === "route-unavailable")
+              throw new CommitmentMetadataBackupRouteUnavailable();
           }
         }
         const claim = kind === "claim" ? (payload as ClaimJobPayload) : null;
@@ -404,6 +409,9 @@ export async function executeCommitmentQueueJob(
       },
     });
   } catch (error) {
+    if (error instanceof CommitmentMetadataBackupRouteUnavailable) {
+      return { status: "waiting", reason: "metadata-backup-route-unavailable" };
+    }
     if (error instanceof CommitmentMetadataBackupError) {
       return recordMetadataFailure(job, store, error.cause);
     }

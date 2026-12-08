@@ -1,4 +1,3 @@
-import { rawCommitmentMetadataCid } from "../../../public-contracts/commitment-metadata";
 import type { UploadErrorCategory } from "../../app/error-tracking";
 import {
   getCommitmentMetadataBackupUrl,
@@ -336,24 +335,29 @@ export async function verifyPinataGatewayAvailability(cid: string): Promise<void
 }
 
 export async function verifyAndBackUpCommitmentMetadata(
-  cid: string,
-  metadata: Record<string, unknown>
-): Promise<void> {
-  if (rawCommitmentMetadataCid(new TextEncoder().encode(JSON.stringify(metadata))) !== cid) {
-    throw new Error("The uploaded CID does not match the promise metadata");
-  }
+  cid: string
+): Promise<"backed-up" | "route-unavailable"> {
   const url = getCommitmentMetadataBackupUrl();
   if (!url) throw new Error("The commitment metadata backup endpoint is not configured");
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cid }),
-    signal: AbortSignal.timeout(COMMITMENT_METADATA_BACKUP_TIMEOUT_MS),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cid }),
+      signal: AbortSignal.timeout(COMMITMENT_METADATA_BACKUP_TIMEOUT_MS),
+    });
+  } catch (error) {
+    // Browsers report a missing CORS preflight on older Agents as a fetch TypeError.
+    if (error instanceof TypeError) return "route-unavailable";
+    throw error;
+  }
+  if (response.status === 404) return "route-unavailable";
   if (!response.ok) throw new Error(`Commitment metadata backup failed (${response.status})`);
   const receipt: { ok?: boolean; cid?: string } | null = await response.json();
   if (receipt?.ok !== true || receipt.cid !== cid) {
     throw new Error("The backup service did not confirm this commitment metadata CID");
   }
+  return "backed-up";
 }

@@ -11,8 +11,8 @@ import { closeDB, initDB } from "../services/db";
 
 const ORIGIN = "https://greengoods.app";
 const GATEWAY = "https://pinata.test";
-const CID = "bafkreievc44itootvdznemqfeioqls2thinfevdgocaywyrc6nuc6xo3ci";
-const ORIGINAL = '{"version":1, "title":"Compost workshop"}\n';
+const CID = "bafkreib6olyekavtazwqchehmcuoqor2cvxsxmubi6moc2oh7is5rd6bgi";
+const ORIGINAL = '{"version":1, "title":"Compost workshop", "description":"Legacy group note"}\n';
 const GATEWAY_URL = `${GATEWAY}/ipfs/${CID}`;
 
 describe("commitment metadata backup", () => {
@@ -62,7 +62,7 @@ describe("commitment metadata backup", () => {
     }
   }
 
-  it("keeps the exact gateway bytes after reopening the database and deduplicates retries", async () => {
+  it("keeps the original legacy JSON bytes after reopening the database and deduplicates retries", async () => {
     const fetch = vi.fn(async () => new Response(ORIGINAL));
     vi.stubGlobal("fetch", fetch);
 
