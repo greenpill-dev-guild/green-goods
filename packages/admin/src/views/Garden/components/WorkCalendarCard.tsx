@@ -136,17 +136,30 @@ export function WorkCalendarCard({
             { total: model.monthTotal, kind: kindWord, days: model.daysWithEvents, zone }
           );
     }
+    if (!calendar.complete && calendar.counts.total === 0) {
+      return formatMessage({
+        id: "hub.garden.calendar.description",
+        defaultMessage: "Work submitted to this garden, by day.",
+      });
+    }
     return calendar.counts.total === 0
       ? formatMessage({
           id: "hub.garden.calendar.summaryEmpty",
           defaultMessage: "Nothing submitted this month.",
         })
       : formatMessage(
+          calendar.complete
+            ? {
+                id: "hub.garden.calendar.summary",
+                defaultMessage: "{summary}, on {days, plural, one {# day} other {# days}}.",
+              }
+            : {
+                id: "hub.garden.calendar.summaryPartial",
+                defaultMessage:
+                  "{summary}, on at least {days, plural, one {# day} other {# days}}.",
+              },
           {
-            id: "hub.garden.calendar.summary",
-            defaultMessage: "{summary}, on {days, plural, one {# day} other {# days}}.",
-          },
-          {
+            // A cut month's totals are only a minimum.
             summary: describeWorkCounts(calendar.counts, intl, !calendar.complete),
             days: calendar.daysWithWork,
           }
@@ -282,7 +295,7 @@ export function WorkCalendarCard({
                   {formatMessage({
                     id: "hub.garden.calendar.refreshFailed.description",
                     defaultMessage:
-                      "The calendar shows the month as last read, so its statuses may have changed since.",
+                      "This is the last read. Counts and statuses may have changed, and days that look empty may now have submissions.",
                   })}
                 </p>
                 <Button

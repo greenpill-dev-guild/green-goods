@@ -110,6 +110,15 @@ perform no live broadcasts, Safe creation, issuer approvals or activation, and d
 canonical deployment or dependent app/indexer configuration. The full live pilot also needs the
 published CLC pool preparation and separate activation operations described below.
 
+For the three Gnosis voucher go-live implementations, run
+`bun run contracts -- release voucher-endpoints --mode simulate` from `packages/contracts`.
+It checks the six canonical TAS receipts, builds the exact production runtimes, and rehearses
+nonces 37 through 39 on a Gnosis fork. At the same commit, `--mode broadcast` uses the rehearsal
+and the operator's `green-goods-deployer` keystore. `--mode verify` checks the receipts and writes
+`deployments/100-voucher-endpoint-implementations.json`. Use `--receipt <hash>` in verify mode to
+recover a pending CREATE whose submission hash was unavailable. Safe scheduling and execution
+remain separate.
+
 The steward Safe preparation path is
 `bun run contracts -- release steward-safe --mode preflight`, handled by
 `packages/contracts/script/deploy/steward-safe-release.ts`. Its public draft is
