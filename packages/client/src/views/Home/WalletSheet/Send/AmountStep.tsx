@@ -19,6 +19,7 @@ interface AmountStepProps {
   onMax: () => void;
   canMax?: boolean;
   canSendCelo?: boolean;
+  lockToken?: boolean;
 }
 
 function tokenIsSelectable(token: SendableTokenBalance): boolean {
@@ -36,105 +37,108 @@ export function AmountStep({
   onMax,
   canMax = true,
   canSendCelo = false,
+  lockToken = false,
 }: AmountStepProps) {
   const { formatMessage } = useIntl();
 
   return (
     <div className="space-y-4 p-4">
-      <section className="space-y-2">
-        <SheetHeading as="h4">{formatMessage({ id: "app.send.token.title" })}</SheetHeading>
+      {!lockToken ? (
+        <section className="space-y-2">
+          <SheetHeading as="h4">{formatMessage({ id: "app.send.token.title" })}</SheetHeading>
 
-        {isLoading ? (
-          <div className="space-y-2.5" role="status">
-            <p className="text-xs text-text-soft-400">
-              {formatMessage({
-                id: "app.send.token.loading",
-                defaultMessage: "Checking your token balances…",
-              })}
-            </p>
-            <div className="space-y-2.5 animate-pulse" aria-hidden="true">
-              {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className="h-12 rounded-lg bg-bg-weak-50" />
-              ))}
+          {isLoading ? (
+            <div className="space-y-2.5" role="status">
+              <p className="text-xs text-text-soft-400">
+                {formatMessage({
+                  id: "app.send.token.loading",
+                  defaultMessage: "Checking your token balances…",
+                })}
+              </p>
+              <div className="space-y-2.5 animate-pulse" aria-hidden="true">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className="h-12 rounded-lg bg-bg-weak-50" />
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div
-            className="space-y-2"
-            role="group"
-            aria-label={formatMessage({ id: "app.send.token.title" })}
-          >
-            {tokens.map((token) => {
-              const selectable =
-                tokenIsSelectable(token) && (token.chainId !== 42220 || canSendCelo);
-              const selected =
-                selectedToken?.chainId === token.chainId &&
-                selectedToken?.address.toLowerCase() === token.address.toLowerCase();
-              return (
-                <button
-                  key={`${token.chainId}-${token.symbol}-${token.address}`}
-                  type="button"
-                  data-pressable="row"
-                  disabled={!selectable}
-                  onClick={() => onSelectToken(token)}
-                  aria-pressed={selected}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition duration-[var(--spring-effects-fast-duration)] ease-[var(--spring-effects-fast-easing)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-on-surface",
-                    selected
-                      ? "border-primary-on-surface bg-primary-base/10"
-                      : "border-stroke-soft-200 bg-bg-white-0 hover:bg-bg-weak-50",
-                    !selectable && "cursor-not-allowed opacity-60"
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-text-strong-950">
-                        {token.chainId === 42220
-                          ? formatMessage({ id: "app.celoWallet.asset" })
-                          : token.symbol}
-                      </span>
-                      {token.confersGovernance ? (
-                        <span className="inline-flex rounded-full bg-primary-base/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-on-surface">
-                          {formatMessage({ id: "app.send.token.governanceTag" })}
+          ) : (
+            <div
+              className="space-y-2"
+              role="group"
+              aria-label={formatMessage({ id: "app.send.token.title" })}
+            >
+              {tokens.map((token) => {
+                const selectable =
+                  tokenIsSelectable(token) && (token.chainId !== 42220 || canSendCelo);
+                const selected =
+                  selectedToken?.chainId === token.chainId &&
+                  selectedToken?.address.toLowerCase() === token.address.toLowerCase();
+                return (
+                  <button
+                    key={`${token.chainId}-${token.symbol}-${token.address}`}
+                    type="button"
+                    data-pressable="row"
+                    disabled={!selectable}
+                    onClick={() => onSelectToken(token)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition duration-[var(--spring-effects-fast-duration)] ease-[var(--spring-effects-fast-easing)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-on-surface",
+                      selected
+                        ? "border-primary-on-surface bg-primary-base/10"
+                        : "border-stroke-soft-200 bg-bg-white-0 hover:bg-bg-weak-50",
+                      !selectable && "cursor-not-allowed opacity-60"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-text-strong-950">
+                          {token.chainId === 42220
+                            ? formatMessage({ id: "app.celoWallet.asset" })
+                            : token.symbol}
                         </span>
+                        {token.confersGovernance ? (
+                          <span className="inline-flex rounded-full bg-primary-base/10 px-1.5 py-0.5 text-[10px] font-medium text-primary-on-surface">
+                            {formatMessage({ id: "app.send.token.governanceTag" })}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="truncate text-xs text-text-soft-400" title={token.label}>
+                        {token.confersGovernance
+                          ? formatMessage({ id: "app.send.token.governanceHint" })
+                          : token.label}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 text-right">
+                      <span
+                        className="text-xs text-text-sub-600"
+                        title={
+                          token.balance === null
+                            ? formatMessage({ id: "app.balance.unavailable" })
+                            : undefined
+                        }
+                      >
+                        {token.balance === null ? (
+                          <>
+                            <span aria-hidden>—</span>
+                            <span className="sr-only">
+                              {formatMessage({ id: "app.balance.unavailable" })}
+                            </span>
+                          </>
+                        ) : (
+                          formatTokenAmount(token.balance, token.decimals)
+                        )}
+                      </span>
+                      {selected ? (
+                        <RiCheckLine className="h-4 w-4 text-primary-on-surface" aria-hidden />
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-text-soft-400" title={token.label}>
-                      {token.confersGovernance
-                        ? formatMessage({ id: "app.send.token.governanceHint" })
-                        : token.label}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2 text-right">
-                    <span
-                      className="text-xs text-text-sub-600"
-                      title={
-                        token.balance === null
-                          ? formatMessage({ id: "app.balance.unavailable" })
-                          : undefined
-                      }
-                    >
-                      {token.balance === null ? (
-                        <>
-                          <span aria-hidden>—</span>
-                          <span className="sr-only">
-                            {formatMessage({ id: "app.balance.unavailable" })}
-                          </span>
-                        </>
-                      ) : (
-                        formatTokenAmount(token.balance, token.decimals)
-                      )}
-                    </span>
-                    {selected ? (
-                      <RiCheckLine className="h-4 w-4 text-primary-on-surface" aria-hidden />
-                    ) : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {selectedToken ? (
         <section className="space-y-2">
@@ -177,7 +181,7 @@ export function AmountStep({
 
       {/* Vacuously true for an empty list, so "nothing to send" covers both
           all-zero balances and no tokens at all. */}
-      {!isLoading && tokens.every((token) => !tokenIsSelectable(token)) ? (
+      {!lockToken && !isLoading && tokens.every((token) => !tokenIsSelectable(token)) ? (
         <p className="text-xs text-text-soft-400">
           {formatMessage({ id: "app.send.token.zeroBalance" })}
         </p>
