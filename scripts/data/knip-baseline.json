@@ -600,7 +600,6 @@
         "IpfsConfig",
         "IpfsInitStatus"
       ],
-      "packages/shared/src/modules/data/ipfs/pinata.ts": ["PinataUploadResponse"],
       "packages/shared/src/modules/garden/campaign-jar-sync-batch.ts": ["CampaignJarSyncStep"],
       "packages/shared/src/modules/garden/create-garden-command.ts": ["GardenNameFunding"],
       "packages/shared/src/modules/garden/journal.ts": ["TakePartRow"],

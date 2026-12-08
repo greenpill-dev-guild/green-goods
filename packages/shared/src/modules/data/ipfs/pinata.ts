@@ -18,7 +18,7 @@ import {
 // TYPES
 // ============================================================================
 
-export interface PinataUploadResponse {
+interface PinataUploadResponse {
   data?: { cid?: string };
   message?: string;
   error?: { reason?: string };

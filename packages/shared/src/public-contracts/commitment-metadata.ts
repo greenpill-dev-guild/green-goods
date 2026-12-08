@@ -1,9 +1,8 @@
 import { CID } from "multiformats/cid";
-import { code as rawCodec } from "multiformats/codecs/raw";
-import { create } from "multiformats/hashes/digest";
 import { sha256 } from "viem";
 
 /** Pinata's small JSON files use a single raw SHA-256 block. */
 export function rawCommitmentMetadataCid(bytes: Uint8Array): string {
-  return CID.createV1(rawCodec, create(0x12, sha256(bytes, "bytes"))).toString();
+  // The header encodes CIDv1, raw, SHA-256, and a 32-byte digest.
+  return CID.decode(Uint8Array.of(0x01, 0x55, 0x12, 0x20, ...sha256(bytes, "bytes"))).toString();
 }
