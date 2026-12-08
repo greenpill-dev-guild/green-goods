@@ -140,6 +140,9 @@ export const Open: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Season of First Rains")).toBeVisible();
     await expect(await canvas.findByText("Taking promises")).toBeVisible();
+    const keptTile = canvasElement.querySelector("[data-stat='kept']") as HTMLElement;
+    await expect(keptTile).toHaveTextContent("1");
+    await expect(keptTile).toHaveTextContent("of 4 · 1 more in campaigns");
   },
 };
 
