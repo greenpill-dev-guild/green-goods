@@ -223,6 +223,7 @@
     "./hooks/garden/useGardenDetailData": "./src/hooks/garden/useGardenDetailData.ts",
     "./hooks/garden/useGardenDomains": "./src/hooks/garden/useGardenDomains.ts",
     "./hooks/garden/useGardenOperations": "./src/hooks/garden/useGardenOperations.ts",
+    "./hooks/garden/useAwaitingJoinRequests": "./src/hooks/garden/useAwaitingJoinRequests.ts",
     "./hooks/garden/useGardenJoinRequests": "./src/hooks/garden/useGardenJoinRequests.ts",
     "./modules/agent-reporting": "./src/modules/agent-reporting/index.ts",
     "./modules/agent-reporting/kernel-permissions": "./src/modules/agent-reporting/kernel-permissions.ts",

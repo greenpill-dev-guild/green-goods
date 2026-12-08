@@ -9,7 +9,7 @@ import {
   type GardenFiltersState,
   useFilteredGardens,
 } from "@green-goods/shared/hooks/garden/useFilteredGardens";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useAsyncEffect } from "@green-goods/shared/hooks/utils/useAsyncEffect";
 import { useExitPresence } from "@green-goods/shared/hooks/utils/useExitPresence";
 import { logger } from "@green-goods/shared/modules/app/logger";
