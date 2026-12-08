@@ -160,6 +160,7 @@ const config: KnipConfig = {
         // Run by path from script/cli/operations.mjs.
         "script/deploy/conviction-sync.ts",
         "script/deploy/steward-safe-execution.ts",
+        "script/deploy/voucher-golive-endpoints.ts",
       ],
       ignoreDependencies: [
         // Consumed by Solidity through remappings.txt, which TS analysis
