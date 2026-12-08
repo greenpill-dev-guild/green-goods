@@ -10,6 +10,7 @@ generated_from:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
+  - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
@@ -32,11 +33,12 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:9fb40dec740971e5329cbb1f4c0a268a426c48e87e7c91297eb8d326bc11da44"
+source_digest: "sha256:e86dca2303dc9be8993c32bcbe2561f9da692934ce6d4e686b7ed31f42ab36ac"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
+  - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
@@ -74,6 +76,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 
 | Path | Registered methods | Shared constant | Registered in |
 |---|---|---|---|
+| `/api/uploads/commitment-metadata/backup` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.commitmentMetadataBackup` | `routes/commitment-metadata-backup.ts` |
 | `/api/uploads/sign` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.uploadSign` | `routes/upload-sign.ts` |
 | `/public/auth/openfort/recovery-session` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.openfortRecoverySession` | `routes/openfort-recovery.ts` |
 | `/public/commitments/:chainId/impact` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.commitmentImpact` | `routes/public-commitment-impact.ts` |

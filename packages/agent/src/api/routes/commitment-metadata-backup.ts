@@ -20,9 +20,10 @@ const METADATA_LIMIT_BYTES = 64 * 1024;
 const RAW_SHA256_CID = /^bafkrei[a-z2-7]{52}$/;
 
 export function registerCommitmentMetadataBackupRoute(app: Hono, { deps }: ApiRouteContext): void {
-  const path = PUBLIC_AGENT_ROUTES.commitmentMetadataBackup;
-  app.options(path, (c) => publicBrowserCorsPreflight(c, deps));
-  app.post(path, async (c) => {
+  app.options(PUBLIC_AGENT_ROUTES.commitmentMetadataBackup, (c) =>
+    publicBrowserCorsPreflight(c, deps)
+  );
+  app.post(PUBLIC_AGENT_ROUTES.commitmentMetadataBackup, async (c) => {
     const originError = checkOrigin(c, deps);
     if (originError) return publicBrowserCorsResponse(c, deps, originError, 403);
     const rateError = checkRateLimit(c, deps, "commitment_metadata_backup", "backup");
