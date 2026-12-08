@@ -4,6 +4,7 @@ import {
   findInput,
   GRANT_LIMITS,
   outstandingRequirements,
+  type ReportField,
   type ReportRequirement,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { Address, WorkInput } from "@green-goods/shared/types/domain";
@@ -12,8 +13,9 @@ import type { DraftRecord } from "../drafts";
 import { findGarden, type GardenDirectory, isUnlisted, type ReportingGarden } from "../gardens";
 import { filesInProgress } from "../media-intake";
 import { questionId } from "../dialogue-proposal";
-import { closeConversationPrompt } from "../prompts";
+import { closeConversationPrompt, promptsAsked } from "../prompts";
 import { profiledInput, type QuestionProfile } from "../questions";
+import type { ReportingCore } from "../runtime";
 import { EDITABLE_STATES, lifecycleState, questionProfileOf } from "./draft-commit";
 import {
   askField,
@@ -24,6 +26,7 @@ import {
 } from "./field-questions";
 import { askGarden } from "./garden-step";
 import { offerLastReport, type Suggestion } from "./last-report";
+import { isCountInput } from "./story-words";
 import type { ConversationWriter, TurnWriter } from "./writer";
 
 export interface CatalogView {
@@ -87,6 +90,43 @@ export function askAction(
       page,
     },
     () => writer.text("report.askAction", { garden })
+  );
+}
+
+/** Missing amounts that the gardener has already been asked to clarify in this report. */
+export function pendingAmountClarifications(
+  core: ReportingCore,
+  draft: DraftRecord
+): ReadonlySet<ReportField> {
+  const { details, timeSpentMinutes } = draft.content;
+  const profile = questionProfileOf(core, draft);
+  return new Set(
+    promptsAsked(core, "draft", draft.id).flatMap(({ kind, fieldKey }): ReportField[] => {
+      if (kind === "clarify_time" && timeSpentMinutes === null) return ["timeSpentMinutes"];
+      if (kind !== "clarify_count" || !fieldKey || details[fieldKey] !== undefined) return [];
+      const definition = findInput(draft.snapshot, fieldKey);
+      if (!definition) return [];
+      const input = profiledInput(profile, definition, details);
+      return isCountInput(input, profile, details) ? [`details.${fieldKey}`] : [];
+    })
+  );
+}
+
+/** Keeps the amount pending until the gardener answers the clarification. */
+export function askAmountClarification(
+  writer: ConversationWriter,
+  draft: DraftRecord,
+  fieldKey?: string
+): void {
+  writer.ask(
+    {
+      subjectKind: "draft",
+      resourceId: draft.id,
+      resourceRevision: draft.revision,
+      kind: fieldKey ? "clarify_count" : "clarify_time",
+      fieldKey,
+    },
+    () => writer.text(fieldKey ? "report.askExactCount" : "report.askTime")
   );
 }
 
@@ -347,13 +387,15 @@ export function promptNextStepFor(
   if ((first === "garden" || first === "action") && offerLastReport(writer, draft, suggestion))
     return;
   const profile = questionProfileOf(writer.core, draft);
-  askRequirement(
-    writer,
-    draft,
-    nextRequirement(requirements, draft, profile, prefer),
-    view,
-    account
-  );
+  const next = nextRequirement(requirements, draft, profile, prefer);
+  if (next.kind === "detail" || next.kind === "time") {
+    const pending = pendingAmountClarifications(writer.core, draft);
+    if (next.kind === "time" && pending.has("timeSpentMinutes"))
+      return askAmountClarification(writer, draft);
+    if (next.kind === "detail" && pending.has(`details.${next.key}`))
+      return askAmountClarification(writer, draft, next.key);
+  }
+  askRequirement(writer, draft, next, view, account);
 }
 
 const CHOICE_INPUTS = new Set<WorkInput["type"]>(["select", "multi-select", "band"]);

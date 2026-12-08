@@ -157,6 +157,7 @@ export const EN_REPORTING_COPY = {
   "report.askChoice": "{title}",
   "report.askMulti": "{title} You can pick more than one, for example: 1, 3.",
   "report.askText": "{title}",
+  "report.askExactCount": "What was the exact count?",
   "report.askTime": "How much time did you spend on this work? For example: 2 hours or 45 minutes.",
   "report.askTimeUnit": "Was that {value} hours or {value} minutes?",
   "report.hours": "Hours",

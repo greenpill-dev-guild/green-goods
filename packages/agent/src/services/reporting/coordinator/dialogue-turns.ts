@@ -36,6 +36,8 @@ const QUESTION_KINDS = new Set([
   "fields",
   "time",
   "time_unit",
+  "clarify_count",
+  "clarify_time",
   "title",
   "feedback",
   "evidence",

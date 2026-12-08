@@ -24,6 +24,11 @@ import {
   PASSKEY_RP_NAME,
 } from "../public-contracts/passkey-directory";
 import { getPimlicoBundlerUrl } from "./pimlico";
+import {
+  ENS_NAME_REGISTRATION_METHOD,
+  type EnsNameRegistration,
+  parseEnsNameRegistration,
+} from "../public-contracts/ens-registration";
 
 // ============================================================================
 // RP ID CONFIGURATION
@@ -165,6 +170,30 @@ export async function readPasskeyDisplayNames(chainId: number, addresses: readon
   return names.map((name: unknown) =>
     typeof name === "string" && isRegistrablePasskeyName(name) ? displayablePasskeyName(name) : null
   );
+}
+
+export async function readEnsNameRegistration(input: {
+  account: Address;
+  userName: string;
+  requestGrant?: boolean;
+}): Promise<EnsNameRegistration> {
+  const url = passkeyDirectoryUrl(readPasskeyServerEnv());
+  if (!url) return { status: "off" };
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: ENS_NAME_REGISTRATION_METHOD,
+      params: [input],
+    }),
+    signal: AbortSignal.timeout(DIRECTORY_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error("Username registration is unavailable");
+  const body = (await response.json()) as { result?: unknown; error?: { code?: unknown } } | null;
+  if (body?.error?.code === -32601) return { status: "off" };
+  return parseEnsNameRegistration(body?.result);
 }
 
 /** Keep the directory's recipe alongside the SDK's validated/decoded result, which drops extra fields. */

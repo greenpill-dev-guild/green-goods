@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { setControl } from "../../services/reporting/controls";
+import { reportingText } from "../../services/reporting/copy";
 import { createModelInterpreter } from "../../services/reporting/interpretation";
 import { extractWithOpenAI } from "../../services/reporting/model-extraction";
 import { loadDraft } from "../../services/reporting/drafts";
 import { openPrompt } from "../../services/reporting/prompts";
+import { SCENARIOS } from "./driver/dialogue-corpus";
 import { planting, snapshot, TAS } from "./support/fixtures";
 import { ADA, Harness } from "./support/harness";
+import { shadedPhoto } from "./support/media";
 
 /**
  * Whole stories read against the activity's own fields, through the real OpenAI adapter with its
@@ -273,5 +277,129 @@ describe("a whole story, read with a model", () => {
     const replies = await harness.say(ADA, "the big ones");
     expect(replies.at(-1)).toContain("Main species");
     expect(report().content.details).toEqual({ seedlings: 12 });
+  });
+});
+
+describe("the approved dozen and half-day answers", () => {
+  const opening = {
+    en: "Today I worked in the garden.",
+    es: "Hoy trabajé en el jardín.",
+    pt: "Hoje trabalhei no jardim.",
+  };
+  const cases = SCENARIOS.filter(
+    (scenario) => scenario.id === "amount-a-dozen" || scenario.id === "amount-half-a-day"
+  ).flatMap((scenario) =>
+    (["en", "es", "pt"] as const).flatMap((locale) =>
+      scenario.text[locale].map((text, index) => ({
+        locale,
+        text,
+        time: scenario.id === "amount-half-a-day",
+        exact: scenario.id === "amount-a-dozen" && index === 0,
+      }))
+    )
+  );
+
+  const timeUnitCases = cases
+    .filter((entry) => entry.time)
+    .map((entry) => ({ ...entry, unit: true }));
+
+  it.each([
+    ...cases.map((entry) => ({ ...entry, unit: false })),
+    ...timeUnitCases,
+  ])("$locale: $text (unit follow-up: $unit)", async ({ locale, text, time, exact, unit }) => {
+    const field = time ? "timeSpentMinutes" : "details.seedlings";
+    const unsure = time ? "I do not know the exact time" : "I do not know the exact count";
+    const model = recordedModel([
+      {
+        intent: "report_content",
+        gardenKey: null,
+        actionUID: null,
+        facts: [fact(field, time ? 720 : 12, unsure)],
+      },
+    ]);
+    harness = new Harness({ interpreter: model.interpreter });
+    const person = { ...ADA, locale };
+    await harness.say(person, opening[locale]);
+    await harness.press(person, reportingText(locale, "consent.agree"));
+    await harness.say(person, "1");
+    await harness.say(person, "1");
+    if (time) {
+      await harness.say(person, "12");
+      await harness.say(person, "2");
+      expect(report().question).toBe("time");
+      if (unit) {
+        await harness.say(person, "2");
+        expect(report().question).toBe("time_unit");
+      }
+    } else {
+      expect(report()).toMatchObject({ question: "field", field: "seedlings" });
+    }
+    setControl(harness.core, "model_processing", true, {
+      actor: "fixture",
+      reason: "check for guessed amounts",
+    });
+
+    const replies = await harness.say(person, text);
+    expect(model.sent).toHaveLength(0);
+    const { content } = report();
+    if (exact) {
+      expect(content.details.seedlings).toBe(12);
+      expect(content.provenance[field]).toMatchObject({
+        origin: "gardener",
+        gardenerStated: true,
+        original: text,
+      });
+      return;
+    }
+    const pending = time
+      ? { question: "clarify_time", content: { timeSpentMinutes: null } }
+      : { question: "clarify_count", field: "seedlings", content: { details: {} } };
+    expect(report()).toMatchObject(pending);
+    expect(content.details.seedlings).toBe(time ? 12 : undefined);
+    expect(replies).toContain(
+      reportingText(locale, time ? "report.askTime" : "report.askExactCount")
+    );
+    if (
+      locale === "en" &&
+      (text === "about a dozen seedlings" || (unit && text === "half a day"))
+    ) {
+      await harness.say(person, "EDIT");
+      await harness.press(person, time ? reportingText(locale, "edit.time") : "Seedlings planted");
+      expect(report()).toMatchObject(pending);
+    }
+    if (time && unit) {
+      await harness.say(person, "3");
+      expect(report()).toMatchObject(pending);
+    }
+    await harness.say(person, unsure);
+    expect(model.sent).toHaveLength(0);
+    expect(report()).toMatchObject(pending);
+    if (time && unit) {
+      await harness.say(person, "2");
+      expect(report()).toMatchObject(pending);
+    }
+    if (!time) expect(report().content.details.seedlings).toBeUndefined();
+
+    // A photo's caption takes the message path, which can still call the model.
+    if (
+      locale === "en" &&
+      (text === "about a dozen seedlings" || (unit && text === "half a day"))
+    ) {
+      harness.mediaFiles.set("photo-1", await shadedPhoto(1));
+      await harness.say(person, unsure, {
+        media: [{ providerMediaId: "photo-1", declaredMime: "image/jpeg" }],
+      });
+      expect(model.sent).toHaveLength(1);
+      expect(report()).toMatchObject(pending);
+      if (!time) expect(report().content.details.seedlings).toBeUndefined();
+    }
+
+    if (time) {
+      await harness.say(person, locale === "en" ? "3 hours" : "3 horas");
+      expect(report().content.timeSpentMinutes).toBe(180);
+    } else {
+      await harness.say(person, locale === "en" ? "We planted 11 seedlings" : "11");
+      expect(report().content.details.seedlings).toBe(11);
+    }
   });
 });
