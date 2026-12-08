@@ -19,6 +19,29 @@ const singular = (word: string) =>
 /** A word as the reader compares it. */
 export const wordKey = (word: string) => singular(fold(word));
 
+const APPROXIMATE_DOZENS = [
+  /^(?:about|around|roughly|approximately) (?:a|one) dozen(?: seedlings?)?$/u,
+  /^(?:como|cerca de|alrededor de|aproximadamente|mas o menos) una docena(?: de plantulas)?$/u,
+  /^(?:mais ou menos|cerca de|aproximadamente) uma duzia(?: de mudas)?$/u,
+];
+const HALF_DAYS = [
+  /^(?:it took )?half (?:a|the) day$/u,
+  /^(?:me tomo )?medio[ -]dia$/u,
+  /^(?:levou )?(?:meio[ -]dia|metade do dia)$/u,
+];
+
+/** Standalone spoken amounts whose meaning the report can decide from its open question. */
+export function spokenAmount(text: string): 12 | "approximate-dozen" | "half-day" | null {
+  const answer = fold(text.trim())
+    .replace(/[.!]+$/u, "")
+    .trimEnd()
+    .replace(/\s+/gu, " ");
+  if (/^(?:a dozen|one dozen|una docena|uma duzia)$/u.test(answer)) return 12;
+  if (APPROXIMATE_DOZENS.some((phrase) => phrase.test(answer))) return "approximate-dozen";
+  if (HALF_DAYS.some((phrase) => phrase.test(answer))) return "half-day";
+  return null;
+}
+
 const words = (list: string) => new Set(list.split(/\s+/u).filter(Boolean).map(wordKey));
 
 /** Who did the work. */

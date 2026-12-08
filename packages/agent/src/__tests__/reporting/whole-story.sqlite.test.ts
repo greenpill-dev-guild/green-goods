@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { setControl } from "../../services/reporting/controls";
+import { reportingText } from "../../services/reporting/copy";
 import { createModelInterpreter } from "../../services/reporting/interpretation";
 import { extractWithOpenAI } from "../../services/reporting/model-extraction";
 import { loadDraft } from "../../services/reporting/drafts";
 import { openPrompt } from "../../services/reporting/prompts";
+import { SCENARIOS } from "./driver/dialogue-corpus";
 import { planting, snapshot, TAS } from "./support/fixtures";
 import { ADA, Harness } from "./support/harness";
 
@@ -273,5 +276,78 @@ describe("a whole story, read with a model", () => {
     const replies = await harness.say(ADA, "the big ones");
     expect(replies.at(-1)).toContain("Main species");
     expect(report().content.details).toEqual({ seedlings: 12 });
+  });
+});
+
+describe("the approved dozen and half-day answers", () => {
+  const opening = {
+    en: "Today I worked in the garden.",
+    es: "Hoy trabajé en el jardín.",
+    pt: "Hoje trabalhei no jardim.",
+  };
+  const cases = SCENARIOS.filter(
+    (scenario) => scenario.id === "amount-a-dozen" || scenario.id === "amount-half-a-day"
+  ).flatMap((scenario) =>
+    (["en", "es", "pt"] as const).flatMap((locale) =>
+      scenario.text[locale].map((text, index) => ({
+        locale,
+        text,
+        time: scenario.id === "amount-half-a-day",
+        exact: scenario.id === "amount-a-dozen" && index === 0,
+      }))
+    )
+  );
+
+  it.each(cases)("$locale: $text", async ({ locale, text, time, exact }) => {
+    const field = time ? "timeSpentMinutes" : "details.seedlings";
+    const model = recordedModel([
+      {
+        intent: "report_content",
+        gardenKey: null,
+        actionUID: null,
+        facts: [fact(field, time ? 720 : 12, text, time ? null : "seedlings")],
+      },
+    ]);
+    harness = new Harness({ interpreter: model.interpreter });
+    const person = { ...ADA, locale };
+    await harness.say(person, opening[locale]);
+    await harness.press(person, reportingText(locale, "consent.agree"));
+    await harness.say(person, "1");
+    await harness.say(person, "1");
+    if (time) {
+      await harness.say(person, "12");
+      await harness.say(person, "2");
+      expect(report().question).toBe("time");
+    } else {
+      expect(report()).toMatchObject({ question: "field", field: "seedlings" });
+    }
+    setControl(harness.core, "model_processing", true, {
+      actor: "fixture",
+      reason: "check for guessed amounts",
+    });
+
+    const replies = await harness.say(person, text);
+    expect(model.sent).toHaveLength(0);
+    const { content } = report();
+    if (exact) {
+      expect(content.details.seedlings).toBe(12);
+      expect(content.provenance[field]).toMatchObject({
+        origin: "gardener",
+        gardenerStated: true,
+        original: text,
+      });
+    } else if (time) {
+      expect(content.timeSpentMinutes).toBeNull();
+      expect(report().question).toBe("time");
+      expect(replies).toContain(reportingText(locale, "report.askTime"));
+      await harness.say(person, locale === "en" ? "3 hours" : "3 horas");
+      expect(report().content.timeSpentMinutes).toBe(180);
+    } else {
+      expect(content.details.seedlings).toBeUndefined();
+      expect(report()).toMatchObject({ question: "field", field: "seedlings" });
+      expect(replies).toContain(reportingText(locale, "report.askExactCount"));
+      await harness.say(person, "11");
+      expect(report().content.details.seedlings).toBe(11);
+    }
   });
 });

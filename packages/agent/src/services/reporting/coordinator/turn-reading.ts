@@ -12,6 +12,7 @@ import type { ReportingCore } from "../runtime";
 import type { TurnContext, TurnPlan } from "./context";
 import { interpretTurn } from "./dialogue-context";
 import { readStory } from "./story-answers";
+import { spokenAmount } from "./story-words";
 
 /**
  * What models read in one turn, inside one deadline and in at most two calls. A message is read
@@ -82,7 +83,10 @@ export function unansweredWords(
     const input = snapshot?.definition.inputs.find(({ key }) => key === prompt.fieldKey);
     // A text field takes any words as its answer.
     if (prompt.kind === "field" && input?.type !== "number") return null;
-    const amount = prompt.kind === "time" ? parseDurationAnswer(text) : parseNumberAnswer(text);
+    const time = prompt.kind === "time";
+    // These answers already tell us to ask for a value in the field's own terms.
+    if (spokenAmount(text) === (time ? "half-day" : "approximate-dozen")) return null;
+    const amount = time ? parseDurationAnswer(text) : parseNumberAnswer(text);
     // A bare number at the time question is asked its unit; that needs no model either.
     if (amount.ok || amount.reason === "unit_required") return null;
     const named = readStory(text, {

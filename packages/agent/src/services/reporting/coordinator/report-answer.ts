@@ -1,4 +1,5 @@
 import {
+  type AnswerResult,
   type FieldChange,
   findInput,
   parseDurationAnswer,
@@ -26,7 +27,7 @@ import { askField, fieldHint, fieldQuestionText } from "./field-questions";
 import { askAction, askAnotherGarden, gardenLabel, promptNextStep } from "./prompting";
 import { frozenReply } from "./report-commands";
 import { handleReportMessage } from "./report-message";
-import { namesTheCount } from "./story-words";
+import { namesTheCount, spokenAmount } from "./story-words";
 import {
   adoptAction,
   apply,
@@ -246,6 +247,8 @@ export function handleReportAnswer(
       const counted = asked
         .map((field) => findInput(work.snapshot, field.slice("details.".length)))
         .find((input) => input?.type === "number");
+      if (counted && text && spokenAmount(text) === "approximate-dozen")
+        return writer.say("report.askExactCount");
       if (isGreeting(text)) writer.say("chat.hello");
       else if (counted) writer.say("report.explainNumberPlain", { title: counted.title, unit: "" });
       return promptNextStep(writer, draft, external.catalog);
@@ -260,13 +263,17 @@ export function handleReportAnswer(
       // Read with the unit the report's profile gives the field, if it gives one.
       const profile = questionProfileOf(core, draft);
       const input = profiledInput(profile, definition, work.content.details);
-      const answer = option
+      const spoken = input.type === "number" && text && !option ? spokenAmount(text) : null;
+      if (spoken === "approximate-dozen") return writer.say("report.askExactCount");
+      const answer: AnswerResult = option
         ? {
             ok: true as const,
             value: input.type === "multi-select" ? [option.value] : option.value,
             original: option.label,
           }
-        : parseFieldAnswer(input, text ?? "", presentedKeys(prompt));
+        : typeof spoken === "number"
+          ? { ok: true as const, value: spoken, original: text?.trim() ?? "" }
+          : parseFieldAnswer(input, text ?? "", presentedKeys(prompt));
       // An answer with more words than the value is read for every fact it names: "12 trees" at
       // the participants question counts trees. Words the reader cannot account for are not an
       // answer, so the first number in them is never taken on its own.
@@ -333,6 +340,7 @@ export function handleReportAnswer(
       break;
     }
     case "time": {
+      if (text && spokenAmount(text) === "half-day") return writer.say("report.askTime");
       const duration = parseDurationAnswer(text ?? "");
       if (duration.ok) {
         work.answered = "timeSpentMinutes";
