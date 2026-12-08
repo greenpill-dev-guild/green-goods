@@ -198,10 +198,10 @@ export const RemoveConfirm: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const removeTrigger = await canvas.findByRole("button", {
-      name: /Remove chidinma\.greengoods\.eth from garden/i,
+      name: /Remove chidinma from garden/i,
     });
     await userEvent.click(removeTrigger);
-    await expect(canvas.getByText("Remove chidinma.greengoods.eth?")).toBeVisible();
+    await expect(await canvas.findByText("Remove chidinma?")).toBeVisible();
     await expect(canvas.getByText("Their approved work stays on record.")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Cancel" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Remove" })).toBeVisible();
