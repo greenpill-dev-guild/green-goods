@@ -220,8 +220,7 @@ describe("beta sponsorship endpoint", () => {
     const upstream = vi.fn(async () =>
       Response.json({ jsonrpc: "2.0", id: 7, result: paymasterData })
     );
-    let signedMessage: string | undefined;
-    const verify = vi.fn(async ({ message }: { message: string }) => message === signedMessage);
+    const verify = vi.fn<(input: { message: string }) => Promise<boolean>>();
     registerBetaSponsorshipRoute(
       betaApp,
       { ...config, fetch: upstream as unknown as typeof fetch },
@@ -247,7 +246,7 @@ describe("beta sponsorship endpoint", () => {
     expect(initial.status).toBe(200);
     expect(initial.headers.get("Access-Control-Allow-Origin")).toBe(origin);
     const challenge = (await initial.json()) as { message: string; expiresAt: number };
-    signedMessage = challenge.message;
+    verify.mockImplementation(async ({ message }) => message === challenge.message);
     const walletProof = { signature: "0x1234", expiresAt: challenge.expiresAt };
 
     expect((await post(base, draft(joinOperation))).status).toBe(401);
