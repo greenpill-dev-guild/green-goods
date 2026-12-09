@@ -17,6 +17,7 @@ export const VOUCHER_CONTRACTS = [
   { name: "VoucherServiceConsentLib", source: "src/lib/VoucherService/VoucherServiceConsentLib.sol" },
   { name: "VoucherServiceResultLib", source: "src/lib/VoucherService/VoucherServiceResultLib.sol" },
   { name: "VoucherRedemptionTransfers", source: "src/libraries/VoucherRedemptionTransfers.sol" },
+  { name: "VoucherEscrowLib", source: "src/lib/VoucherService/VoucherEscrowLib.sol" },
   ...["VoucherEntitlementModule", "VoucherRedemptionModule", "GnosisVoucherAdapter", "GnosisVoucherEscrow"].map(
     (name) => ({ name, source: `src/modules/${name}.sol` }),
   ),
@@ -212,19 +213,18 @@ export function loadVoucherArtifacts(root: string): VoucherArtifacts {
     ]),
   );
 }
-function artifactFor(name: string, artifacts: VoucherArtifacts, manifest: VoucherManifest): VoucherArtifact {
-  const artifact = artifacts[name];
+function artifactFor(name: string, artifact: VoucherArtifact, build: VoucherManifest["build"]): VoucherArtifact {
   if (!artifact?.bytecode?.object || !artifact.deployedBytecode?.object) throw new Error(`Missing artifact ${name}`);
   const metadata = artifact.metadata;
   const source = VOUCHER_CONTRACTS.find((contract) => contract.name === name)!.source;
   if (JSON.stringify(metadata?.settings?.compilationTarget) !== JSON.stringify({ [source]: name }))
     throw new Error(`Unexpected production compilation target ${name}`);
   if (
-    metadata?.compiler?.version?.split("+")[0] !== manifest.build.solc ||
+    metadata?.compiler?.version?.split("+")[0] !== build.solc ||
     metadata.settings.optimizer.enabled !== true ||
-    metadata.settings.optimizer.runs !== manifest.build.optimizerRuns ||
+    metadata.settings.optimizer.runs !== build.optimizerRuns ||
     metadata.settings.viaIR !== true ||
-    metadata.settings.evmVersion !== manifest.build.evmVersion
+    metadata.settings.evmVersion !== build.evmVersion
   )
     throw new Error(`Not reviewed production artifact ${name}`);
   if (Object.keys(metadata.settings.libraries ?? {}).length) throw new Error(`Already-linked artifact ${name}`);
@@ -251,8 +251,13 @@ function artifactFor(name: string, artifacts: VoucherArtifacts, manifest: Vouche
 }
 export function inspectVoucherArtifacts(artifacts: VoucherArtifacts, manifest: VoucherManifest) {
   return Object.fromEntries(
-    VOUCHER_CONTRACTS.map(({ name }) => [name, voucherDigest(artifactFor(name, artifacts, manifest))]),
+    VOUCHER_CONTRACTS.map(({ name }) => [name, voucherDigest(artifactFor(name, artifacts[name], manifest.build))]),
   );
+}
+
+export function loadVoucherArtifact(root: string, name: string, build: VoucherManifest["build"]): VoucherArtifact {
+  const artifact = JSON.parse(readFileSync(path.join(root, `${name}.sol`, `${name}.json`), "utf8"));
+  return artifactFor(name, artifact, build);
 }
 export function buildVoucherPlan(input: unknown, artifacts: VoucherArtifacts, sourceCommit: string): VoucherPlan {
   const { manifest, missing } = inspectVoucherManifest(input);
@@ -269,6 +274,7 @@ export function buildVoucherPlan(input: unknown, artifacts: VoucherArtifacts, so
     ],
     gnosis: [
       ["VoucherRedemptionTransfers", "library"],
+      ["VoucherEscrowLib", "library"],
       ["GnosisVoucherAdapter", "implementation"],
       ["GnosisVoucherAdapter", "proxy"],
       ["GnosisVoucherEscrow", "implementation"],

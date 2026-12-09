@@ -13,7 +13,7 @@ import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults
 import { useDepositPlan, useVaultDeposit } from "@green-goods/shared/hooks/vault/useVaultDeposit";
 import { useTxErrorMessages } from "@green-goods/shared/hooks/utils/useTxErrorMessages";
 import { TxHoldFeedback } from "@green-goods/shared/components/feedback/TxInlineFeedback";
-import { useAppKit } from "@green-goods/shared/providers/AppKitProvider";
+import { useWalletModal } from "@green-goods/shared/hooks/auth/useWalletModalOpen";
 import type { PublicFundingIntentKind } from "@green-goods/shared/public-contracts/core";
 import type { Address } from "@green-goods/shared/types/domain";
 import { truncateAddress } from "@green-goods/shared/utils/blockchain/address";
@@ -34,7 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { parseUnits } from "viem";
 import { InlineErrorBlock, LoadingBody, UnavailableBody } from "./PublicFundingStates";
-import { EditorialGhostButton, EditorialKicker, EditorialPrimaryButton } from "./atoms";
+import { EditorialGhostButton, EditorialPrimaryButton } from "./atoms";
 import { PublicReadUnavailable } from "./PublicReadUnavailable";
 
 const DAI_SYMBOL = "DAI";
@@ -349,12 +349,12 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
 
   if (!open) return null;
 
-  const kickerText = isDonate
+  const intentText = isDonate
     ? formatMessage({ id: "public.fund.dialog.donate.title", defaultMessage: "Donate" })
     : formatMessage({ id: "public.fund.dialog.endow.title", defaultMessage: "Endow" });
   const titleText = formatMessage(
     { id: "public.fund.card.title", defaultMessage: "{intent} to" },
-    { intent: kickerText }
+    { intent: intentText }
   );
   const pathText = isDonate
     ? formatMessage({
@@ -396,7 +396,6 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
       >
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <EditorialKicker>{`§ ${kickerText.toUpperCase()}`}</EditorialKicker>
             <h2
               id="public-funding-card-title"
               className="font-serif text-xl font-normal leading-[1.1] text-text-strong-950 md:text-2xl"
@@ -577,7 +576,7 @@ function IdleBody(props: IdleBodyProps) {
     onSubmit,
   } = props;
   const { formatMessage } = useIntl();
-  const { open: openWalletModal } = useAppKit();
+  const { openProfile } = useWalletModal();
   const isWeth = selected?.symbol === WETH_SYMBOL;
   const isWethDenomination = denomination === "weth";
 
@@ -753,7 +752,7 @@ function IdleBody(props: IdleBodyProps) {
                   type="button"
                   emphasis="tertiary"
                   size="compact"
-                  onClick={() => openWalletModal()}
+                  onClick={openProfile}
                   className="-my-2 px-1.5 text-[11px] underline"
                 >
                   {formatMessage({ id: "public.fund.card.disconnect", defaultMessage: "Manage" })}

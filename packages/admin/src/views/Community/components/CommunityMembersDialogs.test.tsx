@@ -47,7 +47,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenOperations", () => ({
     isSettlingHold: false,
     available: batchState.available,
     add: batchState.add,
-    signaturesFor: (count: number) => Math.ceil(count / 10),
+    signaturesFor: (roles: readonly GardenRole[]) => Math.ceil(roles.length / 10),
   }),
   useRemoveMemberRoles: () => ({ account: null, check: vi.fn(), remove: vi.fn() }),
   useSubRoleCheck: () => checkSubRoles,

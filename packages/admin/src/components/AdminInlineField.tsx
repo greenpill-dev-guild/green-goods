@@ -15,6 +15,8 @@ export interface AdminInlineFieldProps {
   hint?: string;
   disabled?: boolean;
   required?: boolean;
+  /** Reserve one 16px message line even when optional and without a hint (DL-216). */
+  reserveMessage?: boolean;
   id?: string;
   name?: string;
   type?: string;
@@ -51,6 +53,7 @@ export function AdminInlineField({
   hint,
   disabled,
   required,
+  reserveMessage = false,
   id: idProp,
   name,
   type = "text",
@@ -63,6 +66,7 @@ export function AdminInlineField({
   const inputId = idProp ?? autoId;
   const hasError = Boolean(error);
   const supportingText = error ?? hint;
+  const showMessageLine = Boolean(supportingText || required || reserveMessage);
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
@@ -108,18 +112,20 @@ export function AdminInlineField({
         />
         {action}
       </div>
-      {/* The family's message line: reserved, m3 roles, alert on error. */}
-      <p
-        id={`${inputId}-helper-text`}
-        role={hasError ? "alert" : undefined}
-        className={cn(
-          "gg-field-help gg-field-message",
-          hasError ? "[color:rgb(var(--m3-error))]" : "[color:rgb(var(--m3-on-surface-variant))]",
-          disabled && "[color:rgb(var(--m3-on-surface)/0.38)]"
-        )}
-      >
-        {supportingText}
-      </p>
+      {/* The family's message line: reserved only when hint or validation exists (DL-216). */}
+      {showMessageLine ? (
+        <p
+          id={`${inputId}-helper-text`}
+          role={hasError ? "alert" : undefined}
+          className={cn(
+            "gg-field-help gg-field-message",
+            hasError ? "[color:rgb(var(--m3-error))]" : "[color:rgb(var(--m3-on-surface-variant))]",
+            disabled && "[color:rgb(var(--m3-on-surface)/0.38)]"
+          )}
+        >
+          {supportingText}
+        </p>
+      ) : null}
     </div>
   );
 }

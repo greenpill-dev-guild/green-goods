@@ -19,20 +19,15 @@
  */
 
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
-import type { Address } from "../../types/domain";
 import type { Job } from "../../types/job-queue";
-import { logger } from "../app/logger";
-import type {
-  FlushContext,
-  JobQueueHandle,
-  ProcessJobContext,
-  ProcessJobResult,
-} from "../job-queue/ports";
+import type { FlushContext } from "../job-queue/ports";
 import { type BatchRail, isBatchEnabled } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { commitmentJobPrerequisite } from "./job-identity";
-import type { EvidenceJobPayload } from "./job-types";
+import { isTerminallyFailedJob } from "../job-queue/queue-policy";
+
+export const PROOF_FOLLOWER_CHANGED = "proof-follower-changed";
 
 const ARBITRUM_CEILINGS = {
   maxCalls: 2,
@@ -91,6 +86,12 @@ function isSendBehindProof(
   );
 }
 
+/** The durable confirmation job is the source of the proof's pairing. */
+export function proofFollowerOf(lead: Pick<Job, "id" | "kind">, jobs: readonly Job[]) {
+  const followers = jobs.filter((job) => !job.synced && isSendBehindProof(lead, job));
+  return followers.find((job) => !isTerminallyFailedJob(job)) ?? followers[0];
+}
+
 /**
  * The proof and the send of one Add and Send, when `jobId` is either and both
  * still wait in the queue.
@@ -102,10 +103,10 @@ export function proofAndSendPair(
   const waiting = jobs.filter((job) => !job.synced);
   const self = waiting.find((job) => job.id === jobId);
   if (!self) return null;
-  const send =
-    self.kind === "evidence" ? waiting.find((job) => isSendBehindProof(self, job)) : self;
-  const proof = send && waiting.find((job) => isSendBehindProof(job, send));
-  return proof && send ? { proof, send } : null;
+  const proof =
+    self.kind === "evidence" ? self : waiting.find((job) => isSendBehindProof(job, self));
+  const send = proof && proofFollowerOf(proof, waiting);
+  return proof && send && (jobId === proof.id || jobId === send.id) ? { proof, send } : null;
 }
 
 /** The background flush's pairing (`FlushContext.sendsWith`): only a proof and its send. */
@@ -116,66 +117,4 @@ export function sendsWithProof(
     isSendBehindProof(lead, follower)
       ? proofAndSendBudget(sender, lead.chainId || DEFAULT_CHAIN_ID)
       : Promise.resolve(null);
-}
-
-/**
- * Send Now on either half of an Add and Send, where the rail sends both as one
- * request: both get a fresh run and go together, and the result is the one of
- * the half the person pressed. Null when the act goes on its own.
- */
-export async function sendWithItsPartner(
-  queue: Pick<JobQueueHandle, "getJobs" | "retryJob" | "processTogether">,
-  input: { owner: string; jobId: string; context: ProcessJobContext }
-): Promise<ProcessJobResult | null> {
-  const { owner, jobId, context } = input;
-  const pair = proofAndSendPair(await queue.getJobs(owner), jobId);
-  const budget = pair
-    ? await proofAndSendBudget(context.transactionSender, pair.proof.chainId || DEFAULT_CHAIN_ID)
-    : null;
-  if (!pair || !budget) return null;
-  await queue.retryJob(pair.proof.id);
-  await queue.retryJob(pair.send.id);
-  const sent = await queue.processTogether(pair.proof.id, pair.send.id, context, budget);
-  return jobId === pair.send.id ? sent.follower : sent.lead;
-}
-
-/**
- * Add and Send's second act, queued behind the proof it goes after: two calls,
- * which a listed passkey or atomic wallet sends as one request and anyone else
- * with two signatures. Queued now rather than once the proof lands, so the send
- * is kept whatever happens to the screen: an offline add, a reload, a try the
- * queue repeats. The queue refuses a second, different send for the same
- * promise, so a send already queued there stands and this one is left out.
- *
- * Any other refusal takes the proof back out of the queue and rejects, so Add
- * and Send never quietly becomes Add: the form stays with its draft. Only a
- * proof already on its way, which can't be taken back, goes on alone, and the
- * promise then offers the send.
- */
-export async function queueSendAfterProof(
-  queue: Pick<JobQueueHandle, "addJob" | "discardJob">,
-  input: { proof: EvidenceJobPayload; proofJobId: string; owner: Address; chainId: number }
-): Promise<string | undefined> {
-  const { proof, proofJobId, owner, chainId } = input;
-  try {
-    return await queue.addJob(
-      "confirmation",
-      {
-        action: "submit",
-        commitmentId: proof.commitmentId,
-        gardenAddress: proof.gardenAddress,
-        afterEvidenceJobId: proofJobId,
-      },
-      owner,
-      { chainId }
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.startsWith("offline_job_identity_conflict:")) return undefined;
-    if (await queue.discardJob(proofJobId).catch(() => false)) throw error;
-    logger.warn("[proof-and-send] Add and Send's send was not queued; the proof goes alone", {
-      error: message,
-    });
-    return undefined;
-  }
 }

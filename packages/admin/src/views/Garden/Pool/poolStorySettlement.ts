@@ -38,7 +38,7 @@ const G = 10n ** 18n;
 const STORY_GDOLLAR = "0x62b8b11039fcfe5ab0c56e502b1c372a3d2a9c7a" as Address;
 
 const STORY_PAYER_SAFE = "0xe41a1e446644034f24a4b2e1bfb28fd414dbc66d" as Address;
-const STORY_BENEFICIARY_SAFE = "0xa23716f7b0dbbb0387fb1274f1ae8247670dcc37" as Address;
+export const STORY_BENEFICIARY_SAFE = "0xa23716f7b0dbbb0387fb1274f1ae8247670dcc37" as Address;
 
 export function storySettlementPlan(
   overrides: Partial<SettlementChainPlan> = {}
@@ -82,6 +82,8 @@ export function storySettlementDisbursement(
     cancelledFromState: null,
     dispatchedAt: null,
     acknowledgmentPending: false,
+    executionKey: null,
+    commandMessageId: null,
     ...overrides,
   };
 }
@@ -96,6 +98,8 @@ export function storyCommitmentSettlement(
     chain?: Partial<CommitmentSettlementChainState> | null;
     /** Why the paying Safe can't send a transfer; by default nothing holds one. */
     transferBlock?: SettlementWorkflowInput["transferBlock"];
+    /** Celo's record of each command; none by default, as if every send were still in transit. */
+    celoExecution?: SettlementWorkflowInput["celoExecution"];
   } = {}
 ): CommitmentSettlementController {
   const commitment = storyCommitment({
@@ -145,7 +149,12 @@ export function storyCommitmentSettlement(
     canRequeueOrCancel: true,
     resolved: true,
   };
-  const { chain: _chain, transferBlock = () => null, ...rest } = overrides;
+  const {
+    chain: _chain,
+    transferBlock = () => null,
+    celoExecution = () => null,
+    ...rest
+  } = overrides;
   const workflow =
     overrides.workflow ??
     selectSettlementWorkflow({
@@ -169,6 +178,8 @@ export function storyCommitmentSettlement(
       isActing: false,
       proposalPending: false,
       transferBlock,
+      celoExecution,
+      payInOneCall: rest.payInOneCall === true,
       now: Number(STORY_NOW),
     });
   return {
@@ -193,6 +204,7 @@ export function storyCommitmentSettlement(
     funding: storyPoolFunding(),
     authority,
     acts: {
+      pay: noop,
       createPlan: noop,
       finalizePlan: noop,
       prepareBeneficiary: noop,
@@ -202,6 +214,10 @@ export function storyCommitmentSettlement(
       requeue: noop,
       cancel: noop,
     },
+    payInOneCall: false,
+    paymentLines: [],
+    paymentFee: { sponsored: false, wei: null, unavailable: false },
+    messageTx: () => null,
     lastAct: null,
     isActing: false,
     refetch: async () => undefined,

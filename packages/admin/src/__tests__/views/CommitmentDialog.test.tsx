@@ -43,6 +43,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController", () => ({
   useCommitmentDialogController: () => mocks.controller!,
+  // A request's TSV reward section has its own coverage; these records show none.
+  useRequestVoucherReward: () => null,
 }));
 
 // A promise's voucher outcomes come from the member's service read, proven where it is built.
@@ -266,6 +268,7 @@ function controller(overridesWithCommitment: ControllerOverrides = {}): Commitme
     isDue: false,
     hasPendingJob: false,
     can: can(),
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,
@@ -714,7 +717,10 @@ describe("CommitmentDialogPanel (W10)", () => {
     };
     const editReward = () => screen.queryByRole("button", { name: "Edit Reward" });
 
-    mocks.controller = controller({ commitment: untaken });
+    mocks.controller = controller({
+      commitment: untaken,
+      metadata: { version: 1, title: "Repair tool handles" },
+    });
     const alone = renderPanel();
     expect(editReward()).toBeInTheDocument();
     alone.unmount();
@@ -758,6 +764,35 @@ describe("CommitmentDialogPanel (W10)", () => {
     mocks.controller = controller({ commitment: { ...untaken, onchainState: "ACCEPTED" } });
     renderPanel();
     expect(editReward()).not.toBeInTheDocument();
+  });
+
+  it("keeps the G$ edit from changing a promise with a separate USDC reward", () => {
+    mocks.controller = controller({
+      commitment: {
+        direction: "REQUEST",
+        onchainState: "REQUESTED",
+        derivedState: "REQUESTED",
+        state: "REQUESTED",
+        considerationRail: "CELO_SETTLEMENT",
+        considerationAmount: 38_865n * 10n ** 18n,
+      },
+      metadata: {
+        version: 1,
+        title: "Repair tool handles",
+        rewardLegs: [
+          {
+            version: 2,
+            chainId: 42161,
+            token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+            amount: "20000000",
+          },
+        ],
+      },
+    });
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: "Edit Reward" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Confirmers" })).toBeInTheDocument();
   });
 
   it("sets Expire apart from the routine acts, in its own row", () => {
@@ -867,6 +902,26 @@ describe("CommitmentDialogPanel (W10)", () => {
     );
     const acts = mocks.controller!.acts;
     await waitFor(() => expect(acts.markReady).toHaveBeenCalledWith("because"));
+  });
+
+  it.each([
+    ["checking", /checking whether this promise can be marked ready/i],
+    ["incomplete", /latest decisions for linked work must be recorded/i],
+    ["unavailable", /couldn.t check whether this promise can be marked ready/i],
+  ] as const)("explains the %s Mark Ready check without blocking cancellation", (status, message) => {
+    mocks.controller = controller({
+      can: can({ markReady: false, cancel: true }),
+      markReadyStatus: status,
+    });
+    renderPanel();
+
+    expect(screen.getByRole("button", { name: /mark ready/i })).toBeDisabled();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+    if (status === "unavailable") {
+      fireEvent.click(screen.getByRole("button", { name: /read again/i }));
+      expect(mocks.controller?.refetch).toHaveBeenCalledOnce();
+    }
   });
 
   it("confirms steward reconciliation without exposing raw decision ids", async () => {
@@ -1020,6 +1075,30 @@ describe("CommitmentDialogPanel (W10)", () => {
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/garden\/pool\?gardenId=/)
     );
+  });
+
+  // PRD-1648: a refetch that failed after a payout went out replaced the read promise with
+  // "couldn't be loaded" until the steward refreshed the page.
+  it("keeps a read promise on screen with a refresh note when a refresh fails", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ refreshFailed: true, readAt: 1_771_800_000_000, refetch });
+    renderPanel();
+    expect(screen.queryByText(/couldn.t be loaded/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("pool-refresh-alert")).toHaveTextContent(
+      /Couldn.t refresh this promise\. Showing what was read at .+\. It tries again on its own\./
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read Again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("says a first read failed rather than calling the link stale", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ commitment: null, detail: null, isError: true, refetch });
+    renderPanel();
+    expect(screen.getByText(/couldn.t reach the promise.s records/i)).toBeInTheDocument();
+    expect(screen.queryByText(/link is stale/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^retry$/i }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it("names the fulfilled path and reason once confirmed", () => {

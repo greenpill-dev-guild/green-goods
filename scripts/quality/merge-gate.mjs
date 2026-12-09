@@ -14,7 +14,7 @@
 // fetched objects for the selector's mutation analysis, so `.gitattributes` and symlinks change
 // nothing. Whatever the gate cannot classify is critical.
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -166,15 +166,20 @@ function visibleLines(body) {
   return lines;
 }
 
+function matchMarker(line) {
+  const inlineCode = line.match(/^`([^`]+)`[ \t]*$/)?.[1];
+  return (inlineCode ?? line).match(MARKER_LINE);
+}
+
 /** Whether a comment holds a marker-shaped line at all, before anyone's access is looked up. */
 export function hasMarker(comment) {
-  return visibleLines(comment.body).some((line) => MARKER_LINE.test(line));
+  return visibleLines(comment.body).some(matchMarker);
 }
 
 /**
  * The proofs the comments record for this head. A marker counts from an account `canWrite` accepts,
- * outside code blocks and HTML comments, when it names the head by its full SHA. A quoted line
- * starts with `>`, so a quoted marker never counts.
+ * outside code blocks and HTML comments, when it names the head by its full SHA. A marker can be
+ * plain text or a standalone inline code span. A quoted line starts with `>`, so it never counts.
  */
 export function markersFor(comments, headSha, canWrite) {
   const found = { reviewed: false, fullGate: false };
@@ -182,7 +187,7 @@ export function markersFor(comments, headSha, canWrite) {
   for (const comment of comments) {
     if (!canWrite(comment.user?.login)) continue;
     for (const line of visibleLines(comment.body)) {
-      const [, kind, sha] = line.match(MARKER_LINE) ?? [];
+      const [, kind, sha] = matchMarker(line) ?? [];
       if (!kind || sha.toLowerCase() !== head) continue;
       if (kind.toLowerCase() === "reviewed") found.reviewed = true;
       else found.fullGate = true;
@@ -688,7 +693,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   return failed ? 2 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main().then(
     (code) => {
       process.exitCode = code;

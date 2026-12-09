@@ -62,7 +62,12 @@ const mockSliceReady = {
 const mockUsePublicStats = vi.fn();
 const mockUsePublicImpactEvidence = vi.fn();
 const mockUsePublicGardens = vi.fn();
+const mockUseGardens = vi.fn();
 const mockUsePublicCommitmentImpact = vi.fn();
+
+vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
+  useGardens: () => mockUseGardens(),
+}));
 
 vi.mock("@green-goods/shared/hooks/public/usePublicStats", async (importOriginal) => {
   return {
@@ -120,11 +125,9 @@ const messages: Record<string, string> = {
     "Approved submissions bundled into a shareable public record.",
   "public.impact.filters.kind": "Kind",
   "public.impact.filters.domain": "Domain",
-  "public.impact.pipeline.kicker": "§ 01 — The cycle",
   "public.impact.pipeline.title": "From plan to public proof, season after season.",
   "public.impact.pipeline.intro":
     "Each Garden moves through three stages of evidence — and starts again.",
-  "public.impact.ledger.kicker": "§ 02 — Evidence ledger",
   "public.impact.ledger.title": "Recent evidence across Gardens.",
   "public.actions.domain.all": "All",
   "app.domain.tab.solar": "Solar",
@@ -149,6 +152,7 @@ describe("ImpactPage", () => {
     mockUsePublicStats.mockReturnValue({ data: mockStats, isLoading: false });
     mockUsePublicImpactEvidence.mockReturnValue({ data: mockSliceReady, isLoading: false });
     mockUsePublicGardens.mockReturnValue({ data: [], isLoading: false });
+    mockUseGardens.mockReturnValue({ data: [] });
     // § 02 commitments band has its own suite (`commitment-editorial.test.tsx`);
     // here it is pinned to a still-loading read so its figures cannot collide
     // with the proof-marker counts this suite asserts on.
@@ -172,10 +176,12 @@ describe("ImpactPage", () => {
       marker.querySelector("dd")?.textContent,
     ]);
     expect(markers).toEqual([
+      ["Garden members", "12"],
       ["Approved submissions", "30"],
       ["Assessments", "7"],
-      ["Gardens", "5"],
     ]);
+    // The garden count closes the strip as a sentence, not as a figure of its own.
+    expect(within(proof).getByText("Across 5 gardens with approved work.")).toBeInTheDocument();
     // No certificate count exists to read yet, so the row does not carry one.
     expect(within(proof).queryByText(/Impact Certificates/)).toBeNull();
   });
@@ -338,6 +344,32 @@ describe("ImpactPage", () => {
     fireEvent.click(within(filters).getByRole("button", { name: /^Waste/ }));
     expect(kindChip(/^All/)).toHaveTextContent("1");
     expect(kindChip(/^Assessment/)).toHaveTextContent("1");
+  });
+
+  it("offers indexed gardens before their first approved work and omits editorial exclusions", () => {
+    mockUseGardens.mockReturnValue({
+      data: [
+        { id: "0x1", name: "Solar Garden" },
+        { id: "0x3", name: "Dignity" },
+        { id: "0x4", name: "New Community Garden" },
+        { id: "0x5", name: "Unnamed Garden", location: "Unknown Location" },
+        { id: "0x26c32e54f23af9f9fcc757414c76e56e3fb176e2", name: "Vida Verde" },
+        { id: "0xd1f8e787a325f91f5d4be2d30ea1e67b19e28b30", name: "Growecosystems" },
+        { id: "0x1121218d5e017b57c6df3b5a001a991bdb910338", name: "DeCleanup" },
+        { id: "0x35077caf6fbef1d5677d318a198c9c47c61bb976", name: "Mama Gardens" },
+      ],
+    });
+
+    renderView();
+    const [picker] = screen.getAllByRole("combobox", { name: "Garden" });
+    expect(
+      within(picker)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["All gardens", "Dignity", "New Community Garden", "Solar Garden"]);
+
+    fireEvent.change(picker, { target: { value: "0x3" } });
+    expect(screen.getByText("Assessment evidence will appear here.")).toBeInTheDocument();
   });
 
   it("shows loading skeletons while evidence is loading", () => {

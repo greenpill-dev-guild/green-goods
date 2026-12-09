@@ -2,7 +2,9 @@ import { RiArrowRightSLine, RiLeafLine } from "@remixicon/react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect } from "storybook/test";
 import { withAdminPrimitiveFrame } from "../../../shared/.storybook/decorators";
-import { AdminCard, AdminCardTitle } from "./AdminCard";
+import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "./AdminCard";
+import { AdminFilterChip } from "./AdminFilterChip";
+import { AdminSearchToolbar } from "./AdminSearchToolbar";
 
 const meta: Meta<typeof AdminCard> = {
   title: "Admin/Primitives/AdminCard",
@@ -151,6 +153,66 @@ export const StateCatalog: Story = {
  * The same elevated card inside each `[data-tone]` scope: the card keeps its
  * surface, because workspace tone belongs to the canvas (Controlled Chrome).
  */
+/**
+ * Scroll-inside list card (DL-217): fixed height, header and filters/search
+ * pinned above the list, vertical scroll inside with scrollbar hidden.
+ */
+export const ScrollableList: Story = {
+  tags: ["storybook-ci"],
+  render: () => (
+    <AdminCard density="none" scrollable className="h-96 max-w-lg">
+      <AdminCardHeader>
+        <AdminCardTitle>Supporters</AdminCardTitle>
+        <span className="type-meta text-text-sub">14 depositors</span>
+      </AdminCardHeader>
+      <div
+        data-region="card-filters"
+        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-stroke-soft px-4 py-2.5"
+      >
+        <AdminFilterChip label="All" selected onToggle={() => undefined} />
+        <AdminFilterChip label="Active" selected={false} onToggle={() => undefined} />
+        <div className="min-w-40 flex-1">
+          <AdminSearchToolbar
+            search=""
+            onSearchChange={() => undefined}
+            placeholder="Search supporters"
+          />
+        </div>
+      </div>
+      <AdminCardBody scrollable className="space-y-3">
+        {Array.from({ length: 10 }, (_, index) => (
+          <div
+            key={`supporter-${index}`}
+            className="flex h-[var(--gg-item-row-height)] items-center justify-between rounded-[var(--gg-row-radius)] border border-stroke-soft px-4"
+          >
+            <span className="type-title-sm text-text-strong">Supporter {index + 1}</span>
+            <span className="type-meta text-text-sub">120 G$</span>
+          </div>
+        ))}
+      </AdminCardBody>
+    </AdminCard>
+  ),
+  play: async ({ canvasElement }) => {
+    const header = canvasElement.querySelector<HTMLElement>('[data-component="AdminCardHeader"]');
+    const filters = canvasElement.querySelector<HTMLElement>('[data-region="card-filters"]');
+    const body = canvasElement.querySelector<HTMLElement>('[data-component="AdminCardBody"]');
+    await expect(header).not.toBeNull();
+    await expect(filters).not.toBeNull();
+    await expect(body).not.toBeNull();
+    if (!header || !filters || !body) return;
+
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    await expect(getComputedStyle(body).scrollbarWidth).toBe("none");
+
+    const headerTopBefore = header.getBoundingClientRect().top;
+    const filtersTopBefore = filters.getBoundingClientRect().top;
+    body.scrollTop = 240;
+    await expect(body.scrollTop).toBeGreaterThan(0);
+    await expect(header.getBoundingClientRect().top).toBe(headerTopBefore);
+    await expect(filters.getBoundingClientRect().top).toBe(filtersTopBefore);
+  },
+};
+
 export const WithToneWash: Story = {
   render: () => (
     <div className="grid gap-4 md:grid-cols-2">

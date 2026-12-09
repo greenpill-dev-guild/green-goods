@@ -18,7 +18,7 @@
 | Yjs core | Merging when two people edit one draft | Later lane (D16, R9). Its stock persistence and WebRTC providers are replaced, not reused |
 | Automerge Repo + Keyhive | Research alternative to Yjs | Backlog research (R11) |
 | MLS implementation | Group keys with forward secrecy | Research, until live collaboration or frequent membership change justifies it |
-| WebRTC | Live transfer between open devices | Research |
+| WebRTC | Direct sync between open devices on one Wi-Fi (D56) | Next lane (C10). Built into the browser; no library |
 | Web Bluetooth | Consented sensor input | Later, device-specific. Not a mesh |
 | ATProto/Certified, Ethereum, KOI and IPFS/Filecoin adapters | Attribution, protocol actions, exchange and archive | Later lanes, scoped one at a time. No private identity or key depends on them |
 
@@ -47,7 +47,7 @@ Read by the security review on 13 November from package registries and project p
 | ATProto | Spaces alpha, August 2026 | Production for public data | n/a | Public attributable records and migration between hosts. No private end-to-end encryption | Later lane |
 | Certified | Documentation read 13 November | An operated service | n/a | A PDS with email sign-in and delegated group writes. It holds the group's credentials | Later lane; never an identity root |
 | Pi Durable | 1.5.2 on npm (10 November); 1.5.0 pinned by the spike (verified 14 November) | Experimental; the API changes between releases | MIT | Checkpointed tasks. No atomicity across two stores and no encryption | MVP, workspace lane (D14) |
-| WebRTC | n/a | Mature | n/a | Live transport. Needs signalling and often a relay | Research |
+| WebRTC | n/a | Mature | n/a | Live transport. On one Wi-Fi, setup codes replace signalling and no relay is needed (D56, [G0 validation](plan.todo.md#g0-direct-sync-validation)); across networks it needs both | Next lane |
 | Web Bluetooth | n/a | Chromium only; absent on iOS | n/a | Sensor peripherals. No mesh | Later |
 | IPFS through Pinata | In this repository | Production | n/a | Public pinning that cannot be recalled | Public outputs only, in a later lane |
 

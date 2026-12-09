@@ -513,7 +513,7 @@
       "who_touches_it": ["Steward", "Gardener"],
       "example": "A steward approves a planting submission with feedback and a confidence level.",
       "aliases": ["work review", "approval attestation"],
-      "not_confused_with": ["Work", "Assessment"]
+      "not_confused_with": ["Work", "Assessment", "a kept promise", "a payment receipt"]
     },
     {
       "ref": "entity:assessment",
@@ -783,7 +783,7 @@
       "claim": "Stewards approve or reject submitted work through a separate attestation.",
       "audience": ["steward", "funder", "evaluator"],
       "maturity": "available",
-      "term_refs": ["entity:work", "persona:steward"],
+      "term_refs": ["entity:work", "entity:work-approval", "persona:steward"],
       "evidence": [
         {
           "file": "packages/contracts/src/resolvers/WorkApproval.sol",
@@ -1173,6 +1173,18 @@
       ]
     },
     {
+      "id": "approved-participation",
+      "label": "Approved participation request",
+      "status": { "label": "Approved", "record": "participation request" },
+      "meaning": "A steward accepted this request to take up a promise. The decision tells you who will take part. Work review happens later, on the submission itself.",
+      "example": "Your garden asked to provide a repair. When its request reads Approved, your garden can start the repair.",
+      "guide": "/community/steward-guide/review-promises",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol",
+        "packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx"
+      ]
+    },
+    {
       "id": "campaign",
       "label": "Campaign",
       "meaning": "A focused period of promises. It can run beside the garden's main season or on its own. Both seasons and campaigns are commitment cycles.",
@@ -1205,8 +1217,8 @@
     {
       "id": "confirmation",
       "label": "Confirmation",
-      "meaning": "A recorded decision that a promise was kept. The required confirmation count is the number of valid decisions needed. A confirmation cannot be taken back.",
-      "example": "One of three required confirmations has arrived; two are still needed.",
+      "meaning": "A recorded decision that a promise was kept. The required count applies to ordinary confirmations. A confirmation cannot be taken back.",
+      "example": "On the ordinary path, one of three required confirmations leaves two more to collect.",
       "guide": "/community/gardener-guide/confirm-a-promise",
       "source_of_truth": ["packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol"]
     },
@@ -1232,10 +1244,15 @@
     {
       "id": "linked-work",
       "label": "Linked and counted work",
-      "meaning": "Linked work points a submission at a promise's requirement. Approval reviews that submission. Counting applies eligible approved work toward the requirement. These are separate results.",
-      "example": "Approved linked work can still be waiting for a steward to count it.",
-      "guide": "/community/steward-guide/review-promises",
-      "source_of_truth": ["packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol"]
+      "status": { "label": "Approved", "record": "work submission" },
+      "meaning": "Approved means a steward accepted your work submission. Work can stand on its own. If you linked it to a promise requirement, eligible work can count automatically. Check the promise for counted work and whether it was kept. Check your wallet receipt for any G$ payment.",
+      "example": "If the promise says “Approved · waiting for a steward to count it”, ask your steward to count the existing submission. You do not need to submit it again.",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/resolvers/WorkApproval.sol",
+        "packages/contracts/src/lib/CommitmentPooling/ProofLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/WorkCreditLib.sol"
+      ]
     },
     {
       "id": "recognition",
@@ -1273,12 +1290,40 @@
     {
       "id": "promise-states",
       "label": "Promise states",
-      "meaning": "Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. Kept means enough valid confirmations arrived. Withdrawn and Lapsed remain readable history.",
+      "meaning": "Offered or Asked for describes help available or needed. In progress and Partly approved describe work underway. Proof added and Waiting to be confirmed describe evidence awaiting a decision. Team set means the team and contribution record are fixed. Under review by stewards pauses ordinary confirmation. [Kept](#kept) can follow confirmation or a steward's dispute decision. Withdrawn and Lapsed remain readable history.",
       "example": "Kept does not mean paid. A Settled list groups finished records; it is not a list of payment receipts.",
       "guide": "/community/gardener-guide/confirm-a-promise",
       "source_of_truth": [
         "packages/shared/src/i18n/en.json",
         "packages/shared/src/modules/commitment-pooling/selectors.ts"
+      ]
+    },
+    {
+      "id": "kept",
+      "label": "Kept",
+      "status": { "label": "Kept", "record": "promise" },
+      "meaning": "Ordinary confirmation marks a promise Kept when it receives the required number of valid confirmations from outside the contributing team. If the promise’s confirmation rules show that the ordinary total is unreachable, one authorized steward outside the contributing team can confirm as a fallback with a written reason. The Kept status band shows who confirmed and the fallback reason. An offer with the receiving garden as its default confirmer keeps ordinary confirmation open. If nobody eligible can act for that garden, ask a steward about a dispute. When an authorized steward resolves a dispute as kept, the decision records a reason and names no confirmer.",
+      "example": "A promise requires two confirmations. One ordinary confirmation leaves it waiting for the second while both confirmers are eligible. If only one named confirmer is eligible, a fallback can mark the promise Kept while the ordinary count stays below two. Check the recipient’s wallet receipt for any G$ payment.",
+      "guide": "/community/gardener-guide/confirm-a-promise",
+      "source_of_truth": [
+        "packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
+        "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
+        "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol",
+        "packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx",
+        "packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx"
+      ]
+    },
+    {
+      "id": "arrived-wallet-receipt",
+      "label": "Arrived in Recent support",
+      "status": { "label": "Arrived", "record": "wallet receipt" },
+      "meaning": "Arrived in Recent support means the G$ transfer reached this wallet. A promise can carry a reward when its accepted terms include one. The paying garden needs an active settlement account, and a steward sends the payout from its Safe.",
+      "example": "If your receipt says Support on its way, delivery is still pending. If a garden took up the request, check with its steward about the receiving garden's Safe.",
+      "guide": "/community/gardener-guide/keep-a-promise",
+      "source_of_truth": [
+        "packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx",
+        "docs/docs/community/gardener-guide/keep-a-promise.mdx"
       ]
     },
     {

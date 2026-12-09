@@ -145,6 +145,28 @@ button.garden-stat-row:hover {
     row-gap: 0;
   }
 
+  /* Garden Promises and Activity opt into a fixed 400px (25rem) rail without affecting
+   * Community tabs that share `.garden-tab-layout`. */
+  .garden-tab-layout.garden-tab-layout--wide-rail {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+  }
+
+  /* Garden Promises lets its scroll-inside Review Promises lead fill down to the compact
+   * status cards below; Community tabs keep `auto 1fr` so their lead card stays compact. */
+  .garden-tab-layout.garden-tab-layout--lead-scroll:has(> .garden-tab-lead) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .garden-tab-layout.garden-tab-layout--lead-scroll:has(> .garden-tab-lead) > .garden-tab-lead {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .garden-tab-layout.garden-tab-layout--lead-scroll:has(> .garden-tab-lead):has(> .garden-tab-notice) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
   .garden-tab-layout:has(> .garden-tab-lead):has(> .garden-tab-notice) > .garden-tab-notice,
   .garden-tab-layout:has(> .garden-tab-lead):has(> .garden-tab-notice) > .garden-tab-lead {
     margin-block-end: 1.5rem;
@@ -447,5 +469,19 @@ button.garden-stat-row:hover {
       bottom: 3.75rem;
       margin-bottom: 3.75rem;
     }
+  }
+
+  /* Scroll-inside list cards (DL-217): hide scrollbar chrome while keeping
+   * vertical scrolling inside a card's fixed-height list region. Lives in
+   * admin-layout.css so Storybook and the Hub runtime match. */
+  .admin-scroll-hidden {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .admin-scroll-hidden::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 }

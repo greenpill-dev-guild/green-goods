@@ -1667,7 +1667,6 @@ const auditInternalAuthorityEdges = async () => {
       path.resolve(repoRoot, "packages"),
       new Set(["build", "coverage", "dist", "node_modules", "storybook-static", ".turbo"]),
     )),
-    ...(await walkAllFiles(path.resolve(repoRoot, "docs/routines"))),
   ];
   for (const candidate of candidates) {
     if (!/\.(?:md|mdx)$/.test(candidate)) continue;

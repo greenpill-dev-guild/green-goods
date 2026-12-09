@@ -180,7 +180,7 @@ vi.mock("@/components/Public/PublicEndowmentPanel", () => ({
   },
 }));
 
-vi.mock("@/routes/WalletRuntimeProviders", () => ({
+vi.mock("@/components/Public/PublicWalletRuntimeProviders", () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
@@ -582,6 +582,26 @@ describe("FundPage", () => {
     });
   });
 
+  // The pause once took this section down with the Endow action; a visitor still needs the
+  // two paths explained, so it stays and the Endow column says the path is paused.
+  it("keeps Ways to support while new endowments are paused, and says Endow is paused", () => {
+    depositPolicy.enabled = false;
+    renderView();
+
+    const paths = screen
+      .getByRole("heading", { name: /Choose how your support helps/i })
+      .closest("section") as HTMLElement;
+    expect(within(paths).getByRole("heading", { level: 3, name: "Donate" })).toBeVisible();
+    const endow = within(paths)
+      .getByRole("heading", { level: 3, name: "Endow" })
+      .closest("article") as HTMLElement;
+    expect(within(endow).getByText("New deposits paused")).toBeVisible();
+    const donate = within(paths)
+      .getByRole("heading", { level: 3, name: "Donate" })
+      .closest("article") as HTMLElement;
+    expect(within(donate).queryByText("New deposits paused")).toBeNull();
+  });
+
   // Oct 7 put the list first and folded the endowment totals into a toggle at the foot;
   // the QA review (2026-10-12/13) restored the earlier order with every figure open.
   it("opens with the endowment totals, then the ways to support, then the Gardens, with nothing behind a toggle", () => {
@@ -598,9 +618,8 @@ describe("FundPage", () => {
     expect(vaults.compareDocumentPosition(paths) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(paths.compareDocumentPosition(gardens) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelector("details")).toBeNull();
-    expect(screen.getByText("§ 01: Endowment engine")).toBeInTheDocument();
-    expect(screen.getByText("§ 02: Ways to support")).toBeInTheDocument();
-    expect(screen.getByText("§ 03: Choose a garden")).toBeInTheDocument();
+    // Sections carry no numbered eyebrow above their heading.
+    expect(container.textContent).not.toContain("§");
   });
 
   it("wires the vault stats section into the reveal lifecycle", () => {

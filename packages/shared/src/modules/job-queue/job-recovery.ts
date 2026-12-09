@@ -18,7 +18,7 @@ import type {
   JobQueueStore,
 } from "./ports";
 import { hasRecordedSend, hasRevertedWorkSend, JOB_DISCARDED } from "./queue-policy";
-import { isTakeUpOf, takeUpOf } from "./take-up-hold";
+import { claimScope, isTakeUpOf, takeUpOf } from "./take-up-hold";
 
 /**
  * Whether a job may be thrown away.
@@ -109,13 +109,22 @@ export function createJobRecovery(
   async function discardAs(
     jobId: string,
     reason: "discarded" | "with-another",
-    beforeDelete?: (job: Job) => Promise<void>
+    beforeDelete?: (job: Job) => Promise<void>,
+    ownedTakeUpScope?: string
   ): Promise<boolean> {
     // A send holds the job's execution claim for its whole length, whoever
     // started it: a tap, a background flush, or another tab. Taking the
     // claim first makes the check and the delete one held act: a running
     // send refuses the discard, and no send can start until it is done.
-    const hold = claims ? await claims.acquire(jobId) : null;
+    const candidate = claims ? await store.getJob(jobId) : undefined;
+    const scope =
+      candidate?.kind === "claim"
+        ? claimScope(candidate.userAddress, candidate.payload)
+        : undefined;
+    const hold =
+      scope && scope !== ownedTakeUpScope
+        ? await claims?.acquire(jobId, scope)
+        : await claims?.acquire(jobId);
     if (claims && !hold) return false;
     try {
       const job = await store.getJob(jobId);
@@ -140,6 +149,10 @@ export function createJobRecovery(
           }
         }
       }
+      const proofClaim =
+        job.kind === "evidence" && hold?.token ? { jobId, token: hold.token } : undefined;
+      const deleteHeldJob = (id: string) =>
+        proofClaim ? store.deleteJob(id, proofClaim) : store.deleteJob(id);
       // Add and Send's second act goes with its proof. It waited for the proof,
       // so nothing of it was ever sent, and there is nothing left to send after.
       if (job.kind === "evidence" && store.getJobs) {
@@ -153,12 +166,12 @@ export function createJobRecovery(
             commitmentJobPrerequisite(send.kind, send.payload) === jobId &&
             isDiscardableJob(send)
           ) {
-            await store.deleteJob(send.id);
+            await deleteHeldJob(send.id);
             thrownAway(send, "with-another");
           }
         }
       }
-      await store.deleteJob(jobId);
+      await deleteHeldJob(jobId);
       thrownAway(job, reason);
       return true;
     } finally {
@@ -180,6 +193,7 @@ export function createJobRecovery(
           waitingReason: _waitingReason,
           mediaConversion: _mediaConversion,
           preparation: _preparation,
+          terminalFailure: _terminalFailure,
           ...meta
         } = job.meta ?? {};
         if (hasRevertedWorkSend(job)) {
@@ -202,8 +216,12 @@ export function createJobRecovery(
       if (retried) events.emit("job:added", { jobId, job: retried });
     },
 
-    discardJob(jobId: string, beforeDelete?: (job: Job) => Promise<void>): Promise<boolean> {
-      return discardAs(jobId, "discarded", beforeDelete);
+    discardJob(
+      jobId: string,
+      beforeDelete?: (job: Job) => Promise<void>,
+      ownedTakeUpScope?: string
+    ): Promise<boolean> {
+      return discardAs(jobId, "discarded", beforeDelete, ownedTakeUpScope);
     },
   };
   return recovery;

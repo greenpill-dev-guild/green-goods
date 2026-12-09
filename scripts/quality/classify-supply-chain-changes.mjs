@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,7 +23,6 @@ const guidancePrefixes = [
   ".codex/",
   ".claude/",
   ".plans/",
-  "docs/routines/",
   "scripts/harness/",
   "scripts/quality/check-guidance-links",
   "scripts/quality/check-skill-behavior-contracts",
@@ -148,4 +147,4 @@ function main() {
   else process.stdout.write(output);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

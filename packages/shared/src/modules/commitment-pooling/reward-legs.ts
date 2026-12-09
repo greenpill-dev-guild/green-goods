@@ -16,6 +16,8 @@
  * @module modules/commitment-pooling/reward-legs
  */
 
+import { maxUint256, parseUnits } from "viem";
+import { arbitrum } from "viem/chains";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import { CELO_G_DOLLAR_TOKEN, getStablecoinSendableTokens } from "../../config/tokens";
 import type { Address } from "../../types/domain";
@@ -97,16 +99,15 @@ export function rewardLegAmountMatchesDollars(
   leg: Pick<CommitmentRewardLegRecord, "chainId" | "token" | "amount" | "usdCents">
 ): boolean {
   const token = gardenSafeRewardToken(leg.chainId, leg.token);
-  if (!token || token.decimals < 2) return false;
+  if (!token || token.decimals < 2 || leg.usdCents === undefined) return false;
   return BigInt(leg.amount) === BigInt(leg.usdCents) * 10n ** BigInt(token.decimals - 2);
 }
 
 /**
  * A promise's reward as its parts, or null when it carries none. A declared part
- * is shown only as the app declares one: beside a G$ part, whose payout plan
- * splits it, with the G$ part's dollars as set, on the promise's chain, in a
- * listed stable token, its amount exactly those dollars. A part left without its
- * G$ part, as when an Edit Reward removes it, can never be split or paid.
+ * is shown beside a G$ part, whose payout plan splits it. The original matched
+ * terms must agree with their recorded dollars. Arbitrum token terms carry an
+ * exact amount of native USDC. A part needs its G$ plan to be split or paid.
  */
 export function promiseRewardLegsOf(
   commitment: RewardRecord,
@@ -120,10 +121,12 @@ export function promiseRewardLegsOf(
     const token = gardenSafeRewardToken(declared.chainId, declared.token);
     if (
       !token ||
-      !rewardLegAmountMatchesDollars(declared) ||
       goodDollar === null ||
-      declared.usdCents !== metadata?.reward?.usdCents ||
-      declared.chainId !== commitment.chainId
+      declared.chainId !== commitment.chainId ||
+      (declared.version === 2
+        ? declared.chainId !== arbitrum.id
+        : declared.usdCents !== metadata?.reward?.usdCents ||
+          !rewardLegAmountMatchesDollars(declared))
     ) {
       incomplete = true;
       continue;
@@ -135,7 +138,7 @@ export function promiseRewardLegsOf(
       symbol: token.symbol,
       decimals: token.decimals,
       amount: BigInt(declared.amount),
-      usdCentsAsSet: BigInt(declared.usdCents),
+      usdCentsAsSet: declared.version === 2 ? null : BigInt(declared.usdCents),
     });
   }
   if (legs.length === 0 && !incomplete) return null;
@@ -153,6 +156,14 @@ export function rewardCentsAsSetTotal(reward: Pick<PromiseRewardLegs, "legs">): 
     total += leg.usdCentsAsSet;
   }
   return reward.legs.length > 0 ? total : null;
+}
+
+/** Native USDC has six decimal places. Never round a steward's stated reward. */
+export function parseUsdcRewardAmount(text: string): bigint | null {
+  const value = text.trim();
+  if (!/^(?:\d{1,78}(?:\.\d{0,6})?|\.\d{1,6})$/.test(value)) return null;
+  const amount = parseUnits(value, 6);
+  return amount > 0n && amount <= maxUint256 ? amount : null;
 }
 
 /** USDC on a chain, as the registry lists it; null where the app has none to pay in. */

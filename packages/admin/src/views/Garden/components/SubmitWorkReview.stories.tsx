@@ -102,7 +102,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
   return (
     <AdminDialog
       open
-      size="lg"
+      size="flow"
       variant="flow"
       tone="garden"
       className={ADMIN_FLOW_DIALOG_CLASS}
@@ -118,6 +118,7 @@ function ReviewInFlow(args: ReviewStoryArgs) {
         context="Rio Rainforest Lab"
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter

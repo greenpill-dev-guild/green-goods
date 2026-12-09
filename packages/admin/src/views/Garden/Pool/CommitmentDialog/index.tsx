@@ -16,6 +16,7 @@ import { CommitmentClaims, CommitmentRoster } from "./CommitmentClaims";
 import {
   CommitmentDialogLoading,
   CommitmentDialogNotFound,
+  CommitmentDialogReadError,
   CommitmentDialogUnavailable,
 } from "./CommitmentDialogStates";
 import { CommitmentFacts } from "./CommitmentFacts";
@@ -29,9 +30,12 @@ import { CommitmentExpireDialog } from "../CommitmentExpireDialog";
 import { EditConfirmersDialog } from "../Group/EditConfirmersDialog";
 import { EditRewardDialog } from "../Group/EditRewardDialog";
 import { GardenPoolTarget } from "../PoolTarget";
+import { PoolRefreshAlert } from "../PoolRefreshAlert";
 import { CommitmentRecovery } from "./CommitmentRecovery";
+import { CommitmentRequestRewardSection } from "./CommitmentRequestReward";
 import { CommitmentResolveDialog } from "./CommitmentResolveDialog";
 import { CommitmentSettlementSection, showsSettlement } from "./CommitmentSettlement";
+import { CommitmentUsdcRequestPayment } from "./CommitmentUsdcRequestPayment";
 import { CommitmentSummary } from "./CommitmentSummary";
 import { CommitmentTimeline } from "./CommitmentTimeline";
 import { CommitmentVoucherOutcomes } from "./CommitmentVoucherOutcomes";
@@ -119,7 +123,11 @@ function CommitmentRecord({
     return <CommitmentDialogLoading />;
   }
 
-  if (dialog.isError || dialog.notFound || !dialog.commitment) {
+  if (dialog.isError) {
+    return <CommitmentDialogReadError garden={garden} onRetry={() => void dialog.refetch()} />;
+  }
+
+  if (dialog.notFound || !dialog.commitment) {
     return <CommitmentDialogNotFound garden={garden} onRetry={() => void dialog.refetch()} />;
   }
 
@@ -131,22 +139,16 @@ function CommitmentRecord({
       { id: commitment.commitmentId.toString() }
     );
   const actDisabled = !dialog.isOnline || dialog.isActing;
-  // Every dialog below names the commitment and its garden's pool first: the
-  // inspector also opens from Review and the protocol list, where the header
-  // cannot say which garden a write lands in.
+  // Dialogs identify the commitment and target garden, including from Review and the protocol list.
   const target = <GardenPoolTarget chainId={chainId} garden={garden} record={title} />;
   const stage = stageIndex(commitment.onchainState, commitment.evidenceCount);
   const asks = detail?.claimRequests ?? [];
   const untaken = commitment.onchainState === "OFFERED" || commitment.onchainState === "REQUESTED";
-  // A promise the list shows in a group changes its reward from the group; one on its own,
-  // a group's lone surviving copy included, here, while nobody has taken it (the chain locks a
-  // reward at take-up). Until the reads can say which (null), neither edit shows.
+  // Edit rewards in the group, or here for a standalone promise or the group's last copy.
+  // Hide both edits while group membership is unknown or after take-up locks the reward.
   const rewardWei = commitment.considerationAmount ?? 0n;
   // Who confirms follows the same rule: from the group for a copy, here for one alone.
-  const editsTermsHere =
-    dialog.isLocalSteward &&
-    dialog.editsTermsFromGroup === false &&
-    (commitment.onchainState === "OFFERED" || commitment.onchainState === "REQUESTED");
+  const editsTermsHere = dialog.isLocalSteward && dialog.editsTermsFromGroup === false && untaken;
   // The edit writes the team fallback too, so it waits until that is read.
   const canEditConfirmers =
     editsTermsHere && typeof commitment.protocolFallbackEnabled === "boolean";
@@ -154,7 +156,11 @@ function CommitmentRecord({
     SETTLEMENT_ENABLED &&
     editsTermsHere &&
     commitment.considerationRail === "CELO_SETTLEMENT" &&
-    rewardWei > 0n;
+    rewardWei > 0n &&
+    (!commitment.metadataCID ||
+      (dialog.metadata &&
+        !dialog.metadata.rewardLegsUnreadable &&
+        !dialog.metadata.rewardLegs?.some((leg) => leg.version === 2)));
   const fallbackPath =
     confirmation.allowed && confirmation.path !== "ORDINARY" ? confirmation.path : null;
   const evidenceOnly =
@@ -168,6 +174,13 @@ function CommitmentRecord({
       data-component="CommitmentDialogPanel"
       data-state={commitment.onchainState.toLowerCase()}
     >
+      {dialog.refreshFailed ? (
+        <PoolRefreshAlert
+          subject="promise"
+          readAt={dialog.readAt}
+          onRetry={() => void dialog.refetch()}
+        />
+      ) : null}
       <CommitmentSummary
         commitment={commitment}
         title={title}
@@ -194,7 +207,17 @@ function CommitmentRecord({
 
       {voucherOutcomes ? <CommitmentVoucherOutcomes outcomes={voucherOutcomes} /> : null}
 
-      {showsSettlement(commitment) ? (
+      <CommitmentRequestRewardSection garden={garden} dialog={dialog} />
+
+      {dialog.metadata?.rewardVersion === 2 ? (
+        <CommitmentUsdcRequestPayment
+          key={commitment.id}
+          commitment={commitment}
+          contributors={detail?.contributors}
+          rewardVersion={dialog.metadata.rewardVersion}
+          isOnline={dialog.isOnline}
+        />
+      ) : showsSettlement(commitment) ? (
         <CommitmentSettlementSection
           chainId={chainId}
           commitment={commitment}
@@ -212,6 +235,8 @@ function CommitmentRecord({
           can={can}
           actDisabled={actDisabled}
           blockedReason={blockedReason}
+          markReadyStatus={dialog.markReadyStatus}
+          onReadAgain={dialog.refreshFailed ? undefined : dialog.refetch}
           showAcceptedActs={commitment.onchainState === "ACCEPTED"}
           reconciliation={dialog.reconciliation}
           onOpenDialog={setOpen}
@@ -315,6 +340,8 @@ function CommitmentRecord({
         tone={tone}
         acts={acts}
         blockedReason={blockedReason}
+        markReadyStatus={dialog.markReadyStatus}
+        canMarkReady={can.markReady}
         target={target}
         untaken={untaken}
         escrowed={commitment.direction === "OFFER" && Boolean(voucherOutcomes?.payment)}

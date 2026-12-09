@@ -182,7 +182,7 @@ export function TakePartRows({
               group={entry.group}
               title={titleOf(entry.copy.metadataCID)}
               // A reviewed group whose requests can't be read says so, as its page does.
-              availabilityUnknown={!entry.availabilityKnown}
+              availability={entry.availability}
               onOpen={() => onOpen(entry)}
             />
           </li>

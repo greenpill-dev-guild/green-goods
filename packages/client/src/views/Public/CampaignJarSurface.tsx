@@ -16,7 +16,6 @@ import { getAddress, isAddress } from "viem";
 import {
   EditorialCookieJarCardSkeleton,
   EditorialHeading,
-  EditorialKicker,
   EditorialTitleAccent,
 } from "@/components/Public/atoms";
 import { PublicCookieJarCard } from "@/components/Public/PublicCookieJarCard";
@@ -24,7 +23,7 @@ import { classifyCookieJarStatus, type CookieJarStatus } from "@/components/Publ
 import { PublicEditorialHero } from "@/components/Public/PublicEditorialHero";
 import { PublicFooter } from "@/components/Public/PublicFooter";
 import { getPublicHeroImage, publicCuration } from "@/content/publicCuration";
-import WalletRuntimeProviders from "@/routes/WalletRuntimeProviders";
+import PublicWalletRuntimeProviders from "@/components/Public/PublicWalletRuntimeProviders";
 
 function normalizeCampaignSlug(value: string): string {
   return value.trim().toLowerCase();
@@ -309,12 +308,6 @@ function CookiesCampaignSurface() {
       <section aria-labelledby="public-cookies-grid-title" className="pb-16">
         <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-3xl">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.cookies.gridKicker",
-                defaultMessage: "§ 01: Cookie jars",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-cookies-grid-title">
               {formatMessage({
                 id: "public.cookies.gridTitle",
@@ -424,9 +417,9 @@ export default function CampaignJarSurface() {
       />
 
       <div className="bg-bg-weak-50 pt-32 pb-16 sm:pt-36 sm:pb-20 md:pt-40">
-        <WalletRuntimeProviders>
+        <PublicWalletRuntimeProviders>
           <CookiesCampaignSurface />
-        </WalletRuntimeProviders>
+        </PublicWalletRuntimeProviders>
       </div>
 
       <PublicFooter variant="soil" />

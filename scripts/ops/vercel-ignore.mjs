@@ -24,6 +24,7 @@
  *     node scripts/ops/vercel-ignore.mjs docs
  */
 import { execFileSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +56,7 @@ const TOOLCHAIN = [
   "scripts/lib/",
   "scripts/dev/node-cli.js",
   "scripts/ops/vercel-ignore.mjs",
+  "scripts/ops/vercel-install.mjs",
 ];
 // The only contracts paths the web bundles import (the package's `exports`).
 const CONTRACT_ARTIFACTS = [
@@ -277,4 +279,4 @@ function main() {
   process.exit(verdict.build ? 1 : 0);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

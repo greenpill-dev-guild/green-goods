@@ -76,16 +76,26 @@ describe("the Activity calendar's month", () => {
   });
 
   it("reads the days after a cut read as not read, and the day it stopped in as a minimum", () => {
-    // The read stopped at 08:00 on the 19th, partway through the day.
-    const cut = buildWorkCalendar(works, new Set(), "2026-11", NOW, at(2026, 11, 19, 8));
+    // The first omitted work was sent at 10:00 on the 19th, partway through the day.
+    const cut = buildWorkCalendar(works, new Set(), "2026-11", NOW, {
+      complete: false,
+      readThrough: at(2026, 11, 19, 10),
+    });
     const cutCell = (day: string) => cut.weeks.flat().find((item) => item.day === day);
     expect(cutCell("2026-11-01")?.coverage).toBe("whole");
     expect(cutCell("2026-11-19")).toMatchObject({ coverage: "partial" });
-    // A read that stopped on the 10th leaves every later day that has begun unread, never empty.
+    // When the first omitted work is on a later day, the last day read is whole.
+    const firstOmittedAt = at(2026, 11, 10, 8);
+    const earlierWorks = works.filter((work) => work.createdAt < firstOmittedAt);
+    const gap = buildWorkCalendar(earlierWorks, new Set(), "2026-11", NOW, {
+      complete: false,
+      readThrough: firstOmittedAt,
+    }).weeks.flat();
+    expect(gap.find((item) => item.day === "2026-11-01")?.coverage).toBe("whole");
+    expect(gap.find((item) => item.day === "2026-11-09")?.coverage).toBe("whole");
     expect(
-      buildWorkCalendar(works, new Set(), "2026-11", NOW, at(2026, 11, 10, 8))
-        .weeks.flat()
-        .filter((item) => item.inMonth && item.day > "2026-11-10" && !item.isFuture)
+      gap
+        .filter((item) => item.inMonth && item.day >= "2026-11-10" && !item.isFuture)
         .every((item) => item.coverage === "unread")
     ).toBe(true);
     expect(cutCell("2026-11-20")?.coverage).toBe("whole");
@@ -244,6 +254,25 @@ describe("the calendar's URL", () => {
     );
     act(() => result.current.calendar.handleCloseDay());
     expect(result.current.location.search).toBe("?range=7d");
+  });
+
+  it("falls back to the latest work's day for a cached partial month with no cutoff", () => {
+    const settled = rangeRead.current;
+    rangeRead.current = {
+      ...settled,
+      works: [createMockWork({ id: "last-read", createdAt: at(2026, 11, 15) })],
+      complete: false,
+      readThrough: null,
+    };
+    try {
+      const { result } = renderCalendar("/garden/activity");
+      const cells = result.current.calendar.weeks.flat();
+      expect(cells.find((item) => item.day === "2026-11-14")?.coverage).toBe("whole");
+      expect(cells.find((item) => item.day === "2026-11-15")?.coverage).toBe("partial");
+      expect(cells.find((item) => item.day === "2026-11-16")?.coverage).toBe("unread");
+    } finally {
+      rangeRead.current = settled;
+    }
   });
 
   it("keeps a month read before going offline and says it is the last read", () => {

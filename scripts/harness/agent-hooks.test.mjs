@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -11,15 +11,23 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const claude = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"));
 const codex = JSON.parse(readFileSync(join(root, ".codex/hooks.json"), "utf8"));
 
+// A busy machine can take tens of seconds to start a hook (a 20-second limit still timed out on a loaded dev
+// machine); a hook that hangs still fails at this limit.
+const HOOK_TIMEOUT_MS = 60_000;
+
 function invoke(command, input, env = {}) {
   const result = spawnSync("/bin/bash", ["-c", command], {
     cwd: root,
     input: typeof input === "string" ? input : JSON.stringify(input),
     env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...env },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: HOOK_TIMEOUT_MS,
   });
-  assert.ifError(result.error);
+  // A hook may decide without reading its event, as an edit floor that only prints its message does. When it exits
+  // before Node has written the event, the write fails with EPIPE, but the hook ran and exited on its own, so its exit
+  // code and message are its answer.
+  const exitedWithoutReading = result.error?.code === "EPIPE" && result.status !== null;
+  if (!exitedWithoutReading) assert.ifError(result.error);
   return { code: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -35,6 +43,13 @@ function commandHooks(harness, command) {
     .flatMap((entry) => entry.hooks)
     .map((hook) => invoke(hook.command, { tool_name: "Bash", tool_input: { command } }));
 }
+
+test("a hook that exits without reading its event still gives its exit code and message", () => {
+  // More than a pipe holds, so the hook is always gone before the whole event is written.
+  const result = invoke("echo 'BLOCKED: stop' >&2; exit 2", "x".repeat(1 << 20));
+  assert.equal(result.code, 2);
+  assert.match(result.output, /BLOCKED: stop/);
+});
 
 test("completion reports documented stdin identity without interpreting failure words", () => {
   const result = eventHook("TaskCompleted", {
@@ -163,6 +178,59 @@ test("hook inspection never evaluates command input", (t) => {
     commandHooks(harness, `printf '%s' "$(touch '${sentinel}')"; touch '${sentinel}'`);
     assert.equal(existsSync(sentinel), false);
   }
+});
+
+function runBraveDevTools(t, overrides = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "brave-devtools-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const nodeLog = join(directory, "node.log");
+  const npxLog = join(directory, "npx.log");
+  const nodeStub = join(directory, "node");
+  writeFileSync(
+    nodeStub,
+    '#!/bin/sh\nprintf "%s\\n" "$@" >> "$NODE_LOG"\nprintf "v22.23.4\\n"\n',
+    { mode: 0o700 },
+  );
+  writeFileSync(join(directory, "npx"), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$NPX_LOG"\nexit 0\n', {
+    mode: 0o700,
+  });
+
+  // Use an explicit Node candidate and browser URL so the local path needs no installed tools.
+  const result = spawnSync(process.execPath, [join(root, "scripts/mcp/brave-devtools.mjs")], {
+    env: {
+      HOME: directory,
+      PATH: directory,
+      TMPDIR: directory,
+      NODE_LOG: nodeLog,
+      NPX_LOG: npxLog,
+      GREEN_GOODS_MCP_NODE_BIN: nodeStub,
+      GREEN_GOODS_MCP_BRAVE_BROWSER_URL: "http://127.0.0.1:9222",
+      ...overrides,
+    },
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  assert.ifError(result.error);
+  return { result, nodeLog, npxLog };
+}
+
+test("Brave DevTools skips cloud sessions before calling node or npx", (t) => {
+  const { result, nodeLog, npxLog } = runBraveDevTools(t, { CLAUDE_CODE_REMOTE: "true" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    result.stderr,
+    "[green-goods:mcp] Skipped in a Claude Code cloud session: the Brave DevTools MCP runs locally only.\n",
+  );
+  assert.equal(existsSync(nodeLog), false, "cloud startup must skip Node version probing");
+  assert.equal(existsSync(npxLog), false, "cloud startup must skip npx");
+});
+
+test("Brave DevTools launches the pinned MCP package with an isolated profile locally", (t) => {
+  const { result, npxLog } = runBraveDevTools(t);
+  assert.equal(result.status, 0, result.stderr);
+  const args = readFileSync(npxLog, "utf8").trimEnd().split("\n");
+  assert.ok(args.includes("chrome-devtools-mcp@1.13.0"));
+  assert.ok(args.includes("--isolated"));
 });
 
 test("shared policy decisions distinguish executable commands from data", () => {

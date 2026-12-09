@@ -31,6 +31,11 @@ vi.mock("../../../config/blockchain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
+vi.mock("../../../modules/data/graphql-client", () => ({
+  greenGoodsIndexer: { query: vi.fn() },
+  cancellableReader: (reader: unknown) => reader,
+}));
+
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
@@ -204,7 +209,9 @@ describe("useBaseLists", () => {
         expect(result.current.data).toHaveLength(2);
       });
       expect(result.current.data).toEqual(mockGardens);
-      expect(mockGetGardens).toHaveBeenCalledWith();
+      expect(mockGetGardens).toHaveBeenCalledWith(
+        expect.objectContaining({ query: expect.any(Function) })
+      );
     });
 
     it("caches with chain-specific query key", async () => {

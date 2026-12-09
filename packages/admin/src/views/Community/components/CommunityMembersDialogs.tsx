@@ -105,8 +105,8 @@ export function CommunityMembersDialogs({
     });
     return run.remaining.length === 0 && run.thrown === undefined;
   };
-  const restoreSignatures = (count: number) =>
-    addMembersBatch.available ? addMembersBatch.signaturesFor(count) : count;
+  const restoreSignatures = (roles: readonly GardenRole[]) =>
+    addMembersBatch.available ? addMembersBatch.signaturesFor(roles) : roles.length;
   const openAddMembers = (prefill?: Address) => {
     setRoleTarget(undefined);
     setAddMembersPrefill(prefill);

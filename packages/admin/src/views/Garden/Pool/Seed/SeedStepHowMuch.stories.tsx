@@ -104,8 +104,8 @@ export const GardenWork: Story = {
     values: {
       ...COMMITMENT_COMPOSER_DEFAULTS,
       kind: "GARDEN_WORK",
-      unitLabel: "plots",
-      targetUnits: 4,
+      unitLabel: "buckets",
+      targetUnits: 25,
       dueInDays: 45,
       openTeam: false,
       requirements: [

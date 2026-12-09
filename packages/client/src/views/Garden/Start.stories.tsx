@@ -163,6 +163,30 @@ export const Promises: Story = {
   },
 };
 
+/** Garden work logged against a promise counted in buckets, progress and unit together. */
+export const WasteBuckets: Story = {
+  args: {
+    start: startStepFixture({
+      screen: { kind: "promises" },
+      promises: [
+        {
+          ...START_PROMISE_ONE_ACTION,
+          title: "Weekly waste collection",
+          unitLabel: "buckets",
+          targetUnits: 25n,
+          progress: { approved: 4, required: 25 },
+        },
+      ],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector('[data-component="PromiseCard"]') as HTMLElement;
+    await expect(box(card).height).toBe(132);
+    await expect(within(card).getByText("25 buckets")).toBeVisible();
+    await expect(within(card).getByText("4 of 25 approved")).toBeVisible();
+  },
+};
+
 /** A promise with one action, on its own screen: the action as a row, and no evidence row. */
 export const PromiseWithOneAction: Story = {
   args: {

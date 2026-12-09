@@ -52,9 +52,13 @@ Screenshots on this page use fictional test data.
 Walks are recorded in the [QA app](https://qa.greengoods.app): a shared checklist where each tester
 signs in with their wallet and owns their own verdicts. Every test case gets a Pass, Fail, Blocked,
 or N/A call and a short note, saved as you go. Blocked means a required path cannot complete; N/A
-means the case is outside the agreed scope. Each team pass is a **run**: the app records into the
-open run, a tester starts a new run before a re-QA, and closed runs stay readable and comparable.
+means the case is outside the agreed scope.
 
+Production, beta, and local can each have one open run. The page starts at the environment you
+last selected, or beta on a first visit. An allowlisted tester can open, close, or start a new
+run for the selected environment. Closed runs stay readable for re-QA. If you record in another
+environment's run, prefix the note with `[beta]`, `[prod]`, `[local]`, or `[alpha]` for the
+environment you tested. Alpha has no run of its own.
 
 The app can follow the catalog by area (**Walk**), by urgency (**Priority**), or as a
 cross-surface flow (**Journey**). [Test Cases](./test-cases) is the public catalog behind it,

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -154,7 +155,9 @@ function main() {
     if (failures.length > 0) {
       console.error(`check-immutable-plan-reports: ${failures.length} immutable report change(s):`);
       for (const failure of failures) console.error(`- ${failure}`);
-      console.error("Restore the historical report and add a new correction or closure artifact.");
+      console.error(
+        "Restore the historical report and record the correction or closure in the hub's plan.todo.md, the pull request or Linear.",
+      );
       process.exit(1);
     }
     console.log("check-immutable-plan-reports: existing dated reports are unchanged.");
@@ -164,4 +167,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

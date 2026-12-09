@@ -27,7 +27,8 @@ export type AtomicBatchAction =
   | "reward-edits"
   | "confirmer-edits"
   | "marketplace-approvals"
-  | "proof-and-send";
+  | "proof-and-send"
+  | "settlement-payouts";
 
 /** A single contract call to execute */
 export interface ContractCall {
@@ -51,6 +52,8 @@ export interface ContractCall {
    * A sender that sets the limit applies it; a wallet's own batch request (EIP-5792) cannot.
    */
   gasHeadroomPercent?: number;
+  /** Minimum extra execution gas for this call's best-effort callbacks. */
+  gasBuffer?: bigint;
 }
 
 export type BroadcastReference =

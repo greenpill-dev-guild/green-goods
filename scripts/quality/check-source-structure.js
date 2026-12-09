@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, posix, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -42,8 +42,9 @@ const ALLOWED_TOP_LEVEL_DIRECTORIES = {
     "tokens",
   ]),
   // Grove G0 spike (.plans/ideas/grove, decision 17): execution (Pi Durable), graph (Sigma),
-  // model (the Gemma worker), webmcp (the content-script probe). Entrypoints live outside src/.
-  extension: new Set(["execution", "graph", "model", "webmcp"]),
+  // model (the Gemma worker and the encoder), sync (the WebRTC direct-sync probe, D56), webmcp
+  // (the content-script probe). Entrypoints live outside src/.
+  extension: new Set(["execution", "graph", "model", "sync", "webmcp"]),
   indexer: new Set(["handlers"]),
   shared: new Set([
     "__mocks__",
@@ -1018,6 +1019,6 @@ function run() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   run();
 }

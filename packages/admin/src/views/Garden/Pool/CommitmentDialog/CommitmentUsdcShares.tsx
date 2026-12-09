@@ -1,6 +1,5 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
-import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import {
   promiseRewardLegsOf,
@@ -14,10 +13,12 @@ import {
 import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
+import { type ComponentProps, useState } from "react";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
-import { shortAddress } from "../poolFundingPresentation";
+import { RewardSafeTopUpModal } from "../RewardSafeTopUpDialog";
+import { CommitmentUsdcReceiptList } from "./CommitmentUsdcReceiptList";
 import { toastRewardPayOutcome, toastRewardSyncOutcome } from "./usdcShareToasts";
 
 export interface CommitmentUsdcSharesProps {
@@ -43,6 +44,7 @@ export interface CommitmentUsdcSharesProps {
   viewer: Address | null;
   isOnline: boolean;
   readFailed: boolean;
+  independent?: Pick<ComponentProps<typeof CommitmentUsdcReceiptList>, "selection" | "summary">;
   isPaying: boolean;
   /** The owner pressed Approve, or Pay when their call completes the approvals. */
   onPay: (intent: "approve" | "pay") => void;
@@ -50,6 +52,8 @@ export interface CommitmentUsdcSharesProps {
   onSync: () => void;
   /** Reads the Safe's balance and approvals again. */
   onRecheck: () => void;
+  /** Opens the reward Safe top-up dialog so a steward can deposit USDC directly. */
+  onTopUp?: () => void;
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>
@@ -78,45 +82,21 @@ export function CommitmentUsdcShares({
   viewer,
   isOnline,
   readFailed,
+  independent,
   isPaying,
   onPay,
   onSync,
   onRecheck,
+  onTopUp,
 }: CommitmentUsdcSharesProps) {
   const { formatMessage, locale } = useIntl();
   const amountText = (amount: bigint) =>
     formatMessage(
       { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
-      { amount: formatTokenAmount(amount, decimals, 2, locale), symbol }
+      { amount: formatTokenAmount(amount, decimals, independent ? decimals : 2, locale), symbol }
     );
   const owedTotal = owed.reduce((sum, share) => sum + share.amount, 0n);
   const allPaid = shares.length > 0 && shares.every((share) => Boolean(share.paidBy));
-  const shareValue = (share: RewardShareState) => {
-    const amount = amountText(share.amount);
-    if (share.paidBy) {
-      return same(share.paidBy, safe)
-        ? formatMessage(
-            {
-              id: "hub.garden.pool.safeShares.sharePaidByGarden",
-              defaultMessage: "{amount}, paid by the garden",
-            },
-            { amount }
-          )
-        : formatMessage(
-            { id: "hub.garden.pool.safeShares.sharePaid", defaultMessage: "{amount}, paid" },
-            { amount }
-          );
-    }
-    return share.paidBy === undefined
-      ? formatMessage(
-          { id: "hub.garden.pool.safeShares.shareChecking", defaultMessage: "{amount}, checking" },
-          { amount }
-        )
-      : formatMessage(
-          { id: "hub.garden.pool.safeShares.shareOwed", defaultMessage: "{amount}, not paid yet" },
-          { amount }
-        );
-  };
   const title = formatMessage(
     { id: "hub.garden.pool.safeShares.title", defaultMessage: "{symbol} from the Garden's Safe" },
     { symbol }
@@ -205,13 +185,17 @@ export function CommitmentUsdcShares({
           <AdminCardTitle as="h4" id="commitment-safe-shares-title">
             {title}
           </AdminCardTitle>
-          <p className="mt-1 type-body text-text-soft">
-            {formatMessage({
-              id: "hub.garden.pool.safeShares.description",
-              defaultMessage:
-                "Matched to the G$ reward and paid from this garden's Safe once its owners approve. Each share can be paid only once.",
-            })}
-          </p>
+          {(!independent || shares.some((share) => share.paidBy === null)) && (
+            <p className="mt-1 type-body text-text-soft">
+              {independent
+                ? formatMessage({ id: "hub.garden.pool.safeShares.independentDescription" })
+                : formatMessage({
+                    id: "hub.garden.pool.safeShares.description",
+                    defaultMessage:
+                      "Matched to the G$ reward and paid from this garden's Safe once its owners approve. Each share can be paid only once.",
+                  })}
+            </p>
+          )}
         </div>
         {allPaid ? (
           <StatusBadge variant="success" size="sm">
@@ -222,7 +206,7 @@ export function CommitmentUsdcShares({
 
       {notice ? <Alert variant="info">{notice}</Alert> : null}
       {readFailed ? (
-        <Alert variant="error">
+        <Alert variant="error" action={independent ? recheck : undefined}>
           {formatMessage({
             id: "hub.garden.pool.safeShares.readError",
             defaultMessage:
@@ -231,18 +215,15 @@ export function CommitmentUsdcShares({
         </Alert>
       ) : null}
 
-      {payerAvailable && shares.length > 0 ? (
-        <FactList>
-          {shares.map((share) => (
-            <FactRow
-              key={share.shareId}
-              label={
-                <span title={share.recipient}>{shortAddress(share.recipient as Address)}</span>
-              }
-              value={readFailed ? amountText(share.amount) : shareValue(share)}
-            />
-          ))}
-        </FactList>
+      {payerAvailable && (shares.length > 0 || independent) ? (
+        <CommitmentUsdcReceiptList
+          {...independent}
+          shares={shares}
+          safe={safe}
+          symbol={symbol}
+          decimals={decimals}
+          readFailed={readFailed}
+        />
       ) : null}
 
       {canOffer ? (
@@ -266,7 +247,24 @@ export function CommitmentUsdcShares({
             </Alert>
           ) : null}
           {balanceShort ? (
-            <Alert variant="warning" action={recheck}>
+            <Alert
+              variant="warning"
+              action={
+                onTopUp ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" emphasis="primary" size="compact" onClick={onTopUp}>
+                      {formatMessage({
+                        id: "hub.garden.pool.topUp.action",
+                        defaultMessage: "Top Up",
+                      })}
+                    </Button>
+                    {recheck}
+                  </div>
+                ) : (
+                  recheck
+                )
+              }
+            >
               {formatMessage(
                 {
                   id: "hub.garden.pool.safeShares.balanceShort",
@@ -377,11 +375,13 @@ export function CommitmentUsdcShares({
               <p className="type-meta text-text-soft">
                 {formatMessage(
                   viewerCompletes
-                    ? {
-                        id: "hub.garden.pool.safeShares.payNote",
-                        defaultMessage:
-                          "One signature from your account pays every share at once from the garden's Safe.",
-                      }
+                    ? independent
+                      ? { id: "hub.garden.pool.safeShares.paySelectedNote" }
+                      : {
+                          id: "hub.garden.pool.safeShares.payNote",
+                          defaultMessage:
+                            "One signature from your account pays every share at once from the garden's Safe.",
+                        }
                     : {
                         id: "hub.garden.pool.safeShares.approveNote",
                         defaultMessage:
@@ -406,12 +406,14 @@ export function CommitmentUsdcSharesSection({
   settlement: CommitmentSettlementController;
 }) {
   const { formatMessage } = useIntl();
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const metadata = useCommitmentMetadataFor(commitment);
   const legs = (promiseRewardLegsOf(commitment, metadata)?.legs ?? []).filter(
     (leg) => leg.rail === "garden-safe"
   );
   // One section per payable part; the pilot declares only USDC.
   const [leg] = legs;
+  const selectable = leg?.usdCentsAsSet === null;
   // Until the settlement read answers, nobody can tell whether the plan is finalized.
   const splitFixed = settlement.chainRead === "ready" ? settlement.plan?.finalized === true : null;
   const rewardShares = useRewardShares({
@@ -426,6 +428,7 @@ export function CommitmentUsdcSharesSection({
         : [],
     garden: settlement.payerGarden,
     token: leg?.token ?? null,
+    selectable,
   });
   if (!leg) return null;
   const legShares = rewardShares.shares.filter(
@@ -438,29 +441,57 @@ export function CommitmentUsdcSharesSection({
   const sync = async () => toastRewardSyncOutcome(await rewardShares.syncSigners(), formatMessage);
 
   return (
-    <CommitmentUsdcShares
-      shares={legShares}
-      owed={rewardShares.owed}
-      symbol={leg.symbol}
-      decimals={leg.decimals}
-      payerAvailable={rewardShares.payer !== null}
-      safe={rewardShares.safe}
-      beneficiarySafeMissing={
-        splitFixed === true && settlement.plan
-          ? rewardBeneficiarySafeMissing(settlement.plan, settlement.chainId)
-          : false
-      }
-      splitFixed={splitFixed}
-      payment={rewardShares.payment}
-      paymentReading={rewardShares.paymentReading}
-      paymentReadFailed={rewardShares.paymentReadFailed}
-      viewer={rewardShares.account}
-      isOnline={settlement.isOnline}
-      readFailed={rewardShares.readFailed}
-      isPaying={rewardShares.isPaying}
-      onPay={(intent) => void pay(intent)}
-      onSync={() => void sync()}
-      onRecheck={rewardShares.recheckPayment}
-    />
+    <>
+      <CommitmentUsdcShares
+        shares={legShares}
+        owed={rewardShares.owed}
+        symbol={leg.symbol}
+        decimals={leg.decimals}
+        payerAvailable={rewardShares.payer !== null}
+        safe={rewardShares.safe}
+        beneficiarySafeMissing={
+          splitFixed === true && settlement.plan
+            ? rewardBeneficiarySafeMissing(settlement.plan, settlement.chainId)
+            : false
+        }
+        splitFixed={splitFixed}
+        payment={rewardShares.payment}
+        paymentReading={rewardShares.paymentReading}
+        paymentReadFailed={rewardShares.paymentReadFailed}
+        viewer={rewardShares.account}
+        isOnline={settlement.isOnline}
+        readFailed={rewardShares.readFailed}
+        isPaying={rewardShares.isPaying}
+        independent={
+          selectable
+            ? {
+                summary: {
+                  amount: leg.amount,
+                  chainId: leg.chainId,
+                  remaining: splitFixed === true ? rewardShares.remaining : undefined,
+                },
+                selection: {
+                  ids: rewardShares.selectedIds,
+                  change: rewardShares.select,
+                  disabled:
+                    rewardShares.isPaying || !settlement.isOnline || rewardShares.readFailed,
+                },
+              }
+            : undefined
+        }
+        onPay={(intent) => void pay(intent)}
+        onSync={() => void sync()}
+        onRecheck={rewardShares.recheckPayment}
+        onTopUp={rewardShares.safe && settlement.payerGarden ? () => setTopUpOpen(true) : undefined}
+      />
+      {topUpOpen && settlement.payerGarden ? (
+        <RewardSafeTopUpModal
+          open={topUpOpen}
+          onOpenChange={setTopUpOpen}
+          chainId={leg.chainId}
+          garden={settlement.payerGarden}
+        />
+      ) : null}
+    </>
   );
 }

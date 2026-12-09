@@ -82,6 +82,9 @@ const PERSISTENT_RETIRED_PATHS = [
   ".claude/skills/debug/posthog.md",
   ".claude/skills/design/quick-reference.md",
   ".claude/skills/design/regenerative.md",
+  // Retired in November 2026 with the routine specs, which left the repository.
+  ".claude/skills/research-agenda/README.md",
+  ".claude/skills/research-agenda/SKILL.md",
 ];
 const CONSUMER_EXTENSIONS = new Set([
   ".css",
@@ -1018,4 +1021,4 @@ async function main() {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) await main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(scriptPath)) await main();

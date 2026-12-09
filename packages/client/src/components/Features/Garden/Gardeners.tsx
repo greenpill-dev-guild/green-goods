@@ -56,9 +56,10 @@ const MEMBER_SORTS: readonly MemberSort[] = ["role", "newest", "oldest"];
 /** The app's own picture for someone who has no photo, as the profile shows it. */
 const DEFAULT_AVATAR = "/images/avatar.png";
 
-/** A name to show for a member who has published none, before their short address. */
-function contactName(member: GardenMember) {
-  return member.username || member.email || member.phone || undefined;
+/** Keep contact emails out of member titles, including when supplied as usernames. */
+function memberFallbackName(member: GardenMember) {
+  const name = member.username?.trim();
+  return name && !/^[^\s@]+@[^\s@]+$/.test(name) ? name : member.phone || undefined;
 }
 
 function memberRoles(member: GardenMember): GardenRole[] {
@@ -153,29 +154,36 @@ const GardenMemberItem = memo(function GardenMemberItem({
   const intl = useIntl();
   const joinedAt = history?.joinedAt;
   const roles = heldRoles(member, garden, history);
-  const fact: ItemRowDetail | undefined =
-    gardenContributionDetail(contribution, intl) ??
-    (joinedAt
-      ? {
-          text: intl.formatMessage(
-            { id: "app.garden.membership.joinedOn", defaultMessage: "Joined {date}" },
-            {
-              date: intl.formatDate(joinedAt, { year: "numeric", month: "short", day: "numeric" }),
-            }
-          ),
-          dateTime: new Date(joinedAt).toISOString(),
-        }
-      : undefined);
+  const contributionFact = gardenContributionDetail(contribution, intl);
+  const joined: ItemRowDetail | undefined = joinedAt
+    ? {
+        text: intl.formatMessage(
+          { id: "app.garden.membership.joinedOn", defaultMessage: "Joined {date}" },
+          {
+            date: intl.formatDate(joinedAt, { year: "numeric", month: "short", day: "numeric" }),
+          }
+        ),
+        dateTime: new Date(joinedAt).toISOString(),
+      }
+    : undefined;
   return (
     <PersonRow
       className="cv-member"
       address={member.account}
       roles={roles}
       rolesAs="text"
-      fallbackName={contactName(member)}
+      fallbackName={memberFallbackName(member)}
       fallbackAvatar={DEFAULT_AVATAR}
       chainId={garden?.chainId ?? DEFAULT_CHAIN_ID}
-      details={fact ? [fact] : undefined}
+      details={
+        contributionFact
+          ? joined
+            ? [contributionFact, joined]
+            : [contributionFact]
+          : joined
+            ? [joined]
+            : undefined
+      }
       onOpen={onClick}
     />
   );
@@ -404,7 +412,10 @@ export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps
           title={
             selected ? (
               // The member's name as their row shows it.
-              <AddressDisplay address={selected.account} fallbackLabel={contactName(selected)}>
+              <AddressDisplay
+                address={selected.account}
+                fallbackLabel={memberFallbackName(selected)}
+              >
                 {(name) => <span title={name}>{name}</span>}
               </AddressDisplay>
             ) : null

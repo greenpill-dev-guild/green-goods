@@ -60,8 +60,12 @@ export function useGardenWorkCalendar({
   const read = useGardenWorkRange(active ? gardenId : undefined, active ? range : null);
 
   const calendar = useMemo(
-    () => buildWorkCalendar(read.works, read.unknownIds, month, now, read.readThrough),
-    [read.works, read.unknownIds, month, now, read.readThrough]
+    () =>
+      buildWorkCalendar(read.works, read.unknownIds, month, now, {
+        complete: read.complete,
+        readThrough: read.readThrough,
+      }),
+    [read.works, read.unknownIds, month, now, read.complete, read.readThrough]
   );
   const openDay: WorkCalendarDay | null = useMemo(
     () =>

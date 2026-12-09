@@ -68,15 +68,16 @@ export interface CommitmentRewardRecord {
  * it, but the CID that holds it can't change after Create, so it is part of the
  * promise a gardener takes up. The G$ part stays on chain as the consideration.
  */
-export interface CommitmentRewardLegRecord {
-  version: typeof COMMITMENT_REWARD_LEG_VERSION;
+interface RewardLegTerms {
   chainId: number;
   /** The token's address, lowercase. */
   token: string;
   /** Base units, as a decimal string. */
   amount: string;
-  usdCents: string;
 }
+
+export type CommitmentRewardLegRecord = RewardLegTerms &
+  ({ version: 1; usdCents: string } | { version: 2; usdCents?: never });
 
 export const COMMITMENT_REWARD_LEG_VERSION = 1 as const;
 
@@ -95,6 +96,8 @@ export interface CommitmentMetadataV1 {
   links?: CommitmentMetadataLink[];
   /** The set it was created in, when there was one. */
   displayGroup?: CommitmentDisplayGroup;
+  /** Uses the Request’s onchain USDC consideration as the complete reward. */
+  rewardVersion?: 2;
   /** The reward in the dollars it was set in, when it was set in dollars. */
   reward?: CommitmentRewardRecord;
   /** The reward's parts paid from the steward's wallet, beside any G$ part. */
@@ -238,18 +241,15 @@ const TOKEN_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 function cleanRewardLeg(value: unknown): CommitmentRewardLegRecord | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  if (record.version !== COMMITMENT_REWARD_LEG_VERSION) return null;
-  const { chainId, token, amount, usdCents } = record;
+  const { version, chainId, token, amount, usdCents } = record;
   if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId <= 0) return null;
   if (typeof token !== "string" || !TOKEN_ADDRESS.test(token)) return null;
-  if (!isPositiveUint256(amount) || !isPositiveUint256(usdCents)) return null;
-  return {
-    version: COMMITMENT_REWARD_LEG_VERSION,
-    chainId,
-    token: token.toLowerCase(),
-    amount,
-    usdCents,
-  };
+  if (!isPositiveUint256(amount)) return null;
+  const terms = { chainId, token: token.toLowerCase(), amount };
+  if (version === 2 && usdCents === undefined) return { ...terms, version };
+  return version === COMMITMENT_REWARD_LEG_VERSION && isPositiveUint256(usdCents)
+    ? { ...terms, version, usdCents }
+    : null;
 }
 
 /**
@@ -288,6 +288,7 @@ export function buildCommitmentMetadata(input: {
   note?: string;
   links?: CommitmentMetadataLink[];
   displayGroup?: CommitmentDisplayGroup;
+  rewardVersion?: 2;
   reward?: CommitmentRewardRecord;
   rewardLegs?: CommitmentRewardLegRecord[];
 }): CommitmentMetadataV1 {
@@ -305,6 +306,7 @@ export function buildCommitmentMetadata(input: {
   if (input.rewardLegs?.length && !rewardLegs) throw new Error("Those reward legs are not valid");
   return {
     version: COMMITMENT_METADATA_VERSION,
+    ...(input.rewardVersion === 2 ? { rewardVersion: 2 as const } : {}),
     title,
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),
@@ -344,6 +346,7 @@ export function parseCommitmentMetadata(raw: unknown): CommitmentMetadataV1 | nu
       : COMMITMENT_METADATA_VERSION;
   return {
     version,
+    ...(record.rewardVersion === 2 ? { rewardVersion: 2 as const } : {}),
     title,
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),

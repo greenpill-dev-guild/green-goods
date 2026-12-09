@@ -1,3 +1,4 @@
+import { Button } from "@green-goods/shared/components/Button";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import type {
   PoolConsoleController,
@@ -8,10 +9,13 @@ import {
   useWaitingForApproval,
   type WaitingRow,
 } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import {
   type IssuerSafeThreshold,
   selectCanApproveBooking,
   selectVoucherAskStage,
+  type StandingApprovalTerms,
+  standingApprovalCovers,
   type VoucherAsk,
   type VoucherBooking,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
@@ -21,10 +25,11 @@ import type {
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";
-import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
-import type { AdminDialogProps } from "@/components/AdminDialog";
+import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
+import { AdminDialog, type AdminDialogProps } from "@/components/AdminDialog";
 import { acceptAndStartNotice } from "./acceptAndStartNotice";
 import type { PoolWriteTarget } from "./PoolTarget";
+import { claimsQueueCopy } from "./poolCommitmentRows";
 import { VoucherAcceptDialog, VoucherApproveDialog } from "./VoucherAskDialogs";
 import { type VoucherBookingAct, VoucherBookingDialogs } from "./VoucherBookingDialogs";
 import { VoucherRowAct } from "./VoucherRowAct";
@@ -37,6 +42,7 @@ import {
   emptyQueueVisit,
   type QueueDone,
   queueBookedTag,
+  waitsOnMember,
   queueBookingTag,
   queueDoneLabel,
   queueDoneTag,
@@ -63,37 +69,19 @@ export interface PoolClaimsCardProps {
    * transfer, so only booking rows show.
    */
   bookingsOnly?: boolean;
+  /** Optional controlled open state for the phone "Review All" sheet (e.g. from the To Review tile). */
+  sheetOpen?: boolean;
+  onSheetOpenChange?: (open: boolean) => void;
 }
 
 /** A Safe file changes nothing until the signers execute it, so only a sent act has an outcome. */
 const sendsDirectly = (issuer: VoucherBooking["issuer"]) => issuer.execution !== "safe-file";
 
 /**
- * Review Promises (PRD-1025, named by DL-077), at the top of the Promises tab's
- * right column and first on a phone: everything that waits on the steward, in
- * one queue. It is always there, one quiet line when nothing waits, so it
- * never moves the promises on the left (D1, D8).
- *
- * Rows hold their place for the visit (`useWaitingForApproval`): a decision
- * turns a row into its outcome, which stays until the steward leaves the tab,
- * and a new row joins the end marked New. Approve is one signature (hub
- * decision 31) and Decline… asks for a reason first; approving one closes the
- * others on the same promise. While the pool is paused, the acts that write to
- * the pool (Approve and Decline… on an ask, Accept and Start…, Report Visit…) are absent,
- * not disabled: the contract refuses them, so those rows only wait. The acts on
- * the issuer's escrow on the voucher network (Approve…, Propose Return…, Retry
- * Transfer) stay offered, so a booking can still be approved or recovered.
- *
- * A voucher booking (PRD-1297 surface 6) is an ask the contract refuses to
- * approve in one tap: its issuer's Safe approves it first (Approve…, offered
- * only to an owner of that Safe), the member deposits, and only then the
- * pool's steward accepts it through `acceptServiceClaim` and sends its start
- * (Accept and Start…, DL-193), each in a dialog with its facts or checks. Once under way, a booking waits here for
- * the steward's next act (decision 1 of the 18 November 2026 hub-day review):
- * a visit to report once it has begun, a return to propose once the service
- * stopped early, a transfer to retry. One person's booking keeps one row from
- * ask to report. An act sent from a row this visit stays as its outcome until
- * the booking waits on the steward for something else.
+ * Review Promises (Garden-Promises.dc.html, PRD-1025, DL-077, DL-217):
+ * scroll-inside right-rail queue of everything waiting on the steward, oldest
+ * first, as decision cards on fill. On phones, shows 3 items then "Review All N"
+ * opening a full bottom sheet.
  */
 export function PoolClaimsCard({
   console: pool,
@@ -105,16 +93,27 @@ export function PoolClaimsCard({
   onOpen,
   onOpenPromise,
   bookingsOnly = false,
+  sheetOpen: controlledSheetOpen,
+  onSheetOpenChange,
 }: PoolClaimsCardProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const { titles, model, isOnline, isActing, claimInFlight, acts, chainId } = pool;
   const approvals = useWaitingForApproval(pool);
   const [approving, setApproving] = useState<VoucherAsk | null>(null);
   const [accepting, setAccepting] = useState<VoucherAsk | null>(null);
   const [bookingAct, setBookingAct] = useState<VoucherBookingAct>(null);
-  // Accept and Start (DL-193). A failed acceptance throws and the dialog says so. Once the
-  // acceptance lands, a start that didn't fully go is said here: the booking stays accepted.
+  const [internalSheetOpen, setInternalSheetOpen] = useState(false);
+  const sheetOpen = controlledSheetOpen ?? internalSheetOpen;
+  const setSheetOpen = (next: boolean) => {
+    setInternalSheetOpen(next);
+    onSheetOpenChange?.(next);
+  };
+  const closeSheetAnd = (fn: () => void) => () => {
+    setSheetOpen(false);
+    fn();
+  };
   const acceptAndStart = async (ask: VoucherAsk, now: number) => {
     const outcome = await acts.acceptAndStartBooking(ask, now);
     if (outcome !== "started") toastService.info(acceptAndStartNotice(outcome, intl));
@@ -174,10 +173,10 @@ export function PoolClaimsCard({
   // Read live: the account, or the Safe's owners, can change while an approval is open.
   const approves = (ask: VoucherAsk) =>
     selectCanApproveBooking({ ask, issuer: vouchers.snapshot.issuer, safe, viewer: pool.viewer });
-  const approveBooking = async (ask: VoucherAsk) => {
+  const approveOffer = async (ask: VoucherAsk, terms: StandingApprovalTerms) => {
     if (!approves(ask))
-      throw new Error("Only an owner of the issuer's Safe can approve this booking");
-    await vouchers.acts.approveBooking(ask);
+      throw new Error("Only an owner of the issuer's Safe can approve this offer's bookings");
+    await vouchers.acts.approveOffer(ask, terms);
     // Approved only once it is: a Safe that needs more than this signature still waits on others.
     const completes = safe?.status === "observed" && safe.threshold === 1;
     if (sendsDirectly(ask.issuer) && completes)
@@ -186,9 +185,11 @@ export function PoolClaimsCard({
   const bookingActs: Pick<VoucherConsoleView, "acts"> = {
     acts: {
       ...vouchers.acts,
-      reportVisit: async (booking) => {
-        await vouchers.acts.reportVisit(booking);
-        if (sendsDirectly(booking.issuer)) record(bookingRowKey(booking), "report");
+      // A report goes from the steward's own account (PRD-1668), never as a Safe file.
+      reportVisit: async (booking, entry) => {
+        await vouchers.acts.reportVisit(booking, entry);
+        // With no entry the report was already on the promise: only its send went out.
+        record(bookingRowKey(booking), entry ? "report" : "send");
       },
       proposeReturn: async (booking, ceiling) => {
         await vouchers.acts.proposeReturn(booking, ceiling);
@@ -212,7 +213,11 @@ export function PoolClaimsCard({
     const ask = askOf(item);
     if (!ask) return undefined;
     const stage = selectVoucherAskStage(ask, vouchers.now);
-    const act = voucherAskAct(stage, approves(ask));
+    // A live standing approval already covers the booking: it deposits without the Safe.
+    const standing = vouchers.standingApprovalFor(ask);
+    const covered =
+      stage === "needs-approval" && standingApprovalCovers(standing ?? null, vouchers.now);
+    const act = covered ? null : voucherAskAct(stage, approves(ask));
     const done = queue.done.get(item.key);
     // The Safe's approval sent here holds as its outcome until accepting is the next act, and
     // only for the ask it answered.
@@ -222,7 +227,19 @@ export function PoolClaimsCard({
         : undefined;
     const booked = vouchers.bookingFor(ask.commitmentId);
     const live = {
-      tag: voucherAskTag(ask, stage, approves(ask), formatMessage),
+      tag:
+        covered && standing
+          ? {
+              label: formatMessage(
+                {
+                  id: "hub.garden.pool.voucher.tag.offerApproved",
+                  defaultMessage: "Offer approved, {remaining} of {capacity} left",
+                },
+                { remaining: standing.remaining, capacity: standing.capacity }
+              ),
+              tone: "neutral" as const,
+            }
+          : voucherAskTag(ask, stage, approves(ask), formatMessage),
       detail: voucherAskDetail(ask, stage, intl, nowMs),
     };
     return {
@@ -242,10 +259,10 @@ export function PoolClaimsCard({
           : act === "approve"
             ? {
                 label: formatMessage({
-                  id: "hub.garden.pool.voucher.act.approve",
-                  defaultMessage: "Approve…",
+                  id: "hub.garden.pool.voucher.act.approveOffer",
+                  defaultMessage: "Approve Offer…",
                 }),
-                onAct: () => setApproving(ask),
+                onAct: closeSheetAnd(() => setApproving(ask)),
                 escrow: true,
               }
             : {
@@ -253,7 +270,7 @@ export function PoolClaimsCard({
                   id: "hub.garden.pool.voucher.act.acceptStart",
                   defaultMessage: "Accept and Start…",
                 }),
-                onAct: () => setAccepting(ask),
+                onAct: closeSheetAnd(() => setAccepting(ask)),
               },
     };
   };
@@ -271,9 +288,9 @@ export function PoolClaimsCard({
     const done = queue.done.get(key);
     const doneHere = done && done.act !== "approve" ? done : undefined;
     if (booking && (due || doneHere || !item)) {
-      // A visit's report writes to the pool, so a paused or closed pool holds it; the escrow's
-      // acts go.
-      const held = due === "report" && (model.isPaused || bookingsOnly);
+      // A visit's report and its send for confirmation write to the pool, which must be Open, so a
+      // paused or closed pool holds them; the escrow's acts go.
+      const held = (due === "report" || due === "send") && (model.isPaused || bookingsOnly);
       const state =
         due && due !== doneHere?.act
           ? ({
@@ -283,7 +300,10 @@ export function PoolClaimsCard({
                   booking={booking}
                   act={due}
                   disabled={disabled}
-                  onOpen={(kind) => setBookingAct({ kind, booking })}
+                  onOpen={(kind) => {
+                    setSheetOpen(false);
+                    setBookingAct({ kind, booking });
+                  }}
                   onRetry={vouchers.acts.retryTransfer}
                 />
               ),
@@ -294,9 +314,11 @@ export function PoolClaimsCard({
                 label: queueDoneLabel(doneHere.act, formatMessage),
                 at: doneHere.at,
               } as const)
-            : ({ status: "gone" } as const);
+            : waitsOnMember(booking)
+              ? ({ status: "member" } as const)
+              : ({ status: "gone" } as const);
       if (state.status === "waiting") waiting += 1;
-      else decidedCount += 1;
+      else if (state.status !== "member") decidedCount += 1;
       const promise = promiseOf(booking.commitmentId);
       return [
         <WaitingBookingRow
@@ -310,10 +332,13 @@ export function PoolClaimsCard({
               ? queueBookingTag(booking, due!, vouchers, intl, nowMs)
               : doneHere
                 ? queueDoneTag(booking, doneHere.act, name, formatMessage)
-                : null
+                : // A hub day sent for confirmation reads as waiting on the member.
+                  waitsOnMember(booking)
+                  ? queueBookedTag(booking, vouchers, intl, nowMs)
+                  : null
           }
           nowMs={nowMs}
-          onOpen={promise ? () => onOpenPromise(promise) : undefined}
+          onOpen={promise ? closeSheetAnd(() => onOpenPromise(promise)) : undefined}
         />,
       ];
     }
@@ -329,112 +354,144 @@ export function PoolClaimsCard({
         chainId={chainId}
         paused={model.isPaused}
         disabled={disabled}
-        onOpen={() => onOpen(item.row)}
+        onOpen={closeSheetAnd(() => onOpen(item.row))}
         onApprove={() =>
           void acts
             .acceptClaim(item.row.claim.commitmentId, item.row.claim.claimant)
             .catch(() => undefined)
         }
-        onDecline={() => onDecline(item.row)}
+        onDecline={closeSheetAnd(() => onDecline(item.row))}
         voucher={voucher}
       />,
     ];
   });
 
-  const description = bookingsOnly
-    ? formatMessage({
-        id: "hub.garden.pool.approvals.finishedDescription",
-        defaultMessage: "Bookings that still owe a transfer or a return.",
-      })
-    : model.isPaused
-      ? formatMessage({
-          id: "hub.garden.pool.claims.paused",
-          defaultMessage: "Anyone asking to take a promise up waits while the pool is paused.",
-        })
-      : decidedCount === 0
-        ? // DL-195: a pool with voucher bookings names every kind of row the queue holds.
-          vouchers.snapshot.status === "observed" &&
-          (vouchers.snapshot.asks.length > 0 || vouchers.snapshot.bookings.length > 0)
-          ? formatMessage({
-              id: "hub.garden.pool.approvals.bookingsDescription",
-              defaultMessage:
-                "Everything waiting on you: people asking to take a promise up, bookings to approve, deposits to accept and visits to report.",
-            })
-          : formatMessage({
-              id: "hub.garden.pool.approvals.description",
-              defaultMessage:
-                "Neighbors asking to take a promise up. Approving one closes the others on that promise.",
-            })
-        : formatMessage(
-            {
-              id: "hub.garden.pool.approvals.decidedThisVisit",
-              defaultMessage:
-                "{waiting, plural, =0 {Nothing waiting now.} other {# waiting.}} {decided, plural, one {# decided this visit; it clears when you leave the Promises tab.} other {# decided this visit; they clear when you leave the Promises tab.}}",
-            },
-            { waiting, decided: decidedCount }
-          );
+  const hasVoucherRows =
+    vouchers.snapshot.status === "observed" &&
+    (vouchers.snapshot.asks.length > 0 || vouchers.snapshot.bookings.length > 0);
+  const { description, queueMeta } = claimsQueueCopy({
+    bookingsOnly,
+    isPaused: model.isPaused,
+    waiting,
+    decidedCount,
+    hasVoucherRows,
+    formatMessage,
+  });
+  const visibleRows = isPhone && rows.length > 3 ? rows.slice(0, 3) : rows;
+
+  const reviewTitle = formatMessage({
+    id: "hub.garden.pool.approvals.title",
+    defaultMessage: "Review Promises",
+  });
 
   return (
-    <AdminCard
-      variant="elevated"
-      data-component="PoolClaimsCard"
-      data-testid="pool-claims"
-      id="pool-claims"
-      className="space-y-2"
-    >
-      <div>
-        <AdminCardTitle>
-          {formatMessage({
-            id: "hub.garden.pool.approvals.title",
-            defaultMessage: "Review Promises",
-          })}
-        </AdminCardTitle>
-        <p className="mt-1 type-body text-text-soft">
-          {rows.length === 0
-            ? formatMessage({
-                id: "hub.garden.pool.approvals.empty",
-                defaultMessage: "Nothing to review.",
-              })
-            : description}
-        </p>
-      </div>
-      {rows.length > 0 ? <ul className="divide-y divide-stroke-soft">{rows}</ul> : null}
-      <VoucherApproveDialog
-        ask={approving}
-        title={approving ? titleById(approving.commitmentId) : ""}
-        safe={safe}
-        nowMs={nowMs}
-        disabled={disabled || (approving !== null && !approves(approving))}
-        tone={tone}
-        onClose={() => setApproving(null)}
-        onApprove={approveBooking}
-      />
-      <VoucherAcceptDialog
-        ask={accepting}
-        title={accepting ? titleById(accepting.commitmentId) : ""}
-        target={target}
-        now={vouchers.now}
-        phase={
-          accepting ? pool.claimPhase(accepting.commitmentId, accepting.buyer) : { status: "idle" }
-        }
-        start={accepting ? pool.voucherStartFor(accepting.commitmentId, accepting.buyer) : null}
-        chainId={chainId}
-        disabled={disabled}
-        tone={tone}
-        onClose={() => setAccepting(null)}
-        onAccept={acceptAndStart}
-      />
-      <VoucherBookingDialogs
-        open={openAct}
-        title={openAct ? titleById(openAct.booking.commitmentId) : ""}
-        vouchers={bookingActs}
-        safe={safe}
-        target={target}
-        nowMs={nowMs}
-        disabled={disabled}
-        tone={tone}
-        onClose={() => setBookingAct(null)}
-      />
-    </AdminCard>
+    <div className="relative min-w-0 lg:min-h-[452px] lg:flex-1">
+      <AdminCard
+        variant="elevated"
+        density="none"
+        scrollable
+        data-component="PoolClaimsCard"
+        data-testid="pool-claims"
+        id="pool-claims"
+        className="min-h-0 lg:absolute lg:inset-0"
+      >
+        <AdminCardHeader className="flex-col items-start gap-1 sm:px-6 sm:pt-5 sm:pb-3">
+          <div className="flex w-full items-center justify-between gap-3">
+            <AdminCardTitle as="h2">{reviewTitle}</AdminCardTitle>
+            <span className="shrink-0 type-meta text-text-sub">{queueMeta}</span>
+          </div>
+          {rows.length > 0 ? <p className="type-meta text-text-soft">{description}</p> : null}
+        </AdminCardHeader>
+        <AdminCardBody scrollable className="flex flex-col gap-2">
+          {rows.length === 0 ? (
+            <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
+              <p className="type-title-md font-semibold text-text-strong">
+                {formatMessage({
+                  id: "hub.garden.pool.approvals.empty",
+                  defaultMessage: "Nothing to review.",
+                })}
+              </p>
+              <p className="max-w-64 type-body text-text-sub">
+                {formatMessage({
+                  id: "hub.garden.pool.approvals.emptyBody",
+                  defaultMessage: "Asks to take a promise up show here as soon as they arrive.",
+                })}
+              </p>
+            </div>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-2">{visibleRows}</ul>
+              {isPhone && rows.length > 3 ? (
+                <Button
+                  type="button"
+                  emphasis="tertiary"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setSheetOpen(true)}
+                >
+                  {formatMessage(
+                    {
+                      id: "hub.garden.pool.approvals.reviewAll",
+                      defaultMessage: "Review All {count}",
+                    },
+                    { count: rows.length }
+                  )}
+                </Button>
+              ) : null}
+            </>
+          )}
+        </AdminCardBody>
+        <AdminDialog
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title={reviewTitle}
+          description={queueMeta}
+          size="medium"
+          sheetSize="full"
+          tone={tone}
+        >
+          <ul className="flex flex-col gap-2">{rows}</ul>
+        </AdminDialog>
+        <VoucherApproveDialog
+          ask={approving}
+          title={approving ? titleById(approving.commitmentId) : ""}
+          safe={safe}
+          standing={approving ? vouchers.standingApprovalFor(approving) : undefined}
+          nowMs={nowMs}
+          disabled={disabled || (approving !== null && !approves(approving))}
+          tone={tone}
+          onClose={() => setApproving(null)}
+          onApprove={approveOffer}
+        />
+        <VoucherAcceptDialog
+          ask={accepting}
+          title={accepting ? titleById(accepting.commitmentId) : ""}
+          target={target}
+          now={vouchers.now}
+          phase={
+            accepting
+              ? pool.claimPhase(accepting.commitmentId, accepting.buyer)
+              : { status: "idle" }
+          }
+          start={accepting ? pool.voucherStartFor(accepting.commitmentId, accepting.buyer) : null}
+          chainId={chainId}
+          disabled={disabled}
+          tone={tone}
+          onClose={() => setAccepting(null)}
+          onAccept={acceptAndStart}
+        />
+        <VoucherBookingDialogs
+          open={openAct}
+          title={openAct ? titleById(openAct.booking.commitmentId) : ""}
+          vouchers={bookingActs}
+          safe={safe}
+          target={target}
+          nowMs={nowMs}
+          disabled={disabled}
+          tone={tone}
+          onClose={() => setBookingAct(null)}
+        />
+      </AdminCard>
+    </div>
   );
 }

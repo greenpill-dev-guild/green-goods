@@ -4,7 +4,8 @@ import { deserializeFile } from "../../utils/storage/file-serialization";
 import { createLogger } from "../app/logger";
 import { restoreWorkFile } from "../work/work-attachments";
 import { serializeJobPayload } from "./db-media";
-import { admitStoredJob } from "./db-admission";
+import { admitStoredJob, admitStoredProofAndSend } from "./db-admission";
+import type { ProofAndSendAdmission } from "./ports";
 import { JobQueueDatabase, type WorkCompletion } from "./db-schema";
 import { isTerminalDatabaseOpenError, openDexieDatabase } from "./database-open";
 import { loadFailedDeleteIds, saveFailedDeleteIds } from "./failed-delete-storage";
@@ -84,6 +85,10 @@ class JobQueueStore {
     job: Omit<Job<T>, "id" | "createdAt" | "attempts" | "synced">
   ): Promise<string> {
     return admitStoredJob(await this.init(), job);
+  }
+
+  async addProofAndSend(input: ProofAndSendAdmission) {
+    return admitStoredProofAndSend(await this.init(), input);
   }
 
   async getJobs(filter: JobFilter): Promise<Job[]> {
@@ -172,9 +177,8 @@ class JobQueueStore {
 
   /**
    * Every job write goes through here, and a record that is gone stays gone.
-   * Discarding takes no claim, so it can delete a job the queue still holds
-   * and is about to write to. Putting that job back would return it without
-   * its photos, which discarding deleted along with it.
+   * A stale writer may still have a copy of a job that was discarded. Putting
+   * that job back would return it without the photos deleted along with it.
    */
   private async putStoredJob(id: string, next: (stored: Job) => Job): Promise<void> {
     const db = await this.init();
@@ -218,6 +222,7 @@ class JobQueueStore {
       job.lastError = error;
       job.attempts = Math.max(job.attempts, 5);
       job.lastAttemptAt = Date.now();
+      job.meta = { ...job.meta, terminalFailure: true };
     });
   }
 
@@ -237,9 +242,17 @@ class JobQueueStore {
       }));
   }
 
-  async deleteJob(id: string): Promise<void> {
+  async deleteJob(id: string, discardClaim?: { jobId: string; token: string }): Promise<void> {
     const db = await this.init();
-    await db.transaction("rw", db.job_images, db.jobs, async () => {
+    const tables = discardClaim
+      ? [db.job_images, db.jobs, db.execution_claims]
+      : [db.job_images, db.jobs];
+    await db.transaction("rw", tables, async () => {
+      if (
+        discardClaim &&
+        (await db.execution_claims.get(discardClaim.jobId))?.token !== discardClaim.token
+      )
+        throw new Error("submission-ownership-changed");
       await db.job_images.where("jobId").equals(id).delete();
       await db.jobs.delete(id);
     });

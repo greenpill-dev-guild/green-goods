@@ -115,8 +115,16 @@ The harness's built-in `/code-review` (effort levels, verify pass). Say so and u
 ### Not findings
 Zero or missing deployment addresses on new contract work are a pending broadcast, unless a broadcast was claimed or the deploy, persist, or config path itself is missing.
 
+### Merge rounds
+The fresh adversarial review a sensitive or critical pull request needs before `merge-gate: reviewed <sha>` takes at most two rounds.
+- Round 1: a fresh agent reviews the whole pull request at its first ready head. It reads the diff and **Requirement sources** before any bot review, then reads CodeRabbit's comments and lists the ones it had not found, so that reviewer's value stays measurable.
+- Round 2: a fresh agent reviews only what changed since the round-1 head (`git diff <round-1 head>..<head>`, leaving out what a merge from `develop` brought in) and whether each round-1 finding is fixed. It raises nothing outside those lines.
+- After round 2 only a blocker holds the merge: a broken user flow; a signing, funds, auth, session or queue-state safety fault; personal data in an event or log; data loss; or a missed acceptance criterion of the linked issue. Every other finding becomes a checklist line on the linked Linear issue for the owner to decide, and the marker goes on the head.
+- A telemetry count blocks only when the change breaks the counting rule its issue states, such as one event per press. Other counting edge cases are checklist lines; PostHog data after the merge settles them.
+- A head that differs from the reviewed head only by a conflict-free merge from `develop` keeps its review: the marker names both (`merge-gate: reviewed <new head> carried from <reviewed head>`). A merge that resolved conflicts needs a review of the resolved hunks only. The critical gate still runs on the new head.
+
 ### Immutable records
-Dated reports under `.plans/**/reports/`.
+Dated reports already under `.plans/**/reports/`; no new ones are added.
 
 ### Tracker
 Linear, through `.claude/context/linear-routing-rules.md`; prompt before creating anything.
@@ -181,7 +189,7 @@ Hook-location complaints in general: `bash .claude/scripts/validate-hook-locatio
 - Current events, health endpoints, and logger interfaces: their code and package exports.
 
 ### Telemetry
-PostHog measures scale, version range, regional distribution, and session patterns; Sentry supplies stack, release, and suspect-code context. Curated question library and privacy-safe outputs: `docs/routines/posthog-questions.md` and `docs/routines/README.md`.
+PostHog measures scale, version range, regional distribution, and session patterns; Sentry supplies stack, release, and suspect-code context. Curated question library and privacy-safe outputs: `.claude/context/posthog-questions.md`.
 
 ### Known-failure notes
 A project memory per subsystem, such as `project_<subsystem>_known_failures.md`.
@@ -203,7 +211,7 @@ A project memory per subsystem, such as `project_<subsystem>_known_failures.md`.
 Read-only on Linear while debugging, except the slice states above (only on the slice being worked) and the merge closeout the routing rules authorize. Shared core (team routing, `.plans` and `source:plans`, projects, labels, privacy, prompt before create): `.claude/context/linear-routing-rules.md`. After a bug is reproduced and root-caused:
 - raw user or telemetry signal → a Linear Customer Need on the Product team, with the body Source / Customer type / Need statement / Evidence / Disposition;
 - accepted fixes, QA follow-ups, or product investigations → a Product issue with `activity:build` (`activity:maintenance` for hygiene), the relevant `package:*`, and `protocol:*`;
-- PostHog and Sentry privacy for Linear: `AGENTS.md` § Linear Workspace and `docs/routines/README.md`.
+- PostHog and Sentry privacy for Linear: `AGENTS.md` § Linear Workspace and the privacy boundary in `.claude/context/posthog-questions.md`.
 
 ## plan
 
@@ -296,7 +304,8 @@ Every prompt for an agent starting active implementation begins with this gate a
 - Stale plans: the weekly `/audit drift plans` pass reviews any plan untouched for 14+ days or whose work already merged; close with an honest resolution (`closed_stale`, `paused`, ...).
 - Raw transcripts and meeting notes go in `notes/`, Customer Needs, or safe comments on linked Linear or PR records, never in `.plans/`.
 - Accepted audit findings go to Linear after approval.
-- Dated reports under `.plans/**/reports/` are immutable: never edit or delete one; add a new correction, closure, or superseding report that links the historical input.
+- Direct evidence for a plan (a validation result, a measurement, a proof) goes in the lane handoff's Validation Receipt, `status.json`, or `plan.todo.md`, with pictures and data under the hub's `artifacts/`; never in a new report file.
+- Dated reports already under `.plans/**/reports/` are immutable: never edit or delete one outside its hub's closeout. Hubs take no new reports: put a correction or closure in `plan.todo.md`, the pull request, or Linear. The regrowth check fails a new report or prototype file under `.plans/`.
 
 ### Templates
 - Header fields: `**Linear Issue**: PRD-### (optional)`, `**Linear Project**: <bounded project name> (optional)`, `**Linear Source**: source:plans (only when mirrored to Linear)`.
@@ -356,7 +365,7 @@ Conventional commits: `type(scope): description`, with the repository's allowed 
 Create only when requested, using `.github/pull_request_template.md`, the draft label, the automation label, validation evidence, and the Linear reference line.
 
 ### Merge
-The tier is the check selector's risk for the PR's changed paths (`bun run check --plan -- --intent merge`), and `.agents/merge-policy.json` states the proof each tier needs on the current head: a routine change needs a green CI Gate and may auto-merge; a sensitive one also needs a fresh agent's adversarial review, addressed; a critical one also needs the selector's critical override to pass. This proof replaces the owner's approval of a change, not a session's authority to merge: an agent merges only when its task authorizes the merge (`AGENTS.md` § Scope and workflow), and, until the Merge Gate status is required, merges reviewed changes by hand: it passes the reviewed head SHA to the merge tool as the expected head (`gh pr merge --merge --match-head-commit <sha>`) and stops if the head has moved, since a moved head needs its own review. A merge into `develop` is itself a deploy, so say so before merging: every push to `develop` starts a Fly deploy of the production Agent, and Vercel deploys the QA app's production and the client and admin staging sites from `develop`, unless its ignore step finds nothing a site is built from changed since that site's last deployment. The owner accepted that on 16 Nov 2026. The owner approves at the release boundary instead (promotion into `main`, a release branch or tag, a live-network contract broadcast): `release` in the merge policy. Promotion into `main` is his manual step for now, and nothing enforces it yet; agents tag a release or broadcast on a live network only when he asks in that session. Merge commits by default for authorized PR merges into `develop` and `main`, including promotions from `develop` to `main`. Squash only when documented repository policy calls for it or the user explicitly requests it for that PR. Verify that GitHub allows the selected method and pass it explicitly to the merge tool; if it is unavailable, ask before merging (`AGENTS.md` § Scope and workflow).
+The tier is the check selector's risk for the PR's changed paths (`bun run check --plan -- --intent merge`), and `.agents/merge-policy.json` states the proof each tier needs on the current head: a routine change needs a green CI Gate; a sensitive one also needs a fresh agent's adversarial review, addressed within **Merge rounds** (`## review`); a critical one also needs the selector's critical override to pass. This proof replaces the owner's approval of a change, not a session's authority to merge: an agent merges only when its task authorizes the merge (`AGENTS.md` § Scope and workflow). Once it does, the agent turns on auto-merge with the merge method for every tier (`gh pr merge --auto --merge`): the required Merge Gate status holds the pull request until its tier's proof names the current head, so a later push waits for its own proof. To hold one, turn auto-merge off (`gh pr merge --disable-auto`). A merge into `develop` is itself a deploy, so say so before merging: every push to `develop` starts a Fly deploy of the production Agent, and Vercel deploys the QA app's production and the client and admin staging sites from `develop`, unless its ignore step finds nothing a site is built from changed since that site's last deployment. The owner accepted that on 16 Nov 2026. The owner approves at the release boundary instead (promotion into `main`, a release branch or tag, a live-network contract broadcast): `release` in the merge policy. Promotion into `main` is his manual step for now, and nothing enforces it yet; agents tag a release or broadcast on a live network only when he asks in that session. Merge commits by default for authorized PR merges into `develop` and `main`, including promotions from `develop` to `main`. Squash only when documented repository policy calls for it or the user explicitly requests it for that PR. Verify that GitHub allows the selected method and pass it explicitly to the merge tool; if it is unavailable, ask before merging (`AGENTS.md` § Scope and workflow).
 
 ### After merge
 `.claude/context/linear-routing-rules.md` § After a merge owns the steps, their conditions, and what the closeout may write; `Done` waits for a person's review.
@@ -376,7 +385,7 @@ For an owning Plan Hub, read its `status.json` links and its document map first,
 Repository-health or drift classification → `audit`.
 
 ### Durable evidence
-Follow the owning repository convention: one focused evidence artifact, as a report in the owning Plan Hub only when it is direct evidence for that feature (dated reports there are immutable). Accepted product or architecture decisions return to `plan` and enter the canonical Plan Hub files.
+Follow the owning repository convention: return the evidence in the response or the pull request; for plan-backed work, record the result in the owning Plan Hub's `plan.todo.md`. Plan Hubs take no new report files. Accepted product or architecture decisions return to `plan` and enter the canonical Plan Hub files.
 
 ### Mapping workflow
 Wayfinder. The map-ready handoff is its escalation contract; it does not implement Wayfinder.

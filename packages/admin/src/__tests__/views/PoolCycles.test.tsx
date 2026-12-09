@@ -119,10 +119,16 @@ describe("ending a season or campaign", () => {
     renderWithProviders(<Harness pool={pool} />);
 
     expect(screen.getByText(/^3 promises are still live\./)).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId("pool-cycle-13")).getByText(/^1 promise is still live\./)
-    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^end/i })).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId("pool-cycle-13")).getByRole("button"));
+    const dialog = screen.getByRole("dialog", { name: "Campaigns" });
+    expect(
+      within(within(dialog).getByTestId("pool-dialog-cycle-13")).getByText(
+        /^1 promise is still live\./
+      )
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /^end/i })).not.toBeInTheDocument();
   });
 
   // DL-162: an Open cycle past its end has ended until a steward ends it, on the app's clock.
@@ -154,8 +160,10 @@ describe("ending a season or campaign", () => {
     );
     renderWithProviders(<Harness pool={pool} />);
 
+    fireEvent.click(within(screen.getByTestId("pool-cycle-13")).getByRole("button"));
+    const campaignsDialog = screen.getByRole("dialog", { name: "Campaigns" });
     fireEvent.click(
-      within(screen.getByTestId("pool-cycle-13")).getByRole("button", {
+      within(within(campaignsDialog).getByTestId("pool-dialog-cycle-13")).getByRole("button", {
         name: "End Campaign… Market rides",
       })
     );
@@ -176,8 +184,10 @@ describe("ending a season or campaign", () => {
     ]);
     renderWithProviders(<Harness pool={pool} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Show All 1" }));
+    const campaignsDialog = screen.getByRole("dialog", { name: "Campaigns" });
     fireEvent.click(
-      within(screen.getByTestId("pool-cycle-12")).getByRole("button", {
+      within(within(campaignsDialog).getByTestId("pool-dialog-cycle-12")).getByRole("button", {
         name: "Archive… Season of First Rains",
       })
     );
@@ -212,6 +222,9 @@ describe("ending a season or campaign", () => {
       }),
     ]);
     const view = renderWithProviders(<Harness pool={pool} />);
+    if (kind === "archive") {
+      fireEvent.click(screen.getByRole("button", { name: "Show All 1" }));
+    }
     fireEvent.click(screen.getByRole("button", { name }));
 
     view.rerender(<Harness pool={{ ...pool, isOnline: false }} />);

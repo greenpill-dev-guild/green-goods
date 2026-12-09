@@ -1,3 +1,4 @@
+import { arbitrum } from "viem/chains";
 import { gardenRewardPayment, matchedUsdcLegs } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { usePoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
@@ -19,7 +20,6 @@ import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/
 import { useComposeAgainValues } from "@green-goods/shared/hooks/commitment-pooling/useComposeAgainValues";
 import { useProtocolPool } from "@green-goods/shared/hooks/commitment-pooling/useProtocolPool";
 import { useSettlementAccount } from "@green-goods/shared/hooks/commitment-pooling/useSettlementQueries";
-import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import type { Address } from "@green-goods/shared/types/domain";
 import { msUntilActionWindowChange } from "@green-goods/shared/utils/action/window";
@@ -29,7 +29,6 @@ import { useIntl } from "react-intl";
 import { ADMIN_FLOW_DIALOG_CLASS, AdminDialog } from "@/components/AdminDialog";
 import { DiscardChangesDialog } from "@/components/DiscardChangesDialog";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import { cycleName } from "../poolPresentation";
 import { GardenPoolTarget } from "../PoolTarget";
 import { SeedFlowFooter } from "./SeedFlowFooter";
@@ -90,9 +89,9 @@ export function SeedCommitmentDialog({
   const protocolContext = pool.pool?.poolType === "PROTOCOL";
   const protocolPool = useProtocolPool({ chainId });
   const settlement = useSettlementAccount({ chainId, garden });
-  // A USDC part is offered only where this garden can pay it: USDC on this chain, the payer
-  // recorded, and the garden's Safe recorded there to hold and pay the USDC.
-  const usdcMatchAvailable = gardenRewardPayment(chainId, garden) !== null;
+  const payment = gardenRewardPayment(chainId, garden);
+  const usdcMatchAvailable = payment !== null;
+  const usdcSafe = chainId === arbitrum.id ? payment?.safe : undefined;
   const { data: actions = [] } = useActions(chainId);
   const { data: gardens } = useGardens(chainId);
   const [windowNow, setWindowNow] = useState(() => Date.now());
@@ -107,7 +106,6 @@ export function SeedCommitmentDialog({
   const jobs = useCommitmentJobs({ chainId, execution: "foreground" });
   const [stepIndex, setStepIndex] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const stepRef = useStepFocus<HTMLDivElement>(stepIndex);
 
   // The season and the protocol pool arrive with their queries, so these are
   // not all known on a cold load; useCommitmentComposerSession carries the late
@@ -126,11 +124,11 @@ export function SeedCommitmentDialog({
       cycleId: pool.model.season ? pool.model.season.cycleId.toString() : "0",
       claimMode: (protocolContext ? "APPROVAL_GATED" : "OPEN") as "APPROVAL_GATED" | "OPEN",
       protocolFallbackEnabled: protocolPool.isRegistered,
-      ...withoutUnavailableReward(again),
+      ...withoutUnavailableReward(again, usdcSafe),
       // Earlier campaign promises may be copied as support; their cycle stays separate.
       kind: again?.kind === "GARDEN_WORK" ? ("GARDEN_WORK" as const) : ("SERVICE" as const),
     }),
-    [pool.model.season, protocolContext, protocolPool.isRegistered, again]
+    [pool.model.season, protocolContext, protocolPool.isRegistered, again, usdcSafe]
   );
   const form = useCommitmentComposerForm(initial);
   const requirements = useFieldArray({ control: form.control, name: "requirements" });
@@ -141,12 +139,9 @@ export function SeedCommitmentDialog({
   const poolDefaultsPending = pool.isLoading || protocolPool.isLoading;
   const settlementActive = Boolean(settlement.detail?.account?.active);
   const price = useGoodDollarPrice({ enabled: open && settlementActive });
-  // The rate read just before this Create: each copy's G$ amount is fixed from it.
   const createPrice = useRef<bigint | null>(null);
 
-  // A copy of an answer, built once at its first Create and sent as it is by
-  // every retry: its own id, the set's deadline and group, and G$ converted
-  // from the dollars at the rate read for this Create.
+  // A retry reuses the first copy’s id, terms, deadline and group.
   const buildCopy: SeedCopyBuilder = (row, copy) => {
     if (pool.poolId === undefined || !jobs.viewer) throw new Error("No pool or viewer to seed as");
     if (closedSeedActions(row, actions, chainId, Date.now()).length > 0)
@@ -154,8 +149,10 @@ export function SeedCommitmentDialog({
     const answers = protocolRegistered ? row : { ...row, protocolFallbackEnabled: false };
     return buildCommitmentCreationPayload({
       values: { ...answers, considerationAmount: rewardAmountAtCreate(row, createPrice.current) },
+      chainId,
       clientCommitmentId: copy.clientCommitmentId,
       poolId: pool.poolId,
+      protocolPool: protocolContext,
       creator: jobs.viewer,
       gardenAddress: garden,
       nowSeconds: Math.floor(Date.now() / 1000),
@@ -164,7 +161,6 @@ export function SeedCommitmentDialog({
       allowGatedOffers: true,
       allowRequestReward: true,
       ...(createPrice.current ? { goodDollarPrice: createPrice.current } : {}),
-      // Declared only where this chain can pay it, whatever a saved answer carries.
       rewardLegs: usdcMatchAvailable ? matchedUsdcLegs(row, chainId) : undefined,
     });
   };
@@ -359,8 +355,10 @@ export function SeedCommitmentDialog({
           errorOf={errorOf}
           members={members}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           settlementActive={settlementActive}
           usdcMatchAvailable={usdcMatchAvailable}
+          usdcSafe={usdcSafe}
           price={price.state}
         />
       );
@@ -380,8 +378,10 @@ export function SeedCommitmentDialog({
           chainId={chainId}
           cycleOptions={cycleOptions}
           protocolRegistered={protocolRegistered}
+          canChooseClaimant={protocolContext && values.direction === "REQUEST"}
           price={price.state}
           usdcMatchAvailable={usdcMatchAvailable}
+          usdcSafe={usdcSafe}
           capacity={{ cap, room, full: capacity.full, over: capacity.over }}
           submitError={submitError}
           queueUnavailable={pool.queueUnavailable}
@@ -421,7 +421,7 @@ export function SeedCommitmentDialog({
     <>
       <AdminDialog
         open={open}
-        size="lg"
+        size="flow"
         variant="flow"
         tone="garden"
         className={ADMIN_FLOW_DIALOG_CLASS}
@@ -444,6 +444,9 @@ export function SeedCommitmentDialog({
           }
           steps={stepConfigs}
           currentStep={stepIndex + 1}
+          stepTitle={stepConfigs[stepIndex]?.title ?? title}
+          focusBodyOnStepChange
+          aria-label={stepConfigs[stepIndex]?.title}
           complete={finished}
           target={(placement) => (
             <GardenPoolTarget
@@ -465,15 +468,10 @@ export function SeedCommitmentDialog({
           }
           footer={footer}
         >
-          <div ref={stepRef} tabIndex={-1} className="space-y-4 outline-none">
-            {/* The protocol pool keeps its warning in the body: a change there reaches beyond one garden. */}
-            {protocolContext ? (
+          <div className="space-y-4">
+            {protocolContext && currentStep !== "review" ? (
               <GardenPoolTarget chainId={chainId} garden={garden} isProtocol />
             ) : null}
-            <FlowStepHeader
-              title={stepConfigs[stepIndex]?.title ?? title}
-              description={stepConfigs[stepIndex]?.description}
-            />
             {pool.model.status !== "open" && pool.poolId !== undefined ? (
               <Alert variant="warning">
                 {formatMessage({

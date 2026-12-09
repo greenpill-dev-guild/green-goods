@@ -399,6 +399,91 @@ describe("GardenPoolTab (W7)", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("keeps a read pool on screen with a refresh note when a refresh fails (PRD-1648)", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ refreshFailed: true, readAt: 1_771_800_000_000, refetch });
+    renderTab();
+    expect(screen.queryByText(/couldn.t load this pool/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("pool-refresh-alert")).toHaveTextContent(
+      /Couldn.t refresh this pool/
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read Again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("pays ticked kept promises together after a review read from the chain (PRD-1647)", async () => {
+    const G = 10n ** 18n;
+    const candidate = (commitmentId: bigint) => ({
+      commitmentId,
+      metadataCID: null,
+      kind: "CONTRIBUTOR_CONSIDERATION" as const,
+      amount: 160n * G,
+    });
+    const entry = (commitmentId: bigint, amount: bigint) => ({
+      candidate: candidate(commitmentId),
+      payment: {} as never,
+      lines: [{ recipient: null, amount, queued: null }],
+    });
+    // 41 has a plan on chain that sends 120 G$, not its declared 160 G$; 43 has too many payouts.
+    const plan = {
+      calls: [[entry(41n, 120n * G), entry(42n, 160n * G)]],
+      skipped: [{ candidate: candidate(43n), reason: "too-many-payouts" as const, payouts: 12 }],
+    };
+    const prepare = vi.fn(async () => plan);
+    const pay = vi.fn(async () => ({ calls: [], done: true }));
+    mocks.controller = controller({
+      payouts: {
+        available: true,
+        candidates: [candidate(41n), candidate(42n), candidate(43n)],
+        perCall: 10,
+        sponsored: false,
+        run: null,
+        isPaying: false,
+        prepare,
+        pay,
+      },
+    });
+    renderTab();
+    const card = screen.getByTestId("pool-payouts");
+    expect(within(card).getByText(/3 kept promises wait/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByLabelText("Select all"));
+    fireEvent.click(within(card).getByRole("button", { name: "Pay 3 Promises…" }));
+    await waitFor(() => expect(prepare).toHaveBeenCalledWith([41n, 42n, 43n]));
+    const review = await screen.findByTestId("pool-payouts-review");
+    expect(within(review).getByText("Paid by Green Goods")).toBeInTheDocument();
+    expect(screen.getByText(/Pay 280 G\$ for 2 promises/)).toBeInTheDocument();
+    expect(screen.getByTestId("pool-payouts-skipped")).toHaveTextContent(/Has 12 payouts/);
+    fireEvent.click(screen.getByRole("button", { name: "Send Payouts" }));
+    await waitFor(() => expect(pay).toHaveBeenCalledWith(plan));
+  });
+
+  it("says why a bulk payment stopped and what waits on the Safe (PRD-1647)", () => {
+    mocks.controller = controller({
+      payouts: {
+        available: true,
+        candidates: [],
+        perCall: 10,
+        sponsored: false,
+        run: {
+          done: false,
+          calls: [
+            { commitmentIds: [41n], status: "proposed", hash: `0x${"1".repeat(64)}` },
+            { commitmentIds: [42n], status: "failed", blocker: "funding-over-limit" },
+          ],
+        },
+        isPaying: false,
+        prepare: async () => ({ calls: [], skipped: [] }),
+        pay: async () => ({ calls: [], done: true }),
+      },
+    });
+    renderTab();
+    const status = screen.getByTestId("pool-payouts-status");
+    expect(status).toHaveTextContent(/more than the paying garden's Celo Safe can send/);
+    expect(status).toHaveTextContent(/1 promise waits for your Safe's other signers/);
+    // A proposal's hash is the Safe's, not an Arbitrum transaction.
+    expect(within(status).queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("says when the garden has no pool registered, without offering setup", () => {
     mocks.controller = controller({ pool: null, poolId: undefined, cycles: [], commitments: [] });
     renderTab();
@@ -422,11 +507,17 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     expect(screen.getByText(/not taking promises yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/agreement not written yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/promise limit not set/i)).toBeInTheDocument();
+    expect(screen.getByText(/what this pool is for/i)).toBeInTheDocument();
+    expect(screen.getByText(/promise limit/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/^missing$/i).length).toBeGreaterThanOrEqual(2);
+    // Setup note and Set Up Promises link appear on the Pool summary card as well as the empty card.
+    const statusCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(statusCard).toHaveTextContent(/four short steps/i);
     // Before the pool is ready the first-run flow owns the charter and the cap.
     expect(screen.queryByRole("button", { name: /edit pool/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /set up promises/i }));
+    const setUpButtons = screen.getAllByRole("button", { name: /set up promises/i });
+    expect(setUpButtons).toHaveLength(2);
+    fireEvent.click(within(statusCard).getByRole("button", { name: /set up promises/i }));
     expect(screen.getByTestId("pool-setup-flow")).toHaveTextContent("first-run");
   });
 
@@ -442,7 +533,9 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
 
-    fireEvent.click(screen.getByRole("button", { name: /edit pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /edit pool/i }));
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByLabelText(/how many promises one person can hold at once/i)
@@ -463,7 +556,7 @@ describe("GardenPoolTab (W7)", () => {
     expect(screen.getByRole("button", { name: /start campaign/i })).toBeDisabled();
   });
 
-  it("names the running season, its campaigns, and the pool's rules", () => {
+  it("names the running season, its campaigns, and the pool's rules", async () => {
     mocks.controller = controller({
       cycles: [
         cycle(),
@@ -483,9 +576,12 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.getByText("Season of First Rains")).toBeInTheDocument();
     expect(screen.getByText("Market rides")).toBeInTheDocument();
-    expect(screen.getByText("Neighbourly help in Rocinha")).toBeInTheDocument();
     expect(screen.getByText(/24 per person at once/i)).toBeInTheDocument();
     expect(screen.getByText(/taking promises/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByText("Neighbourly help in Rocinha")).toBeInTheDocument();
+    fireEvent.click(within(details).getByRole("button", { name: /close/i }));
     fireEvent.click(screen.getByRole("button", { name: /start campaign/i }));
     expect(screen.getByTestId("pool-setup-flow")).toHaveTextContent("campaign");
   });
@@ -534,12 +630,12 @@ describe("GardenPoolTab (W7)", () => {
     expect(within(list).getByText("Prune the north beds")).toBeInTheDocument();
     expect(within(list).queryByText("Repair the greenhouse")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^confirmed/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^confirmed/i }));
     expect(within(list).getByText("Repair the greenhouse")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^past/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^past/i }));
     expect(within(list).getByText("Market rides")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^open/i }));
+    fireEvent.click(within(list).getByRole("button", { name: /^open/i }));
     fireEvent.click(within(list).getByText("Prune the north beds"));
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/garden\/pool\/1\?gardenId=/)
@@ -569,7 +665,9 @@ describe("GardenPoolTab (W7)", () => {
 
   it("pauses with a reason, and resumes without one", async () => {
     renderTab();
-    fireEvent.click(screen.getByRole("button", { name: /^pause/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /^pause/i }));
     const dialog = await screen.findByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: /pause pool/i });
     expect(confirm).toBeDisabled();
@@ -598,21 +696,25 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.getByText(/seasonal flooding, back after the rains/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^approve$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^pause/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /resume pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).queryByRole("button", { name: /^pause/i })).not.toBeInTheDocument();
+    fireEvent.click(within(details).getByRole("button", { name: /resume pool/i }));
     await waitFor(() => expect(mocks.controller!.acts.resume).toHaveBeenCalled());
   });
 
-  it("holds Resume from the wallet until the pool reads open, and says where it stands", () => {
+  it("holds Resume from the wallet until the pool reads open, and says where it stands", async () => {
     mocks.controller = controller({
       pool: pool({ state: "PAUSED", pauseReasonCID: "bafy-reason" }),
       // The receipt landed; the pool read still lags behind it.
       resumePhase: { status: "confirmed", key: "resume-pool", hash: null },
     });
     renderTab();
-    expect(screen.getByRole("button", { name: /resume pool/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByRole("button", { name: /resume pool/i })).toBeDisabled();
     expect(
-      screen.getByText("Resumed. The pool reads open once the index shows it.")
+      within(details).getByText("Resumed. The pool reads open once the index shows it.")
     ).toBeInTheDocument();
   });
 
@@ -633,13 +735,14 @@ describe("GardenPoolTab (W7)", () => {
         { ...queued, jobId: "job-a", title: "Compost workshop" },
         { ...queued, jobId: "job-b", title: "Seed swap", direction: "REQUEST" as const },
         { ...queued, jobId: "job-c", title: "Tool library" },
+        { ...queued, jobId: "job-d", title: "Garden signs" },
       ],
-      queuedPhase: (jobId: string) =>
-        jobId === "job-b"
-          ? { status: "signing", key: "job-b" }
-          : jobId === "job-c"
-            ? { status: "failed", key: "job-c" }
-            : { status: "idle" },
+      queuedPhase: (jobId: string) => {
+        if (jobId === "job-b") return { status: "signing", key: jobId };
+        if (jobId === "job-c") return { status: "failed", key: jobId };
+        if (jobId === "job-d") return { status: "confirming", key: jobId, hash: "0x1234" };
+        return { status: "idle" };
+      },
     });
     renderTab();
     const rows = within(screen.getByTestId("pool-queued")).getAllByRole("listitem");
@@ -647,7 +750,10 @@ describe("GardenPoolTab (W7)", () => {
     expect(phaseLine(rows[0])).toBeNull();
     expect(within(rows[0]).getByText("Not sent")).toBeInTheDocument();
     // The act in flight takes the pill and leads the details, and its line is still announced.
-    expect(within(rows[1]).getByText("Confirming…")).toBeInTheDocument();
+    const pill = (row: HTMLElement) => row.querySelector('[role="status"][title]');
+    expect(pill(rows[1])).toHaveTextContent("Confirm in your wallet");
+    expect(within(rows[1]).queryByText("Confirming…")).not.toBeInTheDocument();
+    expect(pill(rows[3])).toHaveTextContent("Confirming…");
     expect(phaseLine(rows[1])).toHaveAttribute("role", "status");
     expect(phaseLine(rows[1])).toHaveTextContent("Confirm in your wallet");
     expect(rows[1].querySelector(".gg-item-row-details")).toHaveTextContent(
@@ -686,10 +792,12 @@ describe("GardenPoolTab (W7)", () => {
     );
   });
 
-  it("keeps Close pool out of reach while anything is live, and names the live count", () => {
+  it("keeps Close pool out of reach while anything is live, and names the live count", async () => {
     renderTab();
-    expect(screen.queryByRole("button", { name: /close pool/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/2 live promises/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).queryByRole("button", { name: /close pool/i })).not.toBeInTheDocument();
+    expect(within(details).getByText(/2 live promises/i)).toBeInTheDocument();
   });
 
   it("offers Close pool only once every cycle and commitment has finished", async () => {
@@ -699,7 +807,9 @@ describe("GardenPoolTab (W7)", () => {
       commitments: [],
     });
     renderTab();
-    fireEvent.click(screen.getByRole("button", { name: /close pool/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    fireEvent.click(within(details).getByRole("button", { name: /close pool/i }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /close pool/i }));
     await waitFor(() => expect(mocks.controller!.acts.closePool).toHaveBeenCalled());
@@ -763,16 +873,16 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
     // Nobody waits, so its zero is text rather than a way in.
-    expect(within(stats).getByText("To review")).toBeInTheDocument();
+    expect(within(stats).getByText(/to review/i)).toBeInTheDocument();
     expect(within(stats).queryByRole("button", { name: /to review/i })).not.toBeInTheDocument();
 
     const list = screen.getByTestId("pool-commitments");
-    fireEvent.click(within(stats).getByRole("button", { name: /^needs recovery\s+2$/i }));
+    fireEvent.click(within(stats).getByRole("button", { name: /^needs recovery\s+2/i }));
     expect(within(list).queryByTestId("pool-commitment-1")).not.toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-2")).toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-3")).toBeInTheDocument();
 
-    fireEvent.click(within(stats).getByRole("button", { name: /^past due\s+1$/i }));
+    fireEvent.click(within(stats).getByRole("button", { name: /^past due\s+1/i }));
     expect(within(list).queryByTestId("pool-commitment-2")).not.toBeInTheDocument();
     expect(within(list).getByTestId("pool-commitment-3")).toBeInTheDocument();
   });
@@ -799,9 +909,11 @@ describe("GardenPoolTab (W7)", () => {
             voucherUnits: 1_000_000n,
             service: {
               kind: "visit",
-              startsAt: observedAt - 86_400,
-              endsAt: observedAt - 72_000,
-              report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+              hours: 4,
+              report: null,
+              sent: false,
+              returnLimit: 1_000_000n,
+              returnCeiling: 0n,
             },
             stage: { kind: "in-progress" },
           },
@@ -810,7 +922,7 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
-    expect(within(stats).getByRole("button", { name: /^to review\s+1$/i })).toBeInTheDocument();
+    expect(within(stats).getByRole("button", { name: /^to review\s+1/i })).toBeInTheDocument();
   });
 
   // A pool can close with a transfer still owed: its retry stays reachable (PR #1740, Codex).
@@ -873,9 +985,11 @@ describe("GardenPoolTab (W7)", () => {
       voucherUnits: 1_000_000n,
       service: {
         kind: "visit" as const,
-        startsAt: Number(NOW) - 86_400,
-        endsAt: Number(NOW) - 72_000,
-        report: { checkedIn: true, usableHours: 4, ofHours: 4, photos: 2 },
+        hours: 4,
+        report: null,
+        sent: false,
+        returnLimit: 1_000_000n,
+        returnCeiling: 0n,
       },
       stage: { kind: "in-progress" as const },
     };
@@ -887,6 +1001,31 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     expect(screen.queryByTestId("pool-claims")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Report Visit…" })).not.toBeInTheDocument();
+  });
+
+  // Report Visit asks the upload policy before it pins photos: a steward with no stored acceptance
+  // (one who chose Skip at sign-in) must see the ask in Review Promises, or the report waits forever.
+  it("asks a steward with no stored acceptance for the upload policy where they report", async () => {
+    const { voucherConsoleViewFixture } = await import(
+      "@green-goods/shared/__tests__/test-utils/controller-fixtures"
+    );
+    const cancel = vi.fn();
+    mocks.controller = controller({ commitments: [commitment()] });
+    mocks.vouchers = {
+      ...voucherConsoleViewFixture({ now: Number(NOW) }),
+      uploadPolicy: {
+        reason: "upload",
+        checked: false,
+        saving: false,
+        saveFailed: false,
+        setChecked: vi.fn(),
+        accept: vi.fn(async () => undefined),
+        cancel,
+      },
+    };
+    renderTab();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("pool-claims")).toBeInTheDocument();
   });
 
   // The live read gives every booking under way a return ceiling before the final split; an
@@ -968,7 +1107,7 @@ describe("GardenPoolTab (W7)", () => {
     });
     renderTab();
     const stats = screen.getByRole("list", { name: /what needs you/i });
-    expect(within(stats).getByRole("button", { name: /^to review\s+1$/i })).toBeInTheDocument();
+    expect(within(stats).getByRole("button", { name: /^to review\s+1/i })).toBeInTheDocument();
   });
 
   it("folds copies made together into one group row, which opens the group's inspector", async () => {
@@ -1110,7 +1249,8 @@ describe("GardenPoolTab (W7)", () => {
     expect(await screen.findByRole("dialog", { name: "Household water survey" })).toBeVisible();
     // A later read lists it again: the return stays closed until the steward opens it.
     mocks.vouchers = booked;
-    fireEvent.click(screen.getByRole("button", { name: "Open", hidden: true }));
+    const commitmentsCard = screen.getByTestId("pool-commitments");
+    fireEvent.click(within(commitmentsCard).getByRole("button", { name: /^Open/, hidden: true }));
     expect(screen.getByRole("dialog", { name: "Household water survey" })).toBeVisible();
     expect(screen.queryByRole("dialog", { name: /Propose a Return/ })).not.toBeInTheDocument();
   });
@@ -1311,26 +1451,19 @@ describe("GardenPoolTab (W7)", () => {
     const aside = screen.getByRole("complementary");
     const cards = Array.from(aside.querySelectorAll("[data-component]"), (node) =>
       node.getAttribute("data-component")
-    ).filter((name) => ["PoolStatusCard", "PoolFundingSection"].includes(name ?? ""));
-    expect(cards).toEqual(["PoolStatusCard", "PoolFundingSection"]);
-    // Each is headed by the name a steward reads (DL-077).
+    ).filter((name) => name === "PoolStatusCard");
+    expect(cards).toEqual(["PoolStatusCard"]);
+    // Each is headed by the name a steward reads (DL-077, Garden-Promises.dc.html).
     expect(
       within(layout as HTMLElement)
         .getAllByRole("heading")
         .map((heading) => heading.textContent)
-    ).toEqual(
-      expect.arrayContaining([
-        "Review Promises",
-        "Offers and Requests",
-        "Pool Status",
-        "Pool Funding",
-      ])
-    );
+    ).toEqual(expect.arrayContaining(["Review Promises", "Offers and Requests", "Pool"]));
     expect(
       within(aside)
         .getAllByRole("heading")
         .map((heading) => heading.textContent)
-    ).toEqual(["Pool Status", "Pool Funding"]);
+    ).toEqual(["Pool"]);
     // The promises stay on the left, so nothing on the right moves them.
     expect(within(aside).queryByTestId("pool-commitments")).not.toBeInTheDocument();
     expect(
@@ -1360,18 +1493,223 @@ describe("GardenPoolTab (W7)", () => {
       commitments: [],
     });
     renderTab();
-    const setUp = screen.getByRole("button", { name: /set up promises/i });
+    const card = document.querySelector("[data-component='PoolNotReadyCard']") as HTMLElement;
+    const setUp = within(card).getByRole("button", { name: /set up promises/i });
     expect(setUp).toBeDisabled();
+    // The Pool card's Set Up Promises link is also disabled offline.
+    const statusCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(within(statusCard).getByRole("button", { name: /set up promises/i })).toBeDisabled();
     // The reason sits with the act it holds, not only in the status card.
-    const card = setUp.closest("[data-component='PoolNotReadyCard']") as HTMLElement;
     expect(within(card).getByRole("status")).toHaveTextContent(/needs a connection/i);
   });
 
-  it("disables every online act and says why when the device is offline", () => {
+  it("shows the funding-state badge on PoolStatusCard and in PoolDetailsDialog, plus closed and archived notes", async () => {
+    const healthyFunding = {
+      ...controller().funding,
+      isLoading: false,
+      snapshot: {
+        poolId: 7n,
+        safe: "0x0000000000000000000000000000000000000abc" as const,
+        balance: { value: 1_000n * 10n ** 18n, readAt: 1_780_000_000 },
+        committed: 100n * 10n ** 18n,
+        available: 900n * 10n ** 18n,
+        fundingState: "healthy" as const,
+        settlementReadiness: "ready" as const,
+        fundingUnavailableReasons: [],
+        settlementUnavailableReasons: [],
+        obligations: [],
+        feeQuote: null,
+        allowance: null,
+        periodAllowance: null,
+        transferCap: null,
+        batchCap: null,
+        batchSizeLimit: null,
+      },
+    };
+    mocks.controller = controller({
+      pool: pool({ state: "CLOSED" }),
+      cycles: [],
+      commitments: [],
+      funding: healthyFunding as unknown as PoolConsoleController["funding"],
+    });
+    const closed = renderTab();
+    const closedCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(closedCard).toHaveTextContent(/the pool is closed\. its history stays/i);
+    expect(closedCard).toHaveTextContent(/healthy/i);
+    fireEvent.click(within(closedCard).getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(details).toHaveTextContent(/healthy/i);
+    closed.unmount();
+
+    mocks.controller = controller({
+      pool: pool({ state: "COMPOSTED" }),
+      cycles: [],
+      commitments: [],
+    });
+    renderTab();
+    const archivedCard = document.querySelector("[data-component='PoolStatusCard']") as HTMLElement;
+    expect(archivedCard).toHaveTextContent(/this pool is archived\. reopening preserves/i);
+  });
+
+  it("closes PoolCampaignsDialog before opening a cycle confirmation dialog", async () => {
+    const endableCampaign = cycle({
+      id: "42161-99",
+      cycleId: 99n,
+      cycleType: "CAMPAIGN",
+      state: "OPEN",
+      liveCommitmentCount: 0n,
+    });
+    mocks.controller = controller({
+      cycles: [cycle(), endableCampaign],
+      cycleNames: new Map([
+        ["12", { status: "resolved", name: "Season of First Rains" }],
+        ["99", { status: "resolved", name: "Mulch Week" }],
+      ]),
+    });
+    renderTab();
+    fireEvent.click(screen.getByRole("button", { name: /mulch week/i }));
+    const campaignsDialog = await screen.findByRole("dialog", { name: /campaigns/i });
+    fireEvent.click(within(campaignsDialog).getByRole("button", { name: /end campaign/i }));
+    expect(screen.queryByRole("dialog", { name: /campaigns/i })).not.toBeInTheDocument();
+  });
+
+  it("filters Kept This Season tile to the active season's kept promises", () => {
+    const currentSeason = cycle({
+      cycleId: 1n,
+      commitmentsAccepted: 4n,
+      commitmentsFulfilled: 1n,
+    });
+    const keptCurrent = commitment({
+      id: "kept-current",
+      commitmentId: 21n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      cycleId: 1n,
+      metadataCID: "bafy-kept-current",
+    });
+    const keptOlder = commitment({
+      id: "kept-older",
+      commitmentId: 22n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      cycleId: 99n,
+      metadataCID: "bafy-kept-older",
+    });
+    mocks.controller = controller({
+      cycles: [currentSeason],
+      commitments: [keptCurrent, keptOlder],
+      titles: new Map([
+        ["bafy-kept-current", { version: 1, title: "Current season promise" }],
+        ["bafy-kept-older", { version: 1, title: "Previous season promise" }],
+      ]),
+    });
+    renderTab();
+    const keptTile = document.querySelector("[data-stat='kept'] button") as HTMLElement;
+    expect(keptTile).toHaveTextContent("1");
+    expect(keptTile).toHaveTextContent("of 1 made");
+    fireEvent.click(keptTile);
+    expect(screen.getByText("Current season promise")).toBeInTheDocument();
+    expect(screen.queryByText("Previous season promise")).not.toBeInTheDocument();
+  });
+
+  it("keeps Kept This Season count <= made and notes open campaign kept separately across season states", () => {
+    const currentSeason = cycle({
+      cycleId: 12n,
+      commitmentsAccepted: 1n,
+      commitmentsFulfilled: 3n,
+    });
+    const openCampaign = cycle({
+      id: "42161-13",
+      cycleId: 13n,
+      cycleType: "CAMPAIGN",
+      state: "OPEN",
+      commitmentsAccepted: 2n,
+      commitmentsFulfilled: 1n,
+    });
+    const seasonKept = commitment({
+      id: "season-kept",
+      commitmentId: 31n,
+      cycleId: 12n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      metadataCID: "bafy-season-kept",
+    });
+    const seasonActive = commitment({
+      id: "season-active",
+      commitmentId: 32n,
+      cycleId: 12n,
+      onchainState: "ACCEPTED",
+      derivedState: "ACTIVE",
+      state: "ACCEPTED",
+      metadataCID: "bafy-season-active",
+    });
+    const campaignKept = commitment({
+      id: "campaign-kept",
+      commitmentId: 33n,
+      cycleId: 13n,
+      onchainState: "FULFILLED",
+      derivedState: "FULFILLED",
+      state: "FULFILLED",
+      metadataCID: "bafy-campaign-kept",
+    });
+    const titles = new Map([
+      ["bafy-season-kept", { version: 1, title: "Season kept promise" }],
+      ["bafy-season-active", { version: 1, title: "Season active promise" }],
+      ["bafy-campaign-kept", { version: 1, title: "Campaign kept promise" }],
+    ]);
+
+    // 1. Season with no campaigns
+    mocks.controller = controller({
+      cycles: [currentSeason],
+      commitments: [seasonKept, seasonActive],
+      titles,
+    });
+    const noCampaigns = renderTab();
+    const noCampaignTile = document.querySelector("[data-stat='kept']") as HTMLElement;
+    expect(noCampaignTile).toHaveTextContent("1");
+    expect(noCampaignTile).toHaveTextContent("of 2 made");
+    noCampaigns.unmount();
+
+    // 2. Season plus an open campaign with kept promises
+    mocks.controller = controller({
+      cycles: [currentSeason, openCampaign],
+      commitments: [seasonKept, seasonActive, campaignKept],
+      titles,
+    });
+    const withCampaign = renderTab();
+    const withCampaignTile = document.querySelector("[data-stat='kept'] button") as HTMLElement;
+    expect(withCampaignTile).toHaveTextContent("1");
+    expect(withCampaignTile).toHaveTextContent("of 2 · 1 more in campaigns");
+    fireEvent.click(withCampaignTile);
+    expect(screen.getByText("Season kept promise")).toBeInTheDocument();
+    expect(screen.queryByText("Campaign kept promise")).not.toBeInTheDocument();
+    withCampaign.unmount();
+
+    // 3. No season running
+    mocks.controller = controller({
+      pool: pool({ openSeasonCycleId: null }),
+      cycles: [],
+      commitments: [campaignKept],
+      titles,
+    });
+    renderTab();
+    const noSeasonTile = document.querySelector("[data-stat='kept']") as HTMLElement;
+    expect(noSeasonTile).toHaveTextContent("0");
+    expect(noSeasonTile).toHaveTextContent("No season yet");
+    expect(noSeasonTile.querySelector("button")).toBeNull();
+  });
+
+  it("disables every online act and says why when the device is offline", async () => {
     mocks.controller = controller({ isOnline: false });
     renderTab();
-    expect(screen.getByRole("button", { name: /^pause/i })).toBeDisabled();
     expect(screen.getAllByText(/needs a connection/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /pool details/i }));
+    const details = await screen.findByRole("dialog", { name: /pool details/i });
+    expect(within(details).getByRole("button", { name: /^pause/i })).toBeDisabled();
+    expect(within(details).getByRole("button", { name: /edit pool/i })).toBeDisabled();
   });
 });
 

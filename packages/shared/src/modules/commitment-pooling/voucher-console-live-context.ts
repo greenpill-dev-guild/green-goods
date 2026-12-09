@@ -1,5 +1,6 @@
 import type { Hex, PublicClient } from "viem";
 import type { Address } from "../../types/domain";
+import type { getGardenRoleChanges } from "../data/garden-member-history";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
 import { SERVICE_LIVE_ROUTES, type ServiceLiveRoute } from "./service-access-live-config";
 import {
@@ -11,7 +12,9 @@ import {
 import { createServiceAccessReadRepository } from "./service-access-read-repository";
 import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";
+import type { ServiceIssuerRoute } from "./service-issuer-types";
 import type { VoucherIssuer } from "./voucher-console";
+import type { VoucherReserveSources } from "./voucher-reserve-live";
 
 export interface Dependencies {
   routes?: readonly ServiceLiveRoute[];
@@ -22,6 +25,17 @@ export interface Dependencies {
   createClient?: (chainId: number) => PublicClient;
   /** Seconds since the epoch; the device clock by default. */
   now?: number;
+  /** The reviewed issuer catalogs, which say which vouchers redeem for hub visits. */
+  issuerRoutes?: readonly ServiceIssuerRoute[];
+  /** An evidence document by CID, for hub-day visit reports; the document store by default. */
+  readJson?: (cid: string, options?: { timeoutMs?: number }) => Promise<unknown>;
+  /** A garden's role changes, newest first, for who may report a visit; the index by default. */
+  roleChanges?: (scope: {
+    garden: Address;
+    chainId: number;
+  }) => ReturnType<typeof getGardenRoleChanges>;
+  /** The reserve's sources beyond the route's own reads (PRD-1671). */
+  reserve?: VoucherReserveSources;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (

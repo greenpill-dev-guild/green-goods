@@ -15,6 +15,9 @@
  * @module modules/commitment-pooling/compose-again
  */
 
+import { formatUnits } from "viem";
+import { promiseRewardLegsOf } from "./reward-legs";
+import { previewUsdcRequestTerms } from "./usdc-request-preview";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Address } from "../../types/domain";
 import { usdCentsText } from "../wallet/good-dollar-price";
@@ -34,6 +37,7 @@ export interface ComposeAgainInput {
     | "unitLabel"
     | "targetUnits"
     | "claimMode"
+    | "claimType"
     | "contributorPolicy"
     | "protocolFallbackEnabled"
     | "confirmers"
@@ -42,7 +46,8 @@ export interface ComposeAgainInput {
     | "considerationSource"
     | "considerationToken"
     | "considerationAmount"
-  >;
+  > &
+    Partial<Pick<CommitmentReadModel, "chainId" | "payerGarden">>;
   /** The commitment's own words, or null when the document could not be read. */
   metadata: CommitmentMetadataV1 | null;
   /**
@@ -76,10 +81,16 @@ function composerKind(input: ComposeAgainInput): ComposerKind {
   return "SERVICE";
 }
 
-/** The steward's extras: a named confirmer group, and one consideration rail. */
+/** The steward's extras: claimant type, a named confirmer group, and one consideration rail. */
 function stewardExtras(input: ComposeAgainInput): Partial<CommitmentComposerValues> {
   const { commitment } = input;
   const extras: Partial<CommitmentComposerValues> = {};
+  if (
+    commitment.direction === "REQUEST" &&
+    (commitment.claimType === "GARDEN" || commitment.claimType === "INDIVIDUAL")
+  ) {
+    extras.claimType = commitment.claimType;
+  }
   // Whoever makes this commitment cannot also confirm it, so copying them into
   // the group would leave a threshold the contract can never reach.
   const creator = input.creator;
@@ -107,9 +118,30 @@ function stewardExtras(input: ComposeAgainInput): Partial<CommitmentComposerValu
     ) {
       extras.rewardMatchedUsdc = true;
     }
+    if (rail === "CELO_SETTLEMENT" && commitment.chainId && commitment.claimType === "INDIVIDUAL") {
+      const terms = promiseRewardLegsOf(
+        { ...commitment, chainId: commitment.chainId },
+        input.metadata
+      );
+      const usdc = terms?.legs.find(
+        (leg) => leg.rail === "garden-safe" && leg.usdCentsAsSet === null
+      );
+      if (usdc) extras.rewardUsdcAmount = formatUnits(usdc.amount, usdc.decimals);
+    }
     // A Celo settlement stores zero-address sentinels and the module supplies the
     // real Safe and token, so only an external rail carries its own.
     if (rail === "ARBITRUM_EXTERNAL") {
+      if (
+        input.metadata?.rewardVersion === 2 &&
+        commitment.chainId &&
+        commitment.claimType === "INDIVIDUAL"
+      ) {
+        const terms = previewUsdcRequestTerms({
+          rewardVersion: 2,
+          request: { ...commitment, chainId: commitment.chainId },
+        });
+        if (terms) extras.rewardUsdcAmount = formatUnits(terms.leg.amount, terms.leg.decimals);
+      }
       if (commitment.considerationSource)
         extras.considerationSource = commitment.considerationSource;
       if (commitment.considerationToken) extras.considerationToken = commitment.considerationToken;

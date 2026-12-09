@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "evidence": "canonical-live",
+  "chainId": 100,
+  "releaseId": "green-goods-tas-voucher-golive",
+  "sourceCommit": "f694abc68dcbb572c03abeb6c289eb78374d1f66",
+  "planHash": "14552c7f8d61223f3a5fdca2a32bb82262290ad3e40910fae6ab51dc8c20c09c",
+  "manifestHash": "4e01bad8b11abf546116abfaf0ee9e374ba442ac5ae27a6c4f77b878aa5c4fa2",
+  "buildProfile": "production",
+  "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+  "contracts": [
+    {
+      "contract": "VoucherEscrowLib",
+      "nonce": 37,
+      "address": "0xdCF7480809a0b98609343EB6dEa62A79e72e2525",
+      "creationCodeHash": "0x85b8c16c9d62153698ed72e794691b28add4c2275fbd4af14099926ece77cb8a",
+      "transactionHash": "0x0efb7457b70a1703acd3f39c39a38cbfed1f3e8eb2349d3f859e23beca31fcde",
+      "blockNumber": 49673171,
+      "blockHash": "0xdb4395e8c91defb6205249c78ce59511fff5b48b44248de2a4613690f3389ca9",
+      "runtimeHash": "0x4330a9564a7423090ded29048359a67ab15a8fe40d14835a83b449572d69a87c",
+      "gasUsed": "1716370",
+      "actualCostWei": "1718243098610180"
+    },
+    {
+      "contract": "GnosisVoucherEscrow",
+      "nonce": 38,
+      "address": "0x32B06BdD3084A5252FFb700f270795ad410d6a1f",
+      "creationCodeHash": "0xf57846c1a1d3cc60345b3e6df372923ec02265fe39e953f44a6bdfe3cdec8337",
+      "transactionHash": "0xdf8058a9dad431501df9c82082cedab95311a4fdbb1e30d7822d70b7305f31d4",
+      "blockNumber": 49673173,
+      "blockHash": "0xed6378345e15142db846a0963b7afa83ce8a183ecb99681236d2d4b3bd3aad4c",
+      "runtimeHash": "0x2a2945deab83fc6b0d36978e04be94385d61f76eb60f53e07e108330ba77b6a1",
+      "gasUsed": "5261961",
+      "actualCostWei": "5267689118124990"
+    },
+    {
+      "contract": "GnosisVoucherAdapter",
+      "nonce": 39,
+      "address": "0xfdBe5e8FCb4a2B2F79BBdf4F5aa1F5334726B069",
+      "creationCodeHash": "0x6077195600fdc62213f0e152e9b1e62c77b5e135b1b9b43d42d410a2b23b22a7",
+      "transactionHash": "0x2720466924281d9685165b72e4dd96dedd256d2b04d96110c263c0eb6d94fbac",
+      "blockNumber": 49673174,
+      "blockHash": "0x19a84dc39c1e424e332078ce94ee815f2c53f10038d77c297ff87109541c3d47",
+      "runtimeHash": "0xcc336f850b665c55efb6296ba2b521f0036be362021a0330284b51c42d037dde",
+      "gasUsed": "3267281",
+      "actualCostWei": "3271167251049045"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createElement, Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { encodeFunctionData } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReportingProofMessage } from "../../../modules/agent-reporting/proof";
@@ -8,7 +9,8 @@ import { readCeremony, writeCeremony } from "../../../hooks/agent-reporting/cere
 import { resumeGrantInstallation } from "../../../hooks/agent-reporting/useGrantInstallation";
 import type { ContractCall, TransactionSender } from "../../../modules/transactions/types";
 import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
-import { renderHookWithProviders } from "../../test-utils/render-helpers";
+import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
+import { createTestWrapper, renderHookWithProviders } from "../../test-utils/render-helpers";
 import { ACCOUNT, FakeAgent, OTHER_ACCOUNT, TX_HASH, workEnvelope } from "./fake-agent";
 
 const mocks = vi.hoisted(() => ({
@@ -119,6 +121,30 @@ let agent: FakeAgent;
 function render() {
   return renderHookWithProviders(() =>
     useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 })
+  );
+}
+
+/**
+ * As the app does when an account new to this device signs in: the page is remounted from a
+ * layout effect, after the commit that brought the account, so its own effects run once first.
+ */
+function renderRemounting() {
+  const Providers = createTestWrapper();
+  function Remount({ children }: { children: ReactNode }) {
+    const account = mocks.account;
+    const seen = useRef(account);
+    const [generation, setGeneration] = useState(0);
+    useLayoutEffect(() => {
+      if (seen.current === account) return;
+      seen.current = account;
+      setGeneration((current) => current + 1);
+    }, [account]);
+    return createElement(Providers, null, createElement(Fragment, { key: generation }, children));
+  }
+  return renderHook(
+    () =>
+      useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 }),
+    { wrapper: Remount }
   );
 }
 
@@ -400,17 +426,117 @@ describe("reporting ceremony page", () => {
     first.unmount();
     mocks.account = OTHER_ACCOUNT;
     const second = render();
-    await waitFor(() => expect(second.result.current.stage).toBe("connect"));
+    // The new passkey signs the account step too: one press, with no Sign to Continue after it.
+    await waitFor(() => expect(second.result.current.stage).toBe("pairing"));
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
 
     // Signing with it is the end of choosing: a reload afterwards waits for Continue again.
-    await act(() => second.result.current.prove());
-    expect(second.result.current.stage).toBe("pairing");
     second.unmount();
     const third = render();
     await act(async () => {});
     expect(third.result.current.stage).toBe("intro");
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs the account step as soon as Use Passkey connects, and a wallet still asks to sign", async () => {
+    mocks.account = null;
+    const passkey = render();
+    await act(() => passkey.result.current.start());
+    expect(passkey.result.current.stage).toBe("connect");
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    await act(() => passkey.result.current.connectPasskey());
+    act(() => passkey.rerender());
+    await waitFor(() => expect(passkey.result.current.stage).toBe("review"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    passkey.unmount();
+
+    // A wallet connected on the account step leaves Sign to Continue to the person.
+    agent = new FakeAgent();
+    window.sessionStorage.clear();
+    mocks.account = null;
+    const other = render();
+    await act(() => other.result.current.start());
+    act(() => other.result.current.connectWallet());
+    mocks.account = ACCOUNT;
+    act(() => other.rerender());
+    await act(async () => {});
+    expect(other.result.current.stage).toBe("connect");
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("proves once, from the remounted page, when the passkey is an account new to this device", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    mocks.account = null;
+    const { result, rerender } = renderRemounting();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = OTHER_ACCOUNT;
+    });
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    // The page that was about to go asks for nothing; the remounted one proves, with no Continue.
+    await waitFor(() => expect(result.current.stage).toBe("pairing"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
+  });
+
+  it("leaves Sign to Continue on the step when the browser refuses the second passkey prompt", async () => {
+    mocks.account = null;
+    const { result, rerender } = render();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    mocks.signMessage.mockRejectedValueOnce(
+      Object.assign(new Error("User rejected the request."), { code: 4001 })
+    );
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    await waitFor(() => expect(result.current.error).toBe("declined"));
+    expect(result.current.stage).toBe("connect");
+    expect(result.current.account).toBe(ACCOUNT);
+  });
+
+  it("opens the report's signing in place once the chat confirms it, after linking for that report", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.stage).toBe("linked"));
+    expect(result.current.continuesToSigning).toBe(true);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toEqual([]);
+
+    // Publish is pressed in the chat and the report is ready to sign.
+    agent.carriesOn = "ready";
+    await waitFor(() => expect(result.current.stage).toBe("review"));
+    expect(result.current.purpose).toBe("publish_work");
+    expect(result.current.continuesToSigning).toBe(false);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toHaveLength(1);
+    // Recognized for the signing request: no second proof.
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
+  });
+
+  it("ends at Account linked when the page can no longer carry on", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(true));
+    agent.challengeGone = true;
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(false));
+    expect(result.current.stage).toBe("linked");
+    expect(result.current.error).toBeNull();
   });
 
   it("stays on its start after a sign-in that connected no account", async () => {
@@ -577,16 +703,66 @@ describe("reporting ceremony page", () => {
     expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
   });
 
-  it("reports a declined wallet prompt as not sent", async () => {
-    wallet("decline");
-    const { result } = render();
-    await reachReview(result);
-    await act(() => result.current.publish());
-    expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
-      kind: "rejected_before_send",
-      reason: "user_rejected",
+  it("reports a declined wallet prompt as not sent, and records it (PRD-1508)", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
     });
-    expect(result.current.stage).toBe("not_sent");
+    try {
+      wallet("decline");
+      const { result } = render();
+      await reachReview(result);
+      await act(() => result.current.publish());
+      expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
+        kind: "rejected_before_send",
+        reason: "user_rejected",
+      });
+      expect(result.current.stage).toBe("not_sent");
+      // The page's main act did not go: recorded by the stage it landed on, with what it was for.
+      expect(failures).toEqual([
+        expect.objectContaining({
+          page: "reporting",
+          failure: "not_sent",
+          purpose: "publish_work",
+        }),
+      ]);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("records a publish that did not go once when it happens, not again when the page reopens on it", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
+    });
+    try {
+      // The page opens while the Agent still prepares the report, and its check sees it fail.
+      agent.operation = { ...agent.operation, state: "preparing" };
+      const opened = render();
+      await act(() => opened.result.current.start());
+      await act(() => opened.result.current.prove());
+      await waitFor(() => expect(opened.result.current.stage).toBe("loading"));
+      agent.operation = { ...agent.operation, state: "failed", failureCode: "preparation_failed" };
+      await waitFor(() => expect(opened.result.current.stage).toBe("failed"));
+      expect(failures).toEqual([expect.objectContaining({ failure: "failed", stage: "loading" })]);
+      opened.unmount();
+
+      // Reopened later, the page lands on the same failure: nothing new happened here.
+      const reopened = render();
+      await act(() => reopened.result.current.start());
+      await act(() => reopened.result.current.prove());
+      await waitFor(() => expect(reopened.result.current.stage).toBe("failed"));
+      expect(failures).toHaveLength(1);
+    } finally {
+      unregister();
+    }
   });
 
   it("refuses an envelope that no longer matches its own digest before reserving anything", async () => {

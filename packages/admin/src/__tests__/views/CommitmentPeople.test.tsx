@@ -4,6 +4,7 @@
 
 import { commitmentFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import type { CommitmentEventRecord } from "@green-goods/shared/modules/commitment-pooling/types-core";
+import { commitmentDocumentStore } from "@green-goods/shared/modules/commitment-pooling/document-store";
 import { describe, expect, it, vi } from "vitest";
 import { CommitmentSummary } from "@/views/Garden/Pool/CommitmentDialog/CommitmentSummary";
 import { CommitmentTimeline } from "@/views/Garden/Pool/CommitmentDialog/CommitmentTimeline";
@@ -101,5 +102,47 @@ describe("who a commitment is between, by name", () => {
     expect(screen.queryByText(/→/)).toBeNull();
     const timeline = screen.getByRole("region", { name: "Timeline" });
     expect(timeline).toHaveTextContent("ada.eth");
+  });
+});
+
+describe("dispute history", () => {
+  it("reads the separate reason pinned for each disputed and resolved event", async () => {
+    const read = vi.spyOn(commitmentDocumentStore, "readJson").mockImplementation(async (cid) => ({
+      version: 1,
+      reason: cid === "first-dispute" ? "Missing evidence." : "Photos received.",
+    }));
+    renderWithProviders(
+      <CommitmentTimeline
+        events={[
+          event({ id: "resolved", eventType: "DISPUTE_RESOLVED", data: "resolution" }),
+          event({ id: "disputed", eventType: "DISPUTED", data: "first-dispute" }),
+          event({ id: "work", eventType: "WORK_LINKED", data: "work-id" }),
+        ]}
+      />
+    );
+    const rows = screen.getAllByRole("listitem");
+    expect((await screen.findByText("Reason: Photos received.")).closest("li")).toBe(rows[0]);
+    expect((await screen.findByText("Reason: Missing evidence.")).closest("li")).toBe(rows[1]);
+    expect(rows[0]).toHaveTextContent("Review resolved");
+    expect(rows[1]).toHaveTextContent("Under review by stewards");
+    expect(read).not.toHaveBeenCalledWith("work-id");
+  });
+  it("preserves historical rows with unreadable or missing reason documents", async () => {
+    vi.spyOn(commitmentDocumentStore, "readJson").mockResolvedValue({});
+    renderWithProviders(
+      <CommitmentTimeline
+        events={[
+          event({ id: "missing", eventType: "DISPUTE_RESOLVED", data: "unreadable" }),
+          event({ id: "legacy", eventType: "DISPUTED", data: null }),
+        ]}
+      />
+    );
+    const rows = screen.getAllByRole("listitem");
+    expect((await screen.findByText("The reason can't be read right now.")).closest("li")).toBe(
+      rows[0]
+    );
+    expect(rows[0]).toHaveTextContent("Review resolved");
+    expect(rows[1]).toHaveTextContent("Under review by stewards");
+    expect(rows[1]).not.toHaveTextContent("reason");
   });
 });

@@ -1,7 +1,7 @@
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
 import { readVoucherRewardArrival } from "./data-voucher-reward-arrival";
 import EntitlementABI from "@green-goods/contracts/abis/VoucherEntitlementModule.json";
-import { type Abi, erc20Abi } from "viem";
+import { type Abi, erc20Abi, type Hex } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
 import { AdapterABI } from "./service-issuer-abis";
@@ -28,8 +28,47 @@ export async function readEarnedRewardDelivery(
   const terms = earned.terms;
   if (!earned.module || !earned.termsHash || !terms || snapshot.coreState !== "FULFILLED")
     return undefined;
+  return readEarnedDistribution(
+    {
+      sourceChainId: snapshot.key.sourceChainId,
+      module: earned.module,
+      commitmentId: snapshot.key.commitmentId,
+      termsHash: earned.termsHash,
+      terms,
+      adapter,
+    },
+    read,
+    reader
+  );
+}
+
+/** The reward terms a distribution pays: who funds it, the voucher, and how many units. */
+export interface EarnedDistributionTerms {
+  issuer: Address;
+  asset: RequestRewardDelivery["asset"];
+  totalUnits: bigint;
+}
+
+/**
+ * Where a fulfilled request's earned reward stands, from its reward module on the source chain and
+ * the reward adapter on the destination: preparing until a distribution is prepared and sent, then
+ * on the way, received (with its arrival time), delayed or waiting on the issuer's reserve.
+ */
+export async function readEarnedDistribution(
+  input: {
+    sourceChainId: number;
+    module: Address;
+    commitmentId: bigint;
+    termsHash: Hex;
+    terms: EarnedDistributionTerms;
+    adapter: Address;
+  },
+  read: ServiceChainRead,
+  reader: GraphQLReader = greenGoodsIndexer
+): Promise<RequestRewardDelivery> {
+  const { adapter, terms } = input;
   const reward: RequestRewardDelivery = {
-    id: earned.termsHash,
+    id: input.termsHash,
     kind: "voucher",
     asset: terms.asset,
     amount: terms.totalUnits,
@@ -43,14 +82,14 @@ export async function readEarnedRewardDelivery(
   };
   const source = (functionName: string, args: readonly unknown[]) =>
     read({
-      chainId: snapshot.key.sourceChainId,
-      address: earned.module!,
+      chainId: input.sourceChainId,
+      address: input.module,
       abi: EntitlementABI as Abi,
       functionName,
       args,
     });
   try {
-    const id = serviceHash(await source("distributionOfCommitment", [snapshot.key.commitmentId]));
+    const id = serviceHash(await source("distributionOfCommitment", [input.commitmentId]));
     if (id === SERVICE_ZERO_HASH) return reward;
     reward.id = id;
     const distribution = serviceTuple(await source("getDistribution", [id]), [
@@ -73,7 +112,7 @@ export async function readEarnedRewardDelivery(
     const message = serviceHash(distribution.lastMessageId);
     const sequence = serviceUint(distribution.resultSequence, 64);
     if (
-      serviceUint(distribution.commitmentId) !== snapshot.key.commitmentId ||
+      serviceUint(distribution.commitmentId) !== input.commitmentId ||
       payload === SERVICE_ZERO_HASH ||
       state === "none"
     )
@@ -159,7 +198,7 @@ export async function readEarnedRewardDelivery(
   } catch (error) {
     logger.warn("Earned voucher delivery status unavailable", {
       error,
-      commitmentId: snapshot.key.commitmentId.toString(),
+      commitmentId: input.commitmentId.toString(),
     });
     return { ...reward, status: "unavailable", shortOf: null };
   }

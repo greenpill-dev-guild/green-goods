@@ -214,6 +214,7 @@ export function proofComposerControllerFixture(
     draftPersistence: "saved",
     retryDraftRestore: () => undefined,
     retryDraftSave: () => undefined,
+    canSendForConfirmation: false,
     canSendToo: false,
     sendToo: false,
     sendsProofWithItsSend: false,
@@ -325,6 +326,18 @@ export function poolConsoleControllerFixture(
     isActing: false,
     isLoading: false,
     isError: false,
+    payouts: {
+      available: false,
+      candidates: [],
+      perCall: 10,
+      sponsored: false,
+      run: null,
+      isPaying: false,
+      prepare: async () => ({ calls: [], skipped: [] }),
+      pay: async () => ({ calls: [], done: true }),
+    },
+    refreshFailed: false,
+    readAt: 0,
     refetch: async () => [],
     ...controllerOverrides,
   };
@@ -351,8 +364,9 @@ export function voucherConsoleViewFixture(
       ),
     bookingFor: (commitmentId) =>
       snapshot.bookings.find((booking) => booking.commitmentId === commitmentId),
+    standingApprovalFor: () => null,
     acts: {
-      approveBooking: async () => undefined,
+      approveOffer: async () => undefined,
       reportVisit: async () => undefined,
       proposeReturn: async () => undefined,
       retryTransfer: async () => undefined,
@@ -521,6 +535,7 @@ export function commitmentDialogControllerFixture(
     isDue: false,
     hasPendingJob: false,
     can,
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,
@@ -548,6 +563,8 @@ export function commitmentDialogControllerFixture(
     isActing: false,
     isLoading: false,
     isError: false,
+    refreshFailed: false,
+    readAt: 0,
     unavailable: false,
     notFound: false,
     refetch: async () => [],
@@ -638,6 +655,8 @@ export function settlementDisbursementFixture(
     cancelledFromState: null,
     dispatchedAt: null,
     acknowledgmentPending: false,
+    executionKey: null,
+    commandMessageId: null,
     ...overrides,
   };
 }
@@ -674,6 +693,7 @@ export function settlementChainStateFixture(
 }
 
 const settlementActs: CommitmentSettlementController["acts"] = {
+  pay: successfulTransaction,
   createPlan: successfulTransaction,
   finalizePlan: successfulTransaction,
   prepareBeneficiary: successfulTransaction,
@@ -694,6 +714,8 @@ export function commitmentSettlementControllerFixture(
     commitment?: CommitmentReadModel;
     /** Why the paying Safe can't send a transfer; by default nothing holds one. */
     transferBlock?: SettlementWorkflowInput["transferBlock"];
+    /** Celo's record of each command; by default it has none, as if every send were in transit. */
+    celoExecution?: SettlementWorkflowInput["celoExecution"];
   } = {}
 ): CommitmentSettlementController {
   const commitment = overrides.commitment ?? settlementCommitmentFixture();
@@ -739,6 +761,8 @@ export function commitmentSettlementControllerFixture(
       isActing,
       proposalPending: false,
       transferBlock: overrides.transferBlock ?? (() => null),
+      celoExecution: overrides.celoExecution ?? (() => null),
+      payInOneCall: overrides.payInOneCall === true,
       now: NOW,
     });
   return {
@@ -775,6 +799,10 @@ export function commitmentSettlementControllerFixture(
     },
     authority,
     acts: settlementActs,
+    payInOneCall: false,
+    paymentLines: [],
+    paymentFee: { sponsored: false, wei: null, unavailable: false },
+    messageTx: () => null,
     lastAct: null,
     isActing,
     refetch: async () => undefined,

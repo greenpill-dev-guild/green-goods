@@ -88,6 +88,7 @@ describe("RestoreRolesNotice", () => {
   });
 
   it("offers an owner only Gardener, never the Evaluator the Owner grant does not give", () => {
+    const signaturesFor = vi.fn(() => 1);
     render(
       <RestoreRolesNotice
         address={MEMBER}
@@ -95,10 +96,11 @@ describe("RestoreRolesNotice", () => {
         recordedRoles={["owner", "steward"]}
         check={vi.fn()}
         restore={vi.fn()}
-        signaturesFor={() => 1}
+        signaturesFor={signaturesFor}
       />
     );
     expect(screen.getByText("1 signature")).toBeInTheDocument();
+    expect(signaturesFor).toHaveBeenCalledWith(["gardener"]);
 
     expect(screen.getByRole("button", { name: "Restore Gardener" })).toBeInTheDocument();
     expect(screen.queryByText(/Evaluator/)).not.toBeInTheDocument();

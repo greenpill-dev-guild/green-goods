@@ -278,6 +278,74 @@ describe("persistent member issuer desk", () => {
     ).toMatchObject({ count: 5 });
     expect(createServiceIssuerDeskStore(f.db).get(next.id)).toEqual(resent);
   });
+  it("ROLL-001 revises the issued terms, refuses the old approval and retains both member decisions", async () => {
+    const f = fixture();
+    const sent = await f.sent();
+    const approval = await f.approve(sent.draft);
+    const approved = (
+      await f.request(
+        { action: "approve", id: sent.draft.id, expectedRevision: sent.revision, approval },
+        f.member
+      )
+    ).record!;
+    const next = {
+      ...sent.draft,
+      sentAt: null,
+      terms: { ...sent.draft.terms, revision: 2, priceIndex: 2n * sent.draft.terms.priceIndex },
+    };
+    const edited = (
+      await f.request({
+        action: "save",
+        selection,
+        draft: next,
+        expectedRevision: approved.revision,
+      })
+    ).record!;
+    expect(edited.approval).toBeNull();
+    expect(edited.draft.sentAt).toBeNull();
+    expect(edited.draft.changed).toEqual(["priceIndex"]);
+    const resent = (
+      await f.request({ action: "send", id: next.id, expectedRevision: edited.revision })
+    ).record!;
+    await expect(
+      f.request(
+        { action: "approve", id: next.id, expectedRevision: resent.revision, approval },
+        f.member
+      )
+    ).rejects.toMatchObject({ code: "approval_outdated" });
+    const reviewed = (await f.request({ action: "read", id: next.id }, f.member)).record!;
+    expect(reviewed).toEqual(resent);
+    expect(reviewed.approval).toBeNull();
+    expect(reviewed.draft.terms.exchangePool).toEqual(approved.draft.terms.exchangePool);
+    const fresh = await f.approve(reviewed.draft);
+    expect(fresh.termsDigest).not.toBe(approval.termsDigest);
+    const decision = {
+      action: "approve" as const,
+      id: next.id,
+      expectedRevision: reviewed.revision,
+      approval: fresh,
+    };
+    await expect(f.request(decision, f.steward)).rejects.toMatchObject({ code: "not_authorized" });
+    // Updating the fields on the old signature is different from asking the member to sign again.
+    await expect(
+      f.request({ ...decision, approval: { ...fresh, signature: approval.signature } }, f.member)
+    ).rejects.toMatchObject({ code: "approval_signature_invalid" });
+    const current = (await f.request(decision, f.member)).record!;
+    expect(current.approval).toMatchObject({ revision: 2, signature: fresh.signature });
+    expect(createServiceIssuerDeskStore(f.db).get(next.id)).toEqual(current);
+    const archived = f.db.query(
+      "SELECT payload FROM service_issuer_draft_revisions WHERE id=? AND revision=?"
+    );
+    for (const record of [approved, current])
+      expect(archived.get(next.id, record.revision)).toEqual({
+        payload: encodeServiceIssuerDesk(record),
+      });
+    expect(
+      f.db
+        .query("SELECT COUNT(*) AS count FROM service_issuer_draft_revisions WHERE id=?")
+        .get(next.id)
+    ).toMatchObject({ count: 6 });
+  });
   it("allows only one competing edit and retries exact preparation without an extra revision", async () => {
     const f = fixture();
     const command = { action: "save" as const, selection, draft: f.draft, expectedRevision: null };

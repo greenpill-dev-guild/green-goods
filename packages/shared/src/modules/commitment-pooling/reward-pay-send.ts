@@ -324,6 +324,10 @@ export async function sendRewardSharePayment(input: {
   partShares: readonly RewardPayerShare[];
   /** The shares the steward was shown as owed and asked to pay. */
   shown: readonly RewardPayerShare[];
+  /** For an independently selected payout, verify the full Request against its current receipts. */
+  verifySelection?: () => Promise<boolean>;
+  /** The proposal the owner reviewed. A changed Safe nonce invalidates that review. */
+  expectedTransactionHash?: Hex;
   /** Told as the payment moves. Report-only. */
   onStep?: (step: RewardPayStep) => void;
 }): Promise<RewardPayOutcome> {
@@ -331,6 +335,9 @@ export async function sendRewardSharePayment(input: {
   let read: RewardSafePaymentRead;
   try {
     read = await readRewardSafePayment({ ...input, viewer: account });
+    if (read.status === "ready" && input.verifySelection && !(await input.verifySelection())) {
+      return { status: "refused-before-asking", refusal: "unreadable" };
+    }
   } catch (error) {
     logger.warn("Reward share payment reads failed before asking", { error, chainId });
     return { status: "refused-before-asking", refusal: "unreadable" };
@@ -341,6 +348,9 @@ export async function sendRewardSharePayment(input: {
     return { status: "refused-before-asking", refusal: "needs-sync" };
   }
   const { transaction, threshold, shareIds } = read;
+  if (input.expectedTransactionHash && transaction.hash !== input.expectedTransactionHash) {
+    return { status: "refused-before-asking", refusal: "approvals-changed" };
+  }
   const others = read.approvedBy.filter((owner) => !same(owner, account));
   const completes = others.length + 1 >= threshold;
   if (completes !== (input.intent === "pay")) {

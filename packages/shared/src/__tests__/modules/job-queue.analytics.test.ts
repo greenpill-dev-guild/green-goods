@@ -161,8 +161,14 @@ describe("job queue analytics privacy", () => {
     // A reason can come from an error: anything that is not a plain code is named `other`.
     trackJobSkipped("approval", `failed for ${gardenAddress}`, { explicit: true, started: false });
     trackJobSkipped("work", "backoff_12s", { explicit: false, started: false });
-    trackQueuedUploadStarted({ scope: "all", itemCount: 3, authMode: "passkey" });
+    trackQueuedUploadStarted({
+      attemptId: "tap-1",
+      scope: "all",
+      itemCount: 3,
+      authMode: "passkey",
+    });
     trackQueuedUploadFinished({
+      attemptId: "tap-2",
       scope: "selected",
       status: "failed",
       sent: 0,
@@ -188,10 +194,14 @@ describe("job queue analytics privacy", () => {
         "offline_job_skipped",
         { job_kind: "work", reason: "backoff", explicit: false, started: false },
       ],
-      ["queued_upload_started", { scope: "all", item_count: 3, auth_mode: "passkey" }],
+      [
+        "queued_upload_started",
+        { attempt_id: "tap-1", scope: "all", item_count: 3, auth_mode: "passkey" },
+      ],
       [
         "queued_upload_finished",
         {
+          attempt_id: "tap-2",
           scope: "selected",
           status: "failed",
           sent: 0,

@@ -269,6 +269,7 @@ const installedPwaContext = {
   platform: "ios",
   locale: "en",
   availableLocales: supportedLanguages,
+  isLocaleCatalogueLoading: false,
   deferredPrompt: null,
   promptInstall: () => {},
   handleInstallCheck: () => {},

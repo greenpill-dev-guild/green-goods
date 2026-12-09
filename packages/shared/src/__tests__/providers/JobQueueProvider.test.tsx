@@ -167,9 +167,14 @@ import { usePrimaryAddress } from "../../hooks/auth/usePrimaryAddress";
 import { useUser } from "../../hooks/auth/useUser";
 import { useTransactionSender } from "../../hooks/blockchain/useTransactionSender";
 import { connectivityStore } from "../../stores/connectivity";
-import { createFakeJobQueueHandle } from "../test-utils/job-queue-fakes";
+import {
+  createFakeJobQueueHandle,
+  createJobQueueDependencies,
+} from "../test-utils/job-queue-fakes";
 import { queuedTakeUpChain } from "../test-utils/queued-jobs";
 import type { JobQueueHandle } from "../../modules/job-queue";
+import type { JobExecution, JobExecutorRegistry } from "../../modules/job-queue/ports";
+import { createJobQueue } from "../../modules/job-queue/queue";
 import type { Job, QueueEvent } from "@green-goods/shared/types";
 import { toastService } from "../../components/toast";
 import { JobQueueProvider, useJobQueue, useQueueStats } from "../../providers/JobQueue";
@@ -707,6 +712,57 @@ describe("providers/JobQueueProvider", () => {
   });
 
   describe("auto-flush behavior", () => {
+    it.each([
+      true,
+      false,
+    ])("drains a later admission on a worker wake (local wake: %s)", async (localWake) => {
+      const { claim } = queuedTakeUpChain();
+      mockUsePrimaryAddress.mockReturnValue(claim.userAddress);
+      let finishFirstSend: (() => void) | undefined;
+      const firstSend = new Promise<JobExecution>((resolve) => {
+        finishFirstSend = () => resolve({ status: "complete" });
+      });
+      const execute = vi
+        .fn<JobExecutorRegistry["execute"]>()
+        .mockReturnValueOnce(firstSend)
+        .mockResolvedValue({ status: "complete" });
+      const deps = createJobQueueDependencies({ executors: { execute } });
+      const queue = createJobQueue(deps);
+      const flush = vi.spyOn(queue, "flush");
+      renderHook(() => useJobQueue(), { wrapper: createWrapper(queue) });
+      await act(async () => {
+        await flush.mock.results[0]?.value;
+      });
+
+      let firstId = "";
+      let secondId = "";
+      try {
+        await act(async () => {
+          firstId = await queue.addJob("claim", claim.payload, claim.userAddress);
+        });
+        await waitFor(() => {
+          expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId]);
+        });
+        await act(async () => {
+          secondId = await queue.addJob(
+            "claim",
+            queuedTakeUpChain(10n).claim.payload,
+            claim.userAddress,
+            undefined,
+            { wake: localWake }
+          );
+          deps.events.emit("background:sync-requested", { source: "service-worker", timestamp: 1 });
+        });
+        expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId]);
+      } finally {
+        await act(async () => finishFirstSend?.());
+      }
+
+      await waitFor(async () => expect(await queue.getPendingCount(claim.userAddress)).toBe(0));
+      expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId, secondId]);
+      expect(deps.backgroundSync.request).toHaveBeenCalledTimes(localWake ? 2 : 1);
+    });
+
     it("auto-sends only a passkey's commitment acts; work and decisions wait for Upload all", async () => {
       Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
       mockUseAuth.mockReturnValue({ authMode: "passkey" });
@@ -942,44 +998,6 @@ describe("providers/JobQueueProvider", () => {
         confirmed.mockRestore();
       }
     });
-
-    it("sends either half of an Add and Send with the other as one request, where the rail can", () =>
-      asListedPasskey(async () => {
-        // No automatic flush may run beside it in this test.
-        const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
-        try {
-          const { queue, result } = renderWithQueue({ success: true, txHash: "0xabc" });
-          vi.mocked(queue.getJobs).mockResolvedValue([
-            { id: "proof", kind: "evidence", synced: false, chainId: 42161, payload: {} },
-            {
-              id: "send",
-              kind: "confirmation",
-              synced: false,
-              chainId: 42161,
-              payload: { action: "submit", afterEvidenceJobId: "proof" },
-            },
-          ] as never);
-          vi.mocked(queue.processTogether).mockResolvedValue({
-            lead: { success: true, txHash: "0xabc" },
-            follower: { success: true, txHash: "0xabc" },
-          });
-
-          await act(async () => result.current.retryAndSend("send"));
-
-          expect(queue.retryJob).toHaveBeenCalledWith("proof");
-          expect(queue.retryJob).toHaveBeenCalledWith("send");
-          expect(queue.processTogether).toHaveBeenCalledWith(
-            "proof",
-            "send",
-            { transactionSender: mockTransactionSender, explicit: true },
-            expect.objectContaining({ maxCalls: 2, sponsorship: "required" })
-          );
-          expect(queue.processJob).not.toHaveBeenCalled();
-          expect(queueToasts.syncSuccess).toHaveBeenCalledWith(1);
-        } finally {
-          confirmed.mockRestore();
-        }
-      }));
 
     it("says the job is still queued when it cannot be sent now", async () => {
       const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);

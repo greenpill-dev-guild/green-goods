@@ -46,8 +46,22 @@ export interface CommitmentEvidenceDocumentFile {
   size?: number;
 }
 
+/**
+ * A hub day's visit, carried as the document's typed `visit` field beside its note and media
+ * (PRD-1668); the photos are the document's media. Readers that predate it skip it;
+ * `voucher-visit-report.ts` reads it.
+ */
+export interface CommitmentVisitRecord {
+  /** The day of the visit, `YYYY-MM-DD`: hub days are undated passes. */
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  ofHours: number;
+}
+
 export interface CommitmentEvidenceDocumentV1 {
   version: number;
+  visit?: CommitmentVisitRecord;
   note?: string;
   links?: CommitmentMetadataLink[];
   media?: CommitmentEvidenceMedia[];
@@ -175,13 +189,16 @@ export function buildCommitmentEvidenceDocument(input: {
   media?: CommitmentEvidenceMedia[];
   audio?: CommitmentEvidenceAudio[];
   documents?: CommitmentEvidenceDocumentFile[];
+  visit?: CommitmentVisitRecord;
 }): CommitmentEvidenceDocumentV1 {
   const note = cleanNote(input.note, MAX_NOTE);
   const links = cleanLinks(input.links);
   const media = cleanMedia(input.media);
   const audio = cleanAudio(input.audio);
   const documents = cleanDocuments(input.documents);
+  // A visit report is proof on its own: the day, attendance and hours are what it records.
   if (
+    !input.visit &&
     !note &&
     links.length === 0 &&
     media.length === 0 &&
@@ -192,6 +209,7 @@ export function buildCommitmentEvidenceDocument(input: {
   }
   return {
     version: COMMITMENT_EVIDENCE_VERSION,
+    ...(input.visit ? { visit: input.visit } : {}),
     ...(note ? { note } : {}),
     ...(links.length > 0 ? { links } : {}),
     ...(media.length > 0 ? { media } : {}),

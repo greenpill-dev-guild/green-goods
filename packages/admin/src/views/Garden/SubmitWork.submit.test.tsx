@@ -1383,4 +1383,42 @@ describe("SubmitWorkPanel submit behavior", () => {
       screen.queryByText("No actions available for this garden's domains")
     ).not.toBeInTheDocument();
   });
+
+  it("pins step titles in ActionFlowShell and preserves media requirement and action title meta lines", async () => {
+    mockState.actions = [
+      {
+        ...createAction({ title: "Upload Photos", required: false, minImageCount: 0 }),
+        title: "Tree Planting",
+        details: { title: "Planting Details", description: "", feedbackPlaceholder: "" },
+        inputs: [],
+      },
+    ];
+    const user = userEvent.setup();
+
+    const { container } = render(
+      <TestProviders>
+        <SubmitWorkPanel layout="page" />
+      </TestProviders>
+    );
+
+    // Single eligible action skips straight to Media.
+    expect(await screen.findByRole("button", { name: "Next" })).toBeInTheDocument();
+    const stepHeader = container.querySelector('[data-region="action-flow-step-header"]');
+    const stepBody = container.querySelector('[data-region="action-flow-body"]');
+    expect(stepHeader).not.toBeNull();
+    expect(stepBody).not.toBeNull();
+    expect(within(stepHeader as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Upload Photos"
+    );
+    expect(within(stepBody as HTMLElement).getByText("Media optional")).toBeInTheDocument();
+    expect(stepBody?.querySelector('[data-component="FlowStepHeader"]')).toBeNull();
+
+    // Advance to Details: pinned step title updates and action title renders in body.
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(within(stepHeader as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Planting Details"
+    );
+    expect(within(stepBody as HTMLElement).getByText("Tree Planting")).toBeInTheDocument();
+    expect(stepBody?.querySelector('[data-component="FlowStepHeader"]')).toBeNull();
+  });
 });

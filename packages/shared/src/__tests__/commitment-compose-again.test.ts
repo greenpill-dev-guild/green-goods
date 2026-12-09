@@ -71,6 +71,47 @@ const requirements = [
 ];
 
 describe("composerValuesFromCommitment", () => {
+  it("copies an independent USDC amount only from a marked Request with its recorded garden Safe", () => {
+    const commitment = {
+      ...gardenWork,
+      chainId: 42161,
+      direction: "REQUEST",
+      claimType: "INDIVIDUAL",
+      payerGarden: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      considerationSource: "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8",
+      considerationToken: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      considerationAmount: 20_000_001n,
+    } as const;
+    const source = {
+      composer: "steward",
+      commitment,
+      metadata: { ...words, rewardVersion: 2 },
+      requirements,
+    } as const;
+    expect(composerValuesFromCommitment(source).rewardUsdcAmount).toBe("20.000001");
+    expect(
+      composerValuesFromCommitment({ ...source, metadata: words }).rewardUsdcAmount
+    ).toBeUndefined();
+    expect(
+      composerValuesFromCommitment({ ...source, composer: "member" }).rewardUsdcAmount
+    ).toBeUndefined();
+  });
+
+  it.each([
+    "INDIVIDUAL",
+    "GARDEN",
+  ] as const)("keeps the %s claimant on a steward copy", (claimType) => {
+    const input = { commitment: { ...gardenWork, claimType }, metadata: words, requirements };
+    expect(composerValuesFromCommitment({ ...input, composer: "steward" })).toMatchObject({
+      claimMode: "APPROVAL_GATED",
+      claimType,
+    });
+    expect(composerValuesFromCommitment({ ...input, composer: "member" })).not.toHaveProperty(
+      "claimType"
+    );
+  });
+
   it("carries a member's own answers into a composer that opens ready to place", () => {
     const values = composerValuesFromCommitment({
       composer: "member",

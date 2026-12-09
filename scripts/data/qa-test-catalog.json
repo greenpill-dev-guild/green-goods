@@ -826,9 +826,9 @@
         "Open a field-note tile on a garden page",
         "Open the lightbox from the mosaic; check index and Escape order",
         "Find a note without feedback; check the placeholder",
-        "Follow View attestation; close and confirm focus returns"
+        "Follow View Source Record, then close and confirm focus returns"
       ],
-      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View attestation' opens the EAS explorer; closing returns focus to the opening tile",
+      "expected": "Tile opens the record dialog; mosaic images open the lightbox at the right index and Escape closes only the lightbox first; empty feedback shows the italic placeholder; 'View Source Record' opens the EAS explorer; closing returns focus to the opening tile",
       "evidence": "Screenshot of record + explorer tab",
       "role": "none",
       "tags": ["garden-records"],
@@ -845,9 +845,9 @@
       "area": "Gardens",
       "scenario": "Show more pages entries and finished seasons on the garden page",
       "preconditions": [
-        "A garden with more than twelve field notes and more than one finished season"
+        "A garden with at least thirteen approved field notes and at least thirteen finished seasons or campaigns"
       ],
-      "steps": ["Press Show more entries until the list ends", "Press Show More Seasons"],
+      "steps": ["Press Show more submissions until the list ends", "Press Show More Seasons"],
       "expected": "Entries page by twelve with no duplicates and the control disappears at the end; finished seasons page the same way",
       "evidence": "Screenshots of the paged lists",
       "role": "none",
@@ -899,6 +899,32 @@
       ],
       "expected": "The sentence matches the state: not ready says offers and requests open once the pool is ready, under the heading This garden is preparing its pool; ready says the charter and baseline are in place; open says neighbors can offer and take up commitments right now; between seasons says the next season has not opened yet; paused, closed, and composted each say so and keep the record readable",
       "evidence": "Screenshot of the section in each state reached",
+      "role": "none",
+      "tags": ["garden-records"],
+      "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The pre-launch page omits the Promises section. The successor checks that omission and the published pool states.",
+      "replacedBy": ["PUB-062"],
+      "source": "qa-readiness-catalog-2026-09-21"
+    },
+    {
+      "id": "PUB-062",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P1",
+      "kind": "content",
+      "area": "Gardens",
+      "scenario": "A garden's Promises section says what state its pool is in",
+      "preconditions": [
+        "Gardens in as many pool states as the environment has: not ready, ready, open, between seasons, paused, closed, composted"
+      ],
+      "steps": [
+        "Open the public page of a garden in each state you can reach",
+        "Check whether the Promises section appears. When it does, read its heading and sentence"
+      ],
+      "expected": "Before the pool launches, the garden page omits the Promises section, including when the pool is ready for its first season. An open pool says neighbors can offer and take up commitments now. Between seasons, it says the next season has not opened yet. Paused, closed, and composted pools each name their state and keep the record readable.",
+      "evidence": "Capture the garden page showing the omission in each pre-launch state reached. Capture the Promises section in each launched state reached.",
       "role": "none",
       "tags": ["garden-records"],
       "requiresProduction": false,
@@ -1553,6 +1579,31 @@
       "role": "none",
       "tags": ["actions"],
       "requiresProduction": false,
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The action dialog removed its install control. The successor checks the published source and the absence of that control.",
+      "replacedBy": ["PUB-063"],
+      "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "PUB-063",
+      "tab": "Green Goods Website",
+      "platform": "Desktop Browser",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Actions",
+      "scenario": "An action card opens its source dialog",
+      "preconditions": ["A published action with a readable JSON instructions document"],
+      "steps": [
+        "Open /actions and press an action card",
+        "Follow the source link",
+        "Close with Escape and with the scrim"
+      ],
+      "expected": "The dialog shows the action's domain, its description and media where present, and an external source link. It omits the install or open-app control. Escape and the scrim close the dialog.",
+      "evidence": "Screenshot of the dialog",
+      "role": "none",
+      "tags": ["actions"],
+      "requiresProduction": false,
       "status": "active",
       "source": "qa-runs-catalog-third-pass-2026-09-07"
     },
@@ -2021,8 +2072,36 @@
       "role": "gardener",
       "tags": ["auth"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-session-2026-08-29",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App starts the wallet session on connection. Its browser login has no message signature to decline.",
+      "replacedBy": ["PWA-155"]
+    },
+    {
+      "id": "PWA-155",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "journey",
+      "area": "Auth",
+      "scenario": "Cancel a browser-wallet connection and retry from the same sign-in page",
+      "preconditions": [
+        "App login in a desktop browser",
+        "A browser wallet available for the retry"
+      ],
+      "steps": [
+        "Open wallet sign-in and dismiss the connection chooser",
+        "Confirm the App stays signed out and offers wallet sign-in again",
+        "Retry from the same page, connect the browser wallet and open Home"
+      ],
+      "expected": "Canceling leaves the account signed out and the sign-in control usable. Retrying with the wallet reaches authenticated Home.",
+      "evidence": "Browser assertions for chooser dismissal, signed-out navigation and authenticated Home after retry",
+      "role": "gardener",
+      "tags": ["auth"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-session-2026-08-29"
+      "source": "qa-automation-2026-12-02"
     },
     {
       "id": "PWA-026",
@@ -2171,8 +2250,33 @@
       "role": "gardener",
       "tags": ["explore"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Newest first is the default sort. Explore offers it and Name (A-Z).",
+      "replacedBy": ["PWA-150"]
+    },
+    {
+      "id": "PWA-150",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Explore",
+      "scenario": "Filter Explore by membership and sort gardens by creation date or name",
+      "preconditions": ["Authenticated gardener who belongs to at least one garden"],
+      "steps": [
+        "Open Filters in Explore and read the default order",
+        "Choose My gardens and compare its count and cards with the signed-in account’s memberships",
+        "Select Name (A-Z), switch to All gardens, then reset the filters"
+      ],
+      "expected": "Member gardens come first. Each group sorts newest first by default and alphabetically under Name (A-Z). My gardens lists only memberships. The badge counts active filters. Reset restores All gardens and Newest first and clears the badge.",
+      "evidence": "Screenshot of the filtered list with the badge",
+      "role": "gardener",
+      "tags": ["explore"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-069",
@@ -2281,7 +2385,8 @@
       "scenario": "Garden page header and Work tab read correctly",
       "preconditions": [
         "Authenticated gardener",
-        "One garden with work and one garden without a pool"
+        "One garden with work and one garden without a pool",
+        "A garden without submissions for the empty Work state"
       ],
       "steps": [
         "Open a garden from Home and read the header",
@@ -2294,8 +2399,38 @@
       "role": "gardener",
       "tags": ["garden"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The garden’s pool tab is named Promises.",
+      "replacedBy": ["PWA-153"]
+    },
+    {
+      "id": "PWA-153",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Garden page header and Work tab read correctly",
+      "preconditions": [
+        "Authenticated gardener",
+        "One garden with work and one garden without a pool",
+        "A garden without submissions for the empty Work state"
+      ],
+      "steps": [
+        "Open a garden from Home and read the header",
+        "Read the Work tab, open a work, and come back",
+        "Open the garden without a pool and read its tabs",
+        "Toggle the network offline and open a garden"
+      ],
+      "expected": "The header shows the banner or a named fallback, the name, location, and founded date, and Join Garden or a join request only when you are not a member; the tabs read Work, Promises (only when a pool exists), Insights, Gardeners; the Work tab lists pending work first, opens a work into its detail, and back returns to the garden; an empty tab says so and a failed load offers Try Again",
+      "evidence": "Screenshots of the header and Work tab",
+      "role": "gardener",
+      "tags": ["garden"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-098",
@@ -2320,8 +2455,36 @@
       "role": "gardener",
       "tags": ["garden", "assessments"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Insights rows show the reporting period and domain. The detail holds the assessment findings.",
+      "replacedBy": ["PWA-152"]
+    },
+    {
+      "id": "PWA-152",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Open an assessment from Insights and read its findings",
+      "preconditions": [
+        "A garden with a description and at least one assessment",
+        "A garden with no assessment"
+      ],
+      "steps": [
+        "Read the garden description and the assessment row’s title, reporting period and domain",
+        "Open the row and read the assessment’s detail, including the diagnosis and phase when recorded, outcomes, SDG alignment and evidence",
+        "Return to the garden and open Insights in a garden with no assessments"
+      ],
+      "expected": "The row opens the named assessment under the same garden. The detail shows the recorded findings and distinguishes empty sections. A garden without assessments says “No assessments yet for this garden.”",
+      "evidence": "Screenshots of the list and detail",
+      "role": "gardener",
+      "tags": ["garden", "assessments"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-099",
@@ -2346,8 +2509,35 @@
       "role": "gardener",
       "tags": ["garden", "identity"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The roster now sorts by highest role and lists roles in words. Reading the join requests behind the steward entry requires a signature.",
+      "replacedBy": ["PWA-154"]
+    },
+    {
+      "id": "PWA-154",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Gardeners orders members by highest role and opens member details",
+      "preconditions": [
+        "A garden shared by a steward and a plain gardener, with a member who has a resolved name"
+      ],
+      "steps": [
+        "Read the roster, role labels and member names as a plain gardener and as a steward",
+        "Open a named member, read their photo and roles, and copy the address",
+        "Read the join queue entry as each identity without opening its signed request list"
+      ],
+      "expected": "Members appear in highest-role order, starting with owners. Their held roles appear as text. Opening a member shows the same name and roles, a profile picture or fallback, and the copy action copies that member’s address. Only the steward sees the queue entry.",
+      "evidence": "Screenshot of the list",
+      "role": "gardener",
+      "tags": ["garden", "identity"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-094",
@@ -2372,8 +2562,36 @@
       "role": "steward",
       "tags": ["garden", "review"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "Home now opens the active garden’s waiting work from Needs Your Attention.",
+      "replacedBy": ["PWA-151"]
+    },
+    {
+      "id": "PWA-151",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Garden",
+      "scenario": "Home opens the active garden’s pending work for a steward",
+      "preconditions": [
+        "Steward of a garden with at least one pending work from another gardener",
+        "A plain member identity for the same garden"
+      ],
+      "steps": [
+        "Open Home for the test garden as its steward",
+        "Open the submissions to review row under Needs Your Attention and open a pending submission",
+        "Open Home for the same garden as a plain member"
+      ],
+      "expected": "The steward’s review row opens the garden’s Work sheet. Its pending submission opens the matching work detail in that garden. The plain member sees no review duty.",
+      "evidence": "Screenshot of the drawer and badge",
+      "role": "steward",
+      "tags": ["garden", "review"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-app-garden-2026-11-30"
     },
     {
       "id": "PWA-051",
@@ -2448,8 +2666,35 @@
       "role": "gardener",
       "tags": ["garden-join", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Pending applicants see their status. The reviewer sees their submitted display name and note.",
+      "replacedBy": ["PWA-161"]
+    },
+    {
+      "id": "PWA-161",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden",
+      "scenario": "Request membership with an introduction, review it and withdraw",
+      "preconditions": [
+        "A closed QA garden, a nonmember requester and an independent reviewer with queue access"
+      ],
+      "steps": [
+        "Ask to join with a display name and a unique note",
+        "Read the pending status as the requester and the same introduction as the reviewer",
+        "Withdraw that pending request and check that the requester can ask again"
+      ],
+      "expected": "The request is pending for the applicant. The reviewing steward sees the same requester, display name and note. Withdrawal removes the request and opens the form again.",
+      "evidence": "Screenshots of the pending and withdrawn states",
+      "role": "gardener",
+      "tags": ["garden-join", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-split-2026-09-07"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "PWA-053",
@@ -2741,8 +2986,35 @@
       "role": "gardener",
       "tags": ["work-submission", "commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App starts from a promise and then shows that promise’s actions.",
+      "replacedBy": ["PWA-158"]
+    },
+    {
+      "id": "PWA-158",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Work",
+      "scenario": "Log Work against an existing promise from its action list",
+      "preconditions": [
+        "A gardener contributing to an active promise with a requirement for a currently available action in the selected garden."
+      ],
+      "steps": [
+        "Start Work in the providing garden. Select the active promise and one of its required actions.",
+        "Review the pinned promise, action and notes. Upload the Work and observe the dependent link.",
+        "If scheduling the link fails, retry the link. Open the promise and read the linked Work."
+      ],
+      "expected": "The selected promise offers its required actions. Review preserves the selection. The queued link uses the submitted Work and selected requirement exactly once. A scheduling error offers Retry Link and a retry does not submit another Work.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["work-submission", "commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-080",
@@ -3532,8 +3804,36 @@
       "platform": "Desktop Browser (PWA shell)",
       "area": "Commitments",
       "requiresProduction": false,
+      "status": "retired",
+      "source": "prd-990",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "An Offer retains its creator as provider. An individual Request claimant becomes the provider.",
+      "replacedBy": ["PWA-162"]
+    },
+    {
+      "id": "PWA-162",
+      "priority": "P0",
+      "kind": "transaction",
+      "scenario": "Take up an open promise immediately after joining and verify its provider",
+      "preconditions": [
+        "An open QA garden with a nonmember gardener and space to join",
+        "A current-job, unpriced individual Offer or Request with open claiming, created by a different QA account; exercise both directions"
+      ],
+      "steps": [
+        "Join the garden and open the promise within one minute of the confirmed join",
+        "Before membership is indexed, use Take This Up and wait for the receipt",
+        "Reload, check the accepted state and read Doing this for the Offer and Request directions"
+      ],
+      "expected": "Take This Up is available before the indexer publishes the membership. Both promises become accepted, with the gardener as counterparty. Doing this names the Offer creator or the individual Request claimant, respectively.",
+      "evidence": "Screenshots before and after the take-up",
+      "role": "gardener",
+      "tags": ["commitments", "claim", "tx"],
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "area": "Commitments",
+      "requiresProduction": false,
       "status": "active",
-      "source": "prd-990"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "PWA-125",
@@ -3850,8 +4150,33 @@
       "role": "gardener",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The App presents the withdrawn state in the band and its reason separately in History.",
+      "replacedBy": ["PWA-156"]
+    },
+    {
+      "id": "PWA-156",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Withdraw an untaken promise and read its reason in the record",
+      "preconditions": ["An own offer or request that nobody has taken up yet"],
+      "steps": [
+        "Open your untaken promise and choose Withdraw This. Check the empty reason and the destructive confirmation.",
+        "Enter a reason and confirm. After the withdrawal lands, read the status and the recorded reason in History.",
+        "Check the live pool and open the promise from the drawer’s History."
+      ],
+      "expected": "The empty reason disables withdrawal. One withdrawal lands. The band shows the withdrawn state, History preserves the exact reason, and the promise leaves the live pool and remains in the drawer’s History.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-034",
@@ -3924,8 +4249,35 @@
       "role": "steward",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The confirmation sheet describes the work being confirmed and the detail supplies its title.",
+      "replacedBy": ["PWA-159"]
+    },
+    {
+      "id": "PWA-159",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Confirm the identified promise from its inbox and read the threshold and Kept state",
+      "preconditions": [
+        "A commitment ready for confirmation that the tester confirms: a steward of the garden when a garden is the confirming party, otherwise the counterparty or a named confirmer"
+      ],
+      "steps": [
+        "Open the exact promise from the applicable inbox tab. Verify its title on the detail page.",
+        "Open confirmation and read the review context, recorded evidence and current count against the threshold.",
+        "Confirm, read the saved and kept states, then return to the status band."
+      ],
+      "expected": "The detail identifies the promise. Confirmation gives the relevant confirmation context, evidence and vote count. One confirmation lands and reaching threshold marks that same promise Kept.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "steward",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-090",
@@ -3949,8 +4301,36 @@
       "role": "steward",
       "tags": ["commitments", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The disputed state and the recorded reason must be checked separately.",
+      "replacedBy": ["PWA-157"]
+    },
+    {
+      "id": "PWA-157",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Retry Not Yet and read both the disputed state and its recorded reason",
+      "preconditions": [
+        "A commitment ready for confirmation where the tester may dispute: its creator, counterparty, named confirmer, or a steward of its garden",
+        "A way to fail the send after it starts, for example rejecting the wallet prompt (Send is disabled while offline)"
+      ],
+      "steps": [
+        "Open the eligible promise and choose Not Yet from confirmation. Check the empty reason.",
+        "Type a reason, send it and reject the first wallet prompt. Read the retained note and the ready state.",
+        "Send again, reopen the disputed promise and read its recorded reason."
+      ],
+      "expected": "Only an eligible participant may say Not Yet. A rejected send retains the reason on the device and leaves the promise ready. One successful retry records the exact reason, the band shows the dispute, and the App shows the recorded reason when the promise is reopened.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "steward",
+      "tags": ["commitments", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-091",
@@ -3975,8 +4355,36 @@
       "role": "gardener",
       "tags": ["commitments", "work", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-pwa-split-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Linking records a pending Work. Independent approval advances the approved count.",
+      "replacedBy": ["PWA-160"]
+    },
+    {
+      "id": "PWA-160",
+      "tab": "Green Goods App",
+      "platform": "Desktop Browser (PWA shell)",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Commitments",
+      "scenario": "Link matching Work once and advance progress on independent approval",
+      "preconditions": [
+        "Own pending unlinked Work in the required garden for an action on an accepted domain-impact promise.",
+        "An independent steward who can approve this Work."
+      ],
+      "steps": [
+        "Use Link Work on the active promise. Inspect the offered Work and select the requirement if several rows match.",
+        "Confirm with a double tap. Read the linked Work and the approved count.",
+        "As a different steward approve that Work, then reread the requirement."
+      ],
+      "expected": "Only own Work matching a requirement is offered. A single matching row is selected automatically. A double tap creates one link. The Work appears under that requirement, its status is pending, and approved progress advances only after an independent approval.",
+      "evidence": "Private run evidence for the promise, its status and its recorded outcome",
+      "role": "gardener",
+      "tags": ["commitments", "work", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-pwa-split-2026-09-07"
+      "source": "qa-promise-review-2026-12-02"
     },
     {
       "id": "PWA-092",
@@ -4958,7 +5366,7 @@
       "source": "qa-session-2026-08-29",
       "retiredOn": "2026-09-07",
       "retiredReason": "Split by actor and act after the 2026-09-04 call: one row per join act",
-      "replacedBy": ["PWA-051", "PWA-052", "PWA-053", "PWA-054"]
+      "replacedBy": ["PWA-051", "PWA-161", "PWA-053", "PWA-054"]
     },
     {
       "id": "PWA-027",
@@ -5390,8 +5798,35 @@
       "role": "steward",
       "tags": ["shell"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The Hub now lists changes since the last visit and remembers which ones this device has seen.",
+      "replacedBy": ["ADM-210"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-210",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "The Hub bell shows what needs attention and what changed since the last visit",
+      "preconditions": [
+        "A steward's selected garden has pending work at least one week old and a recent change this browser has not yet seen"
+      ],
+      "steps": [
+        "Open the bell and read Needs attention and Since your last visit for the selected garden",
+        "Open the waiting-work item and check its queue filter and garden",
+        "Go back and reopen the bell in the same browser"
+      ],
+      "expected": "The waiting item opens that garden's queue in the corresponding age range. The bell keeps pending attention items and omits changes already shown on this device. It offers no manual mark-as-read control.",
+      "evidence": "Screenshot of the sheet",
+      "role": "steward",
+      "tags": ["shell"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-099",
@@ -5451,8 +5886,35 @@
       "role": "steward",
       "tags": ["shell", "responsive"],
       "requiresProduction": false,
-      "status": "active",
+      "status": "retired",
+      "retiredOn": "2026-11-30",
+      "retiredReason": "The mobile Profile page now has separate tabs for identity and settings.",
+      "replacedBy": ["ADM-211"],
       "source": "qa-runs-catalog-third-pass-2026-09-07"
+    },
+    {
+      "id": "ADM-211",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P2",
+      "kind": "journey",
+      "area": "Shell",
+      "scenario": "Mobile actions match the desktop header and Profile separates identity from settings",
+      "preconditions": [
+        "A signed-in steward with a selected garden and access to Review, Garden and Community"
+      ],
+      "steps": [
+        "Read the desktop Review actions and their enabled states",
+        "At phone width open the action button, compare its actions, and switch workspaces with the bottom navigation",
+        "Open Profile and switch between the Profile and Settings tabs"
+      ],
+      "expected": "Submit Work, Create Assessment and Create Hypercert have the same availability on desktop and phone. The bottom navigation opens each workspace. On the Profile page, Profile holds the wallet, garden identity and Disconnect. Settings holds theme and language.",
+      "evidence": "Screenshots at phone width",
+      "role": "steward",
+      "tags": ["shell", "responsive"],
+      "requiresProduction": false,
+      "status": "active",
+      "source": "qa-shell-review-2026-11-30"
     },
     {
       "id": "ADM-002",
@@ -6377,7 +6839,7 @@
         "Press Set Up Promises and complete the flow",
         "Read the pool status card and the app's garden tabs"
       ],
-      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Pool tab",
+      "expected": "The console shows the setup state and checklist instead of an empty list; the flow says how many times the wallet will ask before it starts, twice on a legacy passkey and up to six times on a plain wallet; it pins its documents before any chain write and names a failure if pinning fails; a retry repeats only what did not land; on success the status card shows the pool and its readiness and the app's garden gains a Promises tab",
       "evidence": "Screenshots of the checklist and the configured pool",
       "role": "steward",
       "tags": ["garden-pool", "tx"],
@@ -7026,8 +7488,35 @@
       "role": "steward",
       "tags": ["garden-pool", "cycle", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-third-pass-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The new Campaign wizard reviews the split and sends both ordered writes from one flow. Opening an already prepared Campaign from its row is a separate path.",
+      "replacedBy": ["ADM-212"]
+    },
+    {
+      "id": "ADM-212",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Pool",
+      "scenario": "Start and open a Campaign from the guided wizard",
+      "preconditions": [
+        "A steward with a plain wallet manages the QA garden and its open pool with an open Season."
+      ],
+      "steps": [
+        "Press Start Campaign and enter the name, start date and end date.",
+        "Review the six role shares and the two wallet prompts, then press Open Campaign.",
+        "Confirm the seed and open prompts in order. Read the completed wizard and the new Campaign in the Hub and App."
+      ],
+      "expected": "The first write records the named Campaign and its dates. The second opens the Campaign identified by that receipt with the reviewed split. The Hub shows the completed flow and the open Campaign. The App rail shows the same Campaign with its dates and Open state.",
+      "evidence": "Screenshots of the campaign in the console and the app",
+      "role": "steward",
+      "tags": ["garden-pool", "cycle", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-third-pass-2026-09-07"
+      "source": "qa-cycle-review-2026-12-02"
     },
     {
       "id": "ADM-038",
@@ -7337,8 +7826,35 @@
       "role": "steward",
       "tags": ["garden-pool", "commitment", "settlement"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-design-audit-wave-1-2026-09-23",
+      "retiredOn": "2026-12-03",
+      "retiredReason": "The Hub takes dollars per promise and estimates the G$ reward at the current rate.",
+      "replacedBy": ["ADM-216"]
+    },
+    {
+      "id": "ADM-216",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "journey",
+      "area": "Garden · Pool",
+      "scenario": "Enter a dollar reward per promise and review its estimated G$ amount",
+      "preconditions": [
+        "Managing steward of a garden with a pool taking standalone promises, an active settlement account and a current G$ price"
+      ],
+      "steps": [
+        "Start a standalone support request with one copy and open claiming. Open the reward question and choose Yes.",
+        "Enter 10.251 in Amount for each (USD) and check the validation. Replace it with 10.25 and read the G$ estimate.",
+        "Open Review, compare the dollar amount and estimated G$ per promise with the entry step, then discard the draft."
+      ],
+      "expected": "The field rejects fractions of a cent. Review shows $10.25 paid in G$ once the promise is kept, repeats the G$ estimate and explains when it becomes fixed. Discard closes the wizard without creating a promise or requesting a transaction.",
+      "evidence": "Reward field, validation, estimate and review before discard.",
+      "role": "steward",
+      "tags": ["garden-pool", "commitment", "settlement"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-design-audit-wave-1-2026-09-23"
+      "source": "qa-catalog-review-2026-12-03"
     },
     {
       "id": "ADM-158",
@@ -7413,7 +7929,7 @@
       "steps": [
         "Open the Green Goods protocol pool",
         "Seed a Request of the Garden work (impact) type with one action row the test garden can submit Work for",
-        "Keep claim mode on Steward-reviewed so a claimant must be accepted",
+        "Choose A garden as the claimant and keep claim mode on Steward-reviewed so the garden must be accepted",
         "Review and seed the Request, confirming in the wallet",
         "Wait for the Request to appear in the protocol pool"
       ],
@@ -7424,6 +7940,34 @@
       "requiresProduction": false,
       "status": "active",
       "source": "qa-readiness-catalog-2026-09-21"
+    },
+    {
+      "id": "ADM-217",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P1",
+      "kind": "transaction",
+      "area": "Garden · Pool",
+      "scenario": "Seed one steward-reviewed protocol garden Request with a one-cent G$ reward",
+      "preconditions": [
+        "Tester A is a protocol steward on the beta Hub with separate approval for this case",
+        "The open protocol cycle, active Learning Reflection action and G$ price at Create are reviewed for this job",
+        "The protocol garden has active settlement and the job has no prior Request"
+      ],
+      "steps": [
+        "Select the reviewed cycle, Garden work and The pool asks. Set one promise for one hour with one Learning Reflection.",
+        "Choose A garden as the claimant, Steward-reviewed and ordinary creator confirmation. Turn off the team fallback. Enter 0.01 USD in G$ only.",
+        "Verify the decoded Garden claim, Celo settlement amount at the reviewed price and matching reward metadata before signing once.",
+        "Record the original Request ID from the creation receipt and stop."
+      ],
+      "expected": "One Garden Request carries the exact one-cent G$ amount. A changed price, claimant, reward rail or extra reward leg blocks the signature.",
+      "evidence": "Creation receipt and matching Request terms, or the reason the signature was refused",
+      "role": "steward",
+      "tags": ["protocol-pool", "request", "tx"],
+      "requiresProduction": true,
+      "requiresProductionReason": "Only an approved beta Hub run can supply the creation receipt. Local rehearsal verifies the unsigned call.",
+      "status": "active",
+      "source": "protocol-request-earned-preview"
     },
     {
       "id": "ADM-161",
@@ -8133,8 +8677,37 @@
       "role": "steward",
       "tags": ["commitment", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-readiness-catalog-2026-09-21",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The inspector records who confirmed by fallback and the verbatim reason in Facts.",
+      "replacedBy": ["ADM-213"]
+    },
+    {
+      "id": "ADM-213",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Commitment",
+      "scenario": "Confirm as garden fallback with a reason when ordinary confirmation is unreachable",
+      "preconditions": [
+        "Steward of the pool's garden who is not a contributor on the commitment",
+        "A commitment ready for confirmation whose ordinary confirmation is unreachable. With named confirmers: fewer of them remain eligible than the threshold, because the rest are active contributors. With nobody named: the asker of a Request, or the counterparty of an Offer, is an active contributor. A garden counterparty is always reachable, so the counterparty must be a person"
+      ],
+      "steps": [
+        "Open the commitment and read the confirm bar and the facts",
+        "Press Confirm as Garden Fallback… and press Confirm as Garden Fallback with an empty reason",
+        "Type or pick a reason and confirm",
+        "Reload the Kept promise and read Confirmed by and Fallback reason in Facts."
+      ],
+      "expected": "The inspector says ordinary confirmation is unreachable and offers Confirm as Garden Fallback…; the dialog says it uses this garden's steward authority and that every frozen team address is blocked; an empty reason is refused; the reason is recorded as written, with no pinned document; the confirmation is one transaction, the commitment reads Kept, and Facts names the garden steward fallback authority and gives the exact reason.",
+      "evidence": "Screenshots of the fallback dialog and the Kept state",
+      "role": "steward",
+      "tags": ["commitment", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-readiness-catalog-2026-09-21"
+      "source": "qa-fallback-review-2026-12-02"
     },
     {
       "id": "ADM-111",
@@ -8158,8 +8731,37 @@
       "role": "steward",
       "tags": ["commitment", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-readiness-catalog-2026-09-21",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "The inspector records who confirmed by fallback and the verbatim reason in Facts.",
+      "replacedBy": ["ADM-214"]
+    },
+    {
+      "id": "ADM-214",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Garden · Commitment",
+      "scenario": "Confirm for the Green Goods team on a commitment that allows it",
+      "preconditions": [
+        "Protocol steward who is neither a steward of the pool's garden nor a contributor on the commitment. A steward of both is offered the garden fallback instead",
+        "A commitment created with the Green Goods team fallback on, ready for confirmation, whose ordinary confirmation is unreachable (the same setup as ADM-110)"
+      ],
+      "steps": [
+        "On /community/coordination find the commitment under Protocol Confirmations, press Confirm Kept… on its row to open it, and read the confirm bar",
+        "Press Confirm for Green Goods Team… and press Confirm for Green Goods Team with an empty reason",
+        "Type or pick a reason and confirm",
+        "Reload the Kept promise and read Confirmed by and Fallback reason in Facts."
+      ],
+      "expected": "Confirm for Green Goods Team… is offered because the commitment lets the team step in; the dialog says it uses the Green Goods protocol garden's authority and that module ownership alone grants nothing; an empty reason is refused; the reason is recorded as written, with no pinned document; the confirmation is one transaction, the commitment reads Kept, and Facts names the Green Goods team fallback authority and gives the exact reason.",
+      "evidence": "Screenshots of the team fallback dialog and the Kept state",
+      "role": "steward",
+      "tags": ["commitment", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-readiness-catalog-2026-09-21"
+      "source": "qa-fallback-review-2026-12-02"
     },
     {
       "id": "ADM-112",
@@ -8588,19 +9190,23 @@
       "platform": "Chromium Desktop",
       "priority": "P0",
       "kind": "transaction",
-      "area": "Garden · Settlement",
+      "area": "Protocol · Settlement",
       "scenario": "Prepare the garden payout on a garden-beneficiary plan",
       "preconditions": [
-        "A finalized payout plan of the garden-beneficiary kind (ADM-118, then ADM-119)"
+        "An existing steward or owner of the protocol garden is signed in to the Hub on Arbitrum",
+        "A fulfilled protocol-pool Request claimed by another garden has a finalized garden-beneficiary plan with a positive G$ payout and no prepared disbursement",
+        "Settlement is unpaused, and the payer and beneficiary Celo accounts are active and match the accounts saved on the plan"
       ],
       "steps": [
+        "Select the protocol garden in the Hub header and open its pool",
+        "Open the fulfilled Request with the eligible plan",
         "Press Prepare Garden Payout…, read 'Review Before Sending', and press Send Transaction",
         "Read the Disbursements table"
       ],
       "expected": "The prepare step reviews before sending and is one transaction; the table lists the garden's disbursement with its amount and status; no contributor action is offered on this plan kind",
       "evidence": "Screenshot of the disbursements table",
       "role": "steward",
-      "tags": ["settlement", "tx"],
+      "tags": ["protocol-pool", "settlement", "tx"],
       "requiresProduction": false,
       "status": "active",
       "source": "qa-runs-catalog-third-pass-2026-09-07"
@@ -8914,8 +9520,36 @@
       "role": "steward",
       "tags": ["members", "tx"],
       "requiresProduction": false,
+      "status": "retired",
+      "source": "qa-runs-catalog-third-pass-2026-09-07",
+      "retiredOn": "2026-12-02",
+      "retiredReason": "Add Members validates one address or ENS per staging action, including one pasted address.",
+      "replacedBy": ["ADM-215"]
+    },
+    {
+      "id": "ADM-215",
+      "tab": "Green Goods Hub",
+      "platform": "Chromium Desktop",
+      "priority": "P0",
+      "kind": "transaction",
+      "area": "Community · Members",
+      "scenario": "Batch-add QA gardeners by staging one address or ENS name at a time",
+      "preconditions": [
+        "An Arbitrum QA garden with a managing steward, two distinct disposable QA role recipients, one verifiable ENS and a known holder of the selected role",
+        "A repeatable, approved way to reset only the newly granted fixture roles"
+      ],
+      "steps": [
+        "Stage an address, an ENS name and an individually pasted address, checking resolution, duplicate or already-held feedback and invalid input",
+        "Read the role, count and signature estimate, then submit the staged entries",
+        "Verify the grants, the role directory and the coverage count; check partial failure and individual retry on the supported fallback rail"
+      ],
+      "expected": "An invalid entry cannot be staged. Existing holders are skipped. The Arbitrum batch names the role and count and grants the staged roles in one signature. A refusal identifies its row, and individual fallback preserves a failed row for retry. The role directory and count reflect the confirmed grants.",
+      "evidence": "Screenshots of the staged list and the updated directory",
+      "role": "steward",
+      "tags": ["members", "tx"],
+      "requiresProduction": false,
       "status": "active",
-      "source": "qa-runs-catalog-third-pass-2026-09-07"
+      "source": "qa-membership-2026-12-02"
     },
     {
       "id": "ADM-053",
@@ -9691,7 +10325,7 @@
       "source": "qa-session-2026-08-29",
       "retiredOn": "2026-09-07",
       "retiredReason": "Split by act: batch add, remove, welcome, decline",
-      "replacedBy": ["ADM-052", "ADM-053", "ADM-054", "ADM-055"]
+      "replacedBy": ["ADM-215", "ADM-053", "ADM-054", "ADM-055"]
     },
     {
       "id": "ADM-022",
@@ -9719,7 +10353,7 @@
       "replacedBy": [
         "ADM-056",
         "ADM-057",
-        "ADM-058",
+        "ADM-212",
         "ADM-059",
         "ADM-060",
         "ADM-061",

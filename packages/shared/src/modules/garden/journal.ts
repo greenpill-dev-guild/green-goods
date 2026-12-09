@@ -310,6 +310,7 @@ export interface TakePartInput {
   takeUps: ViewerTakeUps;
   /** The chain's clock and the pool's cycle ends (`useDueClock`): nothing past due is listed. */
   clock: DueClock;
+  cycleEndsLoading?: boolean;
 }
 
 /**
@@ -344,7 +345,12 @@ export function takePartEntries(input: TakePartInput): TakePartEntry[] {
       (child) => openIds.has(child.id) && canChooseCopy(child, { viewer, askedFor, clock })
     );
     if (!copy) return [];
-    const counted = countTakeUpGroup(entry.group, { clock, askedFor: takeUps.askedFor });
+    const counted = countTakeUpGroup(entry.group, {
+      clock,
+      askedFor: takeUps.askedFor,
+      requests: takeUps.askedFor === null ? "unknown" : "known",
+      cycleEndsLoading: input.cycleEndsLoading ?? false,
+    });
     return [{ kind: "group", ...counted, copy }];
   });
 }

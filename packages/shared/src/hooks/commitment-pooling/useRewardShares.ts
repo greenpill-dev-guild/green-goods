@@ -12,7 +12,7 @@
  * @module hooks/commitment-pooling/useRewardShares
  */
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import {
@@ -119,10 +119,57 @@ export function useRewardShares(
     garden: Address | null;
     /** The part being paid, by its token. */
     token: Address | null;
+    /** An independently set USDC amount can be paid in selected shares. */
+    selectable?: boolean;
   }
 ) {
-  const { chainId, commitmentId } = input;
-  const { payer, shares: states, queryKey, isReading, readFailed } = useRewardShareStates(input);
+  const state = useRewardShareStates(input);
+  const selection = input.selectable
+    ? {
+        source: "settlement" as const,
+        verify: async () => {
+          const plan = await readPayoutShareRecipients(input);
+          if (!plan?.finalized) return false;
+          const { chainId, commitmentId } = input;
+          const currentIds = input.legs.flatMap((leg) =>
+            rewardLegShares({
+              promiseChainId: chainId,
+              promiseModule: getNetworkContracts(chainId).commitmentPoolingModule,
+              commitmentId,
+              leg,
+              recipients: plan.recipients,
+            }).map(rewardPayerShareId)
+          );
+          return (
+            currentIds.slice().sort().join(",") ===
+            state.shares
+              .map((share) => share.shareId)
+              .sort()
+              .join(",")
+          );
+        },
+      }
+    : undefined;
+  return useRewardSharePayment({ ...input, ...state, selection });
+}
+
+/** Approve or pay the selected, verified shares from the garden's Safe. */
+export function useRewardSharePayment(input: {
+  chainId: number;
+  commitmentId: bigint;
+  payer: Address | null;
+  garden: Address | null;
+  token: Address | null;
+  shares: RewardShareState[];
+  queryKey: QueryKey;
+  isReading: boolean;
+  readFailed: boolean;
+  selection?: {
+    source: "settlement" | "recognition";
+    verify: () => Promise<boolean>;
+  };
+}) {
+  const { chainId, commitmentId, payer, shares: states, queryKey, isReading, readFailed } = input;
   const queryClient = useQueryClient();
   const sender = useTransactionSender();
   const account = usePrimaryAddress();
@@ -136,7 +183,19 @@ export function useRewardShares(
     : [];
   // A share whose paid state hasn't answered is neither owed nor paid yet.
   const answered = part.length > 0 && part.every((share) => share.paidBy !== undefined);
-  const owed = answered ? rewardSharesOwed(part, safe) : [];
+  const allOwed = answered && !readFailed ? rewardSharesOwed(part, safe) : [];
+  const owedIdsNow = allOwed.map((share) => share.shareId);
+  const selectionKey = `${chainId}:${commitmentId}:${token}`;
+  const [selection, setSelection] = useState<{ key: string; ids: readonly string[] } | null>(null);
+  const selectedIds =
+    selection?.key === selectionKey
+      ? owedIdsNow.filter((id) => selection.ids.includes(id))
+      : owedIdsNow;
+  const owed = input.selection
+    ? allOwed.filter((share) => selectedIds.includes(share.shareId))
+    : allOwed;
+  const selected = input.selection ? owed : part;
+  const recognition = input.selection?.source === "recognition";
   const owedIds = owed.map((share) => share.shareId).join(",");
   // Keyed on the reader too: the read says whether they wear the garden's steward hat.
   const paymentKey = commitmentPoolingKeys.rewardSafePayment(
@@ -156,7 +215,7 @@ export function useRewardShares(
         gate: reward?.gate as Address,
         signerHat: reward?.signerHat as bigint,
         viewer: account ?? null,
-        partShares: part,
+        partShares: selected,
         shown: owed,
       }),
     enabled: paymentEnabled,
@@ -174,9 +233,11 @@ export function useRewardShares(
   useEffect(() => {
     if (!stale) return;
     void queryClient.invalidateQueries({
-      queryKey: commitmentPoolingKeys.rewardShares(chainId, commitmentId, shareIds),
+      queryKey: recognition
+        ? commitmentPoolingKeys.usdcRequestReward(chainId, commitmentId)
+        : commitmentPoolingKeys.rewardShares(chainId, commitmentId, shareIds),
     });
-  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient]);
+  }, [stale, owedIds, shareIds, chainId, commitmentId, queryClient, recognition]);
 
   /**
    * The connected owner's step towards paying every share still owed in the part: their approval
@@ -186,6 +247,9 @@ export function useRewardShares(
   const payOwed = async (intent: "approve" | "pay"): Promise<RewardPayOutcome> => {
     if (!payer || !reward) return { status: "refused-before-asking", refusal: "no-shares" };
     if (!sender || !account) return { status: "refused-before-asking", refusal: "not-a-steward" };
+    if (readFailed || payment.isError || payment.data?.status !== "ready") {
+      return { status: "refused-before-asking", refusal: "unreadable" };
+    }
     setIsPaying(true);
     try {
       return await sendRewardSharePayment({
@@ -198,8 +262,10 @@ export function useRewardShares(
         signerHat: reward.signerHat,
         account,
         intent,
-        partShares: part,
+        partShares: selected,
         shown: owed,
+        verifySelection: input.selection?.verify,
+        expectedTransactionHash: payment.data.transaction.hash,
         onStep: setStep,
       });
     } finally {
@@ -244,6 +310,15 @@ export function useRewardShares(
     shares: states,
     /** The part's shares still owed, once every share's paid state has answered. */
     owed,
+    remaining:
+      answered && !readFailed ? allOwed.reduce((total, share) => total + share.amount, 0n) : null,
+    selectedIds,
+    select: (id: string, checked: boolean) =>
+      setSelection((previous) => {
+        const prior = previous?.key === selectionKey ? previous.ids : owedIdsNow;
+        const ids = prior.filter((value) => value !== id);
+        return { key: selectionKey, ids: checked ? [...ids, id] : ids };
+      }),
     isReading,
     readFailed,
     /** Where the Safe's payment of the owed shares stands, read afresh. */
@@ -254,8 +329,14 @@ export function useRewardShares(
     account: account ?? null,
     payOwed,
     syncSigners,
-    /** Reads the Safe's balance and approvals again, as after funding it or another owner's approval. */
-    recheckPayment: () => void payment.refetch(),
+    /** Recover the paid-share read before asking for a new Safe proposal. */
+    recheckPayment: () => {
+      if (readFailed) {
+        void queryClient.refetchQueries({ queryKey, exact: true });
+      } else {
+        void payment.refetch();
+      }
+    },
     isPaying,
     step,
   };

@@ -15,7 +15,12 @@ import {
   UNKNOWN_BATCH_STATES,
 } from "../transactions/batch-types";
 import { onlyFunction, prepareBatch } from "../transactions/prepared-batch";
-import { GARDEN_ROLE_GAS_HEADROOM_PERCENT } from "./role-gas-headroom";
+import {
+  gardenRoleGasHeadroom,
+  roleNotifiesStewardObserver,
+  STEWARD_OBSERVER_CALLER_ALLOWANCE,
+  STEWARD_OBSERVER_GAS_LIMIT,
+} from "./role-gas-headroom";
 
 /** One person and the role they are getting. */
 export interface GardenMemberRow {
@@ -28,6 +33,7 @@ interface HatsCall {
   functionName: string;
   args: readonly unknown[];
   gasHeadroomPercent?: number;
+  gasBuffer?: bigint;
 }
 
 /** How an add reads the chain. */
@@ -76,7 +82,36 @@ export function createGardenMembersChain(
 /** The most people one signature carries. Past it, the list takes another signature. */
 const MAX_MEMBERS_PER_SIGNATURE = 10;
 
-export const signaturesForMembers = (count: number) => Math.ceil(count / MAX_MEMBERS_PER_SIGNATURE);
+const ARBITRUM_WALLET_MAX_GAS = 7_000_000n;
+// The ordinary grant receipts reached 463k per row. Allow roughly 10% more in planning, and
+// allow the estimate itself to include the observer before the caller adds its fixed reserve.
+// Only the sender's live estimate and quote decide whether a group fits its reviewed budget.
+const PLANNED_GAS_PER_MEMBER = 520_000n;
+
+function memberGroups<T>(rows: readonly T[], roleOf: (row: T) => GardenRole): T[][] {
+  const groups: T[][] = [];
+  let group: T[] = [];
+  let groupGas = 0n;
+  for (const row of rows) {
+    const gas =
+      PLANNED_GAS_PER_MEMBER +
+      (roleNotifiesStewardObserver(roleOf(row))
+        ? STEWARD_OBSERVER_GAS_LIMIT + STEWARD_OBSERVER_CALLER_ALLOWANCE
+        : 0n);
+    if (group.length === MAX_MEMBERS_PER_SIGNATURE || groupGas + gas > ARBITRUM_WALLET_MAX_GAS) {
+      groups.push(group);
+      group = [];
+      groupGas = 0n;
+    }
+    group.push(row);
+    groupGas += gas;
+  }
+  if (group.length) groups.push(group);
+  return groups;
+}
+
+export const signaturesForMembers = (roles: readonly GardenRole[]) =>
+  memberGroups(roles, (role) => role).length;
 
 const ARBITRUM_CEILINGS = {
   maxCalls: 1,
@@ -94,7 +129,11 @@ const ARBITRUM_CEILINGS = {
 const GARDEN_MEMBERS_BUDGETS: Partial<Record<number, Record<BatchRail, BatchBudget>>> = {
   42161: {
     passkey: { ...ARBITRUM_CEILINGS, maxGas: "8000000", sponsorship: "required" },
-    wallet: { ...ARBITRUM_CEILINGS, maxGas: "7000000", sponsorship: "wallet" },
+    wallet: {
+      ...ARBITRUM_CEILINGS,
+      maxGas: ARBITRUM_WALLET_MAX_GAS.toString(),
+      sponsorship: "wallet",
+    },
   },
 };
 
@@ -122,7 +161,7 @@ function grantRolesCall(
   return {
     address: moduleAddress,
     functionName: "grantRoles",
-    gasHeadroomPercent: GARDEN_ROLE_GAS_HEADROOM_PERCENT,
+    ...gardenRoleGasHeadroom(rows.filter(({ role }) => roleNotifiesStewardObserver(role)).length),
     args: [
       gardenAddress,
       rows.map((row) => row.address),
@@ -224,9 +263,7 @@ export async function addGardenMembersBatch(
   }
   outcome.alreadyHeld = rows.filter((_, index) => wearing[index]);
   const toSend = rows.filter((_, index) => !wearing[index]);
-  const groups = Array.from({ length: signaturesForMembers(toSend.length) }, (_, index) =>
-    toSend.slice(index * MAX_MEMBERS_PER_SIGNATURE, (index + 1) * MAX_MEMBERS_PER_SIGNATURE)
-  );
+  const groups = memberGroups(toSend, ({ role }) => role);
 
   // A row the chain refuses on its own is reported as refused, never also as unsent.
   const unrefused = () => {

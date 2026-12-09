@@ -25,10 +25,21 @@ import type {
   GardenCommitmentActs,
   GardenCommitmentController,
 } from "@green-goods/shared/hooks/client-ui/commitment/controller.types";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import type { Action, Work } from "@green-goods/shared/types/domain";
 import userEvent from "@testing-library/user-event";
-import { fireEvent } from "@testing-library/react";
-import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { act, fireEvent } from "@testing-library/react";
+import {
+  createMemoryRouter,
+  Link,
+  MemoryRouter,
+  Navigate,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, waitFor, within } from "../test-utils";
 
@@ -46,6 +57,9 @@ const mockRetryAndSend = vi.fn();
 const mockDiscardJob = vi.fn();
 const mockJoinGarden = vi.fn();
 const mockUseServiceAccess = vi.fn();
+const mockUsdcRequestReward = vi.fn();
+const mockPromiseRewardShares = vi.fn();
+const mockShareTransaction = vi.fn();
 const mockServiceMutation = vi.fn();
 const mockVoucherWallet = vi.fn();
 const mockIssuerApproval = vi.fn();
@@ -126,6 +140,11 @@ vi.mock("@green-goods/shared/modules/job-queue/default-instance", async (importO
 
 vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
+  useUsdcRequestReward: (...args: unknown[]) => mockUsdcRequestReward(...args),
+  usePromiseRewardShares: (...args: unknown[]) => mockPromiseRewardShares(...args),
+  useRewardShareTransaction: (input: { shareId: string | null }) => ({
+    data: mockShareTransaction(input.shareId),
+  }),
   useCommitmentReason: (...args: unknown[]) => mockReason(...args),
   useServiceAccess: (...args: unknown[]) => mockUseServiceAccess(...args),
   useServiceAccessMutation: () => ({ mutateAsync: mockServiceMutation, isPending: false }),
@@ -332,6 +351,35 @@ function render(commitmentId = "9", state?: unknown) {
   );
 }
 
+const dashboardSnapshot = {
+  kind: "commitments",
+  tab: "over-time",
+  direction: "REQUEST",
+  scrollTop: 144,
+} as const;
+
+function DashboardPromiseEntry({ to }: { to: string }) {
+  const dashboard = useDashboardNavigation();
+  return <button onClick={() => dashboard.leave(dashboardSnapshot, to)}>Open promise</button>;
+}
+
+function LinkedWorkRoute() {
+  const dashboard = useDashboardNavigation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>Work detail</p>
+      <button
+        onClick={() => {
+          if (!dashboard.back()) navigate(`/home/${GARDEN}`);
+        }}
+      >
+        Go back
+      </button>
+    </>
+  );
+}
+
 function HomeRoute() {
   const location = useLocation();
   return <output data-testid="home-route">{`${location.pathname}${location.search}`}</output>;
@@ -367,6 +415,12 @@ beforeEach(() => {
   });
   mockVoucherWallet.mockReturnValue({ data: undefined });
   mockIssuerApproval.mockReturnValue({ data: undefined });
+  mockPromiseRewardShares.mockReturnValue({
+    shares: [],
+    splitFixed: false,
+    isReading: false,
+    readFailed: false,
+  });
   window.localStorage.clear();
   for (const operation of Object.values(mockActs)) operation.mockResolvedValue("0x123");
   mockReason.mockReturnValue({ reason: null, isLoading: false, isUnavailable: false });
@@ -696,6 +750,121 @@ describe("GardenCommitment", () => {
     expect(within(promised).getByText("$20.00, paid in G$ after it's kept")).toBeInTheDocument();
   });
 
+  it("shows an independent USDC Request and its partly paid receipts on the promise page", () => {
+    const safe = "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8";
+    const token = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+    const request = detail({
+      commitment: {
+        direction: "REQUEST",
+        claimType: "INDIVIDUAL",
+        counterpartyKind: "INDIVIDUAL",
+        onchainState: "FULFILLED",
+        derivedState: "FULFILLED",
+        considerationPaid: false,
+        payerGarden: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+        considerationRail: "ARBITRUM_EXTERNAL",
+        considerationAmount: 20_000_000n,
+        considerationSource: safe,
+        considerationToken: token,
+      },
+    });
+    const leg = {
+      chainId: request.commitment.chainId,
+      rail: "garden-safe",
+      token,
+      symbol: "USDC",
+      decimals: 6,
+      amount: 20_000_000n,
+      usdCentsAsSet: null,
+    };
+    const payoutHash = `0x${"33".repeat(32)}`;
+    mockShareTransaction.mockImplementation((id) =>
+      id === `0x${"22".repeat(32)}` ? payoutHash : undefined
+    );
+    mockUsdcRequestReward.mockReturnValue({
+      reward: {
+        leg,
+        remaining: 12_000_000n,
+        needsReconciliation: false,
+        shares: [
+          { recipient: OTHER, amount: 12_000_000n, shareId: `0x${"11".repeat(32)}`, paidBy: null },
+          { recipient: HELPER, amount: 8_000_000n, shareId: `0x${"22".repeat(32)}`, paidBy: safe },
+        ],
+      },
+    });
+    mockUseController.mockReturnValue(
+      controller({ detail: request, metadata: { version: 1, title: "Survey", rewardVersion: 2 } })
+    );
+    render();
+    const promised = within(screen.getByRole("region", { name: "What was promised" }));
+    expect(promised.getByText("20 USDC")).toBeInTheDocument();
+    expect(promised.getByRole("link", { name: "View Transaction" }).getAttribute("href")).toMatch(
+      new RegExp("/tx/" + payoutHash + "$")
+    );
+    expect(promised.getByText("12 USDC on Arbitrum One, not paid yet")).toBeInTheDocument();
+    expect(promised.getByText("8 USDC on Arbitrum One, paid")).toBeInTheDocument();
+    expect(promised.getByText("Left to pay").closest("dt")?.nextElementSibling).toHaveTextContent(
+      "12 USDC"
+    );
+    expect(mockUsdcRequestReward).toHaveBeenCalledWith({
+      commitment: request.commitment,
+      contributors: request.contributors,
+      rewardVersion: 2,
+    });
+  });
+
+  it.each([
+    [false, "Checking payment receipts…"],
+    [true, "Payment status unavailable"],
+  ])("shows the right mixed receipt status when the read failed is %s", (readFailed, label) => {
+    mockUseController.mockReturnValue(
+      controller({
+        detail: detail({
+          commitment: {
+            direction: "REQUEST",
+            claimType: "INDIVIDUAL",
+            counterpartyKind: "INDIVIDUAL",
+            onchainState: "FULFILLED",
+            derivedState: "FULFILLED",
+            considerationRail: "CELO_SETTLEMENT",
+            considerationAmount: 1_000n * 10n ** 18n,
+          },
+        }),
+        metadata: {
+          version: 1,
+          title: "Survey",
+          rewardLegs: [
+            {
+              version: 2,
+              chainId: 42161,
+              token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+              amount: "20000000",
+            },
+          ],
+        },
+      })
+    );
+    mockPromiseRewardShares.mockReturnValue({
+      splitFixed: true,
+      isReading: true,
+      readFailed,
+      shares: [
+        {
+          token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+          recipient: OTHER,
+          amount: 12_000_000n,
+          shareId: `0x${"11".repeat(32)}`,
+          paidBy: undefined,
+        },
+      ],
+    });
+    render();
+    const promised = within(screen.getByRole("region", { name: "What was promised" }));
+    expect(promised.getByText("Left to pay").closest("dt")?.nextElementSibling).toHaveTextContent(
+      label
+    );
+  });
+
   it("makes required work the primary action while keeping optional proof available", () => {
     render();
     expect(screen.getByRole("button", { name: "Link Work" })).toHaveAttribute(
@@ -920,8 +1089,17 @@ describe("GardenCommitment", () => {
     true,
     false,
   ])("reviews personal take-up before queuing (sendsFromTap=%s)", async (sendsFromTap) => {
+    if (!sendsFromTap) {
+      mockUseServiceAccess.mockReturnValue({
+        data: null,
+        status: "success",
+        fetchStatus: "paused",
+        refetch: vi.fn(),
+      });
+    }
     mockUseController.mockReturnValue(
       controller({
+        isOnline: sendsFromTap,
         detail: detail({
           commitment: {
             derivedState: "OFFERED",
@@ -947,6 +1125,11 @@ describe("GardenCommitment", () => {
     expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument();
     await waitFor(() => expect(opener).toHaveFocus());
     expect(mockActs.claimPersonal).not.toHaveBeenCalled();
+    let finishSave!: (jobId: string) => void;
+    const savedClaim = new Promise<string>((resolve) => {
+      finishSave = resolve;
+    });
+    mockActs.claimPersonal.mockReturnValueOnce(savedClaim);
     await userEvent.click(screen.getByRole("button", { name: "Take This Up" }));
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Review This Promise" })).getByRole(
@@ -955,6 +1138,8 @@ describe("GardenCommitment", () => {
       )
     );
     await waitFor(() => expect(mockActs.claimPersonal).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("dialog", { name: "Review This Promise" })).toBeVisible();
+    await act(async () => finishSave("claim-job"));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Review This Promise" })).not.toBeInTheDocument()
     );
@@ -1284,7 +1469,11 @@ describe("GardenCommitment", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows linked work, opens it, and names requirement progress", async () => {
+  it.each([
+    "direct link",
+    "garden tab",
+    "Home dashboard",
+  ] as const)("returns from linked Work to the promise (%s)", async (entry) => {
     mockUseController.mockReturnValue(
       controller({
         detail: detail({
@@ -1294,12 +1483,47 @@ describe("GardenCommitment", () => {
         works: [work()],
       })
     );
-    render();
+    const gardenPath = `/home/${GARDEN}`;
+    const promisePath = `${gardenPath}/commitments/9`;
+    const start = {
+      "direct link": promisePath,
+      "garden tab": gardenPath,
+      "Home dashboard": "/home",
+    };
+    const router = createMemoryRouter(
+      [
+        { path: "/home", element: <DashboardPromiseEntry to={promisePath} /> },
+        { path: gardenPath, element: <Link to={promisePath}>Open promise</Link> },
+        { path: "/home/:id/commitments/:commitmentId", element: <GardenCommitment /> },
+        { path: "/home/:id/work/:workId", element: <LinkedWorkRoute /> },
+      ],
+      { initialEntries: [start[entry]] }
+    );
+    const view = renderWithProviders(<RouterProvider router={router} />);
+    try {
+      if (entry !== "direct link") {
+        await userEvent.click(screen.getByText("Open promise"));
+      }
+      expect(await screen.findByText("Requirement 2")).toBeInTheDocument();
+      expect(screen.getByText("1 of 2")).toBeInTheDocument();
+      const origin = router.state.location.state?.dashboardOrigin;
+      if (entry === "Home dashboard") {
+        expect(origin).toMatchObject({ path: "/home", snapshot: dashboardSnapshot });
+      }
 
-    expect(screen.getByText("1 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Requirement 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Open Prune the north beds" }));
-    expect(screen.getByText("Work detail")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Open Prune the north beds" }));
+      expect(screen.getByText("Work detail")).toBeInTheDocument();
+      if (entry === "Home dashboard") {
+        expect(router.state.location.state?.dashboardOrigin).toEqual(origin);
+      }
+
+      await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe(promisePath));
+      expect(screen.getByText("Requirement 2")).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      router.dispose();
+    }
   });
 
   it.each([

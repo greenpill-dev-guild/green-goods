@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { parseGeneratorArgs, syncProjections } from "./generator-core.mjs";
@@ -26,7 +26,6 @@ import {
 import {
   publicAgentRouteSources,
   readJson,
-  routineConnectorSources,
   skillCatalogSources,
   supportedChainIds,
   workflowSourcePaths,
@@ -89,7 +88,6 @@ export function createProjections(root = REPO_ROOT) {
   ];
   const workflows = workflowSourcePaths(root);
   const publicAgentRoutes = publicAgentRouteSources(root, AGENT_API, PUBLIC_ROUTE_CONTRACTS);
-  const connectorRoutines = routineConnectorSources(root, "docs/routines");
   const routedSkillSources = [...new Set((taskRouting.tasks ?? []).map((task) => task.skill).filter(Boolean))]
     .sort()
     .map((skill) => `.claude/skills/${skill}/SKILL.md`);
@@ -98,8 +96,8 @@ export function createProjections(root = REPO_ROOT) {
     {
       scope: "package",
       output: "docs/docs/builders/agentic/mcp-guide.mdx",
-      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS, ...connectorRoutines],
-      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS, routines: connectorRoutines }),
+      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS],
+      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS }),
     },
     { scope: "package", output: "docs/docs/builders/packages/commands.mdx", sources: [
       "package.json",
@@ -186,4 +184,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

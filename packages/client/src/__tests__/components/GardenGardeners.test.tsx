@@ -136,12 +136,28 @@ describe("GardenGardeners", () => {
       },
     };
     vi.mocked(useGardenMemberContributions).mockReturnValue(state);
+    vi.mocked(useGardenMemberHistory).mockReturnValue({
+      members: [
+        {
+          garden: garden.id,
+          account: members[0].account,
+          joinedAt: Date.UTC(2026, 5, 12, 12),
+          memberSince: Date.UTC(2026, 5, 12, 12),
+          roleSince: {},
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as ReturnType<typeof useGardenMemberHistory>);
     const view = renderWithProviders(
       <TestIntl>
         <GardenGardeners members={members.slice(0, 2)} garden={garden} />
       </TestIntl>
     );
     expect(screen.getByText("Contributed Nov 15, 2026")).toBeInTheDocument();
+    const facts = screen.getByText("Contributed Nov 15, 2026").closest(".gg-item-row-detail-list");
+    expect(facts?.textContent).toBe("Contributed Nov 15, 2026Joined Jun 12, 2026");
     await user.click(screen.getAllByRole("button", { name: /Member 0/ })[0]);
     expect(
       within(screen.getByRole("dialog")).getByText("Last recorded contribution")
@@ -217,6 +233,20 @@ describe("GardenGardeners", () => {
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
+  it("uses the member's address as their label when their only name is an email", async () => {
+    const user = userEvent.setup();
+    const email = "fixture@example.invalid";
+    renderWithProviders(
+      <TestIntl>
+        <GardenGardeners members={[{ ...members[0], username: email, email }]} />
+      </TestIntl>
+    );
+
+    await user.click(screen.getByRole("button", { name: /^0x/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^0x/ });
+    expect(within(dialog).getByRole("button", { name: "Copy Email" })).toBeVisible();
+  });
+
   it("offers the member's Green Goods name first among what the sheet copies", async () => {
     vi.mocked(copyToClipboard).mockResolvedValue(true);
     vi.mocked(useGreenGoodsEnsName).mockImplementation(
@@ -228,16 +258,16 @@ describe("GardenGardeners", () => {
     const user = userEvent.setup();
     renderWithProviders(
       <TestIntl>
-        <GardenGardeners members={[members[0]]} />
+        <GardenGardeners members={[{ ...members[0], email: "fixture@example.invalid" }]} />
       </TestIntl>
     );
 
     await user.click(screen.getByRole("button", { name: /river/i }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "river" });
     const copies = within(dialog)
       .getAllByRole("button", { name: /^Copy / })
       .map((button) => button.getAttribute("aria-label"));
-    expect(copies).toEqual(["Copy Name", "Copy Address"]);
+    expect(copies).toEqual(["Copy Name", "Copy Address", "Copy Email"]);
     await user.click(within(dialog).getByRole("button", { name: "Copy Name" }));
     expect(copyToClipboard).toHaveBeenCalledWith("river.greengoods.eth");
   });

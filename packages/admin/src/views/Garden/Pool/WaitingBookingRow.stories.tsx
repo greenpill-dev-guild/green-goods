@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
 import { STORYBOOK_NOW_SECONDS } from "../../../../../shared/.storybook/fixtures";
 import { WaitingBookingRow } from "./WaitingBookingRow";
-import { nameVoucherMembers, STORY_LINA_ENDED, STORY_MARA_VISITED } from "./poolStoryVouchers";
+import { nameVoucherMembers, STORY_LINA_ENDED, STORY_MARA_VISIT } from "./poolStoryVouchers";
 
 const NOW_MS = STORYBOOK_NOW_SECONDS * 1000;
 const VISIT_TAG = {
@@ -24,7 +24,7 @@ const meta: Meta<typeof WaitingBookingRow> = {
     },
   },
   args: {
-    booking: STORY_MARA_VISITED,
+    booking: STORY_MARA_VISIT,
     title: "Hub day, up to 4 hours",
     isNew: false,
     nowMs: NOW_MS,

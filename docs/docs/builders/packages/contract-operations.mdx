@@ -8,7 +8,7 @@ generated: true
 generator: scripts/docs/generate.mjs
 generated_from:
   - packages/contracts/script/cli/operations.mjs
-source_digest: "sha256:c7c9289c26a9021e910a3ead2affed329facdf4228e32f07d8465b03035b1eb2"
+source_digest: "sha256:3d0db4941056d6bce2aeb6f17f8e70c8ddbbcdea5fd28f8b007f3b09820ed1e9"
 source_of_truth:
   - packages/contracts/script/cli/operations.mjs
 ---
@@ -18,7 +18,7 @@ import {CopyCommand} from "@site/src/components/docs";
 
 # Contract operations
 
-Generated from the package-owned CLI definitions: 103 operations in 15 groups. Every command runs as `bun run contracts -- <command>` from the repository root; `bun run contracts -- help` lists them and `--help` after any command explains it. Deployments, upgrades, migrations, and repairs require an explicit network and execution mode.
+Generated from the package-owned CLI definitions: 107 operations in 15 groups. Every command runs as `bun run contracts -- <command>` from the repository root; `bun run contracts -- help` lists them and `--help` after any command explains it. Deployments, upgrades, migrations, and repairs require an explicit network and execution mode.
 
 `--explain --json` describes resolution without credentials, service access, or execution. Broadcasts require release authorization. Planning, compilation, simulation, and upload can write artifacts. Read the owning runbook before executing an operation.
 
@@ -38,7 +38,7 @@ Only the modes listed for each operation are accepted. Read-only operations do n
 
 Commands that accept the same options sit in one table under that option list, so each list appears once. A required value is marked. A copied command carries everything the operation always needs: `--network <network>` when it is network-scoped, `--mode <mode>` when a mode is required, and `--<name> <value>` for each value marked required. Replace the placeholders with a network and mode from its row and your own values. A few operations need more in one mode only (a nonce to plan or broadcast, for instance); `--help` after the command says which.
 
-### Deploy (19)
+### Deploy (20)
 
 Bring contracts, modules, and garden fixtures onto a network.
 
@@ -75,6 +75,7 @@ Options: `--sender <value>`, `--expected-nonce <value>`, `--plan <value>`.
 |---|---|---|
 | <CopyCommand command="bun run contracts -- deploy single-attestation-policy --network &lt;network&gt; --mode &lt;mode&gt;" /> | localhost, sepolia, arbitrum | preflight, plan, simulate, broadcast |
 | <CopyCommand command="bun run contracts -- deploy reward-payer --network &lt;network&gt; --mode &lt;mode&gt;" /> | localhost, sepolia, arbitrum | preflight, plan, simulate, broadcast |
+| <CopyCommand command="bun run contracts -- deploy passkey-recovery-executor --network &lt;network&gt; --mode &lt;mode&gt;" /> | arbitrum | preflight, plan, simulate, broadcast |
 
 ### Upgrade (18)
 
@@ -103,16 +104,9 @@ Options: `--override-sepolia-gate`, `--sender <value>`, `--expected-nonce <value
 | <CopyCommand command="bun run contracts -- upgrade commitment-pooling --network &lt;network&gt; --mode &lt;mode&gt;" /> | localhost, sepolia, arbitrum, celo, mainnet | preflight, simulate, plan, broadcast |
 | <CopyCommand command="bun run contracts -- upgrade all --network &lt;network&gt; --mode &lt;mode&gt;" /> | localhost, sepolia, arbitrum, celo, mainnet | preflight, simulate, plan, broadcast |
 
-### Verify (5)
+### Verify (6)
 
 Check that what a network records matches the source and the recorded policy.
-
-No options beyond the command itself.
-
-| Command | Networks | Modes |
-|---|---|---|
-| <CopyCommand command="bun run contracts -- verify arbitrum-fork --network &lt;network&gt;" /> | arbitrum | none |
-| <CopyCommand command="bun run contracts -- verify reporting-kernel --network &lt;network&gt; --mode &lt;mode&gt;" /> | arbitrum | simulate |
 
 Options: `--publish-source`, `--receipt <value>`.
 
@@ -120,6 +114,14 @@ Options: `--publish-source`, `--receipt <value>`.
 |---|---|---|
 | <CopyCommand command="bun run contracts -- verify single-attestation-policy --network &lt;network&gt;" /> | localhost, sepolia, arbitrum | none |
 | <CopyCommand command="bun run contracts -- verify reward-payer --network &lt;network&gt;" /> | localhost, sepolia, arbitrum | none |
+| <CopyCommand command="bun run contracts -- verify passkey-recovery-executor --network &lt;network&gt;" /> | arbitrum | none |
+
+No options beyond the command itself.
+
+| Command | Networks | Modes |
+|---|---|---|
+| <CopyCommand command="bun run contracts -- verify arbitrum-fork --network &lt;network&gt;" /> | arbitrum | none |
+| <CopyCommand command="bun run contracts -- verify reporting-kernel --network &lt;network&gt; --mode &lt;mode&gt;" /> | arbitrum | simulate |
 
 Options: `--check-etherscan`, `--check-indexer-runtime`, `--check-steward-upgrade`, `--skip-indexer`, `--skip-indexer-runtime`, `--skip-local-indexer-start`, `--start-local-indexer`, `--stop-local-indexer-after-check`, `--no-octant`, `--no-cookiejar`, `--ack-product-copy`, `--require-product-copy`, `--rpc-url <value>`, `--chain-id <value>`, `--community-slug <value>`, `--expected-hats-implementation <value>`, `--indexer-poll-seconds <value>`, `--indexer-timeout-seconds <value>`, `--indexer-url <value>`, `--steward-baseline <value>`, `--steward-probe-account <value>`.
 
@@ -137,7 +139,7 @@ No options beyond the command itself.
 |---|---|---|
 | <CopyCommand command="bun run contracts -- status --network &lt;network&gt;" /> | localhost, sepolia, arbitrum, celo, mainnet | none |
 
-### Release (15)
+### Release (17)
 
 Run a release session step by step with its transaction boundaries.
 
@@ -165,7 +167,7 @@ Options: `--manifest <value>`, `--members <value>`, `--receipts <value>`, `--pla
 |---|---|---|
 | <CopyCommand command="bun run contracts -- release clc --mode &lt;mode&gt;" /> | not network-scoped | preflight, plan, simulate |
 
-Options: `--output <value>`, `--garden <value>`, `--block <value>`, `--expected-implementation <value>`, `--expected-runtime-hash <value>`.
+Options: `--all-gardens`, `--output <value>`, `--garden <value>`, `--block <value>`, `--expected-implementation <value>`, `--expected-runtime-hash <value>`.
 
 | Command | Networks | Modes |
 |---|---|---|
@@ -200,6 +202,18 @@ Options: `--recover-lock`, `--resume-plan`, `--manifest <value>`, `--plan <value
 | Command | Networks | Modes |
 |---|---|---|
 | <CopyCommand command="bun run contracts -- release source-upgrades --mode &lt;mode&gt;" /> | not network-scoped | preflight, plan, simulate, prepare-execution, broadcast, broadcast-creates, export-safe, sign-safe, broadcast-safe, draft-safe-batch, simulate-safe-batch, export-safe-batch, adopt-safe-batch, adopt |
+
+Options: `--manifest <value> (required)`, `--plan <value> (required)`, `--rehearsal <value> (required)`, `--envelope <value>`, `--target-chain <value>`, `--max-fee-wei <value>`, `--max-cost-wei <value>`, `--receipt <value>`, `--output <value>`, `--roster <value>`.
+
+| Command | Networks | Modes |
+|---|---|---|
+| <CopyCommand command="bun run contracts -- release steward-safe-execution --mode verify --manifest &lt;value&gt; --plan &lt;value&gt; --rehearsal &lt;value&gt; --roster &lt;value&gt; --output &lt;value&gt;" /> | not network-scoped | prepare, broadcast, adopt, activation, verify |
+
+Options: `--receipt <value>`.
+
+| Command | Networks | Modes |
+|---|---|---|
+| <CopyCommand command="bun run contracts -- release voucher-endpoints --mode &lt;mode&gt;" /> | not network-scoped | simulate, broadcast, verify |
 
 ### Settlement (23)
 

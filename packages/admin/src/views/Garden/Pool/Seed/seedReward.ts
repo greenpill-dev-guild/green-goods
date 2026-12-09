@@ -1,3 +1,7 @@
+import { parseUsdcRewardAmount } from "@green-goods/shared/commitment-pooling";
+import { getChainName } from "@green-goods/shared/config/chains";
+import type { Address } from "@green-goods/shared/types/domain";
+import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
 /**
  * A seeding answer's reward as the steward reads it: dollars first, the G$
@@ -57,9 +61,24 @@ export function rewardAmountAtCreate(
  * Clear rewards that this seeding form cannot offer. The original promise is unchanged.
  */
 export function withoutUnavailableReward(
-  values: Partial<CommitmentComposerValues> | null
+  values: Partial<CommitmentComposerValues> | null,
+  usdcSafe?: Address
 ): Partial<CommitmentComposerValues> {
   if (!values) return {};
+  if (
+    values.considerationRail === "CELO_SETTLEMENT" &&
+    values.rewardUsdcAmount !== undefined &&
+    !usdcSafe
+  ) {
+    return { ...values, rewardUsdcAmount: undefined };
+  }
+  if (
+    values.considerationRail === "ARBITRUM_EXTERNAL" &&
+    values.rewardUsdcAmount !== undefined &&
+    usdcSafe &&
+    values.considerationSource?.toLowerCase() === usdcSafe.toLowerCase()
+  )
+    return values;
   if (
     values.considerationRail !== "ARBITRUM_EXTERNAL" &&
     (SETTLEMENT_ENABLED || values.considerationRail !== "CELO_SETTLEMENT")
@@ -73,6 +92,7 @@ export function withoutUnavailableReward(
     considerationSource: "",
     considerationToken: "",
     rewardMatchedUsdc: undefined,
+    rewardUsdcAmount: undefined,
   };
 }
 
@@ -148,8 +168,50 @@ export function rewardFacts(input: {
   formatMessage: FormatMessage;
   /** A USDC match reads as promised only where Create would declare it. */
   usdcMatchAvailable: boolean;
+  usdcSafe?: Address;
+  chainId?: number;
 }): Array<[string, string]> {
   const { values, count, price, locale, formatMessage } = input;
+  const exactUsdc =
+    values.rewardUsdcAmount === undefined ? null : parseUsdcRewardAmount(values.rewardUsdcAmount);
+  const tokenAmount = (units: bigint) =>
+    formatMessage(
+      { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
+      { amount: formatTokenAmount(units, 6, 6, locale), symbol: "USDC" }
+    );
+  if (values.considerationRail === "ARBITRUM_EXTERNAL" && values.rewardUsdcAmount !== undefined) {
+    const amount = exactUsdc;
+    if (amount === null || !input.usdcSafe || !input.chainId) return [];
+    const facts: Array<[string, string]> = [
+      [
+        formatMessage({ id: "hub.garden.pool.seed.review.rewardEach", defaultMessage: "Each" }),
+        tokenAmount(amount),
+      ],
+      [
+        formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
+        getChainName(input.chainId),
+      ],
+      [
+        formatMessage({
+          id: "hub.garden.pool.safeShares.payingSafe",
+          defaultMessage: "Paying Safe",
+        }),
+        input.usdcSafe,
+      ],
+    ];
+    if (count > 1)
+      facts.push([
+        formatMessage(
+          {
+            id: "hub.garden.pool.seed.review.rewardAllKept",
+            defaultMessage: "If all {count} are kept",
+          },
+          { count }
+        ),
+        tokenAmount(amount * BigInt(count)),
+      ]);
+    return facts;
+  }
   if (values.considerationRail === "NONE") {
     return [
       [
@@ -158,6 +220,29 @@ export function rewardFacts(input: {
       ],
     ];
   }
+  const exactUsdcFacts: Array<[string, string]> =
+    exactUsdc !== null && input.usdcSafe && input.chainId
+      ? [
+          [
+            formatMessage({
+              id: "hub.garden.pool.seed.review.rewardInUsdc",
+              defaultMessage: "In USDC",
+            }),
+            tokenAmount(exactUsdc),
+          ],
+          [
+            formatMessage({ id: "app.receive.network", defaultMessage: "Network" }),
+            getChainName(input.chainId),
+          ],
+          [
+            formatMessage({
+              id: "hub.garden.pool.safeShares.payingSafe",
+              defaultMessage: "Paying Safe",
+            }),
+            input.usdcSafe,
+          ],
+        ]
+      : [];
   const cents = rewardCentsOf(values);
   if (cents === null) {
     const wei = /^\d+$/.test(values.considerationAmount) ? BigInt(values.considerationAmount) : 0n;
@@ -172,6 +257,7 @@ export function rewardFacts(input: {
           { amount: formatGoodDollars(wei, locale) }
         ),
       ],
+      ...exactUsdcFacts,
     ];
   }
   const matched = input.usdcMatchAvailable && values.rewardMatchedUsdc === true;
@@ -225,6 +311,7 @@ export function rewardFacts(input: {
       ),
     ]);
   }
+  rows.push(...exactUsdcFacts);
   if (count > 1) {
     rows.push([
       formatMessage(
@@ -236,7 +323,21 @@ export function rewardFacts(input: {
       ),
       formatMessage(
         { id: "hub.garden.pool.seed.review.rewardUpTo", defaultMessage: "Up to {amount}" },
-        { amount: formatUsd(cents * BigInt(count) * (matched ? 2n : 1n), locale) }
+        {
+          amount:
+            exactUsdc === null
+              ? formatUsd(cents * BigInt(count) * (matched ? 2n : 1n), locale)
+              : formatMessage(
+                  {
+                    id: "hub.garden.pool.seed.review.rewardMixedTotal",
+                    defaultMessage: "{goodDollars} in G$ + {usdc}",
+                  },
+                  {
+                    goodDollars: formatUsd(cents * BigInt(count), locale),
+                    usdc: tokenAmount(exactUsdc * BigInt(count)),
+                  }
+                ),
+        }
       ),
     ]);
   }

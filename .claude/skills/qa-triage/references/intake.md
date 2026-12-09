@@ -10,7 +10,7 @@ Phase 1 step 0, preserves its source and record shapes, then moves to the filing
   - App `163591` for client PWA + editorial website
   - Admin `262122` for the Green Goods Hub
   - Agent `262124` — not used by this skill
-  - Always call `switch-project` before any PostHog tool call (see [PostHog surface routing](../../../../docs/routines/posthog-questions.md))
+  - Always call `switch-project` before any PostHog tool call (see [PostHog surface routing](../../../context/posthog-questions.md))
 - **Google Drive MCP** — `search_files`, `read_file_content`, `get_file_metadata`, `get_file_permissions` against the team Drive containing the Gemini-generated notes and the **Green Goods v1.1 QA** Sheet (file id `1IiviDIqwFM7gcD3oV48LwHNW5poCE-HmSCLtsLt3xBo`).
 - **Vercel MCP** — used for deploy correlation in Phase 3a-bis, gated on PostHog matches. Optional but recommended; without it, items lose the "this bug appeared with commit X by author Y" context.
 - **Codex CLI** resolved by `.claude/scripts/resolve-codex-binary.sh` from a valid `CODEX` override, the installed ChatGPT.app/Codex.app bundle, or `PATH` — background extraction on real runs when delegation is permitted and neither `--no-codex` nor `--fixture` is set; otherwise retain the manual prompt.
@@ -99,7 +99,7 @@ Lookup order, first match wins:
 
    On a date: populate `extraction.md` from that batch's Backlog tracking Issues (one item per Issue: its linked Customer Need's verbatim source when it has one, otherwise the Issue's own source line, plus the Issue's summary / safe evidence blocks; the routine files an item without a Need unless an outside report or a PostHog match backs it), skip Phases 2 and 3 (Codex dispatch + PostHog cross-ref already done by the routine), and jump straight to Phase 4 with the batch as the numbered triage list. Each resumed item keeps its record shape through Phases 5 and 6: a tracking Issue with a linked Need is promoted or kept as a pair, and an issue-only item is promoted or updated in place without a Customer Need, whatever row of § Disposition rules its type would otherwise match. Only a Phase 4 tag changes a shape. `track-only` adds a Need to an issue-only item only with the reporter evidence § Disposition rules asks the user for, since a resumed Issue carries no outside quote. `issue-only` on a pair cannot finish here, because this skill never deletes a Customer Need: the Need stays until the user removes it in Linear, and the Phase 7 report lists the item under `Need removal pending` with the Need's link, never as issue-only. Resume one batch per invocation, then run `/qa-triage session:<date>` for another. On `fresh`: ignore the pre-stage and continue to step 1 below; the Phase 6 confirm step will detect duplicates against the existing Customer Needs.
 
-   The resume path cuts the user's interactive triage to ~5 minutes after a call. See [`sync-triage-pulse.md`](../../../../docs/routines/sync-triage-pulse.md) for the routine's contract.
+   The resume path cuts the user's interactive triage to ~5 minutes after a call. The pre-stage comes from the scheduled sync triage, which runs outside this repository and keeps the `source:sync-triage-pulse` and `session:<date>` labels.
 
 1. **Explicit argument** — `/qa-triage <path>` resolves the path directly. `/qa-triage <slug>` resolves to `tmp/qa-triage/<slug>/notes.md` if an incomplete run exists.
 2. **Drive query** —
@@ -138,7 +138,7 @@ Show the candidate list (max 5, last 14 days) with title + modified date. Confir
    3. [feedback] ...
    ```
 
-   Item types: `bug` → eligible for a main `activity:build` Issue. `idea` / `feedback` → track-only by default, meaning Customer Need + lightweight Backlog tracking Issue. Sync notes add the Customer Need rule from [`sync-triage-pulse` § Customer Needs](../../../../docs/routines/sync-triage-pulse.md#customer-needs): an item from a Build Sync or Engineering Sync keeps its Customer Need only when the notes attribute it to someone outside the team or a Phase 3 PostHog query matches it. Any other sync item is issue-only, its Issue with no Customer Need, whatever its type: an engineering chore, a tooling or process change, or a bug or idea the team raised itself.
+   Item types: `bug` → eligible for a main `activity:build` Issue. `idea` / `feedback` → track-only by default, meaning Customer Need + lightweight Backlog tracking Issue. Sync notes add the Customer Need rule for sync items: an item from a Build Sync or Engineering Sync keeps its Customer Need only when the notes attribute it to someone outside the team or a Phase 3 PostHog query matches it. Any other sync item is issue-only, its Issue with no Customer Need, whatever its type: an engineering chore, a tooling or process change, or a bug or idea the team raised itself.
 
 3. **Run the independent extraction** on real runs unless `--no-codex` or `--fixture`
    applies, and only when the active agent policy permits delegation. Use
@@ -179,7 +179,7 @@ For each item in `extraction.md`, organized in surface buckets:
 
 ### 3a. PostHog enrichment
 
-Call `switch-project` to the matching project (App for PWA/website, Admin for admin; skip for docs/unknown), then run named questions from [`posthog-questions.md`](../../../../docs/routines/posthog-questions.md):
+Call `switch-project` to the matching project (App for PWA/website, Admin for admin; skip for docs/unknown), then run named questions from [`posthog-questions.md`](../../../context/posthog-questions.md):
 
 - `errors.match-bug-report` with the verbatim quote as `snippet`.
 - `errors.recurring` over 30 days — does the matched error hash cross the ≥50-session threshold?

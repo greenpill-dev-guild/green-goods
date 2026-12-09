@@ -11,12 +11,14 @@
  * @module modules/commitment-pooling/creation-payload
  */
 
+import { arbitrum } from "viem/chains";
 import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/useCommitmentComposerForm";
 import { SETTLEMENT_ENABLED } from "../../config/app";
 import type { Address } from "../../types/domain";
 import { parseUsdCents, usdCentsToGoodDollarWei } from "../wallet/good-dollar-price";
 import { CONSIDERATION_RAIL_ORDINAL, type CommitmentCreationPayload } from "./job-types";
-import { rewardLegAmountMatchesDollars } from "./reward-legs";
+import { gardenRewardPayment } from "./reward-payer";
+import { parseUsdcRewardAmount, rewardLegAmountMatchesDollars } from "./reward-legs";
 import {
   buildCommitmentMetadata,
   COMMITMENT_REWARD_RECORD_VERSION,
@@ -28,7 +30,7 @@ import {
 /** ICommitmentPoolingModule enum ordinals. */
 const DIRECTION = { OFFER: 0, REQUEST: 1 } as const;
 const COMMITMENT_TYPE = { DOMAIN_IMPACT: 0, SUPPORT_SERVICE: 1, SEASON_CAMPAIGN: 2 } as const;
-const CLAIM_TYPE_INDIVIDUAL = 1;
+const CLAIM_TYPE = { GARDEN: 0, INDIVIDUAL: 1 } as const;
 const CLAIM_MODE = { OPEN: 0, APPROVAL_GATED: 1 } as const;
 const CONTRIBUTOR_POLICY = { OPEN: 0, LEAD_MANAGED: 1 } as const;
 
@@ -76,8 +78,12 @@ function rewardRecordOf(
  */
 export function buildCommitmentCreationPayload(input: {
   values: CommitmentComposerValues;
+  /** Required for the USDC-only Request so its treasury is resolved on the selected chain. */
+  chainId?: number;
   clientCommitmentId: string;
   poolId: bigint;
+  /** The Hub knows whether this Request can be taken up by a garden. */
+  protocolPool?: boolean;
   /**
    * Who is composing, as the calling surface knows them. It does not travel in
    * the payload: `CreationChecksLib.resolveCreator` takes the creator from
@@ -131,14 +137,41 @@ export function buildCommitmentCreationPayload(input: {
     ...new Set(values.confirmers.map((address) => address.toLowerCase() as Address)),
   ];
   const rail = values.considerationRail;
-  const consideration = {
+  const usdcOnly = rail === "ARBITRUM_EXTERNAL" && values.rewardUsdcAmount !== undefined;
+  let consideration: CommitmentCreationPayload["consideration"] = {
     rail: CONSIDERATION_RAIL_ORDINAL[rail],
-    // Only the external rail carries its own source and token; Celo settlement
-    // derives both from the module and None carries nothing.
     source: rail === "ARBITRUM_EXTERNAL" ? (values.considerationSource as Address) : ZERO_ADDRESS,
     token: rail === "ARBITRUM_EXTERNAL" ? (values.considerationToken as Address) : ZERO_ADDRESS,
-    amount: rail === "NONE" ? 0n : BigInt(values.considerationAmount || "0"),
+    amount: rail === "NONE" || usdcOnly ? 0n : BigInt(values.considerationAmount || "0"),
   };
+  let rewardLegs = input.rewardLegs;
+  if (values.rewardUsdcAmount !== undefined) {
+    const payment =
+      input.chainId === arbitrum.id ? gardenRewardPayment(input.chainId, gardenAddress) : null;
+    const amount = parseUsdcRewardAmount(values.rewardUsdcAmount);
+    if (
+      !input.allowRequestReward ||
+      values.direction !== "REQUEST" ||
+      values.claimType === "GARDEN" ||
+      (rail !== "CELO_SETTLEMENT" && !usdcOnly) ||
+      !payment ||
+      amount === null ||
+      values.rewardMatchedUsdc ||
+      input.rewardLegs?.length ||
+      (usdcOnly ? values.considerationUsd !== undefined : consideration.amount <= 0n)
+    ) {
+      throw new Error(
+        "An exact USDC reward requires an individual Request, a supported garden Safe and a valid amount"
+      );
+    }
+    if (usdcOnly) {
+      consideration = { ...consideration, source: payment.safe, token: payment.token, amount };
+    } else {
+      rewardLegs = [
+        { version: 2, chainId: arbitrum.id, token: payment.token, amount: amount.toString() },
+      ];
+    }
+  }
   const reward = rewardRecordOf(values, input.goodDollarPrice);
   // A part paid from the steward's wallet is balanced 1:1 in dollars with the G$
   // part at the price read for this Create (PRD-1556): the G$ amount is exactly
@@ -166,7 +199,10 @@ export function buildCommitmentCreationPayload(input: {
       : values.kind === "SEASON_CAMPAIGN"
         ? COMMITMENT_TYPE.SEASON_CAMPAIGN
         : COMMITMENT_TYPE.SUPPORT_SERVICE,
-    claimType: CLAIM_TYPE_INDIVIDUAL,
+    claimType:
+      input.protocolPool && values.direction === "REQUEST" && values.claimType === "GARDEN"
+        ? CLAIM_TYPE.GARDEN
+        : CLAIM_TYPE.INDIVIDUAL,
     // Only an asker chooses who may take it up; an offer is open to be taken,
     // unless a steward is seeding it from the console.
     claimMode:
@@ -197,8 +233,9 @@ export function buildCommitmentCreationPayload(input: {
       note: values.note,
       links: values.links.map((url) => ({ url })),
       ...(input.displayGroup ? { displayGroup: input.displayGroup } : {}),
+      ...(usdcOnly ? { rewardVersion: 2 } : {}),
       ...(reward ? { reward } : {}),
-      ...(input.rewardLegs?.length ? { rewardLegs: input.rewardLegs } : {}),
+      ...(rewardLegs?.length ? { rewardLegs } : {}),
     }),
     needUID: ZERO_BYTES32,
     counterCommitmentId: 0n,

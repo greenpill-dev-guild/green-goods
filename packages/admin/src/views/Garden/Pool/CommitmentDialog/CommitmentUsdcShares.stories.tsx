@@ -3,7 +3,9 @@ import type {
   RewardShareState,
 } from "@green-goods/shared/commitment-pooling";
 import type { Meta, StoryObj } from "@storybook/react";
+import { useState, type ComponentProps } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { usdcOnlyRewardFixture } from "../../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import { CommitmentUsdcShares } from "./CommitmentUsdcShares";
 
 const share = (
@@ -96,6 +98,57 @@ const meta: Meta<typeof CommitmentUsdcShares> = {
 
 export default meta;
 type Story = StoryObj<typeof CommitmentUsdcShares>;
+
+function SelectShares(props: ComponentProps<typeof CommitmentUsdcShares>) {
+  const reward = usdcOnlyRewardFixture("unpaid");
+  const [selected, setSelected] = useState(reward.owed.map((row) => row.shareId));
+  const owed = reward.owed.filter((row) => selected.includes(row.shareId));
+  const proposal =
+    props.payment?.status === "ready"
+      ? {
+          ...props.payment,
+          transaction: { ...props.payment.transaction, safe: reward.safe },
+          total: owed.reduce((sum, row) => sum + row.amount, 0n),
+          shareIds: selected,
+        }
+      : null;
+  return (
+    <CommitmentUsdcShares
+      {...props}
+      shares={reward.shares}
+      owed={owed}
+      safe={reward.safe}
+      payment={proposal}
+      independent={{
+        summary: { ...reward.leg, remaining: reward.remaining },
+        selection: {
+          ids: selected,
+          disabled: false,
+          change: (id, checked) => {
+            setSelected(
+              reward.owed
+                .map((row) => row.shareId)
+                .filter((shareId) => (shareId === id ? checked : selected.includes(shareId)))
+            );
+          },
+        },
+      }}
+    />
+  );
+}
+
+export const SelectUsdcShares: Story = {
+  render: (args) => <SelectShares {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("checkbox", { name: /Include 12 USDC/ }));
+    const approve = canvas.getByRole("button", { name: "Approve Payment of 8 USDC" });
+    await expect(approve).toBeEnabled();
+    await userEvent.click(approve);
+    await expect(args.onPay).toHaveBeenCalledWith("approve");
+    await expect(canvas.queryByText(/G\$/)).toBeNull();
+  },
+};
 
 /** The first owner approves; the payment runs once a second owner approves too. */
 export const Owed: Story = {
@@ -234,6 +287,19 @@ export const SafeHoldsTooLittle: Story = {
     await expect(canvas.queryByRole("button", { name: /Approve|Pay/ })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Check Again" }));
     await expect(args.onRecheck).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** When a garden has a registered Safe, a shortfall exposes Top Up beside Check Again (PRD-1696). */
+export const SafeHoldsTooLittleWithTopUp: Story = {
+  args: {
+    payment: { status: "refused", refusal: "insufficient-balance" },
+    onTopUp: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Top Up" }));
+    await expect(args.onTopUp).toHaveBeenCalledTimes(1);
   },
 };
 

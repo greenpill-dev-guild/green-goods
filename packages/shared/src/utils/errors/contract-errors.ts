@@ -1,8 +1,8 @@
+import { COMMITMENT_POOLING_ERRORS } from "./commitment-confirmation-errors";
 import { extractErrorMessage } from "./extract-message";
 import { HATS_COOKIE_JAR_ERRORS } from "./hats-cookie-jar-errors";
 import { parseUnconfirmedSend } from "./tx-error-classifier";
 import { offlineFailure, parseUnsentFailure } from "./unsent-failures";
-import { VOUCHER_ENTITLEMENT_ERRORS } from "./voucher-entitlement-errors";
 
 export interface ErrorInfo {
   name: string;
@@ -326,7 +326,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     recoverable: false,
     suggestedAction: "check-wallet",
   },
-  ...VOUCHER_ENTITLEMENT_ERRORS,
+  ...COMMITMENT_POOLING_ERRORS,
   ...HATS_COOKIE_JAR_ERRORS,
   // ============================================================================
   // Common ERC-721 / OpenZeppelin errors

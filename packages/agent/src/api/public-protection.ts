@@ -9,6 +9,7 @@ export type PublicRouteClass =
   | "garden_impact_read"
   | "commitment_impact_read"
   | "upload_sign"
+  | "commitment_metadata_backup"
   | "profile_avatar_read"
   | "profile_avatar_batch_read"
   | "profile_avatar_mutation"
@@ -27,6 +28,7 @@ export type PublicRouteClass =
   | "passkey_registration"
   | "passkey_lookup"
   | "passkey_display_names"
+  | "passkey_ens_registration"
   | "openfort_recovery"
   | "openfort_recovery_account"
   | "webhook_pre"
@@ -68,6 +70,7 @@ export const PUBLIC_RATE_LIMIT_POLICIES = {
   garden_impact_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   commitment_impact_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   upload_sign: { limit: 20, windowMs: 60 * 1000 },
+  commitment_metadata_backup: { limit: 60, windowMs: 60 * 1000 },
   profile_avatar_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   // Member lists fetch photos in batches; a separate budget keeps them from locking out the editor.
   profile_avatar_batch_read: { limit: 600, windowMs: 10 * 60 * 1000 },
@@ -88,6 +91,7 @@ export const PUBLIC_RATE_LIMIT_POLICIES = {
   passkey_registration: { limit: 120, windowMs: 10 * 60 * 1000 },
   passkey_lookup: { limit: 240, windowMs: 10 * 60 * 1000 },
   passkey_display_names: { limit: 240, windowMs: 10 * 60 * 1000 },
+  passkey_ens_registration: { limit: 120, windowMs: 10 * 60 * 1000 },
   // Email sign-in: a group onboarding on one connection signs in one after another.
   openfort_recovery: { limit: 120, windowMs: 10 * 60 * 1000 },
   openfort_recovery_account: { limit: 20, windowMs: 10 * 60 * 1000 },

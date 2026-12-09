@@ -1,6 +1,7 @@
 import arbitrumLatest from "@green-goods/contracts/deployments/42161-latest.json";
 import arbitrumPilot from "@green-goods/contracts/deployments/42161-pilot-downstream.json";
 import gnosisPilot from "@green-goods/contracts/deployments/100-pilot-downstream.json";
+import gnosisEndpointImplementations from "@green-goods/contracts/deployments/100-voucher-endpoint-implementations.json";
 import { describe, expect, it } from "vitest";
 import {
   GREEN_GOODS_ACCESS_MANAGER,
@@ -28,6 +29,14 @@ describe("the pilot's live service route", () => {
     expect(route.id).toBe(arbitrumPilot.releaseId);
     expect(same(route.core.address, arbitrumLatest.commitmentPoolingModule)).toBe(true);
     expect(same(route.core.owner, arbitrumPilot.endpointOwner)).toBe(true);
+  });
+
+  // An upgrade recorded without a re-pin, or a re-pin without its record, would fail every
+  // voucher read closed in the Hub while this suite stayed green (PRD-1676).
+  it("pins the core implementation the Arbitrum record names", () => {
+    expect(
+      same(route.core.implementation.address, arbitrumLatest.commitmentPoolingModuleImpl)
+    ).toBe(true);
   });
 
   it("names the access manager on each Safe-owned deployment pin, and never on a voucher token", () => {
@@ -69,10 +78,16 @@ describe("the pilot's live service route", () => {
   ] as const)("pins the recorded %s proxy, implementation, receipt and authorities", (name, record) => {
     const pin = route[name];
     const proxy = recorded(record, pin.address);
-    const implementation = recorded(record, pin.implementation.address);
-    expect(proxy.contract.contract).toBe(implementation.contract.contract);
+    const implementations =
+      name === "destination" ? gnosisEndpointImplementations.contracts : record.contracts;
+    const implementation = implementations.find((entry) =>
+      same(entry.address, pin.implementation.address)
+    );
     expect(pin.runtimeCodeHash).toBe(proxy.contract.runtimeHash);
-    expect(pin.implementation.runtimeCodeHash).toBe(implementation.contract.runtimeHash);
+    expect(implementation).toMatchObject({
+      contract: proxy.contract.contract,
+      runtimeHash: pin.implementation.runtimeCodeHash,
+    });
     expect(proxy.receipt.status).toBe(1);
     expect(pin.receipt).toEqual({
       transactionHash: proxy.receipt.transactionHash,
@@ -81,6 +96,18 @@ describe("the pilot's live service route", () => {
     });
     expect(same(pin.owner, record.endpointOwner)).toBe(true);
     expect(same(pin.guardian, record.pauseGuardian)).toBe(true);
+  });
+
+  it("uses the recorded Gnosis adapter implementation for wallet and issuer reads", () => {
+    const implementation = gnosisEndpointImplementations.contracts.find(
+      (entry) => entry.contract === "GnosisVoucherAdapter"
+    );
+    const pin = GREEN_GOODS_ISSUER_DEPLOYMENT.adapter.implementation;
+    expect(pin).toEqual({
+      address: implementation?.address,
+      runtimeCodeHash: implementation?.runtimeHash,
+    });
+    expect(route.walletState?.adapter.implementation).toEqual(pin);
   });
 
   it("pins the two recorded voucher tokens with the Safe that issues each", () => {

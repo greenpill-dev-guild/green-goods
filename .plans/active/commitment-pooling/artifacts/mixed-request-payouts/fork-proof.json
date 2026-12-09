@@ -1,0 +1,100 @@
+{
+  "environment": "Disposable Anvil Arbitrum One fork using local accounts and fork-only funding",
+  "chainId": 42161,
+  "forkBlock": 531201349,
+  "rehearsalBase": "59bfd76fbe2dbc69259755b6c563c868400dae1a",
+  "requestId": "149",
+  "settlementPlanId": "4",
+  "settlementWeightsBps": [4000, 6000],
+  "consideration": {
+    "gDollarBaseUnits": "1000000000000000000000",
+    "usdcBaseUnits": "20000000",
+    "usdcDecimals": 6
+  },
+  "forkRequestCreationTx": "0xf29331e9f4298ceccb5e8919bb294b92f674603d6d1bfada08adef43a6c5021f",
+  "forkFulfillmentTx": "0x9358e088b5da2b1bafcc4966e4c127c320bdb24d451599d0bc33521617a50c89",
+  "initialBalancesUsdcBaseUnits": {
+    "safe": "20000000",
+    "recipientOf8Usdc": "0",
+    "recipientOf12Usdc": "0",
+    "allowance": "0",
+    "safeNonce": "0",
+    "shareOf8UsdcPaid": false,
+    "shareOf12UsdcPaid": false
+  },
+  "initialProposal": {
+    "safeHash": "0x86efbe8839b11e4d528223b80e4257bbf1f1c99cecea83218acec1e14d38ff80",
+    "safeNonce": "0",
+    "approvalUsdcBaseUnits": "20000000",
+    "transfers": [
+      {
+        "shareId": "0x5dfbf2b8bcc3f85558e8a4f644b988b4b4907961d43fccc548380f4ae62b05bf",
+        "amount": "8000000"
+      },
+      {
+        "shareId": "0xa1369d0c3f97d56d772802aba629304d627588fda735f57821bcfce36a2993f6",
+        "amount": "12000000"
+      }
+    ]
+  },
+  "partialProposal": {
+    "safeHash": "0xcc4e7dd1a8190f5e96d248e59a90a5863bb8064afe9ef7ea079e1324dbfa6cf7",
+    "safeNonce": "0",
+    "approvalUsdcBaseUnits": "8000000",
+    "transfers": [
+      {
+        "shareId": "0x5dfbf2b8bcc3f85558e8a4f644b988b4b4907961d43fccc548380f4ae62b05bf",
+        "amount": "8000000"
+      }
+    ]
+  },
+  "partialExecution": {
+    "transaction": "0x383982a6523f1356e806e77ff7e63e0959b339a545e21dab8ac566d23f288925",
+    "block": "531201405",
+    "event": "RewardSharePaid",
+    "shareId": "0x5dfbf2b8bcc3f85558e8a4f644b988b4b4907961d43fccc548380f4ae62b05bf",
+    "amountUsdcBaseUnits": "8000000"
+  },
+  "afterPaymentUsdcBaseUnits": {
+    "safe": "12000000",
+    "recipientOf8Usdc": "8000000",
+    "recipientOf12Usdc": "0",
+    "allowance": "0",
+    "safeNonce": "1",
+    "shareOf8UsdcPaid": true,
+    "shareOf12UsdcPaid": false
+  },
+  "nextProposal": {
+    "safeHash": "0x6808810827e3fcd1c65e18d2c369ca64890a7a4cc9c5a7324d91c51f668e3421",
+    "safeNonce": "1",
+    "approvalUsdcBaseUnits": "12000000",
+    "transfers": [
+      {
+        "shareId": "0xa1369d0c3f97d56d772802aba629304d627588fda735f57821bcfce36a2993f6",
+        "amount": "12000000"
+      }
+    ]
+  },
+  "retry": {
+    "application": {
+      "status": "refused-before-asking",
+      "refusal": "already-paid"
+    },
+    "contractError": "ShareAlreadyPaid",
+    "matchedShareId": "0x5dfbf2b8bcc3f85558e8a4f644b988b4b4907961d43fccc548380f4ae62b05bf",
+    "transaction": "0xc651954b2d897772c38eb8bc425895f54cc6e0ef7ed967de7686f80fe3156b71",
+    "block": "531201407",
+    "status": "reverted",
+    "logsCount": 0
+  },
+  "afterRetryUsdcBaseUnits": {
+    "safe": "12000000",
+    "recipientOf8Usdc": "8000000",
+    "recipientOf12Usdc": "0",
+    "allowance": "0",
+    "safeNonce": "1",
+    "shareOf8UsdcPaid": true,
+    "shareOf12UsdcPaid": false
+  },
+  "gDollarLegDispatched": false
+}

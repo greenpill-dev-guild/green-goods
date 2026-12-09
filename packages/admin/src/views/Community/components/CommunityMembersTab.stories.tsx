@@ -181,3 +181,29 @@ export const Readiness: Story = {
     ).toBeVisible();
   },
 };
+
+/**
+ * Inline member removal confirm (PRD-1730): clicking Remove From Garden on a removable member
+ * replaces their row with the inline confirmation prompt.
+ */
+export const RemoveConfirm: Story = {
+  tags: ["storybook-ci"],
+  decorators: [withRosterIdentity],
+  args: {
+    memberCount: storyRoster.length,
+    roleSummary: storyRosterRoleSummary,
+    visibleDirectory: storyRoster,
+    isOwner: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const removeTrigger = await canvas.findByRole("button", {
+      name: /Remove chidinma from garden/i,
+    });
+    await userEvent.click(removeTrigger);
+    await expect(await canvas.findByText("Remove chidinma?")).toBeVisible();
+    await expect(canvas.getByText("Their approved work stays on record.")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Remove" })).toBeVisible();
+  },
+};

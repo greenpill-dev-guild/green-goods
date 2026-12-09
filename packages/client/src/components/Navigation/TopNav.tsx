@@ -112,7 +112,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-[calc(0.5rem+env(safe-area-inset-top,0px))] focus:left-2 focus:z-toast focus:px-4 focus:py-2 focus:bg-primary-action focus:text-primary-action-foreground focus:rounded-lg focus:text-sm focus:font-medium"
       >
-        Skip to content
+        {formatMessage({ id: "app.common.skipToContent", defaultMessage: "Skip to content" })}
       </a>
       {onBackClick && (
         <IconButton

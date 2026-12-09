@@ -185,6 +185,28 @@ describe("ProofComposer", () => {
     expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { state: "ready to send", canSendForConfirmation: true },
+    { state: "the confirmation send is queued", canSendForConfirmation: false },
+  ])("opens the promise after proof is in when $state", async ({ canSendForConfirmation }) => {
+    const user = userEvent.setup();
+    controller = proofComposerControllerFixture({ status: "proofIn", canSendForConfirmation });
+    render();
+
+    expect(screen.getByRole("heading", { name: "Your proof is in" })).toBeInTheDocument();
+    const instruction = screen.queryByText(
+      "When the team is done, choose Send for Confirmation on the promise."
+    );
+    if (canSendForConfirmation) {
+      expect(instruction).toBeInTheDocument();
+    } else {
+      expect(instruction).not.toBeInTheDocument();
+    }
+    await user.click(forward("Open Promise"));
+    expect(screen.getByText("Back on the promise")).toBeInTheDocument();
+    expect(screen.getByText("Its Back goes to the garden")).toBeInTheDocument();
+  });
+
   it("offers restoration retry without showing an editable empty proof", async () => {
     const user = userEvent.setup();
     controller = proofComposerControllerFixture({
@@ -251,7 +273,9 @@ describe("ProofComposer", () => {
     controller = { ...controller, note: "", contents: { ...controller.contents, words: false } };
     const { unmount } = render();
     expect(screen.getByRole("status")).toHaveTextContent("Nothing added yet");
-    expect(screen.getByRole("button", { name: /Proof for Prune the north beds/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    ).toBeVisible();
     unmount();
 
     const file = new File(["jpeg-bytes"], "beds.jpg", { type: "image/jpeg" });
@@ -445,7 +469,9 @@ describe("ProofComposer", () => {
     const user = userEvent.setup();
     render();
     await user.click(forward("Details"));
-    await user.click(screen.getByRole("button", { name: /Proof for Prune the north beds/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    );
 
     const sheet = await screen.findByRole("dialog", { name: "Prune the north beds" });
     expect(sheet).toBeInTheDocument();

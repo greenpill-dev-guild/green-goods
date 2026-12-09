@@ -1,10 +1,13 @@
-import type { ServiceAccessSnapshot } from "@green-goods/shared/commitment-pooling";
+import {
+  type ServiceAccessSnapshot,
+  useVoucherVisitReport,
+} from "@green-goods/shared/commitment-pooling";
 import { useIntl } from "react-intl";
 import { type ServiceExchangeQuote, ServiceExchangeSheet } from "./ServiceExchangeSheet";
 import { exchangeAvailable, exchangeStateFromPilot } from "./serviceExchange";
 import { type ServiceRedeemOutcome, ServiceRedeemSheet } from "./ServiceRedeemSheet";
 import { ServiceSplitSheet } from "./ServiceSplitSheet";
-import type { ServiceBookingView } from "./serviceBookingTypes";
+import type { ServiceBookingView, ServiceSplit } from "./serviceBookingTypes";
 
 export type ServiceSheet = "redeem" | "split" | "exchange" | null;
 
@@ -25,7 +28,7 @@ export interface ServiceBookingSheetsProps {
   };
   /** Confirm Your Visit also confirms the promise was kept, after the split and its transfer. */
   confirms: boolean;
-  onApproveSplit: () => void;
+  onApproveSplit: (split: ServiceSplit) => void;
   onReport: (() => void) | null;
   exchange: {
     available?: boolean;
@@ -58,6 +61,17 @@ export function ServiceBookingSheets({
   isPending,
 }: ServiceBookingSheetsProps) {
   const intl = useIntl();
+  // A hub day's report starts Confirm Your Visit (PRD-1670); it is read once the split is the member's.
+  const {
+    report: visitReport,
+    isLoading: reportLoading,
+    unreadable: reportUnreadable,
+    retry: retryReport,
+  } = useVoucherVisitReport({
+    chainId: snapshot.key.sourceChainId,
+    commitmentId: snapshot.key.commitmentId,
+    enabled: booking.profile === "hubDay" && booking.split !== null,
+  });
   const close = (open: boolean) => {
     if (!open) onClose();
   };
@@ -94,6 +108,8 @@ export function ServiceBookingSheets({
         confirms={confirms}
         isPending={isPending}
         onApprove={onApproveSplit}
+        report={visitReport}
+        reportRead={{ loading: reportLoading, unreadable: reportUnreadable, retry: retryReport }}
         onReport={onReport}
       />
       {exchange.quote ? (

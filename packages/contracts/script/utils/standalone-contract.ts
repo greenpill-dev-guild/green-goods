@@ -49,7 +49,11 @@ function productionBytecode(contract: StandaloneContract) {
     execFileSync("bun", ["run", "build", "--mode", "target", "--", `script/${contract.script}.s.sol`], {
       cwd: ROOT,
       stdio: "pipe",
-      env: { ...process.env, FOUNDRY_PROFILE: "production" },
+      env: {
+        ...process.env,
+        FOUNDRY_PROFILE: "production",
+        ...(contract.creation ? { FOUNDRY_AST: "true" } : {}),
+      },
     });
     return standaloneBytecode(contract, readStandaloneJson(ROOT, productionArtifact(contract), contract.noun));
   } catch (error) {

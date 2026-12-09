@@ -1,9 +1,10 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
-import { type Abi, type Hex, type PublicClient, encodeFunctionData } from "viem";
+import { type Abi, encodeFunctionData, type Hex, type PublicClient } from "viem";
 import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
 import type { GraphQLReader } from "../data/graphql-client";
+import type { ContractCall } from "../transactions/types";
 import { LEDGER_MAX_AGE_SECONDS, ledgerAgeSeconds } from "./data-pool-funding-freshness";
 import { queryProcessedBlocks } from "./data-pool-funding-indexed-queries";
 import {
@@ -12,17 +13,25 @@ import {
   serviceTuple,
   serviceUint,
 } from "./service-access-chain-values";
-import type { ContractCall } from "../transactions/types";
 import { serviceLiveCall } from "./service-access-live-commands";
 import type { VoucherLegProgress } from "./service-access-voucher-types";
-import { context, issuerFor, same, type Dependencies } from "./voucher-console-live-context";
-import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherAsk,
   type VoucherBooking,
   type VoucherConsoleSnapshot,
+  type VoucherIssuerReserve,
 } from "./voucher-console";
+import { readBookingHubDays } from "./voucher-console-hub-days";
+import { context, type Dependencies, issuerFor, same } from "./voucher-console-live-context";
+import {
+  prepareVoucherAllowanceTransaction,
+  readLiveVoucherReserve,
+  voucherReserveTargets,
+} from "./voucher-reserve-live";
+import { selectVoucherStart, type VoucherStartState } from "./voucher-start";
+import { unavailableReason, type VoucherConsoleUnavailableReason } from "./voucher-unavailable";
+import { voucherVisitHours } from "./voucher-visit-report";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
   leg?.state === "pending" || leg?.state === "failed";
@@ -73,11 +82,12 @@ export async function readLiveVoucherConsole(
   try {
     ctx = await context(input, deps);
   } catch (error) {
-    logger.warn("Voucher console route is unavailable", { error, garden: input.garden });
-    return UNAVAILABLE_VOUCHER_CONSOLE;
+    const reason = unavailableReason(error, "chain-unreadable");
+    logger.warn("Voucher console route is unavailable", { error, reason, garden: input.garden });
+    return { ...UNAVAILABLE_VOUCHER_CONSOLE, reason };
   }
   if (!ctx) return UNAVAILABLE_VOUCHER_CONSOLE;
-  const { route, reader } = ctx;
+  const { route, reader, chain } = ctx;
   const asset = route.assets.find((a) => a.garden && same(a.garden, input.garden));
   const snapshot: VoucherConsoleSnapshot = {
     evidence: "onchain",
@@ -102,6 +112,8 @@ export async function readLiveVoucherConsole(
     logger.warn("Voucher discovery freshness is unknown", { error, garden: input.garden });
     return false;
   });
+  // Once every index row passes its identity check, a failure comes from the chain reads.
+  let failing: VoucherConsoleUnavailableReason = "index-unavailable";
   try {
     const result = await reader.query<{ VoucherServiceSetup: unknown[] }>(
       `query GardenVoucherSetups($chain: Int!, $module: String!, $core: String!, $garden: String!) {
@@ -120,11 +132,10 @@ export async function readLiveVoucherConsole(
     if (result.error) throw result.error;
     if (!Array.isArray(result.data.VoucherServiceSetup))
       throw new Error("Voucher console discovery unavailable");
-    const asks: VoucherAsk[] = [];
-    const bookings: VoucherBooking[] = [];
     const seen = new Set<Hex>();
-    // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
-    let awaitingActivation = false;
+    const candidates: { setupId: Hex; commitmentId: bigint; buyer: Address }[] = [];
+    // The issuer's live offers in this garden as read, for the terms they share.
+    const offers = new Map<bigint, { revision: bigint; unitLabel: string; serviceUnits: bigint }>();
     for (const value of result.data.VoucherServiceSetup.slice(0, 100)) {
       const row = serviceTuple(value, [
         "id",
@@ -151,12 +162,31 @@ export async function readLiveVoucherConsole(
       )
         throw new Error("Voucher console discovery identity mismatch");
       seen.add(setupId);
-      const { snapshot: source, setup } = await ctx.booking(
-        serviceUint(BigInt(row.commitmentId)),
-        serviceAddress(row.buyer),
-        setupId
-      );
+      const commitmentId = serviceUint(BigInt(row.commitmentId));
+      candidates.push({ setupId, commitmentId, buyer: serviceAddress(row.buyer) });
+    }
+    failing = "chain-unreadable";
+    const asks: VoucherAsk[] = [];
+    const bookings: VoucherBooking[] = [];
+    // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
+    let awaitingActivation = false;
+    for (const { setupId, commitmentId, buyer } of candidates) {
+      const { snapshot: source, setup } = await ctx.booking(commitmentId, buyer, setupId);
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
+      // Only the offers paid in this garden's own issuer's vouchers say its reserve's terms.
+      const voucher = source.offer?.voucher;
+      if (
+        source.offer &&
+        voucher &&
+        asset &&
+        same(voucher.asset.token, asset.token) &&
+        same(voucher.issuer, asset.issuer)
+      )
+        offers.set(commitmentId, {
+          revision: source.offer.revision,
+          unitLabel: source.offer.unitLabel,
+          serviceUnits: source.offer.serviceUnits,
+        });
       if (source.currentVoucherSetupId !== setupId) continue;
       const issuer = issuerFor(route, setup);
       const a = setup.authorization;
@@ -205,6 +235,19 @@ export async function readLiveVoucherConsole(
       )
         continue;
       const final = d.finalAllocation;
+      const visitHours = voucherVisitHours(
+        {
+          token: a.token,
+          issuer: a.issuer,
+          serviceUnits: a.serviceUnits,
+          unitLabel: source.offer!.unitLabel,
+        },
+        deps.issuerRoutes
+      );
+      // The escrow keeps only the ceiling: whether a return was authorized at zero is its event's.
+      // A ceiling above zero says a return was authorized; at zero it takes the event, read below
+      // only where it decides the row.
+      const returnAuthorized = (d.issuerReturnCeiling ?? 0n) > 0n ? true : undefined;
       const releaseNeedsExecution = needsExecution(final?.release);
       const refundNeedsExecution = needsExecution(final?.refund);
       bookings.push({
@@ -213,15 +256,32 @@ export async function readLiveVoucherConsole(
         setupId,
         issuer,
         voucherUnits: a.voucherUnits,
-        service: {
-          kind: "units",
-          units: a.serviceUnits,
-          label: source.offer!.unitLabel,
-          // This is the contract ceiling for a new issuer permission, not a calculated remedy entitlement.
-          // Safe signers must review the pinned service/remedy terms before authorizing it.
-          returnLimit: d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
-          returnCeiling: d.issuerReturnCeiling ?? 0n,
-        },
+        expirable: source.coreState === "ACCEPTED" || source.coreState === "READY_FOR_CONFIRMATION",
+        accepted: source.coreState === "ACCEPTED",
+        service:
+          visitHours !== null
+            ? {
+                kind: "visit",
+                hours: visitHours,
+                report: null,
+                // Sent for the member's confirmation: a report whose send didn't go still waits.
+                sent:
+                  source.coreState === "READY_FOR_CONFIRMATION" || source.coreState === "FULFILLED",
+                returnLimit:
+                  d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
+                returnCeiling: d.issuerReturnCeiling ?? 0n,
+                returnAuthorized,
+              }
+            : {
+                kind: "units",
+                units: a.serviceUnits,
+                label: source.offer!.unitLabel,
+                // This is the contract ceiling for a new issuer permission, not a calculated remedy entitlement.
+                // Safe signers must review the pinned service/remedy terms before authorizing it.
+                returnLimit:
+                  d.finalAllocation || d.issuerReturnCeiling === null ? null : a.voucherUnits,
+                returnCeiling: d.issuerReturnCeiling ?? 0n,
+              },
         stage:
           releaseNeedsExecution || refundNeedsExecution
             ? {
@@ -242,19 +302,31 @@ export async function readLiveVoucherConsole(
                   kind: "ended-early",
                   returnLimit: a.voucherUnits,
                   returnCeiling: d.issuerReturnCeiling ?? 0n,
+                  returnAuthorized,
                 }
               : { kind: "in-progress" },
       });
     }
+    // Due dates, hub-day reports and return authorizations: none of them decides custody.
+    const hubDaysRead = await readBookingHubDays(bookings, input, { route, chain, reader }, deps);
     snapshot.asks = asks;
     snapshot.bookings = bookings;
+    snapshot.reserve = await readLiveVoucherReserve(
+      { route, garden: input.garden, openBookings: bookings.length, offers: [...offers.values()] },
+      { read: ctx.chain.read, ...deps.reserve, reader }
+    );
     // A full bounded read, an activation still crossing to Gnosis, or an index behind the
     // source chain can each leave a booking out.
     snapshot.incomplete =
-      result.data.VoucherServiceSetup.length > 100 || awaitingActivation || !(await current);
+      result.data.VoucherServiceSetup.length > 100 ||
+      awaitingActivation ||
+      !hubDaysRead ||
+      !(await current);
   } catch (error) {
     snapshot.status = "unavailable";
-    logger.warn("Voucher console discovery is unavailable", { error, garden: input.garden });
+    const reason = unavailableReason(error, failing);
+    snapshot.reason = reason;
+    logger.warn("Voucher discovery is unavailable", { error, reason, garden: input.garden });
   }
   return snapshot;
 }
@@ -382,5 +454,45 @@ export async function prepareVoucherSafeFile(
       value: "0",
       data: encodeFunctionData({ abi: EscrowABI as Abi, functionName, args }),
     })),
+  };
+}
+
+/**
+ * Raise Allowance's Safe file (PRD-1671): the reserve's `approve` for the reward adapter. The
+ * reserve is read again first, and the file is prepared only for an allowance within the issuer's
+ * published ceiling; otherwise `VoucherAllowanceRefused` says why. It creates no vouchers.
+ */
+export async function prepareVoucherAllowanceSafeFile(
+  input: { chainId: number; garden: Address },
+  expected: VoucherIssuerReserve,
+  allowance: bigint,
+  deps: Dependencies = {}
+): Promise<VoucherSafeFile> {
+  const ctx = await context(input, deps);
+  if (!ctx) throw new Error("Voucher route unavailable");
+  const targets = voucherReserveTargets(ctx.route, input.garden, deps.reserve?.issuerRoutes);
+  const reserve = await readLiveVoucherReserve(
+    { route: ctx.route, garden: input.garden, openBookings: expected.openBookings },
+    { read: ctx.chain.read, ...deps.reserve, reader: ctx.reader }
+  );
+  if (!targets || !reserve) throw new Error("Voucher reserve unavailable");
+  const transaction = prepareVoucherAllowanceTransaction(
+    reserve,
+    expected,
+    allowance,
+    targets.adapter,
+    targets.token
+  );
+  const policy = reserve.policy?.state === "published" ? reserve.policy : null;
+  return {
+    version: "1.0",
+    chainId: "100",
+    createdAt: Date.now(),
+    meta: {
+      name: "Voucher allowance",
+      createdFromSafeAddress: reserve.issuer.safe,
+      description: `Review current state in Safe before execution. Reserve ${reserve.issuer.safe}; token ${targets.token}; reward adapter ${targets.adapter}. Allowance now ${reserve.allowance.left} voucher units left${reserve.allowance.limit === null ? "" : ` of ${reserve.allowance.limit}`}; new allowance ${allowance}, bounded by the allowance ceiling ${reserve.allowance.ceiling} and In reserve ${reserve.inReserve} (policy ${policy?.reference}, digest ${policy?.digest}; issuance ceiling ${reserve.cap.ceiling}, monitored, not this bound). All amounts are voucher base units. It creates no vouchers. No transaction has been submitted.`,
+    },
+    transactions: [transaction],
   };
 }

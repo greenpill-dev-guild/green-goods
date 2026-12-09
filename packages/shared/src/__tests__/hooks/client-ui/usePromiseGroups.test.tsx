@@ -30,11 +30,12 @@ const OMAR = "0x3333333333333333333333333333333333333333" as Address;
 const mocks = vi.hoisted(() => ({
   /** The pool's cycles; undefined while unread. */
   cycles: undefined as CommitmentCycleRecord[] | undefined,
+  cyclesLoading: false,
   /**
    * The pool's requests waiting on a steward, by copy; `failed` when that read failed, `paused`
    * when its first read waits for a connection.
    */
-  asks: [] as bigint[] | "failed" | "paused",
+  asks: [] as bigint[] | "loading" | "failed" | "paused",
   metadata: new Map<string, CommitmentMetadataV1>([
     ["cid-dated", { version: 1, title: "Water survey", displayGroup: { version: 1, id: "dated" } }],
     ["cid-season", { version: 1, title: "Seed swap", displayGroup: { version: 1, id: "season" } }],
@@ -47,18 +48,21 @@ vi.mock("../../../hooks/commitment-pooling/useCommitmentMetadata", () => ({
 vi.mock("../../../hooks/commitment-pooling/usePoolClaimRequests", () => ({
   usePoolClaimRequests: () => {
     // TanStack reports a first read waiting for a connection neither loading nor failed.
-    const data =
-      mocks.asks === "failed" || mocks.asks === "paused"
-        ? undefined
-        : mocks.asks.map((commitmentId) => ({ claim: { commitmentId } }));
-    return { data, rows: data ?? [], isLoading: false, isError: mocks.asks === "failed" };
+    const data = Array.isArray(mocks.asks)
+      ? mocks.asks.map((commitmentId) => ({ claim: { commitmentId } }))
+      : undefined;
+    return {
+      data,
+      isError: mocks.asks === "failed",
+      fetchStatus: mocks.asks === "loading" ? "fetching" : "idle",
+    };
   },
 }));
 vi.mock("../../../hooks/commitment-pooling/useCommitmentPooling", () => ({
   useCommitmentCycles: () => ({
     data: mocks.cycles,
     isError: false,
-    fetchStatus: "idle",
+    fetchStatus: mocks.cyclesLoading ? "fetching" : "idle",
     refetch: vi.fn(),
   }),
 }));
@@ -100,6 +104,7 @@ const countsOf = (entries: readonly CountedPoolListEntry<unknown>[], displayGrou
 describe("usePoolPromiseEntries", () => {
   beforeEach(() => {
     mocks.cycles = undefined;
+    mocks.cyclesLoading = false;
     mocks.asks = [];
   });
 
@@ -107,20 +112,24 @@ describe("usePoolPromiseEntries", () => {
   // Take Part, while the group's page held its act because a second ask never goes to that copy.
   it("counts a reviewed set's asked-for copies as waiting on a steward, as the group's page does", () => {
     mocks.asks = [11n];
-    const reviewed = (id: number) => copy(id, "cid-dated", { claimMode: "APPROVAL_GATED" });
+    const reviewed = (id: number) =>
+      copy(id, "cid-dated", { claimMode: "APPROVAL_GATED", dueDate: aMinuteAgo() + 3600n });
     const { result, rerender } = render([reviewed(11), reviewed(12)]);
 
     expect(countsOf(result.current, "dated")).toMatchObject({ available: 1, requested: 1 });
-    expect(groupOf(result.current, "dated").availabilityKnown).toBe(true);
+    expect(groupOf(result.current, "dated").availability).toBe("known");
 
     // Requests that could not be read leave a reviewed set's availability unknown, and so do
     // requests whose first read waits for a connection (Codex on #1610).
+    mocks.asks = "loading";
+    rerender();
+    expect(groupOf(result.current, "dated").availability).toBe("loading");
     mocks.asks = "failed";
     rerender();
-    expect(groupOf(result.current, "dated").availabilityKnown).toBe(false);
+    expect(groupOf(result.current, "dated").availability).toBe("unknown");
     mocks.asks = "paused";
     rerender();
-    expect(groupOf(result.current, "dated").availabilityKnown).toBe(false);
+    expect(groupOf(result.current, "dated").availability).toBe("unknown");
   });
 
   it("counts a set past its due date as ended, none available, as the group's page does", () => {
@@ -146,7 +155,8 @@ describe("usePoolPromiseEntries", () => {
     });
   });
 
-  it("keeps a set's chain counts while its season's end is unread, without holding another set", () => {
+  it("holds only the set waiting for an unread season end", () => {
+    mocks.cyclesLoading = true;
     const lapsed = aMinuteAgo();
     const { result, rerender } = render([
       // Without due dates of their own, these fall due when season 5 ends.
@@ -156,12 +166,18 @@ describe("usePoolPromiseEntries", () => {
       copy(12, "cid-dated", { dueDate: lapsed }),
     ]);
 
-    // Season 5's end is unread, so its set has no due date to pass yet. The dated set's has passed.
-    expect(countsOf(result.current, "season")).toMatchObject({ available: 2, ended: 0 });
+    expect(groupOf(result.current, "season").availability).toBe("loading");
+    expect(groupOf(result.current, "dated").availability).toBe("known");
     expect(countsOf(result.current, "dated")).toMatchObject({ available: 0, ended: 2 });
+
+    mocks.cycles = [];
+    mocks.cyclesLoading = false;
+    rerender();
+    expect(groupOf(result.current, "season").availability).toBe("unknown");
 
     mocks.cycles = [cycleFixture({ cycleId: 5n, endTime: lapsed })];
     rerender();
+    expect(groupOf(result.current, "season").availability).toBe("known");
     expect(countsOf(result.current, "season")).toMatchObject({ available: 0, ended: 2 });
   });
 });

@@ -17,8 +17,6 @@ authored/generated boundary, local workflow, and deployment setup.
   and the claims discipline; the docs audit and the em dash check enforce the mechanical parts.
 - Use the root writing guidance for prose. For theme/component work, also read [DESIGN.md](DESIGN.md)
   and the root frontend guidance; prose-only edits do not require browser proof.
-- Routine definitions under `routines/` have their own [operating contract](routines/README.md).
-  Editing a routine document does not authorize running it or writing to external systems.
 
 ## Commands
 

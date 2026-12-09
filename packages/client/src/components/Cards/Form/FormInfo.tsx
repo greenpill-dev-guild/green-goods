@@ -63,7 +63,7 @@ export const FormInfo = ({
       {...props}
     >
       {Icon && (
-        <div className="bg-bg-white-0 h-12 w-12 shrink-0 p-3 rounded-full border border-stroke-soft-200">
+        <div className="grid size-12 shrink-0 place-items-center rounded-full border border-stroke-soft-200 bg-bg-white-0">
           <Icon size={24} className="text-primary-on-surface" />
         </div>
       )}

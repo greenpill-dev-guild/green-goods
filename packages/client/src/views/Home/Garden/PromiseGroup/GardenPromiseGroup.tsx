@@ -146,9 +146,10 @@ export function GardenPromiseGroup() {
         note={controller.metadata?.note ?? null}
         reward={reward}
         counts={controller.counts}
-        // A failed service read leaves unknown only whether the act can go, so only an act waits.
-        availabilityKnown={
-          controller.availabilityKnown && !(controller.bar && service === "failed")
+        availability={
+          controller.availability === "known" && controller.bar && service === "failed"
+            ? "unknown"
+            : controller.availability
         }
         cap={controller.cap}
         yours={controller.yours}

@@ -34,6 +34,7 @@ import {
   trackJobPermanentlyFailed,
   trackJobProcessed,
   trackJobProcessingError,
+  trackJobAwaitingIndex,
   trackJobSkipped,
   trackJobStarted,
   trackPrivateQueueEvent,
@@ -124,7 +125,9 @@ function createDefaultExecutorRegistry() {
 export function createDefaultJobQueueDependencies(): JobQueueDependencies {
   return {
     store: jobQueueDB,
-    executionClaims: { acquire: (jobId) => acquireWorkJobs([jobId]) },
+    executionClaims: {
+      acquire: (jobId, scope) => acquireWorkJobs(scope ? [scope, jobId] : [jobId]),
+    },
     events: jobQueueEventBus,
     executors: createDefaultExecutorRegistry(),
     admission: createCommitmentQueueAdmission({
@@ -144,6 +147,7 @@ export function createDefaultJobQueueDependencies(): JobQueueDependencies {
       privateEvent: trackPrivateQueueEvent,
       processingStarted: trackJobStarted,
       jobSkipped: trackJobSkipped,
+      jobAwaitingIndex: trackJobAwaitingIndex,
       receiptWaitLimitReached: trackReceiptWaitLimitReached,
       jobDiscarded: trackJobDiscarded,
     },

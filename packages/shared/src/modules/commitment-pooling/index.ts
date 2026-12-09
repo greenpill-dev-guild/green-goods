@@ -29,6 +29,7 @@ export * from "./pool-setup";
 export * from "./proof-draft-repository";
 export * from "./reasons";
 export * from "./reward-legs";
+export { previewUsdcRequestTerms } from "./usdc-request-preview";
 export {
   gardenRewardPayment,
   rewardBeneficiarySafeMissing,
@@ -38,6 +39,24 @@ export {
 } from "./reward-payer";
 export type { RewardPayOutcome, RewardSafePaymentRead } from "./reward-pay-send";
 export type { RewardSafeSyncOutcome } from "./reward-safe-sync";
+export {
+  REWARD_SAFE_TOP_UP_CHAIN_ID,
+  resolveRewardSafeTopUpTarget,
+  rewardSafeAddressExplorerUrl,
+  rewardSafeTxExplorerUrl,
+  validateRewardSafeTopUpAmount,
+  type RewardSafeTopUpAmountError,
+  type RewardSafeTopUpAmountValidation,
+  type RewardSafeTopUpCheckOutcome,
+  type RewardSafeTopUpOutcome,
+  type RewardSafeTopUpTarget,
+  type RewardSafeTopUpToken,
+  type RewardSafeTopUpUnavailableReason,
+} from "./reward-safe-top-up-read";
+export type {
+  RewardSafeTopUpSendResult,
+  RewardSafeTopUpState,
+} from "./reward-safe-top-up-state";
 export * from "./selectors";
 export * from "./service-access";
 export { liveVoucherIssuerName } from "./service-access-live-config";

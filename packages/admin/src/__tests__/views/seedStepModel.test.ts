@@ -82,8 +82,8 @@ describe("seedStepModel", () => {
     expect(buildSeedStepConfigs(formatMessage).map((step) => step.id)).toEqual(STEPS);
   });
 
-  it("asks garden work for no unit, since it is counted in hours, and every other kind for one", () => {
-    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).not.toContain("unitLabel");
+  it("asks every kind, garden work included, for the unit it counts", () => {
+    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("unitLabel");
     expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("targetUnits");
     expect(stepFieldsFor("howMuch", "SERVICE")).toContain("unitLabel");
     expect(stepFieldsFor("howMuch", "SEASON_CAMPAIGN")).toContain("unitLabel");
@@ -238,6 +238,33 @@ describe("a G$ reward matched in USDC (PRD-1556)", () => {
     expect(rows[0]?.[1]).toBe("{amount}, paid in G$ once it's kept");
   });
 
+  it("reviews exact USDC, its Safe and each copy without a G$ conversion", () => {
+    const values = {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      rewardUsdcAmount: "20.000001",
+    } as const;
+    expect(needsGoodDollarPrice([values])).toBe(false);
+    expect(
+      rewardFacts({
+        values,
+        count: 2,
+        price: { status: "unavailable", reason: "stale" },
+        locale: "en",
+        formatMessage: createIntl({ locale: "en", messages: en }).formatMessage,
+        usdcMatchAvailable: true,
+        usdcSafe: ADDRESS,
+        chainId: 42161,
+      })
+    ).toEqual([
+      ["Each", "20.000001 USDC"],
+      ["Network", "Arbitrum One"],
+      ["Paying Safe", ADDRESS],
+      ["If all 2 are kept", "40.000002 USDC"],
+    ]);
+  });
+
   it("names both parts in the review, and counts both in the most it could total", () => {
     const intl = createIntl({ locale: "en", messages: en });
     const rows = rewardFacts({
@@ -255,6 +282,34 @@ describe("a G$ reward matched in USDC (PRD-1556)", () => {
         ["If all 10 are kept", "Up to $100.00"],
       ])
     );
+  });
+
+  it("reviews the exact USDC and paying Safe on a native G$ copy without a price", () => {
+    const values = {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      considerationRail: "CELO_SETTLEMENT",
+      considerationAmount: (1_000n * 10n ** 18n).toString(),
+      rewardUsdcAmount: "20",
+    } as const;
+    expect(needsGoodDollarPrice([values])).toBe(false);
+    expect(
+      rewardFacts({
+        values,
+        count: 1,
+        price: { status: "unavailable", reason: "missing" },
+        locale: "en",
+        formatMessage: createIntl({ locale: "en", messages: en }).formatMessage,
+        usdcMatchAvailable: true,
+        usdcSafe: ADDRESS,
+        chainId: 42161,
+      })
+    ).toEqual([
+      ["Each", "1,000 G$, paid once it's kept"],
+      ["In USDC", "20 USDC"],
+      ["Network", "Arbitrum One"],
+      ["Paying Safe", ADDRESS],
+    ]);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
+import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
 import { telemetryBuildDefines } from "../../scripts/lib/telemetry-build";
 import { resolveTunnelHmrConfig } from "../../scripts/lib/vite-tunnel-hmr.js";
 import {
@@ -31,6 +32,7 @@ import { createChainImportsPlugin } from "./vite/chain-imports";
 import { createIconLeaves } from "./vite/icon-leaves";
 import { createPwaShellAssetsPlugin } from "./vite/pwa-shell";
 import { createPublicSocialPreviewPlugin } from "./vite/social-preview";
+import { createBootHeroCopyPlugin } from "./vite/boot-hero-copy";
 import { createPublicLocalesPlugin } from "./vite/public-locales";
 import { createLocaleCataloguesPlugin } from "./vite/locale-catalogues";
 import { resolveViteWatchOptions } from "./vite/watch";
@@ -232,11 +234,19 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // The PostHog upload lane (scripts/ops/upload-sourcemaps.js) sets
   // GG_ENABLE_SOURCEMAPS so a production build emits maps for server-side upload
   // even when Sentry is not configured — that is the current production path.
-  // Sentry upload keeps emitting them too. Any other build (Vercel deploy, local
-  // prod build) sets neither flag and ships no maps.
+  // Staging Vercel builds upload the emitted maps in place. Sentry builds also emit
+  // maps for their existing upload whenever configured.
+  const posthogSourceMaps = stagingPostHogSourceMaps(
+    command,
+    rootDir,
+    "client",
+    appVersion,
+    shouldUploadSentrySourceMaps
+  );
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
-    command === "build" && (requestedSourceMaps || shouldUploadSentrySourceMaps);
+    command === "build" &&
+    (requestedSourceMaps || shouldUploadSentrySourceMaps || Boolean(posthogSourceMaps));
   const sentryDsn = resolveClientSentryDsn();
   const sentryEnvironment = resolveSentryEnvironment(mode);
   // The PWA flavor and the Sentry environment above are the last readers of Vercel's
@@ -292,8 +302,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const iconLeaves = createIconLeaves(CLIENT_STARTUP_ROOTS.map((path) => resolve(__dirname, path)));
 
   const plugins = [
+    posthogSourceMaps,
     devTunnelPlugin(),
     pwaHtmlMetadataPlugin(pwaBranding),
+    // The page shell paints each static page's real hero before the app loads.
+    createBootHeroCopyPlugin(),
     // Below the browser minimum the installed App and the reporting pages show an update screen.
     browserMinimumGatePlugin({
       surface: "client",
@@ -482,6 +495,13 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               test: /[\\/]@reown[\\/]appkit[\\/]dist[\\/]esm[\\/]src[\\/]library[\\/]react[\\/]components\.js$/,
               sideEffects: false,
             },
+            // Attestation encoding uses only SchemaEncoder. The SDK and generated contracts
+            // declare classes, ABIs and constants; importing their barrels must not retain
+            // unused clients, decorated methods and contract factories in the offline shell.
+            {
+              test: /[\\/]node_modules[\\/]@ethereum-attestation-service[\\/](?:eas-sdk|eas-contracts)[\\/]/,
+              sideEffects: false,
+            },
             // The commitment-pooling barrels and the client's promise-row and card barrels
             // only re-export. Startup reads a few pooling helpers and rows through them;
             // without this, every module behind them joined the installed startup budget,
@@ -653,6 +673,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
         "@green-goods/shared > @openfort/openfort-js",
+        "@green-goods/shared > @openfort/react",
+        "@green-goods/shared > @openfort/react/wagmi",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
@@ -677,6 +699,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "idb-keyval",
         "multiformats/cid",
         "@green-goods/shared > permissionless",
+        "@green-goods/shared > qrcode.react",
         "@green-goods/shared > permissionless/accounts",
         "@green-goods/shared > permissionless/clients/passkeyServer",
         "@green-goods/shared > permissionless/clients/pimlico",
@@ -704,6 +727,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "viem",
         "viem/actions",
         "wagmi",
+        "wagmi/actions",
+        "wagmi/connectors",
         // ── the service worker (src/sw/sw.ts) ──
         // It is not reached from index.html, so the scan misses its imports too. A page that
         // registers the dev worker, as the browser suite's do, asks for them at request time.

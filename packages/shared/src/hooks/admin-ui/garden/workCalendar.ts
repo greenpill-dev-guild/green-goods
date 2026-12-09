@@ -158,23 +158,30 @@ function countWorkStatuses(
 /**
  * Lay a month's submissions out by the day each was sent. `works` may hold other months'
  * work: only the month's own days count. Statuses are today's, not the month's end.
- * `readThrough` is where a cut read stopped (seconds), oldest first; null when it was whole.
+ * A cut read can have no cutoff in older cached data. In that case use the latest work read.
  */
 export function buildWorkCalendar(
   works: readonly Work[],
   unknownIds: ReadonlySet<string>,
   month: WorkMonthKey,
   now: Date,
-  readThrough: number | null = null
+  read: { complete: boolean; readThrough: number | null } = { complete: true, readThrough: null }
 ): WorkCalendarMonth {
   const byDay = new Map<WorkDayKey, Work[]>();
+  let latestReadDay = month + "-01";
   for (const work of [...works].sort((a, b) => a.createdAt - b.createdAt)) {
     const day = toCalendarDateKey(work.createdAt);
     if (monthOfDay(day) !== month) continue;
+    latestReadDay = day;
     byDay.set(day, [...(byDay.get(day) ?? []), work]);
   }
   const today = dayKeyOfDate(now);
-  const cutDay = readThrough === null ? null : toCalendarDateKey(readThrough);
+  const boundaryDay = toCalendarDateKey(read.readThrough);
+  const cutDay = read.complete
+    ? null
+    : monthOfDay(boundaryDay) === month && boundaryDay >= latestReadDay
+      ? boundaryDay
+      : latestReadDay;
   const coverageOf = (day: WorkDayKey, dayWorks: readonly Work[]): WorkDayCoverage => {
     if (cutDay === null || day > today || day < cutDay) return "whole";
     // The day the read stopped in holds at least what was read; with nothing read it is unread.

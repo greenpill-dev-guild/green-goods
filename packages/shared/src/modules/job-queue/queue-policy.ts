@@ -1,9 +1,28 @@
 import type { Job, SendCheckpoint, WorkJobPayload } from "../../types/job-queue";
+import {
+  canonicalJobPayload,
+  commitmentJobIdentity,
+  isSameCreationPlacedAgain,
+} from "../commitment-pooling/job-identity";
 
 export const MAX_RETRIES = 5;
 export const COMMITMENT_WAITING_REPROBE_MS = 30_000;
 /** The error a `job:failed` event carries when the person discarded the job. */
 export const JOB_DISCARDED = "discarded";
+
+/** An unsent act whose fixed inputs were refused by the contract. */
+export class ActRefusedByChain extends Error {
+  constructor(refusal: Error) {
+    super(refusal.message, { cause: refusal });
+    this.name = "ActRefusedByChain";
+  }
+}
+
+/** The press that started a queued job's Submit, when its build kept one (PRD-1601). */
+export function attemptIdOf(job: Job): string | undefined {
+  const attemptId = job.meta?.attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
 
 export function createOfflineTxHash(jobId: string): `0x${string}` {
   const paddedId = jobId.replace(/-/g, "").substring(0, 56).padStart(56, "0");
@@ -16,6 +35,21 @@ export function isOfflineTxHash(txHash: string): boolean {
 
 export function isTerminallyFailedJob(job: Job): boolean {
   return !job.synced && job.attempts >= MAX_RETRIES;
+}
+
+export function matchingCommitmentJob(jobs: readonly Job[], kind: string, payload: unknown) {
+  const identity = commitmentJobIdentity(kind, payload);
+  if (!identity) return null;
+  const job = jobs.find(
+    (row) =>
+      !isTerminallyFailedJob(row) && commitmentJobIdentity(row.kind, row.payload) === identity
+  );
+  if (!job) return null;
+  const queued = payloadWithoutSendRecord(job);
+  const same =
+    canonicalJobPayload(queued) === canonicalJobPayload(payload) ||
+    isSameCreationPlacedAgain(job.kind, queued, payload);
+  return { job, same, identity };
 }
 
 /** Whether a failed attempt was the last: the job will not be tried again on its own. */

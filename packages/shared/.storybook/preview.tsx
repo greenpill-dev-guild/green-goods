@@ -91,6 +91,7 @@ sb.mock(import("../src/hooks/ens/useGreenGoodsEnsName.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useProtocolMemberStatus.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useSlugAvailability.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useActiveGarden.ts"), { spy: true });
+sb.mock(import("../src/hooks/garden/useAwaitingJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJournal.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenNotifications.ts"), { spy: true });
@@ -118,7 +119,7 @@ sb.mock(import("../src/hooks/work/useYourWorkOnPhone.ts"), { spy: true });
 sb.mock(import("../src/hooks/yield/useYieldAllocations.ts"), { spy: true });
 // The public vault panel mounts the wallet runtime itself; its stories render the panel without it.
 sb.mock(import("../src/providers/AppKitProvider.tsx"), { spy: true });
-sb.mock(import("../../client/src/routes/WalletRuntimeProviders.tsx"), { spy: true });
+sb.mock(import("../../client/src/components/Public/PublicWalletRuntimeProviders.tsx"), { spy: true });
 // AdminWorkspace stories replace the route entry and analytics only while their own story runs.
 sb.mock(import("../../admin/src/App.tsx"), { spy: true });
 sb.mock(import("../src/modules/app/posthog-browser.ts"), { spy: true });

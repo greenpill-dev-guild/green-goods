@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({
   current: undefined as Record<string, unknown> | undefined,
   primaryAddress: null as string | null,
+  preferredName: null as string | null,
 }));
 
 vi.mock("@green-goods/shared/providers/Auth", () => ({
@@ -22,6 +23,12 @@ vi.mock("@green-goods/shared/providers/Auth", () => ({
 }));
 vi.mock("@green-goods/shared/hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => auth.primaryAddress,
+}));
+vi.mock("@green-goods/shared/hooks/ens/useAddressDisplayName", () => ({
+  useAddressDisplayName: (address?: string) =>
+    address === auth.primaryAddress && auth.preferredName
+      ? { preferredName: auth.preferredName, display: auth.preferredName }
+      : { preferredName: null, display: "" },
 }));
 vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
   toastService: { success: vi.fn(), error: vi.fn() },
@@ -66,6 +73,7 @@ const signedInAs = (fields: Record<string, unknown>) => {
 beforeEach(() => {
   auth.current = undefined;
   auth.primaryAddress = "0x04D60647836bcA09c37B379550038BdaaFD82503";
+  auth.preferredName = null;
 });
 afterEach(() => {
   cleanup();
@@ -106,10 +114,25 @@ describe("AccountChip in the top bar", () => {
     expect(screen.queryByText(/Login page/)).not.toBeInTheDocument();
   });
 
+  it("shows the resolved name in the chip and switch-account sheet after email sign-in", async () => {
+    const user = userEvent.setup();
+    signedInAs({ authMode: "openfort", userName: "fixture@example.invalid" });
+    auth.preferredName = "River Gardener";
+    renderBar(<TopNav onBackClick={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Account: River Gardener" }));
+    expect(screen.getByRole("dialog", { name: "Signed in as River Gardener" })).toBeVisible();
+    expect(screen.queryByText("fixture@example.invalid")).not.toBeInTheDocument();
+  });
+
   it.each([
     // A wallet account, or a passkey with only a generated name, shows its short address.
     { label: "a wallet account", fields: { authMode: "wallet", userName: "Dev steward" } },
     { label: "a generated passkey name", fields: { userName: "user_1712345678" } },
+    {
+      label: "an email account without a name",
+      fields: { authMode: "openfort", userName: "fixture@example.invalid" },
+    },
   ])("shows the short address for $label", ({ fields }) => {
     signedInAs(fields);
     renderBar(<TopNav onBackClick={vi.fn()} />);

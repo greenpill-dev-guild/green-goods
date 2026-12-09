@@ -9,6 +9,7 @@ import {
 } from "./core";
 
 export { derivePublicGardenSlug } from "./garden-slug";
+export { rawCommitmentMetadataCid } from "./commitment-metadata";
 export {
   PUBLIC_GARDEN_IMPACT_DEFAULT_RECENT_LIMIT,
   PUBLIC_GARDEN_IMPACT_DOMAINS,
@@ -81,12 +82,9 @@ export {
   type OpenfortRecoverySessionResponse,
 } from "./openfort-recovery";
 export {
-  classifyTestTraffic,
   normalizeTelemetryAddress,
-  parseTestTrafficAddresses,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,
-  type TestTrafficFlag,
 } from "./telemetry-segmentation";
 
 export * from "./core";

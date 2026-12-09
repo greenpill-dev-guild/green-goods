@@ -63,6 +63,7 @@ export const PartlyRead: Story = {
   play: async ({ canvasElement }) => {
     // Days after the cut say they were not read, never 0, and the day it stopped in is a minimum.
     const canvas = within(canvasElement);
+    await expect(canvas.getByText(/on at least \d+ days?/)).toBeVisible();
     await expect(canvas.getAllByRole("button", { name: /not read/ }).length).toBeGreaterThan(0);
     await expect(
       canvas.getAllByRole("button", { name: /at least 2 submissions/ }).length
@@ -77,6 +78,7 @@ export const RefreshFailed: Story = {
     // The last grid stays, and the card says the refresh failed and offers a retry.
     const canvas = within(canvasElement);
     await expect(canvas.getByText("This month could not be refreshed")).toBeInTheDocument();
+    await expect(canvas.getByText(/days that look empty may now have submissions/)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Try Again" }));
     await expect(args.calendar.retry).toHaveBeenCalledTimes(1);
     await expect(

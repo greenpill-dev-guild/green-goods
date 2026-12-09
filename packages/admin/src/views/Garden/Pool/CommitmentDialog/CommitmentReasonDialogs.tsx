@@ -1,14 +1,16 @@
 import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { Alert } from "@green-goods/shared/components/Alert";
 import { useIntl } from "react-intl";
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import type { Address } from "@green-goods/shared/types/domain";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { GardenPoolTarget } from "../PoolTarget";
-import type {
-  CommitmentDialogTone,
-  FallbackPath,
-  OpenDialog,
+import {
+  type CommitmentDialogTone,
+  type FallbackPath,
+  markReadyBlockedReason,
+  type OpenDialog,
 } from "./commitmentDialogPresentation";
 
 interface ReasonDialogProps {
@@ -27,7 +29,12 @@ interface ReasonDialogProps {
  * `untaken`: nobody has taken the promise up yet, so the cancel's words speak to that.
  * `escrowed`: a voucher booking holds the member's vouchers in escrow (PRD-1462).
  */
-type CancelReasonDialogProps = ReasonDialogProps & { untaken?: boolean; escrowed?: boolean };
+type CancelReasonDialogProps = ReasonDialogProps & {
+  untaken?: boolean;
+  escrowed?: boolean;
+  markReadyStatus?: CommitmentDialogController["markReadyStatus"];
+  canMarkReady?: boolean;
+};
 
 /**
  * The three reasoned acts on a live record — call it off, mark it ready over
@@ -40,11 +47,14 @@ export function CommitmentReasonDialogs({
   tone,
   acts,
   blockedReason,
+  markReadyStatus = "notApplicable",
+  canMarkReady = true,
   target,
   untaken = false,
   escrowed = false,
 }: CancelReasonDialogProps) {
   const { formatMessage } = useIntl();
+  const [markReadyFailed, setMarkReadyFailed] = useState(false);
 
   return (
     <>
@@ -107,7 +117,10 @@ export function CommitmentReasonDialogs({
       />
       <AdminReasonDialog
         isOpen={open === "mark-ready"}
-        onClose={onClose}
+        onClose={() => {
+          setMarkReadyFailed(false);
+          onClose();
+        }}
         tone={tone}
         target={target}
         title={formatMessage({
@@ -137,12 +150,32 @@ export function CommitmentReasonDialogs({
             defaultMessage: "Agreed at the gathering",
           }),
         ]}
-        blockedReason={blockedReason}
+        blockedReason={
+          markReadyBlockedReason(markReadyStatus, formatMessage) ??
+          blockedReason ??
+          (canMarkReady
+            ? undefined
+            : formatMessage({
+                id: "hub.garden.pool.commitment.markReady.noLongerEligible",
+                defaultMessage: "This promise can no longer be marked ready.",
+              }))
+        }
         onConfirm={async (reason) => {
+          setMarkReadyFailed(false);
           await acts.markReady(reason);
           onClose();
         }}
-      />
+        onError={() => setMarkReadyFailed(true)}
+      >
+        {markReadyFailed && markReadyStatus !== "incomplete" ? (
+          <Alert variant="error">
+            {formatMessage({
+              id: "hub.garden.pool.commitment.markReady.error",
+              defaultMessage: "Couldn’t mark this promise ready. Check the promise and try again.",
+            })}
+          </Alert>
+        ) : null}
+      </AdminReasonDialog>
       <AdminReasonDialog
         isOpen={open === "raise-dispute"}
         onClose={onClose}

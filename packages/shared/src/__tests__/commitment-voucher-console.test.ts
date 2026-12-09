@@ -6,6 +6,7 @@
  * Hub never offers an Accept the contract would refuse.
  */
 
+import { maxUint256 } from "viem";
 import { describe, expect, it } from "vitest";
 
 import type { Address } from "../types/domain";
@@ -195,21 +196,53 @@ describe("return proposal", () => {
 });
 
 describe("allowance raise", () => {
-  it("raises only above what the garden's rewards can still draw", () => {
-    const usedUp = { allowance: { left: 0n }, waitingReward: null };
-    expect(selectAllowanceRaise(usedUp, 6n * VOUCHER)).toMatchObject({ valid: true });
-    expect(selectAllowanceRaise(usedUp, 0n)).toMatchObject({ valid: false });
-    expect(
-      selectAllowanceRaise({ allowance: { left: 2n * VOUCHER }, waitingReward: null }, 2n * VOUCHER)
-    ).toMatchObject({ valid: false });
+  const reserve = (over: { left?: bigint; ceiling?: bigint | null; waiting?: bigint } = {}) => ({
+    inReserve: 10n * VOUCHER,
+    allowance: {
+      left: over.left ?? 0n,
+      ceiling: over.ceiling === undefined ? 8n * VOUCHER : over.ceiling,
+    },
+    waitingReward: over.waiting === undefined ? null : { units: over.waiting },
+  });
+
+  it("raises only above what promised rewards can still draw", () => {
+    expect(selectAllowanceRaise(reserve(), 6n * VOUCHER)).toMatchObject({
+      valid: true,
+      refusal: null,
+    });
+    expect(selectAllowanceRaise(reserve(), 0n)).toMatchObject({ refusal: "not-a-raise" });
+    expect(selectAllowanceRaise(reserve({ left: 2n * VOUCHER }), 2n * VOUCHER)).toMatchObject({
+      refusal: "not-a-raise",
+    });
   });
 
   // Raising to less than the waiting reward leaves its retry short again (Codex on #1320).
   it("raises only to enough for the reward waiting on it", () => {
-    const waiting = { allowance: { left: 0n }, waitingReward: { units: 2n * VOUCHER } };
-    expect(selectAllowanceRaise(waiting, VOUCHER)).toEqual({ valid: false, coversWaiting: false });
-    expect(selectAllowanceRaise(waiting, 2n * VOUCHER)).toEqual({
+    const waiting = reserve({ waiting: 2n * VOUCHER });
+    expect(selectAllowanceRaise(waiting, VOUCHER)).toMatchObject({
+      refusal: "short-of-waiting",
+      coversWaiting: false,
+    });
+    expect(selectAllowanceRaise(waiting, 2n * VOUCHER)).toMatchObject({
       valid: true,
+      coversWaiting: true,
+    });
+  });
+
+  // PRD-1671: the allowance never exceeds the reserve, is never unlimited, and stays within the
+  // policy's own allowance ceiling; with no ceiling published, nothing is raised (ruling 5).
+  it("refuses an unlimited allowance, one above the reserve, and one above the ceiling", () => {
+    expect(selectAllowanceRaise(reserve(), maxUint256)).toMatchObject({ refusal: "unlimited" });
+    expect(selectAllowanceRaise(reserve({ ceiling: 20n * VOUCHER }), 11n * VOUCHER)).toMatchObject({
+      refusal: "above-reserve",
+    });
+    expect(selectAllowanceRaise(reserve(), 8n * VOUCHER)).toMatchObject({ valid: true });
+    expect(selectAllowanceRaise(reserve(), 9n * VOUCHER)).toMatchObject({
+      refusal: "above-ceiling",
+    });
+    expect(selectAllowanceRaise(reserve({ ceiling: null }), VOUCHER)).toEqual({
+      valid: false,
+      refusal: "policy-missing",
       coversWaiting: true,
     });
   });

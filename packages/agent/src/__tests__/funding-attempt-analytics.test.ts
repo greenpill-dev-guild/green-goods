@@ -45,7 +45,7 @@ describe("funding intent attempts (PRD-1561)", () => {
   beforeEach(() => {
     resetAgentAnalyticsForTests();
     mockPostHog.capture.mockReset();
-    initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true, testGardens: GARDEN });
+    initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true });
   });
 
   afterEach(() => {
@@ -83,9 +83,30 @@ describe("funding intent attempts (PRD-1561)", () => {
       source_route: "/vaults",
       chain_id: 11155111,
       app_surface: "agent",
-      // A slug cannot be placed against the test garden records, which hold addresses.
-      is_test_garden: "unknown",
+      // A Card Endow funding names its campaign, which PostHog's test filter can read.
+      campaign: "attempt-garden",
     });
+  });
+
+  it("names a funding's garden or Card Endow campaign for PostHog's test filter (PRD-1601)", async () => {
+    const store = withFundingAttemptAnalytics(new MemoryFundingIntentStore());
+
+    await store.create(intent);
+    await store.create({ ...intent, id: "fi_fund", gardenId: GARDEN });
+    await store.create({ ...intent, id: "fi_donate", fundingIntent: "donate", gardenId: "a-slug" });
+
+    expect(
+      mockPostHog.capture.mock.calls.map(([{ properties }]) => [
+        properties.attempt_id,
+        properties.garden_address ?? null,
+        properties.campaign ?? null,
+      ])
+    ).toEqual([
+      ["fi_attempt", null, "attempt-garden"],
+      ["fi_fund", GARDEN.toLowerCase(), GARDEN],
+      // Only Card Endow names a campaign; another funding's non-address garden is not named.
+      ["fi_donate", null, null],
+    ]);
   });
 
   it("records one ending when two deliveries settle the same intent together", async () => {

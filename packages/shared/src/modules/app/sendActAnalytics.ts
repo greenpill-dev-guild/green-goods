@@ -57,6 +57,7 @@ type SendActName =
   | "hypercert_listing"
   | "marketplace_approval"
   // A person's own account and profile
+  | "ens_registration"
   | "pilot_enrollment"
   | "gardener_profile"
   | "profile_avatar"
@@ -143,6 +144,25 @@ export function newAttemptId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
     return crypto.randomUUID();
   return `attempt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Mints an attempt per press. A press after an earlier one on the same thing (a Submit's journey,
+ * a reviewed work) is an explicit retry and names the press before in `retryOfAttemptId`.
+ */
+export function createAttemptLinker(): ((key: string) => {
+  attemptId: string;
+  retryOfAttemptId?: string;
+}) & { forget: (key: string) => void } {
+  const lastAttempt = new Map<string, string>();
+  const link = (key: string) => {
+    const attemptId = newAttemptId();
+    const retryOfAttemptId = lastAttempt.get(key);
+    lastAttempt.set(key, attemptId);
+    return retryOfAttemptId ? { attemptId, retryOfAttemptId } : { attemptId };
+  };
+  // A press that went out is done: the next press on the same key is new work, not its retry.
+  return Object.assign(link, { forget: (key: string) => void lastAttempt.delete(key) });
 }
 
 /**

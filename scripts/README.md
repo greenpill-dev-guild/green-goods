@@ -74,6 +74,14 @@ deployments, upgrades, migrations, and repairs. Use `--explain --json` to inspec
 loading credentials or contacting services. The operation retains its mandatory checks and signer
 policy. Release sessions still use the existing release operator.
 
+The passkey recovery executor uses `deploy passkey-recovery-executor` and
+`verify passkey-recovery-executor` on Arbitrum. The standalone plan pins the Kernel 0.3.3
+implementation and WebAuthn validator bytecode. Use `--mode plan --sender <public-address>
+--expected-nonce <nonce>` and then `--mode simulate` against the same RPC (an isolated fork for
+rehearsal). Verification checks the finalized CREATE, exact runtime and immutable account profile
+before recording `deployments/42161-passkey-recovery-executor.json`. Deploying this module does
+not install it on accounts or enroll recovery wallets.
+
 The reward payer (`RewardPayer.sol`, PRD-1556) uses the same standalone flow:
 `deploy reward-payer` and `verify reward-payer`, with the same modes, plan, simulation, broadcast
 journal and reconciliation. On `localhost` the node signs (`--unlocked`), so no key material is
@@ -110,18 +118,56 @@ perform no live broadcasts, Safe creation, issuer approvals or activation, and d
 canonical deployment or dependent app/indexer configuration. The full live pilot also needs the
 published CLC pool preparation and separate activation operations described below.
 
-The Tech and Sun steward Safe preparation path is
+For the three Gnosis voucher go-live implementations, run
+`bun run contracts -- release voucher-endpoints --mode simulate` from `packages/contracts`.
+It checks the six canonical TAS receipts, builds the exact production runtimes, and rehearses
+nonces 37 through 39 on a Gnosis fork. At the same commit, `--mode broadcast` uses the rehearsal
+and the operator's `green-goods-deployer` keystore. `--mode verify` checks the receipts and writes
+`deployments/100-voucher-endpoint-implementations.json`. Use `--receipt <hash>` in verify mode to
+recover a pending CREATE whose submission hash was unavailable. Safe scheduling and execution
+remain separate.
+
+The steward Safe preparation path is
 `bun run contracts -- release steward-safe --mode preflight`, handled by
 `packages/contracts/script/deploy/steward-safe-release.ts`. Its public draft is
 `packages/contracts/config/steward-safe-release.json`. Preflight reports missing inputs without RPC.
 With committed sources and complete inputs, `--mode plan` binds two CREATE deployments and separate
 HatsModule-owner observer-registration calldata; `--mode simulate --plan
 .generated/steward-safe/<release-id>.plan.json` rehearses deployments on owned Arbitrum/Gnosis forks.
-The Gnosis receiver creates a new Tech and Sun Safe with locked Hats Signer Gate v2, a dedicated
-receiver-controlled signer Hat and two required valid steward signatures. It leaves the existing
-Green Goods pool/reserve Safe unchanged. No live broadcast, observer registration, Hat delivery or
-activation occurs in these modes. Upgrade the source HatsModule through the existing reviewed
-`upgrade hats-module` operation before separately registering its observer.
+Version 1 retains the existing source publisher and Gnosis Safe. Version 2 also creates a native
+Arbitrum Safe through `StewardSafePublisher`; its source root and salt are pinned in `sourceSafe`.
+Both Safes use a locked Hats Signer Gate v2 and a dedicated endpoint-owned signer Hat. The threshold
+is one signature with one reconciled steward, two with two or more. With zero valid stewards,
+spending is blocked. Version 2 forbids a bootstrap signer. The family draft is
+`config/aiyeloja-steward-safe-release.json`; it retains the existing Green Goods pool/reserve Safe.
+These preparation modes do not broadcast, register an observer, deliver Hats or activate authority.
+The source HatsModule must already support its observer hook before registration.
+
+Run `bun run contracts -- release steward-safe-execution --help` for dual-Safe execution options. The handler is
+`packages/contracts/script/deploy/steward-safe-execution.ts`. Every mode requires `--manifest`,
+`--plan` and `--rehearsal` from the same committed source revision. Generated JSON belongs in
+`.generated/steward-safe/`; no secrets or private roster evidence belongs in Git.
+
+| Mode | Additional inputs and result |
+|---|---|
+| `prepare` | `--target-chain arbitrum\|gnosis --max-fee-wei N --max-cost-wei N --output <execution.json>`; estimates the exact CREATE and writes a one-hour gas/fee envelope |
+| `broadcast` | `--envelope <execution.json>`; sends one zero-value CREATE through the fixed deployer keystore after live nonce, constructor, balance and budget checks |
+| `adopt` | `--envelope <execution.json> --receipt <hash>`; verifies the canonical transaction and exact rehearsed runtime, guard, modules, locked gate, threshold and roster at the receipt block |
+| `activation` | `--output <activation.json>` and optional `--roster <roster.json>`; verifies source authority and exports observer registration plus initial refresh calldata without sending |
+| `verify` | `--output <readback.json>` and optional `--roster <roster.json>`; checks current owners, valid signers, thresholds, source/dispatched/destination revisions and fuel; exits nonzero while coordination is pending |
+
+The private roster format is `{ "garden": "0x…", "stewardHat": "…", "accounts": ["0x…"] }`.
+It refines readiness checks; canonical HatsModule authority still decides membership. Neither a
+manifest roster nor a fork proves control of a signer account on either chain.
+An exclusive journal is persisted before each send. If submission is ambiguous or its receipt is
+pending, retain the envelope and use `adopt`; never delete the journal to retry. Expired envelopes
+can still adopt their exact receipts. A changed nonce or next Hats root requires a refreshed,
+committed manifest and new rehearsal. Deployment and coordination proof do not grant issuer,
+earned-reward, reserve or booking authority; those remain separately reviewed activation calls.
+Before either CREATE, execution rechecks both chains: an absent peer must retain its nonce, next
+Hats root and successful constructor estimate; an existing peer must match the exact rehearsal.
+Reserve both deployer nonces until the pair is verified. If one peer is already deployed, its
+immutable address binding must be preserved; do not rewrite half of a deployed plan.
 
 Role hooks refresh canonical changes and automatically dispatch when the publisher has enough native
 transport fuel. Fund that Arbitrum address only for CCIP fees; it has no withdrawal or arbitrary
@@ -130,9 +176,11 @@ retry with `syncSteward(account)`, or pay exactly `quoteSteward(account)` to
 `dispatchSteward(account)`. Initial existing stewards need one refresh after observer registration.
 The receiver reconciles owners after authenticated CCIP delivery; failed cleanup can be retried
 with `reconcile(account)`.
-Revocation takes effect on Gnosis when delivered; source changes outside HatsModule hooks require
-refreshing the affected account. Below two owners, Safe's displayed threshold can be one while HSG
-still blocks spending. Activate only after two confirmed steward accounts are valid on Gnosis.
+The native publisher also reconciles its Safe during the same source hook. Native signatures read
+current canonical authority and explicitly deny a revoked, remapped or unavailable role even if
+cleanup fails; `reconcileSource(account)` retries cleanup. Gnosis revocation takes effect when
+delivered. Source changes outside HatsModule hooks require refreshing the affected account.
+Before granting value authority, verify the complete roster and two usable signers on both chains.
 
 Published CLC preparation is `bun run contracts -- release clc --mode preflight`, handled by
 `packages/contracts/script/deploy/clc-release.ts` with `config/clc-pilot-release.json`.
@@ -213,14 +261,14 @@ waiting period on fresh construction or initial configuration.
 | `open-urls.sh` | `ecosystem.config.cjs` (PM2 app) | Wait on dev ports, open Brave to localhost URLs |
 | `test-e2e.js` | `bun run browser e2e --preset all` | Qualified `passkey`, `explore --seed <integer>`, and `pwa-preview` presets additionally require complete fresh JSON proof with no retries or skips. Run Playwright with owned Client/Admin test servers on Sepolia; refuse occupied ports and let Playwright clean up its own processes. The `passkey` preset also owns the Agent's loopback reporting driver on port 3016. The `ui` and `fork` presets use explicitly started services; `fork` leaves Anvil lifecycle to its fixture and cannot mix with owned Sepolia projects. |
 | `seed-test-data.ts` | Manual fork fixture setup; `.plans/active/commitment-pooling/prompt-qa-functional.md` | Seed local Anvil gardens, actions, and work via `bun scripts/dev/seed-test-data.ts` |
-| `ci-local.js` | `bun run check` | Selector-driven local executor with change-aware plans, fail-fast stopping, explicit blocked/canceled results, and opt-in exact passing receipts. A push plan lists the builds, Storybook build, browser presets and whole suites it leaves to PR CI. Final diagnostics preserve the first failure, selected scope, unrun checks, manual proof and lease blocks. A saturated host (1-minute load above 1.5× the host CPU count, sampled at the start and again when the deadline fires) suspends the push deadline, so it stops no check. Clears the repository binding a git hook exports before any check runs, fails when a check changes the git config shared by all worktrees, and refuses publication intents while that config carries a test-fixture identity |
+| `ci-local.js` | `bun run check` | Selector-driven local executor with change-aware plans, fail-fast stopping, explicit blocked/canceled results, and opt-in exact passing receipts. A push plan lists the builds, Storybook build, browser presets and whole suites it leaves to PR CI. Final diagnostics preserve the first failure, selected scope, unrun checks, manual proof and lease blocks. A saturated host (1-minute load above 1.5× the host CPU count, sampled at the start and again when the deadline fires) suspends the push deadline, so it stops no check. One gate runs at a time per machine: a plan with 30 or more budgeted seconds of checks to run fresh (exact reused receipts and blocked checks do not count) first takes the gate slot in the machine's lease folder (`~/.cache/green-goods/leases`), naming the holder while it waits (waiters take turns in no fixed order), plans again if it waited, and gives up with exit 75 after `GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS` (3600 by default); GitHub runners and a gate started by another gate's check skip it. SIGINT, SIGTERM and SIGHUP all cancel the running check before the gate exits. Clears the repository binding a git hook exports before any check runs, fails when a check changes the git config shared by all worktrees, and refuses publication intents while that config carries a test-fixture identity |
 | `ci-local.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Fixture coverage for local fail-fast, cancellation, blocking, the load-suspended deadline, and exact passing-receipt behavior |
 | `playwright-setup.test.mjs` | Design CI guardrail tests | Exercise privileged installer timeout ownership, bounded retry/recovery, and caller timeout budgets |
 | `verify-control.ts` | `bun scripts/dev/verify-control.ts launch\|doctor\|drive\|cleanup`, the `verify-green-goods` skill | Launches the client or Hub in Vite test mode on ports 3101 and 3102, checks it, drives Chromium with the strict Playwright mock backend and dev mock auth through ARIA-role steps, and stops only the process groups it started; evidence (transcripts, ARIA snapshots, screenshots) stays in `.cache/verify/<run>/` |
 | `stack.test.mjs` | `bun run check --only validation-system-test` | Default service selection and startup failure/readiness behavior |
 | `surface-leases.mjs` | `stack.js`, `doctor.js` | Coordinate port/service ownership, compatible reuse, stale-claim cleanup, and owner-only release for concurrent development sessions |
 | `surface-leases.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Deterministic coverage for claims, reuse, conflicts, stale-owner handling, and owner-only release |
-| `test-lease.mjs` | `package-commands.mjs` (every package `test` script, so `bun run test` and the local gate's Turbo suites) | Machine-wide test lease: a package-wide run takes a slot in the git common directory that every worktree shares (one slot; override with `GREEN_GOODS_TEST_LEASE_SLOTS`), waits with a status line naming the holder, gives up with exit 75 after `GREEN_GOODS_TEST_LEASE_TIMEOUT_SECONDS` (900 by default), recovers slots whose process is gone, and sets `VITEST_MAX_WORKERS` from the holder's share. Holding its slot, a run waits up to five minutes for Vitest runs that hold none (a checkout from before the lease, or a run started outside the wrapper), naming them, then starts on half the machine. GitHub runners and focused runs skip it, while a local `CI=true` run takes it; an unwritable directory warns once and caps workers at half the machine. Covered by `package-commands.test.mjs` |
+| `test-lease.mjs` | `package-commands.mjs` (every package `test` script, so `bun run test` and the local gate's Turbo suites) | Machine-wide test lease: a package-wide run takes a slot in the machine's lease folder that every worktree shares, `~/.cache/green-goods/leases` (the dev machine mounts `.git` read-only, so the git common directory could not hold one), with one slot by default (override with `GREEN_GOODS_TEST_LEASE_SLOTS`), waits with a status line naming the holder, gives up with exit 75 after `GREEN_GOODS_TEST_LEASE_TIMEOUT_SECONDS` (900 by default), recovers slots whose process is gone, and sets `VITEST_MAX_WORKERS` from the holder's share. Holding its slot, a run waits up to five minutes for Vitest runs that hold none (a checkout from before the lease, or a run started outside the wrapper), naming them, then starts on half the machine. GitHub runners and focused runs skip it, while a local `CI=true` run takes it; an unwritable directory warns once and caps workers at half the machine. Covered by `package-commands.test.mjs` |
 
 Client startup prints one `[vite-watch]` line with the checkout, client root, watcher mode, polling state, and interval. For a stale-module report, pair that line with Vite's nearest `hmr update`, the browser's `[vite] connected` or disconnect message, and the canonical module response. Those signals distinguish a wrong checkout, a missed watcher event, a disconnected HMR client, and browser-only caching without adding another diagnostics layer.
 
@@ -241,7 +289,7 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `check-guidance-links.test.mjs` | `bun run check --only review-guardrails-test` | Fixture tests for deleted command/guide consumers, retirement notices, renames, and fenced-language checks |
 | `check-skill-behavior-contracts.mjs` | `bun run check --only skill-behavior`, `bun run check --only agentic-readiness`, Supply Chain Guardrails | Deterministic scenarios for architecture routing, research source authority and branch stopping, fact/decision persistence, frontier-round planning, map escalation, registry freshness, critical audit, module-seams review, contract-review, browser-proof, evidence, plan-lifecycle, and Ship-activation guidance contracts |
 | `check-skill-behavior-contracts.test.mjs` | `bun run check --only review-guardrails-test`, Supply Chain Guardrails | Positive live-source coverage and negative mutations proving each critical guidance scenario fails closed |
-| `check-immutable-plan-reports.mjs` | `bun run check --only immutable-plan-reports`, the push gate for `.plans/**/reports/` changes, Supply Chain Guardrails | Reject edits, deletions, and renames of existing dated Plan Hub reports while allowing new correction artifacts |
+| `check-immutable-plan-reports.mjs` | `bun run check --only immutable-plan-reports`, the push gate for `.plans/**/reports/` changes, Supply Chain Guardrails | Reject edits, deletions, and renames of existing dated Plan Hub reports; a correction or closure goes in the hub's `plan.todo.md`, the pull request or Linear |
 | `check-immutable-plan-reports.test.mjs` | `bun run check --only review-guardrails-test` | Fixture tests for immutable dated report diff classification |
 | `check-qa-id-ledger.mjs` | `bun run check --only qa-id-ledger`, Supply Chain Guardrails, `agent-guidance` validation check | Cross-revision guard for permanent Test IDs: ledger ids cannot disappear or repeat, catalog rows cannot disappear, previously issued ids cannot be reintroduced, and retired ids cannot become active again |
 | `check-qa-id-ledger.test.mjs` | `bun run check --only review-guardrails-test` | Fixture tests for ledger removal/duplication, catalog removal/reintroduction/reactivation, valid retirement and append flows, malformed inputs, and a self-run against `HEAD` |
@@ -255,7 +303,7 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `check-shared-graph-tests.mjs` | `bun run check --only test-quality` | Asks Vitest which project each Shared test file runs in, and fails when a file runs twice or a `node-shared-graph` file needs its own graph under `lib/vitest-shared-graph.mjs`. Covered by `workflow-performance-parity.test.mjs` |
 | `check-small-test-files.mjs` | `bun run check --only test-quality` | Diff-aware guard: a test file added since the base with fewer than four cases fails unless it carries a `TEST-QUALITY: allow-small-test-file - <reason>` comment. Counts one case per `it`/`test` call and one per row of an inline `.each`/`.for` table. Covered by `workflow-performance-parity.test.mjs` |
 | `check-test-utils-barrel.mjs` | `bun run check --only test-quality` | Fails a Shared test file that imports the test-utils barrel (`../test-utils` or `@green-goods/shared/testing`) instead of a leaf module; the barrel's own tests in `test-utils/` are exempt. Covered by `workflow-performance-parity.test.mjs` |
-| `check-direct-tested-seams.mjs` | `bun run check --only test-quality` | Resolve real package exports, require direct non-self-mocking subject proof, and validate selected/certified seam registry paths, composition, consumers, proof categories, and evidence fingerprints |
+| `check-direct-tested-seams.mjs` | `bun run check --only test-quality`, `bun run check --only seam-fingerprints` (release) | Resolve real package exports, require direct non-self-mocking subject proof, and validate selected/certified seam registry paths, composition, consumers, and proof categories; a stale evidence fingerprint warns, and fails only with `--require-fresh-fingerprints`, which the release gate passes |
 | `check-direct-tested-seams.test.mjs` | `bun run check --only validation-system-test` | Fixture proof for export-map resolution, self-mocking rejection, missing/duplicate registry evidence, lifecycle gates, fingerprint freshness, and exact-baseline shrinkage |
 | `check-story-coverage.ts` | `design.yml` (via `packages/shared` script) | Storybook coverage policy per package |
 | `check-story-quality.ts` | `design.yml` (via `packages/shared` script) | Storybook story-quality lints |
@@ -266,7 +314,7 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `browser-evidence-label.mjs` | `bun run browser routes` | Print the clean-room evidence label before route proof so it is reported as non-authenticated evidence; never blocks |
 | `agentic-browser-proof.mjs` | `bun run browser routes` | Serve the built client, admin, and docs, then prove each route in headless stable Brave: route entry, console and page errors, an accessibility summary, horizontal overflow, `llms.txt`, and WebMCP tool registration on Brave's native `document.modelContext`. `GREEN_GOODS_BROWSER_PROOF_WEBMCP=injected` swaps the native registry for a recording shim, and `GREEN_GOODS_BROWSER_PROOF_WIDTHS` sets the widths (default `375,1024,1440`). Writes `.codex-artifacts/agentic-browser-proof/report.json` |
 | `classify-supply-chain-changes.mjs` | Supply Chain Guardrails | Route ordinary source, guidance, dependency/toolchain, dead-code, and validation/workflow changes to independent workflow jobs |
-| `check-regrowth.mjs` | `bun run check --only regrowth`, Supply Chain Guardrails | Fails a change that adds back what the comment purge removed, judged on added lines only against the merge base: a banner, commented-out code, a label or a note restating its name in package source (`packages/*/src`, tests and stories aside, as the comment codemod decides), or new markdown outside `.plans/` and `docs/` that reads as a report or sits outside the guidance folders and conventional names |
+| `check-regrowth.mjs` | `bun run check --only regrowth`, Supply Chain Guardrails | Fails a change that adds back what the comment purge removed, judged on added lines only against the merge base: a banner, commented-out code, a label or a note restating its name in package source (`packages/*/src`, tests and stories aside, as the comment codemod decides), or new markdown that reads as a report or sits outside its homes. In a plan hub that means a file under `reports/`, a report-named or dated file (undated markdown directly in a hub's `handoffs/` aside) and new code outside the hub's `operations/` folder; under `docs/`, markdown outside the published pages, the routines and a release folder; elsewhere, markdown outside the guidance folders and conventional names |
 | `check-regrowth.test.mjs` | `bun run check --only comment-policy-test`, Supply Chain Guardrails | Fixture tests for the regrowth check: allowed and refused markdown paths, package-source scope, added-line parsing, comments whose place carries meaning, and a git fixture with committed, uncommitted and untracked work |
 | `check-knip-baseline.mjs` | `bun run check --only dead-code`, Supply Chain Guardrails | Holds knip's findings (unused files, exports, types and dependencies, unlisted and unresolved imports, duplicate exports) to the shrink-only `scripts/data/knip-baseline.json`, by name per kind and file: a finding it does not name fails, with its line. A recorded finding that is gone fails wherever it is until `--baseline-shrink` records it, since an import in one file clears a finding in another; the baseline may not grow over the base branch's copy, and a kind of finding the check does not hold fails. Exports reachable from an entry point, such as Shared's barrels, are not findings |
 | `check-knip-baseline.test.mjs` | `bun run check --only review-guardrails-test`, Supply Chain Guardrails | Fixture tests for the knip baseline: report parsing after printed noise, unknown kinds, new and gone findings, base growth, renames moved by shrinking, and a git fixture for a change's renames |
@@ -320,13 +368,15 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `check-test-realism.sh` | `contracts.yml`, `packages/contracts test:audit:realism` | Audit fork/E2E tests for mocks, generic reverts, CI skip-returns |
 | `check-solidity-test-names.mjs` | `bun run check --only test-quality`, Contracts CI | Diff-aware naming guard for newly added or renamed Solidity test functions; legacy names are grandfathered |
 | `check-solidity-test-names.test.mjs` | `bun run check --only review-guardrails-test`, Contracts CI | Fixture tests for canonical Solidity test categories and added-function diff parsing |
+| `check-cheatcode-block-reads.mjs` | `bun run check --only test-quality`, Contracts CI | Fails when a Solidity test copies `block.chainid`, `block.timestamp` or `block.number` into a local and reads it after a call that moves that value: the cheatcode, a fork switch, or a helper in the same file or in a `helpers` folder of the test tree that reaches one; inside a loop, any read in the loop counts. Under via_ir with the optimizer (the nightly `ci` profile and coverage) the copy can be re-read after the call, so the test passes on the PR's optimizer-off profile and fails at night. Derived values such as `block.timestamp + 1 hours`, assignments after the declaration, loops whose body has no braces, and helpers inherited from outside a `helpers` folder are not seen |
+| `check-cheatcode-block-reads.test.mjs` | `bun run check --only review-guardrails-test`, Contracts CI | Fixture tests for the cached block value guard: each cheatcode and fork switch, casts and parentheses, loops, helpers, member access, sibling blocks, comments and strings |
 | `check-solhint-baseline.mjs` | `bun run --cwd packages/contracts lint`, Contracts CI | Holds solhint's warnings on the contract sources to the shrink-only `scripts/data/solhint-baseline.json`: per rule and file a count may go down, never up (a failure names the lines), and solhint errors fail, parse errors included. A lower count in a file the change touches fails until `--baseline-shrink` records it, which also moves a renamed file's entry. The baseline may not grow over the base branch's copy, so a solhint upgrade that adds warnings, or a revert of a fix, needs an owner-approved merge |
 | `check-solhint-baseline.test.mjs` | `bun run check --only review-guardrails-test`, Contracts CI | Fixture tests for the solhint baseline: report parsing with parse errors, growth with its lines, stale counts in touched files, base growth, renames moved by shrinking, and a git fixture for a change's sources |
 | `check-test-realism-worker.cjs` | `check-test-realism.sh` | Node worker for the audit (CommonJS — uses `require`) |
 | `validate-test-realism-tooling.sh` | `contracts.yml`, `packages/contracts test:audit:realism:tooling` | Meta-test that exercises the realism audit script itself |
-| `run-coverage-audit.sh` | `packages/contracts test:audit:coverage` | Run unit + integration coverage and write `output/contracts-test-audit/` reports |
+| `run-coverage-audit.sh` | `packages/contracts test:audit:coverage`, Coverage Nightly | Run Solidity coverage in shards that leave the other shard's test directories and the fork suites out of the build, the `rest` shard's invariants capped at 32 runs x 64 depth (`CONTRACT_COVERAGE_SHARD`: every shard then the floors by default, one shard, or `policy` to merge shard LCOV and apply the floors) and write `output/contracts-test-audit/` reports |
 | `coverage-policy.mjs` | `run-coverage-audit.sh` | Per-file coverage thresholds policy; a failed run names its reason (compile error, failing tests, timeout, kill, missing LCOV or the floor it missed) |
-| `coverage-policy.test.mjs` | Contracts CI | Runs the policy as a command on fixture logs and LCOV: each failure reason, a floor miss, and a passing run |
+| `coverage-policy.test.mjs` | Contracts CI | Runs the policy as a command on fixture logs and LCOV: each failure reason, a floor miss, merged shard LCOV, and a passing run |
 | `verify-production.sh` | `bun run check --only contracts-verify` | Pre-deploy contract verification gate |
 | `verify-production.test.mjs` | `bun run check --only contracts-verifier-test` | Black-box regression test for contract verifier path resolution and working directory |
 
@@ -344,6 +394,7 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `prune-codeql-caches.mjs` | `codeql-cache-prune.yml` (every push to `develop`, hourly and on demand); `node scripts/ops/prune-codeql-caches.mjs --dry-run` locally | Delete the CodeQL overlay-base databases no analysis can restore: every one but the newest per branch, restore key and cache version, since a restore key returns the newest match of its own version. Keys in any other shape than codeql-action writes are left alone, and a cache GitHub evicted meanwhile is skipped |
 | `prune-codeql-caches.test.mjs` | CI Gate, `codeql-cache-prune.yml` before each prune | Fixture coverage for the newest per branch, restore key and cache version; language sets and CLI versions; unrecognized and nightly keys; a cache evicted before its delete; a refused delete; and the dry run |
 | `vercel-ignore.mjs` | `ignoreCommand` in `docs/vercel.json` and `packages/{admin,client,qa,shared}/vercel.json` | Vercel Ignored Build Step: skip a site's deployment when nothing it is built from changed since its last deployment on the branch. Holds each site's input list; add a path there when a build starts reading a new file outside its own directory. Builds on any doubt, and always on `main` |
+| `vercel-install.mjs` | `installCommand` in `docs/vercel.json` and `packages/{admin,client,qa,shared}/vercel.json` | Vercel install step: `bun install --frozen-lockfile` with the Bun `package.json` pins in `packageManager`. When the build image's Bun differs, it installs the pinned one from npm into a temporary folder first, so a lockfile the pinned Bun wrote never fails the deploy |
 
 The read-only Dependabot sync workflow runs on same-repository Bun and npm package security PRs
 and GitHub Actions PRs. Package updates accept stable semver upgrades, preserve range prefixes,
@@ -384,7 +435,7 @@ workflow does not merge PRs or change required checks.
 | `qa-workbook-build.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Catalog validation (unique IDs, prefix↔tab consistency, enums), output-path reservation, and projection coverage for the run-sheet generator |
 | `qa-state.ts` | `bun run qa pull` (root package.json) / `qa-state.test.ts` | Pure merge and projection rules for QA app session state — folds each tester's shard into one case-keyed view, rolls up the standing verdict when testers disagree (most severe wins), and projects `results.csv` for the `qa-session` skill |
 | `qa-state.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Two testers on one case both survive the merge, verdict rollup ordering, and CSV quoting for dictated notes full of commas and quotes |
-| `qa-state-pull.ts` | `bun run qa pull` (root package.json) / `qa-session` skill close-out | Pulls one QA app run (packages/qa; `--run open`, `latest-closed`, or `run-N`, falling back to the pre-runs shards with a warning when the store has no run index yet) from its private Blob store into `tmp/qa-session/<slug>/` as `results.csv` + `qa-state.json` (which names the run). Reads the store directly, so it works while the app is password-protected. Refuses to land on an existing session unless `--force`, since severity and redactions live only in the pulled files, and fails on a malformed shard rather than dropping that tester from a complete-looking sheet. Resolves directory links before accepting the gitignored `tmp/` boundary, stages both mode-`0600` artifacts before replacement, restores the prior pair on commit failure, and blocks reports while a pull is in progress |
+| `qa-state-pull.ts` | `bun run qa pull` (root package.json) / `qa-session` skill close-out | Pulls one QA app run (packages/qa; `--run open:<environment>`, `latest-closed:<environment>`, or `run-N`. Plain selectors prefer beta. Open beta falls back to the pre-runs shards with a warning when the store has no index) from its private Blob store into `tmp/qa-session/<slug>/` as `results.csv` + `qa-state.json` (which names the run). Reads the store directly, so it works while the app is password-protected. Refuses to land on an existing session unless `--force`, since severity and redactions live only in the pulled files, and fails on a malformed shard rather than dropping that tester from a complete-looking sheet. Resolves directory links before accepting the gitignored `tmp/` boundary, stages both mode-`0600` artifacts before replacement, restores the prior pair on commit failure, and blocks reports while a pull is in progress |
 | `qa-state-pull.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Proves custom pull destinations and directory symlinks cannot escape the repo's gitignored `tmp/` privacy boundary, existing artifact symlinks are safely replaced, reruns name what they would replace, and malformed or misattributed shards fail the pull |
 | `qa-status.ts` | `bun run qa status` (root package.json) | Reads the open run of the QA app's live private store, names it on the first line, and prints privacy-safe per-surface coverage, never-walked and stale Test IDs, and failing or blocked cases. Accepts an agent-produced Test ID → open Linear issue-key map without adding a Linear credential; never prints notes or tester names |
 | `qa-status.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Proves per-surface rollups, entry-timestamp recency, agent-fed issue linkage, and the output boundary that excludes notes and tester names |
@@ -447,7 +498,7 @@ workflow does not merge PRs or change required checks.
 
 A script earns a place here only if it has a durable caller in (1) root `package.json`, (2) a `.github/workflows/*.yml`, (3) `ecosystem.config.cjs`, or (4) a Claude skill or planning harness path. Place it in the bucket that matches its purpose; create a new bucket only if it genuinely doesn't fit any existing one. Add it to the table above in the same PR.
 
-One-shot ops (single-deploy fixes, batch migrations, ad-hoc audits) do not belong here — keep them in `.plans/<feature>/` or delete after use.
+One-shot ops (single-deploy fixes, batch migrations, ad-hoc audits) do not belong here: keep them in the owning hub's `operations/` folder (`.plans/<stage>/<feature>/operations/`) or delete after use. The regrowth check refuses new code anywhere else in a hub.
 
 `stack.test.mjs` and `smoke-full.test.mjs` run through `bun run check --only validation-system-test`; they cover dev profile selection, ownership, readiness, and live-versus-fork RPC checks.
 

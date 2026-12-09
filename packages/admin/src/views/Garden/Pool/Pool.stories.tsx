@@ -29,7 +29,7 @@ import {
   STORY_GREEN_GOODS_COMMITMENTS,
   STORY_GREEN_GOODS_RETURN_FAILED,
   STORY_GREEN_GOODS_SAFE,
-  STORY_MARA_VISITED,
+  STORY_MARA_VISIT,
   STORY_TECH_AND_SUN_CLAIMS,
   STORY_TECH_AND_SUN_COMMITMENTS,
   STORY_TECH_AND_SUN_SAFE,
@@ -94,7 +94,7 @@ function voucherSeeds(
 const TECH_AND_SUN_SEEDS = voucherSeeds(
   STORY_TECH_AND_SUN_COMMITMENTS,
   STORY_TECH_AND_SUN_CLAIMS,
-  { ...STORY_TECH_AND_SUN_VOUCHERS, bookings: [STORY_MARA_VISITED] },
+  { ...STORY_TECH_AND_SUN_VOUCHERS, bookings: [STORY_MARA_VISIT] },
   STORY_TECH_AND_SUN_SAFE
 );
 
@@ -140,6 +140,9 @@ export const Open: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Season of First Rains")).toBeVisible();
     await expect(await canvas.findByText("Taking promises")).toBeVisible();
+    const keptTile = canvasElement.querySelector("[data-stat='kept']") as HTMLElement;
+    await expect(keptTile).toHaveTextContent("1");
+    await expect(keptTile).toHaveTextContent("of 4 · 1 more in campaigns");
   },
 };
 

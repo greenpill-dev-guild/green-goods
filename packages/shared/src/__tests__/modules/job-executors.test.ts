@@ -1,8 +1,16 @@
 /** @vitest-environment node */
 
 import "fake-indexeddb/auto";
+import serviceOffersABI from "@green-goods/contracts/abis/ICommitmentServiceOffers.json";
 import type { Config } from "@wagmi/core";
-import { encodeAbiParameters, encodeEventTopics } from "viem";
+import {
+  type Abi,
+  ContractFunctionRevertedError,
+  encodeAbiParameters,
+  encodeErrorResult,
+  encodeEventTopics,
+  ExecutionRevertedError,
+} from "viem";
 import { describe, expect, it, vi } from "vitest";
 import type { EASConfig } from "../../config/blockchain";
 import {
@@ -12,6 +20,8 @@ import {
   hashSeriesCreationPayload,
   hashWorkLinkPayload,
 } from "../../modules/commitment-pooling/jobs";
+import { parseCommitmentMetadata } from "../../modules/commitment-pooling/metadata";
+import { initializeIpfsFromEnv } from "../../modules/data/ipfs";
 import { executeApprovalJob } from "../../modules/job-queue/approval-executor";
 import { ApprovalAlreadyDecidedError } from "../../modules/work/submit-approval-command";
 import {
@@ -28,7 +38,11 @@ import {
   createJobQueueDependencies,
 } from "../test-utils/job-queue-fakes";
 import { isDiscardableJob } from "../../modules/job-queue/job-recovery";
-import { hasRecordedSend, sendCheckpointOf } from "../../modules/job-queue/queue-policy";
+import {
+  ActRefusedByChain,
+  hasRecordedSend,
+  sendCheckpointOf,
+} from "../../modules/job-queue/queue-policy";
 import { intentHead } from "../../modules/job-queue/send-chain-reads";
 import { executeWorkJob } from "../../modules/job-queue/work-executor";
 import { WorkSendCancelledError } from "../../modules/work/send-outcome";
@@ -174,15 +188,20 @@ describe("work and approval job executors", () => {
     const simulate = vi.fn().mockResolvedValue(undefined);
     const encodeWork = vi.fn().mockResolvedValue(HASH);
     const sender = createMockTransactionSender();
-    const work = job<WorkJobPayload>("work", {
-      title: "",
-      actionUID: 7,
-      gardenAddress: GARDEN,
-      feedback: "Done",
-      details: {},
-      timeSpentMinutes: 30,
-      tags: ["soil"],
-    });
+    const work = job<WorkJobPayload>(
+      "work",
+      {
+        title: "",
+        actionUID: 7,
+        gardenAddress: GARDEN,
+        feedback: "Done",
+        details: {},
+        timeSpentMinutes: 30,
+        tags: ["soil"],
+      },
+      // The Submit's attempt rides on the job, so an automatic retry's uploads name it (PRD-1601).
+      { meta: { attemptId: "submit-attempt-1" } }
+    );
 
     await expect(
       executeWorkJob("job-work", work, 11155111, sender, {
@@ -208,6 +227,7 @@ describe("work and approval job executors", () => {
       expect.objectContaining({
         gardenAddress: GARDEN,
         authMode: "passkey",
+        attemptId: "submit-attempt-1",
         onCheckpoint: expect.any(Function),
       })
     );
@@ -556,26 +576,130 @@ describe("commitment queue executor", () => {
     ).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
   });
 
-  it("publishes pending metadata before sending the commitment", async () => {
+  it("waits for a verified backup before sending and reuses the uploaded CID on retry", async () => {
     const queueStore = store();
     const sender = createMockTransactionSender();
-    const queued = job(
-      "commitment",
-      commitmentPayload({ metadataCID: "", metadata: { version: 1, title: "Compost" } as never })
-    );
-
-    await expect(
-      executeCommitmentQueueJob("job-commitment", queued, 42161, sender, {
+    const metadata = { version: 1, title: "Compost" };
+    const queued = job("commitment", commitmentPayload({ metadataCID: "", metadata }));
+    const uploadJson = vi.fn().mockResolvedValue({ cid: "bafy-published" });
+    const backUpMetadata = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("gateway down"))
+      .mockResolvedValue("backed-up");
+    const run = () =>
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
         demoActive: () => false,
         reads: reads(chainClock()),
         store: queueStore,
-        uploadJson: vi.fn().mockResolvedValue({ cid: "bafy-published" }),
-      })
-    ).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+        uploadJson,
+        backUpMetadata,
+      });
 
-    expect((queued.payload as CommitmentCreationPayload).metadataCID).toBe("bafy-published");
-    expect(queueStore.updateJob).toHaveBeenCalledOnce();
+    await expect(run()).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+    expect(queueStore.updateJob).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ metadataCID: "bafy-published" }),
+        meta: expect.objectContaining({ metadataAttempts: 1 }),
+      })
+    );
+
+    await expect(run()).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+    expect(uploadJson).toHaveBeenCalledOnce();
+    expect(backUpMetadata).toHaveBeenCalledTimes(2);
+    expect(backUpMetadata).toHaveBeenLastCalledWith("bafy-published");
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
+  });
+
+  it("waits through an older Agent rollout and sends the original group CID after a matching receipt", async () => {
+    const metadataCID = "bafkreib6olyekavtazwqchehmcuoqor2cvxsxmubi6moc2oh7is5rd6bgi";
+    const metadata = parseCommitmentMetadata({
+      version: 1,
+      title: "Compost workshop",
+      description: "Legacy group note",
+    });
+    expect(metadata?.note).toBe("Legacy group note");
+    const queued = job(
+      "commitment",
+      commitmentPayload({ metadataCID, metadata: metadata ?? undefined }),
+      {
+        attempts: 2,
+        meta: { metadataAttempts: 3 },
+      }
+    );
+    const sender = createMockTransactionSender();
+    const queueStore = store();
+    const uploadJson = vi.fn();
+    const api = "https://agent.example";
+    await initializeIpfsFromEnv({ VITE_API_BASE_URL: api });
+    const fetch = vi.spyOn(globalThis, "fetch");
+    try {
+      const run = () =>
+        executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+          demoActive: () => false,
+          reads: reads(chainClock()),
+          store: queueStore,
+          uploadJson,
+        });
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (attempt % 2 === 0)
+          fetch.mockResolvedValueOnce(new Response("Not found", { status: 404 }));
+        else fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        await expect(run()).resolves.toEqual({
+          status: "waiting",
+          reason: "metadata-backup-route-unavailable",
+        });
+      }
+      expect(queued.meta?.metadataAttempts).toBe(3);
+      expect(queued.attempts).toBe(2);
+      expect(queueStore.updateJob).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+      fetch.mockResolvedValueOnce(Response.json({ ok: true, cid: "wrong-cid" }));
+      await expect(run()).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
+      expect(queued.meta?.metadataAttempts).toBe(4);
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+      fetch.mockResolvedValueOnce(Response.json({ ok: true, cid: metadataCID }));
+      await expect(run()).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+      expect(fetch).toHaveBeenLastCalledWith(
+        `${api}/api/uploads/commitment-metadata/backup`,
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ cid: metadataCID }) })
+      );
+      expect(uploadJson).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ args: [expect.objectContaining({ metadataCID })] })
+      );
+    } finally {
+      fetch.mockRestore();
+      await initializeIpfsFromEnv({});
+    }
+  });
+
+  it("recovers an onchain commitment without requiring a fresh metadata backup", async () => {
+    const sender = createMockTransactionSender();
+    const payload = commitmentPayload({ metadata: { version: 1, title: "Compost" } });
+    const queued = job("commitment", payload);
+    const backUpMetadata = vi.fn().mockRejectedValue(new Error("gateway down"));
+
+    await expect(
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+        demoActive: () => false,
+        reads: reads({
+          readCommitmentId: vi.fn().mockResolvedValue(9n),
+          readCommitment: vi.fn().mockResolvedValue({
+            poolId: payload.poolId,
+            creator: USER,
+            creationPayloadHash: hashCommitmentCreationPayload(payload),
+          }),
+        }),
+        store: store(),
+        backUpMetadata,
+      })
+    ).resolves.toMatchObject({ status: "complete", entityId: 9n });
+    expect(backUpMetadata).not.toHaveBeenCalled();
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps a creation whose receipt outlasted the queue's limit as submitted, with its nonce", async () => {
@@ -1555,6 +1679,87 @@ describe("commitment acts record their sends", () => {
     );
     expect(sender.sendContractCall).not.toHaveBeenCalled();
     expect(hasRecordedSend(claim)).toBe(false);
+  });
+
+  it("stops a claim whose signer is the promise's creator", async () => {
+    const claim = takeUp("claim-reverted");
+    const reverted = new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({ abi: CommitmentPoolingModuleABI, errorName: "SelfCounterparty" }),
+      functionName: "claimCommitment",
+    });
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    const refusal = await executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+      demoActive: () => false,
+      reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+      store: store(),
+    }).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ActRefusedByChain);
+    expect((refusal as Error).message).toBe(reverted.message);
+    expect((refusal as Error).cause).toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("stops an ordinary take-up when the service offer requires booking", async () => {
+    const claim = takeUp("service-offer-claim");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const data = encodeErrorResult({
+      abi: serviceOffersABI as Abi,
+      errorName: "ServiceClaimPathRequired",
+      args: [1n],
+    });
+    const simulateContract = vi.fn(async (_config: Config, request: { abi: Abi }) => {
+      throw new ContractFunctionRevertedError({
+        abi: request.abi,
+        data,
+        functionName: "claimCommitment",
+      });
+    });
+    const { simulateSend } = createCommitmentChainReads({
+      chainId: 42161,
+      moduleAddress: MODULE,
+      config: {} as Config,
+      simulateContract: simulateContract as never,
+    });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend },
+        store: store(),
+      })
+    ).rejects.toMatchObject({
+      name: "ActRefusedByChain",
+      cause: { data: { errorName: "ServiceClaimPathRequired" } },
+    });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    new ExecutionRevertedError(),
+    new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({
+        abi: CommitmentPoolingModuleABI,
+        errorName: "CommitmentNotInState",
+        args: [1n, 0],
+      }),
+      functionName: "claimCommitment",
+    }),
+  ])("keeps an opaque or state-dependent refusal retryable", async (reverted) => {
+    const claim = takeUp("claim-retryable");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+        store: store(),
+      })
+    ).rejects.toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 });
 

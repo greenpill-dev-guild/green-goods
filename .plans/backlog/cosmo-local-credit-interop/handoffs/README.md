@@ -1,5 +1,10 @@
 # Handoffs
 
+[Voucher go-live packet on Gnosis, 7 December 2026](voucher-golive-packet.md) is the PRD-1100
+packet: the rehearsed TAS pool steps plus the escrow and reward adapter upgrades from PRD-1598 and
+PRD-1599, its committed manifests, how the first upgrade is scheduled, the reserve policy format
+and the inputs still pending. Nothing in it is signed or sent.
+
 [Family Garden voucher pilot preparation](family-garden-voucher-pilot-preparation.md) records the
 bounded new collective-issuer setup, unresolved service/control inputs and implementation sequence.
 It authorizes no deployment, funding or runtime activation; existing release records below retain
@@ -16,6 +21,10 @@ Older local-only dispatch limits below are historical.
 [Tech and Sun steward Safe finalize runbook, 26 October](tas-steward-safe-finalize-runbook.md)
 closes the bootstrap-mode gap found in the 26 October review, in which every mirrored steward
 could sign alone. It also records the general steward Safe model accepted the same day.
+
+[Dual-chain steward Safes, 29 October](dual-chain-steward-safes.md) extends that model with a native
+Arbitrum Safe, automatic source owner reconciliation and bounded release tooling for another
+garden. Deployment and activation remain separate from the private preparation package.
 
 [Green Goods voucher offers publishing runbook, 27 October](green-goods-offer-publishing-runbook.md)
 publishes the approved assisted-session and Claude offers after the Gnosis mint, limit and approve

@@ -20,6 +20,7 @@ import {
   createVoiceProcessor,
   registerSlashCommands,
 } from "./platforms/telegram";
+import { registerTelegramProfile } from "./platforms/telegram-profile";
 import { createTelegramReporting, telegramRealm } from "./platforms/telegram-reporting";
 import { initAI, isAIModelLoaded } from "./services/ai";
 import {
@@ -65,6 +66,7 @@ import { createGardenJoinRequestCountGrants } from "./services/garden-join-reque
 import { createGardenJoinRequestChainReader } from "./services/garden-join-requests-chain";
 import { createGardenJoinRequestSignatureVerifier } from "./services/garden-join-requests-verifier";
 import { createPasskeyDirectory } from "./services/passkey-directory";
+import { createPasskeyEnsRegistration } from "./services/passkey-ens-registration";
 import { createOpenfortRecovery, readOpenfortRecoveryConfig } from "./services/openfort-recovery";
 import {
   createHostedPasskeyLookup,
@@ -89,8 +91,6 @@ async function main(): Promise<void> {
     // The same environment and release the Sentry reports carry (PRD-1560).
     environment: config.nodeEnv,
     release: config.sentryRelease,
-    testAccounts: config.telemetryTestAccounts,
-    testGardens: config.telemetryTestGardens,
   });
 
   logger.info(
@@ -200,6 +200,9 @@ async function main(): Promise<void> {
     await registerSlashCommands(bot, Boolean(telegramReporting)).catch((err) => {
       logger.warn({ err }, "Failed to register slash commands; continuing");
     });
+    // The intro text describes reporting, so the legacy bot leaves the profile as it is. It is set
+    // beside startup, never ahead of it: a slow Bot API must not hold up the server's health check.
+    if (telegramReporting) void registerTelegramProfile(bot.telegram);
   }
 
   // Start HTTP server in both modes (health + API endpoints always available)
@@ -248,6 +251,9 @@ async function main(): Promise<void> {
     passkeyDirectory: createPasskeyDirectory({
       store: createSqlitePasskeyDirectoryStore(),
       displayNames: createSqlitePasskeyDisplayNames(config.chain, agentRpc.url),
+      ensRegistration: createPasskeyEnsRegistration(config.chain, agentRpc.url, () =>
+        resolveAgentRpcUrl(1)
+      ),
       relyingParty: { id: PASSKEY_RP_ID, name: PASSKEY_RP_NAME },
       hostedNameTaken: hostedPasskeys
         ? async (name) => (await hostedPasskeys(name)).length > 0

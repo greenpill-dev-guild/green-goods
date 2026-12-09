@@ -17,7 +17,7 @@ import {
 } from "../auth/smartAccountClientResolver";
 import { getUserOperationHash } from "viem/account-abstraction";
 import { logger } from "../app/logger";
-import { withGasHeadroom } from "./gas-headroom";
+import { needsGasHeadroom, withGasHeadroom } from "./gas-headroom";
 import { assertLocalArbitrumForkSmartAccountsDisabled } from "./local-fork-safety";
 import {
   asReceiptWaitLimit,
@@ -165,7 +165,7 @@ export class PasskeySender implements TransactionSender {
       if (decoded.args[0].toLowerCase() !== expected) throw new Error("batch-atomic-unavailable");
     }
     // A call that asks for headroom gets it on the bundler's call gas; the bundler sizes any other.
-    const callGasLimit = calls.some((current) => current.gasHeadroomPercent)
+    const callGasLimit = calls.some(needsGasHeadroom)
       ? withGasHeadroom(
           (await client.prepareUserOperation({ account: client.account!, calls: encoded }))
             .callGasLimit,

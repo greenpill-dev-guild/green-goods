@@ -10,6 +10,7 @@ generated_from:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
+  - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
@@ -32,11 +33,12 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:0c569c375a193c87a5c3f86c6085f893cf5171b2f42b7b55904a0373827136db"
+source_digest: "sha256:bba634769cb270179c0a9ee53ab9011c12e1e4242a786b4072423ec442ece525"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
+  - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
@@ -74,6 +76,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 
 | Path | Registered methods | Shared constant | Registered in |
 |---|---|---|---|
+| `/api/uploads/commitment-metadata/backup` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.commitmentMetadataBackup` | `routes/commitment-metadata-backup.ts` |
 | `/api/uploads/sign` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.uploadSign` | `routes/upload-sign.ts` |
 | `/public/auth/openfort/recovery-session` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.openfortRecoverySession` | `routes/openfort-recovery.ts` |
 | `/public/commitments/:chainId/impact` | `GET`, `OPTIONS` | `PUBLIC_AGENT_ROUTES.commitmentImpact` | `routes/public-commitment-impact.ts` |
@@ -86,6 +89,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 | `/public/gardens/:garden/join-requests/:requestId/resolve` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
 | `/public/gardens/:garden/join-requests/count` | `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
 | `/public/gardens/:garden/join-requests/me` | `DELETE`, `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
+| `/public/join-requests/steward-grant` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
 | `/public/passkeys/rpc` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.passkeyDirectory` | `routes/passkey-directory.ts` |
 | `/public/profile-avatars/:chainId` | `GET`, `OPTIONS` | `PROFILE_AVATAR_BATCH_ROUTE` | `routes/profile-avatars.ts` |
 | `/public/profile-avatars/:chainId/:address` | `GET`, `OPTIONS`, `POST` | `PROFILE_AVATAR_ROUTE` | `routes/profile-avatars.ts` |
@@ -112,7 +116,7 @@ The route constants are exported by these Shared files:
 
 ## Package exports
 
-543 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
+558 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
 
 ### @green-goods/contracts
 
@@ -123,23 +127,23 @@ The route constants are exported by these Shared files:
 
 ### @green-goods/shared
 
-541 specifiers. Open a group to see its specifiers.
+556 specifiers. Open a group to see its specifiers.
 
 | Group | Specifiers |
 |---|---|
 | `./__tests__` | 5 |
 | `./components` | 77 |
-| `./config` | 16 |
-| `./hooks` | 266 |
+| `./config` | 17 |
+| `./hooks` | 272 |
 | `./i18n` | 8 |
-| `./modules` | 59 |
-| `./providers` | 8 |
-| `./public-contracts` | 8 |
+| `./modules` | 63 |
+| `./providers` | 10 |
+| `./public-contracts` | 9 |
 | `./stores` | 10 |
 | `./styles` | 4 |
 | `./types` | 10 |
 | `./utils` | 45 |
-| Other entry points | 25 |
+| Other entry points | 26 |
 
 <details>
 <summary>`./__tests__` (5)</summary>
@@ -317,7 +321,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./config` (16)</summary>
+<summary>`./config` (17)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -328,6 +332,7 @@ The route constants are exported by these Shared files:
 | `./config/default-chain` | `./src/config/default-chain.ts` |
 | `./config/domain` | `./src/config/domain.ts` |
 | `./config/local-fork` | `./src/config/local-fork.ts` |
+| `./config/openfort` | `./src/config/openfort.ts` |
 | `./config/passkeyServer` | `./src/config/passkeyServer.ts` |
 | `./config/pimlico` | `./src/config/pimlico.ts` |
 | `./config/query-keys/constants` | `./src/config/query-keys/constants.ts` |
@@ -341,7 +346,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./hooks` (266)</summary>
+<summary>`./hooks` (272)</summary>
 
 **`./hooks`** (2)
 
@@ -358,7 +363,7 @@ The route constants are exported by these Shared files:
 | `./hooks/action/useActionForm` | `./src/hooks/action/useActionForm.ts` |
 | `./hooks/action/useActionOperations` | `./src/hooks/action/useActionOperations.ts` |
 
-**`./hooks/admin-ui`** (47)
+**`./hooks/admin-ui`** (48)
 
 | Specifier | Target |
 |---|---|
@@ -372,6 +377,7 @@ The route constants are exported by these Shared files:
 | `./hooks/admin-ui/auth/useAdminLoginController` | `./src/hooks/admin-ui/auth/useAdminLoginController.ts` |
 | `./hooks/admin-ui/community/community.utils` | `./src/hooks/admin-ui/community/community.utils.ts` |
 | `./hooks/admin-ui/community/useCommunityWorkspaceController` | `./src/hooks/admin-ui/community/useCommunityWorkspaceController.ts` |
+| `./hooks/admin-ui/community/useJoinRequestsWaiting` | `./src/hooks/admin-ui/community/useJoinRequestsWaiting.ts` |
 | `./hooks/admin-ui/garden/garden.utils` | `./src/hooks/admin-ui/garden/garden.utils.ts` |
 | `./hooks/admin-ui/garden/useCreateGardenController` | `./src/hooks/admin-ui/garden/useCreateGardenController.ts` |
 | `./hooks/admin-ui/garden/useGardenWorkspaceController` | `./src/hooks/admin-ui/garden/useGardenWorkspaceController.ts` |
@@ -504,7 +510,7 @@ The route constants are exported by these Shared files:
 | `./hooks/client-ui/work/useWorkDetailController` | `./src/hooks/client-ui/work/useWorkDetailController.ts` |
 | `./hooks/client-ui/work/useWorkSubmissionFlowController` | `./src/hooks/client-ui/work/useWorkSubmissionFlowController.ts` |
 
-**`./hooks/commitment-pooling`** (13)
+**`./hooks/commitment-pooling`** (15)
 
 | Specifier | Target |
 |---|---|
@@ -515,9 +521,11 @@ The route constants are exported by these Shared files:
 | `./hooks/commitment-pooling/useCommitmentPooling` | `./src/hooks/commitment-pooling/useCommitmentPooling.ts` |
 | `./hooks/commitment-pooling/useCommitmentPoolSetupSequence` | `./src/hooks/commitment-pooling/useCommitmentPoolSetupSequence.ts` |
 | `./hooks/commitment-pooling/useCommitmentQueueState` | `./src/hooks/commitment-pooling/useCommitmentQueueState.ts` |
+| `./hooks/commitment-pooling/useCommitmentReason` | `./src/hooks/commitment-pooling/useCommitmentReason.ts` |
 | `./hooks/commitment-pooling/useCommitmentsInbox` | `./src/hooks/commitment-pooling/useCommitmentsInbox.ts` |
 | `./hooks/commitment-pooling/useCommitmentsToConfirm` | `./src/hooks/commitment-pooling/useCommitmentsToConfirm.ts` |
 | `./hooks/commitment-pooling/useComposeAgainValues` | `./src/hooks/commitment-pooling/useComposeAgainValues.ts` |
+| `./hooks/commitment-pooling/usePoolClaimRequests` | `./src/hooks/commitment-pooling/usePoolClaimRequests.ts` |
 | `./hooks/commitment-pooling/usePoolFunding` | `./src/hooks/commitment-pooling/usePoolFunding.ts` |
 | `./hooks/commitment-pooling/useProtocolPool` | `./src/hooks/commitment-pooling/useProtocolPool.ts` |
 | `./hooks/commitment-pooling/useSettlementQueries` | `./src/hooks/commitment-pooling/useSettlementQueries.ts` |
@@ -552,23 +560,26 @@ The route constants are exported by these Shared files:
 | `./hooks/cookie-jar/useCookieJarWithdraw` | `./src/hooks/cookie-jar/useCookieJarWithdraw.ts` |
 | `./hooks/cookie-jar/useGardenCookieJars` | `./src/hooks/cookie-jar/useGardenCookieJars.ts` |
 
-**`./hooks/ens`** (5)
+**`./hooks/ens`** (7)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/ens/useAddressDisplayName` | `./src/hooks/ens/useAddressDisplayName.ts` |
+| `./hooks/ens/useEnsRegistrationEnabled` | `./src/hooks/ens/useEnsRegistrationEnabled.ts` |
 | `./hooks/ens/useENSRegistrationStatus` | `./src/hooks/ens/useENSRegistrationStatus.ts` |
 | `./hooks/ens/useGreenGoodsEnsName` | `./src/hooks/ens/useGreenGoodsEnsName.ts` |
+| `./hooks/ens/useProfileEnsRegistration` | `./src/hooks/ens/useProfileEnsRegistration.ts` |
 | `./hooks/ens/useProtocolMemberStatus` | `./src/hooks/ens/useProtocolMemberStatus.ts` |
 | `./hooks/ens/useSlugAvailability` | `./src/hooks/ens/useSlugAvailability.ts` |
 
-**`./hooks/garden`** (25)
+**`./hooks/garden`** (26)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/garden/useActiveGarden` | `./src/hooks/garden/useActiveGarden.ts` |
 | `./hooks/garden/useAdminGardenContext` | `./src/hooks/garden/useAdminGardenContext.ts` |
 | `./hooks/garden/useAdminGardenWorkspaceSelection` | `./src/hooks/garden/useAdminGardenWorkspaceSelection.ts` |
+| `./hooks/garden/useAwaitingJoinRequests` | `./src/hooks/garden/useAwaitingJoinRequests.ts` |
 | `./hooks/garden/useCreateGardenForm` | `./src/hooks/garden/useCreateGardenForm.ts` |
 | `./hooks/garden/useEligibleAdminGardens` | `./src/hooks/garden/useEligibleAdminGardens.ts` |
 | `./hooks/garden/useFilteredGardens` | `./src/hooks/garden/useFilteredGardens.ts` |
@@ -768,7 +779,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./modules` (59)</summary>
+<summary>`./modules` (63)</summary>
 
 **`./modules`** (4)
 
@@ -779,11 +790,12 @@ The route constants are exported by these Shared files:
 | `./modules/garden-join-requests` | `./src/modules/garden-join-requests/index.ts` |
 | `./modules/octant-vault-card-wallet-cache` | `./src/modules/octant-vault-card-wallet-cache.ts` |
 
-**`./modules/agent-reporting`** (1)
+**`./modules/agent-reporting`** (2)
 
 | Specifier | Target |
 |---|---|
 | `./modules/agent-reporting/kernel-permissions` | `./src/modules/agent-reporting/kernel-permissions.ts` |
+| `./modules/agent-reporting/link-language` | `./src/modules/agent-reporting/link-language.ts` |
 
 **`./modules/app`** (7)
 
@@ -797,14 +809,15 @@ The route constants are exported by these Shared files:
 | `./modules/app/posthog` | `./src/modules/app/posthog.ts` |
 | `./modules/app/service-worker-protocol` | `./src/modules/app/service-worker-protocol.ts` |
 
-**`./modules/auth`** (2)
+**`./modules/auth`** (3)
 
 | Specifier | Target |
 |---|---|
 | `./modules/auth/passkey-kernel-account` | `./src/modules/auth/passkey-kernel-account.ts` |
 | `./modules/auth/session` | `./src/modules/auth/session.ts` |
+| `./modules/auth/sessionSignOut` | `./src/modules/auth/sessionSignOut.ts` |
 
-**`./modules/commitment-pooling`** (17)
+**`./modules/commitment-pooling`** (18)
 
 | Specifier | Target |
 |---|---|
@@ -812,6 +825,7 @@ The route constants are exported by these Shared files:
 | `./modules/commitment-pooling/data-settlement-chain` | `./src/modules/commitment-pooling/data-settlement-chain.ts` |
 | `./modules/commitment-pooling/disclosure` | `./src/modules/commitment-pooling/disclosure.ts` |
 | `./modules/commitment-pooling/display-groups` | `./src/modules/commitment-pooling/display-groups.ts` |
+| `./modules/commitment-pooling/document-store` | `./src/modules/commitment-pooling/document-store.ts` |
 | `./modules/commitment-pooling/metadata` | `./src/modules/commitment-pooling/metadata.ts` |
 | `./modules/commitment-pooling/pool-charter` | `./src/modules/commitment-pooling/pool-charter.ts` |
 | `./modules/commitment-pooling/pool-console` | `./src/modules/commitment-pooling/pool-console.ts` |
@@ -834,6 +848,12 @@ The route constants are exported by these Shared files:
 | `./modules/data/ipfs/client` | `./src/modules/data/ipfs/client.ts` |
 | `./modules/data/ipfs/resolve` | `./src/modules/data/ipfs/resolve.ts` |
 | `./modules/data/ipfs/upload` | `./src/modules/data/ipfs/upload.ts` |
+
+**`./modules/ens`** (1)
+
+| Specifier | Target |
+|---|---|
+| `./modules/ens/slug` | `./src/modules/ens/slug.ts` |
 
 **`./modules/job-queue`** (4)
 
@@ -902,7 +922,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./providers` (8)</summary>
+<summary>`./providers` (10)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -912,18 +932,21 @@ The route constants are exported by these Shared files:
 | `./providers/Auth` | `./src/providers/Auth.tsx` |
 | `./providers/AuthGate` | `./src/providers/AuthGate.tsx` |
 | `./providers/JobQueue` | `./src/providers/JobQueue.tsx` |
+| `./providers/OpenfortSignIn` | `./src/providers/OpenfortSignIn.tsx` |
+| `./providers/OpenfortWalletProvider` | `./src/providers/OpenfortWalletProvider.tsx` |
 | `./providers/QueryPersistence` | `./src/providers/QueryPersistence.tsx` |
 | `./providers/Work` | `./src/providers/Work.tsx` |
 
 </details>
 
 <details>
-<summary>`./public-contracts` (8)</summary>
+<summary>`./public-contracts` (9)</summary>
 
 | Specifier | Target |
 |---|---|
 | `./public-contracts` | `./src/public-contracts/index.ts` |
 | `./public-contracts/core` | `./src/public-contracts/core.ts` |
+| `./public-contracts/ens-registration` | `./src/public-contracts/ens-registration.ts` |
 | `./public-contracts/garden-slug` | `./src/public-contracts/garden-slug.ts` |
 | `./public-contracts/join-requests` | `./src/public-contracts/join-requests.ts` |
 | `./public-contracts/public-impact` | `./src/public-contracts/public-impact.ts` |
@@ -1087,7 +1110,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>Other entry points (25)</summary>
+<summary>Other entry points (26)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -1103,6 +1126,7 @@ The route constants are exported by these Shared files:
 | `./lib/hypercerts/distribution` | `./src/lib/hypercerts/distribution.ts` |
 | `./mocks` | `./src/__mocks__/index.ts` |
 | `./mocks/browser` | `./src/__mocks__/browser/index.ts` |
+| `./ontology/query` | `./src/ontology/query.ts` |
 | `./ontology/types` | `./src/ontology/types.ts` |
 | `./profile-avatar` | `./src/profile-avatar/index.ts` |
 | `./profile-avatar/protocol` | `./src/profile-avatar/protocol.ts` |

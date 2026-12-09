@@ -55,6 +55,8 @@ export function createLiveGardenDirectory(options: LiveGardenOptions): GardenDir
   let gardens: readonly ReportingGarden[] = [];
   /** Garden key to the lowercase accounts that hold a reporting role there. */
   let members: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+  /** The lowercase accounts that operate or own at least one listed garden. */
+  let stewards: ReadonlySet<string> = new Set();
   /** When the list was last read; null before the first read and after one that failed. */
   let readAt: number | null = null;
   /** When a read last failed; null once one has gone through since. */
@@ -74,6 +76,7 @@ export function createLiveGardenDirectory(options: LiveGardenOptions): GardenDir
       const rows = body.data?.Garden;
       if (!Array.isArray(rows)) throw new Error("Indexer returned no garden list");
       const roles = new Map<string, ReadonlySet<string>>();
+      const operating = new Set<string>();
       gardens = rows
         .flatMap((row) => {
           const parsed = rowSchema.safeParse(row);
@@ -88,10 +91,13 @@ export function createLiveGardenDirectory(options: LiveGardenOptions): GardenDir
             garden.key,
             new Set([...gardeners, ...operators, ...owners].map((account) => account.toLowerCase()))
           );
+          // The chain counts a garden's owners as its operators too (`isOperator`).
+          for (const account of [...operators, ...owners]) operating.add(account.toLowerCase());
           return [garden];
         })
         .sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
       members = roles;
+      stewards = operating;
       readAt = nowMs;
       failedAt = null;
     } catch (error) {
@@ -111,6 +117,7 @@ export function createLiveGardenDirectory(options: LiveGardenOptions): GardenDir
         ? { ok: true, gardens: own }
         : { ok: false, reason: "unavailable" };
     },
+    isSteward: (account) => stewards.has(account.toLowerCase()),
     refresh(nowMs, maxAgeMs = ttl, retryAfterMs = RETRY_MS) {
       const fresh = readAt !== null && nowMs - readAt < maxAgeMs;
       const waiting = failedAt !== null && nowMs - failedAt < retryAfterMs;

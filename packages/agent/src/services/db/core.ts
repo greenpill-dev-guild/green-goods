@@ -317,6 +317,13 @@ class DB {
 
   // Lifecycle and durable coordination stores.
 
+  saveCommitmentMetadataBackup(cid: string, bytes: Uint8Array): void {
+    this.db.run(
+      "INSERT INTO commitment_metadata_backups (cid, bytes) VALUES (?, ?) ON CONFLICT(cid) DO NOTHING",
+      [cid, bytes]
+    );
+  }
+
   async close(): Promise<void> {
     this.db.close();
   }

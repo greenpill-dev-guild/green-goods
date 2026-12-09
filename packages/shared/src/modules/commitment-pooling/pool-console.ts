@@ -21,6 +21,7 @@ import type { CommitmentCycleRecord, CommitmentPoolRecord, CommitmentReadModel }
 // surface 6): its model sits beside this one and is published through it.
 export {
   parseVoucherAmount,
+  allowanceRefusalOf,
   selectAllowanceRaise,
   selectCanApproveBooking,
   selectReturnProposal,
@@ -28,6 +29,13 @@ export {
   selectVoucherAskStage,
   UNAVAILABLE_VOUCHER_CONSOLE,
 } from "./voucher-console";
+// So is the issuer's standing approval of an offer's bookings (PRD-1598).
+export {
+  type StandingApprovalTerms,
+  standingApprovalCovers,
+  validStandingApprovalTerms,
+  type VoucherStandingApproval,
+} from "./voucher-standing-approval";
 // Accept and Start says how long the member's fallback start waits (DL-193).
 export { VOUCHER_START_FALLBACK_SECONDS } from "./voucher-start";
 // So is the confirmer rule a steward can rewrite on copies nobody has taken (Edit Confirmers).
@@ -44,8 +52,12 @@ export type {
   VoucherAskStage,
   VoucherBooking,
   VoucherConsoleSnapshot,
+  VoucherAllowanceRefusal,
   VoucherIssuerReserve,
+  VoucherVisitReportEntry,
 } from "./voucher-console";
+// A visit report's day check, for Report Visit's form (PRD-1668).
+export { isVisitDay } from "./voucher-visit-report";
 // A promise's voucher outcomes, for its inspector (PRD-1323).
 export type { CommitmentRewardOutcome, CommitmentVoucherOutcomes } from "./voucher-outcomes";
 

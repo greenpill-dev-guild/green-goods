@@ -47,6 +47,7 @@ export function AddMembersEntryField({
           className="min-w-0 flex-1"
           label={formatMessage({ id: "app.admin.roles.addressLabel" })}
           error={error}
+          reserveMessage
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={formatMessage({ id: "admin.addMember.placeholder" })}

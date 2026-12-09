@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import type {
   Job,
   JobKindMap,
@@ -24,6 +25,8 @@ export interface ProcessJobContext {
    * retry backoff: nothing is hammering the network when someone taps.
    */
   explicit?: boolean;
+  /** The scope already held by this take-up tap and checked by its assertOwnership. */
+  takeUpScope?: string;
   /**
    * Told when the wallet is asked and when the send is broadcast, as the queue's
    * `job:stage` event tells every screen. Report-only: it is never stored, never
@@ -55,8 +58,8 @@ export interface FlushContext extends ProcessJobContext {
 
 export interface AddJobOptions {
   /**
-   * False leaves the background flush asleep, for a caller that admits another
-   * job with this one and wakes it once both are in (`requestSync`).
+   * False suppresses this admission's wake while a foreground tap owns the send.
+   * Call `requestSync` to hand queued work back to the automatic flush.
    */
   wake?: boolean;
 }
@@ -77,6 +80,7 @@ export interface JobQueueEventMap {
    * the send was started (PRD-1552). Null once that send stopped; the other events say how.
    */
   "job:stage": { jobId: string; job: Job; stage: JobSendPhase["stage"] | null };
+  "queue:sync-requested": undefined;
   "queue:sync-completed": { result: FlushResult };
   "offline:status-changed": { isOnline: boolean };
   "background:sync-requested": { source: "service-worker"; timestamp: number };
@@ -92,10 +96,23 @@ export interface JobQueueEvents {
   ): () => void;
 }
 
+export interface ProofAndSendAdmission {
+  proof: JobKindMap["evidence"];
+  send: JobKindMap["confirmation"];
+  owner: Address;
+  chainId: number;
+}
+
+interface AdmittedProofAndSend {
+  proofJobId: string;
+  followUpJobId?: string;
+}
+
 export interface JobQueueStore {
   addJob<T = unknown>(
     job: Omit<Job<T>, "id" | "createdAt" | "attempts" | "synced">
   ): Promise<string>;
+  addProofAndSend(input: ProofAndSendAdmission): Promise<AdmittedProofAndSend & { added: Job[] }>;
   getJob(id: string): Promise<Job | undefined>;
   getJobs(filter: { userAddress: string; kind?: string; synced?: boolean }): Promise<Job[]>;
   /** Writes a whole job back. A job that is no longer stored is left deleted. */
@@ -108,7 +125,8 @@ export interface JobQueueStore {
   markJobSynced(id: string, txHash?: string): Promise<void>;
   markJobFailed(id: string, error: string): Promise<void>;
   markJobTerminalFailed(id: string, error: string): Promise<void>;
-  deleteJob(id: string): Promise<void>;
+  /** When given, verify the lead job's discard claim in the deletion transaction. */
+  deleteJob(id: string, discardClaim?: { jobId: string; token: string }): Promise<void>;
   getImagesForJob(jobId: string): Promise<Array<{ id: string; file: File; url: string }>>;
   getStats(userAddress: string): Promise<QueueStats>;
   storeClientWorkIdMapping(
@@ -156,6 +174,11 @@ export interface JobQueueAnalytics {
    * and a tap's refusal before one. A background pass that never starts records nothing.
    */
   jobSkipped(kind: string, reason: string, context: { explicit: boolean; started: boolean }): void;
+  /**
+   * A send went out and reached the chain, and the indexer has not shown its record yet. Not a
+   * skip, which says nothing was sent: the job waits for the record to appear (PRD-1508).
+   */
+  jobAwaitingIndex(kind: string, context: { explicit: boolean }): void;
   /**
    * A send went out and its receipt did not come within the queue's limit. The job stays on
    * record as still confirming; this says how long it waited and who it waited for.
@@ -254,7 +277,10 @@ export interface JobQueueConfig {
  * can start or be running while it runs. Null when a send holds the claim.
  */
 export interface JobQueueExecutionClaims {
-  acquire(jobId: string): Promise<{ release(): Promise<void> } | null>;
+  acquire(
+    jobId: string,
+    takeUpScope?: string
+  ): Promise<{ token?: string; release(): Promise<void> } | null>;
 }
 
 export interface JobQueueDependencies {
@@ -283,6 +309,12 @@ export interface JobQueueHandle {
     meta?: Record<string, unknown>,
     options?: AddJobOptions
   ): Promise<string>;
+  /** Admit the proof and its dependent send before either is visible to a flush. */
+  addProofAndSend(
+    proof: JobKindMap["evidence"],
+    owner: Address,
+    chainId: number
+  ): Promise<AdmittedProofAndSend>;
   processJob(jobId: string, context: ProcessJobContext): Promise<ProcessJobResult>;
   /**
    * Send a job and the one that waits on it as one atomic request, the lead's
@@ -305,7 +337,11 @@ export interface JobQueueHandle {
    * known to be discardable and before its record goes, inside the same claim:
    * if it rejects, the discard stops and the job stays.
    */
-  discardJob(jobId: string, beforeDelete?: (job: Job) => Promise<void>): Promise<boolean>;
+  discardJob(
+    jobId: string,
+    beforeDelete?: (job: Job) => Promise<void>,
+    ownedTakeUpScope?: string
+  ): Promise<boolean>;
   getStats(userAddress: string): Promise<QueueStats>;
   getJobs(userAddress: string, filter?: { kind?: string; synced?: boolean }): Promise<Job[]>;
   getJobsWithImages(
@@ -317,6 +353,7 @@ export interface JobQueueHandle {
   getPendingCount(userAddress: string): Promise<number>;
   subscribe(listener: (event: QueueEvent) => void): () => void;
   onSyncCompleted(listener: (result: FlushResult) => void): () => void;
+  onSyncRequested(listener: () => void): () => void;
   onBackgroundSyncRequested(listener: () => void): () => void;
   cleanup(): Promise<void>;
 }

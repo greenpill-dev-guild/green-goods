@@ -20,7 +20,6 @@ import { useSearchParams } from "react-router-dom";
 import {
   EditorialGhostButton,
   EditorialHeading,
-  EditorialKicker,
   EditorialListRowSkeleton,
   EditorialLinkArrow,
   EditorialVaultAssetCardSkeleton,
@@ -44,7 +43,9 @@ const PublicEndowmentPanel = lazy(() =>
     default: module.PublicEndowmentPanel,
   }))
 );
-const WalletRuntimeProviders = lazy(() => import("@/routes/WalletRuntimeProviders"));
+const PublicWalletRuntimeProviders = lazy(
+  () => import("@/components/Public/PublicWalletRuntimeProviders")
+);
 // The endowment engine always supports these two assets, so the metrics
 // section keeps their cards visible even when the live figures cannot be
 // fetched — a blank section reads as "broken" rather than "no data yet".
@@ -66,19 +67,13 @@ function VaultAggregationSection({ summary }: { summary: PublicVaultSummary }) {
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
         <header className="border-b border-stroke-soft-200 pb-6">
-          <EditorialKicker className="mb-3">
-            {formatMessage({
-              id: "public.fund.vaults.kicker",
-              defaultMessage: "§ 01: Endowment engine",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-fund-vaults-title">
             {formatMessage({
               id: "public.fund.vaults.title",
               defaultMessage: "Endowment capital already supporting Gardens.",
             })}
           </EditorialHeading>
-          <p className="mt-5 max-w-2xl text-base leading-[1.6] text-text-sub-600 md:text-lg">
+          <p className="mt-4 max-w-2xl text-base leading-[1.6] text-text-sub-600 md:text-lg">
             {formatMessage({
               id: "public.fund.vaults.lede",
               defaultMessage:
@@ -464,7 +459,8 @@ function FundPageContent() {
         <VaultAggregationSection summary={vaultSummary} />
       </div>
 
-      {ENDOWMENT_DEPOSITS_ENABLED && <FundSupportPaths />}
+      {/* The two paths are explained whether or not new endowments are open (DL-027). */}
+      <FundSupportPaths endowPaused={!ENDOWMENT_DEPOSITS_ENABLED} />
 
       {/* Choose a garden to support. */}
       <section
@@ -477,17 +473,6 @@ function FundPageContent() {
           <header className="border-b border-stroke-soft-200 pb-6">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <EditorialKicker className="mb-3">
-                  {ENDOWMENT_DEPOSITS_ENABLED
-                    ? formatMessage({
-                        id: "public.fund.gardens.kicker",
-                        defaultMessage: "§ 03: Choose a garden",
-                      })
-                    : formatMessage({
-                        id: "public.fund.gardens.donateKicker",
-                        defaultMessage: "§ 02: Choose a garden",
-                      })}
-                </EditorialKicker>
                 <EditorialHeading id="public-fund-gardens-title">
                   {formatMessage({
                     id: "public.fund.gardens.title",
@@ -630,27 +615,27 @@ function FundPageContent() {
           }
         >
           {selectorState ? (
-            <WalletRuntimeProviders>
+            <PublicWalletRuntimeProviders>
               <PublicFundingCard
                 open
                 garden={selectorState.garden}
                 intent={selectorState.intent}
                 onClose={closeSelector}
               />
-            </WalletRuntimeProviders>
+            </PublicWalletRuntimeProviders>
           ) : null}
         </Suspense>
       ) : null}
 
       {isEndowmentPanelOpen ? (
         <Suspense fallback={null}>
-          <WalletRuntimeProviders>
+          <PublicWalletRuntimeProviders>
             <PublicEndowmentPanel
               open
               onExitComplete={handleEndowmentPanelExitComplete}
               onOpenChange={handleEndowmentPanelOpenChange}
             />
-          </WalletRuntimeProviders>
+          </PublicWalletRuntimeProviders>
         </Suspense>
       ) : null}
     </>

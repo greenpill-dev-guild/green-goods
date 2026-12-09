@@ -20,7 +20,7 @@
  * @module modules/commitment-pooling/voucher-console
  */
 
-import { parseUnits, type Hex } from "viem";
+import { type Hex, parseUnits } from "viem";
 import type { Address } from "../../types/domain";
 import type { IssuerSafeThreshold } from "./service-access-wallet-types";
 
@@ -99,12 +99,27 @@ export interface VoucherAsk {
   setup: VoucherAskSetup | null;
 }
 
-/** A visit as the steward reports it: evidence for the final split, never a transfer. */
+/**
+ * A visit as the steward reports it: evidence for the final split, never a transfer. Hub days
+ * are undated passes, so the day of the visit is the one the report records.
+ */
 export interface VoucherVisitReport {
+  /** The day of the visit, as the steward entered it: `YYYY-MM-DD`. */
+  visitedOn: string;
   checkedIn: boolean;
   usableHours: number;
   ofHours: number;
   photos: number;
+  note?: string;
+}
+
+/** What the steward enters to report a visit; the day's hours come from the booking. */
+export interface VoucherVisitReportEntry {
+  visitedOn: string;
+  checkedIn: boolean;
+  usableHours: number;
+  photos: readonly File[];
+  note?: string;
 }
 
 export type VoucherBookingService =
@@ -115,7 +130,26 @@ export type VoucherBookingService =
       returnLimit: bigint | null;
       returnCeiling?: bigint;
     }
-  | { kind: "visit"; startsAt: number; endsAt: number; report: VoucherVisitReport }
+  /**
+   * A hub day: an undated pass of `hours`, whose report is due once the booking has started and
+   * null until the steward reports it. `sent` is true once the promise is ReadyForConfirmation:
+   * only then is the visit fully reported, since a report whose send didn't go leaves the member
+   * unable to confirm. The return range is the escrow's, as on a units booking: a visit reported
+   * cut short waits on the issuer's Propose Return, which raises the ceiling within the limit.
+   */
+  | {
+      kind: "visit";
+      hours: number;
+      report: VoucherVisitReport | null;
+      sent: boolean;
+      returnLimit: bigint | null;
+      returnCeiling: bigint;
+      /**
+       * Whether the issuer authorized a return at all, even at zero (`RedemptionReturnAuthorized`):
+       * the escrow keeps only the ceiling. Absent where unread, when a ceiling above zero says it.
+       */
+      returnAuthorized?: boolean;
+    }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
 export type VoucherBookingStage =
@@ -124,7 +158,7 @@ export type VoucherBookingStage =
    * The service stopped early: the issuer proposes what comes back, within its terms. The
    * escrow keeps the most the issuer has let come back so far as a ceiling that only rises.
    */
-  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint }
+  | { kind: "ended-early"; returnLimit: bigint; returnCeiling: bigint; returnAuthorized?: boolean }
   /** A transfer after the final split didn't go through: anyone can retry the same one. */
   | { kind: "return-failed"; units: bigint }
   | { kind: "transfer-failed"; units: bigint }
@@ -140,24 +174,64 @@ export interface VoucherBooking {
   voucherUnits: bigint;
   service: VoucherBookingService;
   stage: VoucherBookingStage;
+  /**
+   * The promise's due date, in seconds: its own, or its cycle's end. Past it anyone may expire
+   * the promise (`TerminalLib.expireCommitment`). Null when it has none; absent when unread.
+   */
+  dueAt?: number | null;
+  /** The promise is Accepted or ReadyForConfirmation: the states `expireCommitment` ends. */
+  expirable?: boolean;
+  /**
+   * The promise is Accepted, the one state evidence and its send may land in. A disputed one
+   * (`raiseDispute`) refuses both, so neither is offered. Absent where unread.
+   */
+  accepted?: boolean;
 }
 
 export type VoucherReturnBasis =
   | { kind: "usable-hours"; of: number }
   | { kind: "access-days"; of: number };
 
+/**
+ * The issuer's published reserve policy: its ceiling and the terms it rests on, pinned by
+ * reference and digest in the voucher route (PRD-1600 ruling 5). Missing until it is published,
+ * and unreadable when its document can't be fetched or doesn't match its digest.
+ */
+export type VoucherReservePolicy =
+  | { state: "published"; reference: string; digest: Hex }
+  | { state: "missing" }
+  | { state: "unreadable"; reference: string };
+
 /** The garden's own issuer reserve, kept apart from bookings: what its promised rewards draw on. */
 export interface VoucherIssuerReserve {
   issuer: CollectiveVoucherIssuer;
   inReserve: bigint;
-  /** Rewards promised from the reserve and not yet sent; they set no vouchers aside. */
-  promised: bigint;
-  /** The garden whose promised rewards draw on the reserve, and how much it may still draw. */
-  allowance: { garden: string; limit: bigint; left: bigint };
+  /**
+   * Rewards promised from the reserve and not yet sent; they set no vouchers aside. Null when the
+   * promised rewards can't be read.
+   */
+  promised: bigint | null;
+  /**
+   * What promised rewards may still draw from the reserve. The garden is named when one garden's
+   * rewards draw on it; null when every pool's promised rewards share it. The limit is the amount
+   * the reserve Safe itself last approved for the reward adapter, null when that approval can't be
+   * read. The ceiling is the published policy's reward allowance ceiling, a separate number from
+   * issuance, null until a policy states one.
+   */
+  allowance: { garden: string | null; limit: bigint | null; left: bigint; ceiling: bigint | null };
   openBookings: number;
-  terms: { version: bigint; returns: VoucherReturnBasis };
-  /** The issuer's published ceiling: monitored policy, not enforced on chain. */
-  cap: { issued: bigint; ceiling: bigint };
+  /**
+   * The returns basis the issuer's live offers share, `"varies"` when they differ, null when no
+   * live offer is read.
+   */
+  terms: { version: bigint; returns: VoucherReturnBasis } | "varies" | null;
+  /**
+   * The issuer's published ceiling: monitored policy, not enforced on chain. Null until a policy
+   * is published and read; Raise Allowance waits on it.
+   */
+  cap: { issued: bigint; ceiling: bigint | null };
+  /** Where the published reserve policy stands; the stories' fixtures leave it out. */
+  policy?: VoucherReservePolicy;
   /** A promised reward the allowance can't cover now: it waits, it isn't lost. */
   waitingReward: { recipient: Address; units: bigint; title: string } | null;
 }
@@ -176,6 +250,8 @@ export interface VoucherConsoleSnapshot {
   incomplete?: boolean;
   /** Unavailable until the voucher pilot deployment is adopted and its reads are wired. */
   status: "observed" | "unavailable";
+  /** Why a live read is unavailable (see VoucherConsoleUnavailableReason); absent otherwise. */
+  reason?: "route-changed" | "chain-unreadable" | "index-unavailable";
   /** The source time the read was taken at; checks never trust a device clock alone. */
   observedAt: number;
   asks: readonly VoucherAsk[];
@@ -342,19 +418,74 @@ export function selectReturnProposal(
   };
 }
 
+/** Why Raise Allowance can't prepare an allowance; null when it can. */
+export type VoucherAllowanceRefusal =
+  | "not-a-raise"
+  | "unlimited"
+  | "above-reserve"
+  | "policy-missing"
+  | "above-ceiling"
+  | "short-of-waiting";
+
+const MAX_ALLOWANCE = (1n << 256n) - 1n;
+
 /**
- * A raised allowance has to give the garden's rewards more to draw than is
- * left now, and enough for the reward waiting on it, or its retry fails again.
+ * Whether Raise Allowance can prepare `allowance`, and why not, checked the same way by the
+ * dialog and the Safe file. A raise gives the rewards more to draw than is left now; it isn't the
+ * unlimited value, which the reward adapter refuses; it is no more than In Reserve, since the
+ * adapter draws reserve tokens; it stays within the published policy's reward allowance ceiling,
+ * and is refused until a policy states one (ruling 5); and it covers the reward waiting on it, or
+ * its retry fails again.
  */
 export function selectAllowanceRaise(
-  reserve: { allowance: { left: bigint }; waitingReward: { units: bigint } | null },
+  reserve: {
+    inReserve: bigint;
+    allowance: { left: bigint; ceiling: bigint | null };
+    waitingReward: { units: bigint } | null;
+  },
   allowance: bigint
-): { valid: boolean; coversWaiting: boolean } {
+): { valid: boolean; refusal: VoucherAllowanceRefusal | null; coversWaiting: boolean } {
   const coversWaiting = reserve.waitingReward === null || allowance >= reserve.waitingReward.units;
-  return {
-    valid: allowance > 0n && allowance > reserve.allowance.left && coversWaiting,
-    coversWaiting,
-  };
+  const ceiling = reserve.allowance.ceiling;
+  const refusal: VoucherAllowanceRefusal | null =
+    allowance <= 0n || allowance <= reserve.allowance.left
+      ? "not-a-raise"
+      : allowance >= MAX_ALLOWANCE
+        ? "unlimited"
+        : allowance > reserve.inReserve
+          ? "above-reserve"
+          : ceiling === null
+            ? "policy-missing"
+            : allowance > ceiling
+              ? "above-ceiling"
+              : !coversWaiting
+                ? "short-of-waiting"
+                : null;
+  return { valid: refusal === null, refusal, coversWaiting };
+}
+
+const ALLOWANCE_REFUSALS = new Set<string>([
+  "not-a-raise",
+  "unlimited",
+  "above-reserve",
+  "policy-missing",
+  "above-ceiling",
+  "short-of-waiting",
+  "reserve-changed",
+]);
+
+/**
+ * Why the Safe file refused a raise on the reserve as read again (`VoucherAllowanceRefused`), or
+ * null for any other failure. Read by name, so the Hub needn't load the Gnosis reader to ask.
+ */
+export function allowanceRefusalOf(
+  error: unknown
+): VoucherAllowanceRefusal | "reserve-changed" | null {
+  if (!(error instanceof Error) || error.name !== "VoucherAllowanceRefused") return null;
+  const reason = (error as Error & { reason?: unknown }).reason;
+  return typeof reason === "string" && ALLOWANCE_REFUSALS.has(reason)
+    ? (reason as VoucherAllowanceRefusal | "reserve-changed")
+    : null;
 }
 
 /**

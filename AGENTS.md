@@ -76,8 +76,8 @@ row whose enforcer is only the shared guards has no floor.
 | Report the checks you ran and what they showed | the shared guards' stop hook sends a final reply back when the turn edited repository files with a file tool and no check command ran after the last edit, or the reply cites none; the same reply sent again passes, the result is not read, and shell edits do not trigger it | `~/.agents/guards` `proof`, `.agents/policy.json` `proof` |
 | Run the push intent before publication | pre-push hook | `.husky/pre-push` |
 | Current-head CI passes before merge | required check that organization admins may bypass, on `develop` always and on `main` in a pull request | `CI Gate` in the `develop` and `main` rulesets |
-| A merge into `develop` carries its tier's proof: a fresh agent review for sensitive, and that review plus the critical gate (`node scripts/dev/ci-local.js --intent push --risk critical`) for critical, each recorded on the head as a `merge-gate: reviewed <sha>` or `merge-gate: full-gate <sha>` comment by an account with write access, naming the head by its full SHA; any `merge-gate:` comment, such as `merge-gate: recheck`, asks for a fresh decision | the Merge Gate status, which reports on every pull request into `develop` and blocks only once the owner makes it a required check there | `scripts/quality/merge-gate.mjs`, `.github/workflows/merge-gate.yml` |
-| Contract source, tests, scripts, deployments and config; workflows; the root and `packages/*` guides; `CLAUDE.md`; `.claude`; `.codex`; and root env files have code owners | review requests | `.github/CODEOWNERS` |
+| A merge into `develop` carries its tier's proof: a fresh agent review for sensitive, and that review plus the critical gate (`node scripts/dev/ci-local.js --intent push --risk critical`) for critical, each recorded on the head as a `merge-gate: reviewed <sha>` or `merge-gate: full-gate <sha>` comment by an account with write access, naming the head by its full SHA; any `merge-gate:` comment, such as `merge-gate: recheck`, asks for a fresh decision | the Merge Gate status, which reports on every pull request into `develop` and is a required check there (the `develop Merge Gate` ruleset) | `scripts/quality/merge-gate.mjs`, `.github/workflows/merge-gate.yml` |
+| Contract source, tests, scripts, deployments and config; workflows; the root and `packages/*` guides; `CLAUDE.md`; `.claude` except the design decision log (`.claude/skills/design/decision-log.md`), which design and QA sessions append to without a lead review; `.codex`; and root env files have code owners | review requests | `.github/CODEOWNERS` |
 | Local guides exist and name commands that exist; the skills link and `CLAUDE.md` as an import stay intact | guidance check | `check-codex-docs.js` |
 | Plan hubs live in `.plans/{ideas,backlog,active}` | plan hub validation in CI checks the layout inside `.plans`; a hub-shaped folder elsewhere is never found | `scripts/harness/plan-hub.mjs validate` |
 | A release that touches authenticated surfaces needs an attestation | when the selector's `browser-proof` paths changed (they also catch public-only routes such as `packages/client/src/routes/PublicShell.tsx`), the release gate exits blocked unless an attestation names `authenticated Brave`, carries a `YYYY-MM-DD` date and adds 12 or more characters, which filler can supply; other intents leave `browser-proof` advisory | `scripts/data/validation-policy.json`, `scripts/dev/ci-local.js` `validateAttestation` |
@@ -243,7 +243,7 @@ actions as WebMCP tools.
 | QA application or catalog changes | [QA application guide](packages/qa/AGENTS.md) and [QA contract](.claude/context/qa.md) |
 | Live QA or deferred QA findings | `qa-session` or `qa-triage`, respectively, and the [QA contract](.claude/context/qa.md) |
 | Linear records or issue-dispatched work | [Linear routing and execution contract](.claude/context/linear-routing-rules.md) |
-| PostHog queries | [Surface selection and privacy](docs/routines/posthog-questions.md); select the project before every query |
+| PostHog queries | [Surface selection and privacy](.claude/context/posthog-questions.md); select the project before every query |
 | Contract deployment or upgrade review | [Contracts guide](packages/contracts/AGENTS.md#phase-aware-artifact-review); distinguish pending broadcast from post-broadcast blockers |
 | Plans, team coordination, or hub closeout | `plan`; use its closeout procedure and preserve the owning hub's execution truth |
 | Commit, push, PR, or release | `ship` and the [validation pipeline](.claude/context/validation-pipeline.md) |
@@ -259,8 +259,8 @@ state instead of caching teams, states, or project inventories here. An audit al
 external writes. Every pull request names one Linear issue, found or filed before it opens, per
 [Every pull request names an issue](.claude/context/linear-routing-rules.md#every-pull-request-names-an-issue).
 A merge does not finish a Linear record; after one, follow
-[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Cloud routine ownership and
-limits live in [docs/routines](docs/routines/README.md).
+[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Scheduled agent routines are
+maintained outside this repository.
 
 ## Writing and completion
 
@@ -294,4 +294,4 @@ directly; it must not duplicate repository policy.
 
 Add a script only for a durable caller in root `package.json`, CI, PM2, or an agent harness, and
 register it in [scripts/README.md](scripts/README.md). Use existing commands where possible.
-One-shot operations belong in the owning Plan Hub; consumed data belongs in `scripts/data/`.
+One-shot operations belong in the owning Plan Hub's `operations/` folder; consumed data belongs in `scripts/data/`.
