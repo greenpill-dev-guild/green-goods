@@ -387,7 +387,7 @@ describe("useRewardSafeTopUp", () => {
     expect(sessionStorage.getItem(storageKey)).toBeNull();
   });
 
-  it("ignores corrupt sessionStorage values, logs a warning, and clears persisted records on account change", () => {
+  it("ignores corrupt sessionStorage values, logs a warning, and keeps a pending record through sign-out", () => {
     const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     const scopeKey = rewardSafeTopUpScopeKey(42161, REGISTERED_GARDEN, STEWARD)!;
     const storageKey = `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}${scopeKey}`;
@@ -401,7 +401,7 @@ describe("useRewardSafeTopUp", () => {
     expect(sessionStorage.getItem(storageKey)).toBeNull();
     first.unmount();
 
-    // Persist a valid pending record, then sign out (account -> null) and verify it clears.
+    // Persist a valid pending record, sign out and back in, and verify it still blocks a send.
     sessionStorage.setItem(
       storageKey,
       JSON.stringify({
@@ -417,10 +417,16 @@ describe("useRewardSafeTopUp", () => {
     );
     expect(mounted.result.current.txState.status).toBe("unconfirmed");
 
+    const steward = state.account;
     state.account = null;
     mounted.rerender();
     expect(mounted.result.current.txState).toEqual({ status: "idle" });
-    expect(sessionStorage.getItem(storageKey)).toBeNull();
+    expect(sessionStorage.getItem(storageKey)).not.toBeNull();
+
+    state.account = steward;
+    mounted.rerender();
+    expect(mounted.result.current.txState.status).toBe("unconfirmed");
+    expect(mounted.result.current.canSend).toBe(false);
     warnSpy.mockRestore();
   });
 });

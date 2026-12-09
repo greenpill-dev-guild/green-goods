@@ -216,16 +216,13 @@ function removeMatchingPendingKeys(match: (key: string) => boolean): void {
   }
 }
 
-/** Clears all persisted pending reward Safe top-up records (sign-out, account switch, tests). */
+/**
+ * Clears every persisted pending top-up record, for test isolation. Sign-out and account
+ * switches deliberately keep them: each is keyed by account and must still block a second
+ * send when that account returns.
+ */
 export function clearPendingRewardSafeTopUps(): void {
   removeMatchingPendingKeys(() => true);
-}
-
-/** Clears persisted pending reward Safe top-up records belonging to a specific account. */
-export function clearPendingRewardSafeTopUpsForAccount(account: Address | null | undefined): void {
-  if (!account) return;
-  const suffix = `:${account.toLowerCase()}`;
-  removeMatchingPendingKeys((key) => key.endsWith(suffix));
 }
 
 export function stateFromTopUpOutcome(

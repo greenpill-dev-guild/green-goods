@@ -25,7 +25,6 @@ import {
   sendRewardSafeTopUp,
 } from "../../modules/commitment-pooling/reward-safe-top-up";
 import {
-  clearPendingRewardSafeTopUpsForAccount,
   isRewardSafeTopUpPending,
   readPendingRewardSafeTopUp,
   type RewardSafeTopUpSendResult,
@@ -122,17 +121,13 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const inFlightRef = useRef(false);
   const activeScopeRef = useRef<string | null>(scopeKey);
-  const previousAccountRef = useRef<Address | null>(account);
   activeScopeRef.current = scopeKey;
 
+  // Records are keyed by chain, garden and account and are kept through sign-out and account
+  // switches, so a pending top-up still blocks a second send when that account returns.
   useEffect(() => {
-    const previous = previousAccountRef.current;
-    previousAccountRef.current = account;
-    if (previous && (!account || previous.toLowerCase() !== account.toLowerCase())) {
-      clearPendingRewardSafeTopUpsForAccount(previous);
-    }
     setTxStateRaw(readPendingRewardSafeTopUp(scopeKey) ?? { status: "idle" });
-  }, [account, scopeKey]);
+  }, [scopeKey]);
 
   const setScopedState = useCallback((forScope: string | null, next: RewardSafeTopUpState) => {
     writePendingRewardSafeTopUp(forScope, next);

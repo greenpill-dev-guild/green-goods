@@ -47,7 +47,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { queryClient } from "../../config/react-query";
 import { logger } from "../../modules/app/logger";
-import { clearPendingRewardSafeTopUps } from "../../modules/commitment-pooling/reward-safe-top-up-state";
 import { clearRecentRecipients } from "../blockchain/useRecentRecipients";
 import { clearPendingWorkApproval } from "../work/useWorkApprovalLifecycle";
 import { getLastAccount, setLastAccount } from "../../modules/auth/session";
@@ -103,7 +102,6 @@ function forgetAccount(account: string): void {
     () => useJoinRequestCountGrantStore.getState().clearAll(),
     clearRecentRecipients,
     clearPendingWorkApproval,
-    clearPendingRewardSafeTopUps,
     () =>
       queryClient.removeQueries({ predicate: ({ queryKey }) => namesAccount(queryKey, account) }),
   ];
