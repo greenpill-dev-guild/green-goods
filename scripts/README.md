@@ -74,6 +74,14 @@ deployments, upgrades, migrations, and repairs. Use `--explain --json` to inspec
 loading credentials or contacting services. The operation retains its mandatory checks and signer
 policy. Release sessions still use the existing release operator.
 
+The passkey recovery executor uses `deploy passkey-recovery-executor` and
+`verify passkey-recovery-executor` on Arbitrum. The standalone plan pins the Kernel 0.3.3
+implementation and WebAuthn validator bytecode. Use `--mode plan --sender <public-address>
+--expected-nonce <nonce>` and then `--mode simulate` against the same RPC (an isolated fork for
+rehearsal). Verification checks the finalized CREATE, exact runtime and immutable account profile
+before recording `deployments/42161-passkey-recovery-executor.json`. Deploying this module does
+not install it on accounts or enroll recovery wallets.
+
 The reward payer (`RewardPayer.sol`, PRD-1556) uses the same standalone flow:
 `deploy reward-payer` and `verify reward-payer`, with the same modes, plan, simulation, broadcast
 journal and reconciliation. On `localhost` the node signs (`--unlocked`), so no key material is
