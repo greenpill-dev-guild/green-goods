@@ -64,6 +64,8 @@ export function PoolPayoutsCard({
   const signatures = review?.calls.length ?? 0;
   const calls = payouts.run?.calls ?? [];
   const failed = calls.some((call) => call.status === "failed");
+  const stillConfirming = calls.some((call) => call.status === "still-confirming");
+  const controlsDisabled = payouts.isPaying || preparing || stillConfirming;
 
   return (
     <AdminCard
@@ -101,7 +103,7 @@ export function PoolPayoutsCard({
             })}
             checked={allPicked}
             indeterminate={picked.size > 0 && !allPicked}
-            disabled={payouts.isPaying || preparing}
+            disabled={controlsDisabled}
             onChange={() => setPicked(allPicked ? new Set() : new Set(ids))}
           />
           <ul className="space-y-1" data-testid="pool-payouts-list">
@@ -112,7 +114,7 @@ export function PoolPayoutsCard({
                   <AdminCheckbox
                     label={titleOf(entry.commitmentId, entry.metadataCID)}
                     checked={picked.has(id)}
-                    disabled={payouts.isPaying || preparing}
+                    disabled={controlsDisabled}
                     onChange={() => toggle(id)}
                   />
                   <span className="type-body text-text-strong">
@@ -127,7 +129,7 @@ export function PoolPayoutsCard({
               type="button"
               emphasis="primary"
               size="compact"
-              disabled={chosen.length === 0 || payouts.isPaying || preparing}
+              disabled={chosen.length === 0 || controlsDisabled}
               loading={payouts.isPaying || preparing}
               onClick={() => void openReview()}
             >
@@ -151,7 +153,9 @@ export function PoolPayoutsCard({
         >
           {runStatusText(payouts.run, intl)}{" "}
           {calls
-            .filter((call) => call.status === "sent" && call.hash)
+            .filter(
+              (call) => (call.status === "sent" || call.status === "still-confirming") && call.hash
+            )
             .map((call, index) => (
               <a
                 key={call.hash}
@@ -208,7 +212,7 @@ export function PoolPayoutsCard({
         })}
         cancelLabel={formatMessage({ id: "app.common.cancel", defaultMessage: "Cancel" })}
         isLoading={payouts.isPaying}
-        confirmDisabled={signatures === 0}
+        confirmDisabled={signatures === 0 || stillConfirming}
         onConfirm={async () => {
           if (!review) return;
           const plan = review;

@@ -61,7 +61,7 @@ function isWithinBackoffWindow(job: Job, now: number): boolean {
 async function completeJob(
   jobId: string,
   job: Job,
-  txHash: string | undefined,
+  { txHash, entityId }: Pick<ProcessJobResult, "txHash" | "entityId">,
   startedAt: number,
   deps: ProcessJobDependencies
 ): Promise<ProcessJobResult> {
@@ -94,7 +94,8 @@ async function completeJob(
   };
   deps.events.emit("job:completed", { jobId, job: completedJob, txHash: completedTxHash });
   deps.analytics.jobProcessed(job.kind, deps.clock.now() - startedAt, job.attempts + 1);
-  return { success: true, txHash: completedTxHash };
+  const result = { success: true, txHash: completedTxHash };
+  return entityId === undefined ? result : { ...result, entityId };
 }
 
 /**
@@ -372,7 +373,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       }
       // Awaited, so the stage is let go only after the job completes: a row must never fall back
       // to its sent state between its send and its completion.
-      return await completeJob(jobId, job, execution.txHash, startedAt, deps);
+      return await completeJob(jobId, job, execution, startedAt, deps);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const processingDuration = deps.clock.now() - startedAt;

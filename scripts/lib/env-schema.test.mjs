@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "./env-parity.mjs";
@@ -246,17 +245,20 @@ test("env:sync refuses a schema it cannot inject before it touches .env or calls
   assert.equal(readFileSync(envPath, "utf8"), "PERSONAL=keep-me\n");
 });
 
-test("rejects an injected production Vercel environment without a Sentry DSN", () => {
-  assert.throws(
-    () =>
-      assertSentryDsnResolvable({
-        app: "client",
-        sentryDsn: undefined,
-        env: { VERCEL: "1", VERCEL_ENV: "production" },
-        logger: { warn() {} },
-      }),
-    /\[env-parity\].*Refusing to ship a production build without it/,
-  );
+test("production App and Hub profiles accept builds without Sentry credentials", () => {
+  const schema = parseSchema(checkedInSchemaPath);
+  for (const app of ["client", "admin"]) {
+    const required = requiredKeysForProfile(schema, `production-${app}`);
+    const env = Object.fromEntries(
+      required.filter((key) => !key.includes("SENTRY")).map((key) => [key, "configured"]),
+    );
+    const result = assertEnvParity({
+      app,
+      env: { ...env, VERCEL: "1", VERCEL_ENV: "production" },
+      schemaPath: checkedInSchemaPath,
+    });
+    assert.deepEqual(result, { checked: true, missing: [], empty: [] });
+  }
 });
 
 test("enforces annotated keys for production and only warns for preview", () => {

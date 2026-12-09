@@ -305,6 +305,16 @@
       "destination": "https://agent.greengoods.app/messaging/:path*"
     },
     {
+      "source": "/api/beta/sponsorship",
+      "has": [{ "type": "host", "value": "beta.greengoods.app" }],
+      "destination": "https://green-goods-agent-staging.fly.dev/api/beta/sponsorship"
+    },
+    {
+      "source": "/api/beta/sponsorship/challenge",
+      "has": [{ "type": "host", "value": "beta.greengoods.app" }],
+      "destination": "https://green-goods-agent-staging.fly.dev/api/beta/sponsorship/challenge"
+    },
+    {
       "source": "/:path((?!assets/).*)",
       "destination": "/index.html"
     }

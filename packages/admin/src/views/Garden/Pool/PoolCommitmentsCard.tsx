@@ -149,7 +149,7 @@ export function PoolCommitmentsCard({
       .filter(([groupId]) => shownGroups.has(groupId))
       .flatMap(([, jobIds]) => jobIds)
   );
-  const pendingCreates = pool.pendingCreates.filter((row) => !foldedJobs.has(row.jobId));
+  const pendingCreates = pool.queuedCreationRows.filter((row) => !foldedJobs.has(row.jobId));
 
   const actDisabled = !isOnline || isActing;
   const total = model.groups.open.length + model.groups.confirmed.length + model.groups.past.length;

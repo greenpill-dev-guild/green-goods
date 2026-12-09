@@ -1,10 +1,9 @@
 /// <reference types="vitest" />
 
 import babel from "@rolldown/plugin-babel";
-import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { existsSync, readdirSync, readFileSync, rmSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
 import mkcert from "vite-plugin-mkcert";
@@ -15,7 +14,6 @@ import {
 } from "../../scripts/lib/browser-support.mjs";
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
@@ -116,42 +114,6 @@ function resolveSentryEnvironment(mode: string): string {
   );
 }
 
-function deleteSourceMapsInDirectory(directory: string): void {
-  if (!existsSync(directory)) return;
-
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) {
-      deleteSourceMapsInDirectory(path);
-    } else if (entry.isFile() && entry.name.endsWith(".map")) {
-      rmSync(path, { force: true });
-    }
-  }
-}
-
-function deleteSentrySourceMapsPlugin(outDir: string): Plugin {
-  let registeredExitCleanup = false;
-  const cleanup = () => deleteSourceMapsInDirectory(outDir);
-
-  return {
-    name: "green-goods-delete-sentry-source-maps",
-    apply: "build",
-    enforce: "post",
-    buildStart() {
-      if (registeredExitCleanup) return;
-      registeredExitCleanup = true;
-      process.once("beforeExit", cleanup);
-      process.once("exit", cleanup);
-    },
-    writeBundle() {
-      cleanup();
-    },
-    closeBundle() {
-      cleanup();
-    },
-  };
-}
-
 function pwaHtmlMetadataPlugin(branding: PwaManifestBranding): Plugin {
   const appleIcon = (sizes: string) => {
     const icon = branding.appleTouchIcons.find((candidate) => candidate.sizes === sizes);
@@ -229,24 +191,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const isCI = process.env.CI === "true";
   const skipMkcert = process.env.SKIP_MKCERT === "true";
   const nodeEnv = command === "build" ? "production" : "development";
-  const sentryAuthToken = envValue("SENTRY_AUTH_TOKEN");
-  const shouldUploadSentrySourceMaps = command === "build" && Boolean(sentryAuthToken);
-  // The PostHog upload lane (scripts/ops/upload-sourcemaps.js) sets
-  // GG_ENABLE_SOURCEMAPS so a production build emits maps for server-side upload
-  // even when Sentry is not configured — that is the current production path.
-  // Staging Vercel builds upload the emitted maps in place. Sentry builds also emit
-  // maps for their existing upload whenever configured.
-  const posthogSourceMaps = stagingPostHogSourceMaps(
-    command,
-    rootDir,
-    "client",
-    appVersion,
-    shouldUploadSentrySourceMaps
-  );
+  // Trusted main jobs request maps for PostHog. Staging builds upload their own maps.
+  const posthogSourceMaps = stagingPostHogSourceMaps(command, rootDir, "client", appVersion);
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
-    command === "build" &&
-    (requestedSourceMaps || shouldUploadSentrySourceMaps || Boolean(posthogSourceMaps));
+    command === "build" && (requestedSourceMaps || Boolean(posthogSourceMaps));
   const sentryDsn = resolveClientSentryDsn();
   const sentryEnvironment = resolveSentryEnvironment(mode);
   // The PWA flavor and the Sentry environment above are the last readers of Vercel's
@@ -258,7 +207,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       env: process.env,
       schemaPath: resolve(rootDir, "env.schema"),
     });
-    assertSentryDsnResolvable({ app: "client", sentryDsn, env: process.env });
   }
   // After the parity check, which would warn about the keys it empties: alpha sends no
   // product analytics.
@@ -445,29 +393,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         navigateFallback: "index.html",
       },
     }),
-    ...(shouldUploadSentrySourceMaps
-      ? [
-          ...sentryVitePlugin({
-            authToken: sentryAuthToken,
-            errorHandler(error) {
-              throw error;
-            },
-            org: process.env.SENTRY_ORG || "greenpill",
-            project:
-              process.env.SENTRY_CLIENT_PROJECT ||
-              process.env.SENTRY_PROJECT ||
-              "green-goods-client",
-            release: {
-              name: sentryRelease,
-            },
-            sourcemaps: {
-              filesToDeleteAfterUpload: [resolve(__dirname, "dist/**/*.map")],
-            },
-            telemetry: false,
-          }),
-          deleteSentrySourceMapsPlugin(resolve(__dirname, "dist")),
-        ]
-      : []),
   ];
 
   return {

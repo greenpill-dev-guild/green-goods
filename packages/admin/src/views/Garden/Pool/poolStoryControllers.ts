@@ -158,6 +158,7 @@ export function storyPoolConsole(
     },
     pauseReason: { reason: null, isLoading: false, isUnavailable: false },
     pendingCreates: [],
+    queuedCreationRows: overrides.pendingCreates ?? [],
     queuedGroupCopies: new Map(),
     finishingGroupId: null,
     queueUnavailable: false,

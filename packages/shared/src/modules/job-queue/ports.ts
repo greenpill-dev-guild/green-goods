@@ -38,6 +38,8 @@ export interface ProcessJobContext {
 export interface ProcessJobResult {
   success: boolean;
   txHash?: string;
+  /** Entity recovered on chain, before it is necessarily visible in the index. */
+  entityId?: bigint;
   error?: string;
   skipped?: boolean;
   /** What the job would do was already done elsewhere, so the queue cleared it unsent. */
@@ -228,7 +230,7 @@ export interface JobQueueScheduler {
 }
 
 export type JobExecution =
-  | { status: "complete"; txHash?: string }
+  | { status: "complete"; txHash?: string; entityId?: bigint }
   | { status: "submitted"; txHash: string }
   | { status: "waiting"; reason: string }
   | { status: "identity-conflict"; reason: string }

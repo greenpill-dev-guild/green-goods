@@ -100,6 +100,29 @@ export const StoppedPartWay: Story = {
   },
 };
 
+export const StillConfirming: Story = {
+  args: {
+    console: waiting({
+      run: {
+        done: false,
+        calls: [
+          { commitmentIds: [41n], status: "sent", hash: `0x${"1".repeat(64)}` },
+          { commitmentIds: [42n], status: "still-confirming", hash: `0x${"2".repeat(64)}` },
+          { commitmentIds: [43n], status: "waiting" },
+        ],
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("pool-payouts-status")).toHaveTextContent(
+      /the next payment may still go through/i
+    );
+    await expect(canvas.getByRole("checkbox", { name: "Select all" })).toBeDisabled();
+    await expect(canvas.getByRole("link", { name: "Transaction 2" })).toBeVisible();
+  },
+};
+
 /** A Safe wallet: the payment became a proposal its other signers still have to approve. */
 export const ProposedToSafe: Story = {
   args: {

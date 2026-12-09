@@ -294,8 +294,11 @@ export class WalletAnswerAbandonedError extends Error {
 
 /** Submitted without a canonical execution receipt; never announce success or resend automatically. */
 export class TransactionConfirmationPendingError extends Error {
-  constructor(readonly submission?: TxResult) {
-    super("transaction-confirmation-pending");
+  constructor(
+    readonly submission?: TxResult,
+    options?: ErrorOptions
+  ) {
+    super("transaction-confirmation-pending", options);
     this.name = "TransactionConfirmationPendingError";
   }
 }

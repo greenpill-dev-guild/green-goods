@@ -9,12 +9,12 @@
  * passkey's calls are sponsored and smaller, to fit the bundler; a wallet's are
  * larger. Each call is atomic and resumable on chain, so a run that stops part
  * way is finished by paying the rest again, and nothing already sent is sent
- * twice. A run stops at its first failed call and says why.
+ * twice. A run stops when a call fails or its outcome is unknown.
  *
  * @module hooks/admin-ui/pool/usePoolPayouts
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { logger } from "../../../modules/app/logger";
 import { getCommitmentDetail } from "../../../modules/commitment-pooling/data-commitments";
@@ -38,7 +38,12 @@ import {
 } from "../../../modules/commitment-pooling/settlement-payments";
 import type { SettlementActionBlocker } from "../../../modules/commitment-pooling/settlement-workflow-types";
 import type { CommitmentReadModel } from "../../../modules/commitment-pooling/types-core";
+import {
+  ReceiptWaitLimitError,
+  TransactionConfirmationPendingError,
+} from "../../../modules/transactions/types";
 import type { Address } from "../../../types/domain";
+import { mayStillLand } from "../../../utils/errors/tx-error-classifier";
 import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import {
   useSettlementMutation,
@@ -46,7 +51,13 @@ import {
 } from "../../commitment-pooling/useSettlement";
 
 /** `proposed`: a Safe took the call as a proposal, which runs once its signers approve it. */
-type PoolPayoutCallStatus = "waiting" | "signing" | "sent" | "proposed" | "failed";
+type PoolPayoutCallStatus =
+  | "waiting"
+  | "signing"
+  | "sent"
+  | "proposed"
+  | "still-confirming"
+  | "failed";
 
 interface PoolPayoutCall {
   commitmentIds: bigint[];
@@ -98,6 +109,7 @@ export function usePoolPayouts(input: {
   // never approved returns when the page is read again.
   const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set());
   const [run, setRun] = useState<PoolPayoutRun | null>(null);
+  const latestRun = useRef<PoolPayoutRun | null>(null);
 
   const candidates = useMemo(
     () =>
@@ -165,6 +177,14 @@ export function usePoolPayouts(input: {
 
   const pay = useCallback(
     async (plan: BulkPayoutPlan): Promise<PoolPayoutRun> => {
+      const previous = latestRun.current;
+      if (
+        previous?.calls.some(
+          (call) => call.status === "signing" || call.status === "still-confirming"
+        )
+      ) {
+        return previous;
+      }
       let current: PoolPayoutRun = {
         calls: plan.calls.map((entries) => ({
           commitmentIds: entries.map((entry) => entry.candidate.commitmentId),
@@ -177,6 +197,7 @@ export function usePoolPayouts(input: {
       const drawn: ReturnType<typeof selectPaymentDraw>[] = [];
       const publish = (next: PoolPayoutRun) => {
         current = next;
+        latestRun.current = next;
         setRun(next);
       };
       publish(current);
@@ -234,9 +255,19 @@ export function usePoolPayouts(input: {
             hash: result.hash as Hex,
           });
         } catch (error) {
-          // The settlement mutation logs and reports a refused or reverted call itself. Nothing
-          // after this call goes out; the promises it carried still wait.
-          mark({ status: "failed", error });
+          if (mayStillLand(error)) {
+            // This call may still draw from the payer. Leave the rest waiting until the
+            // steward checks the original submission instead of starting another bulk run.
+            const hash =
+              error instanceof ReceiptWaitLimitError
+                ? error.hash
+                : error instanceof TransactionConfirmationPendingError
+                  ? error.submission?.hash
+                  : undefined;
+            mark({ status: "still-confirming", hash });
+          } else {
+            mark({ status: "failed", error });
+          }
           return current;
         }
         drawn.push(selectPaymentDraw(read, lines));

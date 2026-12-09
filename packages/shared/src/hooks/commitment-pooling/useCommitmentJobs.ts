@@ -326,11 +326,12 @@ export async function retryQueuedCommitmentJob(
   jobId: string,
   sender: TransactionSender | null,
   report?: (event: CommitmentSendReport) => void
-): Promise<void> {
+): Promise<bigint | undefined> {
   if (!sender) throw new Error("Sign in before sending a commitment");
   await jobQueue.retryJob(jobId);
   const result = await sendAndSettle(jobId, sender, report);
   if (!(await toldEnding(jobId, result, report))) throw new Error(result.error ?? SEND_FAILED);
+  return result.entityId;
 }
 
 export function useCommitmentJobs(

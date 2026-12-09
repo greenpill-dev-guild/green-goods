@@ -5,12 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePoolPayouts } from "../../../hooks/admin-ui/pool/usePoolPayouts";
 import type { PoolFundingSnapshot } from "../../../modules/commitment-pooling/pool-funding";
+import { BatchConfirmationPendingError } from "../../../modules/transactions/batch-types";
+import {
+  ReceiptWaitLimitError,
+  TransactionConfirmationPendingError,
+} from "../../../modules/transactions/types";
 import type { Address } from "../../../types/domain";
 import {
   commitmentDetailFixture,
   commitmentFixture,
   contributorFixture,
 } from "../../test-utils/commitment-pooling-fixtures";
+import { MOCK_ADDRESSES } from "../../test-utils/mock-factories";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
 
 const GARDEN = "0xf401f34378384713222d1d21f63359cc4e8a858a" as Address;
@@ -138,13 +144,15 @@ describe("usePoolPayouts (PRD-1647)", () => {
 
   it("sends a passkey's payouts in smaller sponsored calls", async () => {
     mocks.authMode = "passkey";
-    const { result } = render(12);
+    const { result } = render(20);
     await waitFor(() => expect(result.current.available).toBe(true));
     expect(result.current.sponsored).toBe(true);
     await act(async () => {
       await payAll(result);
     });
-    expect(mocks.mutateAsync.mock.calls.map((call) => call[0].payments.length)).toEqual([5, 5, 2]);
+    expect(mocks.mutateAsync.mock.calls.map((call) => call[0].payments.length)).toEqual([
+      5, 5, 5, 5,
+    ]);
   });
 
   it("stops at the first failed signature and keeps the rest waiting", async () => {
@@ -163,6 +171,72 @@ describe("usePoolPayouts (PRD-1647)", () => {
       "waiting",
     ]);
     expect(result.current.candidates).toHaveLength(15);
+  });
+
+  const pendingHash = `0x${"2".repeat(64)}` as const;
+
+  it.each([
+    {
+      scenario: "a wallet receipt timeout",
+      authMode: "wallet",
+      error: new ReceiptWaitLimitError(120_000, { hash: pendingHash }),
+    },
+    {
+      scenario: "a wallet receipt RPC failure",
+      authMode: "wallet",
+      error: new TransactionConfirmationPendingError({
+        hash: pendingHash,
+        sponsored: false,
+        confirmation: "pending",
+      }),
+    },
+    {
+      scenario: "an unconfirmed passkey batch",
+      authMode: "passkey",
+      error: new BatchConfirmationPendingError({
+        status: "unresolved",
+        reference: {
+          kind: "user-operation",
+          hash: pendingHash,
+          chainId: 42161,
+          account: MOCK_ADDRESSES.deployer,
+        },
+        receipts: [],
+        sponsored: true,
+      }),
+    },
+  ] as const)("holds a payout and the remaining calls after $scenario", async ({
+    authMode,
+    error,
+  }) => {
+    mocks.authMode = authMode;
+    mocks.mutateAsync
+      .mockResolvedValueOnce({ hash: `0x${"1".repeat(64)}`, sponsored: false })
+      .mockRejectedValueOnce(error);
+    const { result } = render(25);
+    await waitFor(() => expect(result.current.available).toBe(true));
+    const plan = await result.current.prepare(
+      result.current.candidates.map((entry) => entry.commitmentId)
+    );
+
+    await act(async () => {
+      await result.current.pay(plan);
+    });
+
+    const calls = result.current.run?.calls ?? [];
+    expect(calls.slice(0, 3).map((call) => call.status)).toEqual([
+      "sent",
+      "still-confirming",
+      "waiting",
+    ]);
+    expect(calls[1]?.hash).toBe(authMode === "wallet" ? pendingHash : undefined);
+    expect(result.current.run?.done).toBe(false);
+    expect(result.current.isPaying).toBe(false);
+
+    await act(async () => {
+      await result.current.pay(plan);
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
   });
 
   it("counts what earlier calls in the run sent against the Safe's allowance", async () => {

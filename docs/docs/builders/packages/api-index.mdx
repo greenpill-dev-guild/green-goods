@@ -33,7 +33,7 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:bba634769cb270179c0a9ee53ab9011c12e1e4242a786b4072423ec442ece525"
+source_digest: "sha256:a276978c6cb85814618c3b1a582739a2f8cdbb9ad69907d6f43c64e9f36f3b36"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
@@ -104,7 +104,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 
 A listed route can still answer 404 on a given deployment: the server leaves a route group out at startup when its feature is off or not configured.
 
-The agent also registers routes that are not public contracts, and this table leaves them out: the `/health` and `/ready` probes; `/api/messages` and `/reporting/ops/`, which answer only to the agent's API token; and `/messaging/`, the private same-origin API behind the browser messaging ceremonies (host-only session cookies, with the exact Origin and a CSRF token required on requests that change state).
+The agent also registers routes that are not public contracts, and this table leaves them out: the `/health` and `/ready` probes; `/api/messages` and `/reporting/ops/`, which answer only to the agent's API token; the staging sponsorship proxy, which requires a verified wallet proof or operator authentication for sponsorship requests; and `/messaging/`, the private same-origin API behind the browser messaging ceremonies (host-only session cookies, with the exact Origin and a CSRF token required on requests that change state).
 
 The route constants are exported by these Shared files:
 

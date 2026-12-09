@@ -7,6 +7,15 @@
 import type { Config } from "@wagmi/core";
 import type { Hex, TransactionReceipt } from "viem";
 import { waitForTransactionReceipt } from "viem/actions";
+import {
+  asReceiptWaitLimit,
+  isReceiptWaitTimeout,
+  ReceiptWaitLimitError,
+  TransactionConfirmationPendingError,
+  TransactionReplacementError,
+  TransactionRevertedError,
+  type TxResult,
+} from "./types";
 
 export interface ReceiptWait {
   hash: Hex;
@@ -34,4 +43,22 @@ export function waitForReceipt(
   { hash, chainId, timeout, onReplaced }: ReceiptWait
 ): Promise<TransactionReceipt> {
   return waitForTransactionReceipt(config.getClient({ chainId }), { hash, timeout, onReplaced });
+}
+
+/** A failed read after broadcast leaves the outcome unknown. A UserOperation has no transaction hash yet. */
+export function pendingReceiptError(
+  error: unknown,
+  limitMs?: number,
+  submission?: TxResult
+): unknown {
+  if (
+    error instanceof ReceiptWaitLimitError ||
+    error instanceof TransactionReplacementError ||
+    error instanceof TransactionRevertedError
+  ) {
+    return error;
+  }
+  return isReceiptWaitTimeout(error)
+    ? asReceiptWaitLimit(error, limitMs, submission?.hash)
+    : new TransactionConfirmationPendingError(submission, { cause: error });
 }
