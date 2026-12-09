@@ -48,48 +48,57 @@ const promisesIn = (calls: readonly PayoutCall[], status: PayoutCall["status"]) 
     .reduce((sum, call) => sum + call.commitmentIds.length, 0);
 
 /**
- * Where a run stands in one line: what went out, what waits on the Safe's other signers, and, when
- * it stopped, why the next payment didn't go out. Null while a finished run sent nothing itself.
+ * Where a run stands: what went out, what waits on the Safe's other signers, and why the
+ * remaining calls stopped.
  */
 export function runStatusText(run: PayoutRun, intl: IntlShape): string | null {
   const { formatMessage } = intl;
   const sent = promisesIn(run.calls, "sent");
   const proposed = promisesIn(run.calls, "proposed");
   const failed = run.calls.find((call) => call.status === "failed");
-  const progress = failed
+  const progress = run.calls.some((call) => call.status === "still-confirming")
     ? formatMessage(
         {
-          id: "hub.garden.pool.payouts.failed",
+          id: "hub.garden.pool.payouts.stillConfirming",
           defaultMessage:
-            "{sent, plural, =0 {Nothing was sent.} one {# promise was sent.} other {# promises were sent.}} The next payment didn't go out: {reason} It and the rest still wait here, and nothing already sent goes out twice.",
+            "{sent, plural, =0 {} one {# promise was sent. } other {# promises were sent. }} The next payment may still go through. Check the original payment before starting another batch.",
         },
-        { sent, reason: failureReason(failed, intl) }
+        { sent }
       )
-    : run.done
-      ? sent > 0
-        ? formatMessage(
-            {
-              id: "hub.garden.pool.payouts.sent",
-              defaultMessage:
-                "{sent, plural, one {# payout is} other {# payouts are}} on the way to Celo. Each promise's page shows its delivery.",
-            },
-            { sent }
-          )
-        : null
-      : formatMessage(
+    : failed
+      ? formatMessage(
           {
-            id: "hub.garden.pool.payouts.sending",
+            id: "hub.garden.pool.payouts.failed",
             defaultMessage:
-              "Sending: signature {current} of {total}. Keep this page open until they are all sent.",
+              "{sent, plural, =0 {Nothing was sent.} one {# promise was sent.} other {# promises were sent.}} The next payment didn't go out: {reason} It and the rest still wait here, and nothing already sent goes out twice.",
           },
-          {
-            current: Math.min(
-              run.calls.filter((call) => call.status !== "waiting").length,
-              run.calls.length
-            ),
-            total: run.calls.length,
-          }
-        );
+          { sent, reason: failureReason(failed, intl) }
+        )
+      : run.done
+        ? sent > 0
+          ? formatMessage(
+              {
+                id: "hub.garden.pool.payouts.sent",
+                defaultMessage:
+                  "{sent, plural, one {# payout is} other {# payouts are}} on the way to Celo. Each promise's page shows its delivery.",
+              },
+              { sent }
+            )
+          : null
+        : formatMessage(
+            {
+              id: "hub.garden.pool.payouts.sending",
+              defaultMessage:
+                "Sending: signature {current} of {total}. Keep this page open until they are all sent.",
+            },
+            {
+              current: Math.min(
+                run.calls.filter((call) => call.status !== "waiting").length,
+                run.calls.length
+              ),
+              total: run.calls.length,
+            }
+          );
   const waiting =
     proposed > 0
       ? formatMessage(

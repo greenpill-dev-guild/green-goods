@@ -19,8 +19,8 @@ import { getUserOperationHash } from "viem/account-abstraction";
 import { logger } from "../app/logger";
 import { needsGasHeadroom, withGasHeadroom } from "./gas-headroom";
 import { assertLocalArbitrumForkSmartAccountsDisabled } from "./local-fork-safety";
+import { pendingReceiptError } from "./receipt-wait";
 import {
-  asReceiptWaitLimit,
   assertTypedDataChain,
   TransactionRevertedError,
   type AtomicBatchOptions,
@@ -180,14 +180,13 @@ export class PasskeySender implements TransactionSender {
       ...(callGasLimit !== undefined ? { callGasLimit } : {}),
     });
     await options.onBroadcastReference?.({ kind: "user-operation", hash: operationHash, chainId });
-    // The operation went out, so a receipt that outlasts the limit may still land. A caller that
-    // asked for a limit gets that news as `ReceiptWaitLimitError`; any other keeps viem's timeout,
-    // which its error copy already reads as one.
+    // The operation went out. A lost receipt leaves it pending with no transaction hash yet.
+    // Keep the timeout type for callers that distinguish the receipt wait limit.
     const ownLimitMs = options.receiptWaitLimitMs ? TX_RECEIPT_TIMEOUT_MS : undefined;
     const receipt = await client
       .waitForUserOperationReceipt({ hash: operationHash, timeout: TX_RECEIPT_TIMEOUT_MS })
       .catch((error: unknown) => {
-        throw asReceiptWaitLimit(error, ownLimitMs);
+        throw pendingReceiptError(error, ownLimitMs);
       });
     if (
       receipt.userOpHash.toLowerCase() !== operationHash.toLowerCase() ||

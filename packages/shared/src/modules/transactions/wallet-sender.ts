@@ -48,7 +48,7 @@ import type { Address } from "../../types/domain";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { isCanonicalTransactionHash } from "./confirmation";
 import { type EstimateTransactionGas, needsGasHeadroom, walletGasLimit } from "./gas-headroom";
-import { waitForReceipt } from "./receipt-wait";
+import { pendingReceiptError, waitForReceipt } from "./receipt-wait";
 import { readWalletAnswer, untilAbandoned, type WalletAnswer } from "./wallet-answer";
 import { reconcileWalletBroadcast } from "./wallet-reconciliation";
 import { quoteWalletBatch } from "./wallet-batch-preflight";
@@ -63,7 +63,6 @@ import {
 import { assertLocalArbitrumForkWallet } from "./local-fork-safety";
 import {
   type AtomicBatchOptions,
-  asReceiptWaitLimit,
   TransactionReplacementError,
   assertTypedDataChain,
   TransactionRevertedError,
@@ -390,9 +389,8 @@ export class WalletSender implements TransactionSender {
       return { hash, sponsored: false, confirmation: "pending", awaiting: "safe-signers" };
     }
 
-    // Wait for on-chain confirmation, within the send's limit or else the
-    // sender's own, and verify the tx was not reverted. Past the limit the
-    // transaction is out and may still land: never a failure.
+    // Wait within the requested limit or the sender's default. A lost receipt
+    // leaves the submitted transaction pending.
     const limitMs = options.receiptWaitLimitMs || TX_RECEIPT_TIMEOUT_MS;
     let invalidReplacement: "cancelled" | "replaced" | undefined;
     let receipt: Awaited<ReturnType<NonNullable<WalletSenderDeps["waitForTransactionReceipt"]>>>;
@@ -407,7 +405,11 @@ export class WalletSender implements TransactionSender {
       });
     } catch (error) {
       if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
-      throw asReceiptWaitLimit(error, limitMs, hash);
+      throw pendingReceiptError(error, limitMs, {
+        hash,
+        sponsored: false,
+        confirmation: "pending",
+      });
     }
     if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
     if (receipt.status === "reverted") {

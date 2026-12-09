@@ -25,7 +25,7 @@ import {
   createSmartAccountClientResolver,
   invalidateSmartAccountClientResolver,
 } from "../../auth/smartAccountClientResolver";
-import type { ContractCall } from "../types";
+import { type ContractCall, TransactionConfirmationPendingError } from "../types";
 
 // ============================================
 // Import after mocks
@@ -286,12 +286,23 @@ describe("passkey chain routing", () => {
     );
   });
 
-  it("propagates receipt failures without resubmitting", async () => {
+  it("keeps the operation pending when its receipt read fails", async () => {
     const client = createFakeSmartAccountClient();
-    client.waitForUserOperationReceipt.mockRejectedValue(new Error("receipt unavailable"));
-    await expect(new PasskeySender(client).sendContractCall(TEST_CALL)).rejects.toThrow(
-      "receipt unavailable"
+    const cause = new Error("receipt unavailable");
+    client.waitForUserOperationReceipt.mockRejectedValue(cause);
+    const onBroadcastReference = vi.fn();
+    const onBroadcast = vi.fn();
+    const result = new PasskeySender(client).sendContractCall(TEST_CALL, {
+      onBroadcastReference,
+      onBroadcast,
+    });
+
+    await expect(result).rejects.toBeInstanceOf(TransactionConfirmationPendingError);
+    await expect(result).rejects.toMatchObject({ cause, submission: undefined });
+    expect(onBroadcastReference).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "user-operation", hash: MOCK_TX_HASH })
     );
+    expect(onBroadcast).not.toHaveBeenCalled();
     expect(client.sendUserOperation).toHaveBeenCalledOnce();
   });
 
