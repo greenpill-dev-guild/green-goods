@@ -149,6 +149,8 @@ export interface PoolConsoleController {
   charter: PoolCharterResolution;
   pauseReason: CommitmentReasonResolution;
   pendingCreates: CommitmentQueueState["pendingCreates"];
+  /** Rows for the pool list, including confirmed sends their index has yet to show. */
+  queuedCreationRows: CommitmentQueueState["pendingCreates"];
   /** Each display group's copies still waiting in this steward's queue, by job id. */
   queuedGroupCopies: ReadonlyMap<string, readonly string[]>;
   /** The group Finish Creating is sending, while it is. */

@@ -129,36 +129,38 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
                 row.groupDueDate ? promiseRowDueDetail(intl, BigInt(row.groupDueDate), now) : null
               }
               action={
-                // Stacked below 480px of row, so two acts take one button's width; with
-                // no gap their 44px finger boxes fill the 88px row exactly.
-                <span className="flex flex-col items-center @[480px]:flex-row @[480px]:gap-1">
-                  {row.discardable ? (
-                    <IconButton
-                      size="sm"
-                      aria-label={discardLabel}
-                      title={discardLabel}
-                      disabled={busyJobId !== null}
-                      onClick={() => void runQueued(row.jobId, acts.discardQueued)}
-                      icon={<RiDeleteBinLine aria-hidden="true" />}
-                    />
-                  ) : null}
-                  {/* A row that never tried has nothing to try again (A24). One the queue
+                phase.status !== "confirmed" && (
+                  // Stacked below 480px of row, so two acts take one button's width; with
+                  // no gap their 44px finger boxes fill the 88px row exactly.
+                  <span className="flex flex-col items-center @[480px]:flex-row @[480px]:gap-1">
+                    {row.discardable ? (
+                      <IconButton
+                        size="sm"
+                        aria-label={discardLabel}
+                        title={discardLabel}
+                        disabled={busyJobId !== null}
+                        onClick={() => void runQueued(row.jobId, acts.discardQueued)}
+                        icon={<RiDeleteBinLine aria-hidden="true" />}
+                      />
+                    ) : null}
+                    {/* A row that never tried has nothing to try again (A24). One the queue
                       refused can never send, so it offers Discard alone. */}
-                  {row.refusal ? null : (
-                    <IconButton
-                      emphasis="secondary"
-                      size="sm"
-                      aria-label={sendLabel}
-                      title={sendLabel}
-                      disabled={
-                        row.settlementDeferred || !isOnline || busyJobId !== null || expired
-                      }
-                      loading={busyJobId === row.jobId}
-                      onClick={() => void runQueued(row.jobId, acts.retryQueued)}
-                      icon={<SendGlyph aria-hidden="true" />}
-                    />
-                  )}
-                </span>
+                    {row.refusal ? null : (
+                      <IconButton
+                        emphasis="secondary"
+                        size="sm"
+                        aria-label={sendLabel}
+                        title={sendLabel}
+                        disabled={
+                          row.settlementDeferred || !isOnline || busyJobId !== null || expired
+                        }
+                        loading={busyJobId === row.jobId}
+                        onClick={() => void runQueued(row.jobId, acts.retryQueued)}
+                        icon={<SendGlyph aria-hidden="true" />}
+                      />
+                    )}
+                  </span>
+                )
               }
             />
             {/* The row leads with the phase's words; the line stays for screen

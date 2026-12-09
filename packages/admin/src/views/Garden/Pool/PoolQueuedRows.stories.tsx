@@ -73,6 +73,28 @@ export const Confirming: Story = {
   },
 };
 
+export const Rejected: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "failed", key: jobId }),
+    }),
+  },
+};
+
+export const SentAwaitingIndex: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "confirmed", key: jobId, hash: null }),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Sent", { exact: true })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  },
+};
+
 /** Its send gave up: Try Again in Send Now's place. */
 export const SendFailed: Story = {
   args: { rows: [{ ...QUEUED, failed: true }] },

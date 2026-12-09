@@ -736,11 +736,13 @@ describe("GardenPoolTab (W7)", () => {
         { ...queued, jobId: "job-b", title: "Seed swap", direction: "REQUEST" as const },
         { ...queued, jobId: "job-c", title: "Tool library" },
         { ...queued, jobId: "job-d", title: "Garden signs" },
+        { ...queued, jobId: "job-e", title: "Library shelves" },
       ],
       queuedPhase: (jobId: string) => {
         if (jobId === "job-b") return { status: "signing", key: jobId };
         if (jobId === "job-c") return { status: "failed", key: jobId };
         if (jobId === "job-d") return { status: "confirming", key: jobId, hash: "0x1234" };
+        if (jobId === "job-e") return { status: "confirmed", key: jobId, hash: null };
         return { status: "idle" };
       },
     });
@@ -754,6 +756,11 @@ describe("GardenPoolTab (W7)", () => {
     expect(pill(rows[1])).toHaveTextContent("Confirm in your wallet");
     expect(within(rows[1]).queryByText("Confirming…")).not.toBeInTheDocument();
     expect(pill(rows[3])).toHaveTextContent("Confirming…");
+    expect(pill(rows[4])).toHaveTextContent("Sent");
+    expect(phaseLine(rows[4])).toHaveTextContent(
+      "This row leaves once the index shows the promise"
+    );
+    expect(within(rows[4]).queryAllByRole("button")).toEqual([]);
     expect(phaseLine(rows[1])).toHaveAttribute("role", "status");
     expect(phaseLine(rows[1])).toHaveTextContent("Confirm in your wallet");
     expect(rows[1].querySelector(".gg-item-row-details")).toHaveTextContent(
