@@ -6,7 +6,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { IntlProvider } from "react-intl";
 import { type Config, WagmiContext } from "wagmi";
@@ -970,6 +970,54 @@ describe("usePoolConsoleController", () => {
     expect(mocks.reportError).toHaveBeenCalledTimes(1);
     expect(mocks.discardJob).toHaveBeenCalledWith("job-2");
     expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps a sent promise on its row until that promise is indexed", async () => {
+    const queryClient = testQueryClient();
+    seedControllerQueries(queryClient);
+    const createdId = COMMITMENT.commitmentId + 1n;
+    mocks.queueState.mockReturnValue(
+      queueState({
+        pendingCreates: [
+          {
+            jobId: "adm-166",
+            chainId: CHAIN_ID,
+            poolId: POOL_ID.toString(),
+            direction: "OFFER",
+            title: "Seed library shelves",
+            unitLabel: "shelves",
+            targetUnits: "1",
+            waitingForMembership: false,
+            failed: false,
+            discardable: true,
+            createdAt: 1,
+          },
+        ],
+      })
+    );
+    mocks.retryQueuedCommitmentJob.mockImplementationOnce(async (_jobId, _sender, report) => {
+      mocks.queueState.mockReturnValue(queueState());
+      report({ stage: "landed", txHash: null });
+      return createdId;
+    });
+    const { result } = renderController(queryClient);
+
+    await act(async () => {
+      await result.current.acts.retryQueued("adm-166");
+    });
+    expect(result.current.pendingCreates.map(({ jobId }) => jobId)).toEqual(["adm-166"]);
+    expect(result.current.queuedPhase("adm-166").status).toBe("confirmed");
+
+    const created = commitmentFixture({ commitmentId: createdId, poolId: POOL_ID });
+    await act(async () => {
+      queryClient.setQueryData(commitmentsKey, [COMMITMENT, created]);
+    });
+    await waitFor(() => {
+      expect(
+        result.current.commitments.filter((row) => row.commitmentId === createdId)
+      ).toHaveLength(1);
+      expect(result.current.pendingCreates).toEqual([]);
+    });
   });
 
   // Retry Transfer is one tap from its row: a failure used to reach only the logger, so the

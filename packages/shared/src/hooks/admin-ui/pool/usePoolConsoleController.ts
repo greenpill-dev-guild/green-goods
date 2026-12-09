@@ -16,7 +16,6 @@
 import { useCallback, useMemo } from "react";
 import type { PoolConsoleController } from "./controller.types";
 import { logger } from "../../../modules/app/logger";
-import { jobQueue } from "../../../modules/job-queue/default-instance";
 import { commitmentNeedsSeat } from "../../../modules/commitment-pooling/acts";
 import { selectPoolConsoleModel } from "../../../modules/commitment-pooling/pool-console";
 import { selectCommitmentSeat } from "../../../modules/commitment-pooling/selectors";
@@ -33,12 +32,7 @@ import type { Address } from "../../../types/domain";
 import { createMutationErrorHandler } from "../../../utils/errors/mutation-error-handler";
 import { useOnlineStatus } from "../../app/useOnlineStatus";
 import { usePrimaryAddress } from "../../auth/usePrimaryAddress";
-import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useCommitmentCycleNames } from "../../commitment-pooling/useCommitmentCycleNames";
-import {
-  retryQueuedCommitmentJob,
-  toActPhaseReport,
-} from "../../commitment-pooling/useCommitmentJobs";
 import { useCommitmentMetadata } from "../../commitment-pooling/useCommitmentMetadata";
 import { useCommitmentMutation } from "../../commitment-pooling/useCommitmentMutations";
 import {
@@ -54,6 +48,7 @@ import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimReque
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
 import { selectConsoleRead } from "./console-read";
 import { usePoolPayouts } from "./usePoolPayouts";
+import { usePoolQueuedCreations } from "./usePoolQueuedCreations";
 import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
 import { useClaimDecisions, useClaimDecisionVisit } from "./useClaimDecisions";
@@ -199,15 +194,20 @@ export function usePoolConsoleController(input: {
     return ids;
   }, [commitmentsQuery.commitments, viewer]);
 
-  const pendingCreates = useMemo(
-    () =>
-      poolId === undefined
-        ? []
-        : queue.pendingCreates.filter(
-            (row) => row.chainId === chainId && row.poolId === poolId.toString()
-          ),
-    [queue.pendingCreates, poolId, chainId]
-  );
+  const {
+    rows: pendingCreates,
+    retry: retryQueued,
+    discard: discardQueued,
+    phaseFor: queuedPhase,
+  } = usePoolQueuedCreations({
+    chainId,
+    garden,
+    poolId,
+    viewer,
+    queue,
+    commitments: commitmentsQuery.commitments,
+    reportError: reportQueuedSendError,
+  });
 
   const poolMutation = useCommitmentPoolMutation({ chainId });
   const commitmentMutation = useCommitmentMutation({ chainId });
@@ -216,14 +216,9 @@ export function usePoolConsoleController(input: {
   useClaimDecisionVisit(chainId, garden, visit === "begin");
   const claimDecisions = useClaimDecisions();
   const { approve: approveClaim, decline: declineClaim } = claimDecisions;
-  // Resume and a queued row's send are single signatures too: each says where
-  // it stands on the card it started from.
+  // Resume is a single signature whose phase stays on the card it started from.
   const poolAct = useTxActPhase();
   const trackPool = poolAct.track;
-  const queuedAct = useTxActPhase();
-  const trackQueued = queuedAct.trackReported;
-  const sender = useTransactionSender();
-  const refreshQueue = queue.refresh;
   // A group's copies that didn't send, and the one act that sends them (PRD-1022 D12).
   const finishing = useFinishCreating({ chainId, owner: viewer ?? null });
   const finishGroup = finishing.finish;
@@ -374,20 +369,7 @@ export function usePoolConsoleController(input: {
         }
         return declined;
       },
-      // The admin mounts no queue provider, so nothing sends a queued creation
-      // unless the steward does. The row is re-read either way: a failed retry
-      // changes what it says.
-      retryQueued: async (jobId: string) => {
-        try {
-          await trackQueued(jobId, (report) =>
-            retryQueuedCommitmentJob(jobId, sender, toActPhaseReport(report))
-          );
-        } catch (error) {
-          reportQueuedSendError(error, { gardenAddress: garden, metadata: { act: "retryQueued" } });
-        } finally {
-          refreshQueue();
-        }
-      },
+      retryQueued,
       finishCreating: async (displayGroupId: string) => {
         try {
           return await finishGroup(displayGroupId);
@@ -399,21 +381,7 @@ export function usePoolConsoleController(input: {
           return "blocked" as const;
         }
       },
-      // The queue refuses a row whose send may already be on chain, and a row on
-      // screen can go stale. Say so rather than leaving it sitting there.
-      discardQueued: async (jobId: string) => {
-        try {
-          const discarded = await jobQueue.discardJob(jobId);
-          if (!discarded) throw new Error("This one may already have been sent, so it was kept.");
-        } catch (error) {
-          reportQueuedSendError(error, {
-            gardenAddress: garden,
-            metadata: { act: "discardQueued" },
-          });
-        } finally {
-          refreshQueue();
-        }
-      },
+      discardQueued,
     }),
     [
       poolMutation,
@@ -426,12 +394,11 @@ export function usePoolConsoleController(input: {
       startVoucherBooking,
       resetVoucherStart,
       trackPool,
-      trackQueued,
+      retryQueued,
+      discardQueued,
       finishGroup,
       requirePool,
       garden,
-      sender,
-      refreshQueue,
     ]
   );
 
@@ -490,7 +457,7 @@ export function usePoolConsoleController(input: {
       claimDecisions.phase.status === "signing" || claimDecisions.phase.status === "confirming",
     voucherStartFor: voucherStart.progressFor,
     resumePhase: actPhaseFor(poolAct.phase, RESUME_POOL_ACT_KEY),
-    queuedPhase: (jobId: string) => actPhaseFor(queuedAct.phase, jobId),
+    queuedPhase,
     isActing: poolMutation.isPending || commitmentMutation.isPending,
     ...read,
     /** When the pool on screen was read, in milliseconds since the epoch. */
