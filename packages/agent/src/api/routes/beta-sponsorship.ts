@@ -1,11 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import {
   BETA_SPONSORSHIP_ORIGIN as betaOrigin,
-  BETA_SPONSORSHIP_PATH as sponsorshipPath,
   BETA_SPONSORSHIP_PROOF_LIFETIME as proofLifetimeSeconds,
   buildBetaSponsorshipMessage,
 } from "@green-goods/shared/public-contracts";
-import type { Hono } from "hono";
+import type { Handler, Hono } from "hono";
 import { isAddress, isAddressEqual, isHex } from "viem";
 import { arbitrum } from "viem/chains";
 import {
@@ -21,6 +20,7 @@ import { readLimitedJsonBody } from "../http/body";
 import { jsonNoStore } from "../http/responses";
 import { InMemoryPublicRateLimiter } from "../public-protection";
 
+const sponsorshipPath = "/api/beta/sponsorship";
 const challengePath = `${sponsorshipPath}/challenge`;
 
 export function registerBetaSponsorshipRoute(
@@ -36,16 +36,16 @@ export function registerBetaSponsorshipRoute(
   const expectedAuthorization = Buffer.from(`Bearer ${config.operatorToken}`);
   const limiter = new InMemoryPublicRateLimiter();
 
-  app.on("OPTIONS", [sponsorshipPath, challengePath], (c) => {
+  const preflight: Handler = (c) => {
     if (!config.testWallet || c.req.header("Origin") !== betaOrigin) return c.body(null, 403);
     c.header("Access-Control-Allow-Origin", betaOrigin);
     c.header("Access-Control-Allow-Methods", "POST");
     c.header("Access-Control-Allow-Headers", "Content-Type");
     c.header("Vary", "Origin");
     return c.body(null, 204);
-  });
+  };
 
-  app.on("POST", [sponsorshipPath, challengePath], async (c) => {
+  const handleSponsorship: Handler = async (c) => {
     const error = (
       status: number,
       code: number,
@@ -147,5 +147,10 @@ export function registerBetaSponsorshipRoute(
       // Transport errors can contain the upstream URL and its credential.
     }
     return error(502, -32002, "Paymaster request failed", request.id);
-  });
+  };
+
+  for (const path of [sponsorshipPath, challengePath]) {
+    app.options(path, preflight);
+    app.post(path, handleSponsorship);
+  }
 }

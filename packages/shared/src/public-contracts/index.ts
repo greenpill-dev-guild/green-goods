@@ -93,7 +93,6 @@ export * from "./voucher-awards";
 export * from "./service-issuer-desk";
 export {
   BETA_SPONSORSHIP_ORIGIN,
-  BETA_SPONSORSHIP_PATH,
   BETA_SPONSORSHIP_PROOF_LIFETIME,
   buildBetaSponsorshipMessage,
 } from "./beta-sponsorship";
