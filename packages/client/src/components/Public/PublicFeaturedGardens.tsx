@@ -75,7 +75,14 @@ function pickFeatured(
  */
 export function PublicFeaturedGardens() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const { ref: sectionRef, revealed } = useInViewReveal<HTMLElement>();
   const [failedImageKeys, setFailedImageKeys] = useState<ReadonlySet<string>>(() => new Set());
 

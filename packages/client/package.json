@@ -1,6 +1,6 @@
 {
   "name": "@green-goods/client",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -55,7 +55,6 @@
     "@babel/runtime": "8.1.0",
     "@reown/appkit": "1.8.24",
     "@rolldown/plugin-babel": "0.3.0",
-    "@sentry/vite-plugin": "11.11.0",
     "@storybook/react": "10.6.6",
     "@types/babel__core": "7.20.5",
     "@vitejs/plugin-react": "6.2.1",

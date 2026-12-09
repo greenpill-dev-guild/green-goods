@@ -7,7 +7,6 @@ vi.mock("vite", async (importOriginal) => ({
 }));
 vi.mock("../../../../../scripts/lib/env-parity.mjs", () => ({
   assertEnvParity: vi.fn(),
-  assertSentryDsnResolvable: vi.fn(),
   clearAlphaAnalyticsKeys: vi.fn(),
   dropVercelFrameworkVariables: vi.fn(),
 }));
@@ -48,6 +47,21 @@ describe("admin build runtime", () => {
 });
 
 describe("admin telemetry segmentation", () => {
+  it.each([
+    ["", false],
+    ["true", "hidden"],
+  ] as const)("emits source maps only on request (GG_ENABLE_SOURCEMAPS=%s)", async (requested, expected) => {
+    vi.stubEnv("SENTRY_AUTH_TOKEN", "unused-token-from-previous-builds");
+    vi.stubEnv("GG_ENABLE_SOURCEMAPS", requested);
+    vi.stubEnv("VERCEL_ENV", "production");
+
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "build",
+      mode: "production",
+    });
+    expect(config.build?.sourcemap).toBe(expected);
+  });
+
   it("hands the bundle its surface and release, and no test-traffic lists", async () => {
     vi.stubEnv("SENTRY_AUTH_TOKEN", "");
     vi.stubEnv("VITE_APP_VERSION", "3ee6594ef3e5");

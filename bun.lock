@@ -94,7 +94,7 @@
     },
     "packages/admin": {
       "name": "@green-goods/admin",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@green-goods/shared": "workspace:*",
         "@hookform/resolvers": "7.0.3",
@@ -127,7 +127,6 @@
       "devDependencies": {
         "@babel/core": "8.1.0",
         "@rolldown/plugin-babel": "0.3.0",
-        "@sentry/vite-plugin": "11.11.0",
         "@storybook/react": "10.6.6",
         "@types/babel__core": "7.20.5",
         "@vitejs/plugin-react": "6.2.1",
@@ -142,7 +141,7 @@
     },
     "packages/agent": {
       "name": "@green-goods/agent",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@green-goods/shared": "workspace:*",
         "@huggingface/transformers": "4.3.2",
@@ -170,7 +169,7 @@
     },
     "packages/client": {
       "name": "@green-goods/client",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@ethereum-attestation-service/eas-sdk": "2.10.0",
         "@green-goods/shared": "workspace:*",
@@ -212,7 +211,6 @@
         "@babel/runtime": "8.1.0",
         "@reown/appkit": "1.8.24",
         "@rolldown/plugin-babel": "0.3.0",
-        "@sentry/vite-plugin": "11.11.0",
         "@storybook/react": "10.6.6",
         "@types/babel__core": "7.20.5",
         "@vitejs/plugin-react": "6.2.1",
@@ -235,7 +233,7 @@
     },
     "packages/contracts": {
       "name": "@green-goods/contracts",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@chainlink/contracts-ccip": "^1.6.4",
         "@ethereum-attestation-service/eas-contracts": "1.9.0",
@@ -275,7 +273,7 @@
     },
     "packages/indexer": {
       "name": "@green-goods/indexer",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "envio": "3.16.0",
         "viem": "2.55.19",
@@ -298,7 +296,7 @@
     },
     "packages/shared": {
       "name": "@green-goods/shared",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@green-goods/contracts": "workspace:*",
         "@hypercerts-org/contracts": "^2.0.0-alpha.0",
@@ -2009,8 +2007,6 @@
     "@sentry/types": ["@sentry/types@5.30.0", "", {}, "sha512-R8xOqlSTZ+htqrfteCWU5Nk0CDN5ApUTvrlvBuiH1DyP6czDZ4ktbZB0hAgBlVcK0U+qpD3ag3Tqqpa5Q67rPw=="],
 
     "@sentry/utils": ["@sentry/utils@5.30.0", "", { "dependencies": { "@sentry/types": "5.30.0", "tslib": "^1.9.3" } }, "sha512-zaYmoH0NWWtvnJjC9/CBseXMtKHm/tm40sz3YfJRxeQjyzRqNQPgivpd9R/oDJCYj999mzdW382p/qi2ypjLww=="],
-
-    "@sentry/vite-plugin": ["@sentry/vite-plugin@11.11.0", "", { "dependencies": { "@sentry/bundler-plugins": "11.11.0" } }, "sha512-2mTYahcev74yoQJ8qENMdBS6aQ3QzFn3vWL0d7SxdQP9nDko9qwK65GjFMtmgF6+spMW5JdjJOt/dvgh3CSJIw=="],
 
     "@sideway/address": ["@sideway/address@4.1.5", "", { "dependencies": { "@hapi/hoek": "^9.0.0" } }, "sha512-IqO/DUQHUkPeixNQ8n0JA6102hT9CmaljNTPmQ1u8MEhBo/R4Q8eKLN/vGZxuebwOroDB4cbpjheD4+/sKFK4Q=="],
 

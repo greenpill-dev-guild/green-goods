@@ -38,6 +38,8 @@ export const publicKeys = {
 
   /** Public gardens list (sites). */
   gardens: (chainId: number) => ["greengoods", "public", "gardens", chainId] as const,
+  gardenDiscovery: (chainId: number) =>
+    ["greengoods", "public", "gardens", chainId, "discovery"] as const,
 
   /** Single public garden detail by slug or address. */
   gardenDetail: (slugOrAddress: string, chainId: number) =>

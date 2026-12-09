@@ -123,10 +123,14 @@ describe("PublicFeaturedGardens", () => {
   });
 
   it("keeps the four editorial selections in order even when a banner fails", () => {
-    const names = ["TAS HUB", "GreenSofa", "Vida Verde", "Rifai Sicilia"];
-    const selected = publicCuration.featuredGardens.map((id, index) =>
-      makeGarden({ id: id.toLowerCase(), name: names[index] })
-    );
+    const names = ["TAS HUB", "GreenSofa", "Rifai Sicilia", "The Dignity Project in Vrygrond"];
+    const selected = publicCuration.featuredGardens
+      .slice(0, 3)
+      .map((id, index) => makeGarden({ id: id.toLowerCase(), name: names[index] }));
+    selected.push({
+      ...makeGarden({ id: "0x9422a799e04d70e23335730f8c61dc4cf682f84e", name: names[3] }),
+      actionCount: 0,
+    });
     mockUsePublicGardens.mockReturnValue({
       data: [makeGarden({ id: "0xextra", lastActivityAt: 9_999_999_999 }), ...selected.reverse()],
       isLoading: false,

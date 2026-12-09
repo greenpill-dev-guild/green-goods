@@ -38,19 +38,27 @@ import type { Address } from "../types/domain";
 /** Public evidence and proof counters use lifetime approved work with no recency cutoff. */
 const PUBLIC_GARDEN_MIN_APPROVED_WORK = 1;
 
+// Dignity is approved for public discovery ahead of its first approved submission.
+const DIGNITY_GARDEN_ADDRESS = "0x9422a799e04d70e23335730f8c61dc4cf682f84e";
+
 /** Apply after reading approved work, never to pending or rejected submissions. */
 export function filterGardensWithApprovedWork<T extends { id: string }>(
   gardens: readonly T[],
-  approvedWorks: readonly { gardenAddress: string }[]
+  approvedWorks: readonly { gardenAddress: string }[],
+  options: { includeEditorialListings?: boolean } = {}
 ): T[] {
   const counts = new Map<string, number>();
   for (const work of approvedWorks) {
     const address = work.gardenAddress.toLowerCase();
     counts.set(address, (counts.get(address) ?? 0) + 1);
   }
-  return gardens.filter(
-    (garden) => (counts.get(garden.id.toLowerCase()) ?? 0) >= PUBLIC_GARDEN_MIN_APPROVED_WORK
-  );
+  return gardens.filter((garden) => {
+    const address = garden.id.toLowerCase();
+    return (
+      (counts.get(address) ?? 0) >= PUBLIC_GARDEN_MIN_APPROVED_WORK ||
+      (options.includeEditorialListings === true && address === DIGNITY_GARDEN_ADDRESS)
+    );
+  });
 }
 
 interface CuratedGarden {

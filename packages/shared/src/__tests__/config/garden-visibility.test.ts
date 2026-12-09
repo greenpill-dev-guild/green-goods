@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  filterGardensWithApprovedWork,
   GARDENS_HIDDEN_EVERYWHERE,
   GARDENS_HIDDEN_FROM_EDITORIAL,
   isGardenHiddenEverywhere,
@@ -26,6 +27,7 @@ const TAS_HUB = "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3";
 const COMMUNITY_GARDEN = "0xf401f34378384713222d1d21f63359cc4E8a858a";
 const AIYELOJA = "0xF7b892886998DAe960D64a9db488336684F137A0";
 const MAMA_GARDENS = "0x35077CaF6fBef1d5677d318a198C9c47C61bb976";
+const DIGNITY = "0x9422A799e04D70E23335730f8c61Dc4Cf682f84E";
 
 const garden = (id: string, name = "A Garden", location = "Somewhere") => ({
   id,
@@ -34,6 +36,19 @@ const garden = (id: string, name = "A Garden", location = "Somewhere") => ({
 });
 
 describe("config/garden-visibility", () => {
+  it("includes Dignity before its first approval only in editorial discovery", () => {
+    const dignity = garden(DIGNITY);
+    const tasHub = garden(TAS_HUB);
+    const anotherGarden = garden("0xother");
+    const gardens = [dignity, tasHub, anotherGarden];
+    const works = [{ gardenAddress: TAS_HUB.toLowerCase() }];
+
+    expect(filterGardensWithApprovedWork(gardens, works)).toEqual([tasHub]);
+    expect(
+      filterGardensWithApprovedWork(gardens, works, { includeEditorialListings: true })
+    ).toEqual([dignity, tasHub]);
+  });
+
   describe("curated lists", () => {
     it("gives every entry a reason", () => {
       for (const entry of [...GARDENS_HIDDEN_EVERYWHERE, ...GARDENS_HIDDEN_FROM_EDITORIAL]) {
