@@ -167,6 +167,7 @@
         "packages/shared/src/modules/commitment-pooling/reward-pay-send.ts",
         "packages/shared/src/modules/commitment-pooling/reward-safe-sync.ts",
         "packages/shared/src/modules/commitment-pooling/reward-safe-top-up.ts",
+        "packages/shared/src/modules/commitment-pooling/reward-safe-top-up-state.ts",
         "packages/shared/src/modules/commitment-pooling/service-access-live-submission.ts",
         "packages/shared/src/modules/commitment-pooling/service-access-live.ts",
         "packages/shared/src/modules/commitment-pooling/service-issuer-approval.ts",

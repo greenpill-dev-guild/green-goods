@@ -50,6 +50,7 @@ export interface RewardSafeTopUpDialogProps {
   onSwitchNetwork: () => void | Promise<unknown>;
   onSend: (amount: bigint) => void | Promise<unknown>;
   onCheckStatus: () => void | Promise<unknown>;
+  onClearUnconfirmed?: () => void;
   onReset: () => void;
   initialStep?: "amount" | "review";
   initialAmount?: string;
@@ -95,6 +96,7 @@ export function RewardSafeTopUpDialog({
   onSwitchNetwork,
   onSend,
   onCheckStatus,
+  onClearUnconfirmed,
   onReset,
   initialStep = "amount",
   initialAmount = "",
@@ -177,8 +179,8 @@ export function RewardSafeTopUpDialog({
     void onSend(effectiveAmount);
   };
 
-  const handleTopUpAgain = () => {
-    onReset();
+  const resetToAmountStep = (action: () => void) => {
+    action();
     setAmountInput("");
     setSubmittedEmpty(false);
     setStep("amount");
@@ -203,7 +205,10 @@ export function RewardSafeTopUpDialog({
     onSwitchNetwork: () => void onSwitchNetwork(),
     onSend: handleSend,
     onCheckStatus: () => void onCheckStatus(),
-    onTopUpAgain: handleTopUpAgain,
+    onClearUnconfirmed: onClearUnconfirmed
+      ? () => resetToAmountStep(onClearUnconfirmed)
+      : undefined,
+    onTopUpAgain: () => resetToAmountStep(onReset),
   });
 
   return (
@@ -336,6 +341,7 @@ export function RewardSafeTopUpModal({
       onSwitchNetwork={topUp.switchToArbitrum}
       onSend={topUp.sendTopUp}
       onCheckStatus={topUp.checkStatus}
+      onClearUnconfirmed={topUp.clearUnconfirmed}
       onReset={topUp.reset}
     />
   );

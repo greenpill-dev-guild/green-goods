@@ -54,6 +54,7 @@ const meta: Meta<typeof RewardSafeTopUpDialog> = {
     onSwitchNetwork: fn(),
     onSend: fn(),
     onCheckStatus: fn(),
+    onClearUnconfirmed: fn(),
     onReset: fn(),
   },
 };
@@ -149,6 +150,26 @@ export const UnconfirmedTransaction: Story = {
     await expect(within(dialog).queryByRole("button", { name: /Send/i })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: "Check Status" }));
     await expect(args.onCheckStatus).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Restored after reload while wallet prompt was open: no hash, guides wallet check and explicit clear. */
+export const UnconfirmedWithoutHash: Story = {
+  args: {
+    txState: {
+      status: "unconfirmed",
+      amount: 50_000_000n,
+      transactionHash: null,
+      explorerUrl: null,
+    },
+  },
+  play: async ({ args }) => {
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(within(dialog).getByText("Check your wallet before sending again")).toBeVisible();
+    await expect(within(dialog).queryByRole("button", { name: /Send/i })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Clear Notice" }));
+    await expect(args.onClearUnconfirmed).toHaveBeenCalledTimes(1);
   },
 };
 

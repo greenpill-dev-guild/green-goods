@@ -14,6 +14,7 @@ import { rewardUsdcToken } from "../../../modules/commitment-pooling/reward-legs
 import { WalletChainMismatchError } from "../../../modules/transactions/chain-guard";
 import {
   ReceiptWaitLimitError,
+  TransactionReplacementError,
   TransactionRevertedError,
   type TransactionSender,
 } from "../../../modules/transactions/types";
@@ -275,5 +276,105 @@ describe("sendRewardSafeTopUp", () => {
       explorerUrl: rewardSafeTxExplorerUrl(TX_HASH, 42161),
     });
     expect(sender.sendContractCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a repriced replacement with a successful receipt as confirmed using the replacement hash", async () => {
+    const REPLACEMENT_HASH = `0x${"f9".repeat(32)}` as Hex;
+    const sender = mockSender(async (_call, options) => {
+      await options?.onBeforeBroadcast?.();
+      await options?.onBroadcast?.(TX_HASH);
+      throw Object.assign(new Error("Transaction was replaced"), {
+        name: "TransactionReplacementError",
+        reason: "repriced",
+        transaction: { hash: REPLACEMENT_HASH },
+        transactionReceipt: { status: "success", transactionHash: REPLACEMENT_HASH },
+      });
+    });
+
+    const outcome = await sendRewardSafeTopUp({
+      sender,
+      chain: mockChain(),
+      chainId: 42161,
+      garden: REGISTERED_GARDEN,
+      account: STEWARD,
+      amount: 25_000_000n,
+      walletChainId: 42161,
+    });
+
+    expect(outcome.status).toBe("confirmed");
+    if (outcome.status !== "confirmed") return;
+    expect(outcome.transactionHash).toBe(REPLACEMENT_HASH);
+    expect(outcome.explorerUrl).toBe(rewardSafeTxExplorerUrl(REPLACEMENT_HASH, 42161));
+  });
+
+  it("treats a cancelled replacement as declined", async () => {
+    const sender = mockSender(async (_call, options) => {
+      await options?.onBeforeBroadcast?.();
+      await options?.onBroadcast?.(TX_HASH);
+      throw new TransactionReplacementError("cancelled");
+    });
+
+    const outcome = await sendRewardSafeTopUp({
+      sender,
+      chain: mockChain(),
+      chainId: 42161,
+      garden: REGISTERED_GARDEN,
+      account: STEWARD,
+      amount: 25_000_000n,
+      walletChainId: 42161,
+    });
+
+    expect(outcome.status).toBe("declined");
+  });
+
+  it("keeps the original hash unconfirmed when replaced by a different call or unknown replacement", async () => {
+    const OTHER_HASH = `0x${"e8".repeat(32)}` as Hex;
+    const replacedSender = mockSender(async (_call, options) => {
+      await options?.onBeforeBroadcast?.();
+      await options?.onBroadcast?.(TX_HASH);
+      throw Object.assign(new TransactionReplacementError("replaced"), {
+        reason: "replaced",
+        transaction: { hash: OTHER_HASH },
+        transactionReceipt: { status: "success", transactionHash: OTHER_HASH },
+      });
+    });
+
+    const replacedOutcome = await sendRewardSafeTopUp({
+      sender: replacedSender,
+      chain: mockChain(),
+      chainId: 42161,
+      garden: REGISTERED_GARDEN,
+      account: STEWARD,
+      amount: 25_000_000n,
+      walletChainId: 42161,
+    });
+
+    expect(replacedOutcome.status).toBe("unconfirmed");
+    if (replacedOutcome.status !== "unconfirmed") return;
+    expect(replacedOutcome.transactionHash).toBe(TX_HASH);
+    expect(replacedOutcome.explorerUrl).toBe(rewardSafeTxExplorerUrl(TX_HASH, 42161));
+
+    const unknownReasonSender = mockSender(async (_call, options) => {
+      await options?.onBeforeBroadcast?.();
+      await options?.onBroadcast?.(TX_HASH);
+      throw Object.assign(new Error("Replaced"), {
+        name: "TransactionReplacementError",
+        reason: "unknown-reason",
+      });
+    });
+
+    const unknownOutcome = await sendRewardSafeTopUp({
+      sender: unknownReasonSender,
+      chain: mockChain(),
+      chainId: 42161,
+      garden: REGISTERED_GARDEN,
+      account: STEWARD,
+      amount: 25_000_000n,
+      walletChainId: 42161,
+    });
+
+    expect(unknownOutcome.status).toBe("unconfirmed");
+    if (unknownOutcome.status !== "unconfirmed") return;
+    expect(unknownOutcome.transactionHash).toBe(TX_HASH);
   });
 });

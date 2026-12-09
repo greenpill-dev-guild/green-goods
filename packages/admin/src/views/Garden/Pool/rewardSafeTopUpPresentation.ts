@@ -116,6 +116,7 @@ export interface BuildTopUpActionsInput {
   onSwitchNetwork: () => void;
   onSend: () => void;
   onCheckStatus: () => void;
+  onClearUnconfirmed?: () => void;
   onTopUpAgain: () => void;
 }
 
@@ -129,7 +130,20 @@ export function buildTopUpDialogActions(input: BuildTopUpActionsInput): SheetAct
   const cancelLabel = intl.formatMessage({ id: "app.common.cancel", defaultMessage: "Cancel" });
 
   if (!hasTarget) {
-    return { primary: { label: doneLabel, onClick: input.onClose } };
+    return {
+      primary: { label: doneLabel, onClick: input.onClose },
+      ...(input.onClearUnconfirmed
+        ? {
+            secondary: {
+              label: intl.formatMessage({
+                id: "hub.garden.pool.topUp.clearUnconfirmed",
+                defaultMessage: "Clear Notice",
+              }),
+              onClick: input.onClearUnconfirmed,
+            },
+          }
+        : {}),
+    };
   }
 
   if (txState.status === "waiting-wallet") {
@@ -171,7 +185,20 @@ export function buildTopUpDialogActions(input: BuildTopUpActionsInput): SheetAct
         secondary: { label: doneLabel, onClick: input.onClose },
       };
     }
-    return { primary: { label: doneLabel, onClick: input.onClose } };
+    return {
+      primary: { label: doneLabel, onClick: input.onClose },
+      ...(input.onClearUnconfirmed
+        ? {
+            secondary: {
+              label: intl.formatMessage({
+                id: "hub.garden.pool.topUp.clearUnconfirmed",
+                defaultMessage: "Clear Notice",
+              }),
+              onClick: input.onClearUnconfirmed,
+            },
+          }
+        : {}),
+    };
   }
 
   if (txState.status === "confirmed") {

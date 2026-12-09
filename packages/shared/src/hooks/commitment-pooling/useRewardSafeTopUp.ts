@@ -10,7 +10,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount, useConfig } from "wagmi";
 import { type FormatMessageFn, toastService } from "../../components/toast";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
@@ -25,6 +25,7 @@ import {
   sendRewardSafeTopUp,
 } from "../../modules/commitment-pooling/reward-safe-top-up";
 import {
+  clearPendingRewardSafeTopUpsForAccount,
   isRewardSafeTopUpPending,
   readPendingRewardSafeTopUp,
   type RewardSafeTopUpSendResult,
@@ -79,6 +80,7 @@ export interface RewardSafeTopUpController {
   canSend: boolean;
   sendTopUp: (amount: bigint) => Promise<RewardSafeTopUpSendResult>;
   checkStatus: () => Promise<RewardSafeTopUpCheckOutcome | null>;
+  clearUnconfirmed: () => void;
   reset: () => void;
 }
 
@@ -96,18 +98,12 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
   const { target, unavailableReason, hasRegisteredSafe } = safeRead;
 
   const walletBalanceEnabled = enabled && target !== null && account !== null;
-  const walletBalanceKey = useMemo(
-    () =>
-      commitmentPoolingKeys.rewardSafeWalletBalance(
-        target?.chainId ?? chainId,
-        account ?? "",
-        target?.token.address ?? ""
-      ),
-    [account, chainId, target]
-  );
-
   const walletBalanceQuery = useQuery({
-    queryKey: walletBalanceKey,
+    queryKey: commitmentPoolingKeys.rewardSafeWalletBalance(
+      target?.chainId ?? chainId,
+      account ?? "",
+      target?.token.address ?? ""
+    ),
     queryFn: () => {
       if (!target || !account) throw new Error("Connected wallet and registered Safe required");
       return createRewardSafeTopUpChain(target.chainId).balance(target.token.address, account);
@@ -126,11 +122,17 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const inFlightRef = useRef(false);
   const activeScopeRef = useRef<string | null>(scopeKey);
+  const previousAccountRef = useRef<Address | null>(account);
   activeScopeRef.current = scopeKey;
 
   useEffect(() => {
+    const previous = previousAccountRef.current;
+    previousAccountRef.current = account;
+    if (previous && (!account || previous.toLowerCase() !== account.toLowerCase())) {
+      clearPendingRewardSafeTopUpsForAccount(previous);
+    }
     setTxStateRaw(readPendingRewardSafeTopUp(scopeKey) ?? { status: "idle" });
-  }, [scopeKey]);
+  }, [account, scopeKey]);
 
   const setScopedState = useCallback((forScope: string | null, next: RewardSafeTopUpState) => {
     writePendingRewardSafeTopUp(forScope, next);
@@ -190,10 +192,13 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
 
   const sendTopUp = useCallback(
     async (amount: bigint): Promise<RewardSafeTopUpSendResult> => {
-      if (inFlightRef.current || isRewardSafeTopUpPending(txState)) {
+      const existing = isRewardSafeTopUpPending(txState)
+        ? txState
+        : readPendingRewardSafeTopUp(scopeKey);
+      if (inFlightRef.current || existing) {
         const hash =
-          txState.status === "pending-tx" || txState.status === "unconfirmed"
-            ? txState.transactionHash
+          existing && (existing.status === "pending-tx" || existing.status === "unconfirmed")
+            ? existing.transactionHash
             : null;
         return { status: "already-pending", transactionHash: hash };
       }
@@ -292,6 +297,12 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
     }
   }, [account, formatMessage, invalidateBalances, scopeKey, setScopedState, target, txState]);
 
+  const clearUnconfirmed = useCallback(() => {
+    if (inFlightRef.current) return;
+    if (txState.status !== "unconfirmed" || txState.transactionHash !== null) return;
+    setScopedState(scopeKey, { status: "idle" });
+  }, [scopeKey, setScopedState, txState]);
+
   const reset = useCallback(() => {
     if (inFlightRef.current || isRewardSafeTopUpPending(txState)) return;
     setScopedState(scopeKey, { status: "idle" });
@@ -333,6 +344,7 @@ export function useRewardSafeTopUp(input: UseRewardSafeTopUpInput): RewardSafeTo
       !hasPendingSubmission,
     sendTopUp,
     checkStatus,
+    clearUnconfirmed,
     reset,
   };
 }

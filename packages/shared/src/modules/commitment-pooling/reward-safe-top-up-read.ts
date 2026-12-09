@@ -14,7 +14,13 @@ import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import { getBlockExplorer } from "../../utils/blockchain/chain-registry";
 import { getGardenRewardSafe } from "../../utils/blockchain/contracts";
-import type { ParsedContractError } from "../../utils/errors/contract-errors";
+import {
+  formatErrorForToast,
+  type ParsedContractError,
+  parseContractError,
+} from "../../utils/errors/contract-errors";
+import { logger } from "../app/logger";
+import { TransactionRevertedError } from "../transactions/types";
 import { rewardUsdcToken } from "./reward-legs";
 import { createRewardPayChain } from "./reward-safe-chain";
 
@@ -271,4 +277,48 @@ export function createRewardSafeTopUpChain(
       }
     },
   };
+}
+
+/**
+ * Checks the on-chain receipt status of a previously submitted top-up transaction
+ * without sending a new transaction.
+ */
+export async function checkRewardSafeTopUpStatus(input: {
+  chain: RewardSafeTopUpChain;
+  transactionHash: Hex;
+  chainId?: number;
+}): Promise<RewardSafeTopUpCheckOutcome> {
+  const chainId = input.chainId ?? REWARD_SAFE_TOP_UP_CHAIN_ID;
+  const explorerUrl = rewardSafeTxExplorerUrl(input.transactionHash, chainId);
+  try {
+    const read = await input.chain.transactionReceipt(input.transactionHash);
+    if (read.status === "confirmed") {
+      return {
+        status: "confirmed",
+        transactionHash: read.transactionHash,
+        explorerUrl: rewardSafeTxExplorerUrl(read.transactionHash, chainId),
+      };
+    }
+    if (read.status === "reverted") {
+      const parsedError = parseContractError(new TransactionRevertedError(read.transactionHash));
+      return {
+        status: "reverted",
+        transactionHash: read.transactionHash,
+        explorerUrl: rewardSafeTxExplorerUrl(read.transactionHash, chainId),
+        parsedError,
+        toast: formatErrorForToast(parsedError),
+      };
+    }
+    return { status: "pending", transactionHash: input.transactionHash, explorerUrl };
+  } catch (error) {
+    logger.warn("Reward Safe top-up receipt check failed", { error, chainId });
+    const parsedError = parseContractError(error);
+    return {
+      status: "check-failed",
+      transactionHash: input.transactionHash,
+      explorerUrl,
+      parsedError,
+      toast: formatErrorForToast(parsedError),
+    };
+  }
 }

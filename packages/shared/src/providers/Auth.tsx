@@ -24,6 +24,7 @@ import {
 } from "../hooks/auth/useWalletSignInActions";
 import { logger } from "../modules/app/logger";
 import type { OpenfortEmailSession } from "../modules/auth/openfort-wallet";
+import { clearPendingRewardSafeTopUps } from "../modules/commitment-pooling/reward-safe-top-up-state";
 import { useJoinRequestCountGrantStore } from "../stores/useJoinRequestCountGrantStore";
 import {
   clearSessionForSignOut,
@@ -407,13 +408,12 @@ export function AuthProvider({ children, adapters, openfort }: AuthProviderProps
     if (walletModal.isOpen() || manualWalletLoginPendingRef.current || isConnecting)
       walletModal.close();
     walletRestore.clear();
-    // The one join-request credential a browser keeps ends with the session.
+    // The one join-request credential and pending top-up guards end with the session.
     useJoinRequestCountGrantStore.getState().clearAll();
-
+    clearPendingRewardSafeTopUps();
     // A late connector event must not revive the ended session.
     walletRestoreAttemptedRef.current = true;
     manualWalletLoginPendingRef.current = false;
-
     // Keep cached reads. Rebuild local work projections for the next account
     // from its own IndexedDB jobs, without deleting those jobs or drafts.
     queryClient.removeQueries({

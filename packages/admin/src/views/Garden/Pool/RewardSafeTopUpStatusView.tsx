@@ -131,10 +131,15 @@ export function RewardSafeTopUpStatusView({
                     id: "hub.garden.pool.topUp.unconfirmedSafeSignersTitle",
                     defaultMessage: "Waiting for the Safe's signers",
                   })
-                : formatMessage({
-                    id: "hub.garden.pool.topUp.unconfirmedTitle",
-                    defaultMessage: "Still confirming...",
-                  })
+                : txState.transactionHash
+                  ? formatMessage({
+                      id: "hub.garden.pool.topUp.unconfirmedTitle",
+                      defaultMessage: "Still confirming...",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.topUp.unconfirmedNoHashTitle",
+                      defaultMessage: "Check your wallet before sending again",
+                    })
             }
           >
             {txState.transactionHash
@@ -150,7 +155,7 @@ export function RewardSafeTopUpStatusView({
                   {
                     id: "hub.garden.pool.topUp.unconfirmedNoHashBody",
                     defaultMessage:
-                      "Your transfer of {amount} USDC may still be pending. Refresh the Safe balance before sending again.",
+                      "Your transfer of {amount} USDC was interrupted before a transaction hash was recorded. Check your wallet's activity and the Safe balance before clearing this notice or sending again.",
                   },
                   { amount: amountText }
                 )}

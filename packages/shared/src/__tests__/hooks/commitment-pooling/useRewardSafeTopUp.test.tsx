@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hex } from "viem";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
 import { useRewardSafeTopUp } from "../../../hooks/commitment-pooling/useRewardSafeTopUp";
-import { clearPendingRewardSafeTopUps } from "../../../modules/commitment-pooling/reward-safe-top-up-state";
+import { logger } from "../../../modules/app/logger";
+import {
+  clearPendingRewardSafeTopUps,
+  REWARD_SAFE_TOP_UP_STORAGE_PREFIX,
+  rewardSafeTopUpScopeKey,
+} from "../../../modules/commitment-pooling/reward-safe-top-up-state";
 import {
   ReceiptWaitLimitError,
   TransactionRevertedError,
@@ -83,6 +88,7 @@ function mockSender(sendContractCall: TransactionSender["sendContractCall"]): Tr
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   clearPendingRewardSafeTopUps();
   state.account = STEWARD;
   state.authMode = "wallet";
@@ -286,5 +292,135 @@ describe("useRewardSafeTopUp", () => {
       const outcome = await lowBalance.result.current.sendTopUp(50_000_000n);
       expect(outcome).toMatchObject({ status: "refused", reason: "insufficient-balance" });
     });
+  });
+
+  it("persists pending record in sessionStorage across reload, blocks duplicate send, and clears on confirmed check", async () => {
+    const scopeKey = rewardSafeTopUpScopeKey(42161, REGISTERED_GARDEN, STEWARD)!;
+    const storageKey = `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}${scopeKey}`;
+    const sendFn = vi.fn<TransactionSender["sendContractCall"]>(async (_call, options) => {
+      await options?.onBeforeBroadcast?.();
+      await options?.onBroadcast?.(TX_HASH);
+      throw new ReceiptWaitLimitError(60_000, { hash: TX_HASH });
+    });
+    state.sender = mockSender(sendFn);
+    state.transactionReceipt.mockResolvedValueOnce({
+      status: "confirmed",
+      transactionHash: TX_HASH,
+    });
+
+    const first = renderHookWithQueryClient(() =>
+      useRewardSafeTopUp({ chainId: 42161, garden: REGISTERED_GARDEN })
+    );
+    await act(async () => {
+      await first.result.current.sendTopUp(30_000_000n);
+    });
+
+    const raw = sessionStorage.getItem(storageKey);
+    expect(raw).not.toBeNull();
+    expect(JSON.parse(raw!)).toMatchObject({
+      scopeKey,
+      status: "unconfirmed",
+      transactionHash: TX_HASH,
+      amount: "30000000",
+    });
+
+    // Simulate reload: unmount and remount fresh hook instance reading from sessionStorage.
+    first.unmount();
+    const reloaded = renderHookWithQueryClient(() =>
+      useRewardSafeTopUp({ chainId: 42161, garden: REGISTERED_GARDEN })
+    );
+    expect(reloaded.result.current.txState).toMatchObject({
+      status: "unconfirmed",
+      transactionHash: TX_HASH,
+      amount: 30_000_000n,
+    });
+    expect(reloaded.result.current.canSend).toBe(false);
+
+    // Explicit clear is refused when a transaction hash exists; duplicate send is blocked.
+    act(() => {
+      reloaded.result.current.clearUnconfirmed();
+    });
+    expect(reloaded.result.current.txState.status).toBe("unconfirmed");
+    await act(async () => {
+      const dup = await reloaded.result.current.sendTopUp(30_000_000n);
+      expect(dup).toEqual({ status: "already-pending", transactionHash: TX_HASH });
+    });
+    expect(sendFn).toHaveBeenCalledTimes(1);
+
+    // Confirmed status check clears the persisted record.
+    await act(async () => {
+      expect((await reloaded.result.current.checkStatus())?.status).toBe("confirmed");
+    });
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("restores a wallet-prompt reload without a hash as unconfirmed and allows explicit clear", async () => {
+    const scopeKey = rewardSafeTopUpScopeKey(42161, REGISTERED_GARDEN, STEWARD)!;
+    const storageKey = `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}${scopeKey}`;
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        scopeKey,
+        status: "waiting-wallet",
+        transactionHash: null,
+        amount: "25000000",
+        timestamp: Date.now(),
+      })
+    );
+
+    const { result } = renderHookWithQueryClient(() =>
+      useRewardSafeTopUp({ chainId: 42161, garden: REGISTERED_GARDEN })
+    );
+    expect(result.current.txState).toEqual({
+      status: "unconfirmed",
+      amount: 25_000_000n,
+      transactionHash: null,
+      explorerUrl: null,
+    });
+    expect(result.current.canSend).toBe(false);
+
+    act(() => {
+      result.current.clearUnconfirmed();
+    });
+    expect(result.current.txState).toEqual({ status: "idle" });
+    expect(result.current.canSend).toBe(true);
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("ignores corrupt sessionStorage values, logs a warning, and clears persisted records on account change", () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const scopeKey = rewardSafeTopUpScopeKey(42161, REGISTERED_GARDEN, STEWARD)!;
+    const storageKey = `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}${scopeKey}`;
+
+    sessionStorage.setItem(storageKey, "{not-valid-json");
+    const first = renderHookWithQueryClient(() =>
+      useRewardSafeTopUp({ chainId: 42161, garden: REGISTERED_GARDEN })
+    );
+    expect(first.result.current.txState).toEqual({ status: "idle" });
+    expect(warnSpy).toHaveBeenCalled();
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+    first.unmount();
+
+    // Persist a valid pending record, then sign out (account -> null) and verify it clears.
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        scopeKey,
+        status: "unconfirmed",
+        transactionHash: TX_HASH,
+        amount: "10000000",
+        timestamp: Date.now(),
+      })
+    );
+    const mounted = renderHookWithQueryClient(() =>
+      useRewardSafeTopUp({ chainId: 42161, garden: REGISTERED_GARDEN })
+    );
+    expect(mounted.result.current.txState.status).toBe("unconfirmed");
+
+    state.account = null;
+    mounted.rerender();
+    expect(mounted.result.current.txState).toEqual({ status: "idle" });
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+    warnSpy.mockRestore();
   });
 });

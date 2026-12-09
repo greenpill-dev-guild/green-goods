@@ -14,6 +14,7 @@ import {
 } from "../../../hooks/blockchain/useRecentRecipients";
 import { DEFAULT_GARDEN_FILTERS } from "../../../hooks/garden/useFilteredGardens";
 import { PENDING_WORK_APPROVAL_STORAGE_KEY } from "../../../hooks/work/useWorkApprovalLifecycle";
+import { REWARD_SAFE_TOP_UP_STORAGE_PREFIX } from "../../../modules/commitment-pooling/reward-safe-top-up-state";
 import { AuthGate } from "../../../providers/AuthGate";
 import {
   DEV_MOCK_AUTH_ADDRESSES,
@@ -46,6 +47,16 @@ function leaveTraces() {
   addRecentRecipient(CAROL, "for the seed swap");
   // A work approval whose receipt the last account was still waiting on.
   localStorage.setItem(PENDING_WORK_APPROVAL_STORAGE_KEY, JSON.stringify({ version: 1 }));
+  sessionStorage.setItem(
+    `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}42161:${GARDEN}:${ALICE.toLowerCase()}`,
+    JSON.stringify({
+      scopeKey: `42161:${GARDEN}:${ALICE.toLowerCase()}`,
+      status: "unconfirmed",
+      transactionHash: null,
+      amount: "10000000",
+      timestamp: 1,
+    })
+  );
   useJoinRequestCountGrantStore.getState().keepGrant(`42161:${ALICE.toLowerCase()}`, GARDEN, {
     token: "grant",
     expiresAt: 4_000_000_000,
@@ -105,6 +116,11 @@ describe("useIdentityChangeReset", () => {
     // approval recovery does not resume under the next one's name.
     expect(recents.result.current).toEqual([]);
     expect(localStorage.getItem(PENDING_WORK_APPROVAL_STORAGE_KEY)).toBeNull();
+    expect(
+      sessionStorage.getItem(
+        `${REWARD_SAFE_TOP_UP_STORAGE_PREFIX}42161:${GARDEN}:${ALICE.toLowerCase()}`
+      )
+    ).toBeNull();
     // A new session generation, so the screens under the gate start over.
     expect(result.current).toBe(before + 1);
   });

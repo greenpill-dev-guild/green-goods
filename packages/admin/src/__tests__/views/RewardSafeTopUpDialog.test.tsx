@@ -51,6 +51,7 @@ function dialogProps(
     onSwitchNetwork: vi.fn(),
     onSend: vi.fn(),
     onCheckStatus: vi.fn(),
+    onClearUnconfirmed: vi.fn(),
     onReset: vi.fn(),
     ...overrides,
   };
@@ -176,6 +177,30 @@ describe("RewardSafeTopUpDialog", () => {
       "href",
       explorerUrl
     );
+  });
+
+  it("guides the steward to check wallet activity and lets them explicitly clear an unconfirmed top-up without a hash", async () => {
+    const user = userEvent.setup();
+    const onClearUnconfirmed = vi.fn();
+    renderWithProviders(
+      <RewardSafeTopUpDialog
+        {...dialogProps({
+          txState: {
+            status: "unconfirmed",
+            amount: 50_000_000n,
+            transactionHash: null,
+            explorerUrl: null,
+          },
+          onClearUnconfirmed,
+        })}
+      />
+    );
+    const dialog = screen.getByRole("dialog", { name: "Top Up Reward Safe" });
+    expect(within(dialog).getByText("Check your wallet before sending again")).toBeVisible();
+    expect(within(dialog).getByText(/Check your wallet's activity/i)).toBeVisible();
+    expect(within(dialog).queryByRole("button", { name: /Send|Check Status/i })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Clear Notice" }));
+    expect(onClearUnconfirmed).toHaveBeenCalledTimes(1);
   });
 
   it("opens the unavailable explanation when clicking Top Up from PoolStatusCard without a Safe", async () => {

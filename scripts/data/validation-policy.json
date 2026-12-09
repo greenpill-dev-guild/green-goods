@@ -2015,6 +2015,13 @@
       "checks": ["shared-typecheck", "shared-test", "client-test", "admin-test", "agent-test"]
     },
     {
+      "id": "reward-safe-top-up-duplicate-guard",
+      "note": "Persists pending reward Safe top-up records in sessionStorage to guard against duplicate USDC deposits across reloads. It is critical even though it does not itself invoke a signing or sending primitive.",
+      "exact": ["packages/shared/src/modules/commitment-pooling/reward-safe-top-up-state.ts"],
+      "risk": "critical",
+      "checks": ["shared-typecheck", "shared-test", "client-test", "admin-test", "agent-test"]
+    },
+    {
       "contains": ["deploy", "upgrade", "migration", "release", "storage-layout"],
       "match": "all",
       "prefixes": ["packages/contracts/", "scripts/contracts/"],

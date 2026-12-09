@@ -31,17 +31,17 @@ import {
   type TransactionSender,
 } from "../transactions/types";
 import {
-  REWARD_SAFE_TOP_UP_CHAIN_ID,
   type RewardSafeTopUpChain,
-  type RewardSafeTopUpCheckOutcome,
   type RewardSafeTopUpErrorToast,
   type RewardSafeTopUpOutcome,
   type RewardSafeTopUpStage,
+  type RewardSafeTopUpTarget,
   resolveRewardSafeTopUpTarget,
   rewardSafeTxExplorerUrl,
 } from "./reward-safe-top-up-read";
 
 export {
+  checkRewardSafeTopUpStatus,
   createRewardSafeTopUpChain,
   REWARD_SAFE_TOP_UP_CHAIN_ID,
   type RewardSafeTopUpChain,
@@ -55,6 +55,70 @@ export {
   validateRewardSafeTopUpAmount,
 } from "./reward-safe-top-up-read";
 
+type ReplacementReason = "repriced" | "replaced" | "cancelled";
+
+interface ReplacementInfo {
+  reason: ReplacementReason | null;
+  replacementHash: Hex | null;
+  receiptStatus: "success" | "reverted" | null;
+}
+
+function asHex(value: unknown): Hex | null {
+  return typeof value === "string" && /^0x[0-9a-fA-F]+$/.test(value) ? (value as Hex) : null;
+}
+
+function parseReceiptStatus(receipt: unknown): "success" | "reverted" | null {
+  if (!receipt || typeof receipt !== "object") return null;
+  const status = (receipt as { status?: unknown }).status;
+  if (status === "success" || status === 1 || status === 1n || status === "0x1") return "success";
+  if (status === "reverted" || status === 0 || status === 0n || status === "0x0") return "reverted";
+  return null;
+}
+
+function extractReplacementInfo(error: unknown): ReplacementInfo | null {
+  let current: unknown = error;
+  for (let depth = 0; current && typeof current === "object" && depth < 5; depth++) {
+    const candidate = current as {
+      name?: unknown;
+      code?: unknown;
+      reason?: unknown;
+      transaction?: { hash?: unknown } | null;
+      replacement?: { hash?: unknown } | null;
+      transactionReceipt?: { status?: unknown; transactionHash?: unknown } | null;
+      receipt?: { status?: unknown; transactionHash?: unknown } | null;
+      replacementHash?: unknown;
+      cause?: unknown;
+    };
+    const rawReason = candidate.reason;
+    const reason: ReplacementReason | null =
+      rawReason === "repriced" || rawReason === "replaced" || rawReason === "cancelled"
+        ? rawReason
+        : candidate.code === "transaction_cancelled"
+          ? "cancelled"
+          : candidate.code === "transaction_replaced"
+            ? "replaced"
+            : null;
+    if (
+      current instanceof TransactionReplacementError ||
+      candidate.name === "TransactionReplacementError" ||
+      reason !== null
+    ) {
+      const receipt = candidate.transactionReceipt ?? candidate.receipt;
+      const replacementTx = candidate.transaction ?? candidate.replacement;
+      return {
+        reason,
+        replacementHash:
+          asHex(receipt?.transactionHash) ??
+          asHex(replacementTx?.hash) ??
+          asHex(candidate.replacementHash),
+        receiptStatus: parseReceiptStatus(receipt),
+      };
+    }
+    current = candidate.cause;
+  }
+  return null;
+}
+
 function extractHashFromError(error: unknown): Hex | null {
   let current: unknown = error;
   for (let depth = 0; current && typeof current === "object" && depth < 5; depth++) {
@@ -65,58 +129,41 @@ function extractHashFromError(error: unknown): Hex | null {
   return null;
 }
 
+function unconfirmedOutcome(
+  transactionHash: Hex | null,
+  amount: bigint,
+  target: RewardSafeTopUpTarget,
+  awaiting?: "safe-signers"
+): RewardSafeTopUpOutcome {
+  return {
+    status: "unconfirmed",
+    transactionHash,
+    explorerUrl: transactionHash ? rewardSafeTxExplorerUrl(transactionHash, target.chainId) : null,
+    ...(awaiting ? { awaiting } : {}),
+    amount,
+    target,
+  };
+}
+
+function revertedOutcome(
+  transactionHash: Hex | null,
+  target: RewardSafeTopUpTarget,
+  error: unknown
+): RewardSafeTopUpOutcome {
+  return {
+    status: "reverted",
+    transactionHash,
+    explorerUrl: transactionHash ? rewardSafeTxExplorerUrl(transactionHash, target.chainId) : null,
+    ...formatParsedError(error),
+  };
+}
+
 function formatParsedError(error: unknown): {
   parsedError: ParsedContractError;
   toast: RewardSafeTopUpErrorToast;
 } {
   const parsedError = parseContractError(error);
   return { parsedError, toast: formatErrorForToast(parsedError) };
-}
-
-/**
- * Checks the on-chain receipt status of a previously submitted top-up transaction
- * without sending a new transaction.
- */
-export async function checkRewardSafeTopUpStatus(input: {
-  chain: RewardSafeTopUpChain;
-  transactionHash: Hex;
-  chainId?: number;
-}): Promise<RewardSafeTopUpCheckOutcome> {
-  const chainId = input.chainId ?? REWARD_SAFE_TOP_UP_CHAIN_ID;
-  const explorerUrl = rewardSafeTxExplorerUrl(input.transactionHash, chainId);
-  try {
-    const read = await input.chain.transactionReceipt(input.transactionHash);
-    if (read.status === "confirmed") {
-      return {
-        status: "confirmed",
-        transactionHash: read.transactionHash,
-        explorerUrl: rewardSafeTxExplorerUrl(read.transactionHash, chainId),
-      };
-    }
-    if (read.status === "reverted") {
-      const { parsedError, toast } = formatParsedError(
-        new TransactionRevertedError(read.transactionHash)
-      );
-      return {
-        status: "reverted",
-        transactionHash: read.transactionHash,
-        explorerUrl: rewardSafeTxExplorerUrl(read.transactionHash, chainId),
-        parsedError,
-        toast,
-      };
-    }
-    return { status: "pending", transactionHash: input.transactionHash, explorerUrl };
-  } catch (error) {
-    logger.warn("Reward Safe top-up receipt check failed", { error, chainId });
-    const { parsedError, toast } = formatParsedError(error);
-    return {
-      status: "check-failed",
-      transactionHash: input.transactionHash,
-      explorerUrl,
-      parsedError,
-      toast,
-    };
-  }
 }
 
 /**
@@ -225,30 +272,16 @@ export async function sendRewardSafeTopUp(input: {
     );
 
     const txHash = (result.hash ?? broadcastHash) as Hex;
-    const explorerUrl = rewardSafeTxExplorerUrl(txHash, target.chainId);
     if (result.awaiting === "safe-signers" || awaitingSafeSigners) {
-      return {
-        status: "unconfirmed",
-        transactionHash: txHash,
-        explorerUrl,
-        awaiting: "safe-signers",
-        amount: input.amount,
-        target,
-      };
+      return unconfirmedOutcome(txHash, input.amount, target, "safe-signers");
     }
     if (result.confirmation === "pending") {
-      return {
-        status: "unconfirmed",
-        transactionHash: txHash,
-        explorerUrl,
-        amount: input.amount,
-        target,
-      };
+      return unconfirmedOutcome(txHash, input.amount, target);
     }
     return {
       status: "confirmed",
       transactionHash: txHash,
-      explorerUrl,
+      explorerUrl: rewardSafeTxExplorerUrl(txHash, target.chainId),
       amount: input.amount,
       target,
     };
@@ -264,40 +297,43 @@ export async function sendRewardSafeTopUp(input: {
       return { status: "declined", ...formatParsedError(error) };
     }
     if (error instanceof TransactionRevertedError) {
-      const hash = error.hash ?? broadcastHash;
-      return {
-        status: "reverted",
-        transactionHash: hash,
-        explorerUrl: hash ? rewardSafeTxExplorerUrl(hash, target.chainId) : null,
-        ...formatParsedError(error),
-      };
+      return revertedOutcome(error.hash ?? broadcastHash, target, error);
+    }
+    const replacement = extractReplacementInfo(error);
+    if (replacement) {
+      if (replacement.reason === "repriced") {
+        if (replacement.receiptStatus === "success" && replacement.replacementHash) {
+          return {
+            status: "confirmed",
+            transactionHash: replacement.replacementHash,
+            explorerUrl: rewardSafeTxExplorerUrl(replacement.replacementHash, target.chainId),
+            amount: input.amount,
+            target,
+          };
+        }
+        if (replacement.receiptStatus === "reverted") {
+          const hash = replacement.replacementHash ?? broadcastHash;
+          return revertedOutcome(hash, target, hash ? new TransactionRevertedError(hash) : error);
+        }
+        return unconfirmedOutcome(
+          replacement.replacementHash ?? broadcastHash,
+          input.amount,
+          target
+        );
+      }
+      if (replacement.reason === "cancelled") {
+        return { status: "declined", ...formatParsedError(error) };
+      }
+      return unconfirmedOutcome(broadcastHash ?? extractHashFromError(error), input.amount, target);
     }
     if (crossed && mayStillLand(error)) {
-      const hash = extractHashFromError(error) ?? broadcastHash;
-      return {
-        status: "unconfirmed",
-        transactionHash: hash,
-        explorerUrl: hash ? rewardSafeTxExplorerUrl(hash, target.chainId) : null,
-        amount: input.amount,
-        target,
-      };
+      return unconfirmedOutcome(extractHashFromError(error) ?? broadcastHash, input.amount, target);
     }
-    if (broadcastHash && !(error instanceof TransactionReplacementError)) {
-      return {
-        status: "unconfirmed",
-        transactionHash: broadcastHash,
-        explorerUrl: rewardSafeTxExplorerUrl(broadcastHash, target.chainId),
-        amount: input.amount,
-        target,
-      };
+    if (broadcastHash) {
+      return unconfirmedOutcome(broadcastHash, input.amount, target);
     }
-    if (!broadcastHash && classifyTxError(error).kind === "reverted") {
-      return {
-        status: "reverted",
-        transactionHash: null,
-        explorerUrl: null,
-        ...formatParsedError(error),
-      };
+    if (classifyTxError(error).kind === "reverted") {
+      return revertedOutcome(null, target, error);
     }
     return { status: "failed", ...formatParsedError(error) };
   }
