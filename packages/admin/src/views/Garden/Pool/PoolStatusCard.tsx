@@ -1,3 +1,8 @@
+import {
+  REWARD_SAFE_TOP_UP_CHAIN_ID,
+  type RewardSafeBalanceState,
+  useRewardSafeBalance,
+} from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
@@ -10,8 +15,11 @@ import { type RefObject, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { PoolDetailsDialog } from "./PoolDetailsDialog";
+import type { PoolWriteTarget } from "./PoolTarget";
 import { formatGdollar, fundingStateMessage, fundingStateVariant } from "./poolFundingPresentation";
 import { formatUsdSummary, poolStatusChip } from "./poolPresentation";
+import { formatUsdcAmount } from "./rewardSafeTopUpPresentation";
+import { RewardSafeTopUpDialog, RewardSafeTopUpModal } from "./RewardSafeTopUpDialog";
 
 export interface PoolStatusCardProps {
   console: PoolConsoleController;
@@ -25,6 +33,9 @@ export interface PoolStatusCardProps {
   onOpenFundingDetails?: () => void;
   detailsButtonRef?: RefObject<HTMLButtonElement | null>;
   protocolContext?: boolean;
+  target?: PoolWriteTarget;
+  /** Optional override for tests and stories that supply a reward Safe balance without RPC reads. */
+  rewardSafe?: RewardSafeBalanceState;
 }
 
 /**
@@ -46,16 +57,43 @@ export function PoolStatusCard({
   onOpenFundingDetails,
   detailsButtonRef: externalDetailsButtonRef,
   protocolContext = false,
+  target,
+  rewardSafe: externalRewardSafe,
 }: PoolStatusCardProps) {
   const intl = useIntl();
   const { formatMessage, locale } = intl;
   const price = useGoodDollarPrice();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const internalDetailsButtonRef = useRef<HTMLButtonElement>(null);
   const detailsButtonRef = externalDetailsButtonRef ?? internalDetailsButtonRef;
+  const topUpButtonRef = useRef<HTMLButtonElement>(null);
   const { model, isOnline, funding } = pool;
   const chip = poolStatusChip(model.status, model.season !== null, formatMessage);
   const inSetup = model.status === "not-ready";
+  const showRewardSafe =
+    !inSetup && (Boolean(externalRewardSafe) || pool.chainId === REWARD_SAFE_TOP_UP_CHAIN_ID);
+  const liveRewardSafe = useRewardSafeBalance({
+    chainId: pool.chainId,
+    garden: pool.garden,
+    enabled: showRewardSafe && !externalRewardSafe,
+  });
+  const rewardSafe = externalRewardSafe ?? liveRewardSafe;
+  const rewardSafeText = !rewardSafe.target
+    ? formatMessage({
+        id: "hub.garden.pool.topUp.notRegistered",
+        defaultMessage: "Not registered",
+      })
+    : rewardSafe.balance !== null
+      ? `${formatUsdcAmount(rewardSafe.balance, rewardSafe.target.token.decimals, locale)} USDC`
+      : rewardSafe.isLoading
+        ? formatMessage({ id: "hub.garden.pool.topUp.checking", defaultMessage: "Checking..." })
+        : rewardSafe.isError
+          ? formatMessage({
+              id: "hub.garden.pool.topUp.unavailable",
+              defaultMessage: "Unavailable",
+            })
+          : "--";
   const cap = pool.pool?.providerOpenCommitmentCap ?? 0n;
 
   const snapshot = funding.snapshot;
@@ -258,21 +296,45 @@ export function PoolStatusCard({
                   { count: cap.toString() }
                 )}
               />
+              {showRewardSafe ? (
+                <FactRow
+                  label={formatMessage({
+                    id: "hub.garden.pool.topUp.safeLabel",
+                    defaultMessage: "Reward Safe (USDC)",
+                  })}
+                  value={rewardSafeText}
+                />
+              ) : null}
             </FactList>
 
-            <Button
-              ref={detailsButtonRef}
-              type="button"
-              emphasis="tertiary"
-              size="compact"
-              className="self-start"
-              onClick={() => setDetailsOpen(true)}
-            >
-              {formatMessage({
-                id: "hub.garden.pool.status.openDetails",
-                defaultMessage: "Pool Details",
-              })}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                ref={detailsButtonRef}
+                type="button"
+                emphasis="tertiary"
+                size="compact"
+                onClick={() => setDetailsOpen(true)}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.status.openDetails",
+                  defaultMessage: "Pool Details",
+                })}
+              </Button>
+              {showRewardSafe ? (
+                <Button
+                  ref={topUpButtonRef}
+                  type="button"
+                  emphasis="secondary"
+                  size="compact"
+                  onClick={() => setTopUpOpen(true)}
+                >
+                  {formatMessage({
+                    id: "hub.garden.pool.topUp.action",
+                    defaultMessage: "Top Up",
+                  })}
+                </Button>
+              ) : null}
+            </div>
             {isOnline ? null : (
               <p className="type-meta text-warning-dark" role="status">
                 {formatMessage({
@@ -300,7 +362,52 @@ export function PoolStatusCard({
           onReopenPool={onReopenPool}
           onReviewLive={onReviewLive}
           onOpenFundingDetails={onOpenFundingDetails ?? (() => undefined)}
+          rewardSafe={showRewardSafe ? rewardSafe : undefined}
+          onTopUp={showRewardSafe ? () => setTopUpOpen(true) : undefined}
         />
+      ) : null}
+
+      {topUpOpen && showRewardSafe ? (
+        rewardSafe.target ? (
+          <RewardSafeTopUpModal
+            open={topUpOpen}
+            onOpenChange={setTopUpOpen}
+            chainId={pool.chainId}
+            garden={pool.garden}
+            target={target}
+            tone={protocolContext ? "community" : "garden"}
+            returnFocusRef={topUpButtonRef}
+          />
+        ) : (
+          <RewardSafeTopUpDialog
+            open={topUpOpen}
+            onOpenChange={setTopUpOpen}
+            target={target}
+            tone={protocolContext ? "community" : "garden"}
+            returnFocusRef={topUpButtonRef}
+            rewardTarget={null}
+            unavailableReason={rewardSafe.unavailableReason}
+            account={null}
+            isOnline={isOnline}
+            safeBalance={null}
+            safeBalanceLoading={false}
+            safeBalanceFetching={false}
+            safeBalanceError={false}
+            walletBalance={null}
+            walletBalanceLoading={false}
+            walletBalanceError={false}
+            walletChainId={null}
+            isWrongNetwork={false}
+            isSwitchingNetwork={false}
+            txState={{ status: "idle" }}
+            isSending={false}
+            isCheckingStatus={false}
+            onSwitchNetwork={() => undefined}
+            onSend={() => undefined}
+            onCheckStatus={() => undefined}
+            onReset={() => undefined}
+          />
+        )
       ) : null}
     </>
   );

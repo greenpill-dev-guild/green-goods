@@ -149,6 +149,16 @@ export {
   useRewardShares,
   useRewardShareTransaction,
 } from "./useRewardShares";
+export {
+  useRewardSafeBalance,
+  type RewardSafeBalanceState,
+  type UseRewardSafeBalanceInput,
+} from "./useRewardSafeBalance";
+export {
+  useRewardSafeTopUp,
+  type RewardSafeTopUpController,
+  type UseRewardSafeTopUpInput,
+} from "./useRewardSafeTopUp";
 export type { SavedOffersApi } from "./useSavedOffers";
 export {
   useSavedOffer,

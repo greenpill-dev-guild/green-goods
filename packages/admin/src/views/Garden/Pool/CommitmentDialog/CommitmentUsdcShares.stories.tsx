@@ -290,6 +290,19 @@ export const SafeHoldsTooLittle: Story = {
   },
 };
 
+/** When a garden has a registered Safe, a shortfall exposes Top Up beside Check Again (PRD-1696). */
+export const SafeHoldsTooLittleWithTopUp: Story = {
+  args: {
+    payment: { status: "refused", refusal: "insufficient-balance" },
+    onTopUp: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Top Up" }));
+    await expect(args.onTopUp).toHaveBeenCalledTimes(1);
+  },
+};
+
 /** A share was paid since the list was read: it says so, offers nothing, and the list reads again. */
 export const ASharePaidSinceTheListRead: Story = {
   args: { payment: { status: "refused", refusal: "already-paid" } },

@@ -1,3 +1,4 @@
+import type { RewardSafeBalanceState } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
@@ -19,6 +20,7 @@ import {
   readinessReasonMessage,
 } from "./poolFundingPresentation";
 import { poolStatusChip } from "./poolPresentation";
+import { PoolRewardSafeSection } from "./PoolRewardSafeSection";
 
 export interface PoolDetailsDialogProps {
   open: boolean;
@@ -34,6 +36,8 @@ export interface PoolDetailsDialogProps {
   onReopenPool: () => void;
   onReviewLive: () => void;
   onOpenFundingDetails: () => void;
+  rewardSafe?: RewardSafeBalanceState;
+  onTopUp?: () => void;
 }
 
 /**
@@ -55,6 +59,8 @@ export function PoolDetailsDialog({
   onReopenPool,
   onReviewLive,
   onOpenFundingDetails,
+  rewardSafe,
+  onTopUp,
 }: PoolDetailsDialogProps) {
   const intl = useIntl();
   const { formatMessage, formatTime } = intl;
@@ -291,6 +297,13 @@ export function PoolDetailsDialog({
           })}
         </Button>
       </section>
+
+      {rewardSafe ? (
+        <PoolRewardSafeSection
+          rewardSafe={rewardSafe}
+          onTopUp={onTopUp ? closeAnd(onTopUp) : undefined}
+        />
+      ) : null}
 
       {running && !model.closure.allowed ? (
         <p className="type-meta text-text-soft" data-slot="close-blocked">

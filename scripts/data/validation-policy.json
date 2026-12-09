@@ -1895,6 +1895,7 @@
         "packages/shared/src/hooks/commitment-pooling/useCommitmentPoolMutations.ts",
         "packages/shared/src/hooks/commitment-pooling/useCommitmentPoolSetupSequence.ts",
         "packages/shared/src/hooks/commitment-pooling/useCredit.ts",
+        "packages/shared/src/hooks/commitment-pooling/useRewardSafeTopUp.ts",
         "packages/shared/src/hooks/commitment-pooling/useRewardShares.ts",
         "packages/shared/src/hooks/commitment-pooling/useSettlement.ts",
         "packages/shared/src/hooks/commitment-pooling/useServiceAccess.ts",
@@ -1965,6 +1966,7 @@
         "packages/shared/src/modules/commitment-pooling/reward-edit.ts",
         "packages/shared/src/modules/commitment-pooling/reward-pay-send.ts",
         "packages/shared/src/modules/commitment-pooling/reward-safe-sync.ts",
+        "packages/shared/src/modules/commitment-pooling/reward-safe-top-up.ts",
         "packages/shared/src/modules/commitment-pooling/service-access-live-submission.ts",
         "packages/shared/src/modules/commitment-pooling/service-access-live.ts",
         "packages/shared/src/modules/commitment-pooling/service-issuer-approval.ts",
@@ -2009,6 +2011,13 @@
         "packages/shared/src/modules/agent-reporting/kernel-permissions.ts",
         "packages/shared/src/modules/agent-reporting/permission-management.ts"
       ],
+      "risk": "critical",
+      "checks": ["shared-typecheck", "shared-test", "client-test", "admin-test", "agent-test"]
+    },
+    {
+      "id": "reward-safe-top-up-duplicate-guard",
+      "note": "Persists pending reward Safe top-up records in sessionStorage to guard against duplicate USDC deposits across reloads. It is critical even though it does not itself invoke a signing or sending primitive.",
+      "exact": ["packages/shared/src/modules/commitment-pooling/reward-safe-top-up-state.ts"],
       "risk": "critical",
       "checks": ["shared-typecheck", "shared-test", "client-test", "admin-test", "agent-test"]
     },
