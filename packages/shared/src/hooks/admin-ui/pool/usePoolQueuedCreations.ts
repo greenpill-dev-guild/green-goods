@@ -49,7 +49,9 @@ export function usePoolQueuedCreations(input: {
   );
   const indexedIds = new Set(commitments.map(({ commitmentId }) => commitmentId));
   const displayedRows = new Map(queuedInPool.map((row) => [row.jobId, row]));
+  const settledJobIds = new Set<string>();
   for (const { row, commitmentId } of handoffsInPool) {
+    if (commitmentId !== undefined) settledJobIds.add(row.jobId);
     if (commitmentId !== undefined && indexedIds.has(commitmentId)) displayedRows.delete(row.jobId);
     else if (!displayedRows.has(row.jobId)) displayedRows.set(row.jobId, row);
   }
@@ -98,13 +100,12 @@ export function usePoolQueuedCreations(input: {
   );
 
   return {
+    pendingRows: queuedInPool.filter(({ jobId }) => !settledJobIds.has(jobId)),
     rows: [...displayedRows.values()],
     retry,
     discard,
     phaseFor: (jobId: string): TxActPhase =>
-      handoffsInPool.some(
-        ({ row, commitmentId }) => row.jobId === jobId && commitmentId !== undefined
-      )
+      settledJobIds.has(jobId)
         ? { status: "confirmed", key: jobId, hash: null }
         : actPhaseFor(sendPhase, jobId),
   };

@@ -195,7 +195,8 @@ export function usePoolConsoleController(input: {
   }, [commitmentsQuery.commitments, viewer]);
 
   const {
-    rows: pendingCreates,
+    pendingRows: pendingCreates,
+    rows: queuedCreationRows,
     retry: retryQueued,
     discard: discardQueued,
     phaseFor: queuedPhase,
@@ -444,6 +445,7 @@ export function usePoolConsoleController(input: {
     charter,
     pauseReason,
     pendingCreates,
+    queuedCreationRows,
     queuedGroupCopies: finishing.waiting,
     finishingGroupId: finishing.sendingGroupId,
     queueUnavailable: queue.isUnavailable,

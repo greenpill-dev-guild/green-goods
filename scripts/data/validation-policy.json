@@ -1860,6 +1860,7 @@
         "packages/shared/src/hooks/admin-ui/pool/useReviewConfirmQueueController.ts",
         "packages/shared/src/hooks/admin-ui/pool/usePoolConsoleController.ts",
         "packages/shared/src/hooks/admin-ui/pool/usePoolPayouts.ts",
+        "packages/shared/src/hooks/admin-ui/pool/usePoolQueuedCreations.ts",
         "packages/shared/src/hooks/admin-ui/pool/useProtocolFundingOperationsController.ts",
         "packages/shared/src/hooks/admin-ui/pool/useSeedTray.ts",
         "packages/shared/src/hooks/admin-ui/pool/useSettlementOperationsController.ts",

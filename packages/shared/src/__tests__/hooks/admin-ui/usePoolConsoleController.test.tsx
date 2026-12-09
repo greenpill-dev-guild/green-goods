@@ -996,17 +996,21 @@ describe("usePoolConsoleController", () => {
       })
     );
     mocks.retryQueuedCommitmentJob.mockImplementationOnce(async (_jobId, _sender, report) => {
-      mocks.queueState.mockReturnValue(queueState());
       report({ stage: "landed", txHash: null });
       return createdId;
     });
-    const { result } = renderController(queryClient);
+    const { result, rerender } = renderController(queryClient);
 
     await act(async () => {
       await result.current.acts.retryQueued("adm-166");
     });
-    expect(result.current.pendingCreates.map(({ jobId }) => jobId)).toEqual(["adm-166"]);
+    expect(result.current.pendingCreates).toEqual([]);
+    expect(result.current.queuedCreationRows.map(({ jobId }) => jobId)).toEqual(["adm-166"]);
     expect(result.current.queuedPhase("adm-166").status).toBe("confirmed");
+
+    mocks.queueState.mockReturnValue(queueState());
+    rerender();
+    expect(result.current.queuedCreationRows.map(({ jobId }) => jobId)).toEqual(["adm-166"]);
 
     const created = commitmentFixture({ commitmentId: createdId, poolId: POOL_ID });
     await act(async () => {
@@ -1016,7 +1020,7 @@ describe("usePoolConsoleController", () => {
       expect(
         result.current.commitments.filter((row) => row.commitmentId === createdId)
       ).toHaveLength(1);
-      expect(result.current.pendingCreates).toEqual([]);
+      expect(result.current.queuedCreationRows).toEqual([]);
     });
   });
 

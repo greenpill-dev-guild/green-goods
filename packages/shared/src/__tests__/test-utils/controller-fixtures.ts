@@ -302,6 +302,7 @@ export function poolConsoleControllerFixture(
     charter: { charter: null, isLoading: false, isUnavailable: false },
     pauseReason: { reason: null, isLoading: false, isUnavailable: false },
     pendingCreates: [],
+    queuedCreationRows: controllerOverrides.pendingCreates ?? [],
     queuedGroupCopies: new Map(),
     finishingGroupId: null,
     queueUnavailable: false,
