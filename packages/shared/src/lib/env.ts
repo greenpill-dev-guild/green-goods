@@ -3,6 +3,7 @@
 // therefore named here: add a key to this list before reading it.
 const viteEnv = {
   VITE_ALCHEMY_API_KEY: () => import.meta.env.VITE_ALCHEMY_API_KEY,
+  VITE_BETA_SPONSORSHIP_WALLET: () => import.meta.env.VITE_BETA_SPONSORSHIP_WALLET,
   VITE_CHAIN_ID: () => import.meta.env.VITE_CHAIN_ID,
   VITE_DEV_CHAIN_MODE: () => import.meta.env.VITE_DEV_CHAIN_MODE,
   VITE_ERC7677_PROXY_URL: () => import.meta.env.VITE_ERC7677_PROXY_URL,

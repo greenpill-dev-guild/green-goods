@@ -34,6 +34,10 @@ declare namespace NodeJS {
     JOIN_REQUESTS_ENCRYPTION_KEY?: string;
     JOIN_REQUESTS_PRODUCTION_READY?: string;
     PIMLICO_API_KEY?: string;
+    PIMLICO_BETA_API_KEY?: string;
+    BETA_SPONSORSHIP_POLICY_ID?: string;
+    BETA_SPONSORSHIP_TOKEN?: string;
+    BETA_SPONSORSHIP_WALLET?: string;
     AGENT_ALLOWED_ORIGINS?: string;
     AGENT_PUBLIC_ALLOWED_ORIGINS?: string;
     AGENT_TRUSTED_PROXY_HOPS?: string;

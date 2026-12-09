@@ -321,6 +321,10 @@ export const UNLISTED_AGENT_ROUTE_FAMILIES = [
     described: "`/api/messages` and `/reporting/ops/`, which answer only to the agent's API token",
   },
   {
+    prefixes: ["/api/beta/sponsorship"],
+    described: "the staging sponsorship proxy, which requires a verified wallet proof or operator authentication for sponsorship requests",
+  },
+  {
     prefixes: ["/messaging/"],
     described:
       "`/messaging/`, the private same-origin API behind the browser messaging ceremonies (host-only session cookies, with the exact Origin and a CSRF token required on requests that change state)",

@@ -43,6 +43,7 @@ import { registerPasskeyDirectoryRoutes } from "./routes/passkey-directory";
 import { registerOpenfortRecoveryRoutes } from "./routes/openfort-recovery";
 import { registerVoucherAwardRoutes } from "./routes/voucher-awards";
 import { registerServiceIssuerDeskRoutes } from "./routes/service-issuer-desk";
+import { registerBetaSponsorshipRoute } from "./routes/beta-sponsorship";
 
 const log = loggers.api;
 
@@ -61,6 +62,7 @@ const runningServers = new WeakMap<AgentServer, ReturnType<typeof Bun.serve>>();
 /** Create and configure the Hono server. */
 export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>): AgentServer {
   const app = new Hono() as AgentServer;
+  if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {
     log.error({ err, route: c.req.path, method: c.req.method }, "Unhandled API error");
     captureAgentException(err, {
