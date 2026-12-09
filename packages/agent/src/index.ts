@@ -66,6 +66,7 @@ import { createGardenJoinRequestCountGrants } from "./services/garden-join-reque
 import { createGardenJoinRequestChainReader } from "./services/garden-join-requests-chain";
 import { createGardenJoinRequestSignatureVerifier } from "./services/garden-join-requests-verifier";
 import { createPasskeyDirectory } from "./services/passkey-directory";
+import { createPasskeyEnsRegistration } from "./services/passkey-ens-registration";
 import { createOpenfortRecovery, readOpenfortRecoveryConfig } from "./services/openfort-recovery";
 import {
   createHostedPasskeyLookup,
@@ -250,6 +251,9 @@ async function main(): Promise<void> {
     passkeyDirectory: createPasskeyDirectory({
       store: createSqlitePasskeyDirectoryStore(),
       displayNames: createSqlitePasskeyDisplayNames(config.chain, agentRpc.url),
+      ensRegistration: createPasskeyEnsRegistration(config.chain, agentRpc.url, () =>
+        resolveAgentRpcUrl(1)
+      ),
       relyingParty: { id: PASSKEY_RP_ID, name: PASSKEY_RP_NAME },
       hostedNameTaken: hostedPasskeys
         ? async (name) => (await hostedPasskeys(name)).length > 0

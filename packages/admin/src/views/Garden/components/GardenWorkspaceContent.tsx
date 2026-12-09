@@ -1,12 +1,17 @@
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
+import { useJoinRequestsWaiting } from "@green-goods/shared/hooks/admin-ui/community/useJoinRequestsWaiting";
 import type { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import { useCommitmentCycleNames } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentCycleNames";
 import {
+  useCommitmentCycle,
   useCommitmentPools,
   useCommitments,
 } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
+import { usePoolClaimRequests } from "@green-goods/shared/hooks/commitment-pooling/usePoolClaimRequests";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
 import type { PoolConsoleStatus } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { Address } from "@green-goods/shared/types/domain";
+import { useMemo } from "react";
 import { useIntl } from "react-intl";
 import { useNavigate } from "react-router-dom";
 import {
@@ -14,7 +19,7 @@ import {
   CanvasWorkspaceSelectionGate,
 } from "@/components/Layout/CanvasRouteState";
 import { EditGardenDialog } from "./EditGardenDialog";
-import type { GardenHealthPoolSummary } from "./GardenStatusCard";
+import { deriveHealthSeasonSummary, type GardenHealthPoolSummary } from "./gardenHealthSummary";
 import { GardenTabSkeleton, type GardenSkeletonTab } from "./GardenTabSkeleton";
 import { OverviewTab } from "./OverviewTab";
 import { ImpactTab } from "./ImpactTab";
@@ -108,17 +113,54 @@ function GardenImpactWithPool({
 export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProps) {
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
+  const gardenId = workspace.garden?.id ?? "";
+  const gardenChainId = workspace.garden?.chainId ?? 0;
+  const isHealthView = Boolean(gardenId) && workspace.view === "health";
+
   const { vaults: gardenVaults = [] } = useGardenVaults(
     workspace.garden?.id as Address | undefined,
-    { enabled: Boolean(workspace.garden?.id) && workspace.view === "health" }
+    { enabled: isHealthView }
   );
   const healthPoolsQuery = useCommitmentPools(
     {
-      chainId: workspace.garden?.chainId ?? 0,
+      chainId: gardenChainId,
       garden: workspace.garden?.id as Address | undefined,
     },
-    { enabled: Boolean(workspace.garden?.id) && workspace.view === "health" }
+    { enabled: isHealthView }
   );
+  const healthPool = healthPoolsQuery.pools[0] ?? null;
+  const healthPoolId = healthPool?.poolId;
+  const activeSeasonCycleId =
+    healthPool?.openSeasonCycleId !== null &&
+    healthPool?.openSeasonCycleId !== undefined &&
+    healthPool.openSeasonCycleId !== 0n
+      ? healthPool.openSeasonCycleId
+      : null;
+
+  const healthClaimsQuery = usePoolClaimRequests(
+    { chainId: gardenChainId, poolId: healthPoolId ?? 0n, state: "PENDING" },
+    { enabled: isHealthView && healthPoolId !== undefined }
+  );
+  const seasonCycleQuery = useCommitmentCycle(
+    { chainId: gardenChainId, cycleId: activeSeasonCycleId ?? 0n },
+    { enabled: isHealthView && activeSeasonCycleId !== null }
+  );
+  const seasonCycles = useMemo(
+    () => (seasonCycleQuery.cycle ? [seasonCycleQuery.cycle] : []),
+    [seasonCycleQuery.cycle]
+  );
+  const seasonCycleNames = useCommitmentCycleNames(seasonCycles);
+  const seasonCommitmentsQuery = useCommitments(
+    {
+      chainId: gardenChainId,
+      poolId: healthPoolId,
+      cycleId: activeSeasonCycleId ?? undefined,
+    },
+    { enabled: isHealthView && healthPoolId !== undefined && activeSeasonCycleId !== null }
+  );
+  const { joinRequestsWaiting } = useJoinRequestsWaiting(gardenId, {
+    enabled: isHealthView && workspace.canManage,
+  });
 
   if (!workspace.selectedGarden) {
     return (
@@ -153,14 +195,23 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
   }
 
   const endowmentPaused = gardenVaults.some((vault) => vault.paused);
-  const healthPool = healthPoolsQuery.pools[0] ?? null;
+  const seasonDetails = deriveHealthSeasonSummary({
+    seasonCycleId: activeSeasonCycleId,
+    commitments: seasonCommitmentsQuery.isSuccess ? seasonCommitmentsQuery.commitments : undefined,
+    nameResolution: seasonCycleQuery.cycle
+      ? seasonCycleNames.byCycleId.get(seasonCycleQuery.cycle.cycleId.toString())
+      : undefined,
+  });
   const poolSummary: GardenHealthPoolSummary | null | undefined = healthPool
     ? {
         status: poolStatusFromState(healthPool.state),
-        hasSeason: healthPool.openSeasonCycleId !== null,
+        hasSeason: activeSeasonCycleId !== null,
         openCount: Number(healthPool.liveCommitmentCount),
         pastDueCount: Number(healthPool.commitmentsDue),
         keptCount: Number(healthPool.commitmentsFulfilled),
+        pendingReviewCount: healthClaimsQuery.isSuccess ? healthClaimsQuery.rows.length : undefined,
+        seasonName: seasonDetails.seasonName,
+        seasonKeptOfMade: seasonDetails.seasonKeptOfMade,
       }
     : healthPoolsQuery.isSuccess
       ? null
@@ -199,6 +250,7 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
           oldestPendingAt={workspace.derived.reviewQueue.oldestPendingAt}
           poolSummary={poolSummary}
           openJoining={workspace.garden.openJoining}
+          joinRequestsWaiting={joinRequestsWaiting > 0 ? joinRequestsWaiting : undefined}
           activityFilter={workspace.activityFilter}
           setActivityFilter={workspace.setActivityFilter}
           filteredActivityEvents={workspace.canvasActivityEvents}

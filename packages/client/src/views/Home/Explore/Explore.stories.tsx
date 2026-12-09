@@ -1,7 +1,7 @@
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import type { Garden } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, mocked, screen, userEvent, within } from "storybook/test";

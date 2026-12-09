@@ -22,6 +22,12 @@ export function initSchema(db: Database): void {
   initVoucherAwardSchema(db);
   initServiceIssuerDeskSchema(db);
   db.run(`
+    CREATE TABLE IF NOT EXISTS commitment_metadata_backups (
+      cid TEXT PRIMARY KEY NOT NULL,
+      bytes BLOB NOT NULL
+    )
+  `);
+  db.run(`
       CREATE TABLE IF NOT EXISTS garden_join_requests (
         id TEXT PRIMARY KEY,
         gardenAddress TEXT NOT NULL,

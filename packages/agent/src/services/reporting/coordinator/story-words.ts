@@ -1,3 +1,6 @@
+import type { WorkInput } from "@green-goods/shared/types/domain";
+import { isCountQuestion, type QuestionProfile } from "../questions";
+
 /**
  * The words the reader that needs no model knows, in English, Spanish and Portuguese. A clause is
  * read only when each of its words is one of these, a fact's own words, or part of a place
@@ -18,6 +21,67 @@ const singular = (word: string) =>
 
 /** A word as the reader compares it. */
 export const wordKey = (word: string) => singular(fold(word));
+
+const APPROXIMATE_DOZENS = [
+  /^(?:about|around|roughly|approximately) (?:a|one) dozen( seedlings?)?$/u,
+  /^(?:como|cerca de|alrededor de|aproximadamente|mas o menos) una docena( de plantulas)?$/u,
+  /^(?:mais ou menos|cerca de|aproximadamente) uma duzia( de mudas)?$/u,
+];
+const HALF_DAYS = [
+  /^(?:it took )?half (?:a|the) day$/u,
+  /^(?:me tomo )?medio[ -]dia$/u,
+  /^(?:levou )?(?:meio[ -]dia|metade do dia)$/u,
+];
+
+/** Standalone spoken amounts whose meaning the report can decide from its open question. */
+export function spokenAmount(
+  text: string
+): 12 | "approximate-dozen" | "approximate-seedlings" | "half-day" | null {
+  const answer = fold(text.trim())
+    .replace(/^¿/u, "")
+    .replace(/[.!?]+$/u, "")
+    .trim()
+    .replace(/\s+/gu, " ");
+  if (!/[?¿]/u.test(text) && /^(?:a dozen|one dozen|una docena|uma duzia)$/u.test(answer))
+    return 12;
+  for (const phrase of APPROXIMATE_DOZENS) {
+    const match = phrase.exec(answer);
+    if (match) return match[1] ? "approximate-seedlings" : "approximate-dozen";
+  }
+  if (HALF_DAYS.some((phrase) => phrase.test(answer))) return "half-day";
+  return null;
+}
+
+/** The reviewed counts and the seedling count in the older planting definition. */
+export function isCountInput(
+  input: WorkInput,
+  profile: QuestionProfile | null,
+  details: Readonly<Record<string, unknown>>
+): boolean {
+  return (
+    input.type === "number" &&
+    (isCountQuestion(profile, input.key, details) || input.unit === "seedlings")
+  );
+}
+
+/** What a standalone dozen can tell us about the count this question asks for. */
+export function spokenCount(
+  text: string,
+  input: WorkInput,
+  profile: QuestionProfile | null,
+  details: Readonly<Record<string, unknown>>
+): 12 | "approximate" | null {
+  if (!isCountInput(input, profile, details)) return null;
+  const amount = spokenAmount(text);
+  if (amount === 12) return amount;
+  if (amount === "approximate-dozen") return "approximate";
+  if (
+    amount === "approximate-seedlings" &&
+    (input.unit === "seedlings" || input.key === "seedlingsPlanted")
+  )
+    return "approximate";
+  return null;
+}
 
 const words = (list: string) => new Set(list.split(/\s+/u).filter(Boolean).map(wordKey));
 

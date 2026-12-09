@@ -210,6 +210,16 @@ export function profiledWords(
   ];
 }
 
+/** Whether the reviewed meaning of this field is a count. */
+export function isCountQuestion(
+  profile: QuestionProfile | null,
+  key: string,
+  details: Details
+): boolean {
+  const question = profile?.fields[key];
+  return Boolean(question?.count || chosenMeaning(question, details)?.count);
+}
+
 /**
  * Whether a number may stand for a field: a count takes a whole number of one or more, and any
  * other amount is left to the activity's own rules.
@@ -220,7 +230,6 @@ export function acceptsAmount(
   details: Details,
   value: unknown
 ): boolean {
-  const question = profile?.fields[key];
-  if (!question?.count && !chosenMeaning(question, details)?.count) return true;
+  if (!isCountQuestion(profile, key, details)) return true;
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
 }

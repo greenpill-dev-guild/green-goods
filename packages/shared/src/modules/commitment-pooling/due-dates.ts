@@ -62,6 +62,10 @@ export function isPastDue(promise: DueDated, clock: DueClock): boolean {
 
 const OPEN = new Set<string>(["OFFERED", "REQUESTED"]);
 
+export function needsCycleEnd(promise: DueDated & Pick<CommitmentReadModel, "onchainState">) {
+  return OPEN.has(promise.onchainState) && fallsDueWithItsCycle(promise);
+}
+
 /**
  * Whether anyone could take this copy up now: published, untaken, not ended, and not past due
  * (`isPastDue`), so a promise the chain would let anyone expire is offered for take-up nowhere.

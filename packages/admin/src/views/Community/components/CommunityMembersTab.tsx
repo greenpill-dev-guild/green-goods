@@ -1,4 +1,3 @@
-import { gardenContributionDetail } from "@green-goods/shared/components/GardenContributionDate";
 import {
   useGardenMemberContributions,
   useGardenMemberReadiness,
@@ -7,16 +6,15 @@ import { useGardenMemberHistory } from "@green-goods/shared/hooks/garden/useGard
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import { PersonRow } from "@green-goods/shared/components/Cards/PersonRow/PersonRow";
-import { IconButton } from "@green-goods/shared/components/IconButton";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import { useRemoveMemberRoles } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { RiGroupLine, RiUserSettingsLine } from "@remixicon/react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
 import { isAddress } from "viem";
@@ -26,17 +24,18 @@ import { AdminSearchToolbar } from "@/components/AdminSearchToolbar";
 import { AdminSelect } from "@/components/AdminTextField";
 import { getRoleLabel } from "@/components/Garden/gardenUtils";
 import { MemberNameReaders, withMemberName } from "@/components/Garden/MemberNames";
-import { memberMatchesSearch } from "@/components/Garden/manageRoles";
+import { grantableRoles, memberMatchesSearch } from "@/components/Garden/manageRoles";
 import { CommunityJoinRequests } from "./CommunityJoinRequests";
+import { CommunityMemberDirectoryItem } from "./CommunityMemberRemoveRow";
 import {
   CommunityReadinessCard,
   READINESS_STAGES,
   type ReadinessStage,
-  readinessRowParts,
   readinessStageLabel,
   readinessStageOf,
 } from "./CommunityMembersReadiness";
 import { communityRoleIcons } from "./communityRoleIcons";
+import { executeMemberRemoval, isRemovalInFlight, type MemberRemovalState } from "./memberRemoval";
 
 const PHONE_PAGE_SIZE = 10;
 
@@ -50,24 +49,56 @@ export type CommunityMembersTabProps = Pick<
   | "roleSummary"
   | "setMemberSearch"
   | "visibleDirectory"
-> & {
-  garden: NonNullable<CommunityWorkspace["garden"]>;
-};
+> &
+  Partial<
+    Pick<CommunityWorkspace, "canManageStewards" | "isOwner" | "scheduleBackgroundRefetch">
+  > & {
+    garden: NonNullable<CommunityWorkspace["garden"]>;
+  };
 
 export function CommunityMembersTab({
   garden,
   canManage,
+  canManageStewards = false,
+  isOwner = false,
   keepJoinRequestCountGrant,
   memberCount,
   memberSearch,
   noteJoinRequestsRead,
   roleSummary,
+  scheduleBackgroundRefetch,
   setMemberSearch,
   visibleDirectory,
 }: CommunityMembersTabProps) {
   const intl = useIntl();
-  const { formatMessage, formatDate } = intl;
+  const { formatMessage } = intl;
   const isPhone = useMediaQuery("(max-width: 639px)");
+  const removal = useRemoveMemberRoles(garden.id);
+  const [removalState, setRemovalState] = useState<MemberRemovalState | null>(null);
+  const inFlightRef = useRef(false);
+  const runTokenRef = useRef(0);
+  const canManageMembers = canManage || canManageStewards;
+  const ownerCount = roleSummary.find((entry) => entry.role === "owner")?.count ?? 0;
+  const removalViewer = useMemo(
+    () => ({
+      address: removal.account,
+      isOwner,
+      canManage: canManageMembers,
+      canManageStewards,
+      allowedRoles: grantableRoles({ isOwner, canManage, canManageStewards }),
+    }),
+    [canManage, canManageMembers, canManageStewards, isOwner, removal.account]
+  );
+
+  useEffect(() => {
+    runTokenRef.current += 1;
+    inFlightRef.current = false;
+    setRemovalState(null);
+    return () => {
+      runTokenRef.current += 1;
+      inFlightRef.current = false;
+    };
+  }, [garden.id]);
   const contributions = useGardenMemberContributions({
     garden,
     accounts: visibleDirectory.map((entry) => entry.address),
@@ -153,6 +184,38 @@ export function CommunityMembersTab({
     [roleSummary]
   );
   const filterKey = `${garden.id}:${memberSearch}:${activeRole}:${view}:${stageFilter}`;
+  const [removalFilterKey, setRemovalFilterKey] = useState(filterKey);
+  if (removalFilterKey !== filterKey) {
+    setRemovalFilterKey(filterKey);
+    if (removalState && !isRemovalInFlight(removalState)) setRemovalState(null);
+  }
+  const removalInFlight = isRemovalInFlight(removalState);
+  const confirmRemoveMember = async () => {
+    if (inFlightRef.current || !removalState) return;
+    if (
+      removalState.kind !== "confirming" &&
+      !(removalState.kind === "error" && removalState.retryable)
+    ) {
+      return;
+    }
+    inFlightRef.current = true;
+    runTokenRef.current += 1;
+    const token = runTokenRef.current;
+    const isLive = () => token === runTokenRef.current;
+    try {
+      await executeMemberRemoval({
+        gardenId: garden.id,
+        removal,
+        state: removalState,
+        formatMessage,
+        isLive,
+        setState: setRemovalState,
+        onRefetch: scheduleBackgroundRefetch,
+      });
+    } finally {
+      if (isLive()) inFlightRef.current = false;
+    }
+  };
   const [phonePagination, setPhonePagination] = useState({
     key: filterKey,
     count: PHONE_PAGE_SIZE,
@@ -325,101 +388,37 @@ export function CommunityMembersTab({
                           : "grid grid-cols-1 gap-(--gg-list-gap) @[600px]:grid-cols-2"
                       }
                     >
-                      {displayedDirectory.map((entry) => {
-                        const contribution = contributions.canView
-                          ? gardenContributionDetail(
-                              contributions.byAccount[entry.address.toLowerCase()],
-                              intl
-                            )
-                          : undefined;
-                        const joinedAt = historyByAccount.get(
-                          entry.address.toLowerCase()
-                        )?.joinedAt;
-                        const joined = joinedAt
-                          ? {
-                              text: formatMessage(
-                                { id: "app.garden.membership.joinedOn" },
-                                {
-                                  date: formatDate(joinedAt, {
-                                    year: "numeric",
-                                    month: "short",
-                                    day: "numeric",
-                                  }),
-                                }
-                              ),
-                              dateTime: new Date(joinedAt).toISOString(),
-                            }
-                          : undefined;
-                        // In readiness mode the stage is the row's pill and its evidence and hint the
-                        // details; the role filter still narrows the list.
-                        const ready = showsReadiness
-                          ? readinessRowParts(
-                              readiness.byAccount[entry.address.toLowerCase()],
-                              joinedAt,
-                              intl
-                            )
-                          : undefined;
-                        const count =
-                          entry.roles.length > 1
-                            ? formatMessage(
-                                { id: "hub.community.members.roleCount" },
-                                { count: entry.roles.length }
-                              )
-                            : undefined;
-                        const memberDialogTo = adminRoutes.communityMembers({
-                          ...gardenRouteContext,
-                          item: "manage-members",
-                          member: entry.address,
-                        });
-                        const manageRolesLabel = formatMessage({
-                          id: "hub.community.members.manageRoles",
-                        });
-                        return (
-                          <li key={entry.address}>
-                            <PersonRow
-                              address={entry.address}
-                              roles={entry.roles}
-                              chainId={garden.chainId}
-                              status={ready?.status}
-                              details={
-                                ready
-                                  ? ready.details
-                                  : contribution
-                                    ? count
-                                      ? joined
-                                        ? [contribution, count, joined]
-                                        : [contribution, count]
-                                      : joined
-                                        ? [contribution, joined]
-                                        : [contribution]
-                                    : joined
-                                      ? count
-                                        ? [joined, count]
-                                        : [joined]
-                                      : count
-                                        ? [count]
-                                        : undefined
-                              }
-                              // Readiness rows give the line its width; the header still opens Manage Roles.
-                              action={
-                                canManage && !ready ? (
-                                  <IconButton
-                                    asChild
-                                    emphasis="tertiary"
-                                    size="sm"
-                                    aria-label={manageRolesLabel}
-                                    title={manageRolesLabel}
-                                  >
-                                    <Link to={memberDialogTo}>
-                                      <RiUserSettingsLine />
-                                    </Link>
-                                  </IconButton>
-                                ) : undefined
-                              }
-                            />
-                          </li>
-                        );
-                      })}
+                      {displayedDirectory.map((entry) => (
+                        <CommunityMemberDirectoryItem
+                          key={entry.address}
+                          entry={entry}
+                          gardenId={garden.id}
+                          chainId={garden.chainId}
+                          canManage={canManage}
+                          isPhone={isPhone}
+                          showsReadiness={showsReadiness}
+                          contributions={contributions}
+                          readiness={readiness}
+                          joinedAt={historyByAccount.get(entry.address.toLowerCase())?.joinedAt}
+                          resolvedName={names.get(entry.address.toLowerCase())}
+                          removalViewer={removalViewer}
+                          ownerCount={ownerCount}
+                          removalState={removalState}
+                          removalInFlight={removalInFlight}
+                          onAskRemove={(member) => {
+                            if (inFlightRef.current) return;
+                            setRemovalState({
+                              kind: "confirming",
+                              address: member.address,
+                              remainingRoles: [...member.roles],
+                            });
+                          }}
+                          onCancelRemove={() => {
+                            if (!inFlightRef.current) setRemovalState(null);
+                          }}
+                          onConfirmRemove={() => void confirmRemoveMember()}
+                        />
+                      ))}
                     </ul>
                     {hasMoreOnPhone ? (
                       <div className="mt-4 flex justify-center">

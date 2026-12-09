@@ -296,7 +296,7 @@ export function GardenPool({ pool }: GardenPoolProps) {
                     key={entry.group.key}
                     group={entry.group}
                     title={controller.titleOf(entry.group.children[0]?.metadataCID)}
-                    availabilityUnknown={controller.commitments.isError || !entry.availabilityKnown}
+                    availability={controller.commitments.isError ? "unknown" : entry.availability}
                     // None is left to take up and the untaken ones are past due: the group
                     // says so, as a single past-due promise's row does.
                     pastDue={

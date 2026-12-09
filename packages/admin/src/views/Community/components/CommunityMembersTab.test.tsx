@@ -2,8 +2,12 @@ import {
   useGardenMemberContributions,
   useGardenMemberReadiness,
 } from "@green-goods/shared/hooks/garden/useGardenMemberContributions";
-import { screen, within } from "@testing-library/react";
+import type { RoleRemovalApi } from "@green-goods/shared/hooks/garden/useGardenOperations";
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
+import type { Address } from "@green-goods/shared/types/domain";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate, useSearchParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../__tests__/test-utils";
@@ -15,6 +19,22 @@ import {
   storyRoleMembers,
   storyRoleSummary,
 } from "./communityStoryFixtures";
+
+const { mockRemoveRoles, mockRemovalAccount, mockToastError } = vi.hoisted(() => ({
+  mockRemoveRoles: vi.fn<RoleRemovalApi["remove"]>(),
+  mockRemovalAccount: { current: null as Address | null },
+  mockToastError: vi.fn(),
+}));
+
+vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
+  toastService: {
+    error: mockToastError,
+    info: vi.fn(),
+    success: vi.fn(),
+    loading: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
 
 vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => ({
   useGardenMemberContributions: vi.fn(() => ({ canView: false, byAccount: {} })),
@@ -44,7 +64,11 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenOperations", () => ({
     isSettlingHold: false,
     available: false,
   }),
-  useRemoveMemberRoles: () => ({ account: null, check: vi.fn(), remove: vi.fn() }),
+  useRemoveMemberRoles: () => ({
+    account: mockRemovalAccount.current,
+    check: vi.fn(),
+    remove: mockRemoveRoles,
+  }),
   useSubRoleCheck: () => vi.fn(),
 }));
 // The steward has an ENS name; the owner has none, so their row shows a short address.
@@ -74,41 +98,62 @@ vi.mock("@green-goods/shared/hooks/ens/useGreenGoodsEnsName", () => ({
 }));
 
 function MembersHarness({
+  canManage = true,
+  isOwner = true,
   memberCount = storyDirectory.length,
   memberSearch = "",
   roleSummary = storyRoleSummary,
+  scheduleBackgroundRefetch,
   visibleDirectory = storyDirectory,
+  dropOnRefetchAddress,
 }: {
+  canManage?: boolean;
+  isOwner?: boolean;
   memberCount?: number;
   memberSearch?: string;
   roleSummary?: typeof storyRoleSummary;
+  scheduleBackgroundRefetch?: () => void;
   visibleDirectory?: typeof storyDirectory;
+  dropOnRefetchAddress?: Address;
 }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [directory, setDirectory] = useState(visibleDirectory);
+  const handleRefetch = () => {
+    scheduleBackgroundRefetch?.();
+    if (dropOnRefetchAddress) {
+      setDirectory((current) =>
+        current.filter(
+          (entry) => entry.address.toLowerCase() !== dropOnRefetchAddress.toLowerCase()
+        )
+      );
+    }
+  };
 
   return (
     <>
       <CommunityMembersDialogs
         garden={storyGarden}
-        canManage
+        canManage={canManage}
         canManageStewards={false}
         closeMembersModal={() => navigate(`/community/members?gardenId=${storyGarden.id}`)}
-        isOwner
+        isOwner={isOwner}
         roleMembers={storyRoleMembers}
-        scheduleBackgroundRefetch={() => {}}
+        scheduleBackgroundRefetch={handleRefetch}
         selectedItem={searchParams.get("item")}
       />
       <CommunityMembersTab
         garden={storyGarden}
-        canManage
-        memberCount={memberCount}
+        canManage={canManage}
+        isOwner={isOwner}
+        memberCount={dropOnRefetchAddress ? directory.length : memberCount}
         memberSearch={memberSearch}
         noteJoinRequestsRead={() => {}}
         keepJoinRequestCountGrant={() => {}}
         roleSummary={roleSummary}
+        scheduleBackgroundRefetch={handleRefetch}
         setMemberSearch={() => {}}
-        visibleDirectory={visibleDirectory}
+        visibleDirectory={dropOnRefetchAddress ? directory : visibleDirectory}
       />
     </>
   );
@@ -126,6 +171,9 @@ describe("CommunityMembersTab", () => {
   beforeEach(() => {
     vi.mocked(useGardenMemberContributions).mockReturnValue({ canView: false, byAccount: {} });
     vi.mocked(useGardenMemberReadiness).mockReturnValue({ canView: false, byAccount: {} });
+    mockRemoveRoles.mockReset();
+    mockRemovalAccount.current = null;
+    mockToastError.mockReset();
   });
 
   it("shows each member's readiness stage, its evidence and a hint, and filters by stage", async () => {
@@ -301,8 +349,209 @@ describe("CommunityMembersTab", () => {
       await user.click(screen.getByRole("button", { name: "Show More" }));
       expect(screen.getAllByRole("listitem")).toHaveLength(13);
       expect(screen.queryByRole("button", { name: "Show More" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Remove .* from garden/i })).toBeNull();
     } finally {
       vi.stubGlobal("matchMedia", originalMatchMedia);
     }
+  });
+
+  describe("inline member removal (PRD-1730)", () => {
+    const GARDENER_ADDRESS = "0x3333333333333333333333333333333333333333" as Address;
+    const MULTI_ROLE_ADDRESS = "0x4444444444444444444444444444444444444444" as Address;
+    const directoryWithGardener = [
+      ...storyDirectory,
+      { address: GARDENER_ADDRESS, roles: ["gardener"] as const },
+    ] as typeof storyDirectory;
+    const summaryWithGardener = storyRoleSummary.map((entry) =>
+      entry.role === "gardener" ? { ...entry, count: 1 } : entry
+    );
+
+    it("walks confirm open -> waiting for wallet -> pending transaction -> removed after refetch", async () => {
+      const user = userEvent.setup();
+      const scheduleBackgroundRefetch = vi.fn();
+      let resolveRemoval!: (outcomes: Awaited<ReturnType<RoleRemovalApi["remove"]>>) => void;
+      let capturedEvents: Parameters<RoleRemovalApi["remove"]>[1];
+      mockRemoveRoles.mockImplementationOnce((_rows, events) => {
+        capturedEvents = events;
+        return new Promise((resolve) => {
+          resolveRemoval = resolve;
+        });
+      });
+
+      renderMembers({
+        isOwner: true,
+        memberCount: directoryWithGardener.length,
+        roleSummary: summaryWithGardener,
+        visibleDirectory: directoryWithGardener,
+        scheduleBackgroundRefetch,
+        dropOnRefetchAddress: storyDirectory[1]!.address,
+      });
+
+      await user.click(screen.getByRole("button", { name: "Remove ana-souza.eth from garden" }));
+
+      expect(screen.getByText("Remove ana-souza.eth?")).toBeInTheDocument();
+      expect(screen.getByText("Their approved work stays on record.")).toBeInTheDocument();
+
+      const removeButton = screen.getByRole("button", { name: "Remove" });
+      await user.click(removeButton);
+
+      // Waiting for wallet; clicking again while in flight does not send twice.
+      expect(screen.getByText("Confirm in your wallet")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(removeButton).toHaveAttribute("aria-busy", "true");
+      await user.click(removeButton);
+      expect(mockRemoveRoles).toHaveBeenCalledTimes(1);
+      expect(mockRemoveRoles).toHaveBeenCalledWith(
+        [{ address: storyDirectory[1]!.address, role: "steward" }],
+        expect.objectContaining({
+          onSending: expect.any(Function),
+          onPending: expect.any(Function),
+        })
+      );
+
+      // Broadcast transitions to pending transaction.
+      act(() => {
+        capturedEvents?.onPending?.({ address: storyDirectory[1]!.address, role: "steward" });
+      });
+      expect(screen.getByText("Confirming…")).toBeInTheDocument();
+
+      // Confirmed removal triggers refetch and the row leaves the list.
+      await act(async () => {
+        resolveRemoval([{ status: "removed", transactionHash: `0x${"11".repeat(32)}` }]);
+      });
+      await waitFor(() => expect(scheduleBackgroundRefetch).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText("ana-souza.eth")).not.toBeInTheDocument();
+    });
+
+    it("cancels inline confirmation without sending a transaction", async () => {
+      const user = userEvent.setup();
+      renderMembers({
+        isOwner: true,
+        memberCount: directoryWithGardener.length,
+        roleSummary: summaryWithGardener,
+        visibleDirectory: directoryWithGardener,
+      });
+
+      await user.click(screen.getByRole("button", { name: "Remove ana-souza.eth from garden" }));
+      expect(screen.getByText("Remove ana-souza.eth?")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByText("Remove ana-souza.eth?")).not.toBeInTheDocument();
+      expect(screen.getByText("ana-souza.eth")).toBeInTheDocument();
+      expect(mockRemoveRoles).not.toHaveBeenCalled();
+    });
+
+    it("keeps the row on a declined wallet prompt, shows the error, and lets the steward retry", async () => {
+      const user = userEvent.setup();
+      const scheduleBackgroundRefetch = vi.fn();
+      mockRemoveRoles
+        .mockResolvedValueOnce([{ status: "declined" }])
+        .mockResolvedValueOnce([{ status: "removed", transactionHash: `0x${"22".repeat(32)}` }]);
+
+      renderMembers({
+        isOwner: true,
+        memberCount: directoryWithGardener.length,
+        roleSummary: summaryWithGardener,
+        visibleDirectory: directoryWithGardener,
+        scheduleBackgroundRefetch,
+        dropOnRefetchAddress: storyDirectory[1]!.address,
+      });
+
+      await user.click(screen.getByRole("button", { name: "Remove ana-souza.eth from garden" }));
+      await user.click(screen.getByRole("button", { name: "Remove" }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Transaction canceled. Try again when you're ready.");
+      expect(scheduleBackgroundRefetch).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(scheduleBackgroundRefetch).toHaveBeenCalledTimes(1));
+      expect(mockRemoveRoles).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("ana-souza.eth")).not.toBeInTheDocument();
+    });
+
+    it("surfaces contract errors via parseContractError/formatErrorForToast and retries only remaining roles", async () => {
+      const user = userEvent.setup();
+      const scheduleBackgroundRefetch = vi.fn();
+      const directory = [
+        ...storyDirectory,
+        { address: MULTI_ROLE_ADDRESS, roles: ["evaluator", "gardener"] as const },
+      ] as typeof storyDirectory;
+      const summary = storyRoleSummary.map((entry) =>
+        entry.role === "evaluator" || entry.role === "gardener" ? { ...entry, count: 1 } : entry
+      );
+
+      mockRemoveRoles
+        .mockResolvedValueOnce([
+          { status: "removed", transactionHash: `0x${"33".repeat(32)}` },
+          { status: "failed", reason: "0xd8cae624" },
+        ])
+        .mockResolvedValueOnce([{ status: "removed", transactionHash: `0x${"44".repeat(32)}` }]);
+
+      renderMembers({
+        isOwner: true,
+        memberCount: directory.length,
+        roleSummary: summary,
+        visibleDirectory: directory,
+        scheduleBackgroundRefetch,
+      });
+
+      await user.click(screen.getByRole("button", { name: /Remove 0x44\.\.\.444 from garden/i }));
+      await user.click(screen.getByRole("button", { name: "Remove" }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Only the garden owner can perform this action");
+      expect(toastService.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Not Garden Owner",
+          message: "Only the garden owner can perform this action",
+        })
+      );
+      expect(scheduleBackgroundRefetch).toHaveBeenCalledTimes(1);
+
+      // Retrying sends only the unsettled gardener role — never re-sending evaluator.
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(mockRemoveRoles).toHaveBeenCalledTimes(2));
+      expect(mockRemoveRoles).toHaveBeenNthCalledWith(
+        2,
+        [{ address: MULTI_ROLE_ADDRESS, role: "gardener" }],
+        expect.any(Object)
+      );
+    });
+
+    it("enforces role and self-removal rules: hides Remove for non-managers, self, owner, and other stewards", () => {
+      mockRemovalAccount.current = storyDirectory[1]!.address;
+
+      const stewardRender = renderMembers({
+        canManage: true,
+        isOwner: false,
+        memberCount: directoryWithGardener.length,
+        roleSummary: summaryWithGardener,
+        visibleDirectory: directoryWithGardener,
+      });
+
+      // Steward can remove the gardener, but not the owner or themselves (steward).
+      expect(
+        screen.queryByRole("button", { name: /Remove 0x11\.\.\.111 from garden/i })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Remove ana-souza.eth from garden" })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Remove 0x33\.\.\.333 from garden/i })
+      ).toBeInTheDocument();
+      stewardRender.unmount();
+
+      // Non-manager sees no Remove action at all.
+      renderMembers({
+        canManage: false,
+        isOwner: false,
+        memberCount: directoryWithGardener.length,
+        roleSummary: summaryWithGardener,
+        visibleDirectory: directoryWithGardener,
+      });
+      expect(screen.queryByRole("button", { name: /Remove .* from garden/i })).toBeNull();
+    });
   });
 });

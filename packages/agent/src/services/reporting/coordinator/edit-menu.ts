@@ -2,7 +2,13 @@ import { findInput } from "@green-goods/shared/modules/agent-reporting";
 import type { DraftRecord } from "../drafts";
 import { askGarden } from "./garden-step";
 import { askField } from "./field-questions";
-import { askAction, askAnotherGarden, type CatalogView } from "./prompting";
+import {
+  askAction,
+  askAmountClarification,
+  askAnotherGarden,
+  type CatalogView,
+  pendingAmountClarifications,
+} from "./prompting";
 import type { TurnWriter } from "./writer";
 
 /**
@@ -58,6 +64,8 @@ export function askEditField(
       );
       return;
     case "timeSpentMinutes":
+      if (pendingAmountClarifications(writer.core, draft).has("timeSpentMinutes"))
+        return askAmountClarification(writer, draft);
       writer.ask({ ...base, kind: "time" }, () => writer.text("report.askTime"));
       return;
     case "feedback":
@@ -67,7 +75,10 @@ export function askEditField(
       return;
     default: {
       const input = findInput(draft.snapshot, field.replace(/^details\./, ""));
-      if (input) askField(writer, draft, input);
+      if (!input) return;
+      if (pendingAmountClarifications(writer.core, draft).has(`details.${input.key}`))
+        return askAmountClarification(writer, draft, input.key);
+      askField(writer, draft, input);
     }
   }
 }

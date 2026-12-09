@@ -1,4 +1,5 @@
 import type { AuthMode } from "../../../types/auth";
+import { rawCommitmentMetadataCid } from "../../../public-contracts/commitment-metadata";
 import {
   getNetworkContext,
   trackUploadError,
@@ -292,22 +293,29 @@ export async function uploadJSONToIPFS(
   const jsonString = JSON.stringify(json);
   const blob = new Blob([jsonString], { type: "application/json" });
   const file = new File([blob], "metadata.json", { type: "application/json" });
+  const commitment = context.metadataType === "commitment";
 
   return executeUpload(
-    () =>
-      uploadFileWithPinata(file, {
+    async () => {
+      const cid = await uploadFileWithPinata(file, {
         name: "metadata.json",
         category: "json_upload",
         source: context.source ?? "uploadJSONToIPFS",
         gardenAddress: context.gardenAddress,
         attemptId: context.attemptId,
-      }),
+      });
+      if (commitment && rawCommitmentMetadataCid(new TextEncoder().encode(jsonString)) !== cid) {
+        throw new Error("Pinata returned a CID that does not match the promise metadata");
+      }
+      return cid;
+    },
     "json_upload",
     { source: context.source ?? "uploadJSONToIPFS", gardenAddress: context.gardenAddress },
     { size: file.size, type: "application/json", name: "metadata.json" },
     {
       provider: "pinata",
-      verifyCid: (cid) => verifyPinataGatewayAvailability(cid),
+      // The promise queue awaits the verified backup at the actual send boundary.
+      verifyCid: commitment ? undefined : verifyPinataGatewayAvailability,
     }
   );
 }

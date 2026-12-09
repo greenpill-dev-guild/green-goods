@@ -600,6 +600,35 @@ describe("createGardenOperation", () => {
       expect((await remove(TARGET_ADDRESS)).error?.cannotLand).toBe(true);
       expect(wallet.writeContractAsync).toHaveBeenCalledTimes(2);
     });
+
+    it("notifies onBroadcast once when the sender reports broadcast reference and hash", async () => {
+      const sender = createMockSender();
+      const onBroadcast = vi.fn();
+      sender.sendContractCall.mockImplementation(
+        async (
+          _call: unknown,
+          opts?: { onBroadcastReference?: () => Promise<void>; onBroadcast?: () => Promise<void> }
+        ) => {
+          await opts?.onBroadcastReference?.();
+          await opts?.onBroadcast?.();
+          return { hash: TX_HASH, sponsored: false };
+        }
+      );
+
+      const operation = createGardenOperation(
+        GARDEN_ID,
+        createConfig({ memberType: "gardener", operationType: "remove" }),
+        sender,
+        USER_ADDRESS,
+        CHAIN_ID,
+        createMockExecuteWithToast(),
+        mockSetIsLoading
+      );
+
+      const result = await operation(TARGET_ADDRESS, { onBroadcast });
+      expect(result.success).toBe(true);
+      expect(onBroadcast).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
