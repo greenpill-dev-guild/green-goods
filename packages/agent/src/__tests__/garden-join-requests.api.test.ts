@@ -1,9 +1,14 @@
+import * as analytics from "../services/analytics";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum } from "viem/chains";
 import { createGardenJoinRequestSignatureVerifier } from "../services/garden-join-requests-verifier";
 import {
   buildGardenJoinProofMessage,
   encodeGardenJoinAuthorization,
+  encodeGardenJoinCountAuthorization,
+  encodeGardenJoinStewardAuthorization,
+  buildGardenJoinStewardGrantMessage,
+  type GardenJoinStewardGrantProof,
   type GardenJoinProofAction,
   type GardenJoinProofEnvelope,
 } from "@green-goods/shared/public-contracts/join-requests";
@@ -11,6 +16,7 @@ import type { Address } from "@green-goods/shared/public-contracts";
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryPublicRateLimiter } from "../api/public-protection";
 import { createServer } from "../api/server";
+import { createGardenJoinRequestCountGrants } from "../services/garden-join-request-count-grants";
 import { MemoryGardenJoinRequestStore } from "../services/garden-join-request-memory-store";
 import {
   createGardenJoinRequestCipher,
@@ -18,7 +24,7 @@ import {
 } from "../services/garden-join-requests";
 import { initAgentAnalytics, resetAgentAnalyticsForTests } from "../services/analytics";
 import { logger } from "../services/logger";
-import type { ProfileAvatarSignatureVerifier } from "../services/profile-avatars";
+import type { AccountSignatureVerifier } from "../services/account-signatures";
 import { mockPostHog } from "./setup";
 
 const ORIGIN = "https://greengoods.app";
@@ -63,13 +69,30 @@ function headers(
   };
 }
 
+/**
+ * Origins for a rotation test: `originAt(1)` to `originAt(count)`, then `originAt("next")`. The
+ * app answers only the origins it lists, so pass `listed` to `createApp`.
+ */
+function rotatingOrigins(label: string, count: number) {
+  const originAt = (suffix: number | "next") => `https://${label}-${suffix}.greengoods.app`;
+  const listed = Array.from({ length: count }, (_, index) => originAt(index + 1));
+  listed.push(originAt("next"));
+  return { originAt, listed };
+}
+
 function createApp(
-  options: { signatureVerifier?: ProfileAvatarSignatureVerifier; now?: () => number } = {}
+  options: {
+    signatureVerifier?: AccountSignatureVerifier;
+    now?: () => number;
+    origins?: readonly string[];
+  } = {}
 ) {
   let requestId = 0;
-  const store = new MemoryGardenJoinRequestStore(createGardenJoinRequestCipher("11".repeat(32)), {
+  const cipher = createGardenJoinRequestCipher("11".repeat(32));
+  const store = new MemoryGardenJoinRequestStore(cipher, {
     id: () => `request-${++requestId}`,
   });
+  const countGrants = createGardenJoinRequestCountGrants(cipher);
   const rateLimitPressure = new GardenJoinRequestRateLimitPressure();
   let applicantIsMember = false;
   let applicantIsSteward = false;
@@ -96,7 +119,7 @@ function createApp(
   };
   const app = createServer({
     isAIReady: () => true,
-    allowedOrigins: new Set([ORIGIN]),
+    allowedOrigins: new Set([ORIGIN, ...(options.origins ?? [])]),
     publicRateLimiter: new InMemoryPublicRateLimiter(),
     trustedProxy: { allowTestSocketIp: true },
     gardenJoinRequestsEnabled: true,
@@ -105,12 +128,14 @@ function createApp(
     gardenJoinRequestChainId: CHAIN_ID,
     gardenJoinRequestChainReader: chainReader,
     gardenJoinRequestSignatureVerifier: options.signatureVerifier ?? vi.fn(async () => true),
+    gardenJoinRequestCountGrants: countGrants,
     gardenJoinRequestSweepIntervalMs: 0,
     now: options.now ?? (() => NOW),
   });
   return {
     app,
     store,
+    countGrants,
     rateLimitPressure,
     chainReader,
     setMember: (value: boolean) => (applicantIsMember = value),
@@ -166,6 +191,438 @@ async function submitForGarden(
     body: JSON.stringify({ displayName: "Maya", requestedVia: "garden_detail" }),
   });
 }
+
+function readCount(
+  app: ReturnType<typeof createServer>,
+  authorization?: string,
+  gardenAddress: Address = GARDEN,
+  kind?: string
+) {
+  const query = kind === undefined ? "" : `?kind=${encodeURIComponent(kind)}`;
+  return app.request(`/public/gardens/${gardenAddress}/join-requests/count${query}`, {
+    headers: {
+      origin: ORIGIN,
+      "x-gg-test-socket-ip": "198.51.100.10",
+      ...(authorization ? { authorization } : {}),
+    },
+  });
+}
+
+function stewardGrantProof(
+  accountAddress: Address = OPERATOR,
+  overrides: Partial<GardenJoinStewardGrantProof> = {}
+): GardenJoinStewardGrantProof {
+  nonce += 1;
+  return {
+    version: 1,
+    chainId: CHAIN_ID,
+    origin: ORIGIN,
+    accountAddress,
+    nonce: `0x${nonce.toString(16).padStart(64, "0")}`,
+    issuedAt: Math.floor(NOW / 1000),
+    expiresAt: Math.floor(NOW / 1000) + 300,
+    signature: "0x1234",
+    ...overrides,
+  };
+}
+
+function requestStewardGrant(app: ReturnType<typeof createServer>, body: unknown, origin = ORIGIN) {
+  return app.request("/public/join-requests/steward-grant", {
+    method: "POST",
+    headers: {
+      origin,
+      "x-gg-test-socket-ip": "198.51.100.10",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function listWithAuthorization(
+  app: ReturnType<typeof createServer>,
+  authorization: string | undefined,
+  kind?: string
+) {
+  const query = kind ? `&kind=${encodeURIComponent(kind)}` : "";
+  return app.request(`/public/gardens/${GARDEN}/join-requests?state=pending&limit=25${query}`, {
+    headers: {
+      origin: ORIGIN,
+      "x-gg-test-socket-ip": "198.51.100.10",
+      ...(authorization ? { authorization } : {}),
+    },
+  });
+}
+
+describe("steward read grant (PRD-1694)", () => {
+  it("lets a steward list who is asking, notes included, with no signature after sign-in", async () => {
+    const signatureVerifier = vi.fn(async () => true);
+    const { app, chainReader } = createApp({ signatureVerifier });
+    await submit(app);
+    await submitSteward(app);
+
+    const issued = await requestStewardGrant(app, { proof: stewardGrantProof() });
+    expect(issued.status).toBe(200);
+    const { grant } = await issued.json();
+    expect(grant.expiresAt).toBe(Math.floor(NOW / 1000) + 30 * 24 * 60 * 60);
+
+    signatureVerifier.mockClear();
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      displayName: "Maya",
+      note: "I would like to help with the food forest.",
+    });
+    const stewardQueue = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token),
+      "steward_access"
+    );
+    expect((await stewardQueue.json()).items).toHaveLength(1);
+    const counted = await readCount(app, encodeGardenJoinStewardAuthorization(grant.token));
+    expect(await counted.json()).toEqual({ ok: true, waiting: 2 });
+    expect(signatureVerifier).not.toHaveBeenCalled();
+    expect(chainReader.canManage).toHaveBeenCalledWith(GARDEN, OPERATOR);
+  });
+
+  it("verifies the sign-in message with the account's real signature, once", async () => {
+    const account = privateKeyToAccount(`0x${"ab".repeat(32)}`);
+    const verifier = createGardenJoinRequestSignatureVerifier({
+      chain: arbitrum,
+      rpcUrl: "http://127.0.0.1:3009",
+    });
+    const { app } = createApp({ signatureVerifier: verifier });
+    const unsigned = stewardGrantProof(account.address.toLowerCase() as Address);
+    const { signature: _unused, ...message } = unsigned;
+    const signature = await account.signMessage({
+      message: buildGardenJoinStewardGrantMessage(message),
+    });
+    const signed = { ...unsigned, signature };
+
+    expect((await requestStewardGrant(app, { proof: signed })).status).toBe(200);
+    // A proof is used once.
+    expect((await requestStewardGrant(app, { proof: signed })).status).toBe(401);
+    // Another account's address under the same signature is refused.
+    // Another account's address under the same signature is refused: the account has no code
+    // that could vouch for it either.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ jsonrpc: "2.0", id: 1, result: "0x" }))
+    );
+    try {
+      const forged = { ...signed, accountAddress: OPERATOR, nonce: stewardGrantProof().nonce };
+      const refused = await requestStewardGrant(app, { proof: forged });
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).not.toHaveProperty("grant");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("returns nothing to an account that is not a steward of the garden, names and notes least of all", async () => {
+    const { app } = createApp();
+    await submit(app);
+    const issued = await requestStewardGrant(app, { proof: stewardGrantProof(APPLICANT) });
+    const { grant } = await issued.json();
+
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(listed.status).toBe(403);
+    const body = await listed.json();
+    expect(body).not.toHaveProperty("items");
+    expect(JSON.stringify(body)).not.toContain("Maya");
+    expect(JSON.stringify(body)).not.toContain("food forest");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(grant.token))).status).toBe(
+      403
+    );
+  });
+
+  it("refuses a missing, expired, tampered or other-chain grant before reading the role", async () => {
+    let now = NOW;
+    const { app, chainReader, countGrants } = createApp({ now: () => now });
+    await submit(app);
+    const { grant } = await (await requestStewardGrant(app, { proof: stewardGrantProof() })).json();
+    chainReader.canManage.mockClear();
+
+    // No authorization at all asks for a signed proof, and reads nothing.
+    const missing = await listWithAuthorization(app, undefined);
+    expect([400, 401]).toContain(missing.status);
+    expect(await missing.json()).not.toHaveProperty("items");
+
+    const [payload, mac] = grant.token.split(".");
+    const tampered = `${payload}.${mac.slice(0, -2)}xx`;
+    const otherChain = countGrants.issueStewardRead(
+      { chainId: 1, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    // A count grant reads one number, never the queue.
+    const countOnly = countGrants.issue(
+      { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    for (const token of [tampered, otherChain, countOnly, "not-a-token"]) {
+      const refused = await listWithAuthorization(app, encodeGardenJoinStewardAuthorization(token));
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).not.toHaveProperty("items");
+    }
+
+    now = NOW + 30 * 24 * 60 * 60 * 1000;
+    const expired = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(grant.token)
+    );
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).not.toHaveProperty("items");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(grant.token))).status).toBe(
+      401
+    );
+    expect(chainReader.canManage).not.toHaveBeenCalled();
+  });
+
+  it("accepts a sign-in only from the origin it names, and refuses one that names none", async () => {
+    const other = "https://other.greengoods.app";
+    const { app } = createApp({ origins: [other] });
+    // Signed for one allowed origin, sent from another.
+    const elsewhere = await requestStewardGrant(app, { proof: stewardGrantProof() }, other);
+    expect(elsewhere.status).toBe(401);
+    expect(await elsewhere.json()).not.toHaveProperty("grant");
+    // A lookalike page's origin, sent as if from the Hub.
+    const lookalike = await requestStewardGrant(app, {
+      proof: stewardGrantProof(OPERATOR, { origin: "https://greengoods.app.evil.example" }),
+    });
+    expect(lookalike.status).toBe(401);
+    const { origin: _omitted, ...unnamed } = stewardGrantProof();
+    expect((await requestStewardGrant(app, { proof: unnamed })).status).toBe(400);
+    expect(
+      (
+        await requestStewardGrant(app, {
+          proof: stewardGrantProof(OPERATOR, { origin: "http://greengoods.app" }),
+        })
+      ).status
+    ).toBe(400);
+    expect((await requestStewardGrant(app, { proof: stewardGrantProof() })).status).toBe(200);
+  });
+
+  it("keeps count grants and steward grants apart, each under its own key", async () => {
+    const { app, countGrants } = createApp();
+    await submit(app);
+    const countGrant = countGrants.issue(
+      { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    const stewardGrant = countGrants.issueStewardRead(
+      { chainId: CHAIN_ID, accountAddress: OPERATOR },
+      NOW
+    ).token;
+    // A count grant sent as a steward grant reads no queue, and no count either.
+    const listed = await listWithAuthorization(
+      app,
+      encodeGardenJoinStewardAuthorization(countGrant)
+    );
+    expect(listed.status).toBe(401);
+    expect(await listed.json()).not.toHaveProperty("items");
+    expect((await readCount(app, encodeGardenJoinStewardAuthorization(countGrant))).status).toBe(
+      401
+    );
+    // A steward grant sent as a count grant is refused too.
+    expect((await readCount(app, encodeGardenJoinCountAuthorization(stewardGrant))).status).toBe(
+      401
+    );
+    expect(countGrants.verify(countGrant, NOW, "steward_read")).toBeUndefined();
+    expect(countGrants.verify(stewardGrant, NOW, "count")).toBeUndefined();
+  });
+
+  it("refuses an oversized body before reading it, and a proof that expires during verification", async () => {
+    let now = NOW;
+    const signatureVerifier = vi.fn(async () => {
+      // Verification outlasts the proof's five minutes.
+      now = NOW + 301 * 1000;
+      return true;
+    });
+    const { app } = createApp({ signatureVerifier, now: () => now });
+    const padded = await requestStewardGrant(app, {
+      proof: stewardGrantProof(),
+      padding: "x".repeat(8 * 1024),
+    });
+    expect(padded.status).toBe(413);
+    expect(signatureVerifier).not.toHaveBeenCalled();
+
+    const late = await requestStewardGrant(app, { proof: stewardGrantProof() });
+    expect(late.status).toBe(401);
+    expect(await late.json()).not.toHaveProperty("grant");
+  });
+
+  it("refuses a stale or malformed sign-in proof without issuing a grant", async () => {
+    const { app } = createApp();
+    const stale = stewardGrantProof(OPERATOR, {
+      issuedAt: Math.floor(NOW / 1000) - 600,
+      expiresAt: Math.floor(NOW / 1000) - 300,
+    });
+    const expired = await requestStewardGrant(app, { proof: stale });
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).not.toHaveProperty("grant");
+    const wrongChain = await requestStewardGrant(app, {
+      proof: stewardGrantProof(OPERATOR, { chainId: 1 }),
+    });
+    expect(wrongChain.status).toBe(400);
+    expect((await requestStewardGrant(app, {})).status).toBe(400);
+  });
+});
+
+describe("garden join request count", () => {
+  it("reads one number with the grant a signed queue read issues, and asks for no signature", async () => {
+    const signatureVerifier = vi.fn(async () => true);
+    const { app, chainReader } = createApp({ signatureVerifier });
+    await submit(app);
+    await submitSteward(app);
+
+    const denied = await app.request(
+      `/public/gardens/${GARDEN}/join-requests?state=pending&limit=25`,
+      { headers: headers(proof("list")) }
+    );
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).not.toHaveProperty("countGrant");
+
+    const listed = await app.request(
+      `/public/gardens/${GARDEN}/join-requests?state=pending&limit=25`,
+      { headers: headers(proof("list", OPERATOR)) }
+    );
+    const { countGrant } = await listed.json();
+    // As long as a request can wait unanswered.
+    expect(countGrant.expiresAt).toBe(Math.floor(NOW / 1000) + 30 * 24 * 60 * 60);
+
+    signatureVerifier.mockClear();
+    chainReader.canManage.mockClear();
+    const counted = await readCount(app, encodeGardenJoinCountAuthorization(countGrant.token));
+
+    expect(counted.status).toBe(200);
+    expect(counted.headers.get("cache-control")).toBe("no-store");
+    // Both queues in one total, and no name, note, address or request id beside it.
+    expect(await counted.json()).toEqual({ ok: true, waiting: 2 });
+    expect(signatureVerifier).not.toHaveBeenCalled();
+    expect(chainReader.canManage).toHaveBeenCalledWith(GARDEN, OPERATOR);
+  });
+
+  it("narrows the same grant's count to one queue, and refuses a kind it does not know", async () => {
+    const { app, countGrants, store } = createApp();
+    await submit(app);
+    await submitSteward(app);
+    const authorization = encodeGardenJoinCountAuthorization(
+      countGrants.issue({ chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR }, NOW)
+        .token
+    );
+
+    // The installed app's Gardeners sheet lists requests to join alone, so Home counts those.
+    const membership = await readCount(app, authorization, GARDEN, "garden_membership");
+    expect(await membership.json()).toEqual({ ok: true, waiting: 1 });
+    // Without a kind the answer stays the garden's total, as the Members tab's badge reads it.
+    expect(await (await readCount(app, authorization)).json()).toEqual({ ok: true, waiting: 2 });
+
+    const countPending = vi.spyOn(store, "countPending");
+    for (const kind of ["", "all", "GARDEN_MEMBERSHIP"]) {
+      const refused = await readCount(app, authorization, GARDEN, kind);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).not.toHaveProperty("waiting");
+    }
+    // A kind never stands in for the grant.
+    const ungranted = await readCount(app, undefined, GARDEN, "garden_membership");
+    expect(ungranted.status).toBe(401);
+    expect(await ungranted.json()).not.toHaveProperty("waiting");
+    expect(countPending).not.toHaveBeenCalled();
+  });
+
+  it("lets a browser ask with the grant across origins", async () => {
+    const { app } = createApp();
+    const preflight = await app.request(`/public/gardens/${GARDEN}/join-requests/count`, {
+      method: "OPTIONS",
+      headers: { origin: ORIGIN },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-headers")).toContain("Authorization");
+  });
+
+  it("gives every bad grant one answer, before reading the role or the queue", async () => {
+    const { app, chainReader, countGrants, store } = createApp();
+    await submit(app);
+    const countPending = vi.spyOn(store, "countPending");
+    const subject = { chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR };
+    const { token } = countGrants.issue(subject, NOW);
+    const [payload, signature] = token.split(".");
+    const lapsed = countGrants.issue(subject, NOW - 31 * 24 * 60 * 60 * 1000).token;
+    const otherGarden = countGrants.issue({ ...subject, gardenAddress: SECOND_GARDEN }, NOW).token;
+    const otherChain = countGrants.issue({ ...subject, chainId: 1 }, NOW).token;
+    const forgedAccount = Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(Buffer.from(payload, "base64url").toString()),
+        accountAddress: APPLICANT,
+      })
+    ).toString("base64url");
+
+    const answers = await Promise.all(
+      [
+        undefined,
+        // A signature proof is not a count grant, and neither is the token without its scheme.
+        encodeGardenJoinAuthorization(proof("list", OPERATOR)),
+        `Bearer ${token}`,
+        encodeGardenJoinCountAuthorization("not-a-token"),
+        encodeGardenJoinCountAuthorization(`${payload}.${"0".repeat(64)}`),
+        encodeGardenJoinCountAuthorization(`${forgedAccount}.${signature}`),
+        encodeGardenJoinCountAuthorization(lapsed),
+        encodeGardenJoinCountAuthorization(otherGarden),
+        encodeGardenJoinCountAuthorization(otherChain),
+      ].map(async (authorization) => {
+        const response = await readCount(app, authorization);
+        return { status: response.status, body: await response.json() };
+      })
+    );
+
+    for (const answer of answers) {
+      expect(answer).toEqual(answers[0]);
+      expect(answer.status).toBe(401);
+      expect(answer.body).not.toHaveProperty("waiting");
+    }
+    expect(chainReader.canManage).not.toHaveBeenCalled();
+    expect(countPending).not.toHaveBeenCalled();
+  });
+
+  it("stops at once for an account that lost its role, and never guesses during an outage", async () => {
+    const { app, chainReader, countGrants, store } = createApp();
+    await submit(app);
+    const authorization = encodeGardenJoinCountAuthorization(
+      countGrants.issue({ chainId: CHAIN_ID, gardenAddress: GARDEN, accountAddress: OPERATOR }, NOW)
+        .token
+    );
+
+    chainReader.canManage.mockResolvedValueOnce(false);
+    const removed = await readCount(app, authorization);
+    expect(removed.status).toBe(403);
+    expect(await removed.json()).not.toHaveProperty("waiting");
+
+    chainReader.canManage.mockRejectedValueOnce(new Error("rpc down"));
+    const roleOutage = await readCount(app, authorization);
+    expect(roleOutage.status).toBe(503);
+    expect(await roleOutage.json()).not.toHaveProperty("waiting");
+
+    vi.spyOn(store, "countPending").mockRejectedValueOnce(new Error("disk full"));
+    const storeOutage = await readCount(app, authorization);
+    expect(storeOutage.status).toBe(503);
+    expect(await storeOutage.json()).not.toHaveProperty("waiting");
+  });
+
+  it("shares the read limit with the signed reads", async () => {
+    const { app } = createApp();
+    for (let attempt = 1; attempt <= 120; attempt += 1) {
+      expect((await readCount(app)).status).toBe(401);
+    }
+    expect((await readCount(app)).status).toBe(429);
+  });
+});
 
 describe("garden join request public API", () => {
   it("accepts steward requests from existing gardeners in open gardens", async () => {
@@ -288,6 +745,50 @@ describe("garden join request public API", () => {
       headers: headers(proof("read_self")),
     });
     expect((await membershipMine.json()).request.id).toBe(membership.request.id);
+  });
+
+  it("ADM-204 converges for two reviewers across lost responses and unavailable role receipts", async () => {
+    const { app, store, chainReader, setSteward } = createApp();
+    const secondReviewer = "0x4444444444444444444444444444444444444444";
+    const created = await submitSteward(app);
+    expect(created.ok).toBe(true);
+    const { id } = (await created.json()).request;
+    chainReader.canManage.mockImplementation(async (_garden, account) =>
+      [OPERATOR, secondReviewer].includes(account.toLowerCase())
+    );
+    const resolve = (reviewer: Address) =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/${id}/resolve`, {
+        method: "POST",
+        headers: headers(
+          proof("welcome", reviewer, { kind: "steward_access", requestId: id, expectedRevision: 0 })
+        ),
+        body: JSON.stringify({ action: "welcome", expectedRevision: 0 }),
+      });
+    expect((await resolve(APPLICANT)).status).toBe(403);
+    chainReader.isSteward.mockRejectedValueOnce(new Error("receipt reader unavailable"));
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "pending", revision: 0 });
+    const pending = await resolve(secondReviewer);
+    expect(pending.status).toBe(202);
+    expect(await pending.json()).toMatchObject({
+      pendingOnchainRole: true,
+      request: { state: "pending", revision: 0 },
+    });
+    setSteward(true);
+    // The first reviewer loses the resolution response after the store committed it.
+    const reconcile = store.reconcileWelcomed.bind(store);
+    vi.spyOn(store, "reconcileWelcomed").mockImplementationOnce(async (...args) => {
+      await reconcile(...args);
+      throw new Error("connection interrupted after persistence");
+    });
+    expect((await resolve(OPERATOR)).status).toBe(503);
+    for (const response of await Promise.all([resolve(OPERATOR), resolve(secondReviewer)])) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        request: { id, state: "welcomed", revision: 1 },
+      });
+    }
+    expect(await store.getById(GARDEN, id)).toMatchObject({ state: "welcomed", revision: 1 });
   });
 
   it("keeps stewardship pending until the Operator or Owner role is confirmed", async () => {
@@ -560,7 +1061,8 @@ describe("garden join request public API", () => {
   });
 
   it("accepts an explicitly audience-bound create grant only for its own status", async () => {
-    const { app } = createApp();
+    const otherSite = "https://beta.greengoods.app";
+    const { app } = createApp({ origins: [otherSite] });
     const input = { displayName: "Maya", requestedVia: "garden_detail" as const };
     const grant = { ...proof("create"), readSelf: { audience: ORIGIN, content: input } };
     const created = await app.request(`/public/gardens/${GARDEN}/join-requests`, {
@@ -580,7 +1082,7 @@ describe("garden join request public API", () => {
     );
     expect(queue.status).toBe(400);
     const differentAudience = await app.request(`/public/gardens/${GARDEN}/join-requests/me`, {
-      headers: headers(grant, "https://green-goods-preview-greenpilldevguild.vercel.app"),
+      headers: headers(grant, otherSite),
     });
     expect(differentAudience.status).toBe(401);
   });
@@ -714,6 +1216,36 @@ describe("garden join request public API", () => {
     );
     expect(welcomed.status).toBe(200);
     expect(await welcomed.json()).toMatchObject({ request: { state: "welcomed", revision: 1 } });
+  });
+
+  it("reports conflict when a stale reviewer declines after a confirmed welcome", async ({
+    onTestFinished,
+  }) => {
+    const tracked = vi.spyOn(analytics, "trackGardenJoinRequestEvent").mockResolvedValue(undefined);
+    onTestFinished(() => tracked.mockRestore());
+    const { app, setMember, store } = createApp();
+    await submit(app);
+    setMember(true);
+    const resolve = (action: "decline" | "welcome") =>
+      app.request(`/public/gardens/${GARDEN}/join-requests/request-1/resolve`, {
+        method: "POST",
+        headers: headers(proof(action, OPERATOR, { requestId: "request-1", expectedRevision: 0 })),
+        body: JSON.stringify({
+          action,
+          expectedRevision: 0,
+          ...(action === "decline" ? { reason: "No capacity." } : {}),
+        }),
+      });
+    expect((await resolve("welcome")).status).toBe(200);
+    const before = await store.getById(GARDEN, "request-1");
+    expect(before).toMatchObject({ state: "welcomed", revision: 1 });
+    const stale = await resolve("decline");
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ errorCode: "resolution_conflict" });
+    expect(await store.getById(GARDEN, "request-1")).toEqual(before);
+    const outcomes = tracked.mock.calls.filter(([event]) => event === "join_request_resolved");
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0][1]).toMatchObject({ resolution: "welcomed" });
   });
 
   it("lets confirmed membership override a stale declined revision", async () => {
@@ -936,19 +1468,15 @@ describe("garden join request public API", () => {
 
   it("does not let rotating allowed origins bypass the pre-authentication limit", async () => {
     const signatureVerifier = vi.fn(async () => false);
-    const { app, rateLimitPressure } = createApp({ signatureVerifier });
+    const { originAt, listed } = rotatingOrigins("create", 10);
+    const { app, rateLimitPressure } = createApp({ signatureVerifier, origins: listed });
 
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const origin = `https://green-goods-${attempt}-greenpilldevguild.vercel.app`;
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      const origin = originAt(attempt);
       expect((await submitForGarden(app, GARDEN, APPLICANT, origin)).status).toBe(401);
     }
 
-    const limited = await submitForGarden(
-      app,
-      GARDEN,
-      APPLICANT,
-      "https://green-goods-next-greenpilldevguild.vercel.app"
-    );
+    const limited = await submitForGarden(app, GARDEN, APPLICANT, originAt("next"));
     expect(limited.status).toBe(429);
     expect(signatureVerifier).toHaveBeenCalledTimes(10);
     expect(rateLimitPressure.hasRecent(GARDEN, NOW)).toBe(true);
@@ -968,31 +1496,28 @@ describe("garden join request public API", () => {
 
   it("caps pre-authentication verification across garden and origin rotation", async () => {
     const signatureVerifier = vi.fn(async () => false);
-    const { app } = createApp({ signatureVerifier });
+    const { originAt, listed } = rotatingOrigins("garden", 30);
+    const { app } = createApp({ signatureVerifier, origins: listed });
 
     for (let attempt = 1; attempt <= 30; attempt += 1) {
       const gardenAddress = `0x${attempt.toString(16).padStart(40, "0")}` as Address;
-      const origin = `https://green-goods-${attempt}-greenpilldevguild.vercel.app`;
+      const origin = originAt(attempt);
       expect((await submitForGarden(app, gardenAddress, APPLICANT, origin)).status).toBe(401);
     }
 
     const limitedGarden = `0x${"31".padStart(40, "0")}` as Address;
-    const limited = await submitForGarden(
-      app,
-      limitedGarden,
-      APPLICANT,
-      "https://green-goods-next-greenpilldevguild.vercel.app"
-    );
+    const limited = await submitForGarden(app, limitedGarden, APPLICANT, originAt("next"));
     expect(limited.status).toBe(429);
     expect(signatureVerifier).toHaveBeenCalledTimes(30);
   });
 
   it("caps read verification across self, list, and origin rotation", async () => {
     const signatureVerifier = vi.fn(async () => false);
-    const { app } = createApp({ signatureVerifier });
+    const { originAt, listed } = rotatingOrigins("read", 120);
+    const { app } = createApp({ signatureVerifier, origins: listed });
 
     for (let attempt = 1; attempt <= 120; attempt += 1) {
-      const origin = `https://green-goods-read-${attempt}-greenpilldevguild.vercel.app`;
+      const origin = originAt(attempt);
       const response =
         attempt % 2 === 0
           ? await app.request(`/public/gardens/${GARDEN}/join-requests/me`, {
@@ -1005,10 +1530,7 @@ describe("garden join request public API", () => {
     }
 
     const limited = await app.request(`/public/gardens/${GARDEN}/join-requests/me`, {
-      headers: headers(
-        proof("read_self"),
-        "https://green-goods-read-next-greenpilldevguild.vercel.app"
-      ),
+      headers: headers(proof("read_self"), originAt("next")),
     });
     expect(limited.status).toBe(429);
     expect(signatureVerifier).toHaveBeenCalledTimes(120);
@@ -1016,10 +1538,11 @@ describe("garden join request public API", () => {
 
   it("caps resolve verification across withdrawal, resolution, and origin rotation", async () => {
     const signatureVerifier = vi.fn(async () => false);
-    const { app } = createApp({ signatureVerifier });
+    const { originAt, listed } = rotatingOrigins("resolve", 30);
+    const { app } = createApp({ signatureVerifier, origins: listed });
 
     for (let attempt = 1; attempt <= 30; attempt += 1) {
-      const origin = `https://green-goods-resolve-${attempt}-greenpilldevguild.vercel.app`;
+      const origin = originAt(attempt);
       const response =
         attempt % 2 === 0
           ? await app.request(`/public/gardens/${GARDEN}/join-requests/me`, {
@@ -1054,7 +1577,7 @@ describe("garden join request public API", () => {
       method: "DELETE",
       headers: headers(
         proof("withdraw", APPLICANT, { requestId: "request-1", expectedRevision: 0 }),
-        "https://green-goods-resolve-next-greenpilldevguild.vercel.app"
+        originAt("next")
       ),
     });
     expect(limited.status).toBe(429);
@@ -1149,6 +1672,7 @@ describe("garden join request public API", () => {
     const app = createServer({ isAIReady: () => true, gardenJoinRequestsEnabled: false });
     const response = await submit(app);
     expect(response.status).toBe(404);
+    expect((await readCount(app)).status).toBe(404);
 
     const availability = await app.request("/public/features/garden-join-requests", {
       headers: { origin: ORIGIN },

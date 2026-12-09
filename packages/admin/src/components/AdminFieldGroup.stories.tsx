@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { expect, within } from "storybook/test";
 import { withAdminPrimitiveFrame } from "../../../shared/.storybook/decorators";
 import { AdminCheckbox } from "./AdminCheckbox";
 import { AdminFieldGroup } from "./AdminFieldGroup";
@@ -13,7 +14,7 @@ const meta: Meta<typeof AdminFieldGroup> = {
     docs: {
       description: {
         component:
-          "Group-shaped member of the admin field family: fieldset+legend (or labelled div) with hint and error anatomy on the same tokens as AdminTextField, for checkbox grids, repeating-row editors, and upload wells.",
+          "Group-shaped member of the admin field family: fieldset+legend (or labeled div) in AdminTextField's anatomy (F3), the label above the content and the hint or error on the reserved message line under it, for checkbox grids, repeating-row editors, and upload wells.",
       },
     },
   },
@@ -63,4 +64,44 @@ export const ErrorState: Story = {
       <AdminCheckbox checked={false} label="Material" onChange={() => {}} />
     </AdminFieldGroup>
   ),
+};
+
+/**
+ * Hub field message line (DL-216): a group reserves its 16px message line when
+ * it has a hint, is required, or opts in with `reserveMessage`, so an error
+ * arriving in place of a hint moves nothing below the group while a plain
+ * optional group with neither reserves no space. Checked in browser mode, where
+ * real layout applies.
+ */
+export const MessageHoldsTheLine: Story = {
+  tags: ["storybook-ci"],
+  render: () => (
+    <div className="grid max-w-3xl items-start gap-5 sm:grid-cols-3">
+      <AdminFieldGroup label="No message" contentClassName="grid gap-2">
+        <AdminCheckbox checked={false} label="Social" onChange={() => {}} />
+      </AdminFieldGroup>
+      <AdminFieldGroup label="Hint" hint="Pick at least one." contentClassName="grid gap-2">
+        <AdminCheckbox checked={false} label="Social" onChange={() => {}} />
+      </AdminFieldGroup>
+      <AdminFieldGroup
+        label="Error"
+        hint="Pick at least one."
+        error="Select at least one."
+        contentClassName="grid gap-2"
+      >
+        <AdminCheckbox checked={false} label="Social" onChange={() => {}} />
+      </AdminFieldGroup>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const groupOf = (name: string) => canvas.getByRole("group", { name });
+    const heightOf = (name: string) => groupOf(name).getBoundingClientRect().height;
+    const plain = heightOf("No message");
+    const hinted = heightOf("Hint");
+    const errored = heightOf("Error");
+    await expect(groupOf("No message").querySelector(".gg-field-message")).toBeNull();
+    await expect(plain).toBeLessThan(hinted);
+    await expect(Math.abs(errored - hinted)).toBeLessThan(0.5);
+  },
 };

@@ -35,68 +35,111 @@ export function SeedStepWhat({
 
   return (
     <div className="space-y-4">
-      <AdminSelect
-        id={`${noteId}-cycle`}
-        label={formatMessage({
-          id: "cockpit.garden.pool.seed.contextQuestion",
-          defaultMessage: "What does this commitment tie to?",
-        })}
-        value={values.cycleId}
-        onChange={(event) => form.setValue("cycleId", event.target.value, { shouldDirty: true })}
-        disabled={busy}
-        error={errorOf("cycleId")}
-      >
-        {cycleOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </AdminSelect>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
+        <AdminSelect
+          id={`${noteId}-cycle`}
+          label={formatMessage({
+            id: "hub.garden.pool.seed.contextQuestion",
+            defaultMessage: "What does this promise tie to?",
+          })}
+          value={values.cycleId}
+          onChange={(event) => form.setValue("cycleId", event.target.value, { shouldDirty: true })}
+          disabled={busy}
+          error={errorOf("cycleId")}
+          reserveMessage
+        >
+          {cycleOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </AdminSelect>
+        <Controller
+          control={form.control}
+          name="direction"
+          render={({ field }) => (
+            <fieldset className="space-y-1.5">
+              <legend className="type-body font-medium text-text-strong">
+                {formatMessage({
+                  id: "hub.garden.pool.seed.direction",
+                  defaultMessage: "What is the pool doing?",
+                })}
+              </legend>
+              <AdminChoiceGroup
+                ariaLabel={formatMessage({
+                  id: "hub.garden.pool.seed.direction",
+                  defaultMessage: "What is the pool doing?",
+                })}
+                value={field.value}
+                onChange={field.onChange}
+                columns="auto"
+                optionClassName="sm:min-h-10"
+                options={[
+                  {
+                    value: "OFFER",
+                    disabled: busy,
+                    label: formatMessage({
+                      id: "hub.garden.pool.seed.direction.offer",
+                      defaultMessage: "The pool offers",
+                    }),
+                  },
+                  {
+                    value: "REQUEST",
+                    disabled: busy,
+                    label: formatMessage({
+                      id: "hub.garden.pool.seed.direction.request",
+                      defaultMessage: "The pool asks",
+                    }),
+                  },
+                ]}
+              />
+            </fieldset>
+          )}
+        />
+      </div>
       <Controller
         control={form.control}
         name="kind"
         render={({ field }) => (
-          <fieldset className="space-y-2">
-            <legend className="body-sm font-medium text-text-strong">
+          <fieldset className="space-y-1.5">
+            <legend className="type-body font-medium text-text-strong">
               {formatMessage({
-                id: "cockpit.garden.pool.seed.workQuestion",
+                id: "hub.garden.pool.seed.workQuestion",
                 defaultMessage: "What type of work is it?",
               })}
             </legend>
             <AdminChoiceGroup
               ariaLabel={formatMessage({
-                id: "cockpit.garden.pool.seed.workQuestion",
+                id: "hub.garden.pool.seed.workQuestion",
                 defaultMessage: "What type of work is it?",
               })}
               value={field.value}
-              columns={2}
+              columns="auto"
               onChange={(kind) => {
                 field.onChange(kind);
-                // Garden work is counted in hours; the actions are what is approved.
-                if (kind === "GARDEN_WORK") {
-                  form.setValue("unitLabel", "hours", { shouldDirty: true, shouldValidate: true });
-                }
               }}
               options={[
                 {
                   value: "SERVICE",
+                  disabled: busy,
                   label: formatMessage({
-                    id: "cockpit.garden.pool.seed.work.support",
+                    id: "hub.garden.pool.seed.work.support",
                     defaultMessage: "Support",
                   }),
                   description: formatMessage({
-                    id: "cockpit.garden.pool.seed.kind.serviceHint",
+                    id: "hub.garden.pool.seed.kind.serviceHint",
                     defaultMessage: "Proof of the support or service delivered",
                   }),
                 },
                 {
                   value: "GARDEN_WORK",
+                  disabled: busy,
                   label: formatMessage({
-                    id: "cockpit.garden.pool.seed.work.gardenWork",
+                    id: "hub.garden.pool.seed.work.gardenWork",
                     defaultMessage: "Garden work",
                   }),
                   description: formatMessage({
-                    id: "cockpit.garden.pool.seed.kind.gardenWorkHint",
+                    id: "hub.garden.pool.seed.kind.gardenWorkHint",
                     defaultMessage: "Linked work approved by garden stewards",
                   }),
                 },
@@ -105,40 +148,9 @@ export function SeedStepWhat({
           </fieldset>
         )}
       />
-      <Controller
-        control={form.control}
-        name="direction"
-        render={({ field }) => (
-          <AdminChoiceGroup
-            ariaLabel={formatMessage({
-              id: "cockpit.garden.pool.seed.direction",
-              defaultMessage: "What is the pool doing?",
-            })}
-            value={field.value}
-            onChange={field.onChange}
-            columns={2}
-            options={[
-              {
-                value: "OFFER",
-                label: formatMessage({
-                  id: "cockpit.garden.pool.seed.direction.offer",
-                  defaultMessage: "The pool offers",
-                }),
-              },
-              {
-                value: "REQUEST",
-                label: formatMessage({
-                  id: "cockpit.garden.pool.seed.direction.request",
-                  defaultMessage: "The pool requests",
-                }),
-              },
-            ]}
-          />
-        )}
-      />
       <AdminTextField
         label={formatMessage({
-          id: "cockpit.garden.pool.seed.titleField",
+          id: "hub.garden.pool.seed.titleField",
           defaultMessage: "Title",
         })}
         value={values.title}
@@ -156,7 +168,7 @@ export function SeedStepWhat({
       />
       <AdminTextArea
         id={noteId}
-        label={formatMessage({ id: "cockpit.garden.pool.seed.note", defaultMessage: "Note" })}
+        label={formatMessage({ id: "hub.garden.pool.seed.note", defaultMessage: "Note" })}
         value={values.note ?? ""}
         onChange={(event) => form.setValue("note", event.target.value, { shouldDirty: true })}
         error={errorOf("note")}

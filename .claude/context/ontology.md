@@ -6,8 +6,8 @@ ontology constraints or state machines, capability evidence, or the ontology sid
 ## Quick reference
 
 ```bash
+bun ./scripts/docs/generate.mjs                    # Refresh generated guides and their data
 bun ./scripts/quality/check-ontology.mjs --generate # Formal reference, claims, agent manifest
-bun ./scripts/docs/generate.mjs --scope ontology    # Community glossary and other docs projections
 bun run check --only ontology       # Verify declarations, anchors, generated output, and accepted drift
 node --test scripts/quality/check-ontology.test.mjs   # Run the checker fixtures directly
 ```
@@ -45,12 +45,15 @@ that its contents still support a claim.
   and checks both destinations; neither authored prose nor a copied glossary definition overrides it.
 - **Each layer's spelling is explicit.** GraphQL sentinels, numeric enums, lowercase slugs, and
   other layer-specific forms belong in declared representations or mappings, not assumptions.
+- **Community is an audience and area of the product.** Use the hosting surface, such as `client`
+  for the Green Goods App. Use `public` for terms that also belong on public pages.
 
 ## Change protocol
 
 1. Edit the implementation, sidecar, and projection data together.
-2. Run `bun ./scripts/quality/check-ontology.mjs --generate` and
-   `bun ./scripts/docs/generate.mjs --scope ontology`; never hand-edit generated projections.
+2. Run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`.
+   When the manifest includes statuses, the second command checks that the generated docs are
+   current and rebuilds the Docs site to verify every guide and glossary link before writing it.
 3. Run `bun run check --only ontology` and fix every unlisted or stale finding.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.
@@ -75,8 +78,8 @@ through `packages/contracts/config/schemas.json`.
 Solidity has two unrelated `PoolType` enums:
 
 - `IGardensModule.PoolType { ActionSignal, HypercertSignal }` describes Gardens V2 signal pools
-  (`signal-pool-type`). Its shared and GraphQL representations remain intentionally baselined while
-  their compatibility migration is planned.
+  (`signal-pool-type`). Shared's `PoolType` follows the contract's index order; the indexer declares
+  no pool type because it indexes no signal pool.
 - `ICommitmentPoolingModule.PoolType { Garden, Protocol }` describes commitment-pooling anchors
   (`commitment-pool-type`) and is implemented across contracts, shared, and the indexer.
 
@@ -90,7 +93,7 @@ owns the community glossary and entity matrix (and other documentation views):
 - `docs/docs/reference/ontology.generated.mdx`
 - `docs/docs/builders/architecture/entity-matrix.mdx`
 - `docs/docs/reference/glossary.generated.mdx`
-- `docs/docs/community/green-goods-claims.generated.mdx`
+- `docs/claims.generated.md`
 - `packages/shared/src/ontology/agent-manifest.generated.json`
 
 Every output carries a generated-file notice and must remain deterministic.

@@ -47,10 +47,9 @@ import { publicCuration } from "../../content/publicCuration";
 import { PublicFeaturedGardens } from "../../components/Public/PublicFeaturedGardens";
 
 const messages: Record<string, string> = {
-  "public.home.featured.kicker": "§ 01 — Featured Gardens",
   "public.home.featured.title": "Tended places, openly recorded.",
   "public.home.featured.cta": "Browse All Gardens",
-  "public.home.featured.empty": "Featured Gardens will appear here as they come online.",
+  "public.home.featured.empty": "Featured gardens will appear here as they come online.",
   "public.surface.error": "This public record is temporarily unavailable. Please try again.",
   "public.surface.retry": "Try Again",
   "public.gardens.gardeners": "{count} gardeners",
@@ -124,10 +123,14 @@ describe("PublicFeaturedGardens", () => {
   });
 
   it("keeps the four editorial selections in order even when a banner fails", () => {
-    const names = ["TAS HUB", "GreenSofa", "Vida Verde", "Rifai Sicilia"];
-    const selected = publicCuration.featuredGardens.map((id, index) =>
-      makeGarden({ id: id.toLowerCase(), name: names[index] })
-    );
+    const names = ["TAS HUB", "GreenSofa", "Rifai Sicilia", "The Dignity Project in Vrygrond"];
+    const selected = publicCuration.featuredGardens
+      .slice(0, 3)
+      .map((id, index) => makeGarden({ id: id.toLowerCase(), name: names[index] }));
+    selected.push({
+      ...makeGarden({ id: "0x9422a799e04d70e23335730f8c61dc4cf682f84e", name: names[3] }),
+      actionCount: 0,
+    });
     mockUsePublicGardens.mockReturnValue({
       data: [makeGarden({ id: "0xextra", lastActivityAt: 9_999_999_999 }), ...selected.reverse()],
       isLoading: false,
@@ -277,7 +280,7 @@ describe("PublicFeaturedGardens", () => {
 
     expect(screen.queryByTestId("public-featured-grid")).toBeNull();
     expect(
-      screen.getByText("Featured Gardens will appear here as they come online.")
+      screen.getByText("Featured gardens will appear here as they come online.")
     ).toBeInTheDocument();
   });
 
@@ -295,7 +298,7 @@ describe("PublicFeaturedGardens", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This public record is temporarily unavailable. Please try again."
     );
-    expect(screen.queryByText("Featured Gardens will appear here as they come online.")).toBeNull();
+    expect(screen.queryByText("Featured gardens will appear here as they come online.")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(refetch).toHaveBeenCalledTimes(1);

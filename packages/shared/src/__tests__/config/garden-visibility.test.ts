@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  filterGardensWithApprovedWork,
   GARDENS_HIDDEN_EVERYWHERE,
   GARDENS_HIDDEN_FROM_EDITORIAL,
   isGardenHiddenEverywhere,
@@ -26,7 +27,7 @@ const TAS_HUB = "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3";
 const COMMUNITY_GARDEN = "0xf401f34378384713222d1d21f63359cc4E8a858a";
 const AIYELOJA = "0xF7b892886998DAe960D64a9db488336684F137A0";
 const MAMA_GARDENS = "0x35077CaF6fBef1d5677d318a198C9c47C61bb976";
-const VIDA_VERDE = "0x26c32E54F23af9F9fcC757414c76E56e3fB176E2";
+const DIGNITY = "0x9422A799e04D70E23335730f8c61Dc4Cf682f84E";
 
 const garden = (id: string, name = "A Garden", location = "Somewhere") => ({
   id,
@@ -35,6 +36,19 @@ const garden = (id: string, name = "A Garden", location = "Somewhere") => ({
 });
 
 describe("config/garden-visibility", () => {
+  it("includes Dignity before its first approval only in editorial discovery", () => {
+    const dignity = garden(DIGNITY);
+    const tasHub = garden(TAS_HUB);
+    const anotherGarden = garden("0xother");
+    const gardens = [dignity, tasHub, anotherGarden];
+    const works = [{ gardenAddress: TAS_HUB.toLowerCase() }];
+
+    expect(filterGardensWithApprovedWork(gardens, works)).toEqual([tasHub]);
+    expect(
+      filterGardensWithApprovedWork(gardens, works, { includeEditorialListings: true })
+    ).toEqual([dignity, tasHub]);
+  });
+
   describe("curated lists", () => {
     it("gives every entry a reason", () => {
       for (const entry of [...GARDENS_HIDDEN_EVERYWHERE, ...GARDENS_HIDDEN_FROM_EDITORIAL]) {
@@ -74,16 +88,16 @@ describe("config/garden-visibility", () => {
     });
 
     it("leaves uncurated gardens alone", () => {
-      expect(isGardenHiddenEverywhere(VIDA_VERDE)).toBe(false);
+      expect(isGardenHiddenEverywhere(TAS_HUB)).toBe(false);
     });
   });
 
   describe("isGardenPubliclyVisible", () => {
     it("keeps an ordinary garden public", () => {
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE))).toBe(true);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB))).toBe(true);
     });
 
-    it("hides all three editorial-hidden gardens", () => {
+    it("keeps practice gardens out of public lists", () => {
       expect(isGardenPubliclyVisible(garden(COMMUNITY_GARDEN))).toBe(false);
       expect(isGardenPubliclyVisible(garden(AIYELOJA))).toBe(false);
       expect(isGardenPubliclyVisible(garden(MAMA_GARDENS))).toBe(false);
@@ -98,22 +112,22 @@ describe("config/garden-visibility", () => {
     });
 
     it("hides placeholder gardens with neither name nor location", () => {
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE, "", ""))).toBe(false);
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE, "   ", "  "))).toBe(false);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB, "", ""))).toBe(false);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB, "   ", "  "))).toBe(false);
       expect(
-        isGardenPubliclyVisible(garden(VIDA_VERDE, UNNAMED_GARDEN_NAME, UNKNOWN_GARDEN_LOCATION))
+        isGardenPubliclyVisible(garden(TAS_HUB, UNNAMED_GARDEN_NAME, UNKNOWN_GARDEN_LOCATION))
       ).toBe(false);
     });
 
     it("keeps a garden with only one of name or location", () => {
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE, "Vida Verde", ""))).toBe(true);
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE, "", "Brazil"))).toBe(true);
-      expect(isGardenPubliclyVisible(garden(VIDA_VERDE, UNNAMED_GARDEN_NAME, "Brazil"))).toBe(true);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB, "TAS HUB", ""))).toBe(true);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB, "", "Brazil"))).toBe(true);
+      expect(isGardenPubliclyVisible(garden(TAS_HUB, UNNAMED_GARDEN_NAME, "Brazil"))).toBe(true);
     });
 
     it("treats null and undefined metadata as absent", () => {
-      expect(isGardenPubliclyVisible({ id: VIDA_VERDE, name: null, location: null })).toBe(false);
-      expect(isGardenPubliclyVisible({ id: VIDA_VERDE })).toBe(false);
+      expect(isGardenPubliclyVisible({ id: TAS_HUB, name: null, location: null })).toBe(false);
+      expect(isGardenPubliclyVisible({ id: TAS_HUB })).toBe(false);
     });
   });
 
@@ -127,9 +141,9 @@ describe("config/garden-visibility", () => {
       expect(isGardenPubliclyReachable(garden(LIVE_GARDEN_COOP))).toBe(false);
       expect(isGardenUnlisted(garden(LIVE_GARDEN_COOP))).toBe(false);
       // An ordinary garden is listed and reachable; a placeholder is neither.
-      expect(isGardenPubliclyReachable(garden(VIDA_VERDE))).toBe(true);
-      expect(isGardenUnlisted(garden(VIDA_VERDE))).toBe(false);
-      expect(isGardenPubliclyReachable(garden(VIDA_VERDE, "", ""))).toBe(false);
+      expect(isGardenPubliclyReachable(garden(TAS_HUB))).toBe(true);
+      expect(isGardenUnlisted(garden(TAS_HUB))).toBe(false);
+      expect(isGardenPubliclyReachable(garden(TAS_HUB, "", ""))).toBe(false);
     });
   });
 });

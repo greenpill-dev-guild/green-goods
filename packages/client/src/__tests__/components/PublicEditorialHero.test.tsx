@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -59,25 +59,37 @@ function renderStage() {
   );
 }
 
-describe("PublicEditorialHero entrance animation", () => {
-  it("animates on the arrival history entry", () => {
-    const { container } = renderStage();
-
-    expect(container.querySelector(".editorial-hero-in")).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "Gardens hero" })).toHaveClass(
-      "editorial-fade-up-1"
+describe("PublicEditorialHero", () => {
+  it("falls back from a failed portrait source to the provided image", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <PublicEditorialHero
+          imageSrc="/wide.avif"
+          portraitImageSrc="/portrait.avif"
+          imageFallbackSrc="/fallback.webp"
+          titleId="image-fallback-title"
+          title="Readable title"
+        />
+      </MemoryRouter>
     );
+    const image = container.querySelector("img")!;
+    fireEvent.error(image);
+    expect(image).toHaveAttribute("src", "/fallback.webp");
+    expect(container.querySelector("source")).not.toHaveAttribute("srcset");
   });
-
-  it("renders fully composed after an in-app navigation", async () => {
+  // The boot fallback has already drawn this card on a static page, and an entrance that
+  // moved it after the page painted read as the hero jumping.
+  it("is fully composed on arrival and after an in-app navigation, with no entrance", async () => {
     const user = userEvent.setup();
     const { container } = renderStage();
 
+    const arrival = screen.getByRole("heading", { name: "Gardens hero" });
+    expect(arrival.closest("section")?.querySelector("[class*='editorial-fade-up']")).toBeNull();
+    expect(container.querySelector(".editorial-hero-in")).toBeNull();
+
     await user.click(screen.getByRole("link", { name: "Go to impact" }));
 
-    const heading = screen.getByRole("heading", { name: "Impact hero" });
-    expect(heading).toBeInTheDocument();
-    expect(container.querySelector(".editorial-hero-in")).toBeNull();
-    expect(heading).not.toHaveClass("editorial-fade-up-1");
+    expect(screen.getByRole("heading", { name: "Impact hero" })).toBeInTheDocument();
+    expect(container.querySelector(".editorial-hero-in, [class*='editorial-fade-up']")).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "../../../modules/commitment-pooling/types";
 import type { CommitmentPoolingAvailability } from "../../../modules/commitment-pooling/types-core";
 import type { Address } from "../../../types/domain";
+import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { ProofBeat, ProofReadiness } from "./proofReadiness";
 import type { ProofContents } from "./proofContents";
 
@@ -17,6 +18,7 @@ export type ProofComposerStatus =
   | "error"
   | "notYours"
   | "closed"
+  | "proofIn"
   | "restoringDraft"
   | "draftRestoreFailed"
   | "ready";
@@ -69,6 +71,8 @@ export interface ProofComposerController {
   /** Saves current edits; never reloads older durable files over this form. */
   retryDraftSave: () => void;
   landing: ProofLanding | null;
+  /** Proof has landed and the lead can choose Send for Confirmation on the promise. */
+  canSendForConfirmation: boolean;
   /**
    * D19: whether Review may offer "Send for confirmation too": the reader leads,
    * the promise is kept by proof, and the chain would take the send once this
@@ -77,6 +81,7 @@ export interface ProofComposerController {
   canSendToo: boolean;
   /** Whether Add This Proof also sends it; on by default for someone working alone. */
   sendToo: boolean;
+  sendsProofWithItsSend: boolean;
   setSendToo: (on: boolean) => void;
   linkInvalid: boolean;
   /** Photos only, without any HEIC photo still waiting to convert. */
@@ -87,9 +92,13 @@ export interface ProofComposerController {
   readiness: (beat: ProofBeat) => ProofReadiness;
   toggleCredit: (address: Address) => void;
   toggleRecording: () => void;
-  pick: (files: FileList | File[] | null) => Promise<{ rejectedCount: number }>;
+  /** `overLimit`: the pick would take the proof past its document or size limit, so none of it was added. */
+  pick: (
+    files: FileList | File[] | null
+  ) => Promise<{ rejectedCount: number; overLimit?: boolean }>;
   removeMedia: (index: number) => void;
   removeAudio: (index: number) => void;
   submit: () => Promise<boolean>;
+  uploadPolicy?: UploadPolicyPrompt | null;
   refetch: () => Promise<unknown>;
 }

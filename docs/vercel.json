@@ -3,7 +3,7 @@
   "framework": "docusaurus-2",
   "cleanUrls": true,
   "ignoreCommand": "node ../scripts/ops/vercel-ignore.mjs docs",
-  "installCommand": "cd .. && bun install --frozen-lockfile",
+  "installCommand": "cd .. && node scripts/ops/vercel-install.mjs",
   "buildCommand": "cd .. && node docs/scripts/vercel-build.mjs",
-  "outputDirectory": "build"
+  "outputDirectory": "build/site"
 }

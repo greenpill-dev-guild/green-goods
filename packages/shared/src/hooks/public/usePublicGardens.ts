@@ -19,7 +19,7 @@
  * - **No `lastActivity`** field — derived from max `createdAt` across the
  *   garden's approved work; falls back to `Garden.createdAt` when it has none.
  *
- * Discovery requires approved work. An incomplete work read is an error, so
+ * Discovery uses approved work and any explicitly curated listings. An incomplete work read is an error, so
  * cached results survive and an outage never becomes a successful empty list.
  */
 
@@ -33,9 +33,12 @@ import {
 import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { derivePublicGardenSlug } from "../../public-contracts/garden-slug";
 import type { Address, Garden } from "../../types/domain";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
+
+export { isGardenPubliclyVisible };
 
 export interface PublicGardenSummary {
   id: string;
@@ -86,14 +89,16 @@ function gardenerAddresses(garden: Pick<Garden, "gardeners" | "stewards">): stri
 
 export function usePublicGardens(
   chainId: number = DEFAULT_CHAIN_ID,
-  options: { enabled?: boolean } = {}
+  options: { enabled?: boolean; includeEditorialListings?: boolean } = {}
 ) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: publicKeys.gardens(chainId),
+    queryKey: options.includeEditorialListings
+      ? publicKeys.gardenDiscovery(chainId)
+      : publicKeys.gardens(chainId),
     enabled: options.enabled ?? true,
-    queryFn: async (): Promise<PublicGardenSummary[]> => {
-      const gardens = await getGardens();
+    queryFn: async ({ signal }): Promise<PublicGardenSummary[]> => {
+      const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       // Curated visibility plus the placeholder check, both owned by
       // config/garden-visibility.ts so the archive, the proof counters, and the
       // evidence ledger can never disagree about which gardens are public.
@@ -110,7 +115,11 @@ export function usePublicGardens(
         chainId
       );
       if (partial) throw new Error("Public garden work could not be fully loaded");
-      const listedGardens = filterGardensWithApprovedWork(initializedGardens, approvedWorks);
+      const listedGardens = filterGardensWithApprovedWork(
+        initializedGardens,
+        approvedWorks,
+        options
+      );
 
       const statsByGarden = new Map<string, { actionCount: number; lastActivityAt: number }>();
 

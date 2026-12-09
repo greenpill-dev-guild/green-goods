@@ -3,6 +3,7 @@ import { buildGardenHeaderStats } from "@green-goods/shared/hooks/admin-ui/garde
 import { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { useMemo } from "react";
+import { AdminSkeletonLine } from "@/components/AdminCardSkeleton";
 import { AdminTabRail } from "@/components/AdminTabRail";
 import { AdminViewActions } from "@/components/AdminViewActions";
 import { CanvasRouteFrame, CanvasRouteHeader } from "@/components/Layout/CanvasRouteFrame";
@@ -22,8 +23,8 @@ export default function GardenView() {
       buildGardenHeaderStats({
         hasSelectedGarden: Boolean(garden.selectedGarden),
         gardenerCount: garden.garden?.gardeners.length ?? 0,
-        // The garden's own certified output (hypercerts). Pending work is the
-        // Hub's domain, so the header speaks to legacy, not the review queue.
+        // The garden's own certified output (hypercerts). Pending work is
+        // Review's domain, so the header speaks to legacy, not the review queue.
         impactCount: garden.hypercertsLoading ? null : garden.hypercerts.length,
         formatMessage,
       }),
@@ -52,13 +53,24 @@ export default function GardenView() {
       />
 
       <CanvasRouteHeader
-        title={formatMessage({ id: "cockpit.garden.title", defaultMessage: "Garden" })}
+        title={formatMessage({ id: "hub.garden.title", defaultMessage: "Garden" })}
         metadata={
-          headerStats.length > 0 ? <MetaStrip items={headerStats} density="inline" /> : undefined
+          garden.selectedGarden && garden.fetching ? (
+            <AdminSkeletonLine size="12/16" className="w-48" />
+          ) : headerStats.length > 0 ? (
+            <MetaStrip items={headerStats} density="inline" />
+          ) : undefined
         }
         actions={
-          isDesktop && garden.desktopActions.length > 0 ? (
-            <AdminViewActions items={garden.desktopActions} />
+          isDesktop ? (
+            garden.selectedGarden && garden.fetching ? (
+              <div aria-hidden="true" className="flex items-center gap-2">
+                <span className="admin-skeleton-bar block h-8 w-28 rounded-full" />
+                <span className="admin-skeleton-bar block h-8 w-28 rounded-full" />
+              </div>
+            ) : garden.desktopActions.length > 0 ? (
+              <AdminViewActions items={garden.desktopActions} />
+            ) : undefined
           ) : undefined
         }
         variant="canvas"
@@ -66,7 +78,7 @@ export default function GardenView() {
       >
         <AdminTabRail
           ariaLabel={formatMessage({
-            id: "cockpit.garden.viewSwitcher",
+            id: "hub.garden.viewSwitcher",
             defaultMessage: "Garden views",
           })}
           activeId={garden.view}
@@ -75,25 +87,10 @@ export default function GardenView() {
             {
               id: "health",
               label: formatMessage({
-                id: "cockpit.garden.health",
+                id: "hub.garden.health",
                 defaultMessage: "Health",
               }),
               count: garden.derived.overviewAlerts.length || undefined,
-            },
-            {
-              id: "impact",
-              label: formatMessage({
-                id: "cockpit.garden.impact",
-                defaultMessage: "Impact",
-              }),
-              count: garden.derived.impactBadge.count,
-            },
-            {
-              id: "activity",
-              label: formatMessage({
-                id: "cockpit.garden.activity",
-                defaultMessage: "Activity",
-              }),
             },
             // The pool console is the steward's surface (uiux-spec §6.2): a
             // gardener reads the pool in the client, never here.
@@ -102,12 +99,26 @@ export default function GardenView() {
                   {
                     id: "pool",
                     label: formatMessage({
-                      id: "cockpit.garden.pool.tab",
+                      id: "hub.garden.pool.tab",
                       defaultMessage: "Promises",
                     }),
                   },
                 ]
               : []),
+            {
+              id: "activity",
+              label: formatMessage({
+                id: "hub.garden.activity",
+                defaultMessage: "Activity",
+              }),
+            },
+            {
+              id: "impact",
+              label: formatMessage({
+                id: "hub.garden.impact",
+                defaultMessage: "Impact",
+              }),
+            },
           ]}
         />
       </CanvasRouteHeader>

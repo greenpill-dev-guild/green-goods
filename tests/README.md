@@ -1,6 +1,6 @@
 # Green Goods E2E Tests
 
-The root Playwright suite covers the client PWA and admin cockpit. The source of truth is
+The root Playwright suite covers the client PWA and Hub. The source of truth is
 [`playwright.config.ts`](../playwright.config.ts); the root scripts in [`package.json`](../package.json)
 are the supported entrypoints. `scripts/dev/test-e2e.js` owns E2E preset dispatch and qualification.
 
@@ -29,7 +29,6 @@ when you deliberately want interactive checks against services you already start
 tests/
   fixtures/                 # Anvil, contract, and Playwright service helpers
   helpers/                  # Shared browser helpers and test configuration
-  mocks/                    # Pimlico bundler/paymaster handlers
   specs/                    # Client, admin, fork, passkey, and diagnostic specs
   global-setup.ts           # Optional health checks and environment setup
   global-teardown.ts        # Test cleanup
@@ -41,16 +40,18 @@ Useful references:
 - `tests/fixtures/anvil-fork.ts` owns the local fork lifecycle.
 - `tests/fixtures/contract-helpers.ts` loads deployment artifacts for browser tests.
 - `tests/helpers/test-utils.ts` exports `ClientTestHelper` and `AdminTestHelper`.
-- `tests/helpers/test-config.ts` centralizes test URLs and chain defaults.
+- `tests/helpers/test-config.ts` owns shared visibility deadlines; `test-utils.ts` owns app/indexer URLs.
 - `tests/helpers/reporting-ceremony.ts` stands in for the chat, the passkey directory, the hosted
   passkey server and the chain behind the reporting ceremony's Account step.
-- `tests/mocks/pimlico-handlers.ts` keeps the legacy bundler/paymaster response fixture, tested directly without network calls. The qualified passkey rejection spec owns its strict server substitute.
+- `tests/specs/client.passkey.spec.ts` owns its strict rejection server substitute and virtual
+  authenticator; the reporting ceremony owns its own fixture.
 
 ## Projects and focused runs
 
 The config keeps CI lanes and optional manual projects separate:
 
-- `client-ci` and `admin-ci` run deterministic smoke and CI specs.
+- `client-ci` runs deterministic smoke, mock-auth session, navigation and CI specs.
+- `admin-ci` runs deterministic authentication, smoke and production-flow specs.
 - `client-full`, `chromium`, and `performance` are the default desktop wrapper projects.
 - `mobile-chrome`, `mobile-safari`, and `iphone-16-pro` are explicit device/diagnostic projects.
 - `anvil-fork`, `passkey-mock`, and `testnet` are explicit integration projects.
@@ -60,7 +61,7 @@ Use Bun to launch the checked-in Playwright CLI:
 ```bash
 bun x playwright test --project=client-ci
 bun x playwright test --project=admin-ci
-bun x playwright test tests/specs/client.navigation.spec.ts
+bun x playwright test tests/specs/client.session-navigation.ci.spec.ts
 
 bun run browser e2e --preset fork
 bun run browser e2e --preset passkey
@@ -108,8 +109,10 @@ substitutes; it never signs or submits a decision. External font and telemetry r
 local substitutes, so this is not font-fidelity proof.
 
 The PWA preset builds production assets before previewing them. It verifies an anonymous login
-shell, blocks page and worker network requests offline, and then removes the navigation cache to
-prove the reload depends on it. Production auth restrictions remain active. This does not certify
+shell, blocks page and worker network requests offline, decodes fresh font responses supplied by
+the worker, and removes font and navigation entries to prove they are required. It also blocks the
+homepage's built evidence chunk and checks that the local fallback retains the page. Production
+auth restrictions remain active. This does not certify
 an installed or authenticated Brave session, queued uploads, or the worker-update lifecycle.
 
 The named browser checks in `scripts/data/validation-policy.json` select these proofs for relevant
@@ -125,9 +128,13 @@ cases do not prove browser-to-fork-to-indexer integration or authenticated-sessi
 
 ## Authentication
 
-- Client specs use the helpers appropriate to the project: wallet/session injection for smoke
-  coverage and virtual WebAuthn for the `passkey-mock` project.
-- Admin cockpit specs use deterministic `sessionStorage` mock auth plus GraphQL route interception.
+- Client CI, navigation and deterministic mobile smoke use `setupAuthenticatedClient` with dev
+  mock auth and the mocked backend. The legacy-wallet smoke case verifies that an explicitly
+  disconnected mock session stays signed out despite stored wallet data. It does not prove real
+  connector restoration. The `passkey-mock` project owns real
+  virtual-WebAuthn ceremonies against strict local substitutes. Mock logout proves the profile
+  control and test-session transition, not a real wallet disconnect.
+- Hub specs use deterministic `sessionStorage` mock auth plus GraphQL route interception.
   Mock both `**/api/graphql` and `**/v1/graphql` when the test can traverse the Vite proxy.
 - Browser automation here is clean-room test evidence. Label it as such; root
   `AGENTS.md § Browser Evidence` names the wallet, passkey, session, and installed-PWA surfaces that
@@ -143,9 +150,10 @@ managed services.
 The `passkey-mock` project also starts the Agent's loopback reporting driver on port 3016
 (`packages/agent/src/__tests__/reporting/driver`) and points the Client's `/api/messaging` proxy at
 it. The driver serves the Client's origin only, and the test profile ignores a
-`REPORTING_AGENT_URL` from the root `.env`, so a running Agent is never behind a test. The Client
-workflow does not run on Agent-only changes, so a driver or ceremony API change that breaks these
-journeys shows on the next Client or Shared pull request.
+`REPORTING_AGENT_URL` from the root `.env`, so a running Agent is never behind a test. Agent source
+changes also select the passkey browser check and start the Client workflow. This includes the
+driver's transitive runtime and API dependencies, so an Agent-only change gets browser integration
+proof on its own pull request.
 
 The deterministic browser-test chain is Sepolia (`VITE_CHAIN_ID=11155111`). Local URLs are HTTPS
 outside CI and HTTP in CI.
@@ -160,6 +168,91 @@ Admin smoke mocks are separate and are not covered by this contract.
 
 Client startup warms the PWA login graph before the first test's interaction budget, matching
 the existing Admin boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
+
+## Controlled release rehearsals
+
+From the repository root, run the Agent API, issuer, voucher award and Hats jar cases by catalog ID.
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts
+```
+
+Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopback API and disposable SQLite data. Record these results as controlled evidence. Live results come from the corresponding environment's suite.
+
+For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
+
+## Write cases
+
+Lane B's live write cases are the `*.writes.ts` files in `tests/production-qa`, run with `playwright.writes.config.ts`. A write case sets `test.use({ writes: true })` and calls `qa.authorizeWrite` before its first upload or broadcast. Without Afo's approval file, the claim ledger and a job id, it is Blocked. Approvals are single-use, so a case must fail on the product, never on its own timing, its cleanup or a path nobody had walked. Every new write case uses the helpers in `tests/fixtures/qa-write-safety.ts`. A step that makes a record a case needs is a fixture step, titled with its `QA-FIXTURE-<ID>`. The writes config runs every selected fixture step before any selected case, whatever the files' names, so a case and its fixture can share one run and its job. Select both with `--grep`; a run selects nothing it does not name.
+
+**Walk the read-only preview first.** Each live case has a read-only preview in the same file: a `QA-*` case that walks the same screens without writing. Before `qa.authorizeWrite`, the live case asks whether that preview passed in this job, and is Blocked if it did not:
+
+```ts
+const preview = previewVerdict("QA-BADGE-FEEDBACK", profile.evidenceDir);
+if (!preview.passed) blocked(preview.reason ?? "its preview did not pass");
+```
+
+The gate reads the preview's receipt for the run's `GREEN_GOODS_QA_JOB`, so the preview's final verdict counts, including its teardown checks; pass `{ environment }` to require the same environment as well. Run the previews before the live cases, in the same job and evidence folder. The write config runs one worker in file order, so previews placed first run first; otherwise run `--grep '^QA-'` before the live pass.
+
+**Wait for the indexer instead of looking once.** After a write, check what the indexer shows with `untilIndexed`. It reloads the page and looks again until the check passes or five minutes pass, then fails with what the last look saw:
+
+```ts
+await untilIndexed(
+  app,
+  async (page) => {
+    await expect(page.getByText("Taken up", { exact: true })).toBeVisible({ timeout: 5_000 });
+  },
+  { label: "the taken-up promise" }
+);
+```
+
+Keep the check short: one look at the page as it stands. The App and the Hub can show a saved reading again after a reload until it goes stale. When the case needs a fresh read, pass `beforeReload` to drop it (`forgetQueueReading` in `qa-injection-device.ts` does this for the commitment queue).
+
+**Restore what the case changes.** A case that changes a setting in order to test it wraps the change in `withRestore`:
+
+```ts
+await withRestore({
+  name: "open joining",
+  read: () => readOpenJoining(garden),
+  change: () => toggleOpenJoining(hub),
+  restore: (original) => setOpenJoining(hub, original),
+  verify: async (changed) => {
+    // the case's checks on the changed setting
+  },
+});
+```
+
+It reads the setting first, makes the change and runs the checks. Whenever the change landed it then restores the original, even when a check failed or the change threw after it reached the chain. Whether the change landed is read again, not assumed, so a change that never landed costs no restore. The restore is a write too, so the case's approval must cover it. A restore that fails or leaves another value fails the case, and the case's own failure is kept in the message.
+
+The QA signer (`tests/fixtures/qa-signer.ts`) keeps each account's next nonce and sends from one account in turn, so a second send right after a first never reuses the nonce a lagging node still reports.
+
+The case's receipt carries what the helpers did as `writeSafety`: each wait for the indexer, each restore with its original, changed and restored values, and the preview decision. It also names the job.
+
+## Injected state for deployed reads
+
+A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its test report notes that no scenario applied.
+
+```sh
+GREEN_GOODS_QA_INJECT=1 bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts --grep 'ADM-141'
+```
+
+The case's scenario changes named fields on real QA records, or copies a real record with a new key. Scenarios live in registries: each `tests/production-qa/qa-scenarios*.ts` file exports one or more records of scenario builders keyed by case ID, each named `<NAME>_SCENARIOS`. Scenarios whose missing state lives in EAS attestations or contract reads go in `qa-scenarios-eas.ts` or `qa-scenarios-chain.ts`, and the matching handler in `tests/fixtures/qa-injection-eas.ts` or `qa-injection-chain.ts` answers those requests from the scenario's `extensions`.
+
+To add scenarios, add a `tests/production-qa/qa-scenarios-<name>.ts` that exports `<NAME>_SCENARIOS`. No other file changes: `qa-test.ts` finds every `qa-scenarios*.ts` file and merges its `_SCENARIOS` exports (`tests/fixtures/qa-registries.ts`). A case ID that two registries claim stops the suite, and the error names both. A handler for a new kind of request is found the same way: a `tests/fixtures/qa-injection-<name>.ts` that exports it under a name ending in `Handler`.
+
+`tests/fixtures/qa-injection.ts` applies the scenario to every indexer query the page and the test send. Each query's filters, ordering and limit are re-applied, so the answer is the one the indexer would give if it held that state. The deployed build, chain reads and all other records stay real. A query the injector cannot answer faithfully, or a scenario it cannot build, fails the case rather than guessing. The receipt carries `injectedState`, and a pass needs the page itself to have received injected answers, or rows written to the device that the case then saw it show. Record the verdict as proof of the build's behaviour on that state, separately from the live-data verdict. Write cases never use injected state.
+
+Some cases need state that lives only on the device, such as work queued for upload, a creation queued offline or an act that gave up. Their specs write that state into the page's own job queue with `tests/fixtures/qa-injection-device.ts`, once the app has created its database. The rows use the queue's own types, and none can send: work carries no upload consent, a creation waits for Send Now, and an act that gave up is skipped by the background send. The App and the Hub keep their last reading of the queue across a reload, so the spec also clears that saved reading before it reloads. Their scenarios are in `qa-scenarios-device.ts`, or in `qa-scenarios.ts` when the case also needs indexer records.
+
+## Deployed Hats rollout checks
+
+Set `GREEN_GOODS_QA_CONFIG` to the absolute path of the private beta or production QA profile for the environment you want to check. Use its designated garden, steward and gardener. Run the following command from the repository root.
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.lane-c.config.ts --grep 'ROLL-00[56]'
+```
+
+For the deployed ROLL-005 and ROLL-006 unsigned checks, set `GREEN_GOODS_QA_HATS_REVIEW_BLOCK` to the reviewed Arbitrum block. Set `TAS_HATS_RPC_URL` to an Arbitrum archive endpoint that retains state at that block and supports `eth_simulateV1`. The tests use the public Arbitrum endpoint by default. Unavailable historical state or simulation support leaves the case Blocked. ROLL-006 also needs the separate owner address in `GREEN_GOODS_QA_HATS_OWNER`.
 
 ## Further reading
 

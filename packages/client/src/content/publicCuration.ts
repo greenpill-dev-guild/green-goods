@@ -49,8 +49,8 @@ export const publicCuration: PublicCuration = {
   featuredGardens: [
     "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3", // TAS HUB
     "0x51499A44BB7793647e67ed827bd17367d7e55314", // GreenSofa
-    "0x26c32E54F23af9F9fcC757414c76E56e3fB176E2", // Vida Verde
     "0xFDa72CE1D75b735d6595E5814DDF23b97516caEf", // Rifai Sicilia
+    "0x9422A799e04D70E23335730f8c61Dc4Cf682f84E", // The Dignity Project in Vrygrond
   ],
   gardenDescriptionIds: {
     "0xa2df8eb73444a3f3cf9b8e3749313c7471d7d5e3": "public.gardenNarrative.tas",
@@ -58,7 +58,7 @@ export const publicCuration: PublicCuration = {
     "0x26c32e54f23af9f9fcc757414c76e56e3fb176e2": "public.gardenNarrative.vida",
     "0xfda72ce1d75b735d6595e5814ddf23b97516caef": "public.gardenNarrative.rifai",
   },
-  heroImagePath: "/images/hero-home.webp",
+  heroImagePath: "/images/hero-home-optimized.avif",
   viewHeroImages: {
     gardens: "/images/hero-garden.webp",
     impact: "/images/hero-impact.webp",

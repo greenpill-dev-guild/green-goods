@@ -1,14 +1,16 @@
 import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { Alert } from "@green-goods/shared/components/Alert";
 import { useIntl } from "react-intl";
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import type { Address } from "@green-goods/shared/types/domain";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { GardenPoolTarget } from "../PoolTarget";
-import type {
-  CommitmentDialogTone,
-  FallbackPath,
-  OpenDialog,
+import {
+  type CommitmentDialogTone,
+  type FallbackPath,
+  markReadyBlockedReason,
+  type OpenDialog,
 } from "./commitmentDialogPresentation";
 
 interface ReasonDialogProps {
@@ -24,6 +26,17 @@ interface ReasonDialogProps {
 }
 
 /**
+ * `untaken`: nobody has taken the promise up yet, so the cancel's words speak to that.
+ * `escrowed`: a voucher booking holds the member's vouchers in escrow (PRD-1462).
+ */
+type CancelReasonDialogProps = ReasonDialogProps & {
+  untaken?: boolean;
+  escrowed?: boolean;
+  markReadyStatus?: CommitmentDialogController["markReadyStatus"];
+  canMarkReady?: boolean;
+};
+
+/**
  * The three reasoned acts on a live record — call it off, mark it ready over
  * the recipient's send, or freeze it for review. Each one records why, and the
  * member sees that reason rather than the bare state.
@@ -34,9 +47,14 @@ export function CommitmentReasonDialogs({
   tone,
   acts,
   blockedReason,
+  markReadyStatus = "notApplicable",
+  canMarkReady = true,
   target,
-}: ReasonDialogProps) {
+  untaken = false,
+  escrowed = false,
+}: CancelReasonDialogProps) {
   const { formatMessage } = useIntl();
+  const [markReadyFailed, setMarkReadyFailed] = useState(false);
 
   return (
     <>
@@ -47,34 +65,48 @@ export function CommitmentReasonDialogs({
         target={target}
         variant="danger"
         title={formatMessage({
-          id: "cockpit.garden.pool.commitment.cancel.title",
-          defaultMessage: "Cancel This Commitment",
+          id: "hub.garden.pool.commitment.cancel.title",
+          defaultMessage: "Cancel This Promise",
         })}
-        description={formatMessage({
-          id: "cockpit.garden.pool.commitment.cancel.description",
-          defaultMessage:
-            "Accepted becomes Cancelled with a recorded reason. Committed units release; the member sees the reason, never “cancelled” alone.",
-        })}
+        description={
+          untaken
+            ? formatMessage({
+                id: "hub.garden.pool.commitment.cancel.descriptionUntaken",
+                defaultMessage:
+                  "Nobody has taken this up yet. Canceling takes it out of the pool. The record and your reason stay in its history, where whoever made it, or asked to take it up, can read why.",
+              })
+            : escrowed
+              ? formatMessage({
+                  id: "hub.garden.pool.commitment.cancel.descriptionEscrowed",
+                  defaultMessage:
+                    "Accepted becomes Canceled with a recorded reason, and the member sees the reason, never “canceled” alone. Committed units release, but the member’s vouchers stay in escrow until the issuer proposes a return from Review Promises.",
+                })
+              : formatMessage({
+                  id: "hub.garden.pool.commitment.cancel.description",
+                  defaultMessage:
+                    "Accepted becomes Canceled with a recorded reason. Committed units release; the member sees the reason, never “canceled” alone.",
+                })
+        }
         confirmLabel={formatMessage({
-          id: "cockpit.garden.pool.commitment.cancel.confirm",
-          defaultMessage: "Cancel Commitment",
+          id: "hub.garden.pool.commitment.cancel.confirm",
+          defaultMessage: "Cancel Promise",
         })}
         cancelLabel={formatMessage({
-          id: "cockpit.garden.pool.commitment.cancel.keep",
-          defaultMessage: "Keep Commitment",
+          id: "hub.garden.pool.commitment.cancel.keep",
+          defaultMessage: "Keep It Live",
         })}
         suggestions={[
           formatMessage({
-            id: "cockpit.garden.pool.commitment.cancel.suggestion.agreement",
+            id: "hub.garden.pool.commitment.cancel.suggestion.agreement",
             defaultMessage: "Withdrawn by agreement",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.cancel.suggestion.notNeeded",
+            id: "hub.garden.pool.commitment.cancel.suggestion.notNeeded",
             defaultMessage: "No longer needed",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.cancel.suggestion.duplicate",
-            defaultMessage: "Duplicate commitment",
+            id: "hub.garden.pool.commitment.cancel.suggestion.duplicate",
+            defaultMessage: "Duplicate promise",
           }),
         ]}
         blockedReason={blockedReason}
@@ -85,71 +117,94 @@ export function CommitmentReasonDialogs({
       />
       <AdminReasonDialog
         isOpen={open === "mark-ready"}
-        onClose={onClose}
+        onClose={() => {
+          setMarkReadyFailed(false);
+          onClose();
+        }}
         tone={tone}
         target={target}
         title={formatMessage({
-          id: "cockpit.garden.pool.commitment.markReady.title",
+          id: "hub.garden.pool.commitment.markReady.title",
           defaultMessage: "Mark Ready with Override",
         })}
         description={formatMessage({
-          id: "cockpit.garden.pool.commitment.markReady.description",
+          id: "hub.garden.pool.commitment.markReady.description",
           defaultMessage:
-            "A steward override, separate from sending for confirmation. Moves the commitment to Ready without the recipient’s send; the reason is stored and shows in the member timeline.",
+            "A steward override, separate from sending for confirmation. Moves the promise to Ready without the recipient’s send; the reason is stored and shows in the member timeline.",
         })}
         confirmLabel={formatMessage({
-          id: "cockpit.garden.pool.commitment.markReady.confirm",
+          id: "hub.garden.pool.commitment.markReady.confirm",
           defaultMessage: "Mark Ready",
         })}
         suggestions={[
           formatMessage({
-            id: "cockpit.garden.pool.commitment.markReady.suggestion.field",
+            id: "hub.garden.pool.commitment.markReady.suggestion.field",
             defaultMessage: "Checked in the field",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.markReady.suggestion.device",
+            id: "hub.garden.pool.commitment.markReady.suggestion.device",
             defaultMessage: "Recipient has no device",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.markReady.suggestion.gathering",
+            id: "hub.garden.pool.commitment.markReady.suggestion.gathering",
             defaultMessage: "Agreed at the gathering",
           }),
         ]}
-        blockedReason={blockedReason}
+        blockedReason={
+          markReadyBlockedReason(markReadyStatus, formatMessage) ??
+          blockedReason ??
+          (canMarkReady
+            ? undefined
+            : formatMessage({
+                id: "hub.garden.pool.commitment.markReady.noLongerEligible",
+                defaultMessage: "This promise can no longer be marked ready.",
+              }))
+        }
         onConfirm={async (reason) => {
+          setMarkReadyFailed(false);
           await acts.markReady(reason);
           onClose();
         }}
-      />
+        onError={() => setMarkReadyFailed(true)}
+      >
+        {markReadyFailed && markReadyStatus !== "incomplete" ? (
+          <Alert variant="error">
+            {formatMessage({
+              id: "hub.garden.pool.commitment.markReady.error",
+              defaultMessage: "Couldn’t mark this promise ready. Check the promise and try again.",
+            })}
+          </Alert>
+        ) : null}
+      </AdminReasonDialog>
       <AdminReasonDialog
         isOpen={open === "raise-dispute"}
         onClose={onClose}
         tone={tone}
         target={target}
         title={formatMessage({
-          id: "cockpit.garden.pool.commitment.dispute.title",
+          id: "hub.garden.pool.commitment.dispute.title",
           defaultMessage: "Raise a Dispute",
         })}
         description={formatMessage({
-          id: "cockpit.garden.pool.commitment.dispute.description",
+          id: "hub.garden.pool.commitment.dispute.description",
           defaultMessage:
-            "Freezes the commitment for review. Members see “under review by stewards”, never dispute language.",
+            "Freezes the promise for review. Members see “under review by stewards”, never dispute language.",
         })}
         confirmLabel={formatMessage({
-          id: "cockpit.garden.pool.commitment.dispute.confirm",
+          id: "hub.garden.pool.commitment.dispute.confirm",
           defaultMessage: "Raise Dispute",
         })}
         suggestions={[
           formatMessage({
-            id: "cockpit.garden.pool.commitment.dispute.suggestion.contested",
+            id: "hub.garden.pool.commitment.dispute.suggestion.contested",
             defaultMessage: "Delivery contested",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.dispute.suggestion.details",
+            id: "hub.garden.pool.commitment.dispute.suggestion.details",
             defaultMessage: "Details look wrong",
           }),
           formatMessage({
-            id: "cockpit.garden.pool.commitment.dispute.suggestion.secondLook",
+            id: "hub.garden.pool.commitment.dispute.suggestion.secondLook",
             defaultMessage: "Needs a second look",
           }),
         ]}
@@ -188,23 +243,23 @@ export function CommitmentFallbackDialog({
       title={
         fallbackPath === "PROTOCOL_FALLBACK"
           ? formatMessage({
-              id: "cockpit.garden.pool.commitment.fallback.protocolTitle",
+              id: "hub.garden.pool.commitment.fallback.protocolTitle",
               defaultMessage: "Confirm for the Green Goods Team",
             })
           : formatMessage({
-              id: "cockpit.garden.pool.commitment.fallback.gardenTitle",
+              id: "hub.garden.pool.commitment.fallback.gardenTitle",
               defaultMessage: "Confirm as Garden Fallback",
             })
       }
       description={
         fallbackPath === "PROTOCOL_FALLBACK"
           ? formatMessage({
-              id: "cockpit.garden.pool.commitment.fallback.protocolDescription",
+              id: "hub.garden.pool.commitment.fallback.protocolDescription",
               defaultMessage:
                 "Uses the Green Goods protocol garden’s authority, checked at signing. Every contributor is blocked, and module ownership alone grants nothing. The member timeline will say “confirmed by Green Goods team, fallback” with this reason.",
             })
           : formatMessage({
-              id: "cockpit.garden.pool.commitment.fallback.gardenDescription",
+              id: "hub.garden.pool.commitment.fallback.gardenDescription",
               defaultMessage:
                 "Uses this garden’s steward authority. Every frozen team address is blocked. The member timeline will say “confirmed by garden steward, fallback” with this reason.",
             })
@@ -212,11 +267,11 @@ export function CommitmentFallbackDialog({
       confirmLabel={
         fallbackPath === "PROTOCOL_FALLBACK"
           ? formatMessage({
-              id: "cockpit.garden.pool.commitment.act.confirmProtocolConfirm",
+              id: "hub.garden.pool.commitment.act.confirmProtocolConfirm",
               defaultMessage: "Confirm for Green Goods Team",
             })
           : formatMessage({
-              id: "cockpit.garden.pool.commitment.act.confirmGardenConfirm",
+              id: "hub.garden.pool.commitment.act.confirmGardenConfirm",
               defaultMessage: "Confirm as Garden Fallback",
             })
       }
@@ -224,29 +279,29 @@ export function CommitmentFallbackDialog({
         fallbackPath === "PROTOCOL_FALLBACK"
           ? [
               formatMessage({
-                id: "cockpit.garden.pool.commitment.fallback.suggestion.noLocal",
+                id: "hub.garden.pool.commitment.fallback.suggestion.noLocal",
                 defaultMessage: "No eligible local confirmer",
               }),
               formatMessage({
-                id: "cockpit.garden.pool.commitment.fallback.suggestion.unreachable",
+                id: "hub.garden.pool.commitment.fallback.suggestion.unreachable",
                 defaultMessage: "Named group unreachable",
               }),
               formatMessage({
-                id: "cockpit.garden.pool.commitment.fallback.suggestion.leftGarden",
+                id: "hub.garden.pool.commitment.fallback.suggestion.leftGarden",
                 defaultMessage: "Recipient left the garden",
               }),
             ]
           : [
               formatMessage({
-                id: "cockpit.garden.pool.commitment.fallback.suggestion.siteVisit",
+                id: "hub.garden.pool.commitment.fallback.suggestion.siteVisit",
                 defaultMessage: "Confirmed on a site visit",
               }),
               formatMessage({
-                id: "cockpit.garden.pool.commitment.markReady.suggestion.device",
+                id: "hub.garden.pool.commitment.markReady.suggestion.device",
                 defaultMessage: "Recipient has no device",
               }),
               formatMessage({
-                id: "cockpit.garden.pool.commitment.markReady.suggestion.gathering",
+                id: "hub.garden.pool.commitment.markReady.suggestion.gathering",
                 defaultMessage: "Agreed at the gathering",
               }),
             ]
@@ -292,8 +347,8 @@ export function CommitmentDeclineClaimDialog({
             record={record}
             party={{
               label: formatMessage({
-                id: "cockpit.garden.pool.target.requestFrom",
-                defaultMessage: "Request from",
+                id: "hub.garden.pool.target.requestFrom",
+                defaultMessage: "Asked to take it up",
               }),
               value: <AddressDisplay address={open.claimant} interactive={false} />,
             }}
@@ -301,20 +356,20 @@ export function CommitmentDeclineClaimDialog({
         ) : null
       }
       title={formatMessage({
-        id: "cockpit.garden.pool.declineClaim.title",
-        defaultMessage: "Decline This Request",
+        id: "hub.garden.pool.declineClaim.title",
+        defaultMessage: "Decline This Take-Up",
       })}
       description={formatMessage({
-        id: "cockpit.garden.pool.declineClaim.description",
+        id: "hub.garden.pool.declineClaim.description",
         defaultMessage:
-          "Only this request is declined; others stay pending and the commitment stays claimable. The person sees your reason and may ask again.",
+          "Only this person is declined; anyone else who asked stays waiting, and the promise stays open to take up. They see your reason and may ask again.",
       })}
       confirmLabel={formatMessage({
-        id: "cockpit.garden.pool.declineClaim.confirm",
-        defaultMessage: "Decline Request",
+        id: "hub.garden.pool.declineClaim.confirm",
+        defaultMessage: "Decline",
       })}
       cancelLabel={formatMessage({
-        id: "cockpit.garden.pool.declineClaim.keep",
+        id: "hub.garden.pool.declineClaim.keep",
         defaultMessage: "Keep Pending",
       })}
       blockedReason={blockedReason}

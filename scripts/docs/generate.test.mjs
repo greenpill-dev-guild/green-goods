@@ -27,7 +27,6 @@ import {
   publicAgentRouteSources,
   readJson,
   routeConstants,
-  routineConnectors,
   selectSafeDeploymentFields,
   selectSafeFields,
   supportedChainIds,
@@ -48,7 +47,7 @@ import {
   renderSkills,
   stateLabel,
 } from "./renderers.mjs";
-import { parseGlossaryAnchors } from "../quality/check-ontology.mjs";
+import { checkBuiltStatusLinks, generateOntologyArtifacts, parseGlossaryAnchors } from "../quality/check-ontology.mjs";
 import { EXPECTED_MUTATION_BOUNDARIES } from "../quality/task-routing-contract.mjs";
 import { selectExpectedWorkflows } from "../quality/select-validation.mjs";
 
@@ -351,6 +350,12 @@ test("API index lists every public path the Agent API and its route contracts wr
     rendered,
     /^\| `\/public\/saved-offers\/:savedOfferId` \| `DELETE`, `GET`, `OPTIONS`, `PUT` \| none \| `routes\/saved-offer-records\.ts` \|$/m,
   );
+  for (const [route, constant, source] of [
+    ["service-issuer-desk", "SERVICE_ISSUER_DESK_ROUTE", "service-issuer-desk"],
+    ["voucher-awards", "VOUCHER_AWARDS_ROUTE", "voucher-awards"],
+  ]) {
+    assert.ok(rendered.includes(`| \`/public/${route}\` | \`OPTIONS\`, \`POST\` | \`${constant}\` | \`routes/${source}.ts\` |`));
+  }
 });
 
 test("a field recorded on another network counts for the network that depends on it", () => {
@@ -391,40 +396,19 @@ test("a field recorded on another network counts for the network that depends on
   }
 });
 
-test("MCP guide lists each connected service with the routines that declare it", () => {
+test("MCP guide lists each connected service with its rules", () => {
   const projection = createProjections(REPO_ROOT).find((item) => item.output === "docs/docs/builders/agentic/mcp-guide.mdx");
   assert.ok(projection);
   const rendered = renderProjection(REPO_ROOT, projection);
   const catalog = readJson(REPO_ROOT, "scripts/data/agent-connectors.json").connectors;
-  const declared = routineConnectors(REPO_ROOT, projection.sources.filter((source) => source.startsWith("docs/routines/")));
-  assert.ok(declared.size >= 4, "the routines declare connectors");
-  for (const [connector, routines] of declared) {
-    const row = rendered.split("\n").find((line) => line.startsWith(`| ${catalog[connector]?.display} |`));
-    assert.ok(row, `${connector} has a row`);
-    for (const routine of routines) assert.ok(row.includes(`\`${routine}\``), `${connector}: ${routine}`);
+  for (const entry of Object.values(catalog)) {
+    const row = rendered.split("\n").find((line) => line.startsWith(`| ${entry.display} |`));
+    assert.ok(row, `${entry.display} has a row`);
+    assert.ok(row.includes(`[${entry.rules}]`), `${entry.display} links its rules`);
   }
   // The guide a row points at must be about that service, or the pointer teaches nothing.
   for (const [id, entry] of Object.entries(catalog)) {
     assert.match(readFileSync(path.join(REPO_ROOT, entry.rules), "utf8"), new RegExp(entry.display.split(" ").at(-1), "i"), id);
-  }
-});
-
-test("routine connectors drop comments and refuse a list they cannot read", () => {
-  const root = fixture();
-  try {
-    const routine = (name, list) => writeFileSync(path.join(root, `sources/${name}.md`), `---\nroutine-name: ${name}\nconnectors:\n${list}model: any\n---\n\n# Prompt\n`);
-    routine("b-watch", "  - posthog  # read-only\n  - linear\n");
-    routine("a-intake", "  - linear\n");
-    assert.deepEqual([...routineConnectors(root, ["sources/b-watch.md", "sources/a-intake.md"])], [
-      ["posthog", ["b-watch"]],
-      ["linear", ["a-intake", "b-watch"]],
-    ]);
-    routine("odd", "  - Linear Cloud\n");
-    assert.throws(() => routineConnectors(root, ["sources/odd.md"]), /unreadable connector entry: - Linear Cloud/);
-    writeFileSync(path.join(root, "sources/bare.md"), "---\nconnectors:\n  - linear\n---\n");
-    assert.throws(() => routineConnectors(root, ["sources/bare.md"]), /no readable routine-name and connectors list/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -604,6 +588,101 @@ test("every projection source is routed to the Docs workflow", () => {
   }
 });
 
+test("status links resolve against rendered glossary IDs and guide headings", async (t) => {
+  const buildDir = mkdtempSync(path.join(tmpdir(), "ontology-built-guides-"));
+  t.after(() => rmSync(buildDir, { recursive: true, force: true }));
+  writeFileSync(path.join(buildDir, "faq.html"), [
+    '<h2 id=choose-access-for-the-persons-task>Choose access for the person\'s task</h2>',
+    '<details><h3 id="approved-work-promise-still-waiting">My work was approved. Why am I waiting?</h3></details>',
+    '<div id="café"></div><code>&lt;h3 id="example-only"&gt;</code>',
+  ].join("\n"));
+  writeFileSync(path.join(buildDir, "glossary.html"), '<h2 id="work">Work</h2>');
+  const terms = (links) => links.map((guide) => ({ id: "work", status: { label: "Approved", record: "work" }, guide }));
+  assert.deepEqual(await checkBuiltStatusLinks(terms([
+    "/faq", "/faq#choose-access-for-the-persons-task", "/faq#approved-work-promise-still-waiting", "/faq#caf%C3%A9",
+  ]), buildDir), []);
+  const broken = ["/missing", "/faq#choose-access-for-the-person-s-task", "/faq#example-only"];
+  const errors = await checkBuiltStatusLinks(terms(broken), buildDir);
+  for (const guide of broken) assert.ok(errors.some((error) => error.includes(guide)), guide);
+  assert.deepEqual(await checkBuiltStatusLinks([{ ...terms(["/faq"])[0], id: "renamed-work" }], buildDir), [
+    "status renamed-work: glossary fragment is missing from the rendered page: /glossary#renamed-work",
+  ]);
+});
+
+test("a renamed status with a page-only guide cannot publish an outdated glossary link", (t) => {
+  const root = fixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const glossary = createProjections(REPO_ROOT).find((item) => item.output.endsWith("/glossary.generated.mdx"));
+  for (const source of glossary.sources) {
+    const target = path.join(root, source);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(path.join(REPO_ROOT, source)));
+  }
+  const projectionFile = "packages/shared/src/ontology/green-goods-projections.json";
+  const data = readJson(root, projectionFile);
+  const status = data.community_terms.find((term) => term.status);
+  assert.ok(!status.guide.includes("#"));
+  writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
+  syncProjections({ root, projections: [glossary] });
+  const page = path.join(root, glossary.output);
+  const oldId = status.id;
+  assert.ok(parseGlossaryAnchors(readFileSync(page, "utf8")).has(oldId));
+
+  // Use the production renderer and CLI argument parser with just the fixture's glossary.
+  mkdirSync(path.join(root, "scripts/docs"), { recursive: true });
+  writeFileSync(path.join(root, "scripts/docs/generate.mjs"), `
+    import { parseGeneratorArgs, syncProjections } from ${JSON.stringify(new URL("./generator-core.mjs", import.meta.url).href)};
+    import { createProjections } from ${JSON.stringify(new URL("./generate.mjs", import.meta.url).href)};
+    const glossary = createProjections().find((item) => item.output.endsWith("/glossary.generated.mdx"));
+    const { check } = parseGeneratorArgs(process.argv.slice(2));
+    process.exitCode = syncProjections({ root: process.cwd(), projections: [glossary], check }).length ? 1 : 0;
+  `);
+  status.id = "renamed-status";
+  writeFileSync(path.join(root, projectionFile), JSON.stringify(data));
+  const ontology = readJson(root, "packages/shared/src/ontology/green-goods-ontology.json");
+  const manifest = path.join(root, "packages/shared/src/ontology/agent-manifest.generated.json");
+  writeFileSync(manifest, "previous manifest");
+  assert.throws(() => generateOntologyArtifacts(root, ontology, data), /generate\.mjs --check/);
+  assert.equal(readFileSync(manifest, "utf8"), "previous manifest");
+  execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--scope", "ontology"], { cwd: root });
+  const anchors = parseGlossaryAnchors(readFileSync(page, "utf8"));
+  assert.ok(anchors.has(status.id));
+  assert.ok(!anchors.has(oldId));
+});
+
+test("offline storage edits make the generated glossary stale", (t) => {
+  const projection = createProjections(REPO_ROOT).find(
+    (item) => item.output === "docs/docs/reference/glossary.generated.mdx",
+  );
+  const storageSources = [
+    "packages/shared/src/modules/job-queue/db.ts",
+    "packages/shared/src/modules/job-queue/db-schema.ts",
+    "packages/shared/src/modules/job-queue/draft-connection.ts",
+    "packages/shared/src/modules/job-queue/draft-db.ts",
+    "packages/shared/src/modules/job-queue/draft-snapshot.ts",
+  ];
+  for (const source of storageSources) {
+    assert.ok(projection.sources.includes(source), `${source} must invalidate the installed-app definition`);
+  }
+  const root = fixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const source of projection.sources) {
+    const target = path.join(root, source);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(path.join(REPO_ROOT, source)));
+  }
+  syncProjections({ root, projections: [projection] });
+  assert.deepEqual(syncProjections({ root, projections: [projection], check: true }), []);
+  for (const source of storageSources) {
+    const original = readFileSync(path.join(root, source), "utf8");
+    writeFileSync(path.join(root, source), `${original}\n// Storage behavior changed.\n`);
+    assert.deepEqual(syncProjections({ root, projections: [projection], check: true }), [
+      `stale: ${projection.output}`,
+    ], source);
+    writeFileSync(path.join(root, source), original);
+  }
+});
+
 test("personas page gives each persona a section, its journey, and the surfaces it works in", () => {
   const projection = createProjections(REPO_ROOT).find(
     (item) => item.output === "docs/docs/builders/architecture/personas.mdx",
@@ -621,7 +700,7 @@ test("personas page gives each persona a section, its journey, and the surfaces 
     assert.ok(rendered.includes(`| [${persona.display}](#${persona.id}) |`), persona.id);
   }
   // "Works in" is the union of the surfaces the persona's own interactions name, not a naming rule.
-  assert.match(rendered, /^\| \[Gardener\]\(#gardener\) \| [^|]+ \| Client app, Messaging agent \|$/m);
+  assert.match(rendered, /^\| \[Gardener\]\(#gardener\) \| [^|]+ \| Green Goods App, Messaging agent \|$/m);
   // Every interaction in the projection data is on the page.
   for (const journey of readJson(REPO_ROOT, projectionData).persona_journeys) {
     for (const engagement of journey.engagements) {
@@ -629,7 +708,7 @@ test("personas page gives each persona a section, its journey, and the surfaces 
     }
   }
   // One that relies on a term people cannot use yet says so, and names no surface it does not have.
-  assert.match(rendered, /Name a community need[^|]*\*Planned, not built yet\.\* \| — \|/);
+  assert.match(rendered, /Name a community need[^|]*\*Planned, not built yet\.\* \| None \|/);
 });
 
 test("glossary leads with plain entries for the everyday terms and keeps every anchor people link to", () => {
@@ -648,14 +727,29 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   assert.doesNotMatch(rendered, /\| Term \| Type \|/);
   assert.doesNotMatch(rendered, /^## Domain Entities$/m);
   assert.match(rendered, /\/reference\/ontology#entities/);
+  assert.doesNotMatch(rendered, /## Builder reference|#### \[Domain entities/);
+  assert.match(everyday.text, /### Promise \{#promise\}/);
+  assert.match(rendered, /### Campaign \{#campaign\}/);
+  assert.match(rendered, /### Confirmer \{#confirmer\}/);
   // The anchors packages/client/src/views/Public/Glossary.tsx deep-links land on plain entries.
   const appAnchors = ["action", "assessment", "cookie-jar", "evaluator", "garden", "gardener", "impact-certificate", "steward", "vault", "work"];
   for (const anchor of appAnchors) {
     assert.match(everyday.text, new RegExp(`^### .+ \\{#${anchor}\\}$`, "m"), anchor);
   }
+  // Secondary published fragments must land on a definition, not an empty footer anchor.
+  assert.match(rendered, /<a id="pwa-progressive-web-app"><\/a>\s+### Green Goods App \{#pwa\}/);
+  assert.match(rendered, /<TermAnchor id="smart-account-account-abstraction" to="\/reference\/ontology#smart-account" \/>/);
   // An entry is the term's plain-language record. Its formal definition stays in the tables.
   const sidecar = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-ontology.json");
   const projectionData = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-projections.json");
+  // Agents must be able to cite the public glossary for the exact status they resolved.
+  const manifest = readJson(REPO_ROOT, "packages/shared/src/ontology/agent-manifest.generated.json");
+  for (const status of manifest.statuses) {
+    const entry = rendered.split(`{#${status.glossary.split("#")[1]}}`)[1]?.split("\n### ")[0] ?? "";
+    assert.ok(entry.includes(status.meaning), `missing meaning for ${status.label} on ${status.record}`);
+    assert.ok(entry.includes(status.example));
+    assert.ok(entry.includes(`[Guide](${status.guide})`));
+  }
   const garden = sidecar.entities.find((entity) => entity.id === "garden");
   const gardenConcept = projectionData.human_concepts.find((concept) => concept.ref === "entity:garden");
   assert.ok(everyday.text.includes(`**${gardenConcept.plain_name}.**`));
@@ -664,7 +758,7 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   assert.ok(!rendered.includes(garden.definition));
   // A term has one heading on the page, so no anchor is defined twice.
   assert.equal((rendered.match(/^### Garden \{#garden\}$/gm) ?? []).length, 1);
-  const anchors = [...rendered.matchAll(/\{#([a-z0-9-]+)\}|<a id="([a-z0-9-]+)"><\/a>|<TermAnchor id="([a-z0-9-]+)" \/>/g)].map((match) => match[1] ?? match[2] ?? match[3]);
+  const anchors = [...rendered.matchAll(/\{#([a-z0-9-]+)\}|<a id="([a-z0-9-]+)"><\/a>|<TermAnchor id="([a-z0-9-]+)"(?: to="[^"]+")? \/>/g)].map((match) => match[1] ?? match[2] ?? match[3]);
   assert.equal(new Set(anchors).size, anchors.length, "duplicate anchor on the glossary page");
   // Every term keeps an anchor: canonical entities, personas, supporting terms, and the old aliases.
   const expected = [
@@ -710,6 +804,13 @@ test("an everyday glossary entry needs a plain-language record and a name the on
     () => glossaryEverydayEntries(ontology, projections, [{ ref: "entity:garden", heading: "Plot", guide: ["Join", "/join"] }]),
     /"Plot" is neither the display name nor a declared alias of entity:garden/,
   );
+  // An entry can word its other names, as long as each opens with one the ontology declares.
+  const [worded] = glossaryEverydayEntries(ontology, projections, [{ ref: "entity:garden", alsoCalled: ["community garden, on the sign"], guide: ["Join", "/join"] }]);
+  assert.deepEqual(worded.alsoCalled, ["community garden, on the sign"]);
+  assert.throws(
+    () => glossaryEverydayEntries(ontology, projections, [{ ref: "entity:garden", alsoCalled: ["allotment, on the sign"], guide: ["Join", "/join"] }]),
+    /"allotment, on the sign" does not open with a declared name of entity:garden/,
+  );
 });
 
 test("data model projects layered diagrams, every relationship, and all lifecycles", () => {
@@ -722,7 +823,7 @@ test("data model projects layered diagrams, every relationship, and all lifecycl
   const ontology = readJson(REPO_ROOT, "packages/shared/src/ontology/green-goods-ontology.json");
   const flowcharts = blocks.filter((block) => block.startsWith("flowchart"));
   const machines = blocks.filter((block) => block.startsWith("stateDiagram-v2"));
-  assert.equal(flowcharts.length, 3);
+  assert.equal(flowcharts.length, 4);
   assert.equal(machines.length, ontology.state_machines.length);
   assert.match(rendered, /## Lifecycles/);
   const memberCount = (blocks.join("\n").match(/\]:::member/g) ?? []).length;
@@ -735,7 +836,8 @@ test("data model projects layered diagrams, every relationship, and all lifecycl
   assert.equal(renderedEdges, expectedEdges);
   assert.match(flowcharts[0], /garden\[[^\]]*\]:::member/);
   assert.doesNotMatch(flowcharts[0], /commitment_pool\[[^\]]*\]:::member/);
-  assert.match(flowcharts[2], /commitment_pool\[[^\]]*\]:::member/);
+  assert.match(flowcharts[2], /voucher_exchange_pool\[[^\]]*\]:::member/);
+  assert.match(flowcharts[3], /commitment_pool\[[^\]]*\]:::member/);
   // Mermaid ends a state-diagram label at `;` or `:`; a long label is unreadable on the arrow.
   const arrowLines = machines.flatMap((block) => block.split("\n").filter((line) => line.includes("-->")));
   const expectedArrows = ontology.state_machines.reduce(
@@ -912,6 +1014,14 @@ test("guided journeys keep each handoff and known gate beside its Test ID", () =
   }
 });
 
+test("QA projection distinguishes rollout readiness from shipped release coverage", () => {
+  const projection = createProjections(REPO_ROOT).find((item) => item.output === "docs/docs/builders/quality/test-cases.mdx");
+  const rendered = renderProjection(REPO_ROOT, projection);
+  assert.match(rendered, /An active case is available to test; it does not mean the feature is deployed or the case has passed/);
+  assert.match(rendered, /## Rollout Readiness\n\nThese checks apply only to the scoped rollout build/);
+  assert.match(rendered, /### In progress: /);
+});
+
 test("task routing projects public ownership and one-way synchronization", () => {
   const projection = createProjections(REPO_ROOT).find(
     (item) => item.output === "docs/docs/builders/agentic/task-routing.mdx",
@@ -1065,6 +1175,9 @@ test("workflow catalog covers every workflow file, only CI Gate is required, and
     assert.match(section(heading), /Required status:\*\* no, and the CI Gate never waits for it/, heading);
   }
   assert.match(section("CI Gate"), /Required status:\*\* yes, branch protection waits for it\./);
+  assert.match(section("Dependabot Sync"), /CI Gate waits for same-repository pull requests authored by `dependabot\[bot\]`/);
+  assert.match(section("Dependabot Sync Publish"), /Runs on:\*\* completion of another workflow/);
+  assert.match(section("Merge Gate"), /Runs on:\*\* the start and completion of another workflow; comments on issues and pull requests; pushes to `develop`/);
 });
 
 test("workflow inventory reads display name, sorted jobs, and triggers from the YAML", (t) => {
@@ -1089,7 +1202,7 @@ test("every copied contract command resolves once its placeholders are filled", 
   // A row a reader copies has to be a complete command: with a network and mode from its own row
   // and a value for each placeholder, the CLI's own resolver must accept it. The samples only need
   // the right shape, and a new required value without one fails here on purpose.
-  const SAMPLE = { "expected-nonce": "1", step: "1", commit: "a".repeat(40), receipt: `0x${"a".repeat(64)}` };
+  const SAMPLE = { "expected-nonce": "1", step: "1", commit: "a".repeat(40), receipt: `0x${"a".repeat(64)}`, manifest: "config/aiyeloja-steward-safe-release.json", plan: ".generated/steward-safe/release.plan.json", rehearsal: ".generated/steward-safe/release.simulation.json", roster: ".generated/steward-safe/roster.json", output: ".generated/steward-safe/coordination.json" };
   const projection = createProjections(REPO_ROOT).find((item) => item.output === "docs/docs/builders/packages/contract-operations.mdx");
   const rendered = renderProjection(REPO_ROOT, projection);
   const decode = (text) => text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#124;", "|").replaceAll("&amp;", "&");
@@ -1142,6 +1255,7 @@ test("contract operations group by verb, factor common options, and carry no ret
   assert.equal((rendered.match(/<CopyCommand command="bun run contracts -- /g) ?? []).length >= 92, true);
   assert.match(rendered, /^Options: `--save-artifacts`/m);
   assert.ok(rendered.includes('<CopyCommand command="bun run contracts -- deploy greenwill --network &lt;network&gt; --mode &lt;mode&gt;" />'), "network-scoped, mode-required commands carry both placeholders");
+  assert.ok(rendered.includes("release steward-safe-execution --mode verify --manifest &lt;value&gt; --plan &lt;value&gt; --rehearsal &lt;value&gt; --roster &lt;value&gt; --output &lt;value&gt;"), "mode-specific required inputs have a complete read-only example");
   assert.match(rendered, /<CopyCommand command="bun run contracts -- release operator[^"]*" \/>/, "an operation without a network stays listed");
   assert.doesNotMatch(rendered, /bun run contracts -- release operator[^"]*--network/, "an operation without a network carries no network placeholder");
   const deploySection = rendered.slice(rendered.indexOf("### Deploy ("), rendered.indexOf("### Upgrade ("));
@@ -1177,6 +1291,11 @@ test("community glossary follows human concepts, rejects stale output, and canno
       writeFileSync(target, readFileSync(path.join(REPO_ROOT, source)));
     }
     assert.deepEqual(syncProjections({root, projections: [projection], check: false}), []);
+    const glossary = renderProjection(root, projection);
+    assert.match(glossary, /Team membership, contributions and contributor payouts are available/);
+    const seasonEntry = glossary.split("### Season {#season}")[1]?.split("\n### ")[0];
+    assert.ok(seasonEntry, "the released season needs a community glossary entry");
+    assert.doesNotMatch(seasonEntry, /Still being built|no separate record|Availability:/);
     const file = path.join(root, "packages/shared/src/ontology/green-goods-projections.json");
     const data = JSON.parse(readFileSync(file, "utf8"));
     data.human_concepts.find(concept => concept.ref === "entity:garden").example = "A new plain-language example.";

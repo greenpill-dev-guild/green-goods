@@ -1,7 +1,11 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { RenderHookOptions } from "@testing-library/react";
+import {
+  type RenderHookOptions,
+  act,
+  renderHook as baseRenderHook,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
-import { act, renderHook as baseRenderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   GardenJoinRequestQueueResponse,
@@ -17,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   withdraw: vi.fn(),
   list: vi.fn(),
+  listWithStewardGrant: vi.fn(),
+  stewardGrant: vi.fn(),
   resolve: vi.fn(),
   trackFailed: vi.fn(),
   availability: vi.fn(),
@@ -29,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   hasSmartClient: true,
   resolveSmartClient: vi.fn(),
   signerInput: vi.fn(),
+  chainId: 42161,
 }));
 
 vi.mock("wagmi", () => ({
@@ -42,6 +49,7 @@ vi.mock("../../hooks/auth/useAuth", () => ({
       ? { account: mocks.smartAccount, chain: { id: 42161 } }
       : null,
     resolveSmartAccountClient: mocks.resolveSmartClient,
+    isReady: true,
   }),
 }));
 
@@ -50,7 +58,7 @@ vi.mock("../../hooks/auth/usePrimaryAddress", () => ({
 }));
 
 vi.mock("../../hooks/blockchain/useChainConfig", () => ({
-  useCurrentChain: () => 42161,
+  useCurrentChain: () => mocks.chainId,
 }));
 
 vi.mock("../../modules/auth/account-message-signer", () => ({
@@ -65,24 +73,39 @@ vi.mock("../../modules/garden-join-requests/analytics", () => ({
   trackGardenJoinRequestFailed: (...args: unknown[]) => mocks.trackFailed(...args),
 }));
 
-vi.mock("../../modules/garden-join-requests", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../modules/garden-join-requests")>()),
+vi.mock("../../modules/garden-join-requests/transport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../modules/garden-join-requests/transport")>()),
   gardenJoinRequestTransport: {
     mine: (...args: unknown[]) => mocks.mine(...args),
     create: (...args: unknown[]) => mocks.create(...args),
     withdraw: (...args: unknown[]) => mocks.withdraw(...args),
     list: (...args: unknown[]) => mocks.list(...args),
+    listWithStewardGrant: (...args: unknown[]) => mocks.listWithStewardGrant(...args),
+    stewardGrant: (...args: unknown[]) => mocks.stewardGrant(...args),
     resolve: (...args: unknown[]) => mocks.resolve(...args),
     availability: (...args: unknown[]) => mocks.availability(...args),
   },
 }));
 
 import {
+  useAwaitingJoinRequests,
   useGardenJoinRequestAvailability,
   useGardenJoinRequestAvailabilityState,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "../../hooks/garden/useGardenJoinRequests";
+import {
+  joinRequestCountGrantScope,
+  useJoinRequestCountGrantStore,
+} from "../../stores/useJoinRequestCountGrantStore";
+import { useStewardGrantRequestStore } from "../../stores/useStewardGrantRequestStore";
 import { GardenJoinRequestTransportError } from "../../modules/garden-join-requests";
+import { pendingJoinGardenIds } from "../../modules/garden/pending-joins";
+import {
+  AWAITING_JOIN_REQUESTS_STORAGE_KEY,
+  awaitingJoinRequestScope,
+  useAwaitingJoinRequestsStore,
+} from "../../stores/useAwaitingJoinRequestsStore";
 
 let testClient: QueryClient;
 function renderHook<Result, Props>(
@@ -99,6 +122,7 @@ function renderHook<Result, Props>(
 
 const GARDEN_A = "0x1111111111111111111111111111111111111111" as const;
 const GARDEN_B = "0x3333333333333333333333333333333333333333" as const;
+const STEWARD_GRANT = { token: "steward.grant", expiresAt: 4_000_000_000 };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -137,6 +161,8 @@ const queueResponse: GardenJoinRequestQueueResponse = {
 describe("useGardenJoinRequests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    useAwaitingJoinRequestsStore.setState({ requestsByScope: {} });
     testClient = createTestQueryClient();
     // Remount tests need the normal cache lifetime; the helper otherwise collects immediately.
     testClient.setDefaultOptions({
@@ -152,11 +178,158 @@ describe("useGardenJoinRequests", () => {
     mocks.resolve.mockResolvedValue({ ok: true, request: queueResponse.items[0] });
     mocks.authMode = "wallet";
     mocks.hasSmartClient = true;
+    mocks.chainId = 42161;
     mocks.resolveSmartClient.mockResolvedValue({
       account: mocks.smartAccount,
       chain: { id: 42161 },
     });
     mocks.availability.mockResolvedValue({ ok: true, enabled: true });
+    mocks.listWithStewardGrant.mockResolvedValue(queueResponse);
+    mocks.stewardGrant.mockResolvedValue(STEWARD_GRANT);
+    useJoinRequestCountGrantStore.setState({ grantsByScope: {}, stewardGrantByScope: {} });
+    useStewardGrantRequestStore.setState({ requestsByScope: {} });
+  });
+
+  describe("steward read grant (PRD-1694)", () => {
+    const scope = () => joinRequestCountGrantScope(42161, mocks.accountAddress)!;
+
+    it("reads the queue with the sign-in grant and asks for no signature", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      const { result } = renderHook(() =>
+        useGardenJoinRequests(GARDEN_A, { kind: "steward_access" })
+      );
+      await act(async () => {
+        await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(mocks.listWithStewardGrant).toHaveBeenCalledWith(
+        GARDEN_A,
+        { limit: 25, kind: "steward_access" },
+        STEWARD_GRANT.token
+      );
+      expect(mocks.sign).not.toHaveBeenCalled();
+      expect(mocks.list).not.toHaveBeenCalled();
+      expect(result.current.queue).toEqual(queueResponse.items);
+    });
+
+    it("reads nothing and signs nothing without a grant when no signature is allowed", async () => {
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      let response: unknown;
+      await act(async () => {
+        response = await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(response).toBeNull();
+      expect(mocks.listWithStewardGrant).not.toHaveBeenCalled();
+      expect(mocks.sign).not.toHaveBeenCalled();
+      expect(result.current.queueState).toEqual({ isLoading: false, error: null });
+    });
+
+    it("forgets a grant the service refuses as expired, and falls back to a signature only on request", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      mocks.listWithStewardGrant.mockRejectedValue(
+        new GardenJoinRequestTransportError("expired", 401, "signature_invalid")
+      );
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      let response: unknown;
+      await act(async () => {
+        response = await result.current.loadQueue({ allowSignature: false });
+      });
+      expect(response).toBeNull();
+      expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[scope()]).toBeUndefined();
+      expect(mocks.sign).not.toHaveBeenCalled();
+
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      await act(async () => {
+        await result.current.loadQueue();
+      });
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      expect(mocks.list).toHaveBeenCalledOnce();
+    });
+
+    it("shows a refused role, and keeps the grant: it names no garden", async () => {
+      useJoinRequestCountGrantStore.getState().keepStewardGrant(scope(), STEWARD_GRANT);
+      mocks.listWithStewardGrant.mockRejectedValue(
+        new GardenJoinRequestTransportError("no role", 403, "garden_role_required")
+      );
+      const { result } = renderHook(() => useGardenJoinRequests(GARDEN_A));
+      await act(async () => {
+        await result.current.loadQueue({ allowSignature: false }).catch(() => undefined);
+      });
+      expect(result.current.queue).toEqual([]);
+      expect(result.current.queueState.error).toBeInstanceOf(GardenJoinRequestTransportError);
+      expect(useJoinRequestCountGrantStore.getState().stewardGrantByScope[scope()]).toEqual(
+        STEWARD_GRANT
+      );
+      expect(mocks.sign).not.toHaveBeenCalled();
+    });
+
+    it("shows every component the request in flight, and a failed exchange after a signature", async () => {
+      let failExchange: (error: Error) => void = () => {};
+      mocks.stewardGrant.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            failExchange = reject;
+          })
+      );
+      const starter = renderHook(() => useStewardReadGrant());
+      const card = renderHook(() => useStewardReadGrant());
+      let settled: Promise<boolean> | undefined;
+      act(() => {
+        settled = starter.result.current.request();
+      });
+      await waitFor(() => expect(card.result.current.isRequesting).toBe(true));
+      // Asking again joins the same request rather than signing twice.
+      let again: Promise<boolean> | undefined;
+      act(() => {
+        again = card.result.current.request();
+      });
+      await act(async () => {
+        failExchange(new GardenJoinRequestTransportError("down", 503, "provider_unavailable"));
+        await expect(settled).resolves.toBe(false);
+        await expect(again).resolves.toBe(false);
+      });
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      expect(card.result.current.isRequesting).toBe(false);
+      expect(card.result.current.error).toBeInstanceOf(GardenJoinRequestTransportError);
+      expect(card.result.current.hasGrant).toBe(false);
+    });
+
+    it("treats a declined sign-in signature as a choice, with nothing to show", async () => {
+      mocks.sign.mockRejectedValueOnce(
+        Object.assign(new Error("User rejected the request."), { code: 4001 })
+      );
+      const { result } = renderHook(() => useStewardReadGrant());
+      await act(async () => {
+        await expect(result.current.request()).resolves.toBe(false);
+      });
+      expect(result.current.error).toBeNull();
+      expect(result.current.isRequesting).toBe(false);
+      expect(mocks.stewardGrant).not.toHaveBeenCalled();
+    });
+
+    it("asks for the one sign-in signature once, and keeps the grant it earns", async () => {
+      const first = renderHook(() => useStewardReadGrant({ requestOnSignIn: true }));
+      await waitFor(() => expect(first.result.current.hasGrant).toBe(true));
+      expect(mocks.sign).toHaveBeenCalledOnce();
+      // Sign-In with Ethereum shape, naming the page's own origin (PRD-1694).
+      const message = String(mocks.sign.mock.calls[0][0]);
+      expect(message).toMatch(
+        new RegExp(
+          `^${new URL(window.location.origin).host} wants you to sign in with your Ethereum account:\n`
+        )
+      );
+      expect(message).toContain(`URI: ${window.location.origin}`);
+      expect(message).toContain("Green Goods Hub sign-in");
+      expect(mocks.stewardGrant.mock.calls[0][0]).toMatchObject({
+        version: 1,
+        chainId: 42161,
+        origin: window.location.origin,
+        accountAddress: mocks.accountAddress,
+        signature: "0x1234",
+      });
+      // Another mount with the grant kept asks for nothing.
+      renderHook(() => useStewardReadGrant({ requestOnSignIn: true }));
+      expect(mocks.sign).toHaveBeenCalledOnce();
+    });
   });
 
   it("does not advertise steward support from a legacy membership-only API", async () => {
@@ -858,5 +1031,309 @@ describe("useGardenJoinRequests", () => {
       })
     );
     expect(result.current.request).toBeNull();
+  });
+});
+
+// Home's switcher, Explore and the no-garden Home mark a garden the member asked to join.
+describe("useAwaitingJoinRequests", () => {
+  // A request still open: the service answers it with an expiry a month out.
+  const openResponse: GardenJoinRequestSelfResponse = {
+    ok: true,
+    request: {
+      ...selfResponse.request!,
+      expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    },
+  };
+  const scope = () => awaitingJoinRequestScope(mocks.chainId, mocks.accountAddress)!;
+
+  function newQueryClient() {
+    testClient = createTestQueryClient();
+    testClient.setDefaultOptions({
+      ...testClient.getDefaultOptions(),
+      queries: { ...testClient.getDefaultOptions().queries, gcTime: 5 * 60 * 1000 },
+    });
+  }
+
+  // A relaunch: the session's cache is gone, and the device's records come back from storage.
+  // The store persists its reset too, so storage is restored to what the last launch wrote.
+  async function relaunch() {
+    newQueryClient();
+    const saved = localStorage.getItem(AWAITING_JOIN_REQUESTS_STORAGE_KEY);
+    useAwaitingJoinRequestsStore.setState({ requestsByScope: {} });
+    if (saved === null) localStorage.removeItem(AWAITING_JOIN_REQUESTS_STORAGE_KEY);
+    else localStorage.setItem(AWAITING_JOIN_REQUESTS_STORAGE_KEY, saved);
+    await useAwaitingJoinRequestsStore.persist.rehydrate();
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useAwaitingJoinRequestsStore.setState({ requestsByScope: {} });
+    newQueryClient();
+    mocks.accountAddress = "0x2222222222222222222222222222222222222222";
+    mocks.authMode = "wallet";
+    mocks.hasSmartClient = true;
+    mocks.chainId = 42161;
+    mocks.sign.mockResolvedValue("0x1234");
+    mocks.create.mockResolvedValue(openResponse);
+    mocks.mine.mockResolvedValue(openResponse);
+    mocks.withdraw.mockResolvedValue({ ok: true });
+  });
+
+  async function sendRequest(garden: Address) {
+    const dialog = renderHook(() => useGardenJoinRequests(garden));
+    await act(async () => {
+      await dialog.result.current.submitRequest({
+        displayName: "Maya",
+        requestedVia: "garden_detail",
+      });
+    });
+    return dialog;
+  }
+
+  it("marks a garden whose request waits for a steward, without asking for a signature", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    dialog.unmount();
+    mocks.sign.mockClear();
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A, GARDEN_B]));
+
+    expect([...result.current]).toEqual([GARDEN_A.toLowerCase()]);
+    expect(mocks.sign).not.toHaveBeenCalled();
+    expect(mocks.mine).not.toHaveBeenCalled();
+  });
+
+  it("drops the mark once the request is withdrawn", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+    expect(result.current.has(GARDEN_A.toLowerCase())).toBe(true);
+
+    await act(async () => {
+      await dialog.result.current.withdrawRequest();
+    });
+
+    // The query cache tells its observers on its own schedule.
+    await waitFor(() => expect(result.current.size).toBe(0));
+  });
+
+  // The session forgets a request five minutes after the garden's page closes; a list that
+  // shows the mark keeps it for as long as it is on screen.
+  it("keeps the mark while a list shows it, after the garden's page closes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const dialog = await sendRequest(GARDEN_A);
+      const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+      dialog.unmount();
+
+      await act(async () => {
+        vi.advanceTimersByTime(6 * 60 * 1000);
+      });
+
+      expect(result.current.has(GARDEN_A.toLowerCase())).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never marks another account's request", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    dialog.unmount();
+    mocks.accountAddress = "0x5555555555555555555555555555555555555555";
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  it("never marks a request sent on another chain", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    dialog.unmount();
+    mocks.chainId = 11155111;
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  it("marks nothing without a signed-in account", () => {
+    mocks.accountAddress = null as unknown as Address;
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  // The service shows a request only to the account's signature, so what this device sent is
+  // kept on the device: Waiting for approval survives a relaunch without a signature prompt.
+  it("keeps the mark through a relaunch from the record the device kept, with no signature", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    dialog.unmount();
+    await relaunch();
+    mocks.sign.mockClear();
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A, GARDEN_B]));
+
+    expect([...result.current]).toEqual([GARDEN_A.toLowerCase()]);
+    expect(mocks.sign).not.toHaveBeenCalled();
+    expect(mocks.mine).not.toHaveBeenCalled();
+  });
+
+  it("records only the garden and the request's expiry: no proof, nonce or signature", async () => {
+    await sendRequest(GARDEN_A);
+
+    const saved = localStorage.getItem(AWAITING_JOIN_REQUESTS_STORAGE_KEY) ?? "null";
+    expect(JSON.parse(saved).state).toEqual({
+      requestsByScope: {
+        [scope()]: {
+          [GARDEN_A.toLowerCase()]: { expiresAt: Date.parse(openResponse.request!.expiresAt) },
+        },
+      },
+    });
+    expect(saved).not.toMatch(/0x1234|nonce|signature|request-a/);
+  });
+
+  it("forgets the record once the request is withdrawn", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    await act(async () => {
+      await dialog.result.current.withdrawRequest();
+    });
+    dialog.unmount();
+    await relaunch();
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  it("forgets the record once a check finds the request answered", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    mocks.mine.mockResolvedValue({
+      ok: true,
+      request: { ...openResponse.request!, state: "welcomed" },
+    });
+    await act(async () => {
+      await dialog.result.current.checkStatus();
+    });
+    dialog.unmount();
+    await relaunch();
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  // A welcome is on chain before the indexer lists the account (PRD-1209): for a request this
+  // device was waiting on, it stands in for the gardener role from the moment the steward gave
+  // it, as an open join does. A decline, a welcome older than the stand-in's limit, or a welcome
+  // read again once the wait ended (the member may have left since) grants nothing.
+  it.each([
+    { answer: "a welcome just given", state: "welcomed", age: 0, waiting: true, standsIn: true },
+    {
+      answer: "an older welcome",
+      state: "welcomed",
+      age: 16 * 60_000,
+      waiting: true,
+      standsIn: false,
+    },
+    { answer: "a decline", state: "declined", age: 0, waiting: true, standsIn: false },
+    { answer: "a welcome read again", state: "welcomed", age: 0, waiting: false, standsIn: false },
+  ] as const)("lets $answer stand in for the gardener role: $standsIn", async ({
+    state,
+    age,
+    waiting,
+    standsIn,
+  }) => {
+    const dialog = await sendRequest(GARDEN_A);
+    if (!waiting) useAwaitingJoinRequestsStore.getState().forgetRequests(scope(), [GARDEN_A]);
+    mocks.mine.mockResolvedValue({
+      ok: true,
+      request: {
+        ...openResponse.request!,
+        state,
+        resolvedAt: new Date(Date.now() - age).toISOString(),
+      },
+    });
+
+    await act(async () => {
+      await dialog.result.current.checkStatus();
+    });
+
+    expect(pendingJoinGardenIds(mocks.accountAddress).has(GARDEN_A.toLowerCase())).toBe(standsIn);
+  });
+
+  it("lets a check made this session outrank a record the device kept", async () => {
+    const dialog = await sendRequest(GARDEN_A);
+    mocks.mine.mockResolvedValue({ ok: true, request: null });
+    await act(async () => {
+      await dialog.result.current.checkStatus();
+    });
+    // A record that outlived its answer: a refused storage write, or an older launch's note.
+    useAwaitingJoinRequestsStore
+      .getState()
+      .noteRequest(scope(), GARDEN_A, openResponse.request!, Date.now());
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  it("drops the mark once the recorded request expires", () => {
+    useAwaitingJoinRequestsStore.setState({
+      requestsByScope: { [scope()]: { [GARDEN_A.toLowerCase()]: { expiresAt: Date.now() - 1 } } },
+    });
+
+    const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+
+    expect(result.current.size).toBe(0);
+  });
+
+  // A request lapses a month after it is sent, past the 32-bit timer limit (about 24.8 days), so
+  // the list on screen must wait in steps and still drop the mark on the day it lapses.
+  it("drops the mark while the list is on screen, on the day the request lapses", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const day = 86_400_000;
+      useAwaitingJoinRequestsStore.setState({
+        requestsByScope: {
+          [scope()]: { [GARDEN_A.toLowerCase()]: { expiresAt: Date.now() + 30 * day } },
+        },
+      });
+      const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+      expect(result.current.has(GARDEN_A.toLowerCase())).toBe(true);
+
+      await act(async () => {
+        vi.advanceTimersByTime(25 * day);
+      });
+      expect(result.current.has(GARDEN_A.toLowerCase())).toBe(true);
+
+      await act(async () => {
+        vi.advanceTimersByTime(5 * day);
+      });
+      expect(result.current.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The session's own answer lapses too: a list kept open past its expiry drops the mark.
+  it("drops a pending answer from this session once it lapses", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const lapsing = new Date(Date.now() + 60_000).toISOString();
+      mocks.create.mockResolvedValue({
+        ok: true,
+        request: { ...openResponse.request!, expiresAt: lapsing },
+      });
+      await sendRequest(GARDEN_A);
+      const { result } = renderHook(() => useAwaitingJoinRequests([GARDEN_A]));
+      expect(result.current.has(GARDEN_A.toLowerCase())).toBe(true);
+
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      expect(result.current.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

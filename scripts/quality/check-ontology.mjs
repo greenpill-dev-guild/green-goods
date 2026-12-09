@@ -10,7 +10,8 @@
 // arrival, stale generated artifact); 2 = infrastructure (missing/unparseable
 // sidecar, baseline, or anchor).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, globSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +20,7 @@ import {
   renderAgentManifest,
   renderMarketingClaimsMdx,
   renderOntologyMdx,
+  statusGlossaryLink,
 } from "./ontology-render.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,12 +34,11 @@ const SCHEMAS_JSON_PATH = "packages/contracts/config/schemas.json";
 const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
-const GENERATED_CLAIMS_PATH = "docs/docs/community/green-goods-claims.generated.mdx";
+const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 
-// Product surfaces a term may appear on. `community` is carried verbatim from the
-// glossary pending the community-surface-token known issue.
-export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "community", "public", "docs"];
+// Community experiences use the product surface that hosts them.
+export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
 
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
@@ -68,13 +69,10 @@ export function evalNumericToken(token) {
   return null;
 }
 
-// Comments are stripped from the WHOLE source before any declaration regex
-// runs: a commented-out legacy declaration must never win the non-greedy
-// match, and a `;` inside a trailing comment must never terminate a union
-// capture early. Vocabulary declarations never contain string literals with
-// comment markers, so whole-source stripping is safe for these extractors.
+// Remove comments before declaration extraction without changing quoted bytes:
+// schema UIDs and registration names depend on the complete literal value.
 function stripCode(source) {
-  return stripLineComments(stripBlockComments(source), "//");
+  return maskNonCode(source, { preserveStrings: true });
 }
 
 function escapeRegExp(value) {
@@ -83,6 +81,67 @@ function escapeRegExp(value) {
 
 export function sourceContainsSymbol(source, symbol) {
   return new RegExp(`(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`).test(stripCode(source));
+}
+
+function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
+  const masked = source.split("");
+  for (let index = 0; index < source.length; index += 1) {
+    let end = index;
+    let literal = false;
+    if (source.startsWith(lineComment, index)) {
+      end = source.indexOf("\n", index);
+      if (end === -1) end = source.length;
+    } else if (source.startsWith("/*", index)) {
+      end = source.indexOf("*/", index + 2);
+      end = end === -1 ? source.length : end + 2;
+    } else if (source.startsWith('"""', index)) {
+      literal = true;
+      end = source.indexOf('"""', index + 3);
+      while (end !== -1 && source[end - 1] === "\\") end = source.indexOf('"""', end + 3);
+      end = end === -1 ? source.length : end + 3;
+    } else if ('"\'`'.includes(source[index])) {
+      literal = true;
+      end = skipQuoted(source, index) + 1;
+    }
+    if (end === index) continue;
+    if (!literal || !preserveStrings) {
+      for (let cursor = index; cursor < Math.min(end, source.length); cursor += 1) {
+        if (masked[cursor] !== "\n") masked[cursor] = " ";
+      }
+    }
+    index = end - 1;
+  }
+  return masked.join("");
+}
+
+export function checkEntityAnchorSymbols(ontology, sourceOf) {
+  const errors = [];
+  let checked = 0;
+  for (const entity of ontology.entities) {
+    const anchors = [
+      ...(entity.layers?.solidity ?? []).map((anchor) => ({ ...anchor, layer: "solidity" })),
+      ...(entity.layers?.shared ?? []).map((anchor) => ({ ...anchor, layer: "shared" })),
+      ...(entity.layers?.indexer ? [{
+        file: entity.layers.indexer.file, symbol: entity.layers.indexer.type, layer: "indexer",
+      }] : []),
+    ];
+    for (const anchor of anchors) {
+      const source = sourceOf(anchor.file);
+      if (source === null) continue; // sourceOf records missing-file infrastructure failures.
+      checked += 1;
+      const code = maskNonCode(source, { lineComment: anchor.layer === "indexer" ? "#" : "//" });
+      const declaration = anchor.layer === "indexer" ? "type" : anchor.kind === "value"
+        ? "(?:function|const|let)" : "(?:interface|type|class|enum|contract|struct|library)";
+      const body = anchor.layer === "indexer" ? "(?=\\s*(?:\\{|@|implements\\b))"
+        : anchor.kind === "value" ? "" : "(?=\\s*(?:[<{=]|extends\\b|implements\\b|is\\b))";
+      const matches = [...code.matchAll(new RegExp(`\\b${declaration}\\s+${escapeRegExp(anchor.symbol)}(?![\\w$])${body}`, "g"))];
+      if (!matches.some((match) => anchor.layer !== "shared" ||
+          !/\bimport\s*$/.test(stripCode(source).slice(0, match.index)))) {
+        errors.push(`[anchor-symbol] entity "${entity.id}" no longer declares ${anchor.symbol} in ${anchor.file}`);
+      }
+    }
+  }
+  return { errors, checked };
 }
 
 export function parseSolidityEnum(source, symbol) {
@@ -162,9 +221,44 @@ export function parseTsInterfaceKeys(source, symbol) {
   return keys;
 }
 
+function skipQuoted(source, start) {
+  const quote = source[start];
+  for (let index = start + 1; index < source.length; index += 1) {
+    if (source[index] === "\\") index += 1;
+    else if (source[index] === quote) return index;
+  }
+  return source.length;
+}
+
+function closingDelimiter(source, start, opening, closing) {
+  let depth = 0;
+  for (let index = start; index < source.length; index += 1) {
+    if ('"\'`'.includes(source[index])) index = skipQuoted(source, index);
+    else if (source[index] === opening) depth += 1;
+    else if (source[index] === closing && --depth === 0) return index;
+  }
+  return -1;
+}
+
 function extractObjectBody(source, symbol) {
-  const match = new RegExp(`const ${symbol}[^={]*=\\s*\\{([\\s\\S]*?)\\}`).exec(stripCode(source));
-  return match ? match[1] : null;
+  const code = stripCode(source);
+  const declaration = new RegExp(`\\bconst\\s+${escapeRegExp(symbol)}(?![\\w$])`).exec(maskNonCode(code));
+  if (!declaration) return null;
+  let depth = 0;
+  for (let index = declaration.index + declaration[0].length; index < code.length; index += 1) {
+    const character = code[index];
+    if ('"\'`'.includes(character)) index = skipQuoted(code, index);
+    else if ("{[(".includes(character)) depth += 1;
+    else if ("}])".includes(character)) depth -= 1;
+    else if (character === ";" && depth === 0) return null;
+    else if (character === "=" && code[index + 1] !== ">" && depth === 0) {
+      const start = index + 1 + /^\s*/.exec(code.slice(index + 1))[0].length;
+      if (code[start] !== "{") return null;
+      const end = closingDelimiter(code, start, "{", "}");
+      return end === -1 ? null : code.slice(start + 1, end);
+    }
+  }
+  return null;
 }
 
 export function parseTsObjectKeys(source, symbol) {
@@ -195,8 +289,74 @@ export function parseTsReadonlyArray(source, symbol) {
 }
 
 export function extractQuotedConstant(source, symbol) {
-  const match = new RegExp(`${symbol}\\s*=\\s*"([^"]*)"`).exec(stripCode(source));
-  return match ? match[1] : null;
+  const code = stripCode(source);
+  const declarations = [...maskNonCode(code).matchAll(new RegExp(`\\bstring\\b[^;{}]*\\bconstant\\s+${escapeRegExp(symbol)}\\s*=`, "g"))];
+  if (declarations.length !== 1) return null;
+  const declaration = declarations[0];
+  const value = /^\s*"((?:\\.|[^"\\])*)"\s*;/.exec(code.slice(declaration.index + declaration[0].length));
+  return value ? value[1] : null;
+}
+
+export function checkStandaloneSchemaRegistration(schema, source) {
+  const fatal = [];
+  const diffs = [];
+  const code = stripCode(source);
+  const compact = (value) => value.replace(/\s+/g, "");
+  const fields = extractQuotedConstant(code, schema.source_symbol);
+  if (fields === null) fatal.push(`could not extract quoted constant ${schema.source_symbol}`);
+  else {
+    // The registry hashes the schema bytes, including separator whitespace.
+    const expected = schema.fields.map((field) => `${field.type} ${field.name}`).join(", ");
+    if (fields !== expected) diffs.push(`registration string expected "${expected}" found "${fields}"`);
+  }
+  const registration = schema.registration;
+  if (!registration) return { fatal: [...fatal, "missing registration metadata"], diffs };
+  const name = extractQuotedConstant(code, registration.name_symbol);
+  if (name === null) fatal.push(`could not extract quoted constant ${registration.name_symbol}`);
+  else if (name !== schema.name) diffs.push(`name expected "${schema.name}" found "${name}"`);
+  const revocableConstants = [...maskNonCode(code).matchAll(new RegExp(`\\bbool\\b[^;{}]*\\bconstant\\s+${escapeRegExp(registration.revocable_symbol)}\\s*=\\s*(true|false)\\s*;`, "g"))];
+  const revocable = revocableConstants[0];
+  if (revocableConstants.length !== 1) fatal.push(`expected one boolean constant ${registration.revocable_symbol}; found ${revocableConstants.length}`);
+  else if ((revocable[1] === "true") !== schema.revocable) {
+    diffs.push(`revocable expected ${schema.revocable} found ${revocable[1]}`);
+  }
+
+  // Standalone schema sources register exactly one declared schema. Additional
+  // registrations require an explicit extension, rather than selecting a lucky match.
+  const calls = [...maskNonCode(code).matchAll(/\.register\s*\(/g)];
+  if (calls.length !== 1) fatal.push(`expected one register call; found ${calls.length}`);
+  else {
+    const start = code.indexOf("(", calls[0].index);
+    const end = closingDelimiter(code, start, "(", ")");
+    if (end === -1) fatal.push("could not parse register call arguments");
+    else {
+      const args = [];
+      let argumentStart = start + 1;
+      let depth = 0;
+      for (let index = argumentStart; index < end; index += 1) {
+        const character = code[index];
+        if ('"\'`'.includes(character)) index = skipQuoted(code, index);
+        else if ("{[(".includes(character)) depth += 1;
+        else if ("}])".includes(character)) depth -= 1;
+        else if (character === "," && depth === 0) {
+          args.push(compact(code.slice(argumentStart, index)));
+          argumentStart = index + 1;
+        }
+      }
+      args.push(compact(code.slice(argumentStart, end)));
+      if (args.length !== 3) fatal.push(`register call requires three arguments; found ${args.length}`);
+      else {
+        for (const [index, label, expected] of [
+          [0, "schema", schema.source_symbol],
+          [1, "resolver", compact(registration.resolver_argument)],
+          [2, "revocable", registration.revocable_symbol],
+        ]) {
+          if (args[index] !== expected) diffs.push(`registration ${label} argument expected "${expected}" found "${args[index]}"`);
+        }
+      }
+    }
+  }
+  return { fatal, diffs };
 }
 
 export function parseTsPropertyUnion(source, container, property) {
@@ -318,7 +478,7 @@ export function parseGlossaryAnchors(source) {
   for (const match of source.matchAll(/<a\s+id=["']([A-Za-z0-9_-]+)["']\s*><\/a>/g)) {
     anchors.add(match[1]);
   }
-  for (const match of source.matchAll(/<TermAnchor id="([A-Za-z0-9_-]+)" \/>/g)) anchors.add(match[1]);
+  for (const match of source.matchAll(/<TermAnchor id="([A-Za-z0-9_-]+)"(?: to="[^"]+")? \/>/g)) anchors.add(match[1]);
   return anchors;
 }
 
@@ -480,9 +640,9 @@ export function collectAnchorFiles(ontology) {
     for (const file of integration.additional_sources ?? []) files.add(file);
   }
   for (const entity of ontology.entities) {
-    for (const file of entity.layers?.solidity ?? []) files.add(file);
+    for (const anchor of entity.layers?.solidity ?? []) if (typeof anchor?.file === "string") files.add(anchor.file);
     if (entity.layers?.indexer) files.add(entity.layers.indexer.file);
-    for (const file of entity.layers?.shared ?? []) files.add(file);
+    for (const anchor of entity.layers?.shared ?? []) if (typeof anchor?.file === "string") files.add(anchor.file);
     if (entity.layers?.docs) files.add(entity.layers.docs);
     if (entity.spec_source) files.add(entity.spec_source);
   }
@@ -541,12 +701,87 @@ export function collectProjectionFiles(projections) {
     }
   }
   for (const claim of projections.marketing_claims ?? []) {
-    for (const evidence of claim.evidence ?? []) files.add(evidence.file);
+    if (!Array.isArray(claim.evidence)) continue;
+    for (const evidence of claim.evidence) {
+      if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
+    }
   }
   return files;
 }
 
-export function checkProjectionIntegrity(ontology, projections, fileExists) {
+// Docs publish by their frontmatter slug, which can differ from the source filename.
+// This gate also runs on a clean Node checkout before any docs packages are installed.
+function publishedGuideRoutes(root) {
+  const docs = path.join(root, "docs/docs");
+  const routes = new Set();
+  for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
+    const source = readFileSync(path.join(docs, file), "utf8");
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
+    if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
+    const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
+    if (slug) routes.add(slug[2].replace(/\/$/, "") || "/");
+  }
+  return routes;
+}
+
+function isStatusEvidenceFile(root, file) {
+  if (typeof file !== "string" || !file.trim() || file !== file.trim() || /[\\\0]/.test(file)) return false;
+  if (path.isAbsolute(file) || file.split("/").some((part) => !part || part === "." || part === "..")) return false;
+  try {
+    const target = realpathSync(path.join(root, file));
+    return target.startsWith(realpathSync(root) + path.sep) && statSync(target).isFile();
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG"].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+function statusLinkTarget(link) {
+  if (typeof link !== "string" || !/^\/(?!\/)/.test(link) || /[\s?\\\0]/.test(link)) return null;
+  const [pathname, hash, ...extra] = link.split("#");
+  const route = pathname.replace(/\/$/, "") || "/";
+  if (extra.length || hash === "" || pathname.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(pathname)) return null;
+  try {
+    return { route, anchor: hash === undefined ? null : decodeURIComponent(hash) };
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+}
+
+// Components can emit IDs absent from the MDX source. Verify the links agents receive
+// against the built pages, including the glossary anchor on every status.
+export async function checkBuiltStatusLinks(terms, buildDir) {
+  const errors = [];
+  const documents = new Map();
+  for (const term of terms) {
+    if (term.status === undefined) continue;
+    for (const [kind, link] of [["guide", term.guide], ["glossary", statusGlossaryLink(term.id)]]) {
+      const target = statusLinkTarget(link);
+      if (!target) {
+        errors.push(`status ${term.id}: invalid ${kind} link`);
+        continue;
+      }
+      const { route, anchor } = target;
+      const htmlPath = path.join(buildDir, `${route === "/" ? "index" : route.slice(1)}.html`);
+      if (!statSync(htmlPath, { throwIfNoEntry: false })?.isFile()) {
+        errors.push(`status ${term.id}: ${kind} page ${route} is missing from the Docs build`);
+        continue;
+      }
+      if (anchor === null) continue;
+      if (!documents.has(route)) {
+        const { JSDOM } = await import("jsdom");
+        documents.set(route, JSDOM.fragment(readFileSync(htmlPath, "utf8")));
+      }
+      if (!documents.get(route).getElementById(anchor)) {
+        errors.push(`status ${term.id}: ${kind} fragment is missing from the rendered page: ${link}`);
+      }
+    }
+  }
+  return errors;
+}
+
+export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
   const errors = [];
   const entityRefs = new Set(ontology.entities.map((entity) => `entity:${entity.id}`));
   const personaRefs = new Set(ontology.personas.map((persona) => `persona:${persona.id}`));
@@ -575,6 +810,32 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
   unique("capabilities", projections.capabilities.map((item) => item.ref));
   unique("human concepts", projections.human_concepts.map((item) => item.ref));
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
+  const statusKeys = [];
+  const statusTerms = (projections.community_terms ?? []).filter((term) => term.status !== undefined);
+  const guides = statusTerms.length ? publishedGuideRoutes(root) : new Set();
+  for (const term of statusTerms) {
+    for (const field of ["meaning", "example"]) {
+      if (typeof term[field] !== "string" || !term[field].trim()) errors.push(`status ${term.id}: ${field} must be nonblank text`);
+    }
+    const target = statusLinkTarget(term.guide);
+    if (!target || !guides.has(target.route)) {
+      errors.push(`status ${term.id}: guide must link to a published docs route`);
+    }
+    if (!Array.isArray(term.source_of_truth) || !term.source_of_truth.length) {
+      errors.push(`status ${term.id}: source_of_truth must list at least one evidence file`);
+    } else {
+      for (const file of term.source_of_truth) {
+        if (!isStatusEvidenceFile(root, file)) errors.push(`status ${term.id}: source_of_truth must name an existing repository file: ${JSON.stringify(file)}`);
+      }
+    }
+    const { label, record } = term.status ?? {};
+    if (![label, record].every((value) => typeof value === "string" && value.trim() && value === value.trim())) {
+      errors.push(`status ${term.id}: supply a label and record without surrounding whitespace`);
+      continue;
+    }
+    statusKeys.push(JSON.stringify([label.toLowerCase(), record.toLowerCase()]));
+  }
+  unique("record statuses", statusKeys);
 
   const capabilityRefs = new Set(projections.capabilities.map((item) => item.ref));
   const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
@@ -663,7 +924,19 @@ export function checkProjectionIntegrity(ontology, projections, fileExists) {
       errors.push(`marketing claim ${claim.id}: invalid maturity "${claim.maturity}"`);
     }
     if (!claim.safe_wording?.trim()) errors.push(`marketing claim ${claim.id}: safe_wording is required`);
-    if (!claim.evidence?.length) errors.push(`marketing claim ${claim.id}: evidence is required`);
+    if (!Array.isArray(claim.evidence) || !claim.evidence.length) {
+      errors.push(`marketing claim ${claim.id}: evidence is required`);
+    } else {
+      for (const [index, evidence] of claim.evidence.entries()) {
+        const entry = `marketing claim ${claim.id}: evidence entry ${index + 1}`;
+        if (typeof evidence?.file !== "string" || !evidence.file.trim()) {
+          errors.push(`${entry} needs a nonblank file path`);
+        }
+        if (typeof evidence?.note !== "string" || !evidence.note.trim()) {
+          errors.push(`${entry} (${evidence?.file ?? "no file"}) needs a nonblank note`);
+        }
+      }
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(claim.verified_at)) {
       errors.push(`marketing claim ${claim.id}: verified_at must be YYYY-MM-DD`);
     }
@@ -737,6 +1010,35 @@ export function checkQaCatalogRoles(ontology, catalog) {
     }
   }
   return errors;
+}
+
+function vocabularyRepresentation(vocabulary, id) {
+  return id === "canonical"
+    ? { ...vocabulary.canonical, id, file: SIDECAR_PATH }
+    : vocabulary.representations.find((representation) => representation.id === id);
+}
+
+function hasCanonicalRepresentation(vocabulary) {
+  const canonical = vocabulary.canonical;
+  if (vocabulary.representations.some((representation) => compareMembers(
+    canonical.members, representation.members,
+    { ordered: canonical.ordered && representation.ordered }
+  ).length === 0)) return true;
+
+  // A conceptual spelling may have no verbatim live representation. It must then
+  // declare a complete one-to-one bridge, including any target-only sentinels.
+  return (vocabulary.mappings ?? []).some((mapping) => {
+    if (mapping.from !== "canonical" || mapping.kind !== "explicit" ||
+        !mapping.total_from || !mapping.bijective || mapping.unmapped_from?.length) return false;
+    const target = vocabulary.representations.find((representation) => representation.id === mapping.to);
+    if (!target) return false;
+    const keys = Object.keys(mapping.pairs ?? {});
+    const values = Object.values(mapping.pairs ?? {});
+    return compareMembers(canonical.members, keys, { ordered: false }).length === 0 &&
+      new Set(values).size === values.length &&
+      values.every((value) => target.members.includes(value)) &&
+      target.members.every((member) => values.includes(member) || mapping.unmapped_to?.includes(member));
+  });
 }
 
 export function checkSidecarIntegrity(ontology, fileExists) {
@@ -874,6 +1176,10 @@ export function checkSidecarIntegrity(ontology, fileExists) {
 
   for (const vocabulary of ontology.vocabularies) {
     if (vocabulary.canonical.members.length === 0) errors.push(`vocabulary ${vocabulary.id}: empty canonical member list`);
+    uniq(`vocabulary ${vocabulary.id} canonical members`, vocabulary.canonical.members);
+    if (vocabulary.source_status !== "specified" && !hasCanonicalRepresentation(vocabulary)) {
+      errors.push(`vocabulary ${vocabulary.id}: canonical members must match a live representation or a total bijective canonical mapping`);
+    }
     // Display labels are the wire-vs-human seam: a member whose deployed name is not
     // the name people read. Every key must be a real member, and the divergence must
     // carry its reason so the split never degrades back into folklore.
@@ -917,6 +1223,7 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
     const repIds = new Set();
     for (const rep of vocabulary.representations) {
+      if (rep.id === "canonical") errors.push(`vocabulary ${vocabulary.id}: representation id "canonical" is reserved`);
       if (repIds.has(rep.id)) errors.push(`vocabulary ${vocabulary.id}: duplicate representation id "${rep.id}"`);
       repIds.add(rep.id);
       if (rep.extract === "ts-property-union" && !rep.property) {
@@ -927,8 +1234,8 @@ export function checkSidecarIntegrity(ontology, fileExists) {
       }
     }
     for (const mapping of vocabulary.mappings ?? []) {
-      const from = vocabulary.representations.find((r) => r.id === mapping.from);
-      const to = vocabulary.representations.find((r) => r.id === mapping.to);
+      const from = vocabularyRepresentation(vocabulary, mapping.from);
+      const to = vocabularyRepresentation(vocabulary, mapping.to);
       if (!from) errors.push(`vocabulary ${vocabulary.id}/mapping ${mapping.id}: unknown "from" rep ${mapping.from}`);
       if (!to) errors.push(`vocabulary ${vocabulary.id}/mapping ${mapping.id}: unknown "to" rep ${mapping.to}`);
     }
@@ -1019,6 +1326,18 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
 
   for (const entity of ontology.entities) {
+    const indexer = entity.layers?.indexer;
+    if (indexer && (!validSymbol(indexer.type) || typeof indexer.file !== "string" || !indexer.file)) {
+      errors.push(`entity ${entity.id}: indexer anchor requires a file and type identifier`);
+    }
+    for (const layer of ["solidity", "shared"]) {
+      for (const anchor of entity.layers?.[layer] ?? []) {
+        if (typeof anchor?.file !== "string" || !anchor.file || !validSymbol(anchor.symbol) ||
+            (anchor.kind !== undefined && !["type", "value"].includes(anchor.kind))) {
+          errors.push(`entity ${entity.id}: ${layer} anchor requires a file and symbol identifier`);
+        }
+      }
+    }
     for (const relationship of entity.relationships ?? []) {
       if (!entityIds.has(relationship.to)) {
         errors.push(`entity ${entity.id}: relationship targets unknown entity "${relationship.to}"`);
@@ -1027,8 +1346,18 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
 
   for (const [key, schema] of Object.entries(ontology.schemas)) {
-    if (schema.check === "existence-only" && !schema.source_symbol) {
+    if (schema.check === "existence-only" && !validSymbol(schema.source_symbol)) {
       errors.push(`schema ${key}: existence-only check requires source_symbol`);
+    }
+    if (schema.check === "existence-only") {
+      const registration = schema.registration;
+      if (!registration || !validSymbol(registration.name_symbol) ||
+          !validSymbol(registration.revocable_symbol) || typeof registration.resolver_argument !== "string" ||
+          !registration.resolver_argument.trim()) {
+        errors.push(`schema ${key}: existence-only check requires registration name, revocable and resolver metadata`);
+      } else if (schema.resolver === null && registration.resolver_argument.replace(/\s/g, "") !== "address(0)") {
+        errors.push(`schema ${key}: a null resolver requires registration resolver_argument address(0)`);
+      }
     }
   }
 
@@ -1251,7 +1580,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms]) {
     if (!formalAnchors.has(term.id)) findings.push({guard: "docs-formal-anchor", subject: `docs:anchor:${term.id}`, file: GENERATED_REFERENCE_PATH, detail: "declared term has no formal destination", message: "formal term anchor is missing"});
   }
-  for (const match of (glossary ?? "").matchAll(/\]\(\/reference\/ontology#([a-z0-9-]+)\)/g)) {
+  for (const match of (glossary ?? "").matchAll(/(?:\]\(|to=")\/reference\/ontology#([a-z0-9-]+)/g)) {
     if (!formalAnchors.has(match[1])) findings.push({guard: "docs-glossary-link", subject: `docs:link:${match[1]}`, file: GLOSSARY_PATH, detail: "formal destination anchor is missing", message: "glossary points at a missing formal definition"});
   }
   return {fatal, findings, counts};
@@ -1369,27 +1698,12 @@ function runGuards(ontology, projections) {
           schemaChecked += 1;
           const declSource = sourceOf(schema.source);
           if (declSource !== null) {
-            // Exact equality against the full quoted registration constant —
-            // an infix test would let fields ADDED around the declared list
-            // (which change the schema UID) pass silently.
-            const quoted = extractQuotedConstant(declSource, schema.source_symbol);
-            if (quoted === null) {
-              fatal.push(
-                `schema ${key}: could not extract quoted constant ${schema.source_symbol} from ${schema.source}`
-              );
-            } else {
-              const expectedSchemaString = schema.fields.map((f) => `${f.type} ${f.name}`).join(",");
-              const squash = (text) => text.replace(/\s+/g, "");
-              if (squash(quoted) !== squash(expectedSchemaString)) {
-                findings.push({
-                  guard: "eas-schemas",
-                  subject: `schema:${key}`,
-                  file: schema.source,
-                  detail: `registration string expected "${expectedSchemaString}" found "${quoted}"`,
-                  message: `schema ${key} deviates from its registration source`,
-                });
-              }
-            }
+            const checked = checkStandaloneSchemaRegistration(schema, declSource);
+            fatal.push(...checked.fatal.map((error) => `schema ${key}: ${error} in ${schema.source}`));
+            if (checked.diffs.length) findings.push({
+              guard: "eas-schemas", subject: `schema:${key}`, file: schema.source,
+              detail: checked.diffs.join("; "), message: `schema ${key} deviates from its registration source`,
+            });
           }
           continue;
         }
@@ -1510,8 +1824,8 @@ function runGuards(ontology, projections) {
   for (const vocabulary of ontology.vocabularies) {
     for (const mapping of vocabulary.mappings ?? []) {
       mappingCount += 1;
-      const from = vocabulary.representations.find((r) => r.id === mapping.from);
-      const to = vocabulary.representations.find((r) => r.id === mapping.to);
+      const from = vocabularyRepresentation(vocabulary, mapping.from);
+      const to = vocabularyRepresentation(vocabulary, mapping.to);
       if (!from || !to) continue; // reported by integrity
       const diffs = [];
       if (mapping.kind === "explicit") {
@@ -1576,7 +1890,9 @@ function runGuards(ontology, projections) {
       }
     }
   }
-  counts["anchor-symbols"] = anchorSymbolCount;
+  const entityAnchors = checkEntityAnchorSymbols(ontology, sourceOf);
+  errors.push(...entityAnchors.errors);
+  counts["anchor-symbols"] = anchorSymbolCount + entityAnchors.checked;
 
   let arrivalWatched = 0;
   for (const { kind, id, anchor } of collectPlannedAnchors(ontology)) {
@@ -1659,7 +1975,42 @@ function checkGeneratedArtifacts(ontology, projections) {
 // CLI
 // ---------------------------------------------------------------------------
 
-function main() {
+function buildDocs(root) {
+  // Docusaurus compiles the generated MDX and data already on disk. Require
+  // those inputs to match their owners before trusting the IDs in a fresh build.
+  execFileSync(process.execPath, ["scripts/docs/generate.mjs", "--check"], { cwd: root, stdio: "inherit" });
+  execFileSync("bun", ["run", "--cwd", "docs", "build"], { cwd: root, stdio: "inherit" });
+}
+
+export function generateOntologyArtifacts(root, ontology, projections, verifyDocs = buildDocs) {
+  const manifest = renderAgentManifest(ontology, projections);
+  const hasStatuses = projections.community_terms?.some((term) => term.status !== undefined);
+  const changedDocs = [];
+  try {
+    for (const [file, content] of [
+      [GENERATED_REFERENCE_PATH, renderOntologyMdx(ontology, projections)],
+      [GENERATED_CLAIMS_PATH, renderMarketingClaimsMdx(projections)],
+    ]) {
+      const target = path.join(root, file);
+      const previous = existsSync(target) ? readFileSync(target, "utf8") : null;
+      if (previous === content) continue;
+      writeFileSync(target, content);
+      changedDocs.push({ target, previous, content });
+    }
+    // Build with the proposed docs in place before exposing guide and glossary links.
+    if (hasStatuses) verifyDocs(root);
+    writeFileSync(path.join(root, AGENT_MANIFEST_PATH), manifest);
+  } catch (error) {
+    for (const { target, previous, content } of changedDocs) {
+      if (!existsSync(target) || readFileSync(target, "utf8") !== content) continue;
+      if (previous === null) unlinkSync(target);
+      else writeFileSync(target, previous);
+    }
+    throw error;
+  }
+}
+
+async function main() {
   const generateMode = process.argv.includes("--generate");
 
   const sidecarAbs = path.join(REPO_ROOT, SIDECAR_PATH);
@@ -1713,13 +2064,19 @@ function main() {
     process.exit(2);
   }
 
+  if (process.argv.includes("--built-guides")) {
+    const errors = await checkBuiltStatusLinks(projections.community_terms ?? [], path.join(REPO_ROOT, "docs/build/site"));
+    if (errors.length) {
+      console.error("Status link verification needs a current Docs build. Run bun run --cwd docs build.");
+      for (const error of errors) console.error(`- ${error}`);
+      process.exit(2);
+    }
+    console.log("All status guide and glossary links resolve in the built documentation.");
+    return;
+  }
+
   if (generateMode) {
-    const reference = renderOntologyMdx(ontology, projections);
-    const claims = renderMarketingClaimsMdx(projections);
-    const agent = renderAgentManifest(ontology, projections);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_REFERENCE_PATH), reference);
-    writeFileSync(path.join(REPO_ROOT, GENERATED_CLAIMS_PATH), claims);
-    writeFileSync(path.join(REPO_ROOT, AGENT_MANIFEST_PATH), agent);
+    generateOntologyArtifacts(REPO_ROOT, ontology, projections);
     console.log("Generated 3 ontology projections (reference, claims, agent manifest).");
     return;
   }
@@ -1774,10 +2131,10 @@ function main() {
   console.log(`check-ontology: all guards passed, ${matched} baselined finding(s).`);
 }
 
-const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(__filename);
 if (isDirectRun) {
   try {
-    main();
+    await main();
   } catch (error) {
     console.error("check-ontology crashed:", error);
     process.exit(1);

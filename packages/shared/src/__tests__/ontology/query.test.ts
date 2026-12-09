@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   getOntologyManifestVersion,
+  getOntologyChainMaturity,
   getOntologyMaturity,
   getOntologyRelationships,
   getOntologySafeClaims,
+  getOntologyStatus,
   getOntologySurfaces,
   getOntologyTerm,
   listOntologyTerms,
-} from "../../ontology/query";
+} from "@green-goods/shared/ontology/query";
 
 describe("ontology query seam", () => {
   it("resolves canonical ids, refs, display names, and aliases", () => {
@@ -22,13 +24,38 @@ describe("ontology query seam", () => {
     expect(getOntologySurfaces("Work")).toContain("agent");
     expect(getOntologySurfaces("Commitment Payout Plan")).not.toContain("agent");
     expect(getOntologySurfaces("Work Approval")).toEqual(["admin", "client", "public", "docs"]);
+    expect(getOntologySurfaces("Need")).toEqual(["admin", "client", "public", "docs"]);
+    expect(getOntologySurfaces("Commitment")).toEqual(["admin", "client", "docs"]);
+    expect(getOntologySurfaces("Commitment Contributor")).toEqual(["admin", "client", "docs"]);
     expect(getOntologySurfaces("not-a-term")).toEqual([]);
   });
 
   it("keeps protocol deployment separate from product availability", () => {
+    expect(getOntologyMaturity("entity:commitment-series")?.deployment).toBe("deployed");
+    expect(getOntologyMaturity("entity:commitment-series")?.availability).toBe(
+      "deployed-not-available"
+    );
+  });
+
+  it("reports released coordination and G$ rewards with their limit", () => {
     expect(getOntologyMaturity("Commitment")?.deployment).toBe("deployed");
-    expect(getOntologyMaturity("Commitment")?.availability).toBe("deployed-not-available");
-    expect(getOntologySafeClaims("Commitment")[0]?.safe_wording).toContain("not yet");
+    expect(getOntologyMaturity("Commitment")?.availability).toBe("available");
+    expect(getOntologySafeClaims("Commitment")[0]?.safe_wording).toContain(
+      "a promise can carry a G$ reward"
+    );
+    expect(getOntologySafeClaims("Commitment")[0]?.safe_wording).toContain(
+      "No member payout has been sent yet"
+    );
+    expect(getOntologyMaturity("Commitment Payout Plan")?.availability).toBe("available");
+    expect(getOntologyMaturity("entity:commitment-series")?.availability).toBe(
+      "deployed-not-available"
+    );
+    expect(getOntologyChainMaturity("entity:commitment-pool", 42161)?.availability).toBe(
+      "available"
+    );
+    expect(getOntologyChainMaturity("entity:commitment-pool", 11155111)?.deployment).toBe(
+      "not-deployed"
+    );
   });
 
   it("returns declared relationships and manifest metadata", () => {
@@ -42,5 +69,105 @@ describe("ontology query seam", () => {
       version: 1,
       verified_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("asks which record says Approved and never guesses across records", () => {
+    expect(getOntologyStatus("Approved")).toEqual({
+      kind: "needs-record",
+      records: expect.arrayContaining(["work submission", "participation request"]),
+    });
+    expect(getOntologyStatus("Approved", "promise")).toEqual({ kind: "unknown" });
+    expect(getOntologyStatus("unrecognized")).toEqual({ kind: "unknown" });
+    const participation = getOntologyStatus("Approved", "participation request");
+    expect(participation).toMatchObject({
+      kind: "matched",
+      status: {
+        meaning: expect.stringMatching(/take up/i),
+        guide: "/community/steward-guide/review-promises",
+      },
+    });
+  });
+
+  it("distinguishes approval from counting and tells a gardener what to do when counting is pending", () => {
+    const result = getOntologyStatus(" APPROVED ", " Work Submission ");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/steward.*accepted/i);
+    expect(result.status.meaning).toMatch(/automatically/);
+    expect(result.status.meaning).toMatch(/work can stand on its own/i);
+    expect(result.status.example).toContain("Approved · waiting for a steward to count it");
+    expect(result.status.example).toMatch(/same submission|again|duplicate/);
+    expect(result.status.source_of_truth).toContain(
+      "packages/contracts/src/resolvers/WorkApproval.sol"
+    );
+  });
+
+  it("distinguishes ordinary confirmation from a dispute resolved as Kept", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/steward.*resolves.*dispute/);
+    expect(result.status.meaning).toMatch(/reason.*no confirmer/);
+    expect(result.status.meaning).toMatch(/ordinary.*required.*valid confirmations/i);
+    expect(result.status.example).toMatch(/one ordinary confirmation.*waiting for the second/i);
+    expect(result.status.guide).toBe("/community/gardener-guide/confirm-a-promise");
+    expect(result.status.source_of_truth).toContain(
+      "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol"
+    );
+  });
+
+  it("explains how a promise can already be Kept below its ordinary threshold", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.example).toMatch(/two confirmations.*only one.*eligible/i);
+    expect(result.status.example).toMatch(/fallback.*Kept.*below two/i);
+    expect(result.status.meaning).toMatch(/rules.*ordinary total is unreachable/i);
+    expect(result.status.meaning).toMatch(/authorized steward outside the contributing team/i);
+    expect(result.status.meaning).toMatch(/Kept status band.*who confirmed.*reason/i);
+  });
+
+  it("directs an offer with an unavailable default receiving garden to a dispute", () => {
+    const result = getOntologyStatus("Kept", "promise");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(
+      /receiving garden as its default confirmer keeps ordinary confirmation open/i
+    );
+    expect(result.status.meaning).toMatch(/nobody eligible.*garden.*dispute/i);
+  });
+
+  it("identifies receipt of G$ only in the recipient's wallet history", () => {
+    expect(getOntologyStatus("Arrived", "promise").kind).toBe("unknown");
+    const result = getOntologyStatus("Arrived", "wallet receipt");
+    expect(result.kind).toBe("matched");
+    if (result.kind !== "matched") return;
+    expect(result.status.meaning).toMatch(/Recent support/);
+    expect(result.status.meaning).toContain("G$");
+    expect(result.status.meaning).toMatch(/accepted terms.*active settlement account/);
+    expect(result.status.example).toContain("Support on its way");
+  });
+
+  it("returns the source and limits of what an agent can say about Work Approval", () => {
+    const term = getOntologyTerm("Work Approval");
+    expect(term?.example).toEqual(expect.any(String));
+    expect(term?.not_confused_with).toEqual(
+      expect.arrayContaining(["Work", "a kept promise", "a payment receipt"])
+    );
+    expect(getOntologySafeClaims("Work Approval")).toContainEqual(
+      expect.objectContaining({
+        id: "steward-review",
+        maturity: "available",
+        evidence: [
+          {
+            file: "packages/contracts/src/resolvers/WorkApproval.sol",
+            note: "Work Approval is steward-only and separate from Work submission.",
+          },
+        ],
+      })
+    );
+    expect(getOntologySafeClaims("Work")).toContainEqual(
+      expect.objectContaining({ id: "impact-certificates", maturity: "in-build" })
+    );
   });
 });

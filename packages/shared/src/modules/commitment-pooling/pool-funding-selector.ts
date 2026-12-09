@@ -66,6 +66,9 @@ export function selectPoolFundingSnapshot(input: PoolFundingCalculationInput): P
       ? input.feeQuotes.reduce((sum, quote) => sum + (quote.fee ?? 0n), 0n)
       : null,
     feeQuotes: input.feeQuotes,
+    feePolicy: input.feePolicy,
+    executorPaused: input.readiness.executorPaused,
+    commandExecutors: input.commandExecutors,
     available,
     shortfall,
     suggestedTopUp,
@@ -76,6 +79,7 @@ export function selectPoolFundingSnapshot(input: PoolFundingCalculationInput): P
     obligations: obligationData.groups,
     transit: obligationData.transit,
     disbursements: input.disbursements,
+    payoutPlans: input.payoutPlans,
     executions: input.executions,
     limits: input.limits,
     nativeFeeBalance: input.nativeFeeBalance,

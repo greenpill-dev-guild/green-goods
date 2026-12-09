@@ -1,3 +1,4 @@
+import { ENDOWMENT_DEPOSITS_ENABLED } from "@green-goods/shared/config/app";
 import { getOctantVaultCampaigns } from "@green-goods/shared/modules/vault-crowdfunding/copy";
 import type { OctantVaultCampaignManifest } from "@green-goods/shared/modules/vault-crowdfunding/manifest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6,7 +7,6 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import {
   EditorialGhostButton,
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialTitleAccent,
 } from "@/components/Public/atoms";
@@ -26,12 +26,6 @@ function YieldSupportExplainer() {
       aria-labelledby="public-vaults-strategy-title"
     >
       <div className="mx-auto max-w-7xl border-t border-stroke-soft-200 pt-8">
-        <EditorialKicker className="mb-3">
-          {formatMessage({
-            id: "public.vaults.strategy.kicker",
-            defaultMessage: "Support that keeps working",
-          })}
-        </EditorialKicker>
         <EditorialHeading id="public-vaults-strategy-title" size="sub">
           {formatMessage({
             id: "public.vaults.strategy.title",
@@ -98,7 +92,7 @@ export function VaultsPageContent({
   }, [managing]);
 
   const handleEndow = useCallback((campaign: OctantVaultCampaignManifest) => {
-    setSelectedCampaign(campaign);
+    if (ENDOWMENT_DEPOSITS_ENABLED) setSelectedCampaign(campaign);
   }, []);
   const handleClose = useCallback(() => {
     setSelectedCampaign(null);
@@ -177,19 +171,13 @@ export function VaultsPageContent({
         <div className="mx-auto max-w-7xl">
           <header className="flex flex-col gap-6 border-b border-stroke-soft-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
             <div className="max-w-2xl">
-              <EditorialKicker className="mb-3">
-                {formatMessage({
-                  id: "public.vaults.browse.kicker",
-                  defaultMessage: "Active Campaigns",
-                })}
-              </EditorialKicker>
               <EditorialHeading id="public-vaults-browse-title">
                 {formatMessage({
                   id: "public.vaults.browse.title",
                   defaultMessage: "Explore public goods campaigns ready for support.",
                 })}
               </EditorialHeading>
-              <EditorialLede className="mt-5">
+              <EditorialLede className="mt-4">
                 {formatMessage({
                   id: "public.vaults.browse.lede",
                   defaultMessage:
@@ -211,6 +199,19 @@ export function VaultsPageContent({
             </div>
           </header>
 
+          {!ENDOWMENT_DEPOSITS_ENABLED && (
+            <div className="mt-5 max-w-2xl text-sm text-text-sub-600">
+              <p className="font-semibold text-text-strong-950">
+                {searchParams.has("endow")
+                  ? formatMessage({ id: "public.fund.endowmentPause.title" })
+                  : formatMessage({ id: "public.fund.endowmentPause.status" })}
+              </p>
+              {searchParams.has("endow") && (
+                <p className="mt-1">{formatMessage({ id: "public.fund.endowmentPause.body" })}</p>
+              )}
+            </div>
+          )}
+
           <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
             {campaigns.map((campaign) => (
               <CampaignCard key={campaign.slug} campaign={campaign} onEndow={handleEndow} />
@@ -226,12 +227,6 @@ export function VaultsPageContent({
         aria-labelledby="public-vaults-boundary-title"
       >
         <div className="mx-auto max-w-7xl border-t border-stroke-soft-200 pt-8">
-          <EditorialKicker className="mb-3">
-            {formatMessage({
-              id: "public.vaults.boundary.kicker",
-              defaultMessage: "Beyond these campaigns",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-vaults-boundary-title" size="sub">
             {formatMessage({
               id: "public.vaults.boundary.title",
@@ -242,7 +237,7 @@ export function VaultsPageContent({
             {formatMessage({
               id: "public.vaults.boundary.body",
               defaultMessage:
-                "This page is for Octant-backed campaigns. For the wider Green Goods network, explore Gardens.",
+                "This page is for Octant-backed campaigns. For the wider Green Goods network, explore gardens.",
             })}
           </p>
           <Link
@@ -264,7 +259,9 @@ export function VaultsPageContent({
           open={isManagePanelOpen}
           onExitComplete={handleManagePanelExitComplete}
           onOpenChange={handleManagePanelOpenChange}
-          onEndow={() => handleManagePanelOpenChange(false)}
+          onEndow={
+            ENDOWMENT_DEPOSITS_ENABLED ? () => handleManagePanelOpenChange(false) : undefined
+          }
         />
       ) : selectedCampaign ? (
         <VaultCheckoutDialog

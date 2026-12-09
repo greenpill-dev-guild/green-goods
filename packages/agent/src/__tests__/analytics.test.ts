@@ -97,8 +97,45 @@ describe("agent analytics", () => {
         requested_via: "garden_detail",
         is_counterfactual: true,
         retry: false,
+        environment: "unknown",
+        app_surface: "agent",
+        release: "unknown",
       },
     });
+  });
+
+  it("names the garden for PostHog's test filter and never the account", async () => {
+    const account = "0x00000000000000000000000000000000000000aa";
+    const garden = "0x00000000000000000000000000000000000000CC";
+    initAgentAnalytics({
+      apiKey: "phc_agent_test",
+      enabled: true,
+      environment: "production",
+      release: "fly-v42",
+    });
+
+    await trackGardenJoinRequestEvent(
+      "join_request_created",
+      { kind: "garden_membership" },
+      { account, garden }
+    );
+    await trackGardenJoinRequestEvent("join_request_created", { kind: "garden_membership" });
+
+    const sent = mockPostHog.capture.mock.calls.map(
+      ([input]) => (input as { properties: Record<string, unknown> }).properties
+    );
+    expect(sent[0]).toMatchObject({
+      environment: "production",
+      app_surface: "agent",
+      release: "fly-v42",
+      garden_address: garden.toLowerCase(),
+    });
+    expect(sent[1]).not.toHaveProperty("garden_address");
+    expect(JSON.stringify(sent)).not.toContain(account.slice(2));
+    for (const properties of sent) {
+      expect(properties).not.toHaveProperty("is_test_account");
+      expect(properties).not.toHaveProperty("is_test_garden");
+    }
   });
 
   it("swallows capture failures", async () => {

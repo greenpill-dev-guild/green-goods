@@ -28,6 +28,9 @@ export function createInMemoryJobQueueStore(initial: Job[] = []): JobQueueStore 
       jobs.set(id, { ...input, id, createdAt: 0, attempts: 0, synced: false } as Job);
       return id;
     },
+    addProofAndSend: vi
+      .fn()
+      .mockRejectedValue(new Error("Use the real store for paired admission")),
     async getJob(id) {
       return jobs.get(id);
     },
@@ -71,6 +74,7 @@ export function createInMemoryJobQueueStore(initial: Job[] = []): JobQueueStore 
         attempts: Math.max(job.attempts, 5),
         lastError: error,
         lastAttemptAt: 0,
+        meta: { ...job.meta, terminalFailure: true },
       });
     },
     async deleteJob(id) {
@@ -142,6 +146,10 @@ export function createFakeJobQueueAnalytics(): JobQueueAnalytics {
     storageWarning: vi.fn(),
     privateEvent: vi.fn(),
     processingStarted: vi.fn(),
+    jobSkipped: vi.fn(),
+    jobAwaitingIndex: vi.fn(),
+    receiptWaitLimitReached: vi.fn(),
+    jobDiscarded: vi.fn(),
   };
 }
 
@@ -165,9 +173,14 @@ export function createFakeBackgroundSync(): JobQueueBackgroundSync {
 export function createFakeJobQueueHandle(overrides: Partial<JobQueueHandle> = {}): JobQueueHandle {
   const empty: FlushResult = { processed: 0, failed: 0, skipped: 0 };
   return {
+    addProofAndSend: vi.fn(),
     addJob: vi.fn(async <K extends keyof JobKindMap>(_kind: K) => "job-1"),
     processJob: vi.fn().mockResolvedValue({ success: true }),
+    processTogether: vi
+      .fn()
+      .mockResolvedValue({ lead: { success: true }, follower: { success: true } }),
     flush: vi.fn().mockResolvedValue(empty),
+    requestSync: vi.fn(),
     retryJob: vi.fn().mockResolvedValue(undefined),
     discardJob: vi.fn().mockResolvedValue(true),
     getStats: vi.fn().mockResolvedValue({ total: 0, pending: 0, failed: 0, synced: 0 }),
@@ -177,6 +190,7 @@ export function createFakeJobQueueHandle(overrides: Partial<JobQueueHandle> = {}
     getPendingCount: vi.fn().mockResolvedValue(0),
     subscribe: vi.fn((_listener: (event: QueueEvent) => void) => () => undefined),
     onSyncCompleted: vi.fn(() => () => undefined),
+    onSyncRequested: vi.fn(() => () => undefined),
     onBackgroundSyncRequested: vi.fn(() => () => undefined),
     cleanup: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -205,7 +219,12 @@ export function createJobQueueDependencies(
     connectivity: createFakeJobQueueConnectivity(),
     backgroundSync: createFakeBackgroundSync(),
     clock: createFakeJobQueueClock(),
-    config: { defaultChainId: 11155111, maxRetries: 5, storageQuotaCacheTTL: 30_000 },
+    config: {
+      defaultChainId: 11155111,
+      maxRetries: 5,
+      storageQuotaCacheTTL: 30_000,
+      receiptWaitLimitMs: 120_000,
+    },
     lifecycle: { attach: vi.fn(() => () => undefined) },
     logger: { debug: vi.fn(), warn: vi.fn() },
     ...overrides,

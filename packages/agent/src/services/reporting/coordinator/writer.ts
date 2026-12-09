@@ -1,12 +1,29 @@
-import { drawsChoiceButtons } from "../channels";
+import { withLinkLanguage } from "@green-goods/shared/modules/agent-reporting/link-language";
+import { normalizeAgentLocale } from "../../../i18n";
+import { drawsChoiceButtons, offersCommandMenu } from "../channels";
+import { isReportingPage } from "../continuations";
 import { type CopyValues, type ReportingCopyKey, reportingText } from "../copy";
 import { enqueueReply } from "../outbox";
-import type { ParticipantBinding } from "../participants";
+import { activeAccount, chosenLocale, type ParticipantBinding } from "../participants";
 import { issuePrompt, type PromptOption, type PromptRecord, replyIdFor } from "../prompts";
 import type { ReportingCore } from "../runtime";
-import type { OutboundLink, OutboundMessage } from "../transport";
+import type { ChatMenu, OutboundLink, OutboundMessage } from "../transport";
 import { commandReplyId } from "./commands";
 import type { TurnContext } from "./context";
+
+/**
+ * Replies that point to the command menu on a channel that has one: help, and the account replies
+ * that name the account command to send next. Their copy holds a `{menu}` placeholder, which stays
+ * empty on a channel without a menu.
+ */
+const MENU_HINTS: Partial<Record<ReportingCopyKey, ReportingCopyKey>> = {
+  help: "menu.commands",
+  "chat.welcomeLinked": "menu.account",
+  "link.already": "menu.account",
+  "link.notLinked": "menu.account",
+  "link.disconnected": "menu.account",
+  "link.offerDeclined": "menu.account",
+};
 
 export interface ReplyTarget {
   conversationId: string;
@@ -24,6 +41,7 @@ export interface ReplyTarget {
  */
 export class ConversationWriter {
   private replyIndex = 0;
+  private lead: string[] = [];
 
   constructor(
     readonly core: ReportingCore,
@@ -32,36 +50,88 @@ export class ConversationWriter {
 
   /** Whether this conversation's channel draws choices as buttons, so no code needs typing. */
   usesButtons(): boolean {
+    const realm = this.realm();
+    return realm ? drawsChoiceButtons(realm) : false;
+  }
+
+  /** Whether this conversation's channel lists the bot's commands in a menu. */
+  hasCommandMenu(): boolean {
+    const realm = this.realm();
+    return realm ? offersCommandMenu(realm) : false;
+  }
+
+  private realm(): string | null {
     const row = this.core.db
       .query("SELECT provider_realm FROM conversations WHERE id = $id")
       .get({ id: this.target.conversationId }) as { provider_realm: string } | null;
-    return row ? drawsChoiceButtons(row.provider_realm) : false;
+    return row?.provider_realm ?? null;
   }
 
   text(key: ReportingCopyKey, values: CopyValues = {}): string {
+    const hint = MENU_HINTS[key];
     return reportingText(this.target.locale, key, {
       support: this.core.settings.supportContact,
+      ...(hint ? { menu: this.hasCommandMenu() ? this.text(hint) : "" } : {}),
       ...values,
     });
   }
 
   /**
-   * A link in a reply opens one of the reporting pages, where an account signs. Those need the
-   * person's own browser, so the reply says so and offers the link to copy.
+   * Words that open the next reply, so what was understood goes out with the question that
+   * follows it instead of as a message of its own.
    */
-  reply(message: OutboundMessage, kind: string, promptId?: string, operationId?: string): void {
+  preface(text: string): void {
+    this.lead.push(text);
+  }
+
+  /** Sends words still waiting for a reply as a message of their own. */
+  flushPreface(): void {
+    if (this.lead.length === 0) return;
+    const text = this.lead.join("\n");
+    this.lead = [];
+    this.enqueue({ text }, "preface");
+  }
+
+  /**
+   * A link in a reply opens one of the reporting pages, where an account signs. Those need the
+   * person's own browser, so the reply says so and offers the link to copy. The page opens in the
+   * chat's language.
+   */
+  reply(given: OutboundMessage, kind: string, promptId?: string, operationId?: string): void {
+    const message = this.lead.length
+      ? { ...given, text: `${this.lead.join("\n")}\n\n${given.text}` }
+      : given;
+    this.lead = [];
     this.enqueue(
       message.link
         ? {
             ...message,
             text: `${message.text.trimEnd()}\n\n${this.text("link.browserHint")}`,
-            link: { ...message.link, copyLabel: this.text("link.copyButton") },
+            link: {
+              ...message.link,
+              url: this.inChatLanguage(message.link.url),
+              copyLabel: this.text("link.copyButton"),
+            },
           }
         : message,
       kind,
       promptId,
       operationId
     );
+  }
+
+  /**
+   * A reporting page's link names the language this chat uses, and when the person chose it here,
+   * if they did. The page weighs that against the reader's choice on the Green Goods sites: a
+   * choice beats a guess, such as the language of the person's app, and the later choice wins.
+   */
+  private inChatLanguage(url: string): string {
+    if (!isReportingPage(this.core, url)) return url;
+    const locale = normalizeAgentLocale(this.target.locale);
+    const participantId = this.target.binding?.participantId;
+    const chosen = participantId ? chosenLocale(this.core, participantId) : null;
+    const chosenHere = chosen !== null && normalizeAgentLocale(chosen.locale) === locale;
+    return withLinkLanguage(url, { locale, chosenAt: chosenHere ? chosen.at : null });
   }
 
   private enqueue(
@@ -73,6 +143,7 @@ export class ConversationWriter {
     const index = this.replyIndex;
     this.replyIndex += 1;
     const binding = this.target.binding;
+    const menu = this.chatMenu();
     enqueueReply(this.core, {
       conversationId: this.target.conversationId,
       subjectId: this.target.subjectId,
@@ -84,8 +155,25 @@ export class ConversationWriter {
       dedupeKey: `${this.target.dedupePrefix}:${index}:${kind}`,
       replyKind: kind,
       audience: "conversation",
-      message,
+      message: menu ? { ...message, menu } : message,
     });
+  }
+
+  /**
+   * The menu this chat should show, on a channel that has one: in the language the chat uses now,
+   * so a language chosen here outranks the one the person's app is set to, and with REVIEW once the
+   * linked account stewards a garden.
+   */
+  private chatMenu(): ChatMenu | null {
+    if (!this.hasCommandMenu()) return null;
+    const participantId = this.target.binding?.participantId;
+    const account = participantId
+      ? activeAccount(this.core, participantId, this.core.settings.chainId)
+      : null;
+    return {
+      locale: this.target.locale,
+      steward: account ? this.core.gardens.isSteward(account.address) : false,
+    };
   }
 
   say(key: ReportingCopyKey, values: CopyValues = {}, link?: OutboundMessage["link"]): void {

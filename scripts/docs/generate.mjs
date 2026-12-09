@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { parseGeneratorArgs, syncProjections } from "./generator-core.mjs";
@@ -25,7 +26,6 @@ import {
 import {
   publicAgentRouteSources,
   readJson,
-  routineConnectorSources,
   skillCatalogSources,
   supportedChainIds,
   workflowSourcePaths,
@@ -47,6 +47,8 @@ const PUBLIC_ROUTE_CONTRACTS = [
   "packages/shared/src/public-contracts/profile-avatar.ts",
   "packages/shared/src/public-contracts/routes.ts",
   "packages/shared/src/public-contracts/saved-offers/types.ts",
+  "packages/shared/src/modules/commitment-pooling/service-issuer-desk-protocol.ts",
+  "packages/shared/src/public-contracts/voucher-awards.ts",
 ];
 const PACKAGE_MANIFESTS = [
   "packages/admin/package.json",
@@ -71,9 +73,10 @@ function mcpWrapperSources(root) {
 export function createProjections(root = REPO_ROOT) {
   const ontology = readJson(root, ONTOLOGY);
   const taskRouting = readJson(root, TASK_ROUTING);
-  const deployments = supportedChainIds(root, CHAINS).map(
-    (chainId) => `packages/contracts/deployments/${chainId}-latest.json`
-  );
+  // Wallet support can precede a protocol deployment. Only persisted artifacts can own deployment facts.
+  const deployments = supportedChainIds(root, CHAINS)
+    .map((chainId) => `packages/contracts/deployments/${chainId}-latest.json`)
+    .filter((source) => existsSync(path.join(root, source)));
   const integrationCommon = [
     ...deployments,
     NETWORKS,
@@ -85,7 +88,6 @@ export function createProjections(root = REPO_ROOT) {
   ];
   const workflows = workflowSourcePaths(root);
   const publicAgentRoutes = publicAgentRouteSources(root, AGENT_API, PUBLIC_ROUTE_CONTRACTS);
-  const connectorRoutines = routineConnectorSources(root, "docs/routines");
   const routedSkillSources = [...new Set((taskRouting.tasks ?? []).map((task) => task.skill).filter(Boolean))]
     .sort()
     .map((skill) => `.claude/skills/${skill}/SKILL.md`);
@@ -94,8 +96,8 @@ export function createProjections(root = REPO_ROOT) {
     {
       scope: "package",
       output: "docs/docs/builders/agentic/mcp-guide.mdx",
-      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS, ...connectorRoutines],
-      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS, routines: connectorRoutines }),
+      sources: [".mcp.json", "AGENTS.md", ...mcpWrapperSources(root), AGENT_CONNECTORS],
+      render: (context) => renderMcpGuide({ ...context, connectorCatalog: AGENT_CONNECTORS }),
     },
     { scope: "package", output: "docs/docs/builders/packages/commands.mdx", sources: [
       "package.json",
@@ -140,7 +142,7 @@ export function createProjections(root = REPO_ROOT) {
       render: renderIntegrationProjections,
     },
     { scope: "ontology", output: "docs/docs/builders/architecture/data-model.mdx", sources: [ONTOLOGY, PROJECTIONS, "packages/indexer/schema.graphql", "scripts/quality/ontology-render.mjs"], render: renderDataModel },
-    { scope: "ontology", output: "docs/docs/reference/glossary.generated.mdx", sources: [ONTOLOGY, PROJECTIONS, BANNED_VOCABULARY, "scripts/quality/ontology-render.mjs"], render: renderGlossary },
+    { scope: "ontology", output: "docs/docs/reference/glossary.generated.mdx", sources: [ONTOLOGY, PROJECTIONS, BANNED_VOCABULARY, "scripts/quality/ontology-render.mjs", ...new Set((readJson(root, PROJECTIONS).community_terms ?? []).flatMap(term => term.source_of_truth))], render: renderGlossary },
     {
       scope: "ontology",
       output: "docs/docs/builders/architecture/entity-matrix.mdx",
@@ -182,4 +184,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

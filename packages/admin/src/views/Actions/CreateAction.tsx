@@ -16,7 +16,6 @@ import { AdminDialog, ADMIN_FLOW_DIALOG_CLASS } from "@/components/AdminDialog";
 import { DiscardChangesDialog } from "@/components/DiscardChangesDialog";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
 import { FlowSendFooter, flowSendPhase, SingleSendNote } from "@/components/Layout/FlowSendFooter";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 
 // Create Action is a create/commit flow rendered as a centered flow AdminDialog
 // (full-width bottom-sheet on mobile, width from ADMIN_FLOW_DIALOG_CLASS) through
@@ -117,15 +116,13 @@ export default function CreateAction() {
       title={title}
       steps={createAction.stepConfigs}
       currentStep={createAction.currentStep + 1}
+      stepTitle={activeStep?.title}
       complete={phase === "sent"}
       onStepClick={editable ? (step) => createAction.goToStep(step - 1) : undefined}
       footer={footer}
     >
       <ErrorBoundary context="CreateAction.Wizard">
         <div ref={stepRef} tabIndex={-1} className="space-y-4 outline-none">
-          {activeStep ? (
-            <FlowStepHeader title={activeStep.title} description={activeStep.description} />
-          ) : null}
           {activeStep ? stepRegistry[activeStep.id as keyof typeof stepRegistry] : null}
         </div>
       </ErrorBoundary>
@@ -140,7 +137,7 @@ export default function CreateAction() {
     <>
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="actions"
         className={ADMIN_FLOW_DIALOG_CLASS}
@@ -148,7 +145,7 @@ export default function CreateAction() {
         preventClose={createAction.isSending}
         title={title}
         description={formatMessage({
-          id: "cockpit.actions.createDescription",
+          id: "hub.actions.createDescription",
           defaultMessage:
             "Define the registry record, timeline, and submission requirements for a new action.",
         })}

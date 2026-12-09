@@ -41,10 +41,6 @@ export function FieldNotesSection({
   return (
     <Section
       id="public-garden-detail-notes"
-      kicker={formatMessage({
-        id: "public.gardenDetail.section.notes",
-        defaultMessage: "§ 01: Approved submissions",
-      })}
       heading={formatMessage({
         id: "public.gardenDetail.notes.heading",
         defaultMessage: "Recent approved submissions",
@@ -52,7 +48,7 @@ export function FieldNotesSection({
       helper={formatMessage({
         id: "public.gardenDetail.notes.helper",
         defaultMessage:
-          "Photos, notes, and details submitted by participants and approved by this Garden’s stewards. Approval records a local review; it does not by itself measure environmental outcomes.",
+          "Photos, notes, and details submitted by participants and approved by this garden’s stewards. Approval records a local review; it does not by itself measure environmental outcomes.",
       })}
     >
       {loading ? (
@@ -68,7 +64,7 @@ export function FieldNotesSection({
         <SectionEmpty
           message={formatMessage({
             id: "public.gardenDetail.notes.empty",
-            defaultMessage: "No approved submissions yet. They appear when Work is approved.",
+            defaultMessage: "No approved submissions yet. They appear when work is approved.",
           })}
         />
       ) : (

@@ -27,6 +27,12 @@ export interface InboundMessageEvent {
   replyId?: string;
   replyToProviderMessageId?: string;
   media?: InboundMediaReference[];
+  /**
+   * Shared by files the sender sent together as one album, which still arrive as one event each,
+   * in any order. The core puts an album's files in order by `sentAt`, then by
+   * `providerMessageId`, comparing digits as numbers.
+   */
+  mediaGroupId?: string;
   locale?: string;
 }
 
@@ -65,6 +71,18 @@ export interface OutboundMessage {
   records?: OutboundLink[];
   /** A value the reader may want to paste elsewhere, such as their account address. */
   copy?: { label: string; text: string };
+  /**
+   * The command menu this chat should show, for a channel that keeps one per chat. Every reply
+   * carries it; once the reply is sent the channel redraws the menu, only when it changes, and one
+   * without menus ignores it.
+   */
+  menu?: ChatMenu;
+}
+
+/** A chat's command menu: in the chat's language, with the steward's commands for a steward. */
+export interface ChatMenu {
+  locale: string;
+  steward: boolean;
 }
 
 export interface OutboundRequest {
@@ -87,8 +105,35 @@ export type OutboundResult =
   | { status: "terminal"; errorCode: string }
   | { status: "uncertain"; errorCode: string };
 
+/** A question already sent whose choices a later question has replaced. */
+export interface RetiredQuestion {
+  providerRealm: string;
+  /** Decrypted only for the edit; never logged. */
+  externalChatId: string;
+  providerMessageId: string;
+  /**
+   * The question as it was sent, while the outbox still holds it, so the channel can keep what is
+   * not a choice: a link, a copy button, records. A discarded report's sent text is purged; without
+   * it every button comes off.
+   */
+  message?: OutboundMessage;
+}
+
 export interface OutboundTransport {
   send(request: OutboundRequest): Promise<OutboundResult>;
+  /**
+   * Takes the choices off a question once the next question is sent, for a channel that can edit
+   * a message it sent. Best effort, and never throws: a button left behind still reaches the core,
+   * which puts the open question again. A channel that cannot edit leaves this out.
+   */
+  retireChoices?(question: RetiredQuestion): Promise<void>;
+  /**
+   * Sets a chat's own command menu once a reply that carries one has been sent, for a channel
+   * that keeps a menu per chat. It runs beside the replies after it and never throws: a chat left
+   * with an older menu still takes every typed command. A channel without per-chat menus leaves
+   * this out.
+   */
+  drawMenu?(chat: { providerRealm: string; externalChatId: string }, menu: ChatMenu): Promise<void>;
 }
 
 /** Fetches provider media into bounded memory; adapters own authentication and redirects. */

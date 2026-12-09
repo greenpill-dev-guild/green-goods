@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 3,
+  "kind": "CLC_GARDEN_EXCHANGES_DEPLOYED",
+  "evidence": "canonical-live",
+  "chainId": 100,
+  "releaseId": "green-goods-tas-garden-exchanges",
+  "sourceCommit": "2520419c66053fa3a44835f41b64a48e43beae71",
+  "planHash": "80cb128d82c9e7139a5a740c53febdf2010f6c395906401397686f92e92976db",
+  "assets": [
+    {
+      "id": "greenGoods",
+      "token": "0xbaF8c6f7c0cA8310Df725D90023C188FA8f1B590",
+      "ownerReserve": "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      "mode": "adopt"
+    },
+    {
+      "id": "techAndSun",
+      "token": "0xB89300F212fcbdF3D5b73eADE290b3c0d6292143",
+      "ownerReserve": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+      "mode": "adopt"
+    }
+  ],
+  "pools": {
+    "greenGoods": {
+      "id": "green-goods",
+      "chainId": 100,
+      "mode": "adopt",
+      "garden": "0xf401f34378384713222d1d21f63359cc4E8a858a",
+      "owner": "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+      "proxyAdmin": "0xFdF4273CD07f83f7792EEDeCB2Ee3D765a208b0D",
+      "addresses": {
+        "index": "0xf685212bB309F36F74B53ba0c9f1E49B4222d036",
+        "limiter": "0xbA96741cc022F48a1F936a085b7549AEa3B01b9C",
+        "quoter": "0xC425a1d3296632062D22376106EA3778d9A3ACDa",
+        "feePolicy": "0x7f1aa0f1C4628fD0931a871b1474352b8AF30a2e",
+        "protocolFee": "0x753Ed323a3ac014Fc206B9FCb7d0D1eF95fe0C31",
+        "pool": "0x6AFc963B583fBB536F05B2D7ae832880662b98A4"
+      },
+      "listings": [
+        {
+          "assetId": "greenGoods",
+          "priceIndex": null,
+          "poolHoldingCap": null,
+          "inventory": null,
+          "approval": {
+            "reference": null,
+            "digest": null
+          }
+        },
+        {
+          "assetId": "techAndSun",
+          "priceIndex": null,
+          "poolHoldingCap": null,
+          "inventory": null,
+          "approval": {
+            "reference": null,
+            "digest": null
+          }
+        }
+      ]
+    },
+    "techAndSun": {
+      "id": "tech-and-sun",
+      "chainId": 100,
+      "mode": "deploy",
+      "garden": "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+      "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+      "proxyAdmin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "addresses": {
+        "index": "0x0eE8d27C82dE7cb51571E28f640093f0783dEF9d",
+        "limiter": "0xd14409Df48ed4d60dBAc4c1D3347aFaC9646e532",
+        "quoter": "0x6E6da9dFCfF1Fa984b5EaDD3cD96c942405ad88f",
+        "feePolicy": "0x9702831D362B41C700Ed4e243988788E6aF9E790",
+        "protocolFee": "0x1E78c0996584679435431C029F10569C60C0B0d5",
+        "pool": "0x43121F4f4032FE63a91F66A54986A3C098F791dA"
+      },
+      "listings": [
+        {
+          "assetId": "techAndSun",
+          "priceIndex": "1000000",
+          "poolHoldingCap": "20000000",
+          "inventory": "10000000",
+          "approval": {
+            "reference": null,
+            "digest": null
+          }
+        }
+      ]
+    }
+  },
+  "contracts": [
+    {
+      "component": "tech-and-sun:index",
+      "address": "0x0eE8d27C82dE7cb51571E28f640093f0783dEF9d",
+      "implementation": "0x0CEB18BA6562D3227717D98c044A5849bE8362EF",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad62132705f2c499a7b3fe2be1c",
+        "initializer": "0xf8d8353f0000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "receipt": {
+        "component": "tech-and-sun:index",
+        "address": "0x0eE8d27C82dE7cb51571E28f640093f0783dEF9d",
+        "transactionHash": "0x4f58519b23ad4689115526c7ba1d4695ed24f56d2f547afa5620af95d809007d",
+        "blockNumber": 49672161,
+        "blockHash": "0xda92d2df6353f86c5ebe36805369f04d4cb62795a924ce9974b4ab0668c2b817",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "228363599584050"
+      }
+    },
+    {
+      "component": "tech-and-sun:limiter",
+      "address": "0xd14409Df48ed4d60dBAc4c1D3347aFaC9646e532",
+      "implementation": "0x258AAd6c933F70D7F071E112800a41Fb60434048",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad673fba4a201fe2032f69190ab",
+        "initializer": "0xc4d66de80000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+      },
+      "receipt": {
+        "component": "tech-and-sun:limiter",
+        "address": "0xd14409Df48ed4d60dBAc4c1D3347aFaC9646e532",
+        "transactionHash": "0x14dacf37c6803eca9b9d03265b92d6a7acbbcf6906fd97d4a5a1b2a54fa7f995",
+        "blockNumber": 49672164,
+        "blockHash": "0xb2d283f5fe27ec6c4bc0cd4c44ecb49c8853c1e1ca527ab3ab778b10a9cac86a",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "178170841969470"
+      }
+    },
+    {
+      "component": "tech-and-sun:quoter",
+      "address": "0x6E6da9dFCfF1Fa984b5EaDD3cD96c942405ad88f",
+      "implementation": "0x0B0986c0E580377389337C453Cc65A3933511165",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad65a258a916dc9887047204915",
+        "initializer": "0xc4d66de80000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+      },
+      "receipt": {
+        "component": "tech-and-sun:quoter",
+        "address": "0x6E6da9dFCfF1Fa984b5EaDD3cD96c942405ad88f",
+        "transactionHash": "0xba094c0bf2b395b5be8deed434bd6bf3a80b22479db2aa446e67248edd5391cb",
+        "blockNumber": 49672167,
+        "blockHash": "0x32ea9217842da3fc965f6b5331eb82b9690065002e75f149c66bc99768af1cc1",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "178129900888896"
+      }
+    },
+    {
+      "component": "tech-and-sun:feePolicy",
+      "address": "0x9702831D362B41C700Ed4e243988788E6aF9E790",
+      "implementation": "0x1b97FfFAF2D2e16C8F7de6826F4F658dc898E5b6",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad678d74457016e8974e61516ce",
+        "initializer": "0xcd6dc6870000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "receipt": {
+        "component": "tech-and-sun:feePolicy",
+        "address": "0x9702831D362B41C700Ed4e243988788E6aF9E790",
+        "transactionHash": "0xbe7d0342395cb7e6286e6188c7910e8d7b5582aa9c46459bd7e2248855c7a9b6",
+        "blockNumber": 49672171,
+        "blockHash": "0xb9b00e85645365ef2830781e7d0b62e163b85e402fd15f7519de1558040a6f5c",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "181898599907226"
+      }
+    },
+    {
+      "component": "tech-and-sun:protocolFee",
+      "address": "0x1E78c0996584679435431C029F10569C60C0B0d5",
+      "implementation": "0x302E6d520e7D7AeFceA4813e456234B5daA23B4d",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad6bf7ca461279ca7e2e9c620f0",
+        "initializer": "0xc350a1b50000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf00000000000000000000000000000000000000000000000000000000000000000000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+      },
+      "receipt": {
+        "component": "tech-and-sun:protocolFee",
+        "address": "0x1E78c0996584679435431C029F10569C60C0B0d5",
+        "transactionHash": "0xddc843c04bcd1f51b3c76752923c9e3539e4f03a5fab685f77c9d44287e11a2c",
+        "blockNumber": 49672175,
+        "blockHash": "0x9f027cdbd3c5e93c475321a15c5370a1bb4539696003ddae3aa78f54f0638786",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "207182032700640"
+      }
+    },
+    {
+      "component": "tech-and-sun:pool",
+      "address": "0x43121F4f4032FE63a91F66A54986A3C098F791dA",
+      "implementation": "0x9e694D342Cab02e295262B2290b0E64A0334160D",
+      "factory": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "factoryDeployment": {
+        "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+        "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad6851785d8e375ecbfe7ca0893",
+        "initializer": "0x814daa87000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000001a000000000000000000000000000000000000000000000000000000000000000060000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000009702831d362b41c700ed4e243988788e6af9e7900000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000ee8d27c82de7cb51571e28f640093f0783def9d000000000000000000000000d14409df48ed4d60dbac4c1d3347afac9646e5320000000000000000000000006e6da9dfcff1fa984b5eadd3cd96c942405ad88f00000000000000000000000000000000000000000000000000000000000000010000000000000000000000001e78c0996584679435431c029f10569c60c0b0d5000000000000000000000000000000000000000000000000000000000000001a5465636820616e642053756e2045786368616e676520506f6f6c00000000000000000000000000000000000000000000000000000000000000000000000000045441535000000000000000000000000000000000000000000000000000000000"
+      },
+      "receipt": {
+        "component": "tech-and-sun:pool",
+        "address": "0x43121F4f4032FE63a91F66A54986A3C098F791dA",
+        "transactionHash": "0x946d8b8f000d90e9c4529a51c3d8b846d46b63c43f6b44be78c1a7609df489e8",
+        "blockNumber": 49672181,
+        "blockHash": "0x9000ecebde661efe8759e1ebcd0b6a60261cc5037aab265dd1c0b5a84c6e1ef3",
+        "runtimeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "actualCostWei": "427976300676740"
+      }
+    }
+  ],
+  "indexerRegistration": {
+    "contract": "CLCSwapPool",
+    "chainId": 100,
+    "poolId": "tech-and-sun",
+    "address": "0x43121F4f4032FE63a91F66A54986A3C098F791dA",
+    "startBlock": 49672181,
+    "deploymentTransactionHash": "0x946d8b8f000d90e9c4529a51c3d8b846d46b63c43f6b44be78c1a7609df489e8",
+    "deploymentBlockHash": "0x9000ecebde661efe8759e1ebcd0b6a60261cc5037aab265dd1c0b5a84c6e1ef3"
+  },
+  "appRegistration": {
+    "status": "deployment-verified-activation-pending",
+    "poolId": "tech-and-sun",
+    "factory": {
+      "address": "0xB286994c648F98fD3a3BA6C43934828a5b88162b",
+      "runtimeCodeHash": "0x2e06e9a024d7bd35356833e6fcb9f34c1fbdae8bbd91da3bc55e4cc2ba4d1230"
+    },
+    "pool": {
+      "id": "tech-and-sun",
+      "name": "Tech and Sun Exchange Pool",
+      "garden": "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3",
+      "chainId": 100,
+      "proxyAdmin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+      "deployment": {
+        "address": "0x43121F4f4032FE63a91F66A54986A3C098F791dA",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x9e694D342Cab02e295262B2290b0E64A0334160D",
+          "runtimeCodeHash": "0xc353aac7dd541d1c50c7eeb20a15a44ea9f93524f23a26217a557667ddd87847"
+        },
+        "receipt": {
+          "transactionHash": "0x946d8b8f000d90e9c4529a51c3d8b846d46b63c43f6b44be78c1a7609df489e8",
+          "blockHash": "0x9000ecebde661efe8759e1ebcd0b6a60261cc5037aab265dd1c0b5a84c6e1ef3",
+          "blockNumber": 49672181
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad6851785d8e375ecbfe7ca0893",
+          "initializer": "0x814daa87000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000001a000000000000000000000000000000000000000000000000000000000000000060000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000009702831d362b41c700ed4e243988788e6af9e7900000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000ee8d27c82de7cb51571e28f640093f0783def9d000000000000000000000000d14409df48ed4d60dbac4c1d3347afac9646e5320000000000000000000000006e6da9dfcff1fa984b5eadd3cd96c942405ad88f00000000000000000000000000000000000000000000000000000000000000010000000000000000000000001e78c0996584679435431c029f10569c60c0b0d5000000000000000000000000000000000000000000000000000000000000001a5465636820616e642053756e2045786368616e676520506f6f6c00000000000000000000000000000000000000000000000000000000000000000000000000045441535000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "registry": {
+        "address": "0x0eE8d27C82dE7cb51571E28f640093f0783dEF9d",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x0CEB18BA6562D3227717D98c044A5849bE8362EF",
+          "runtimeCodeHash": "0x7d87c5eb290d28f0961269d99ccb278992b7a1e1ad358abb35156a80bc7f3db5"
+        },
+        "receipt": {
+          "transactionHash": "0x4f58519b23ad4689115526c7ba1d4695ed24f56d2f547afa5620af95d809007d",
+          "blockHash": "0xda92d2df6353f86c5ebe36805369f04d4cb62795a924ce9974b4ab0668c2b817",
+          "blockNumber": 49672161
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad62132705f2c499a7b3fe2be1c",
+          "initializer": "0xf8d8353f0000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "limiter": {
+        "address": "0xd14409Df48ed4d60dBAc4c1D3347aFaC9646e532",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x258AAd6c933F70D7F071E112800a41Fb60434048",
+          "runtimeCodeHash": "0x4703592f66925654d50872a319602d2ec144698515abc9e4df00c36d5b4a3d32"
+        },
+        "receipt": {
+          "transactionHash": "0x14dacf37c6803eca9b9d03265b92d6a7acbbcf6906fd97d4a5a1b2a54fa7f995",
+          "blockHash": "0xb2d283f5fe27ec6c4bc0cd4c44ecb49c8853c1e1ca527ab3ab778b10a9cac86a",
+          "blockNumber": 49672164
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad673fba4a201fe2032f69190ab",
+          "initializer": "0xc4d66de80000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+        }
+      },
+      "quoter": {
+        "address": "0x6E6da9dFCfF1Fa984b5EaDD3cD96c942405ad88f",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x0B0986c0E580377389337C453Cc65A3933511165",
+          "runtimeCodeHash": "0x6b1691764731912392f3c3c24121d3d3fc26e844fa464d93f323e4205f0ac273"
+        },
+        "receipt": {
+          "transactionHash": "0xba094c0bf2b395b5be8deed434bd6bf3a80b22479db2aa446e67248edd5391cb",
+          "blockHash": "0x32ea9217842da3fc965f6b5331eb82b9690065002e75f149c66bc99768af1cc1",
+          "blockNumber": 49672167
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad65a258a916dc9887047204915",
+          "initializer": "0xc4d66de80000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+        }
+      },
+      "feePolicy": {
+        "address": "0x9702831D362B41C700Ed4e243988788E6aF9E790",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x1b97FfFAF2D2e16C8F7de6826F4F658dc898E5b6",
+          "runtimeCodeHash": "0x7fcdb49bc3a1a63a41a22e7646e46a17d347c2aa790dbc1f524f8c50ddc03b3c"
+        },
+        "receipt": {
+          "transactionHash": "0xbe7d0342395cb7e6286e6188c7910e8d7b5582aa9c46459bd7e2248855c7a9b6",
+          "blockHash": "0xb9b00e85645365ef2830781e7d0b62e163b85e402fd15f7519de1558040a6f5c",
+          "blockNumber": 49672171
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad678d74457016e8974e61516ce",
+          "initializer": "0xcd6dc6870000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "protocolFee": {
+        "address": "0x1E78c0996584679435431C029F10569C60C0B0d5",
+        "owner": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+        "runtimeCodeHash": "0x6b4490b96bd93ffcfea327772b10b51a4d013ef39d6ab274bc2883d1d16f2293",
+        "implementation": {
+          "address": "0x302E6d520e7D7AeFceA4813e456234B5daA23B4d",
+          "runtimeCodeHash": "0xf441076998949ba0daa400a3b16613691260673679d12087fe39ddb19c62c1d9"
+        },
+        "receipt": {
+          "transactionHash": "0xddc843c04bcd1f51b3c76752923c9e3539e4f03a5fab685f77c9d44287e11a2c",
+          "blockHash": "0x9f027cdbd3c5e93c475321a15c5370a1bb4539696003ddae3aa78f54f0638786",
+          "blockNumber": 49672175
+        },
+        "factoryDeployment": {
+          "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+          "admin": "0x8118555d228944bde8Fc00c018bD364dfFFC7b02",
+          "salt": "0xfbaf2a9734eae75497e1695706cc45ddfa346ad6bf7ca461279ca7e2e9c620f0",
+          "initializer": "0xc350a1b50000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf00000000000000000000000000000000000000000000000000000000000000000000000000000000000000009be5f0d6b95ea3735df71023f5dfed53b4c1aabf"
+        }
+      },
+      "feeAddress": "0x9BE5f0D6B95Ea3735df71023F5dFED53b4c1aABf",
+      "feesDecoupled": true,
+      "listings": [
+        {
+          "assetId": "techAndSun",
+          "poolHoldingCap": "20000000",
+          "priceIndex": "1000000",
+          "delisting": null
+        }
+      ]
+    },
+    "activationMissing": [
+      "local.policyApproval.reference",
+      "local.policyApproval.digest",
+      "local.listings.techAndSun.approval.reference",
+      "local.listings.techAndSun.approval.digest",
+      "live.techAndSunTwoSignaturePolicy",
+      "live.currentAuthorityInventoryAndSourceReadback",
+      "live.explicitActivationAuthorization"
+    ],
+    "activationIncluded": false
+  },
+  "liveBroadcast": true,
+  "ownerActivationPending": true
+}

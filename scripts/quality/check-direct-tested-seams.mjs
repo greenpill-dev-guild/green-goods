@@ -44,6 +44,12 @@ const registryPath = path.resolve(
 );
 const jsonOutput = argv.includes("--json");
 const printFingerprints = argv.includes("--print-fingerprints");
+// A certified seam's fingerprint records the evidence it was last reviewed against. Refreshing it
+// in every pull request that touches a seam file made parallel pull requests conflict on the same
+// registry lines, so a stale fingerprint warns until the release gate's seam-fingerprints check,
+// which passes this flag, asks for every one to be refreshed.
+const requireFreshFingerprints = argv.includes("--require-fresh-fingerprints");
+const isStaleFingerprint = (error) => error.startsWith("registry-stale-fingerprint|");
 
 function posixRelative(target) {
   return path.relative(root, target).split(path.sep).join("/");
@@ -296,10 +302,36 @@ function readJson(filePath, fallback) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
+function isImplementationFilePath(value) {
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.includes("\\") ||
+    value.includes("\0") ||
+    path.posix.isAbsolute(value) ||
+    path.posix.normalize(value) !== value ||
+    value.split("/").some((part) => part === ".." || part === ".")
+  ) {
+    return false;
+  }
+  const absolutePath = path.join(root, value);
+  const relative = path.relative(root, canonicalFile(absolutePath));
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative) &&
+    (!fs.existsSync(absolutePath) || fs.statSync(absolutePath).isFile())
+  );
+}
+
 function registryFiles(entry, exportInfo) {
   const proof = entry.proof ?? {};
   return [
     entry.modulePath,
+    ...(Array.isArray(entry.implementationFiles)
+      ? entry.implementationFiles.filter(isImplementationFilePath)
+      : []),
     ...(entry.compositionRoots ?? []),
     ...(entry.directConsumers ?? []),
     ...(proof.direct ?? []),
@@ -322,6 +354,10 @@ function evidenceFingerprint(entry, exportInfo) {
     publicSpecifier: entry.publicSpecifier,
     interfaceSummary: entry.interfaceSummary,
     dependencyCategory: entry.dependencyCategory,
+    // Explicit leaves retain freshness when reviewed code moves out of a facade/root.
+    ...(entry.implementationFiles !== undefined
+      ? { implementationFiles: entry.implementationFiles }
+      : {}),
     compositionRoots: entry.compositionRoots ?? [],
     directConsumers: entry.directConsumers ?? [],
     proof: entry.proof ?? { direct: [], conformance: [], integration: [] },
@@ -389,6 +425,19 @@ function validateRegistry(registry) {
     for (const field of ["compositionRoots", "directConsumers"]) {
       if (!Array.isArray(entry[field])) errors.push(`registry-invalid-field|${label}|${field}`);
     }
+    if (entry.implementationFiles !== undefined) {
+      if (!Array.isArray(entry.implementationFiles)) {
+        errors.push(`registry-invalid-field|${label}|implementationFiles`);
+      } else {
+        for (const implementationFile of entry.implementationFiles) {
+          if (!isImplementationFilePath(implementationFile)) {
+            errors.push(
+              `registry-invalid-implementation-file|${label}|${JSON.stringify(implementationFile)}`
+            );
+          }
+        }
+      }
+    }
     for (const field of ["direct", "conformance", "integration"]) {
       if (!Array.isArray(entry.proof?.[field])) errors.push(`registry-invalid-proof|${label}|${field}`);
     }
@@ -425,7 +474,10 @@ function validateRegistry(registry) {
         }
       }
     }
-    if (entry.evidenceFingerprint !== fingerprint) {
+    // Certification records a fingerprint; only a mismatch against a recorded one is stale.
+    if (!entry.evidenceFingerprint) {
+      errors.push(`registry-missing-fingerprint|${label}|expected:${fingerprint}`);
+    } else if (entry.evidenceFingerprint !== fingerprint) {
       errors.push(`registry-stale-fingerprint|${label}|expected:${fingerprint}`);
     }
   }
@@ -447,34 +499,44 @@ const registryResult = registry
   ? validateRegistry(registry)
   : { errors: ["registry-missing-file|scripts/data/module-seam-registry.json"], fingerprints: {} };
 
+const staleFingerprints = registryResult.errors.filter(isStaleFingerprint);
+const structuralErrors = registryResult.errors.filter((error) => !isStaleFingerprint(error));
+const blockingRegistryErrors = requireFreshFingerprints ? registryResult.errors : structuralErrors;
+
 const report = {
   violations: current,
   added,
   stale,
-  registryViolations: registryResult.errors,
+  registryViolations: blockingRegistryErrors,
+  staleFingerprints,
   fingerprints: registryResult.fingerprints,
 };
 
 if (jsonOutput) console.log(JSON.stringify(report, null, 2));
 if (printFingerprints) {
-  const structuralErrors = registryResult.errors.filter(
-    (error) => !error.startsWith("registry-stale-fingerprint|")
-  );
   if (!jsonOutput) {
     for (const [id, fingerprint] of Object.entries(registryResult.fingerprints)) {
       console.log(`${id} ${fingerprint}`);
     }
   }
-  if (structuralErrors.length) process.exit(1);
+  // Printing is how a seam gets its first fingerprint, so a missing one does not fail it.
+  const printBlocking = structuralErrors.filter((error) => !error.startsWith("registry-missing-fingerprint|"));
+  if (printBlocking.length) process.exit(1);
   process.exit(0);
 }
 
-if (added.length || stale.length || registryResult.errors.length) {
+if (!jsonOutput && !requireFreshFingerprints && staleFingerprints.length) {
+  console.error(
+    `Stale seam fingerprints (the release gate fails on these; review each seam, then copy --print-fingerprints into the registry):\n- ${staleFingerprints.join("\n- ")}`
+  );
+}
+
+if (added.length || stale.length || blockingRegistryErrors.length) {
   if (!jsonOutput) {
     if (added.length) console.error(`New direct-test seam violations:\n- ${added.join("\n- ")}`);
     if (stale.length) console.error(`Stale baseline entries:\n- ${stale.join("\n- ")}`);
-    if (registryResult.errors.length) {
-      console.error(`Module seam registry violations:\n- ${registryResult.errors.join("\n- ")}`);
+    if (blockingRegistryErrors.length) {
+      console.error(`Module seam registry violations:\n- ${blockingRegistryErrors.join("\n- ")}`);
     }
   }
   process.exit(1);
@@ -482,7 +544,10 @@ if (added.length || stale.length || registryResult.errors.length) {
 
 if (!jsonOutput) {
   const certified = registry.entries.filter((entry) => entry.lifecycle === "certified").length;
+  const freshness = staleFingerprints.length
+    ? `${staleFingerprints.length} stale fingerprint(s) to refresh before a release`
+    : "no drift";
   console.log(
-    `PASS: ${current.length} known direct-test seam violation(s); ${certified} certified registry seam(s); no drift.`
+    `PASS: ${current.length} known direct-test seam violation(s); ${certified} certified registry seam(s); ${freshness}.`
   );
 }

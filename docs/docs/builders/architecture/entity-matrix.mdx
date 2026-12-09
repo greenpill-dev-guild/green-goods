@@ -19,7 +19,7 @@ generated_from:
   - packages/shared/src/ontology/green-goods-projections.json
   - scripts/quality/check-ontology.mjs
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:8bb3ffad8d782ac1434f20c6f140bd5426a1c93768db70b679e428af8db51aeb"
+source_digest: "sha256:afb748fe4a5dfdffa1618aa0f98e9bd4331ca14cb1be6f1caf18f2e7d95ae07a"
 source_of_truth:
   - packages/contracts/config/schemas.json
   - packages/contracts/deployments/1-latest.json
@@ -195,7 +195,7 @@ When you build against a partner protocol, read its section first so the names a
 
 ### Maintenance
 
-The mapping data lives in the ontology sidecar's `integration_matrix` section, and each catalog integration names its column through `matrix_column`. Add a column only after its source-backed implementation or specification exists, give it a catalog entry or a column note (the ontology check refuses a column with neither), then run `node scripts/docs/generate.mjs --scope ontology` for this page and `node scripts/quality/check-ontology.mjs --generate` for the reference pages. `bun run check --only docs-generated` fails CI whenever this page drifts from its sources.
+The mapping data lives in the ontology sidecar's `integration_matrix` section, and each catalog integration names its column through `matrix_column`. Add a column only after its source-backed implementation or specification exists, give it a catalog entry or a column note (the ontology check refuses a column with neither), then run `node scripts/docs/generate.mjs` for the documentation projections, then `node scripts/quality/check-ontology.mjs --generate` for the reference pages. `bun run check --only docs-generated` fails CI whenever this page drifts from its sources.
 
 <NextBestAction
   title="Next best action"

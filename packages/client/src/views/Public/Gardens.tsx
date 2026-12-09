@@ -11,7 +11,6 @@ import { useNavigationType } from "react-router-dom";
 import {
   EditorialDivider,
   EditorialHeading,
-  EditorialKicker,
   EditorialMediaCardSkeleton,
   editorialTitleTags,
 } from "@/components/Public/atoms";
@@ -33,7 +32,14 @@ import { focusRememberedGardenCard } from "./gardenReturnFocus";
  */
 export default function GardensGallery() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const [query, setQuery] = useState("");
   const navigationType = useNavigationType();
   const { ref: archiveRef, revealed: archiveRevealed } = useInViewReveal<HTMLElement>();
@@ -74,14 +80,14 @@ export default function GardensGallery() {
           {
             id: "public.gardens.heroTitle",
             defaultMessage:
-              "<line>Explore the</line> <line><accent>Gardens</accent> growing</line> <line>the public record</line>",
+              "<line>Explore the</line> <line><accent>gardens</accent> growing</line> <line>the public record</line>",
           },
           editorialTitleTags
         )}
         lede={formatMessage({
           id: "public.gardens.heroLede",
           defaultMessage:
-            "Explore community-led projects working on land restoration, waste, education, and clean energy. Meet the people behind each Garden and discover how to support their work.",
+            "Explore community-led projects working on land restoration, waste, education, and clean energy. Meet the people behind each garden and discover how to support their work.",
         })}
       />
 
@@ -95,12 +101,6 @@ export default function GardensGallery() {
         <div className="mx-auto max-w-7xl">
           <header className="editorial-cascade flex flex-col gap-6 border-b border-stroke-soft-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
             <div>
-              <EditorialKicker className="mb-3">
-                {formatMessage({
-                  id: "public.gardens.kicker",
-                  defaultMessage: "§ 01: Living archive",
-                })}
-              </EditorialKicker>
               <EditorialHeading id="public-gardens-archive-title">
                 {formatMessage({
                   id: "public.gardens.archiveTitle",
@@ -122,7 +122,7 @@ export default function GardensGallery() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={formatMessage({
                   id: "public.gardens.searchPlaceholder",
-                  defaultMessage: "Search Gardens…",
+                  defaultMessage: "Search gardens…",
                 })}
                 className="text-text-strong-950"
               />
@@ -139,7 +139,7 @@ export default function GardensGallery() {
                 ? formatMessage(
                     {
                       id: "public.gardens.archiveCount",
-                      defaultMessage: "{count, plural, one {# Garden} other {# Gardens}}",
+                      defaultMessage: "{count, plural, one {# garden} other {# gardens}}",
                     },
                     { count: filtered.length }
                   )
@@ -176,7 +176,7 @@ export default function GardensGallery() {
                       ? formatMessage(
                           {
                             id: "public.gardens.noMatches",
-                            defaultMessage: 'No Gardens match "{query}".',
+                            defaultMessage: 'No gardens match "{query}".',
                           },
                           { query: query.trim() }
                         )

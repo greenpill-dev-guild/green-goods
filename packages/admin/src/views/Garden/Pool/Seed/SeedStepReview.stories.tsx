@@ -3,6 +3,8 @@ import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/u
 import { COMMITMENT_COMPOSER_DEFAULTS } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Action } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
+import { expect, within } from "storybook/test";
+import { usdcOnlyTermsFixture } from "../../../../../../shared/.storybook/usdcOnlyRewardFixture";
 import { useIntl } from "react-intl";
 import { STORYBOOK_ADMIN_ACTIONS } from "../../../../../../shared/.storybook/adminFixtures";
 import { STORY_JOAO, STORY_MARIA, STORY_PRICE_STATE } from "../poolStoryFixtures";
@@ -35,13 +37,17 @@ const noop = () => undefined;
 type ReviewStoryArgs = Omit<SeedStepReviewProps, "status" | "editable"> & {
   phase: SeedStoryPhase;
   mode: CreationSendMode;
+  walletError?: string;
 };
 
 /** The review at one moment of a Create: only the status row changes. */
-function ReviewAt({ phase, mode, ...props }: ReviewStoryArgs) {
+function ReviewAt({ phase, mode, walletError, ...props }: ReviewStoryArgs) {
   const { formatMessage } = useIntl();
   const count = props.values.count ?? 1;
-  const copies = storySeedCopies(phase, count);
+  const progress = storySeedCopies(phase, count);
+  const copies = walletError
+    ? (progress?.map((copy) => ({ ...copy, errorMessage: walletError })) ?? null)
+    : progress;
   const status = seedStatusView({
     mode,
     isSending: storySeedSending(phase),
@@ -98,6 +104,7 @@ const meta: Meta<ReviewStoryArgs> = {
     cycleOptions: CYCLE_OPTIONS,
     protocolRegistered: true,
     price: STORY_PRICE_STATE,
+    usdcMatchAvailable: false,
     capacity: { cap: 3, room: 3, full: false, over: false },
     submitError: null,
     queueUnavailable: false,
@@ -119,9 +126,58 @@ type Story = StoryObj<ReviewStoryArgs>;
 /** Ten separate promises, ready: one approval asks for all ten. */
 export const Ready: Story = {};
 
+export const ReviewUsdcOnlyRequest: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    values: {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      direction: "REQUEST",
+      title: "Household water survey",
+      unitLabel: "survey",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      rewardUsdcAmount: "20.000001",
+    },
+    chainId: 42161,
+    usdcSafe: usdcOnlyTermsFixture().safe,
+    price: { status: "unavailable", reason: "stale" },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("20.000001 USDC")).toBeVisible();
+    await expect(canvas.getByText("Arbitrum One")).toBeVisible();
+    await expect(canvas.getByText(usdcOnlyTermsFixture().safe)).toBeVisible();
+    await expect(canvas.queryByText(/G\$/)).toBeNull();
+  },
+};
+
 export const Approving: Story = { args: { phase: "asking" } };
 
 export const Declined: Story = { args: { phase: "declined" } };
+
+export const WalletRefused: Story = {
+  args: {
+    phase: "refused",
+    walletError: "The wallet has no active session on Arbitrum.",
+    values: {
+      ...COMMITMENT_COMPOSER_DEFAULTS,
+      kind: "GARDEN_WORK",
+      direction: "REQUEST",
+      cycleId: "12",
+      title: "Learning reflection",
+      count: 1,
+      unitLabel: "hours",
+      targetUnits: 1,
+      claimType: "GARDEN",
+      claimMode: "APPROVAL_GATED",
+      considerationRail: "CELO_SETTLEMENT",
+      considerationUsd: "0.01",
+    },
+    canChooseClaimant: true,
+  },
+};
+
+/** The bundle was past one signature's ceilings and never went out: Try Again asks once per promise. */
+export const PastCeilings: Story = { args: { phase: "overCeilings", mode: "one-by-one" } };
 
 /** The answer was lost: the answers are fixed, and Try Again finishes what the chain has. */
 export const Unconfirmed: Story = { args: { phase: "unconfirmed" } };
@@ -198,3 +254,32 @@ export const MoreOffersThanRoom: Story = {
 };
 
 export const QueueUnavailable: Story = { args: { queueUnavailable: true } };
+
+const documentationValues = {
+  ...COMMITMENT_COMPOSER_DEFAULTS,
+  kind: "SERVICE" as const,
+  direction: "REQUEST" as const,
+  cycleId: "12",
+  title: "Check the household rainwater barrels",
+  unitLabel: "check",
+  targetUnits: 1,
+  dueInDays: 14,
+  count: 10,
+  openTeam: false,
+  claimMode: "APPROVAL_GATED" as const,
+  note: "Check one household barrel for leaks, clear its inlet and record the water level.",
+};
+export const Documentation: Story = {
+  args: {
+    values: documentationValues,
+    cycleOptions: [{ value: "12", label: "Season · Autumn Planting" }],
+  },
+};
+export const DocumentationPartial: Story = {
+  args: {
+    values: documentationValues,
+    cycleOptions: [{ value: "12", label: "Season · Autumn Planting" }],
+    phase: "partial",
+    mode: "one-by-one",
+  },
+};

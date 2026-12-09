@@ -82,14 +82,6 @@ export function ComposeWhat({ form, openCycles, cycleNames }: ComposeWhatProps) 
                 aria-pressed={selected}
                 onClick={() => {
                   form.setValue("kind", option.id, { shouldValidate: true, shouldDirty: true });
-                  // Garden work is counted in hours; the actions are what is
-                  // approved. A service keeps whatever unit the member chose.
-                  if (option.id === "GARDEN_WORK") {
-                    form.setValue("unitLabel", "hours", {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    });
-                  }
                 }}
                 className={
                   selected

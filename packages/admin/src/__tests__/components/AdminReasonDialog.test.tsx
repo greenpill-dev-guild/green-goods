@@ -3,6 +3,8 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { commitmentDialogControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
+import { CommitmentReasonDialogs } from "@/views/Garden/Pool/CommitmentDialog/CommitmentReasonDialogs";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { fireEvent, renderWithProviders, screen, waitFor } from "../test-utils";
 
@@ -42,6 +44,37 @@ describe("AdminReasonDialog", () => {
     expect(screen.getByRole("textbox")).toHaveValue("storm damage");
   });
 
+  it("shows a refused Mark Ready inline and retries with the retained reason", async () => {
+    const markReady = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Override refused"))
+      .mockResolvedValueOnce("0x1");
+    const onClose = vi.fn();
+    renderWithProviders(
+      <CommitmentReasonDialogs
+        open="mark-ready"
+        tone="garden"
+        acts={{ ...commitmentDialogControllerFixture().acts, markReady }}
+        blockedReason={undefined}
+        onClose={onClose}
+      />
+    );
+
+    const reason = screen.getByRole("textbox");
+    const confirm = screen.getByRole("button", { name: /^mark ready$/i });
+    fireEvent.change(reason, { target: { value: "Checked in the field" } });
+    fireEvent.click(confirm);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t mark this promise ready");
+    expect(reason).toHaveValue("Checked in the field");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(markReady).toHaveBeenNthCalledWith(2, "Checked in the field");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps Confirm disabled while a prefilled reason is over the limit, and says why", () => {
     renderWithProviders(
       <AdminReasonDialog
@@ -73,5 +106,29 @@ describe("AdminReasonDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /pause pool/i }));
 
     await waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+  });
+
+  it.each([
+    "ReceiptWaitLimitError",
+    "WalletAnswerAbandonedError",
+  ])("closes, rather than offering Confirm again, after a %s: it may still land (PRD-1551)", async (name) => {
+    const onClose = vi.fn();
+    const onError = vi.fn();
+    renderWithProviders(
+      <AdminReasonDialog
+        isOpen
+        onClose={onClose}
+        onConfirm={vi.fn().mockRejectedValue(Object.assign(new Error(name), { name }))}
+        onError={onError}
+        title="Pause the pool"
+        description="Stops new commitments until you resume."
+        confirmLabel="Pause Pool"
+      />
+    );
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "storm damage" } });
+    fireEvent.click(screen.getByRole("button", { name: /pause pool/i }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onError).not.toHaveBeenCalled();
   });
 });

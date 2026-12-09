@@ -1,13 +1,7 @@
-import { createSmartAccountClient, type SmartAccountClient } from "permissionless";
-import { toKernelSmartAccount } from "permissionless/accounts";
-import { type Hex, http } from "viem";
-import {
-  createWebAuthnCredential,
-  entryPoint07Address,
-  type P256Credential,
-  toWebAuthnAccount,
-} from "viem/account-abstraction";
-import { getChain } from "../config/chains";
+import { beginSignIn, endSignInWithout, markSignInNewAccount } from "../modules/app/signInAttempts";
+import type { SmartAccountClient } from "permissionless";
+import type { Hex } from "viem";
+import { createWebAuthnCredential, type P256Credential } from "viem/account-abstraction";
 import {
   buildPasskeyRecoveryContext,
   createPasskey,
@@ -16,12 +10,7 @@ import {
   getPasskeyRpId,
   isPasskeyServerEnabled,
 } from "../config/passkeyServer";
-import {
-  createPimlicoClientForChain,
-  createPublicClientForChain,
-  getPimlicoBundlerUrl,
-  getPimlicoSponsorshipPolicyId,
-} from "../config/pimlico";
+import { createPublicClientForChain } from "../config/pimlico";
 import {
   trackAuthPasskeyLoginFailed,
   trackAuthPasskeyLoginStarted,
@@ -31,6 +20,7 @@ import {
   trackAuthPasskeyRegisterSuccess,
   trackAuthSessionRestored,
 } from "../modules/app/analytics-events";
+import { createSponsoredSmartAccountClient } from "../modules/auth/sponsored-smart-account-client";
 import {
   type PasskeyAssertionCheck,
   verifyPasskeyAssertion,
@@ -38,7 +28,6 @@ import {
 import {
   clearSignedOutSentinel,
   getAuthMode,
-  getPasskeyRequestIds,
   getStoredCredential,
   getStoredRpId,
   getStoredSmartAccountAddress,
@@ -49,8 +38,18 @@ import {
   setStoredRpId,
   setStoredSmartAccountAddress,
   setStoredUsername,
+  getStoredAccountProfile,
+  setStoredAccountProfile,
+  getStoredProfileAddress,
+  setStoredProfileAddress,
 } from "../modules/auth/session";
-import { assertPrimaryPasskeyProfile } from "../modules/commitment-pooling/account-profiles";
+import {
+  getPilotCredentialId,
+  LEGACY_PASSKEY_PROFILE,
+  type PasskeyAccountProfileId,
+} from "../modules/auth/account-profile";
+import { createPasskeyKernelAccount } from "../modules/auth/passkey-kernel-account";
+import { discoverPilotAccountProof } from "../modules/auth/pilot-account-proof";
 
 export type PasskeyServerClientAdapter = ReturnType<typeof createPasskeyServerClient>;
 
@@ -66,6 +65,19 @@ export interface PasskeySessionAdapter {
   setStoredUsername(userName: string): void;
   getStoredSmartAccountAddress(): Hex | null;
   setStoredSmartAccountAddress(address: Hex): void;
+  getStoredAccountProfile(): PasskeyAccountProfileId;
+  setStoredAccountProfile(profile: PasskeyAccountProfileId): void;
+  getStoredProfileAddress(
+    profile: PasskeyAccountProfileId,
+    credential: PasskeyCredential
+  ): Hex | null;
+  setStoredProfileAddress(
+    profile: PasskeyAccountProfileId,
+    credential: PasskeyCredential,
+    address: Hex,
+    rpId: string,
+    userName: string
+  ): void;
 }
 
 export interface AuthTelemetryAdapter {
@@ -79,6 +91,7 @@ export interface AuthTelemetryAdapter {
 }
 
 export interface PasskeyAdapters {
+  hasPilotAccountProof(credential: PasskeyCredential, address: Hex): Promise<boolean>;
   session: PasskeySessionAdapter;
   telemetry: AuthTelemetryAdapter;
   isServerEnabled(): boolean;
@@ -101,74 +114,40 @@ export interface PasskeyAdapters {
     credential: PasskeyCredential,
     chainId: number,
     rpId: string,
-    knownAddress?: Hex
+    knownAddress?: Hex,
+    profile?: PasskeyAccountProfileId
   ): Promise<{ client: SmartAccountClient; address: Hex }>;
-}
-
-export function createPasskeyOwner(
-  credential: PasskeyCredential,
-  rpId: string,
-  getFn?: Parameters<typeof toWebAuthnAccount>[0]["getFn"]
-) {
-  const getCredential: NonNullable<Parameters<typeof toWebAuthnAccount>[0]["getFn"]> =
-    getFn ?? ((options) => navigator.credentials.get(options as CredentialRequestOptions));
-  return toWebAuthnAccount({
-    credential,
-    rpId,
-    getFn: (options) => {
-      if (!options?.publicKey?.allowCredentials) return getCredential(options);
-      return getCredential({
-        ...options,
-        publicKey: {
-          ...options.publicKey,
-          allowCredentials: getPasskeyRequestIds(credential).map((id) => ({
-            type: "public-key",
-            id,
-          })),
-        },
-      });
-    },
-  });
 }
 
 async function buildSmartAccount(
   credential: PasskeyCredential,
   chainId: number,
   rpId: string,
-  knownAddress?: Hex
+  knownAddress?: Hex,
+  profile: PasskeyAccountProfileId = LEGACY_PASSKEY_PROFILE
 ): Promise<{ client: SmartAccountClient; address: Hex }> {
-  assertPrimaryPasskeyProfile(chainId);
-  const sponsorshipPolicyId = getPimlicoSponsorshipPolicyId(chainId);
-  const chain = getChain(chainId);
-  const publicClient = createPublicClientForChain(chainId);
-  const pimlicoClient = createPimlicoClientForChain(chainId);
-  const account = await toKernelSmartAccount({
-    client: publicClient,
-    version: "0.3.1",
-    owners: [createPasskeyOwner(credential, rpId)],
-    entryPoint: { address: entryPoint07Address, version: "0.7" },
-    address: knownAddress,
+  const account = await createPasskeyKernelAccount({
+    client: createPublicClientForChain(chainId),
+    chainId,
+    credential,
+    rpId,
+    knownAddress,
+    profile,
   });
-  const client = createSmartAccountClient({
-    account,
-    chain,
-    bundlerTransport: http(getPimlicoBundlerUrl(chainId)),
-    paymaster: pimlicoClient,
-    paymasterContext: { sponsorshipPolicyId },
-    userOperation: {
-      estimateFeesPerGas: async () => {
-        const { fast } = await pimlicoClient.getUserOperationGasPrice();
-        return {
-          maxFeePerGas: fast.maxFeePerGas,
-          maxPriorityFeePerGas: fast.maxPriorityFeePerGas,
-        };
-      },
-    },
-  });
+  const client = createSponsoredSmartAccountClient(account, chainId);
   return { client, address: account.address as Hex };
 }
 
 export const defaultPasskeyAdapters: PasskeyAdapters = {
+  hasPilotAccountProof: async (credential, address) =>
+    Boolean(
+      await discoverPilotAccountProof({
+        client: createPublicClientForChain(100),
+        accountAddress: address,
+        publicKey: credential.publicKey,
+        canonicalCredentialId: getPilotCredentialId(credential),
+      })
+    ),
   session: {
     hasSignedOutSentinel,
     clearSignedOutSentinel,
@@ -181,15 +160,37 @@ export const defaultPasskeyAdapters: PasskeyAdapters = {
     setStoredUsername,
     getStoredSmartAccountAddress: () => getStoredSmartAccountAddress() as Hex | null,
     setStoredSmartAccountAddress: (address) => setStoredSmartAccountAddress(address),
+    getStoredAccountProfile,
+    setStoredAccountProfile,
+    getStoredProfileAddress,
+    setStoredProfileAddress,
   },
   telemetry: {
     restore: trackAuthSessionRestored,
-    registerStarted: trackAuthPasskeyRegisterStarted,
+    // Each press is also one sign-in attempt; its success is the session, not the passkey.
+    registerStarted: (event) => {
+      trackAuthPasskeyRegisterStarted(event);
+      markSignInNewAccount("passkey");
+    },
     registerSucceeded: trackAuthPasskeyRegisterSuccess,
-    registerFailed: trackAuthPasskeyRegisterFailed,
-    loginStarted: trackAuthPasskeyLoginStarted,
+    registerFailed: (event) => {
+      trackAuthPasskeyRegisterFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+        fromRegistration: true,
+      });
+    },
+    loginStarted: (event) => {
+      trackAuthPasskeyLoginStarted(event);
+      beginSignIn("passkey");
+    },
     loginSucceeded: trackAuthPasskeyLoginSuccess,
-    loginFailed: trackAuthPasskeyLoginFailed,
+    loginFailed: (event) => {
+      trackAuthPasskeyLoginFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+      });
+    },
   },
   isServerEnabled: isPasskeyServerEnabled,
   buildRecoveryContext: buildPasskeyRecoveryContext,

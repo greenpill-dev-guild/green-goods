@@ -22,6 +22,7 @@ import type {
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import {
   cycleFixture,
+  encodeCreationForRehearsal,
   poolFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import { poolConsoleControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
@@ -29,6 +30,12 @@ import { selectPoolConsoleModel } from "@green-goods/shared/modules/commitment-p
 import type { CommitmentCycleRecord } from "@green-goods/shared/modules/commitment-pooling/types-core";
 
 import { useState } from "react";
+import { CID } from "multiformats/cid";
+import * as raw from "multiformats/codecs/raw";
+import { sha256 } from "multiformats/hashes/sha2";
+import { createCommitmentCreationRequestKey } from "@green-goods/shared/commitment-pooling";
+import { acceptsCentRequest } from "../../../../../tests/fixtures/qa-cent-request";
+import { acceptsGardenRequest } from "../../../../../tests/fixtures/qa-request-call";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
@@ -73,7 +80,7 @@ const mocks = vi.hoisted(() => ({
   /** Every copy the tray built, in order. */
   built: [] as BuiltCopy[],
   /** How the wallet answers the next Create. */
-  answer: "approve" as "approve" | "decline",
+  answer: "approve" as "approve" | "decline" | { errorMessage: string },
 }));
 
 // The stand-in tray: one row in the form plus the kept ones, each copy built
@@ -143,17 +150,22 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useSeedTray", async (importOrig
           return "blocked";
         }
         mocks.built.push(...built);
-        const declined = mocks.answer === "decline";
+        const failure =
+          mocks.answer === "decline"
+            ? { miss: "declined" as const }
+            : typeof mocks.answer === "object"
+              ? { miss: "refused" as const, errorMessage: mocks.answer.errorMessage }
+              : null;
         setCopies(
           built.map((copy) => ({
             clientCommitmentId: copy.clientCommitmentId,
-            status: declined ? "not-sent" : "created",
-            ...(declined ? { miss: "declined" as const } : {}),
+            status: failure ? "not-sent" : "created",
+            ...failure,
             txHash: null,
             jobId: null,
           }))
         );
-        return declined ? "left" : "sent";
+        return failure ? "left" : "sent";
       },
     };
     return tray;
@@ -193,6 +205,7 @@ vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
 
 vi.mock("@green-goods/shared/hooks/ui/useMediaQuery", () => ({
   useMediaQuery: () => true,
+  useFocusAfterFlip: () => undefined,
 }));
 
 vi.mock(
@@ -479,7 +492,7 @@ describe("SeedCommitmentDialog", () => {
     // Every step names the pool the promises land in.
     expect(within(dialog()).getAllByText("Rocinha’s pool").length).toBeGreaterThan(0);
     const select = within(dialog()).getByLabelText(
-      /what does this commitment tie to/i
+      /what does this promise tie to/i
     ) as HTMLSelectElement;
     const labels = Array.from(select.options).map((option) => option.textContent);
     expect(labels).toEqual([
@@ -492,7 +505,7 @@ describe("SeedCommitmentDialog", () => {
 
   it("asks for context before the two work types, keeping a campaign separate from support", async () => {
     renderSeed();
-    const context = within(dialog()).getByLabelText(/what does this commitment tie to/i);
+    const context = within(dialog()).getByLabelText(/what does this promise tie to/i);
     const work = within(dialog()).getByRole("radiogroup", { name: /what type of work/i });
     expect(within(work).getAllByRole("radio")).toHaveLength(2);
     expect(context.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -562,8 +575,7 @@ describe("SeedCommitmentDialog", () => {
     );
     // The season is this pool's own, never the earlier promise's.
     expect(
-      (within(dialog()).getByLabelText(/what does this commitment tie to/i) as HTMLSelectElement)
-        .value
+      (within(dialog()).getByLabelText(/what does this promise tie to/i) as HTMLSelectElement).value
     ).toBe("12");
   });
 
@@ -605,6 +617,99 @@ describe("SeedCommitmentDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(dialog()).getByRole("button", { name: /^done$/i }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("ADM-217 encodes exactly one cent in G$ for the protocol garden Request", async () => {
+    const title = "SYNTHETIC QA ONLY: protocol Request offline";
+    mocks.console = consoleFor("PROTOCOL");
+    mocks.actions[0]!.title = "Learning Reflection";
+    mocks.settlementActive = true;
+    mocks.price = { status: "ready", price: SHOWN_PRICE, readAt: Date.now() };
+    renderSeed();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /garden work/i }));
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /the pool asks/i }));
+    fillWhat(title);
+    next();
+    fireEvent.click(await within(dialog()).findByRole("button", { name: /add action/i }));
+    fireEvent.change(within(dialog()).getByLabelText(/^unit/i), { target: { value: "hours" } });
+    fireEvent.change(within(dialog()).getByLabelText("Action"), { target: { value: "44" } });
+    fireEvent.change(within(dialog()).getByLabelText(/^amount/i), { target: { value: "1" } });
+    next();
+    await within(dialog()).findByTestId("seed-confirmers");
+    expect(within(dialog()).getByRole("radio", { name: /steward-reviewed/i })).toBeChecked();
+    expect(within(dialog()).getByRole("radio", { name: /^an individual gardener/i })).toBeChecked();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^a garden\b/i }));
+    expect(within(dialog()).getByRole("radio", { name: /steward-reviewed/i })).toBeChecked();
+    fireEvent.click(within(dialog()).getByRole("checkbox", { name: /green goods team/i }));
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^yes/i }));
+    fireEvent.change(within(dialog()).getByLabelText(/^amount for each/i), {
+      target: { value: "0.01" },
+    });
+    const scrollBody = within(dialog())
+      .getByTestId("seed-confirmers")
+      .closest<HTMLElement>('[data-component="SheetBody"]')!;
+    scrollBody.scrollTop = 150;
+    next();
+    const review = await within(dialog()).findByTestId("seed-review");
+    expect(scrollBody.scrollTop).toBe(0);
+    expect(review.closest('[data-region="action-flow-body"]')).toHaveFocus();
+    expect(within(review).getByText("1 hour", { exact: true })).toBeVisible();
+    expect(within(review).getByText("A garden", { exact: true })).toBeVisible();
+    expect(dialog()).not.toHaveTextContent(/changes here can affect promises across gardens/i);
+    const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 14 * 86_400);
+    const earliest = deadline();
+    create();
+    await waitFor(() => expect(mocks.built).toHaveLength(1));
+    const copy = mocks.built[0]!;
+    const terms = { poolId: 7n, cycleId: 12n, actionUID: 44n, title, price: CREATE_PRICE };
+    const due = { earliest, latest: deadline() };
+    const payload = {
+      ...copy,
+      creationRequestKey: createCommitmentCreationRequestKey({
+        chainId: 42161,
+        moduleAddress: CONFIRMER,
+        creator: VIEWER,
+        clientCommitmentId: copy.clientCommitmentId,
+      }),
+      metadataCID: CID.createV1(
+        raw.code,
+        await sha256.digest(new TextEncoder().encode(JSON.stringify(copy.metadata)))
+      ).toString(),
+    };
+    const metadata = async (cid: string) => (cid === payload.metadataCID ? payload.metadata : null);
+    const data = encodeCreationForRehearsal(payload);
+    // At $0.0001 per G$ the one cent entered buys 100 G$ at Create.
+    expect(payload.consideration.amount).toBe(100n * 10n ** 18n);
+    expect(await acceptsCentRequest(data, terms, due, metadata)).toBe(true);
+    expect(await acceptsCentRequest(data, { ...terms, price: SHOWN_PRICE }, due, metadata)).toBe(
+      false
+    );
+    expect(acceptsGardenRequest(data, 7n, 12n, 44n)).toBe(false);
+    for (const change of [
+      { claimType: 1 },
+      { cycleId: 13n },
+      { poolId: 8n },
+      { metadataCID: "different" },
+      { requirements: [{ actionUID: 0n, requiredCount: 1 }] },
+      { consideration: { ...payload.consideration, amount: 0n } },
+      { consideration: { ...payload.consideration, amount: payload.consideration.amount + 1n } },
+      { consideration: { ...payload.consideration, rail: 1 } },
+    ]) {
+      expect(
+        await acceptsCentRequest(
+          encodeCreationForRehearsal({ ...payload, ...change }),
+          terms,
+          due,
+          metadata
+        )
+      ).toBe(false);
+    }
+    expect(
+      await acceptsCentRequest(data, terms, due, async () => ({
+        ...payload.metadata,
+        rewardLegs: [{ token: "USDC", usdCents: "1" }],
+      }))
+    ).toBe(false);
   });
 
   it("gives every copy of a set the one deadline, the one group, and dollars in G$ at the price read for this Create", async () => {
@@ -695,7 +800,7 @@ describe("SeedCommitmentDialog", () => {
         within(dialog()).getByText("Enter an amount in dollars above zero, like 5.00.")
       ).toBeInTheDocument()
     );
-    expect(dialog().textContent).not.toContain("cockpit.garden.pool.seed.error");
+    expect(dialog().textContent).not.toContain("hub.garden.pool.seed.error");
   });
 
   it("prefills steward review when the pool is the protocol's, and lets the steward gate an offer", async () => {
@@ -753,6 +858,7 @@ describe("SeedCommitmentDialog", () => {
     fillWhat("Prune the trees");
     next();
     await waitFor(() => expect(within(dialog()).getByLabelText(/^amount/i)).toBeInTheDocument());
+    fireEvent.change(within(dialog()).getByLabelText(/^unit/i), { target: { value: "buckets" } });
     fireEvent.change(within(dialog()).getByLabelText(/^amount/i), { target: { value: "2" } });
     fireEvent.click(within(dialog()).getByRole("button", { name: "Add Action" }));
     fireEvent.change(within(dialog()).getByLabelText("Action"), { target: { value: "44" } });
@@ -780,6 +886,30 @@ describe("SeedCommitmentDialog", () => {
     );
     expect(within(dialog()).getByRole("button", { name: /^try again$/i })).toBeEnabled();
     expect(within(dialog()).getByRole("button", { name: /edit what/i })).toBeEnabled();
+  });
+
+  it("shows the wallet refusal on Review when creating a one-cent Request fails", async () => {
+    const reason = "The wallet has no active session on Arbitrum.";
+    mocks.answer = { errorMessage: reason };
+    mocks.settlementActive = true;
+    mocks.price = { status: "ready", price: SHOWN_PRICE, readAt: Date.now() };
+    renderSeed();
+    await toProof();
+    fireEvent.click(within(dialog()).getByRole("radio", { name: /^yes/i }));
+    fireEvent.change(within(dialog()).getByLabelText(/^amount for each/i), {
+      target: { value: "0.01" },
+    });
+    next();
+    const review = await screen.findByTestId("seed-review");
+
+    create();
+
+    const status = within(review).getByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent(reason));
+    expect(status).toHaveTextContent("Nothing was created");
+    expect(review).toHaveTextContent("$0.01");
+    expect(mocks.built).toHaveLength(1);
+    expect(within(dialog()).getByRole("button", { name: /^try again$/i })).toBeEnabled();
   });
 
   it("adds another like this: back on the first step with the same answers, and Create counts both", async () => {
@@ -826,7 +956,7 @@ describe("SeedCommitmentDialog", () => {
     mocks.console = { ...consoleFor(), model: { ...consoleFor().model, season: null } };
     const { settleQueries } = renderMounted();
     const cycleSelect = () =>
-      within(dialog()).getByLabelText(/what does this commitment tie to/i) as HTMLSelectElement;
+      within(dialog()).getByLabelText(/what does this promise tie to/i) as HTMLSelectElement;
     // Cold load: no season yet, and no protocol pool, so the one-time defaults
     // are cycle-less with the fallback off.
     expect(cycleSelect().value).toBe("0");
@@ -846,7 +976,7 @@ describe("SeedCommitmentDialog", () => {
     mocks.console = { ...consoleFor(), model: { ...consoleFor().model, season: null } };
     const { settleQueries } = renderMounted();
     const cycleSelect = () =>
-      within(dialog()).getByLabelText(/what does this commitment tie to/i) as HTMLSelectElement;
+      within(dialog()).getByLabelText(/what does this promise tie to/i) as HTMLSelectElement;
     fireEvent.change(cycleSelect(), { target: { value: "13" } });
 
     mocks.console = consoleFor();

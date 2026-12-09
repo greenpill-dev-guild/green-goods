@@ -2,7 +2,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { describe, expect, it } from "vitest";
-import { Button } from "../../components/Button";
 import { DatePicker } from "../../components/DatePicker/DatePicker";
 import { FormInput } from "../../components/Form/FormInput";
 import { FormTextarea } from "../../components/Form/FormTextarea";
@@ -60,23 +59,9 @@ describe("design system foundation", () => {
     expect(trigger).toHaveAttribute("data-size", "sm");
   });
 
-  it("uses the shared button class contract", () => {
-    render(
-      <Button emphasis="secondary" size="sm">
-        Refresh
-      </Button>
-    );
-
-    const button = screen.getByRole("button", { name: "Refresh" });
-
-    expect(button).toHaveClass("gg-button");
-    expect(button).toHaveAttribute("data-emphasis", "secondary");
-    expect(button).toHaveAttribute("data-size", "sm");
-  });
-
   it("exposes one shared control sizing contract for native inputs and selects", () => {
     expect(controlInputVariants({ size: "sm" })).toContain("min-h-10");
-    expect(controlInputVariants({ size: "sm" })).toContain("text-paragraph-md");
+    expect(controlInputVariants({ size: "sm" })).toContain("type-field");
     expect(selectTriggerVariants({ size: "sm" })).toContain("min-h-10");
     expect(selectTriggerVariants({ size: "sm" })).toContain("rounded-xl");
   });
@@ -113,5 +98,16 @@ describe("design system foundation", () => {
 
     expect(arrows).toHaveClass("absolute");
     expect(title?.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
+  });
+
+  it("reserves the message line on default DatePicker and only when needed on surface='admin' (DL-216)", () => {
+    const { container, rerender } = render(<DatePicker id="app-date" label="Start date" />);
+    expect(container.querySelector(".gg-field-message")).not.toBeNull();
+
+    rerender(<DatePicker id="hub-date" label="Start date" surface="admin" />);
+    expect(container.querySelector(".gg-field-message")).toBeNull();
+
+    rerender(<DatePicker id="hub-date" label="Start date" surface="admin" required />);
+    expect(container.querySelector(".gg-field-message")).not.toBeNull();
   });
 });

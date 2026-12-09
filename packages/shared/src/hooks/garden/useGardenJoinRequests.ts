@@ -1,10 +1,10 @@
+import { isSmartAccountAuthMode } from "../../types/auth";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useSignMessage } from "wagmi";
-import { gardenJoinRequestKeys } from "../../config/query-keys/garden-join-requests";
 import {
   GardenJoinRequestTransportError,
   gardenJoinRequestTransport,
+  readQueueWithStewardGrant,
 } from "../../modules/garden-join-requests";
 import {
   createAccountMessageSigner,
@@ -30,6 +30,7 @@ import {
   type GardenJoinRequestFailure,
   trackGardenJoinRequestFailed,
 } from "../../modules/garden-join-requests/analytics";
+import { joinRequestCountGrantScope } from "../../stores/useJoinRequestCountGrantStore";
 import type { Address } from "../../types/domain";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useAuth } from "../auth/useAuth";
@@ -41,30 +42,6 @@ import { useGardenJoinRequestMutationBarrier } from "./useGardenJoinRequestMutat
 type AsyncState = { isLoading: boolean; error: Error | null };
 const IDLE_ASYNC_STATE: AsyncState = { isLoading: false, error: null };
 
-export function useGardenJoinRequestAvailability(
-  kind: GardenJoinRequestKind = "garden_membership"
-): boolean {
-  return useGardenJoinRequestAvailabilityState(kind).available;
-}
-
-export function useGardenJoinRequestAvailabilityState(
-  kind: GardenJoinRequestKind = "garden_membership"
-) {
-  const query = useQuery({
-    queryKey: gardenJoinRequestKeys.availability(),
-    queryFn: () => gardenJoinRequestTransport.availability(),
-    staleTime: 60_000,
-    retry: false,
-  });
-  return {
-    available:
-      query.data?.enabled === true &&
-      (query.data.supportedKinds ?? ["garden_membership"]).includes(kind),
-    isLoading: query.isPending,
-    error: query.error,
-  };
-}
-
 export function useGardenJoinRequests(
   gardenAddress?: Address | null,
   options: { kind?: GardenJoinRequestKind } = {}
@@ -72,7 +49,7 @@ export function useGardenJoinRequests(
   const kind = options.kind ?? "garden_membership";
   const chainId = useCurrentChain();
   const accountAddress = usePrimaryAddress() as Address | null;
-  const { authMode, smartAccountClient, resolveSmartAccountClient } = useAuth();
+  const { authMode, walletRestore, smartAccountClient, resolveSmartAccountClient } = useAuth();
   const { signMessageAsync } = useSignMessage();
   const session = useGardenJoinRequestSession(
     chainId,
@@ -118,7 +95,7 @@ export function useGardenJoinRequests(
         throw new Error("Connect your account before continuing.");
       }
       let account = smartAccountClient?.account;
-      if (authMode === "passkey") {
+      if (isSmartAccountAuthMode(authMode)) {
         assertSmartAccountClientResolverActive(resolveSmartAccountClient);
         const client =
           smartAccountClient?.chain?.id === chainId
@@ -152,12 +129,14 @@ export function useGardenJoinRequests(
       };
       const signer = createAccountMessageSigner({
         authMode,
+        walletRestore,
         signMessage: signMessageAsync,
         account,
       });
       const signature = await signer(buildGardenJoinProofMessage(unsigned, content));
-      const factoryArgs =
-        authMode === "passkey" ? await resolveAccountFactoryArgs(account) : undefined;
+      const factoryArgs = isSmartAccountAuthMode(authMode)
+        ? await resolveAccountFactoryArgs(account)
+        : undefined;
       if (unsigned.expiresAt <= Math.floor(Date.now() / 1000)) {
         throw new GardenJoinRequestTransportError(
           "Authorization expired while signing. Please sign again.",
@@ -179,6 +158,7 @@ export function useGardenJoinRequests(
     [
       accountAddress,
       authMode,
+      walletRestore,
       smartAccountClient,
       resolveSmartAccountClient,
       chainId,
@@ -369,22 +349,31 @@ export function useGardenJoinRequests(
     setHasCheckedStatus,
   ]);
 
+  /**
+   * Read a page of the queue. With the steward read grant from Hub sign-in (PRD-1694) no signature
+   * is asked for; a grant the service refuses as invalid or expired is forgotten. Without a usable
+   * grant, `allowSignature: false` reads nothing and answers null, and otherwise a signed list
+   * proof reads the page, as before.
+   */
   const loadQueue = useCallback(
-    async (options: { cursor?: string; append?: boolean } = {}) => {
+    async (options: { cursor?: string; append?: boolean; allowSignature?: boolean } = {}) => {
       const operationScope = scopeKey;
+      const limit = GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE;
+      const page = { limit, ...(options.cursor ? { cursor: options.cursor } : {}) };
+      const grantScope = joinRequestCountGrantScope(chainId, accountAddress);
       setQueueState({ isLoading: true, error: null });
       try {
-        const limit = GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE;
-        const proof = await signProof(
-          "list",
-          { state: "pending", limit },
-          { cursor: options.cursor }
-        );
-        const response = await gardenJoinRequestTransport.list(
-          gardenAddress!,
-          { limit, ...(options.cursor ? { cursor: options.cursor } : {}) },
-          proof
-        );
+        const read = await readQueueWithStewardGrant(grantScope, gardenAddress!, { ...page, kind });
+        let response = typeof read === "string" ? null : read;
+        if (!response && options.allowSignature === false) return null;
+        if (!response) {
+          const proof = await signProof(
+            "list",
+            { state: "pending", limit },
+            { cursor: options.cursor }
+          );
+          response = await gardenJoinRequestTransport.list(gardenAddress!, page, proof);
+        }
         if (isCurrentScope(operationScope)) {
           setQueue((current) =>
             options.append ? [...current, ...response.items] : response.items
@@ -405,7 +394,7 @@ export function useGardenJoinRequests(
         }
       }
     },
-    [gardenAddress, isCurrentScope, scopeKey, signProof]
+    [accountAddress, chainId, gardenAddress, isCurrentScope, kind, scopeKey, signProof]
   );
 
   const resolveRequest = useCallback(
@@ -496,5 +485,14 @@ function failureToShow(
   return error;
 }
 
-// The declared join-request entrypoint also exposes its presentation lifecycle.
+// The declared join-request entrypoint also exposes the service's availability, the dialog's
+// presentation lifecycle, the gardens awaiting review, what a signed queue read does for the
+// waiting count and the steward read grant from Hub sign-in, each kept in its own module.
 export { useGardenJoinRequestActivity } from "./useGardenJoinRequestActivity";
+export {
+  useGardenJoinRequestAvailability,
+  useGardenJoinRequestAvailabilityState,
+} from "./useGardenJoinRequestAvailability";
+export { useAwaitingJoinRequests } from "./useGardenJoinRequestSession";
+export { useJoinRequestCountUpdates } from "./useJoinRequestCount";
+export { useStewardReadGrant } from "./useStewardReadGrant";

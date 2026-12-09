@@ -201,7 +201,7 @@ vi.mock("@green-goods/shared/hooks/vault/useOctantVaultWithdraw", () => ({
   }),
 }));
 
-vi.mock("@/routes/WalletRuntimeProviders", async () => {
+vi.mock("@/components/Public/PublicWalletRuntimeProviders", async () => {
   const { createElement } = await import("react");
 
   return {
@@ -348,6 +348,11 @@ function stubMatchMedia(widthPx = 1024) {
   });
 }
 
+vi.mock("@green-goods/shared/config/app", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/config/app")>()),
+  ENDOWMENT_DEPOSITS_ENABLED: true,
+}));
+
 describe("VaultsPage", () => {
   beforeEach(() => {
     sharedHookMocks.loginWithWallet.mockReset();
@@ -452,7 +457,7 @@ describe("VaultsPage", () => {
     expect(screen.queryByText("Ready for checkout")).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "This page is for Octant-backed campaigns. For the wider Green Goods network, explore Gardens."
+        "This page is for Octant-backed campaigns. For the wider Green Goods network, explore gardens."
       )
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Explore Gardens" })).toHaveAttribute(
@@ -1310,7 +1315,7 @@ describe("VaultsPage", () => {
     expect(sharedHookMocks.octantVaultWalletEndowMutate).not.toHaveBeenCalled();
   });
 
-  it("shows wallet ETH and WETH balances and wraps ETH before WETH deposit", async () => {
+  it("PUB-037 walks wrap, approval and deposit to the campaign transaction receipt", async () => {
     const user = userEvent.setup();
     sharedHookMocks.authMode = "wallet";
     sharedHookMocks.primaryAddress = VALID_RECEIVER_ADDRESS;
@@ -1361,7 +1366,29 @@ describe("VaultsPage", () => {
     );
     await waitFor(() => expect(sharedHookMocks.walletBalancesRefetch).toHaveBeenCalledTimes(1));
 
+    let confirmDeposit: (() => void) | undefined;
+    const receipt = "0x" + "fc".repeat(32);
+    sharedHookMocks.octantVaultWalletEndowMutate.mockImplementationOnce(
+      (_params: unknown, options: { onSuccess: (hash: string) => void }) => {
+        sharedHookMocks.octantVaultWalletEndowOptions?.onLifecycleStep?.("deposit");
+        confirmDeposit = () => options.onSuccess(receipt);
+      }
+    );
     await user.click(screen.getByRole("button", { name: "Approve vault access (2/3)" }));
+    expectBusyAction("Confirm endowment (3/3)");
+    expect(screen.queryByText("Endowment submitted")).not.toBeInTheDocument();
+    expect(confirmDeposit).toBeDefined();
+    act(() => confirmDeposit!());
+    expect(await screen.findByTestId("vault-wallet-endow-success")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Transaction" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(receipt)
+    );
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByTestId("vault-manage-positions-entry"));
+    expect(await screen.findByTestId("vault-manage-positions-panel")).toBeVisible();
+    expect(sharedHookMocks.wrapEthToWethMutate).toHaveBeenCalledTimes(1);
+    expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledTimes(1);
 
     expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1593,6 +1620,50 @@ describe("VaultsPage", () => {
     expect(
       screen.queryByText("Wallet Endow could not be submitted. Review the wallet error and retry.")
     ).not.toBeInTheDocument();
+  });
+
+  it("says a Safe-proposed Endow approval may still go through and offers no second send (PRD-1570)", async () => {
+    sharedHookMocks.authMode = "wallet";
+    sharedHookMocks.primaryAddress = VALID_RECEIVER_ADDRESS;
+    // The Safe's pending answer, as the sender raises it, wrapped by the approval stage.
+    const proposal = Object.assign(new Error("transaction-confirmation-pending"), {
+      name: "TransactionConfirmationPendingError",
+      submission: {
+        hash: `0x${"ab".repeat(32)}`,
+        sponsored: false,
+        confirmation: "pending",
+        awaiting: "safe-signers",
+      },
+    });
+    sharedHookMocks.octantVaultWalletEndowError = new VaultDepositStageError(
+      "approval",
+      "Approval is waiting for the Safe",
+      undefined,
+      { cause: proposal }
+    );
+
+    renderContent([makeCompleteCampaign()]);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Endow to Synthetic complete campaign",
+      })
+    );
+    fireEvent.change(screen.getByLabelText("Amount to endow"), {
+      target: { value: "2.50" },
+    });
+
+    expect(
+      await screen.findByText(
+        "Your Safe has the proposal. It goes through once enough of the Safe's owners sign it."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "We couldn't submit this endowment. Review the wallet message and try again."
+      )
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve vault access (1/2)" })).toBeDisabled();
   });
 
   it("shows the onchain vault total on the campaign card", () => {

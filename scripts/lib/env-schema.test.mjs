@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
+  clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "./env-parity.mjs";
 import {
@@ -155,6 +155,14 @@ test("the checked-in env.schema can be synced as written", () => {
   assert.deepEqual(findSyncProblems(readFileSync(checkedInSchemaPath, "utf8")), []);
 });
 
+test("a production App build requires the Hub's address, which About This Garden opens", () => {
+  // Beta shipped without it and the steward's Hub row disappeared with no warning (PRD-1526).
+  const schema = parseSchema(checkedInSchemaPath);
+  for (const profile of ["production", "production-client"]) {
+    assert.ok(requiredKeysForProfile(schema, profile).includes("VITE_ADMIN_APP_URL"), profile);
+  }
+});
+
 test("a fresh isolated setup satisfies the checked-in schema's dev profile", (t) => {
   const root = mkdtempSync(join(tmpdir(), "env-baseline-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -237,17 +245,20 @@ test("env:sync refuses a schema it cannot inject before it touches .env or calls
   assert.equal(readFileSync(envPath, "utf8"), "PERSONAL=keep-me\n");
 });
 
-test("rejects an injected production Vercel environment without a Sentry DSN", () => {
-  assert.throws(
-    () =>
-      assertSentryDsnResolvable({
-        app: "client",
-        sentryDsn: undefined,
-        env: { VERCEL: "1", VERCEL_ENV: "production" },
-        logger: { warn() {} },
-      }),
-    /\[env-parity\].*Refusing to ship a production build without it/,
-  );
+test("production App and Hub profiles accept builds without Sentry credentials", () => {
+  const schema = parseSchema(checkedInSchemaPath);
+  for (const app of ["client", "admin"]) {
+    const required = requiredKeysForProfile(schema, `production-${app}`);
+    const env = Object.fromEntries(
+      required.filter((key) => !key.includes("SENTRY")).map((key) => [key, "configured"]),
+    );
+    const result = assertEnvParity({
+      app,
+      env: { ...env, VERCEL: "1", VERCEL_ENV: "production" },
+      schemaPath: checkedInSchemaPath,
+    });
+    assert.deepEqual(result, { checked: true, missing: [], empty: [] });
+  }
 });
 
 test("enforces annotated keys for production and only warns for preview", () => {
@@ -362,4 +373,19 @@ test("drops Vercel's VITE_-prefixed copies and keeps what the build and the app 
     VERCEL_TARGET_ENV: "staging",
     VITE_CHAIN_ID: "11155111",
   });
+});
+
+test("an alpha build empties both PostHog keys and every other build keeps them", () => {
+  const keys = { VITE_POSTHOG_KEY: "phc_app", VITE_POSTHOG_ADMIN_KEY: "phc_hub" };
+
+  const alpha = { ...keys, VERCEL_GIT_COMMIT_REF: "alpha" };
+  assert.equal(clearAlphaAnalyticsKeys(alpha), true);
+  // Empty rather than deleted, so an env file Vite reads afterwards cannot refill them.
+  assert.deepEqual(alpha, { VITE_POSTHOG_KEY: "", VITE_POSTHOG_ADMIN_KEY: "", VERCEL_GIT_COMMIT_REF: "alpha" });
+
+  for (const ref of ["develop", "main", "feature/alpha", undefined]) {
+    const env = { ...keys, VERCEL_GIT_COMMIT_REF: ref };
+    assert.equal(clearAlphaAnalyticsKeys(env), false);
+    assert.deepEqual(env, { ...keys, VERCEL_GIT_COMMIT_REF: ref });
+  }
 });

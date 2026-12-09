@@ -1,3 +1,4 @@
+import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import {
   useCommitment,
@@ -5,6 +6,7 @@ import {
   type WorkLinkIntent,
 } from "@green-goods/shared/commitment-pooling";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { useIntl } from "react-intl";
 
 import { presentState } from "@/components/Features/Commitments";
@@ -24,9 +26,13 @@ export interface WorkForSheetProps {
  * step. Not for This Promise replaces the Fulfills box Review used to carry.
  */
 export function WorkForSheet({ open, onClose, intent, onUnlink }: WorkForSheetProps) {
-  const { formatMessage } = useIntl();
+  const intl = useIntl();
+  const { formatMessage } = intl;
   const chainId = DEFAULT_CHAIN_ID;
   const { commitment } = useCommitment({ chainId, commitmentId: intent.commitmentId });
+  const units = commitment?.unitLabel
+    ? formatCommitmentUnits(intl, commitment.targetUnits, commitment.unitLabel)
+    : null;
   const cycle = useCommitmentCycleLabel({ chainId, cycleId: commitment?.cycleId });
   const state = commitment ? presentState(commitment.derivedState) : null;
   // A garden's request is the promise garden work keeps; the sheet says so beside its season.
@@ -66,14 +72,18 @@ export function WorkForSheet({ open, onClose, intent, onUnlink }: WorkForSheetPr
             {formatMessage({ id: "app.garden.workFor.body" })}
           </p>
         </section>
-        <dl className="divide-y divide-stroke-soft-200 rounded-[var(--radius-lg)] border border-stroke-soft-200 px-4 text-sm">
-          <div className="flex justify-between gap-3 py-3">
-            <dt className="text-text-sub-600">
-              {formatMessage({ id: "app.garden.workFor.needs" })}
-            </dt>
-            <dd className="text-right text-text-strong-950">{intent.requirementLabel}</dd>
-          </div>
-        </dl>
+        <FactList>
+          {units ? (
+            <FactRow
+              label={formatMessage({ id: "app.garden.workFor.unit", defaultMessage: "Unit" })}
+              value={units}
+            />
+          ) : null}
+          <FactRow
+            label={formatMessage({ id: "app.garden.workFor.needs" })}
+            value={intent.requirementLabel}
+          />
+        </FactList>
       </div>
     </AppSheet>
   );

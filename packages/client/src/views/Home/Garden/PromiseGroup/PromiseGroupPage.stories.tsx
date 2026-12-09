@@ -39,7 +39,8 @@ const meta: Meta<typeof PromiseGroupPage> = {
   args: {
     title: STORY_GROUP_TITLE,
     note: STORY_GROUP_NOTE,
-    availabilityKnown: true,
+    reward: null,
+    availability: "known",
     cap: 2n,
     isPending: false,
     isOnline: true,
@@ -55,13 +56,17 @@ const meta: Meta<typeof PromiseGroupPage> = {
 export default meta;
 type Story = StoryObj<typeof PromiseGroupPage>;
 
-/** Nobody's taken one of these up yet here: Take Up One, and the pool's at-once limit, stated once. */
+/**
+ * Nobody's taken one of these up yet here: Take Up One, what keeping one earns, and the pool's
+ * at-once limit, stated once.
+ */
 export const Open: Story = {
+  args: { reward: "$5.00, paid in G$ after it's kept" },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("region", { name: "What each one asks" })).toHaveTextContent(
-      "2 hours"
-    );
+    const asks = canvas.getByRole("region", { name: "What each one asks" });
+    await expect(asks).toHaveTextContent("2 hours");
+    await expect(within(asks).getByText("$5.00, paid in G$ after it's kept")).toBeVisible();
     await expect(
       canvas.getByText("You can hold up to 2 promises from this pool at once.")
     ).toBeVisible();
@@ -108,6 +113,31 @@ export const StewardReviewed: Story = {
   },
 };
 
+/**
+ * A steward-reviewed group whose open copies all have a request waiting on a steward: the act is
+ * held, and the counts agree with it rather than saying one is available (PRD-1492).
+ */
+export const StewardReviewedEveryOneAskedFor: Story = {
+  args: page(
+    {
+      available: 0,
+      requested: 2,
+      inProgress: 3,
+      kept: 5,
+      overrides: { claimMode: "APPROVAL_GATED" },
+    },
+    { bar: { act: "askToTakeUp", hold: "none" } }
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("region", { name: "Right now" })).toHaveTextContent(
+      "None available · 2 waiting on a steward · 3 in progress · 5 kept"
+    );
+    await expect(canvas.getByRole("button", { name: "Ask to Take Up One" })).toBeDisabled();
+    await expect(canvas.getByText("None are available right now")).toBeVisible();
+  },
+};
+
 /** At the pool's at-once limit (c9): the act is held and says finishing one frees a place. */
 export const AtTheLimit: Story = {
   args: page(
@@ -133,11 +163,22 @@ export const PoolNotOpen: Story = {
   },
 };
 
+export const CheckingAvailability: Story = {
+  args: { availability: "loading", bar: { act: "takeUp", hold: "unknown" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const counts = within(canvas.getByRole("region", { name: "Right now" }));
+    await expect(counts.getByRole("status")).toHaveTextContent("Checking availability…");
+    await expect(counts.queryByRole("button", { name: "Refresh" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Take Up One" })).toBeDisabled();
+  },
+};
+
 /** Availability couldn't be read (c9): unknown with Refresh, never 0, and the group stays. */
 export const AvailabilityUnknown: Story = {
   args: page(
     { available: 4, inProgress: 3, kept: 3 },
-    { availabilityKnown: false, bar: { act: "takeUp", hold: "unknown" } }
+    { availability: "unknown", bar: { act: "takeUp", hold: "unknown" } }
   ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

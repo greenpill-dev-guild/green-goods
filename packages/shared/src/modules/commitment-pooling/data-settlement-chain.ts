@@ -16,11 +16,8 @@ import { readContract } from "@wagmi/core";
 
 import { getWagmiConfig } from "../../config/appkit";
 import type { Address } from "../../types/domain";
-import {
-  CommitmentPoolingModuleABI,
-  getNetworkContracts,
-  SettlementModuleABI,
-} from "../../utils/blockchain/contracts";
+import { SettlementModuleABI } from "../../utils/blockchain/contract-abis/settlement-module";
+import { CommitmentPoolingModuleABI, getNetworkContracts } from "../../utils/blockchain/contracts";
 import {
   addressOrNull,
   asRecord,
@@ -34,6 +31,7 @@ import {
   mapRow,
   ordinal,
 } from "./data-settlement-chain-mappers";
+import { rewardShareRecipientsOf } from "./reward-payer";
 import { hashRecognitionSnapshot, type RecognitionEntryInput } from "./settlement";
 import type {
   SettlementChainDisbursement,
@@ -200,5 +198,76 @@ export async function readCommitmentSettlementChainState(
     beneficiaryAccount,
     recognitionReady,
     readAt: Math.floor(Date.now() / 1000),
+  };
+}
+
+/**
+ * Every member of a batch as the module holds it now. A batch can carry payouts of several
+ * promises, so a resend of its command is checked against all of them, not just the one on screen.
+ */
+export async function readSettlementBatchMembers(input: {
+  chainId: number;
+  batchId: bigint;
+}): Promise<SettlementChainDisbursement[]> {
+  const settle = (functionName: string, args: readonly unknown[]) =>
+    readSettlementFunction({
+      chainId: input.chainId,
+      address: getNetworkContracts(input.chainId).settlementModule,
+      abi: SettlementModuleABI,
+      functionName,
+      args,
+    });
+  const batch = asRecord(await settle("getBatch", [input.batchId]));
+  const memberIds = (Array.isArray(batch.disbursementIds) ? batch.disbursementIds : []).map(big);
+  return Promise.all(
+    memberIds.map(async (disbursementId) =>
+      mapDisbursement(disbursementId, await settle("getDisbursement", [disbursementId]), false)
+    )
+  );
+}
+
+/**
+ * Who a promise's G$ payout plan pays and in what proportions, for splitting a
+ * part paid from the garden's Safe the same way (PRD-1556): each contributor, or
+ * the Safe of a garden that took up a Request, with their payment weight, and
+ * whether the plan is finalized, which fixes them.
+ * Null while the promise has no plan. A lighter read than the steward's whole
+ * settlement state, for the gardener's view of their reward.
+ */
+export async function readPayoutShareRecipients(input: {
+  chainId: number;
+  commitmentId: bigint;
+}): Promise<{
+  finalized: boolean;
+  recipients: { recipient: Address; weightBps: number }[];
+} | null> {
+  const settlement = getNetworkContracts(input.chainId).settlementModule;
+  const settle = (functionName: string, args?: readonly unknown[]) =>
+    readSettlementFunction({
+      chainId: input.chainId,
+      address: settlement,
+      abi: SettlementModuleABI,
+      functionName,
+      args,
+    });
+  const payoutPlanId = big(await settle("payoutPlanOfCommitment", [input.commitmentId]));
+  if (payoutPlanId === 0n) return null;
+  const [rawPlan, rawStatus, rawContributors] = await Promise.all([
+    settle("getPayoutPlan", [payoutPlanId]),
+    settle("payoutPlanStatus", [payoutPlanId]),
+    settle("payoutContributors", [payoutPlanId]),
+  ]);
+  const plan = mapPlan(payoutPlanId, rawPlan, rawStatus);
+  const contributors = (Array.isArray(rawContributors) ? rawContributors : [])
+    .map(addressOrNull)
+    .filter((value): value is Address => value !== null);
+  const rows = await Promise.all(
+    contributors.map(async (contributor) =>
+      mapRow(contributor, await settle("contributorPayoutOf", [payoutPlanId, contributor]))
+    )
+  );
+  return {
+    finalized: plan.finalized,
+    recipients: rewardShareRecipientsOf(plan, rows, input.chainId),
   };
 }

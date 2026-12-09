@@ -13,9 +13,11 @@ import {
   ZeroAddress,
   zeroPadValue,
 } from "ethers";
+import { type KarmaCompilerArtifact, loadKarmaReleaseArtifact } from "./karma-release-artifact";
 
 export const CONTRACTS_ROOT = path.join(__dirname, "../..");
 export const RELEASE_MANIFEST_PATH = path.join(CONTRACTS_ROOT, "config/commitment-pooling-release.json");
+export const KARMA_UPGRADE_PIN_PATH = path.join(CONTRACTS_ROOT, "config/karma-gap-module-pin.json");
 export const PRODUCTION_ARTIFACT_ROOT = path.join(CONTRACTS_ROOT, ".generated/foundry/out/production");
 
 export type ReleaseNetwork = "arbitrum" | "celo";
@@ -209,7 +211,7 @@ export interface ReleaseManifest {
   };
 }
 
-interface FoundryArtifact {
+interface FoundryArtifact extends KarmaCompilerArtifact {
   abi: InterfaceAbi;
   bytecode: { object: string; linkReferences?: LinkReferences };
   deployedBytecode: {
@@ -249,7 +251,8 @@ export interface ReleaseLock {
 }
 
 const EXPECTED_RELEASE_IDENTITY_COUNTS = {
-  libraries: 21,
+  // 22 since SettlementPaymentLib (PRD-1647) joined the settlement module's library graph.
+  libraries: 22,
   implementations: 5,
   proxies: 5,
 } as const;
@@ -262,6 +265,56 @@ export function loadReleaseManifest(filePath = RELEASE_MANIFEST_PATH): ReleaseMa
   const manifest = readJson<ReleaseManifest>(filePath);
   validateReleaseManifest(manifest);
   return manifest;
+}
+
+export type ExistingProxyUpgrade = ReleaseManifest["existingProxyUpgrades"][number];
+
+/**
+ * The creation-code pin for an existing proxy upgrade whose implementation was rebuilt after the
+ * release was frozen. It lives outside the manifest because every manifest byte feeds the release
+ * lock's `manifestHash`, which stored release plans and checkpoints are bound to. It applies only
+ * while the manifest still holds the exact pin it supersedes, so a later edit to either fails closed.
+ */
+export interface ExistingUpgradePin {
+  upgrade: string;
+  supersedesCreationCodeHash: string;
+  expectedImplementationCreationCodeHash: string;
+  reason: string;
+}
+
+export function loadKarmaUpgradePin(filePath = KARMA_UPGRADE_PIN_PATH): ExistingUpgradePin {
+  const pin = readJson<ExistingUpgradePin>(filePath);
+  if (pin.upgrade !== "KarmaGAPModule") throw new Error(`${filePath} must pin the KarmaGAPModule upgrade`);
+  for (const [label, value] of Object.entries({
+    supersedesCreationCodeHash: pin.supersedesCreationCodeHash,
+    expectedImplementationCreationCodeHash: pin.expectedImplementationCreationCodeHash,
+  })) {
+    if (typeof value !== "string" || !/^0x[0-9a-f]{64}$/iu.test(value)) {
+      throw new Error(`${filePath} ${label} must be an exact bytes32`);
+    }
+  }
+  if (pin.supersedesCreationCodeHash.toLowerCase() === pin.expectedImplementationCreationCodeHash.toLowerCase()) {
+    throw new Error(`${filePath} must pin a different build from the one it supersedes`);
+  }
+  if (typeof pin.reason !== "string" || pin.reason.trim() === "") {
+    throw new Error(`${filePath} must say why the implementation was rebuilt`);
+  }
+  return pin;
+}
+
+/** The creation-code hash an existing proxy upgrade's implementation must build to. */
+export function expectedUpgradeCreationCodeHash(
+  upgrade: ExistingProxyUpgrade,
+  pin: ExistingUpgradePin = loadKarmaUpgradePin(),
+): string {
+  if (upgrade.name !== pin.upgrade) return upgrade.expectedImplementationCreationCodeHash;
+  if (upgrade.expectedImplementationCreationCodeHash.toLowerCase() !== pin.supersedesCreationCodeHash.toLowerCase()) {
+    throw new Error(
+      `${upgrade.name} pin supersedes ${pin.supersedesCreationCodeHash}, but the frozen release manifest pins ` +
+        `${upgrade.expectedImplementationCreationCodeHash}; review both before changing either`,
+    );
+  }
+  return pin.expectedImplementationCreationCodeHash;
 }
 
 function requireAddress(value: unknown, label: string): asserts value is string {
@@ -697,9 +750,9 @@ const REBUILD_PRODUCTION_ARTIFACTS =
 // Every value here mixes compiled bytecode with manifest inputs: the CREATE2 factory, constructor
 // arguments, and the initializer owner all feed the creation code and the addresses derived from it.
 // A fresh build settles the bytecode half, so name both causes rather than only the bytecode.
-function artifactDriftError(label: string, frozen: string, computed: string): Error {
+function artifactDriftError(label: string, frozen: string, computed: string, source = "manifest"): Error {
   return new Error(
-    `${label} drift: manifest=${frozen} computed=${computed}; ${REBUILD_PRODUCTION_ARTIFACTS} and retry. ` +
+    `${label} drift: ${source}=${frozen} computed=${computed}; ${REBUILD_PRODUCTION_ARTIFACTS} and retry. ` +
       "Drift that survives a fresh build means the compiled bytecode or a manifest input changed.",
   );
 }
@@ -786,7 +839,7 @@ function versionedSalt(manifest: ReleaseManifest, label: string, baseSalt?: stri
   return keccak256(toUtf8Bytes(`${baseSalt ?? `${manifest.create2.domain}:${manifest.create2.version}`}:${label}`));
 }
 
-function linkBytecode(
+export function linkBytecode(
   object: string,
   references: LinkReferences | undefined,
   addresses: Record<string, string>,
@@ -864,8 +917,11 @@ function directLibraryReferences(artifact: FoundryArtifact): Array<{ source: str
 }
 
 function assertExistingUpgradeArtifacts(manifest: ReleaseManifest): void {
+  const pin = loadKarmaUpgradePin();
   for (const upgrade of manifest.existingProxyUpgrades) {
-    const artifact = loadArtifact(upgrade.finalArtifact);
+    const expected = expectedUpgradeCreationCodeHash(upgrade, pin);
+    const current = loadArtifact(upgrade.finalArtifact);
+    const artifact = upgrade.name === pin.upgrade ? loadKarmaReleaseArtifact(current, expected) : current;
     const linkedCreation = linkBytecode(
       artifact.bytecode.object,
       artifact.bytecode.linkReferences,
@@ -877,8 +933,9 @@ function assertExistingUpgradeArtifacts(manifest: ReleaseManifest): void {
       AbiCoder.defaultAbiCoder().encode(constructorTypes, upgrade.constructorArguments),
     ]);
     const actual = keccak256(creation);
-    if (actual.toLowerCase() !== upgrade.expectedImplementationCreationCodeHash.toLowerCase()) {
-      throw artifactDriftError(`${upgrade.name} creation-code`, upgrade.expectedImplementationCreationCodeHash, actual);
+    if (actual.toLowerCase() !== expected.toLowerCase()) {
+      const source = upgrade.name === pin.upgrade ? "pin" : "manifest";
+      throw artifactDriftError(`${upgrade.name} creation-code`, expected, actual, source);
     }
   }
 }
@@ -991,8 +1048,9 @@ export function buildReleaseLock(manifest = loadReleaseManifest(), baseSalt?: st
   const identities: ReleaseIdentity[] = [];
   const libraryMap: Record<string, string> = {};
 
-  // The only transitive link is SettlementLifecycleLib -> SettlementCommandLib. A bounded
-  // fixed-point makes that dependency explicit and rejects any cycle rather than guessing.
+  // Settlement libraries link to each other (SettlementLifecycleLib -> SettlementCommandLib,
+  // SettlementPaymentLib -> the plan, lifecycle and funding libraries). A bounded fixed-point
+  // makes each dependency explicit and rejects any cycle rather than guessing.
   const remaining = new Map(libraries.map((library) => [`${library.source}:${library.name}`, library]));
   while (remaining.size > 0) {
     let progressed = false;
@@ -1107,8 +1165,10 @@ export function buildReleaseLock(manifest = loadReleaseManifest(), baseSalt?: st
 
   if (!complete) {
     throw new Error(
-      "Incomplete release identity graph: expected 21 libraries, 5 implementations, 5 proxies, " +
-        `and 31 unique addresses; found ${actualCounts.libraries} libraries, ` +
+      `Incomplete release identity graph: expected ${EXPECTED_RELEASE_IDENTITY_COUNTS.libraries} libraries, ` +
+        `${EXPECTED_RELEASE_IDENTITY_COUNTS.implementations} implementations, ` +
+        `${EXPECTED_RELEASE_IDENTITY_COUNTS.proxies} proxies, and ${expectedTotal} unique addresses; ` +
+        `found ${actualCounts.libraries} libraries, ` +
         `${actualCounts.implementations} implementations, ${actualCounts.proxies} proxies, ` +
         `${Object.keys(libraryMap).length} library-map entries, and ${uniqueAddresses} unique addresses. ` +
         "Production artifacts may already contain linked bytecode; restore them with " +

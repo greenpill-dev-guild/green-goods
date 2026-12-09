@@ -9,6 +9,7 @@ import {
 } from "./core";
 
 export { derivePublicGardenSlug } from "./garden-slug";
+export { rawCommitmentMetadataCid } from "./commitment-metadata";
 export {
   PUBLIC_GARDEN_IMPACT_DEFAULT_RECENT_LIMIT,
   PUBLIC_GARDEN_IMPACT_DOMAINS,
@@ -57,16 +58,44 @@ export type {
 
 export {
   isRegistrablePasskeyName,
+  displayablePasskeyName,
+  PASSKEY_DISPLAY_NAMES_METHOD,
+  PASSKEY_DISPLAY_NAMES_BATCH_LIMIT,
   normalizePasskeyName,
   PASSKEY_NAME_MAX_LENGTH,
   PASSKEY_NAME_MIN_LENGTH,
   PASSKEY_RP_ID,
   PASSKEY_RP_NAME,
   type PasskeyDirectoryCredential,
+  LEGACY_PASSKEY_PROFILE,
+  KERNEL_033_PASSKEY_PROFILE,
+  PASSKEY_ACCOUNT_PROFILE_VERSION,
+  getDefaultPasskeyRegistrationProfile,
+  parsePasskeyDirectoryAccountProfile,
+  type PasskeyDirectoryAccountProfile,
 } from "./passkey-directory";
+
+export { type PasskeyAssertionBytes, verifyPasskeyAssertionBytes } from "./passkey-assertion";
+export {
+  type OpenfortRecoveryApiError,
+  type OpenfortRecoveryApiErrorCode,
+  type OpenfortRecoverySessionResponse,
+} from "./openfort-recovery";
+export {
+  normalizeTelemetryAddress,
+  TELEMETRY_UNKNOWN,
+  type TelemetrySegmentation,
+} from "./telemetry-segmentation";
 
 export * from "./core";
 export * from "./saved-offers";
+export * from "./voucher-awards";
+export * from "./service-issuer-desk";
+export {
+  BETA_SPONSORSHIP_ORIGIN,
+  BETA_SPONSORSHIP_PROOF_LIFETIME,
+  buildBetaSponsorshipMessage,
+} from "./beta-sponsorship";
 
 export function validateProviderProofEntry(entry: ProviderProofEntry): string[] {
   const errors: string[] = [];

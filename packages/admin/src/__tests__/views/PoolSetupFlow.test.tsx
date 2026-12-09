@@ -18,14 +18,22 @@ import type {
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
 
 import { useState } from "react";
-import { createMemoryRouter, RouterProvider, useNavigate } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   defaultCycleDates,
   STEPS_BY_INTENT,
   type StepId,
 } from "@/views/Garden/Pool/SetupFlow/setupFlowModel";
-import { fireEvent, renderWithProviders, screen, userEvent, waitFor, within } from "../test-utils";
+import {
+  act,
+  fireEvent,
+  renderWithProviders,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "../test-utils";
 
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 
@@ -34,6 +42,7 @@ type SetupSequence = ReturnType<PoolingModule["useCommitmentPoolSetupSequence"]>
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn<SetupSequence["run"]>(),
+  batching: "unavailable" as SetupSequence["batching"],
   retry: vi.fn<SetupSequence["retry"]>(),
   reset: vi.fn<SetupSequence["reset"]>(),
   state: {
@@ -51,6 +60,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@green-goods/shared/hooks/ui/useMediaQuery", () => ({
   useMediaQuery: () => true,
+  useFocusAfterFlip: () => undefined,
 }));
 
 vi.mock(
@@ -67,7 +77,7 @@ vi.mock(
         run: mocks.run,
         retry: mocks.retry,
         reset: mocks.reset,
-        batching: "unavailable",
+        batching: mocks.batching,
       }),
     };
   }
@@ -195,26 +205,28 @@ function renderFlow(
   return { onClose, ...rendered };
 }
 
-function renderRoutedFlow() {
-  function RoutedFlow() {
-    const navigate = useNavigate();
+/** Mounted as PoolDialogs mounts it: the flow closes by setting state, and the page can go Back. */
+function renderPoolPageFlow() {
+  const pool = controller();
+  function PoolPage() {
+    const [open, setOpen] = useState(true);
     return (
       <PoolSetupFlow
-        open
+        open={open}
         intent="first-run"
-        console={controller()}
+        console={pool}
         target={{ gardenName: "Rocinha", isProtocol: false }}
-        onClose={() => navigate("/hub")}
+        onClose={() => setOpen(false)}
       />
     );
   }
 
   const router = createMemoryRouter(
     [
-      { path: "/garden/pool", element: <RoutedFlow /> },
-      { path: "/hub", element: <p>Hub workspace</p> },
+      { path: "/garden/pool", element: <PoolPage /> },
+      { path: "/garden/health", element: <p>Health tab</p> },
     ],
-    { initialEntries: ["/garden/pool"] }
+    { initialEntries: ["/garden/health", "/garden/pool"], initialIndex: 1 }
   );
   renderWithProviders(<RouterProvider router={router} />);
   return router;
@@ -232,7 +244,7 @@ async function fillHow() {
   fireEvent.change(within(dialog()).getByLabelText(/what this pool is for/i), {
     target: { value: "Neighbourly help in Rocinha" },
   });
-  const capField = within(dialog()).getByLabelText(/how many commitments/i);
+  const capField = within(dialog()).getByLabelText(/how many promises/i);
   fireEvent.change(capField, { target: { value: "24" } });
 }
 
@@ -283,6 +295,7 @@ function fillCycle() {
 describe("PoolSetupFlow (W11)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.batching = "unavailable";
     mocks.state = {
       status: "idle",
       steps: [],
@@ -342,26 +355,82 @@ describe("PoolSetupFlow (W11)", () => {
   });
 
   it("closes pristine state without a discard prompt", async () => {
-    const router = renderRoutedFlow();
+    renderPoolPageFlow();
     fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/hub"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("keeps editing or discards after a dirty close request", async () => {
-    const router = renderRoutedFlow();
+  it("asks before Cancel, X or Escape discards a dirty flow, and keeps it on Keep Editing", async () => {
+    renderPoolPageFlow();
     await fillHow();
-    fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i }));
-    const discardDialog = await screen.findByRole("alertdialog");
-    expect(router.state.location.pathname).toBe("/garden/pool");
-    fireEvent.click(within(discardDialog).getByRole("button", { name: /keep editing/i }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    const closes = [
+      () => fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i })),
+      () => fireEvent.click(within(dialog()).getByRole("button", { name: /^close$/i })),
+      () => fireEvent.keyDown(dialog(), { key: "Escape" }),
+    ];
 
-    fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i }));
+    for (const close of closes) {
+      close();
+      const discardDialog = await screen.findByRole("alertdialog");
+      fireEvent.click(within(discardDialog).getByRole("button", { name: /keep editing/i }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(within(dialog()).getByLabelText(/what this pool is for/i)).toHaveValue(
+        "Neighbourly help in Rocinha"
+      );
+    }
+
+    closes[1]();
     fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: /discard/i })
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: /discard/i })
     );
-    await waitFor(() => expect(router.state.location.pathname).toBe("/hub"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it.each([
+    [
+      "the cap on first-run",
+      "first-run" as const,
+      () =>
+        fireEvent.change(within(dialog()).getByLabelText(/how many promises/i), {
+          target: { value: "30" },
+        }),
+    ],
+    [
+      "the dates on a campaign",
+      "campaign" as const,
+      () =>
+        fireEvent.change(within(dialog()).getByLabelText(/^starts/i), {
+          target: { value: "2099-01-01" },
+        }),
+    ],
+    [
+      "the split on a prepared season",
+      "open-season" as const,
+      () =>
+        fireEvent.change(within(dialog()).getAllByLabelText(/^gardeners/i)[0], {
+          target: { value: "55" },
+        }),
+    ],
+  ])("asks before discarding a change to %s, the first step it shows", async (_, intent, edit) => {
+    const cycle = intent === "open-season" ? makePreparedCycle("SEASON") : undefined;
+    const { onClose } = renderFlow({ intent, cycle });
+
+    edit();
+    fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i }));
+
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("asks before browser Back leaves a dirty flow", async () => {
+    const router = renderPoolPageFlow();
+    await fillHow();
+
+    await act(() => router.navigate(-1));
+
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/garden/pool");
   });
 
   it("keeps Continue disabled while the split does not total 100 %", async () => {
@@ -403,7 +472,11 @@ describe("PoolSetupFlow (W11)", () => {
     expect(within(dialog()).getByText("120 / 120")).toBeInTheDocument();
   });
 
-  it("submits the six first-run writes in order, pinning the charter and the season name first", async () => {
+  it.each([
+    ["unavailable", "Your wallet will ask you 6 times, one after another."],
+    ["available", "Your wallet will ask you twice, one after the other."],
+  ] as const)("ADM-056 shows the prompt count with batching %s and opens the pool after pin retry", async (batching, prompts) => {
+    mocks.batching = batching;
     // The hook reports the finished run; the flow stays open on its done screen.
     mocks.run.mockImplementation(async (steps) => {
       mocks.state = {
@@ -434,7 +507,19 @@ describe("PoolSetupFlow (W11)", () => {
     fillCycle();
     next();
     next();
-    fireEvent.click(within(dialog()).getByRole("button", { name: /^set up and open$/i }));
+    expect(within(dialog()).getByText(prompts)).toBeInTheDocument();
+    const submit = within(dialog()).getByRole("button", { name: /^set up and open$/i });
+    for (const [document, message, pin] of [
+      ["cycle", /the name could not be stored/i, mocks.pinCycleMetadata],
+      ["charter", /the agreement could not be stored/i, mocks.pinPoolCharter],
+    ] as const) {
+      pin.mockRejectedValueOnce(new PoolDocumentPinError(document, new Error("offline")));
+      fireEvent.click(submit);
+      expect(await within(dialog()).findByText(message)).toBeInTheDocument();
+      expect(submit).toBeEnabled();
+      expect(mocks.run).not.toHaveBeenCalled();
+    }
+    fireEvent.click(submit);
 
     await waitFor(() => expect(mocks.run).toHaveBeenCalledTimes(1));
     expect(mocks.pinPoolCharter).toHaveBeenCalledWith({
@@ -473,7 +558,7 @@ describe("PoolSetupFlow (W11)", () => {
       recognitionPolicy: { equalParticipationBps: 2000, verifiedContributionBps: 8000 },
     });
     await waitFor(() => expect(screen.getByTestId("pool-setup-done")).toBeInTheDocument());
-    expect(within(dialog()).getByText(/rocinha is taking commitments/i)).toBeInTheDocument();
+    expect(within(dialog()).getByText(/rocinha is taking promises/i)).toBeInTheDocument();
     await waitFor(() => expect(pool.refetch).toHaveBeenCalled());
     // Finishing never closes the flow by itself: the steward reads what is live, then leaves.
     expect(onClose).not.toHaveBeenCalled();
@@ -583,7 +668,7 @@ describe("PoolSetupFlow (W11)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("starts every fresh open from today, so a discarded date range never comes back", () => {
+  it("starts every fresh open from today, so a discarded date range never comes back", async () => {
     const pool = controller();
     function Harness() {
       const [open, setOpen] = useState(true);
@@ -620,8 +705,13 @@ describe("PoolSetupFlow (W11)", () => {
     fireEvent.change(endField(), { target: { value: "2099-01-30" } });
     expect(startField().value).toBe("2099-01-01");
 
-    // Cancel closes the flow; PoolDialogs keeps it mounted on `open={flow !== null}`.
+    // Cancel asks first, since a name was typed, and Discard closes the flow. PoolDialogs keeps it
+    // mounted on `open={flow !== null}`.
     fireEvent.click(within(dialog()).getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: /discard/i })
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     fireEvent.click(toggle());
 
     // Nothing unmounted, so the fresh-open reset is the only thing that clears it.

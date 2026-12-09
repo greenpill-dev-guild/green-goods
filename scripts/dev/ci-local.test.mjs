@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import * as ciLocal from "./ci-local.js";
+import { acquireTestLease } from "./test-lease.mjs";
 
 import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { FROZEN_ALLOWLIST } from "../quality/check-source-structure.js";
@@ -15,11 +16,12 @@ import {
   buildLocalValidationPlan,
   capabilityRecoveryHint,
   checkEnvironment,
-  executePlan,
+  executePlan as executeValidationPlan,
   ignoredConfigurationFingerprint,
   isPinnedCiNodeVersion,
   isSupportedCiNodeVersion,
   loadPassingReceiptStore,
+  needsFocusReport,
   parseArguments,
   runCommandCheck,
   savePassingReceiptStore,
@@ -29,8 +31,6 @@ import {
 // A hook's GIT_DIR outranks `cwd`, and checks inherit this environment, so without this a check
 // run against a fixture would read the repository being pushed instead.
 clearRepositoryLocalGitVariables();
-
-const GIBIBYTE = 1024 ** 3;
 
 test("check selects explicit checks without dropping mandatory overrides", () => {
   const options = parseArguments(["--only", "lint", "--plan", "--json"]);
@@ -118,6 +118,14 @@ test("environment blockers name their recovery commands", () => {
   assert.match(capabilityRecoveryHint("contractSubmodules", "command-error"), /git submodule status/);
   assert.equal(capabilityRecoveryHint("docker"), null);
 });
+
+// Executor unit tests use fictional configuration; only the fingerprint test reads its
+// own temporary .env fixtures. They must never depend on the developer's root secrets.
+function executePlan(input, options = {}) {
+  const executionOptions = { ignoredConfiguration: "sha256:fictional-root-configuration" };
+  Object.defineProperties(executionOptions, Object.getOwnPropertyDescriptors(options));
+  return executeValidationPlan(input, executionOptions);
+}
 
 function plan(checks, status = "ready") {
   return {
@@ -287,7 +295,7 @@ test("local execution fails fast by default", async () => {
 
   assert.equal(result.status, "failed");
   assert.deepEqual(calls, ["first"]);
-  assert.equal(result.results[0].receiptInputs.cacheReuse.allowed, true);
+  assert.equal(result.results[0].receiptInputs, undefined);
 });
 
 test("explicit no-fail-fast continues independent checks", async () => {
@@ -332,6 +340,81 @@ test("a needs-focus plan starts no checks and exits non-zero", async () => {
   assert.deepEqual(calls, []);
 });
 
+test("a needs-focus report prints the selector's advice as one line", () => {
+  // Iterated as a list, the selector's one-sentence advice printed one letter a line.
+  const unfocused = selectValidation({
+    intent: "push",
+    changedPaths: ["packages/shared/src/hooks/app/useLoadingWithMinDuration.ts"],
+  });
+  assert.equal(unfocused.status, "needs-focus");
+  assert.equal(typeof unfocused.remediation, "string");
+  assert.deepEqual(needsFocusReport(unfocused).split("\n"), [
+    "",
+    "Validation needs focused proof; no checks were started.",
+    `  - ${unfocused.remediation}`,
+  ]);
+  assert.deepEqual(needsFocusReport({ remediation: null }).split("\n"), ["", "Validation needs focused proof; no checks were started."]);
+});
+
+test("a saturated host suspends the hard deadline and runs the plan in full", async () => {
+  const input = plan(["fast", "slow"]);
+  input.requestedIntent = "push";
+  input.effectiveIntent = "push";
+  input.budget = {
+    hardLimitSeconds: 0.03,
+    enforced: true,
+    estimatedWallSeconds: 0.02,
+    automatedSeconds: 0.02,
+    manualSeconds: 0,
+  };
+
+  const result = await executePlan(input, {
+    host: { loadAverage: 40, cpuCount: 10 },
+    runCheck: async (check, { signal }) => {
+      if (check.id === "fast") return { ok: true, exitCode: 0, durationSeconds: 0.001 };
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.equal(signal?.aborted ?? false, false);
+      return { ok: true, exitCode: 0, durationSeconds: 0.06 };
+    },
+  });
+
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.results.map((entry) => entry.id), ["fast", "slow"]);
+  assert.deepEqual(result.deadlineSuspension, { at: "start", host: { loadAverage: 40, cpuCount: 10 } });
+  assert.equal(ciLocal.deadlineSuspendedBy({ loadAverage: 15, cpuCount: 10 }), false);
+  assert.equal(ciLocal.deadlineSuspendedBy({ loadAverage: 16, cpuCount: 10 }), true);
+  // Load and CPUs are compared in the host's scope; an unknown CPU count keeps the deadline.
+  assert.equal(ciLocal.deadlineSuspendedBy({ loadAverage: 40, cpuCount: 0 }), false);
+  assert.equal(ciLocal.liveHost().cpuCount, cpus().length);
+});
+
+test("a host that saturates after the plan starts suspends the deadline when it fires", async () => {
+  const input = plan(["fast", "slow"]);
+  input.requestedIntent = "push";
+  input.effectiveIntent = "push";
+  input.budget = {
+    hardLimitSeconds: 0.03,
+    enforced: true,
+    estimatedWallSeconds: 0.02,
+    automatedSeconds: 0.02,
+    manualSeconds: 0,
+  };
+  const result = await executePlan(input, {
+    host: { loadAverage: 1, cpuCount: 10 },
+    sampleHost: () => ({ loadAverage: 40, cpuCount: 10 }),
+    runCheck: async (check, { signal }) => {
+      if (check.id === "fast") return { ok: true, exitCode: 0, durationSeconds: 0.001 };
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.equal(signal?.aborted ?? false, false);
+      return { ok: true, exitCode: 0, durationSeconds: 0.06 };
+    },
+  });
+
+  assert.equal(result.status, "passed");
+  assert.deepEqual(result.results.map((entry) => entry.id), ["fast", "slow"]);
+  assert.deepEqual(result.deadlineSuspension, { at: "deadline", host: { loadAverage: 40, cpuCount: 10 } });
+});
+
 test("hard deadline stops noncritical work and preserves completed passing receipts", async () => {
   const receiptStore = new Map();
   const input = plan(["fast", "slow"]);
@@ -348,6 +431,7 @@ test("hard deadline stops noncritical work and preserves completed passing recei
   const result = await executePlan(input, {
     reusePassingReceipts: true,
     receiptStore,
+    host: { loadAverage: 1, cpuCount: 10 },
     runCheck: async (check, { signal }) => {
       if (check.id === "fast") return { ok: true, exitCode: 0, durationSeconds: 0.001 };
       return new Promise((resolve) => {
@@ -676,6 +760,11 @@ test("post-commit push receipt reuse is exact and invalidates on tree or policy 
   });
   assert.equal(second.results[0].reused, true);
   assert.equal(calls, 1);
+  // A push that reuses every check has no fresh work, so it does not queue for the gate slot.
+  const reuse = { reusePassingReceipts: true, receiptStore, ignoredConfiguration: "sha256:fictional-root-configuration" };
+  assert.equal(ciLocal.freshWorkSeconds(input, reuse), 0);
+  assert.equal(ciLocal.freshWorkSeconds({ ...input, workingCopyFingerprint: "working-copy-2" }, reuse), 1);
+  assert.equal(ciLocal.freshWorkSeconds(input), 1);
 
   const driftedPlans = [
     { ...input, head: "head-2" },
@@ -863,6 +952,15 @@ test("a receipt covers the environment a check runs with, not only the plan", as
   const shimmed = (pid) => ({ ...nvmLoaded, DEV_MACHINE_SHIM_TRIED: `${pid}:node:/Users/dev/.local/share/mise/shims` });
   assert.equal((await run(shimmed(70001))).results[0].reused, true);
   assert.equal((await run(shimmed(70002))).results[0].reused, true);
+  // A push can hand the hook its focus in GREEN_GOODS_PUSH_TEST_PATHS and GG_PUSH_GATE_ARGS. The
+  // hook turns them into --test-path and --check flags, which the plan records, so a manual run
+  // given the same flags made the same proof.
+  const focused = {
+    ...nvmLoaded,
+    GREEN_GOODS_PUSH_TEST_PATHS: "shared:src/__tests__/workflows/authServices.test.ts",
+    GG_PUSH_GATE_ARGS: "--check ontology",
+  };
+  assert.equal((await run(focused)).results[0].reused, true);
   assert.equal(runs, 3);
   await run({ ...shimmed(70003), DEV_MACHINE_ENTRY: "builder /Users/dev/green-goods" });
   assert.equal(runs, 4);
@@ -870,6 +968,72 @@ test("a receipt covers the environment a check runs with, not only the plan", as
   // The store keeps a digest of the environment, never its values.
   await run({ ...shell, SECRET_TOKEN: "do-not-store-me" });
   assert.equal(JSON.stringify([...receiptStore.values()]).includes("do-not-store-me"), false);
+});
+
+function forbiddenFingerprint(options) {
+  return Object.defineProperty(options, "ignoredConfiguration", {
+    get() { throw new Error("fictional fingerprint unavailable"); },
+  });
+}
+
+test("fresh execution starts checks without accessing cache-only configuration", async () => {
+  const receiptStore = new Map();
+  let runs = 0;
+  const result = await executePlan(plan(["probe"]), forbiddenFingerprint({
+    receiptStore,
+    runCheck: async () => { runs += 1; return { ok: true, exitCode: 0 }; },
+  }));
+  assert.equal(result.status, "passed");
+  assert.equal(runs, 1);
+  assert.equal(result.results[0].receiptInputs, undefined);
+  assert.equal(receiptStore.size, 0);
+});
+
+test("strict gates run fresh even with receipt reuse requested", async () => {
+  for (const intent of ["readiness", "ship", "merge", "release"]) {
+    const input = plan(["probe"]);
+    input.effectiveIntent = intent;
+    input.receiptPolicy.reuseAllowed = false;
+    const receiptStore = new Map();
+    let runs = 0;
+    const result = await executePlan(input, forbiddenFingerprint({
+      reusePassingReceipts: true,
+      receiptStore,
+      runCheck: async () => { runs += 1; return { ok: true, exitCode: 0 }; },
+    }));
+    assert.equal(result.status, "passed");
+    assert.equal(runs, 1);
+    assert.equal(receiptStore.size, 0);
+  }
+});
+
+test("unavailable fingerprints cannot create or reuse passing receipts", async () => {
+  const receiptStore = new Map();
+  let runs = 0;
+  await assert.rejects(() => executePlan(plan(["probe"]), forbiddenFingerprint({
+    reusePassingReceipts: true,
+    receiptStore,
+    runCheck: async () => { runs += 1; return { ok: true, exitCode: 0 }; },
+  })), /fictional fingerprint unavailable/);
+  assert.equal(runs, 0);
+  assert.equal(receiptStore.size, 0);
+});
+
+test("complete opted-in fingerprints reuse only identical inputs", async () => {
+  const receiptStore = new Map();
+  let runs = 0;
+  const run = (configuration) => executePlan(plan(["probe"]), {
+    reusePassingReceipts: true,
+    receiptStore,
+    ignoredConfiguration: configuration,
+    environment: {},
+    runCheck: async () => { runs += 1; return { ok: true, exitCode: 0 }; },
+  });
+  await run("sha256:fictional-one");
+  assert.equal((await run("sha256:fictional-one")).results[0].reused, true);
+  await run("sha256:fictional-two");
+  assert.equal(runs, 2);
+  assert.equal(receiptStore.size, 2);
 });
 
 test("a receipt covers the git-ignored root .env files that builds and tests read", async (t) => {
@@ -1338,4 +1502,38 @@ test("local gate checks mark themselves so package suites still take the machine
   );
   assert.equal(result.ok, true);
   assert.equal(result.output, "true 1");
+});
+
+test("one gate at a time: a long plan waits for the machine gate slot; short, CI and nested runs skip it", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "gate-lease-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const directory = join(root, "gate");
+  const plan = { status: "ready", effectiveIntent: "push", budget: { estimatedWallSeconds: 77 } };
+  const lines = [];
+  const take = (environment, gatePlan = plan, freshSeconds = undefined) =>
+    ciLocal.takeGateLease(gatePlan, {
+      environment,
+      freshSeconds,
+      directory,
+      acquire: (options) => acquireTestLease({ ...options, pollMs: 10 }),
+      report: (line) => lines.push(line),
+    });
+
+  assert.equal((await take({ CI: "true", GITHUB_ACTIONS: "true" })).status, "skipped");
+  // A check of a running gate that starts another gate must not wait for its parent's slot.
+  assert.equal((await take({ GREEN_GOODS_LOCAL_GATE: "1" })).status, "skipped");
+  assert.equal((await take({}, { ...plan, budget: { estimatedWallSeconds: 12 } })).status, "skipped");
+  // A long plan whose checks all reuse receipts has nothing fresh to run.
+  assert.equal((await take({}, plan, 0)).reason, "too little of the plan runs fresh to queue");
+
+  const first = await take({});
+  assert.equal(first.status, "acquired");
+  const second = await take({ GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS: "1" });
+  assert.equal(second.status, "timeout");
+  assert.match(second.reason, /^gate lease: gave up .* machine gate slot held by pid \d+ \(a push gate in .*GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS/);
+  assert.ok(lines.some((line) => line.startsWith("gate lease: waiting for a machine gate slot (1 total) held by pid")));
+  first.release();
+  const third = await take({});
+  assert.equal(third.status, "acquired");
+  third.release();
 });

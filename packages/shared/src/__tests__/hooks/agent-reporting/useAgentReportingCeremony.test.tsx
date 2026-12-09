@@ -1,4 +1,5 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createElement, Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { encodeFunctionData } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReportingProofMessage } from "../../../modules/agent-reporting/proof";
@@ -8,7 +9,8 @@ import { readCeremony, writeCeremony } from "../../../hooks/agent-reporting/cere
 import { resumeGrantInstallation } from "../../../hooks/agent-reporting/useGrantInstallation";
 import type { ContractCall, TransactionSender } from "../../../modules/transactions/types";
 import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
-import { renderHookWithProviders } from "../../test-utils/render-helpers";
+import { registerTelemetrySink } from "../../../modules/app/telemetry-sink";
+import { createTestWrapper, renderHookWithProviders } from "../../test-utils/render-helpers";
 import { ACCOUNT, FakeAgent, OTHER_ACCOUNT, TX_HASH, workEnvelope } from "./fake-agent";
 
 const mocks = vi.hoisted(() => ({
@@ -119,6 +121,30 @@ let agent: FakeAgent;
 function render() {
   return renderHookWithProviders(() =>
     useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 })
+  );
+}
+
+/**
+ * As the app does when an account new to this device signs in: the page is remounted from a
+ * layout effect, after the commit that brought the account, so its own effects run once first.
+ */
+function renderRemounting() {
+  const Providers = createTestWrapper();
+  function Remount({ children }: { children: ReactNode }) {
+    const account = mocks.account;
+    const seen = useRef(account);
+    const [generation, setGeneration] = useState(0);
+    useLayoutEffect(() => {
+      if (seen.current === account) return;
+      seen.current = account;
+      setGeneration((current) => current + 1);
+    }, [account]);
+    return createElement(Providers, null, createElement(Fragment, { key: generation }, children));
+  }
+  return renderHook(
+    () =>
+      useAgentReportingCeremony("request-0123456789abcdef", { client: agent.client(), pollMs: 10 }),
+    { wrapper: Remount }
   );
 }
 
@@ -359,9 +385,15 @@ describe("reporting ceremony page", () => {
     expect(opened()).toHaveLength(2);
   });
 
-  it("leaves no mark when the account is let go before the link was opened", async () => {
+  it("signs the browser out before the link is opened, and the next account proves for itself", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
     const first = render();
-    await act(() => first.result.current.changeAccount());
+    await act(async () => expect(await first.result.current.changeAccount()).toBe(true));
+    // Signing out before Continue asks the Agent for nothing and signs nothing.
+    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+    expect(agent.calls).toEqual([]);
+    expect(mocks.signMessage).not.toHaveBeenCalled();
     first.unmount();
     mocks.account = OTHER_ACCOUNT;
     const second = render();
@@ -369,6 +401,17 @@ describe("reporting ceremony page", () => {
     // Nothing continued by itself: the start screen, with its warning for in-app browsers, stays.
     expect(second.result.current.stage).toBe("intro");
     expect(opened()).toHaveLength(0);
+
+    await act(() => second.result.current.start());
+    await act(() => second.result.current.prove());
+    const proof = (await agent.client().challenge("ch-1")).proof;
+    expect(mocks.signMessage).toHaveBeenCalledExactlyOnceWith({
+      message: buildReportingProofMessage(proof, OTHER_ACCOUNT),
+    });
+    expect(second.result.current).toMatchObject({
+      stage: "pairing",
+      linkedAccount: OTHER_ACCOUNT,
+    });
   });
 
   it("returns to its account step when the account created there is new to this device", async () => {
@@ -383,17 +426,117 @@ describe("reporting ceremony page", () => {
     first.unmount();
     mocks.account = OTHER_ACCOUNT;
     const second = render();
-    await waitFor(() => expect(second.result.current.stage).toBe("connect"));
+    // The new passkey signs the account step too: one press, with no Sign to Continue after it.
+    await waitFor(() => expect(second.result.current.stage).toBe("pairing"));
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
 
     // Signing with it is the end of choosing: a reload afterwards waits for Continue again.
-    await act(() => second.result.current.prove());
-    expect(second.result.current.stage).toBe("pairing");
     second.unmount();
     const third = render();
     await act(async () => {});
     expect(third.result.current.stage).toBe("intro");
     expect(opened()).toHaveLength(2);
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs the account step as soon as Use Passkey connects, and a wallet still asks to sign", async () => {
+    mocks.account = null;
+    const passkey = render();
+    await act(() => passkey.result.current.start());
+    expect(passkey.result.current.stage).toBe("connect");
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    await act(() => passkey.result.current.connectPasskey());
+    act(() => passkey.rerender());
+    await waitFor(() => expect(passkey.result.current.stage).toBe("review"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    passkey.unmount();
+
+    // A wallet connected on the account step leaves Sign to Continue to the person.
+    agent = new FakeAgent();
+    window.sessionStorage.clear();
+    mocks.account = null;
+    const other = render();
+    await act(() => other.result.current.start());
+    act(() => other.result.current.connectWallet());
+    mocks.account = ACCOUNT;
+    act(() => other.rerender());
+    await act(async () => {});
+    expect(other.result.current.stage).toBe("connect");
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("proves once, from the remounted page, when the passkey is an account new to this device", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    mocks.account = null;
+    const { result, rerender } = renderRemounting();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = OTHER_ACCOUNT;
+    });
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    // The page that was about to go asks for nothing; the remounted one proves, with no Continue.
+    await waitFor(() => expect(result.current.stage).toBe("pairing"));
+    expect(mocks.signMessage).toHaveBeenCalledTimes(1);
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
+  });
+
+  it("leaves Sign to Continue on the step when the browser refuses the second passkey prompt", async () => {
+    mocks.account = null;
+    const { result, rerender } = render();
+    await act(() => result.current.start());
+    mocks.loginWithPasskey.mockImplementationOnce(async () => {
+      mocks.account = ACCOUNT;
+    });
+    mocks.signMessage.mockRejectedValueOnce(
+      Object.assign(new Error("User rejected the request."), { code: 4001 })
+    );
+    await act(() => result.current.connectPasskey());
+    act(() => rerender());
+    await waitFor(() => expect(result.current.error).toBe("declined"));
+    expect(result.current.stage).toBe("connect");
+    expect(result.current.account).toBe(ACCOUNT);
+  });
+
+  it("opens the report's signing in place once the chat confirms it, after linking for that report", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.stage).toBe("linked"));
+    expect(result.current.continuesToSigning).toBe(true);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toEqual([]);
+
+    // Publish is pressed in the chat and the report is ready to sign.
+    agent.carriesOn = "ready";
+    await waitFor(() => expect(result.current.stage).toBe("review"));
+    expect(result.current.purpose).toBe("publish_work");
+    expect(result.current.continuesToSigning).toBe(false);
+    expect(agent.requests("POST", "/challenges/ch-1/continue")).toHaveLength(1);
+    // Recognized for the signing request: no second proof.
+    expect(agent.requests("POST", "/challenges/ch-1/proof")).toHaveLength(1);
+  });
+
+  it("ends at Account linked when the page can no longer carry on", async () => {
+    agent.purpose = "link_account";
+    agent.boundAccount = null;
+    const { result } = render();
+    await act(() => result.current.start());
+    await act(() => result.current.prove());
+    agent.challengeState = "paired";
+    agent.carriesOn = "waiting";
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(true));
+    agent.challengeGone = true;
+    await waitFor(() => expect(result.current.continuesToSigning).toBe(false));
+    expect(result.current.stage).toBe("linked");
+    expect(result.current.error).toBeNull();
   });
 
   it("stays on its start after a sign-in that connected no account", async () => {
@@ -458,6 +601,23 @@ describe("reporting ceremony page", () => {
     expect(result.current.error).toBe("wrong_account");
   });
 
+  it("never lets the account the browser switched to publish what another account proved", async () => {
+    const calls = wallet("send");
+    const first = render();
+    await reachReview(first.result);
+    await act(() => first.result.current.changeAccount());
+    // Another account signing in remounts every screen; the page resumes the session it proved.
+    first.unmount();
+    mocks.account = OTHER_ACCOUNT;
+    const { result } = render();
+    await waitFor(() => expect(result.current.stage).toBe("review"));
+    expect(result.current.sessionAccount).toBe(ACCOUNT);
+    await act(() => result.current.publish());
+    expect(result.current.error).toBe("wrong_account");
+    expect(agent.requests("POST", "/operations/op-1/attempts")).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   it("sends exactly the frozen attestation, reports its hash once, and follows it to publication", async () => {
     const calls = wallet("send");
     const { result } = render();
@@ -480,6 +640,40 @@ describe("reporting ceremony page", () => {
 
     agent.operation = { ...agent.operation, state: "published", transactionHash: TX_HASH };
     await waitFor(() => expect(result.current.stage).toBe("published"));
+  });
+
+  // PRD-1568: Safe{Wallet} answers with its proposal's hash, which the page has already reported
+  // as a transaction by the time the sender knows it is a proposal. It then says which it was.
+  it("tells the Agent a Safe only proposed the report, after the hash it reported", async () => {
+    const SAFE_TX = `0x${"5a".repeat(32)}` as const;
+    mocks.sender = {
+      authMode: "wallet",
+      supportsSponsorship: false,
+      supportsBatching: false,
+      async sendContractCall(_call, options) {
+        await options?.onBeforeBroadcast?.();
+        await options?.onBroadcastReference?.({ kind: "transaction", hash: SAFE_TX });
+        options?.onAwaiting?.("safe-signers");
+        return {
+          hash: SAFE_TX,
+          sponsored: false,
+          confirmation: "pending",
+          awaiting: "safe-signers",
+        };
+      },
+    };
+    const { result } = render();
+    await reachReview(result);
+    await act(() => result.current.publish());
+
+    expect(
+      agent.requests("POST", "/operations/op-1/outcome").map((request) => request.body?.outcome)
+    ).toEqual([
+      { kind: "broadcast", transactionHash: SAFE_TX },
+      { kind: "safe_proposal", safeTxHash: SAFE_TX },
+    ]);
+    expect(result.current.stage).toBe("submitted");
+    expect(result.current.error).toBeNull();
   });
 
   it("keeps checking a send it can't confirm and shows the chain's answer once it settles", async () => {
@@ -509,16 +703,66 @@ describe("reporting ceremony page", () => {
     expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
   });
 
-  it("reports a declined wallet prompt as not sent", async () => {
-    wallet("decline");
-    const { result } = render();
-    await reachReview(result);
-    await act(() => result.current.publish());
-    expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
-      kind: "rejected_before_send",
-      reason: "user_rejected",
+  it("reports a declined wallet prompt as not sent, and records it (PRD-1508)", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
     });
-    expect(result.current.stage).toBe("not_sent");
+    try {
+      wallet("decline");
+      const { result } = render();
+      await reachReview(result);
+      await act(() => result.current.publish());
+      expect(agent.requests("POST", "/operations/op-1/outcome")[0]?.body?.outcome).toEqual({
+        kind: "rejected_before_send",
+        reason: "user_rejected",
+      });
+      expect(result.current.stage).toBe("not_sent");
+      // The page's main act did not go: recorded by the stage it landed on, with what it was for.
+      expect(failures).toEqual([
+        expect.objectContaining({
+          page: "reporting",
+          failure: "not_sent",
+          purpose: "publish_work",
+        }),
+      ]);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("records a publish that did not go once when it happens, not again when the page reopens on it", async () => {
+    const failures: Record<string, unknown>[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "agent_ceremony_failed") failures.push(properties);
+      },
+      isReady: () => true,
+    });
+    try {
+      // The page opens while the Agent still prepares the report, and its check sees it fail.
+      agent.operation = { ...agent.operation, state: "preparing" };
+      const opened = render();
+      await act(() => opened.result.current.start());
+      await act(() => opened.result.current.prove());
+      await waitFor(() => expect(opened.result.current.stage).toBe("loading"));
+      agent.operation = { ...agent.operation, state: "failed", failureCode: "preparation_failed" };
+      await waitFor(() => expect(opened.result.current.stage).toBe("failed"));
+      expect(failures).toEqual([expect.objectContaining({ failure: "failed", stage: "loading" })]);
+      opened.unmount();
+
+      // Reopened later, the page lands on the same failure: nothing new happened here.
+      const reopened = render();
+      await act(() => reopened.result.current.start());
+      await act(() => reopened.result.current.prove());
+      await waitFor(() => expect(reopened.result.current.stage).toBe("failed"));
+      expect(failures).toHaveLength(1);
+    } finally {
+      unregister();
+    }
   });
 
   it("refuses an envelope that no longer matches its own digest before reserving anything", async () => {
@@ -538,7 +782,7 @@ describe("reporting ceremony page", () => {
     expect(calls).toEqual([]);
   });
 
-  it("replays an outcome it could not deliver, with the same key, after a reload", async () => {
+  it("replays an outcome it could not deliver unchanged after the browser switches accounts, and sends it for no one else", async () => {
     wallet("send");
     agent.dropOutcomes = 2;
     const first = render();
@@ -546,8 +790,13 @@ describe("reporting ceremony page", () => {
     await act(() => first.result.current.publish());
     expect(first.result.current.stage).toBe("submitted");
     expect(agent.operation.state).toBe("prepared");
+    // Signing the browser out lets go of its account, never of the send.
+    await act(() => first.result.current.changeAccount());
+    expect(first.result.current.stage).toBe("submitted");
     first.unmount();
 
+    // Another account signing in remounts the page, which reports the send as it was.
+    mocks.account = OTHER_ACCOUNT;
     const { result } = render();
     await waitFor(() => expect(result.current.stage).toBe("submitted"));
     const outcomes = agent.requests("POST", "/operations/op-1/outcome");
@@ -558,20 +807,48 @@ describe("reporting ceremony page", () => {
       outcome: { kind: "broadcast", transactionHash: TX_HASH },
     });
     expect(agent.operation.state).toBe("reconciling");
+    // Its author is the envelope's, frozen by the Agent and settled by the chain. The page's part
+    // is to report the send as it was, never send it again for the account now connected, and
+    // follow it until it settles.
+    await act(() => result.current.publish());
+    expect(result.current.error).toBe("wrong_account");
+    agent.operation = { ...agent.operation, state: "published", transactionHash: TX_HASH };
+    await waitFor(() => expect(result.current.stage).toBe("published"));
+    expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
   });
 
   it("resumes its own session after a refresh without opening a new challenge", async () => {
+    // A link opened fresh has nothing to resume.
     const first = render();
+    expect(first.result.current.resuming).toBe(false);
     await reachReview(first.result);
     first.unmount();
 
+    // Until the Agent answers, the start screen may stand for a request that has moved on.
+    let answer = () => {};
+    agent.accessReply = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     agent.calls.length = 0;
     const { result } = render();
+    expect(result.current).toMatchObject({ stage: "intro", resuming: true });
+    await act(async () => answer());
     await waitFor(() => expect(result.current.stage).toBe("review"));
+    expect(result.current.resuming).toBe(false);
     expect(agent.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       "GET /access/current",
       "GET /drafts/d-1",
     ]);
+  });
+
+  it("leaves a refreshed tab on its start, with nothing to resume, once its session has ended", async () => {
+    writeCeremony("request-0123456789abcdef", { accessId: "acc-1" });
+    agent.accessEnded = true;
+    const { result } = render();
+    expect(result.current.resuming).toBe(true);
+    await waitFor(() => expect(result.current.resuming).toBe(false));
+    expect(result.current.stage).toBe("intro");
+    expect(readCeremony("request-0123456789abcdef")).toBeNull();
   });
 
   it("prepares the first report without signing, then reserves before the owner enables and publishes", async () => {
@@ -631,6 +908,26 @@ describe("reporting ceremony page", () => {
     expect(
       agent.requests("POST", "/execution-grants/g-1/activation/outcome").at(-1)?.body
     ).toMatchObject({ idempotencyKey: "at-1:uncertain", outcome: { userOperationHash: TX_HASH } });
+  });
+
+  it("never lets the account the browser switched to allow a permission another account proved", async () => {
+    wallet("send");
+    const first = render();
+    await reachGrant(first.result);
+    // The first report is prepared for the account that proved; nothing is signed yet.
+    await act(() => first.result.current.installGrant());
+    await act(() => first.result.current.changeAccount());
+    // Another account signing in remounts every screen; the page resumes what was prepared.
+    first.unmount();
+    mocks.account = OTHER_ACCOUNT;
+    const { result } = render();
+    await waitFor(() => expect(result.current.resource?.title).toBe("Planted seedlings"));
+    expect(result.current.stage).toBe("grant_ready");
+    await act(() => result.current.installGrant());
+    expect(result.current.error).toBe("wrong_account");
+    // Refused before the activation is reserved or anyone is asked to sign.
+    expect(agent.requests("POST", "/execution-grants/g-1/activation/attempts")).toEqual([]);
+    expect(mocks.sendActivation).not.toHaveBeenCalled();
   });
 
   it("reports an owner decline before delegate signing and closes the grant", async () => {

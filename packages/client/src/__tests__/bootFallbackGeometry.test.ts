@@ -40,6 +40,10 @@ const LAUNCH_ERROR_SOURCE = readFileSync(
   resolve(process.cwd(), "src/components/Errors/AppLaunchError.tsx"),
   "utf8"
 );
+const LOGO_SCREENS_CSS = readFileSync(
+  resolve(process.cwd(), "src/styles/logo-screens.css"),
+  "utf8"
+);
 
 /** Hex for a theme.css `--name: R G B;` triple (the boot fallback format). */
 function themeRgbToHex(varName: string): string {
@@ -248,8 +252,11 @@ interface ScenePair {
 // Match Tailwind's rem units, not their 16px-default conversions: browser text settings must
 // scale the static scene and React by the same amount.
 const SCENE_PAIRS: ScenePair[] = [
+  // Both split the free space inside the safe area: Chrome on Android lays a reloading
+  // installed app out between the system bars and then under them, with insets to match.
   {
-    classLiteral: "min-h-screen flex flex-col items-center bg-bg-white-0 px-4 py-2",
+    classLiteral:
+      "min-h-screen flex flex-col items-center bg-bg-canvas px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-[calc(0.5rem+var(--safe-area-bottom))]",
     source: "scaffold",
     selector: ".boot-pwa-shell",
     boot: [
@@ -257,7 +264,9 @@ const SCENE_PAIRS: ScenePair[] = [
       "flex-direction: column; /* flex-col */",
       "align-items: center; /* items-center */",
       "min-height: 100vh; /* min-h-screen */",
-      "padding: 0.5rem 1rem; /* py-2 px-4 */",
+      "padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)); /* pt-[calc(0.5rem+env(safe-area-inset-top,0px))] */",
+      "padding-inline: 1rem; /* px-4 */",
+      "padding-bottom: calc(0.5rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))); /* pb-[calc(0.5rem+var(--safe-area-bottom))] */",
     ],
   },
   {
@@ -358,6 +367,60 @@ describe("installed app loading scene parity", () => {
     expect(INDEX_HTML).toMatch(
       /class="boot-pwa-content">\s*<div class="boot-pwa-logo-slot"[^>]*>[\s\S]*?<\/div>\s*<div class="boot-pwa-message-slot"[^>]*>[\s\S]*?<\/div>\s*<div class="boot-pwa-stack">\s*<div class="boot-pwa-action-slot"[^>]*>[\s\S]*?<\/div>\s*<div class="boot-pwa-note-slot"[^>]*>[\s\S]*?<\/div>\s*<div class="boot-pwa-zone"[^>]*><\/div>\s*<div class="boot-pwa-link"[^>]*><\/div>/
     );
+  });
+});
+
+/** The body of the block a header opens, with its whitespace removed for comparison. */
+function blockBody(css: string, header: string): string {
+  const start = css.indexOf(`${header} {`);
+  if (start === -1) throw new Error(`No ${header} block`);
+  const open = css.indexOf("{", start);
+  let depth = 1;
+  let index = open + 1;
+  while (index < css.length && depth > 0) {
+    if (css[index] === "{") depth += 1;
+    else if (css[index] === "}") depth -= 1;
+    index += 1;
+  }
+  return css.slice(open + 1, index - 1).replace(/\s+/g, "");
+}
+
+// The loading screen and the scaffold breathe as one, so moving from one to the other never
+// restarts or changes the breath (DL-170).
+describe("the logo screens' breath", () => {
+  it("runs the loading screen on the scaffold's keyframes and easing token, without reduced motion", () => {
+    expect(blockBody(BOOT_CSS, "@keyframes boot-breathe")).toBe(
+      blockBody(LOGO_SCREENS_CSS, "@keyframes logo-breathe")
+    );
+    // The static scene paints before the stylesheet, so its fallback is the token's own value.
+    const easing = THEME_SOURCE.match(/--spring-effects-easing:\s*([^;]+);/)?.[1];
+    expect(easing).toMatch(/^cubic-bezier\(/);
+    expect(ruleBody(BOOT_CSS, '.boot-pwa-shell[aria-busy="true"] .boot-pwa-content img')).toContain(
+      `animation: boot-breathe 2.4s var(--spring-effects-easing, ${easing}) infinite;`
+    );
+    expect(ruleBody(LOGO_SCREENS_CSS, ".logo-breathe")).toContain(
+      "animation: logo-breathe 2.4s var(--spring-effects-easing) infinite;"
+    );
+    // Under reduced motion the logo holds still, as animation.css holds every animation.
+    expect(BOOT_CSS).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.boot-pwa-shell\[aria-busy="true"\] \.boot-pwa-content img \{/
+    );
+    expect(LOGO_SCREENS_CSS).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.logo-breathe \{/
+    );
+  });
+
+  it("starts both on the page's clock, one breath apart at most", () => {
+    expect(INDEX_HTML).toContain("var BREATHE_MS = 2400;");
+    expect(INDEX_HTML).toContain('"--boot-breathe-delay", -(now % BREATHE_MS) + "ms"');
+    expect(SCAFFOLD_SOURCE).toContain("const BREATHE_MS = 2400;");
+    expect(SCAFFOLD_SOURCE).toContain("`${-(performance.now() % BREATHE_MS)}ms`");
+  });
+
+  it("is the motion every busy logo screen uses", () => {
+    expect(SCAFFOLD_SOURCE).toContain('breathe && "logo-breathe"');
+    expect(SCAFFOLD_SOURCE).not.toContain("animate-pulse");
+    expect(LAUNCH_ERROR_SOURCE).toContain("<SplashScaffold breathe");
   });
 });
 
@@ -490,9 +553,77 @@ describe("boot skeleton geometry parity", () => {
     );
     expect(BOOT_CSS).toContain("margin-top: 16px; /* mt-4 */");
     expect(BOOT_CSS).toContain("margin-top: 24px; /* mt-6 */");
-    expect(BOOT_CSS).toContain("height: 44px; /* hero actions row (pill height) */");
+    expect(BOOT_CSS).toContain("height: 48px; /* hero actions row (the lg button) */");
     expect(BOOT_CSS).toContain(
       '[data-boot-hero="banner"] .boot-editorial-card .boot-skeleton-action'
     );
+  });
+
+  // Where the build hands the shell a page's hero copy, the shell draws the real title, lede,
+  // actions and header links. Each is set as the app sets it, so the app takes over a page
+  // that is already drawn; a change to either side fails here.
+  it("sets the real hero's type as the hero, its atoms, the header and the button do", () => {
+    const rule = (selector: string) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const match = BOOT_CSS.match(new RegExp(`\\n {6}${escaped} \\{([^}]*)\\}`));
+      if (!match) throw new Error(`Missing ${selector} rule`);
+      return match[1];
+    };
+
+    // The title and lede take their sizes from the line boxes pinned above.
+    expect(ATOMS_SOURCE).toContain('"font-serif font-normal"');
+    expect(ATOMS_SOURCE).toContain("tracking-[-0.018em]");
+    expect(rule(".boot-hero-title")).toContain("font-size: calc(var(--boot-title-lh) / 1.04);");
+    expect(rule(".boot-hero-title")).toContain("line-height: var(--boot-title-lh);");
+    expect(rule(".boot-hero-title")).toContain("letter-spacing: -0.018em;");
+    expect(ATOMS_SOURCE).toContain('"font-serif italic text-primary-dark"');
+    expect(rule(".boot-hero-title em")).toContain("font-style: italic;");
+    expect(HERO_SOURCE).toContain('"mt-4 max-w-prose"');
+    expect(rule(".boot-hero-lede")).toContain("font-size: calc(var(--boot-lede-lh) / 1.6);");
+    expect(rule(".boot-hero-lede")).toContain("margin-top: 16px !important;");
+    expect(rule(".boot-hero-lede")).toContain("max-width: 65ch;");
+
+    expect(ATOMS_SOURCE).toContain(
+      '"font-mono text-[11px] font-medium uppercase tracking-[0.16em]"'
+    );
+    expect(HERO_SOURCE).toContain('<EditorialKicker className="mb-3">');
+    const kicker = rule(".boot-hero-kicker");
+    for (const declaration of [
+      "font-size: 11px;",
+      "font-weight: 500;",
+      "letter-spacing: 0.16em;",
+      "text-transform: uppercase;",
+      "margin-bottom: 12px !important;",
+    ]) {
+      expect(kicker).toContain(declaration);
+    }
+
+    expect(HERO_SOURCE).toContain('"mt-6 flex flex-wrap items-center gap-3"');
+    expect(rule(".boot-hero-actions")).toContain("gap: 12px;");
+    expect(rule(".boot-hero-actions")).toContain("margin-top: 24px;");
+
+    // The shared button's lg and md blocks and insets (3rem and 1.25rem, 2.75rem and 1rem).
+    expect(THEME_SOURCE).toContain("--gg-button-block: var(--gg-button-block-lg, 3rem);");
+    expect(THEME_SOURCE).toContain("padding-inline: var(--gg-button-inline-lg, 1.25rem);");
+    expect(THEME_SOURCE).toContain("--gg-button-block: var(--gg-button-block-md, 2.75rem);");
+    expect(THEME_SOURCE).toContain("padding-inline: var(--gg-button-inline-md, 1rem);");
+    expect(THEME_SOURCE).toContain("--gg-button-weight: var(--font-weight-semibold, 600);");
+    expect(rule(".boot-hero-button")).toContain("min-height: 48px; /* --gg-button-block-lg */");
+    expect(rule(".boot-hero-button")).toContain("padding: 11px 20px;");
+    expect(rule(".boot-hero-button")).toContain("font-weight: 600;");
+    expect(rule('.boot-hero-button[data-size="md"]')).toContain(
+      "min-height: 44px; /* --gg-button-block-md */"
+    );
+    expect(rule('.boot-hero-button[data-size="md"]')).toContain("padding: 9px 16px;");
+
+    expect(HEADER_SOURCE).toContain('"hidden items-center gap-2 md:flex"');
+    expect(HEADER_SOURCE).toContain(
+      '"rounded-lg px-2 py-2 text-base font-medium transition-colors lg:px-3 lg:text-xl"'
+    );
+    expect(rule(".boot-editorial-nav[data-hero-copy]")).toContain("gap: 8px;");
+    expect(rule(".boot-hero-nav-link")).toContain("padding: 8px;");
+    expect(rule(".boot-hero-nav-link")).toContain("font-size: 16px;");
+    expect(scopeCss("lg")).toContain("padding: 8px 12px; /* lg:px-3 */");
+    expect(scopeCss("lg")).toContain("font-size: 20px; /* lg:text-xl */");
   });
 });

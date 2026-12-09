@@ -27,6 +27,7 @@ import {
   COMMITMENT_UNIT_LABEL_MAX_LENGTH,
 } from "../../modules/commitment-pooling/metadata";
 import { MAX_LINKED_WORKS_PER_COMMITMENT } from "../../modules/commitment-pooling/acts";
+import { parseUsdcRewardAmount } from "../../modules/commitment-pooling/reward-legs";
 import { parseUsdCents } from "../../modules/wallet/good-dollar-price";
 
 /**
@@ -95,20 +96,22 @@ const confirmerAddressSchema = addressSchema.refine(
  * message: it says the missing thing in its own words instead.
  */
 export const COMMITMENT_COMPOSER_ERROR_IDS = {
-  titleRequired: "cockpit.garden.pool.seed.error.titleRequired",
-  titleTooLong: "cockpit.garden.pool.seed.error.titleTooLong",
-  unitRequired: "cockpit.garden.pool.seed.error.unitRequired",
-  unitTooLong: "cockpit.garden.pool.seed.error.unitTooLong",
-  noteTooLong: "cockpit.garden.pool.seed.error.noteTooLong",
-  confirmersTooMany: "cockpit.garden.pool.seed.error.confirmersTooMany",
-  thresholdAtLeastOne: "cockpit.garden.pool.seed.error.thresholdAtLeastOne",
-  thresholdAboveGroup: "cockpit.garden.pool.seed.error.thresholdAboveGroup",
-  considerationSource: "cockpit.garden.pool.seed.error.considerationSource",
-  considerationToken: "cockpit.garden.pool.seed.error.considerationToken",
-  considerationAmount: "cockpit.garden.pool.seed.error.considerationAmount",
-  countAtLeastOne: "cockpit.garden.pool.seed.error.countAtLeastOne",
-  countTooMany: "cockpit.garden.pool.seed.error.countTooMany",
-  considerationUsd: "cockpit.garden.pool.seed.error.considerationUsd",
+  titleRequired: "hub.garden.pool.seed.error.titleRequired",
+  titleTooLong: "hub.garden.pool.seed.error.titleTooLong",
+  unitRequired: "hub.garden.pool.seed.error.unitRequired",
+  unitTooLong: "hub.garden.pool.seed.error.unitTooLong",
+  noteTooLong: "hub.garden.pool.seed.error.noteTooLong",
+  confirmersTooMany: "hub.garden.pool.seed.error.confirmersTooMany",
+  thresholdAtLeastOne: "hub.garden.pool.seed.error.thresholdAtLeastOne",
+  thresholdAboveGroup: "hub.garden.pool.seed.error.thresholdAboveGroup",
+  considerationSource: "hub.garden.pool.seed.error.considerationSource",
+  considerationToken: "hub.garden.pool.seed.error.considerationToken",
+  considerationAmount: "hub.garden.pool.seed.error.considerationAmount",
+  countAtLeastOne: "hub.garden.pool.seed.error.countAtLeastOne",
+  countTooMany: "hub.garden.pool.seed.error.countTooMany",
+  considerationUsd: "hub.garden.pool.seed.error.considerationUsd",
+  rewardUsdcAmount: "hub.garden.pool.seed.error.rewardUsdcAmount",
+  usdcRequestOnly: "hub.garden.pool.seed.error.usdcRequestOnly",
 } as const;
 
 /** Static English; the view renders its own translated messages. */
@@ -153,8 +156,10 @@ export const commitmentComposerSchema = z
     dueInDays: z.number().int().positive("Give it an end"),
     /** Which season or campaign holds it. "0" is neither. Decimal, for the form's sake. */
     cycleId: z.string().regex(/^\d+$/, "Choose where it runs"),
-    /** Who can take it up. Only a request may ask stewards to review that. */
+    /** Whether a claimant needs the steward's approval. */
     claimMode: z.enum(["OPEN", "APPROVAL_GATED"]),
+    /** Protocol Requests can be taken up by an individual or on behalf of a garden. */
+    claimType: z.enum(["INDIVIDUAL", "GARDEN"]).optional(),
     /** The garden actions this needs, each with its approved count. Garden work only. */
     requirements: z.array(requirementSchema).max(MAX_COMMITMENT_REQUIREMENTS, "Too many rows"),
     openTeam: z.boolean(),
@@ -181,6 +186,13 @@ export const commitmentComposerSchema = z
      * While set it stands in for `considerationAmount`, converted at Create.
      */
     considerationUsd: z.string().trim().optional(),
+    /**
+     * Match a G$ reward set in dollars with the same dollars in USDC, paid from the
+     * garden's Safe once it's kept (seeding only, PRD-1556). Absent is G$ only.
+     */
+    rewardMatchedUsdc: z.boolean().optional(),
+    /** Exact USDC units on an individual Request, alone or with Celo settlement. */
+    rewardUsdcAmount: z.string().trim().optional(),
   })
   .superRefine((values, context) => {
     if (values.kind === "GARDEN_WORK") {
@@ -220,6 +232,28 @@ export const commitmentComposerSchema = z
         path: ["confirmationThreshold"],
         message: COMMITMENT_COMPOSER_ERROR_IDS.thresholdAboveGroup,
       });
+    }
+    if (values.rewardUsdcAmount !== undefined) {
+      if (
+        (values.considerationRail !== "ARBITRUM_EXTERNAL" &&
+          values.considerationRail !== "CELO_SETTLEMENT") ||
+        values.direction !== "REQUEST" ||
+        values.claimType === "GARDEN" ||
+        values.rewardMatchedUsdc
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["rewardUsdcAmount"],
+          message: COMMITMENT_COMPOSER_ERROR_IDS.usdcRequestOnly,
+        });
+      } else if (parseUsdcRewardAmount(values.rewardUsdcAmount) === null) {
+        context.addIssue({
+          code: "custom",
+          path: ["rewardUsdcAmount"],
+          message: COMMITMENT_COMPOSER_ERROR_IDS.rewardUsdcAmount,
+        });
+      }
+      if (values.considerationRail === "ARBITRUM_EXTERNAL") return;
     }
     if (values.considerationRail === "ARBITRUM_EXTERNAL") {
       if (!addressSchema.safeParse(values.considerationSource).success) {

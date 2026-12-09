@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { createCommandRunner, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
 import { resolveBrowser } from './browser.js';
 import { executeE2e, resolveE2e } from './test-e2e.js';
@@ -155,9 +160,13 @@ test('E2E rejects unknown flags and preset overrides before startup', () => {
   assert.deepEqual(resolveE2e(['--', '--grep', 'focus']).rest, ['--grep', 'focus']);
 });
 
-test('QA pull preserves valid run selector limits and rejects zero stale days', () => {
-  for (const run of ['run-0', 'run-1000000', 'run-01']) assert.throws(() => resolveQa(['pull', '--run', run]));
-  assert.ok(resolveQa(['pull', '--run', 'run-999999']));
+test('QA validates scoped run selectors, run IDs and stale days', () => {
+  for (const run of ['run-0', 'run-1000000', 'run-01', 'open:staging', 'latest-closed:', 'open:beta:local']) {
+    assert.throws(() => resolveQa(['pull', '--run', run]));
+  }
+  for (const run of ['run-999999', 'open:production', 'latest-closed:local']) {
+    assert.deepEqual(resolveQa(['pull', '--run', run])[0].args, ['scripts/agents/qa-state-pull.ts', '--run', run]);
+  }
   for (const command of ['status', 'report']) assert.throws(() => resolveQa([command, ...(command === 'report' ? ['--slug', 'sample'] : []), '--stale-days', '0']));
   assert.ok(resolveQa(['status', '--stale-days', '30.0']));
 });
@@ -192,11 +201,11 @@ test('exploration accepts only a replayable unsigned seed and preserves it throu
 
 test('qualified reports reject missing, skipped, failed, stale and retried scenarios', async () => {
   const { assertQualifiedReport } = await import('./test-e2e.js');
-  // The passkey preset needs the server-rejection case and both account-step journeys.
+  // The passkey preset needs the server-rejection case and the three account-step journeys.
   const passkeyCase = () => ({ projectName: 'passkey-mock', results: [{ status: 'passed', retry: 0 }] });
   const passed = {
-    stats: { startTime: '2026-10-05T00:00:00Z', expected: 3, skipped: 0, unexpected: 0, flaky: 0 },
-    errors: [], suites: [{ specs: [{ tests: Array.from({ length: 3 }, passkeyCase) }] }],
+    stats: { startTime: '2026-10-05T00:00:00Z', expected: 4, skipped: 0, unexpected: 0, flaky: 0 },
+    errors: [], suites: [{ specs: [{ tests: Array.from({ length: 4 }, passkeyCase) }] }],
   };
   assert.doesNotThrow(() => assertQualifiedReport(passed, 'passkey', 0));
   for (const patch of [{ expected: 0 }, { skipped: 1 }, { unexpected: 1 }, { flaky: 1 }]) {
@@ -208,4 +217,33 @@ test('qualified reports reject missing, skipped, failed, stale and retried scena
   const retried = structuredClone(passed);
   retried.suites[0].specs[0].tests[0].results[0].retry = 1;
   assert.throws(() => assertQualifiedReport(retried, 'passkey', 0), /incomplete/);
+});
+
+test('a check script reached through a symlinked path still runs its main', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedRoot = path.join(linkDir, 'repo');
+  symlinkSync(REPO_ROOT, linkedRoot, 'dir');
+  const script = path.join(linkedRoot, 'scripts/contracts/check-solidity-test-names.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: REPO_ROOT, encoding: 'utf8' });
+  // Every outcome of the check prints this prefix; a guard that misses prints nothing.
+  assert.match(`${result.stdout}${result.stderr}`, /^check-solidity-test-names: /m);
+});
+
+test('the Bash floor hook still blocks bun test when reached through a symlink', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-hook-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedHook = path.join(linkDir, 'command-policy.mjs');
+  symlinkSync(path.join(REPO_ROOT, 'scripts/harness/command-policy.mjs'), linkedHook);
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'bun test' } });
+  const result = spawnSync(process.execPath, [linkedHook, 'claude'], { cwd: REPO_ROOT, input, encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+});
+
+test('importing a check script whose argv[1] names no file neither throws nor runs it', () => {
+  const script = path.join(REPO_ROOT, 'scripts/contracts/check-solidity-test-names.mjs');
+  const importScript = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', importScript, 'no-such-file'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
 });

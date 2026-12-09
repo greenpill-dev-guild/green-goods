@@ -1,6 +1,10 @@
+import { DOMAIN_TOKEN_SLUG } from "@green-goods/shared/types/domain";
+import { ALL_DOMAINS, DOMAIN_LABELS } from "@green-goods/shared/utils/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { NativeSelect } from "@green-goods/shared/components/Form/ControlPrimitives";
+import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import {
+  isGardenPubliclyVisible,
   type PublicGardenSummary,
   usePublicGardens,
 } from "@green-goods/shared/hooks/public/usePublicGardens";
@@ -19,7 +23,6 @@ import {
   type EditorialDomain,
   EditorialDomainChip,
   EditorialHeading,
-  EditorialKicker,
   EditorialMediaCardSkeleton,
   EditorialSelect,
   type EditorialSelectOption,
@@ -74,21 +77,13 @@ interface DomainEntry {
 
 const DOMAIN_FILTERS: readonly DomainEntry[] = [
   { id: "all", filterId: "all", labelId: "public.actions.domain.all", defaultLabel: "All" },
-  { id: "solar", filterId: "0", labelId: "app.domain.tab.solar", defaultLabel: "Solar" },
-  {
-    id: "agro",
-    filterId: "1",
-    labelId: "app.domain.tab.agro",
-    defaultLabel: "Agroforestry",
-  },
-  {
-    id: "education",
-    filterId: "2",
-    labelId: "app.domain.tab.education",
-    defaultLabel: "Education",
-  },
-  { id: "waste", filterId: "3", labelId: "app.domain.tab.waste", defaultLabel: "Waste" },
-] as const;
+  ...ALL_DOMAINS.map((domain) => ({
+    id: DOMAIN_TOKEN_SLUG[domain],
+    filterId: String(domain),
+    labelId: DOMAIN_LABELS[domain].id,
+    defaultLabel: DOMAIN_LABELS[domain].defaultMessage,
+  })),
+];
 
 function recordMatchesDomain(record: PublicImpactEvidenceRecord, filterId: string): boolean {
   if (filterId === "all") return true;
@@ -109,6 +104,7 @@ export default function ImpactPage() {
   // pagination are pure client-side concerns over a stable dataset.
   const evidence = usePublicImpactEvidence({ pageSize: PUBLIC_IMPACT_RECORD_FETCH_CAP });
   const { data: gardens = [] } = usePublicGardens();
+  const { data: indexedGardens } = useGardens();
   const [activeRecord, setActiveRecord] = useState<PublicImpactEvidenceRecord | null>(null);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [domainFilter, setDomainFilter] = useState<EditorialDomain>("all");
@@ -130,7 +126,12 @@ export default function ImpactPage() {
   // A read that settled without data is unknown, never zero: its markers
   // render as unavailable, and "Not public yet" stays for a confirmed 0.
   const statsUnavailable = !stats.isLoading && stats.data === undefined;
-  const counts = stats.data ?? { gardenCount: 0, fieldNoteCount: 0, attestationCount: 0 };
+  const counts = stats.data ?? {
+    gardenCount: 0,
+    contributorCount: 0,
+    fieldNoteCount: 0,
+    attestationCount: 0,
+  };
 
   const slice = evidence.data;
 
@@ -139,25 +140,27 @@ export default function ImpactPage() {
   // CLAUDE.md — never chain useMemos on the same source).
   const { counted, filteredRecords, pageRecords, totalPages } = useMemo(() => {
     const records = slice?.records ?? [];
+    const domainEntry = DOMAIN_FILTERS.find((d) => d.id === domainFilter);
+    const gardenFilterLower = gardenFilter === "all" ? null : gardenFilter.toLowerCase();
+    // The records the domain and garden filters leave. Each kind chip counts these, so it says
+    // how many choosing it would show (PUB-047); the kind filter then narrows them.
+    const inScope = records.filter((record) => {
+      if (domainEntry && domainEntry.filterId !== "all") {
+        if (!recordMatchesDomain(record, domainEntry.filterId)) return false;
+      }
+      return !gardenFilterLower || record.gardenId.toLowerCase() === gardenFilterLower;
+    });
     const byKind: Record<KindFilter, number> = {
-      all: records.length,
+      all: inScope.length,
       assessment: 0,
       work: 0,
       certificate: 0,
     };
-    for (const record of records) {
+    for (const record of inScope) {
       byKind[record.kind] += 1;
     }
-    const domainEntry = DOMAIN_FILTERS.find((d) => d.id === domainFilter);
-    const gardenFilterLower = gardenFilter === "all" ? null : gardenFilter.toLowerCase();
-    const filtered = records.filter((record) => {
-      if (kindFilter !== "all" && record.kind !== kindFilter) return false;
-      if (domainEntry && domainEntry.filterId !== "all") {
-        if (!recordMatchesDomain(record, domainEntry.filterId)) return false;
-      }
-      if (gardenFilterLower && record.gardenId.toLowerCase() !== gardenFilterLower) return false;
-      return true;
-    });
+    const filtered =
+      kindFilter === "all" ? inScope : inScope.filter((record) => record.kind === kindFilter);
     const pages = Math.max(1, Math.ceil(filtered.length / LEDGER_PAGE_SIZE));
     const safePage = Math.min(Math.max(1, page), pages);
     const start = (safePage - 1) * LEDGER_PAGE_SIZE;
@@ -201,22 +204,22 @@ export default function ImpactPage() {
     setPage(1);
   };
 
-  // Gardens sorted by name so the visitor scans predictably; the data comes back by latest
-  // activity. One memo, not a sorted list feeding a second (react-patterns Rule 9).
+  // The picker uses indexed gardens so visitors can find them before their first approved work.
   const gardenSelectOptions = useMemo<EditorialSelectOption[]>(
     () => [
       {
         value: "all",
         label: formatMessage({
           id: "public.impact.filters.gardenAll",
-          defaultMessage: "All Gardens",
+          defaultMessage: "All gardens",
         }),
       },
-      ...[...gardens]
+      ...(indexedGardens ?? [])
+        .filter(isGardenPubliclyVisible)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((garden) => ({ value: garden.id, label: garden.name })),
     ],
-    [gardens, formatMessage]
+    [indexedGardens, formatMessage]
   );
 
   const canPrev = page > 1;
@@ -251,13 +254,24 @@ export default function ImpactPage() {
     unavailable: statsUnavailable || value === null,
     ...(value !== null && value > 0 ? { value: formatNumber(value) } : { phrase: notPublicYet }),
   });
+  // The people and the work lead. The garden count is small beside them, so it closes the
+  // strip as a sentence instead of standing as a figure of its own.
   const proofMarkers: PublicProofMarker[] = [
+    proofMarker(
+      "members",
+      formatMessage({ id: "public.home.proof.contributors", defaultMessage: "Garden members" }),
+      formatMessage({
+        id: "public.home.proof.contributorsNote",
+        defaultMessage: "Gardeners and stewards, each counted once.",
+      }),
+      counts.contributorCount
+    ),
     proofMarker(
       "work",
       formatMessage({ id: "public.home.proof.works", defaultMessage: "Approved submissions" }),
       formatMessage({
         id: "public.home.proof.worksNote",
-        defaultMessage: "Work reviewed by a Garden's stewards.",
+        defaultMessage: "Work reviewed by a garden's stewards.",
       }),
       counts.fieldNoteCount
     ),
@@ -269,15 +283,6 @@ export default function ImpactPage() {
         defaultMessage: "Starting conditions, evidence standards, or progress.",
       }),
       counts.attestationCount
-    ),
-    proofMarker(
-      "gardens",
-      formatMessage({ id: "public.home.proof.gardens", defaultMessage: "Gardens" }),
-      formatMessage({
-        id: "public.home.proof.gardensNote",
-        defaultMessage: "Each with at least one approved submission.",
-      }),
-      counts.gardenCount
     ),
   ];
   if (slice?.certificateCount) {
@@ -301,14 +306,14 @@ export default function ImpactPage() {
           {
             id: "public.impact.heroTitle",
             defaultMessage:
-              "<line>See how Garden</line> <line>work becomes</line> <line><accent>evidence</accent></line>",
+              "<line>See how garden</line> <line>work becomes</line> <line><accent>evidence</accent></line>",
           },
           editorialTitleTags
         )}
         lede={formatMessage({
           id: "public.impact.heroLede",
           defaultMessage:
-            "See the work communities have done and the evidence behind it. Local stewards review submissions, and assessments help explain what changed.",
+            "See the work communities have documented and the evidence behind it. Local stewards review submissions; assessments record starting conditions and evidence standards.",
         })}
       />
 
@@ -320,12 +325,6 @@ export default function ImpactPage() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="mb-10 border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.impact.proof.kicker",
-                defaultMessage: "§ 01: Proof markers",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-impact-proof-title">
               {formatMessage({
                 id: "public.impact.proof.title",
@@ -334,16 +333,24 @@ export default function ImpactPage() {
             </EditorialHeading>
           </header>
           <PublicProofMarkers markers={proofMarkers} />
+          {!stats.isLoading && !statsUnavailable && counts.gardenCount ? (
+            <p className="mt-10 border-t border-stroke-soft-200 pt-6 font-serif text-base italic leading-[1.55] text-text-sub-600 md:text-lg">
+              {formatMessage(
+                {
+                  id: "public.home.proof.acrossGardens",
+                  defaultMessage:
+                    "Across {gardens, plural, one {# garden} other {# gardens}} with approved work.",
+                },
+                { gardens: counts.gardenCount }
+              )}
+            </p>
+          ) : null}
         </div>
       </section>
 
       <PublicCommitmentsBand />
 
       <PublicEvidencePipeline
-        kicker={formatMessage({
-          id: "public.impact.pipeline.kicker",
-          defaultMessage: "§ 03: The cycle",
-        })}
         title={formatMessage({
           id: "public.impact.pipeline.title",
           defaultMessage: "From need to learning, season after season.",
@@ -352,7 +359,7 @@ export default function ImpactPage() {
         intro={formatMessage({
           id: "public.impact.pipeline.intro",
           defaultMessage:
-            "A Garden identifies local needs, agrees on the work, documents what happens, and learns from the evidence. Measured outcomes depend on the methods and assessments each project publishes.",
+            "A garden identifies local needs, agrees on the work, documents what happens, and learns from the evidence. Measured outcomes depend on the methods and assessments each project publishes.",
         })}
       />
 
@@ -364,12 +371,6 @@ export default function ImpactPage() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="scroll-mt-8 border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.impact.ledger.kicker",
-                defaultMessage: "§ 04: Evidence ledger",
-              })}
-            </EditorialKicker>
             <EditorialHeading ref={ledgerHeadingRef} id="public-impact-ledger-title" tabIndex={-1}>
               {formatMessage({
                 id: "public.impact.ledger.title",
@@ -389,7 +390,7 @@ export default function ImpactPage() {
             className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-4"
             aria-label={formatMessage({
               id: "public.impact.filters.label",
-              defaultMessage: "Filter evidence by record kind, domain, and Garden",
+              defaultMessage: "Filter evidence by record kind, domain, and garden",
             })}
           >
             {KIND_FILTERS.map((entry) => (
@@ -494,7 +495,7 @@ export default function ImpactPage() {
                     : formatMessage({
                         id: "public.impact.evidence.empty",
                         defaultMessage:
-                          "Assessment evidence will appear here as Gardens publish it.",
+                          "Assessment evidence will appear here as gardens publish it.",
                       })}
                 </p>
                 {kindFilter !== "all" || domainFilter !== "all" ? (
@@ -586,7 +587,7 @@ export default function ImpactPage() {
                 {formatMessage({
                   id: "public.impact.evidence.partialData",
                   defaultMessage:
-                    "Showing the most recent evidence we could load. More may be available across Gardens.",
+                    "Showing the most recent evidence we could load. More may be available across gardens.",
                 })}
               </p>
             </div>

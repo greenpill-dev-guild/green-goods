@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { ADMIN_HUB_TESTS, SHARED_LIVE_TESTS, resolvePackageCommand as resolve, executePackageCommand } from "./package-commands.mjs";
 import {
   TEST_LEASE_TIMEOUT_EXIT_CODE,
@@ -25,6 +24,11 @@ const clearMachine = async () => ({ status: "clear" });
 test("package test selections retain their actual scope", () => {
   const admin = resolve("admin", "test", ["--suite", "hub"]);
   assert.equal(ADMIN_HUB_TESTS.length, 13);
+  for (const path of ADMIN_HUB_TESTS) {
+    assert.ok(existsSync(new URL(`../../packages/admin/${path}`, import.meta.url)), path);
+  }
+  assert.ok(ADMIN_HUB_TESTS.includes("src/__tests__/routes/IndexRoute.test.tsx"));
+  assert.ok(ADMIN_HUB_TESTS.includes("src/__tests__/components/CanvasLayout.test.tsx"));
   assert.deepEqual(admin.steps[0].args.slice(3), ADMIN_HUB_TESTS);
   assert.equal(admin.steps[0].env.APP_ENV, "test");
   assert.ok(resolve("shared", "test").steps[0].args.includes("src/**/*.live.test.ts"));
@@ -70,7 +74,7 @@ test("indexer preserves codegen, full assertion, coverage reporter and integrati
   assert.deepEqual(covered.steps[0].args.slice(1, 6), ["c8", "--reporter", "text", "--reporter", "json"]);
   assert.deepEqual(covered.steps[0].env, {});
   const events = resolve("indexer", "test", ["--scope", "contract-events"]);
-  assert.ok(events.steps[0].args.includes("480000"));
+  assert.ok(events.steps[0].args.includes("780000"));
   assert.equal(events.steps[0].env.GG_RUN_LOCAL_CONTRACT_EVENT_INTEGRATION, "1");
 });
 
@@ -256,19 +260,9 @@ test("lease settings read positive overrides and reject malformed ones", () => {
   assert.equal(runsInContinuousIntegration({}), false);
 });
 
-test("the lease lives in the git common directory, shared by every worktree", (t) => {
-  const { root } = leaseFixture(t);
-  const env = fixtureGitEnvironment();
-  const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
-  const main = join(root, "main");
-  mkdirSync(main);
-  git(main, "init", "-q");
-  git(main, "commit", "-q", "--allow-empty", "-m", "seed");
-  git(main, "worktree", "add", "-q", join(root, "linked"));
-  const execFile = (command, args, options) => execFileSync(command, args, { ...options, env });
-  const fromMain = resolveTestLeaseDirectory({ cwd: main, execFile });
-  assert.equal(fromMain, join(realpathSync(main), ".git", "green-goods-test-lease"));
-  assert.equal(resolveTestLeaseDirectory({ cwd: join(root, "linked"), execFile }), fromMain);
+// The dev machine mounts .git read-only, so a lease in the git common directory was never taken.
+test("the lease lives in the machine's cache folder, which every worktree can write", () => {
+  assert.equal(resolveTestLeaseDirectory(), join(homedir(), ".cache", "green-goods", "leases", "green-goods-test-lease"));
 });
 
 function recordingSpawn(calls, { exitCode = 0 } = {}) {

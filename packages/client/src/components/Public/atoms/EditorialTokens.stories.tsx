@@ -101,12 +101,12 @@ export const DomainPalette: Story = {
           name="domain-waste"
           className="bg-domain-waste"
           inkClassName="text-static-white"
-          description="Harbour blue — Waste ink."
+          description="Harbor blue — Waste ink."
         />
         <Swatch
           name="domain-waste-soft"
           className="bg-domain-waste-soft"
-          description="Pale harbour — Waste plate / chip surface."
+          description="Pale harbor — Waste plate / chip surface."
         />
       </div>
     </section>
@@ -143,41 +143,6 @@ export const EditorialSurfaces: Story = {
           className="bg-editorial-deep-fg"
           description="On-walnut foreground tint."
         />
-      </div>
-    </section>
-  ),
-};
-
-export const HeroAnimations: Story = {
-  render: () => (
-    <section className="bg-bg-weak-50 p-8">
-      <header className="mb-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-text-soft-400">
-          § Hero overlap reveal
-        </p>
-        <h2 className="mt-1 font-serif text-2xl text-text-strong-950">
-          The four-stage editorial settle.
-        </h2>
-        <p className="mt-2 max-w-prose text-sm text-text-sub-600">
-          Panel rises (<code>editorial-hero-in</code>), then headline / lede / CTAs stagger in (
-          <code>editorial-fade-up-1/2/3</code>). All gated behind{" "}
-          <code>prefers-reduced-motion</code>.
-        </p>
-      </header>
-      <div
-        key={Math.random()}
-        className="editorial-hero-in mx-auto max-w-xl rounded-2xl border border-stroke-soft-200 bg-bg-white-0 p-6 shadow-md"
-      >
-        <p className="editorial-fade-up-1 font-mono text-[11px] uppercase tracking-[0.18em] text-text-soft-400">
-          § Demo
-        </p>
-        <h3 className="editorial-fade-up-2 mt-2 font-serif text-3xl text-text-strong-950">
-          A quiet cinematic settle.
-        </h3>
-        <p className="editorial-fade-up-3 mt-4 text-sm text-text-sub-600">
-          The panel rises first, then the kicker, headline, and lede stagger in over the next
-          several hundred milliseconds.
-        </p>
       </div>
     </section>
   ),

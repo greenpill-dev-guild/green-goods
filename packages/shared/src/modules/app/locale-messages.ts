@@ -18,6 +18,154 @@ export interface LocaleCatalogue {
   messages: Record<string, string>;
 }
 
+/**
+ * The language a reader asks for: the one they stored, else the first of their browser's
+ * languages with a catalogue, else English. A stored language without a catalogue reads English
+ * rather than the browser's. The loading screen in the client's index.html makes the same choice
+ * before the app loads, and the app must not contradict it.
+ */
+export function resolveRequestedLocale(
+  stored: string | null,
+  browserLanguages: readonly string[]
+): Locale {
+  for (const candidate of stored ? [stored] : browserLanguages) {
+    const tag = String(candidate ?? "")
+      .toLowerCase()
+      .split("-")[0];
+    const locale = supportedLanguages.find((supported) => supported === tag);
+    if (locale) return locale;
+  }
+  return "en";
+}
+
+const LANGUAGE_KEY = "gg-language";
+/** When that choice was made, in milliseconds, so a later choice made in a chat can outrank it. */
+const LANGUAGE_AT_KEY = "gg-language-at";
+/** The App, the Hub and the website share this parent domain, and so one language choice. */
+const SHARED_LANGUAGE_DOMAIN = "greengoods.app";
+const LANGUAGE_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+
+function sharedCookieDomain(hostname: string): string | null {
+  return hostname === SHARED_LANGUAGE_DOMAIN || hostname.endsWith(`.${SHARED_LANGUAGE_DOMAIN}`)
+    ? SHARED_LANGUAGE_DOMAIN
+    : null;
+}
+
+function readCookie(key: string): string | null {
+  for (const part of document.cookie.split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name === key) return decodeURIComponent(value.join("=")) || null;
+  }
+  return null;
+}
+
+function readLanguageCookie(): string | null {
+  return readCookie(LANGUAGE_KEY);
+}
+
+/**
+ * The language the reader chose on any Green Goods site of this browser (PRD-1493). Each site
+ * keeps its choice in its own storage, which no other site can read, so a choice also goes into a
+ * cookie on the shared parent domain: one made in the App opens the Hub in it, and the reverse.
+ * The cookie wins, as the latest choice on any site, and is copied into this site's storage,
+ * which the loading screens read before the app runs. Storage the browser blocks reads as none.
+ */
+export function readStoredLanguage(): string | null {
+  let shared: string | null = null;
+  let sharedAt: string | null = null;
+  let own: string | null = null;
+  let ownAt: string | null = null;
+  try {
+    shared = readLanguageCookie();
+    sharedAt = readCookie(LANGUAGE_AT_KEY);
+  } catch {
+    // Cookies can be blocked; this site's own choice still applies.
+  }
+  try {
+    own = window.localStorage.getItem(LANGUAGE_KEY);
+    ownAt = window.localStorage.getItem(LANGUAGE_AT_KEY);
+    // The time goes with the choice, so a reader of this site's storage weighs them together.
+    if (shared && (shared !== own || sharedAt !== ownAt)) {
+      window.localStorage.setItem(LANGUAGE_KEY, shared);
+      if (sharedAt) window.localStorage.setItem(LANGUAGE_AT_KEY, sharedAt);
+      else window.localStorage.removeItem(LANGUAGE_AT_KEY);
+    }
+  } catch {
+    // Storage can be blocked; the shared choice still applies.
+  }
+  // A choice kept only in this site's storage (made before the cookie existed, or whose cookie
+  // lapsed) is shared again, with the time it was made.
+  const ownLocale = supportedLanguages.find((locale) => locale === own);
+  if (!shared && ownLocale) {
+    writeLanguageCookie(ownLocale);
+    if (ownAt) writeCookie(LANGUAGE_AT_KEY, ownAt);
+  }
+  return shared ?? own;
+}
+
+/**
+ * When the stored language was chosen, read from where the language itself came from: the shared
+ * cookie, else this site's storage. A choice made before times were kept reads as 0, older than
+ * any choice that carries one.
+ */
+export function readStoredLanguageAt(): number {
+  let at: string | null = null;
+  let fromCookie = false;
+  try {
+    fromCookie = readLanguageCookie() !== null;
+    if (fromCookie) at = readCookie(LANGUAGE_AT_KEY);
+  } catch {
+    // Cookies can be blocked; this site's own choice still applies.
+  }
+  if (!fromCookie) {
+    try {
+      at = window.localStorage.getItem(LANGUAGE_AT_KEY);
+    } catch {
+      // Storage can be blocked; the choice then has no time.
+    }
+  }
+  const value = Number(at);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/**
+ * Keep the reader's choice, and when they made it, for this site and, on a Green Goods domain,
+ * for the others. A choice made here is always later than the stored one, even when this
+ * browser's clock runs behind the clock that timed a choice made in a chat.
+ */
+export function storeLanguage(locale: Locale, at?: number): void {
+  const time = at ?? Math.max(Date.now(), readStoredLanguageAt() + 1);
+  try {
+    window.localStorage.setItem(LANGUAGE_KEY, locale);
+    window.localStorage.setItem(LANGUAGE_AT_KEY, String(time));
+  } catch {
+    // Storage can be blocked; the choice holds for this visit.
+  }
+  writeLanguageCookie(locale);
+  writeCookie(LANGUAGE_AT_KEY, String(time));
+}
+
+function writeLanguageCookie(locale: Locale): void {
+  writeCookie(LANGUAGE_KEY, locale);
+}
+
+function writeCookie(key: string, value: string): void {
+  try {
+    const domain = sharedCookieDomain(window.location.hostname);
+    const attributes = [
+      `${key}=${encodeURIComponent(value)}`,
+      "Path=/",
+      `Max-Age=${LANGUAGE_COOKIE_MAX_AGE_SECONDS}`,
+      "SameSite=Lax",
+      ...(domain ? [`Domain=${domain}`] : []),
+      ...(window.location.protocol === "https:" ? ["Secure"] : []),
+    ];
+    document.cookie = attributes.join("; ");
+  } catch {
+    // Cookies can be blocked; this site still keeps the choice.
+  }
+}
+
 async function importLocaleCatalogue(locale: Locale): Promise<LocaleCatalogue> {
   switch (locale) {
     case "es":
@@ -34,13 +182,16 @@ async function importLocaleCatalogue(locale: Locale): Promise<LocaleCatalogue> {
  * catalogue, and the next load tries their locale again. The catalogue says
  * which language it came back in, so the page can declare the one on screen.
  */
-export async function loadLocaleCatalogue(locale: Locale): Promise<LocaleCatalogue> {
+export async function loadLocaleCatalogue(
+  locale: Locale,
+  importCatalogue = importLocaleCatalogue
+): Promise<LocaleCatalogue> {
   try {
-    return await importLocaleCatalogue(locale);
+    return await importCatalogue(locale);
   } catch (error) {
     if (locale === "en") throw error;
     logger.warn("[App] Locale messages unavailable; falling back to English", { locale, error });
-    return importLocaleCatalogue("en");
+    return importCatalogue("en");
   }
 }
 

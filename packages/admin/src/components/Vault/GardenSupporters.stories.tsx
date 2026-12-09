@@ -1,7 +1,12 @@
+import { useResolvedProfileAvatar } from "@green-goods/shared/hooks/profile/useProfileAvatar";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { FunderLeaderboardEntry } from "@green-goods/shared/types/vaults";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { Meta, StoryObj } from "@storybook/react";
+import { mocked } from "storybook/test";
+import { resetHookMocks } from "../../../../shared/.storybook/moduleMocks";
+import { AdminCard, AdminCardBody, AdminCardTitle } from "@/components/AdminCard";
+import { AdminCardSkeleton } from "@/components/AdminCardSkeleton";
 import { FunderRow } from "./FunderRow";
 
 // ⚠ VISUAL HARNESS — not the real GardenSupporters.
@@ -25,47 +30,39 @@ function GardenSupportersHarness({
   isLoading,
 }: GardenSupportersHarnessProps) {
   if (isLoading) {
-    return (
-      <section className="rounded-xl border border-stroke-soft bg-bg-white p-4 shadow-[var(--m3-elevation-1)] sm:p-5">
-        <div className="h-5 w-40 rounded skeleton-shimmer" />
-        <div className="mt-3 space-y-2">
-          {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="h-14 rounded-lg skeleton-shimmer"
-              style={{ animationDelay: `${i * 0.08}s` }}
-            />
-          ))}
-        </div>
-      </section>
-    );
+    return <AdminCardSkeleton title="Garden Supporters" rows={4} rowLead="avatar" />;
   }
 
   if (funders.length === 0) return null;
 
-  const maxYield = funders[0]?.totalYieldGenerated ?? 0n;
-
   return (
-    <section className="rounded-xl border border-stroke-soft bg-bg-white p-4 shadow-[var(--m3-elevation-1)] sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-heading text-title-md font-semibold text-text-strong">
-            Garden supporters
-          </h2>
-          <p className="body-sm text-text-sub">Ordered by yield generated for this garden.</p>
+    <AdminCard variant="elevated" density="none" scrollable>
+      <div className="shrink-0 space-y-1 p-4 pb-3 sm:px-5 sm:pt-5 sm:pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <AdminCardTitle as="h2">Garden Supporters</AdminCardTitle>
+          <span className="type-meta text-text-sub">{funders.length} depositors</span>
         </div>
         {totalProtocolYield > 0n && (
-          <span className="shrink-0 rounded-full bg-success-lighter px-2.5 py-1 body-xs font-semibold text-success-dark">
-            {formatTokenAmount(totalProtocolYield)} generated
-          </span>
+          <div className="pt-1">
+            <span className="inline-flex rounded-full bg-success-lighter px-2.5 py-0.5 type-meta font-semibold text-success-dark">
+              {formatTokenAmount(totalProtocolYield)} generated
+            </span>
+          </div>
         )}
       </div>
-      <div className="mt-3 space-y-2">
-        {funders.map((funder) => (
-          <FunderRow key={funder.address} funder={funder} maxYield={maxYield} />
-        ))}
-      </div>
-    </section>
+      <AdminCardBody
+        scrollable
+        className="max-h-[calc(4*var(--gg-item-row-height)+3*var(--gg-list-gap))] px-4 pt-0 pb-4 sm:px-5 sm:pb-5"
+      >
+        <ul className="flex flex-col gap-(--gg-list-gap)">
+          {funders.map((funder) => (
+            <li key={funder.address}>
+              <FunderRow funder={funder} />
+            </li>
+          ))}
+        </ul>
+      </AdminCardBody>
+    </AdminCard>
   );
 }
 
@@ -74,6 +71,7 @@ function funder(addr: string, yieldGenerated: bigint, gardenCount = 2): FunderLe
     address: addr as Address,
     totalYieldGenerated: yieldGenerated,
     gardenCount,
+    assetTotals: [],
   } as unknown as FunderLeaderboardEntry;
 }
 
@@ -81,6 +79,9 @@ const MOCK_FUNDERS = [
   funder("0x1111111111111111111111111111111111111111", 10_000_000_000_000_000_000n, 3),
   funder("0x2222222222222222222222222222222222222222", 4_500_000_000_000_000_000n, 2),
   funder("0x3333333333333333333333333333333333333333", 1_200_000_000_000_000_000n, 1),
+  funder("0x4444444444444444444444444444444444444444", 900_000_000_000_000_000n, 1),
+  funder("0x5555555555555555555555555555555555555555", 450_000_000_000_000_000n, 1),
+  funder("0x6666666666666666666666666666666666666666", 200_000_000_000_000_000n, 1),
 ];
 
 const meta: Meta<typeof GardenSupportersHarness> = {
@@ -97,11 +98,19 @@ const meta: Meta<typeof GardenSupportersHarness> = {
   },
   decorators: [
     (Story) => (
-      <div className="mx-auto max-w-2xl p-4">
+      <div className="mx-auto max-w-md p-4">
         <Story />
       </div>
     ),
   ],
+  // Each row reads its funder's profile photo; these funders have none.
+  beforeEach: () => {
+    mocked(useResolvedProfileAvatar).mockReturnValue({
+      avatarUri: null,
+      isLoading: false,
+    } as ReturnType<typeof useResolvedProfileAvatar>);
+    return resetHookMocks(useResolvedProfileAvatar);
+  },
 };
 
 export default meta;

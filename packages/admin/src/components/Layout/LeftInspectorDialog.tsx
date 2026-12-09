@@ -8,7 +8,7 @@ import { useLeftSheetConfigValue } from "./leftSheetChannel";
 export function LeftInspectorDialog({
   fallbackTone,
 }: {
-  fallbackTone: "hub" | "garden" | "community" | "actions";
+  fallbackTone: "review" | "garden" | "community" | "actions";
 }) {
   const config = useLeftSheetConfigValue();
   const isOpen = config !== null;
@@ -21,7 +21,7 @@ export function LeftInspectorDialog({
       }}
       title={config?.title ?? ""}
       tone={config?.tone ?? fallbackTone}
-      size={config?.size ?? "lg"}
+      size={config?.size ?? "medium"}
       preventClose={config?.preventClose}
     >
       {config?.content}

@@ -1,10 +1,16 @@
 import type { CommitmentCycleNameMap } from "../../commitment-pooling/useCommitmentCycleNames";
+import type { SettlementActStatus } from "./settlement-controller.types";
+import type { PoolPayouts } from "./usePoolPayouts";
 import type { CommitmentMetadataMap } from "../../commitment-pooling/useCommitmentMetadata";
 import type { CommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import type { CommitmentReasonResolution } from "../../commitment-pooling/useCommitmentReason";
+import type { MarkReadyStatus } from "../../commitment-pooling/useCommitmentWorkDecisions";
 import type { PoolCharterResolution } from "../../commitment-pooling/usePoolCharter";
 import type { selectCommitmentActPermissions } from "../../../modules/commitment-pooling/commitment-act-permissions";
-import type { ConfirmRowState } from "../../../modules/commitment-pooling/confirm-queue";
+import type {
+  ConfirmQueueEligibility,
+  ConfirmRowState,
+} from "../../../modules/commitment-pooling/confirm-queue";
 import type {
   CommitmentSeat,
   selectConfirmationEligibility,
@@ -27,22 +33,41 @@ import type {
   ClaimDecision,
   ClaimDecisions,
 } from "../../../modules/commitment-pooling/waiting-for-approval";
+import type {
+  RequestRewardAct,
+  RequestRewardAvailability,
+  RequestVoucherReward,
+} from "../../../modules/commitment-pooling/request-voucher-reward";
 import type { Address } from "../../../types/domain";
 import type { EASGardenAssessment } from "../../../types/eas-responses";
+import type {
+  VoucherAsk,
+  VoucherBooking,
+  VoucherConsoleSnapshot,
+  VoucherIssuerReserve,
+  VoucherVisitReportEntry,
+} from "../../../modules/commitment-pooling/voucher-console";
+import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
+import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
+import type { VoucherStartProgress } from "./useVoucherStart";
+import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
+import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
+
+/**
+ * How an Accept and Start ended once the acceptance went: the start's own ending, or, when no
+ * start could follow, `acceptanceWaiting` for a Safe proposal its signers still have to approve
+ * and `acceptanceConfirming` for a wallet answer with no receipt yet, which may still land.
+ */
+export type VoucherAcceptAndStartOutcome =
+  | VoucherStartOutcome
+  | "acceptanceWaiting"
+  | "acceptanceConfirming";
 import type { CommitmentMetadataV1 } from "../../../modules/commitment-pooling/metadata";
-import type { PoolFundingSnapshot } from "../../../modules/commitment-pooling/pool-funding";
 import type {
-  CommitmentSettlementChainState,
-  SettlementChainAccount,
-} from "../../../modules/commitment-pooling/data-settlement-chain";
-import type {
-  SettlementChainPlan,
-  SettlementChainRow,
-  SettlementEligibility,
-  SettlementPayoutKind,
-  SettlementWorkflow,
-} from "../../../modules/commitment-pooling/settlement-workflow";
+  PoolFundingSnapshot,
+  PoolFundingTransferBlock,
+} from "../../../modules/commitment-pooling/pool-funding";
 
 export interface PoolFundingControllerView {
   snapshot: PoolFundingSnapshot | null;
@@ -67,6 +92,19 @@ export interface PoolConsoleActs {
   compostCycle: (cycleId: bigint) => Promise<HexString>;
   expire: (commitmentId: bigint) => Promise<HexString>;
   acceptClaim: (commitmentId: bigint, claimant: Address) => Promise<HexString>;
+  /**
+   * Accept a voucher booking through `acceptServiceClaim`, naming the member's exact consent. `now`
+   * is the clock the steward's checks were read against; the act reads them again on the chain's
+   * time as it starts, never earlier than `now`, and refuses before the wallet while one fails.
+   */
+  acceptServiceClaim: (ask: VoucherAsk, now: number) => Promise<HexString>;
+  /**
+   * Accept and Start (DL-193): accept the booking as `acceptServiceClaim` does, then send its
+   * start from the steward's own wallet, recording the activation and sending it to the escrow.
+   * A failed acceptance throws; a start that doesn't go resolves with how it ended, since the
+   * booking stays accepted and the member's fallback covers it.
+   */
+  acceptAndStartBooking: (ask: VoucherAsk, now: number) => Promise<VoucherAcceptAndStartOutcome>;
   declineClaim: (commitmentId: bigint, claimant: Address, reason: string) => Promise<HexString>;
   /** Send a creation still queued on this device, as the steward's own tap. */
   retryQueued: (jobId: string) => Promise<void>;
@@ -96,6 +134,11 @@ export interface PoolConsoleController {
     | null;
   poolId?: bigint;
   model: ReturnType<typeof selectPoolConsoleModel>;
+  /**
+   * The chain's clock the model was read on (Unix seconds). A season or campaign reads on it
+   * (`cycleStanding`, DL-162), so the Hub calls an Open cycle past its end Ended, as the app does.
+   */
+  now: bigint;
   cycles: CommitmentCycleRecord[];
   cycleNames: CommitmentCycleNameMap["byCycleId"];
   commitments: CommitmentReadModel[];
@@ -106,12 +149,16 @@ export interface PoolConsoleController {
   charter: PoolCharterResolution;
   pauseReason: CommitmentReasonResolution;
   pendingCreates: CommitmentQueueState["pendingCreates"];
+  /** Rows for the pool list, including confirmed sends their index has yet to show. */
+  queuedCreationRows: CommitmentQueueState["pendingCreates"];
   /** Each display group's copies still waiting in this steward's queue, by job id. */
   queuedGroupCopies: ReadonlyMap<string, readonly string[]>;
   /** The group Finish Creating is sending, while it is. */
   finishingGroupId: string | null;
   queueUnavailable: boolean;
   funding: PoolFundingControllerView;
+  /** Kept promises this garden still owes a G$ payout, and the act that pays them together. */
+  payouts: PoolPayouts;
   acts: PoolConsoleActs;
   /** Where an Approve started from this claimant's row stands, here or in the inspector. */
   claimPhase: (commitmentId: bigint, claimant: Address) => TxActPhase;
@@ -119,6 +166,8 @@ export interface PoolConsoleController {
   claimDecisions: ClaimDecisions;
   /** An approval is with the wallet or the chain, from this card or the inspector. */
   claimInFlight: boolean;
+  /** This ask's two Accept and Start sends; idle for other asks, so sends never cross dialogs. */
+  voucherStartFor: (commitmentId: bigint, buyer: Address) => VoucherStartProgress;
   /** Where Resume Pool stands. */
   resumePhase: TxActPhase;
   /** Where the send started from this queued row stands. */
@@ -126,14 +175,55 @@ export interface PoolConsoleController {
   isActing: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** A refresh failed while an earlier read is still on screen. */
+  refreshFailed: boolean;
+  /** When the pool on screen was read, in milliseconds since the epoch. */
+  readAt: number;
   refetch: () => Promise<unknown[]>;
 }
 
-export type ConfirmQueueEligibility =
-  | "ORDINARY"
-  | "POOL_FALLBACK"
-  | "PROTOCOL_FALLBACK"
-  | "DISPUTED";
+/**
+ * The issuer's acts on its bookings and reserve: Safe files for the issuer's Safe on the voucher
+ * network, a retried transfer anyone may send, and Report Visit from the steward's own account.
+ */
+export interface VoucherConsoleActs {
+  /** `setStandingApproval` for the ask's offer, up to its terms; it is not acceptance. */
+  approveOffer: (ask: VoucherAsk, terms: StandingApprovalTerms) => Promise<void>;
+  /**
+   * `attachEvidence` with the report, crediting the lead provider, then `submitForConfirmation`, as
+   * one request where the wallet allows. Any pool steward may report; an unsent report only sends.
+   */
+  reportVisit: (booking: VoucherBooking, entry?: VoucherVisitReportEntry) => Promise<void>;
+  /** `authorizeReturn`: the most that can come back; the holder still decides the split. */
+  proposeReturn: (booking: VoucherBooking, refund: bigint) => Promise<void>;
+  /**
+   * The same transfer again; it can't be sent twice. One tap from its row, so a failure is
+   * reported through the shared toast rather than thrown, and the row stays to try again.
+   */
+  retryTransfer: (booking: VoucherBooking) => Promise<void>;
+  /** The reserve's allowance for promised rewards; it creates no vouchers. */
+  raiseAllowance: (reserve: VoucherIssuerReserve, allowance: bigint) => Promise<void>;
+}
+
+/** What the voucher console reads for a garden's pool, and the issuer's acts on it. */
+export interface VoucherConsoleView {
+  snapshot: VoucherConsoleSnapshot;
+  /**
+   * The clock acceptance checks read against, in seconds: the chain's time, never before the
+   * read's own, ticking past each ask's acceptance deadline while the console stays open.
+   */
+  now: number;
+  /** The booking a pending ask asked for, when the ask is a voucher booking. */
+  askFor: (commitmentId: bigint, buyer: Address) => VoucherAsk | undefined;
+  /** The booking under way on an offer, if one is. */
+  bookingFor: (commitmentId: bigint) => VoucherBooking | undefined;
+  standingApprovalFor: StandingApprovalLookup;
+  acts: VoucherConsoleActs;
+  uploadPolicy?: UploadPolicyPrompt | null; // Report Visit's upload-policy prompt
+}
+
+// The projection owns the list; re-exported so the queue's callers keep one import.
+export type { ConfirmQueueEligibility };
 
 export interface ConfirmQueueRow {
   commitment: CommitmentReadModel;
@@ -152,19 +242,19 @@ export interface ConfirmQueueRow {
   groupSize: number | null;
 }
 
-export interface HubConfirmQueueActs {
+export interface ReviewConfirmQueueActs {
   confirm: (row: ConfirmQueueRow) => Promise<string>;
   notYet: (row: ConfirmQueueRow, reason: string) => Promise<HexString>;
 }
 
-export interface HubConfirmQueueController {
+export interface ReviewConfirmQueueController {
   rows: ConfirmQueueRow[];
   isOnline: boolean;
   isLoading: boolean;
   isError: boolean;
   isConfirming: boolean;
   isDisputing: boolean;
-  acts: HubConfirmQueueActs;
+  acts: ReviewConfirmQueueActs;
 }
 
 export type DisputeResolutionKey = "RESTORE_PREVIOUS" | "FULFILLED" | "CANCELLED" | "EXPIRED";
@@ -187,6 +277,7 @@ export interface CommitmentDialogActs {
 export interface CommitmentWorkReconciliation {
   candidates: CommitmentWorkDecision[];
   count: number;
+  /** The next catch-up call: at most MAX_WORK_DECISIONS_PER_SYNC decisions. */
   decisionUIDs: HexString[];
   readAvailable: boolean;
   isLoading: boolean;
@@ -213,11 +304,12 @@ export interface CommitmentDialogController {
   /** The promise's metadata document: its group and the reward as set, when it has them. */
   metadata: CommitmentMetadataV1 | null;
   /**
-   * Whether `metadata` can be trusted to say the promise is in no group: it was
-   * read, or there is none to read. False while it loads or when the read failed.
-   * The controller always sets it; a hand-built one that leaves it out reads as known.
+   * Whether the promise's reward and confirmers change from its group's inspector rather than
+   * here (`editsTermsFromGroup`, PRD-1548): true while the pool lists it in a group or the group
+   * has copies queued on this device, false for a promise on its own (a group's lone surviving
+   * copy included), null while its words or the pool's are still being read.
    */
-  metadataKnown?: boolean;
+  editsTermsFromGroup: boolean | null;
   cycle: CommitmentCycleRecord | null;
   events: CommitmentEventRecord[];
   disputeReason: CommitmentReasonResolution;
@@ -235,6 +327,7 @@ export interface CommitmentDialogController {
   isDue: boolean;
   hasPendingJob: boolean;
   can: ReturnType<typeof selectCommitmentActPermissions>;
+  markReadyStatus: MarkReadyStatus;
   reconciliation: CommitmentWorkReconciliation;
   acts: CommitmentDialogActs;
   /** Where an Approve started from this claimant's row stands, here or on the Pool tab. */
@@ -247,110 +340,21 @@ export interface CommitmentDialogController {
   claimantStanding: (claimant: Address) => ClaimantStanding | null;
   /** Where Send for Confirmation stands. */
   sendPhase: TxActPhase;
+  /** Where this reader's Confirm Kept stands, once the review has sent it (PRD-1205). */
+  confirmPhase: TxActPhase;
   isActing: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** A refresh failed while an earlier read is still on screen. */
+  refreshFailed: boolean;
+  /** When the record on screen was read, in milliseconds since the epoch. */
+  readAt: number;
   unavailable: boolean;
   notFound: boolean;
   refetch: () => Promise<unknown[]>;
 }
 
-export type SettlementActPhase = "signing" | "submitted" | "confirmed" | "failed";
-
-export type SettlementActKind =
-  | "queue-funding"
-  | "create-plan"
-  | "finalize-plan"
-  | "prepare-beneficiary"
-  | "prepare-contributor"
-  | "dispatch"
-  | "retry"
-  | "requeue"
-  | "cancel"
-  | "set-gardener-delivery";
-
-/** The last settlement transaction a panel sent: wallet, confirmed or failed feedback. */
-export interface SettlementActStatus {
-  kind: SettlementActKind;
-  phase: SettlementActPhase;
-  hash?: HexString;
-  error?: unknown;
-}
-
-export interface CommitmentSettlementActs {
-  createPlan: () => Promise<HexString>;
-  finalizePlan: () => Promise<HexString>;
-  prepareBeneficiary: () => Promise<HexString>;
-  prepareContributor: (contributor: Address) => Promise<HexString>;
-  dispatch: (disbursementId: bigint) => Promise<HexString>;
-  retry: (disbursementId: bigint) => Promise<HexString>;
-  requeue: (disbursementId: bigint) => Promise<HexString>;
-  /** The reason is pinned first; the chain stores its CID. */
-  cancel: (disbursementId: bigint, reason: string) => Promise<HexString>;
-}
-
-export interface SettlementAuthority {
-  /** Steward or owner of the garden that pays: may create, finalize and prepare. */
-  isPayerSteward: boolean;
-  /** Executor-garden steward or exact dispatcher: may dispatch and retry. */
-  canDispatchOrRetry: boolean;
-  /** Executor-garden steward only: may requeue and cancel. */
-  canRequeueOrCancel: boolean;
-  /** False while any role read is still in flight. */
-  resolved: boolean;
-}
-
-export interface CommitmentSettlementController {
-  chainId: number;
-  commitmentId: bigint;
-  viewer?: Address;
-  isOnline: boolean;
-  availability: CommitmentPoolingAvailability;
-  eligibility: SettlementEligibility;
-  kind: SettlementPayoutKind | null;
-  payerGarden: Address | null;
-  payerAccount: SettlementChainAccount | null;
-  beneficiaryGarden: Address | null;
-  beneficiaryAccount: SettlementChainAccount | null;
-  declaredAmount: bigint | null;
-  token: Address | null;
-  chain: CommitmentSettlementChainState | null;
-  chainRead: "ready" | "pending" | "failed";
-  plan: SettlementChainPlan | null;
-  rows: SettlementChainRow[];
-  workflow: SettlementWorkflow;
-  /** The payer garden's funding snapshot: caps, fee and peer readiness, Safe balance. */
-  funding: PoolFundingControllerView;
-  authority: SettlementAuthority;
-  acts: CommitmentSettlementActs;
-  lastAct: SettlementActStatus | null;
-  isActing: boolean;
-  refetch: () => Promise<unknown>;
-}
-
-export interface SettlementOperationsController {
-  chainId: number;
-  viewer?: Address;
-  availability: CommitmentPoolingAvailability;
-  /** Null until the chain has answered. */
-  gardenerDeliveryEnabled: boolean | null;
-  sourcePaused: boolean | null;
-  owner: Address | null;
-  isSettlementOwner: boolean;
-  isDeployer: boolean;
-  /** Only the module owner may flip the gate; the chain enforces the same rule. */
-  canConfigureDelivery: boolean;
-  /** Owners and deployers see the card; everyone else does not. */
-  showControl: boolean;
-  isLoading: boolean;
-  isError: boolean;
-  isPending: boolean;
-  lastAct: SettlementActStatus | null;
-  setGardenerDelivery: (enabled: boolean) => Promise<HexString>;
-  /** Re-read the switch and confirm a submitted request only when the chain matches it. */
-  checkDeliveryStatus: () => Promise<void>;
-  refetch: () => Promise<unknown>;
-}
+export type * from "./settlement-controller.types";
 
 export type ProtocolFundingDisplayState =
   | "queued"
@@ -374,6 +378,8 @@ export interface ProtocolFundingRow {
   canRetry: boolean;
   canRequeue: boolean;
   canCancel: boolean;
+  /** Why this row's dispatch or resend is held, when the protocol Safe can't send it yet. */
+  sendBlock?: PoolFundingTransferBlock | null;
 }
 
 export interface ProtocolFundingOperationsController {
@@ -398,4 +404,24 @@ export interface ProtocolFundingOperationsController {
   requeue: (disbursementId: bigint) => Promise<HexString>;
   cancel: (disbursementId: bigint, reason: string) => Promise<HexString>;
   refetch: () => Promise<unknown>;
+}
+
+export type {
+  RequestRewardAct,
+  RequestRewardAvailability,
+  RequestRewardBlock,
+  RequestVoucherReward,
+} from "../../../modules/commitment-pooling/request-voucher-reward";
+
+/** A request's TSV reward in its inspector, and the viewer's acts on it (PRD-1678). */
+export interface RequestVoucherRewardView {
+  reward: RequestVoucherReward | null;
+  isReading: boolean;
+  readFailed: boolean;
+  refetch: () => void;
+  viewer: Address | null;
+  availability: Record<RequestRewardAct, RequestRewardAvailability>;
+  /** Sends `act` from the viewer's wallet; resolves once it lands, or a Safe proposal is made. */
+  run: (act: RequestRewardAct) => Promise<void>;
+  running: RequestRewardAct | null;
 }

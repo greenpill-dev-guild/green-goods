@@ -54,7 +54,13 @@ abstract contract CeloSettlementStorage is
     bool public override paused;
     uint16 public override maxFeeBps;
     uint256 public override maxFeeAmount;
-    uint256[36] private __gap;
+    /// @notice The Celo factory that registers each new garden's route at mint
+    address public routeFactory;
+    /// @notice People a garden's own Safe approved to receive refunds and loan principal.
+    mapping(address garden => mapping(address payee => bool approved)) public approvedPayees;
+    /// @notice How much more each payee may receive from a garden, as that garden's own Safe last set it
+    mapping(address garden => mapping(address payee => uint256 amount)) public payeeLimits;
+    uint256[33] private __gap;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address ccipRouter_, address gDollarToken_, uint64 localChainSelector_, uint64 sourceEvmChainId_) {

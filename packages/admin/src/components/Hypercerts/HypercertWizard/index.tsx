@@ -22,7 +22,6 @@ import { MetadataEditor } from "@/components/Hypercerts/Steps/MetadataEditor";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
 import { FlowSendFooter, flowSendPhase } from "@/components/Layout/FlowSendFooter";
 import { FlowStatusRow } from "@/components/Layout/FlowStatusRow";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import { hypercertSendStatus } from "./reviewStatus";
 
 export type { HypercertCompletionData };
@@ -162,7 +161,7 @@ export function HypercertWizard({
         open={wizard.showLeaveConfirm}
         onKeepEditing={wizard.handleCancelLeave}
         onDiscard={wizard.handleConfirmLeave}
-        tone="hub"
+        tone="review"
       />
       <AdminConfirmDialog
         isOpen={wizard.showRestoreDraft}
@@ -181,7 +180,7 @@ export function HypercertWizard({
         description={formatMessage({ id: "app.hypercerts.wizard.restore.description" })}
         confirmLabel={formatMessage({ id: "app.hypercerts.wizard.restore.confirm" })}
         cancelLabel={formatMessage({ id: "app.hypercerts.wizard.restore.cancel" })}
-        tone="hub"
+        tone="review"
         onCancel={async () => {
           try {
             await wizard.clearDraft();
@@ -210,6 +209,7 @@ export function HypercertWizard({
         context={gardenName}
         steps={wizard.steps}
         currentStep={wizard.currentStep}
+        stepTitle={activeStep?.title}
         complete={phase === "sent"}
         onStepClick={editable ? (step) => wizard.handleStepClick(step - 1) : undefined}
         footer={
@@ -247,7 +247,6 @@ export function HypercertWizard({
             data-region={`hypercert-step-${activeStep.id}`}
             className="space-y-4 outline-none"
           >
-            <FlowStepHeader title={activeStep.title} description={activeStep.description} />
             {validationMessage ? <Alert variant="warning">{validationMessage}</Alert> : null}
             {sectionContent[activeStep.id as keyof typeof sectionContent]}
           </div>

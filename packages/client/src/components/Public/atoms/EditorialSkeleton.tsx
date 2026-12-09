@@ -35,8 +35,13 @@ export function EditorialMediaCardSkeleton({
       className={cn("flex flex-col gap-4", className)}
     >
       <EditorialSkeleton className={cn("w-full", mediaClassName)} />
-      <EditorialSkeleton className="h-5 w-3/4" />
-      <EditorialSkeleton className="h-3 w-1/2" />
+      {/* The card's title line, then two lines of its details, each as tall as the line it
+          stands in for, so the card holds its height when the record arrives. */}
+      <EditorialSkeleton className="h-[1lh] w-3/5 text-xl leading-[1.18] md:text-2xl" />
+      <div className="flex flex-col gap-1.5 text-xs leading-relaxed">
+        <EditorialSkeleton className="h-[1lh] w-11/12" />
+        <EditorialSkeleton className="h-[1lh] w-2/3" />
+      </div>
     </div>
   );
 }
@@ -169,10 +174,7 @@ export function EditorialCookieJarActionsSkeleton({ isConnected }: { isConnected
                 })}
               </span>
               <EditorialSkeleton className="mt-2 h-11 w-full rounded-lg" />
-              <div
-                className="mt-3 text-sm"
-                style={{ minBlockSize: "var(--form-feedback-block-size, 2lh)" }}
-              />
+              <div className="gg-field-message mt-3 text-sm" />
             </div>
             <EditorialSkeleton className="h-4 w-36" />
             <EditorialSkeleton data-skeleton-action="deposit" className="h-11 w-full" />

@@ -103,7 +103,7 @@ flyctl checks list --app green-goods
 curl -fsS https://agent.greengoods.app/health
 ```
 
-Expected result: one `app` machine in `started`, checks `1 total, 1 passing`, and `/health` returning HTTP 200. If the Fly UI shows a grey icon, confirm whether the machine is briefly `starting` or `replacing` during deploy:
+Expected result: one `app` machine in `started`, checks `1 total, 1 passing`, and `/health` returning HTTP 200. If the Fly UI shows a gray icon, confirm whether the machine is briefly `starting` or `replacing` during deploy:
 
 ```bash
 flyctl machines list --app green-goods
@@ -139,6 +139,14 @@ The agent's mapping from env-var name to `inferredType` lives in `CAPTURE_TYPE_E
 The Green Goods `bug-intake` routine consumes captured topic messages from `/api/messages`, creates Linear Customer Needs for validated signals (with attachments uploaded to Linear via the `/api/messages/:id/attachments/:ordinal` proxy), and acknowledges each accepted record by posting in Discord — `#bug-report` for bug-source captures, `#product` for idea-source captures. The bot stays silent in the Green Goods chat itself: no DMs, no group replies, no reactions on capture.
 
 Deploys: pushing to `main` ships the agent via Fly's GitHub integration. The `flyctl deploy` command above is for the cold-start / disconnected setup path, not the day-to-day flow.
+
+Deploy the Agent's commitment metadata backup route before rolling out App or Hub builds that
+require its receipt. If a browser cannot reach the route during rollout, affected promises stay
+queued without spending retries until the Agent can confirm their backup. The Agent verifies the
+original bytes served by the dedicated Pinata gateway, including metadata reused by Hub group
+additions, and stores them by CID in `commitment_metadata_backups` on the existing SQLite volume.
+For recovery, read the `bytes` BLOB for the CID from `DB_PATH` and write it to a file byte-for-byte
+before uploading it. Keep the Agent volume snapshots available independently of Pinata.
 
 ## Deploy to Railway (legacy)
 

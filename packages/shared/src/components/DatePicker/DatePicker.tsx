@@ -28,6 +28,11 @@ export interface DatePickerProps {
   disabled?: boolean;
   /** Whether the field is required */
   required?: boolean;
+  /**
+   * On `surface="admin"`, reserve one 16px message line even when optional and
+   * without a hint (DL-216). Ignored on `default` (installed app keeps two lines).
+   */
+  reserveMessage?: boolean;
   /** ID for the input element */
   id?: string;
   /** Additional class name for the trigger button */
@@ -35,7 +40,7 @@ export interface DatePickerProps {
   /** Custom date formatter function */
   formatDate?: (date: Date) => string;
   /**
-   * `default` is the 16px app field; `admin` rides the cockpit field tier
+   * `default` is the 16px app field; `admin` rides the Hub field tier
    * (8px corner, 44px on touch widths and 40px from 640px; DL-030, DL-031).
    */
   surface?: "default" | "admin";
@@ -101,6 +106,7 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       maxDate,
       disabled = false,
       required = false,
+      reserveMessage = false,
       id,
       className,
       formatDate = defaultFormatDate,
@@ -266,15 +272,18 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
           </Popover.Portal>
         </Popover.Root>
 
-        {(helperText || error) && (
+        {/* The shared message line. Installed app (`default`) always reserves two lines
+            (DL-105); Hub (`admin`) reserves one 16px line only when hint or validation
+            exists (DL-216). */}
+        {surface !== "admin" || Boolean(error || helperText || required || reserveMessage) ? (
           <p
             id={`${id}-helper-text`}
-            className="gg-field-help min-h-[1rem]"
+            className="gg-field-help gg-field-message"
             data-invalid={error ? "true" : undefined}
           >
             {error || helperText}
           </p>
-        )}
+        ) : null}
       </div>
     );
   }

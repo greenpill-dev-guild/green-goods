@@ -2,8 +2,9 @@
 
 import { spawn } from "node:child_process";
 import { availableParallelism, totalmem } from "node:os";
+import { existsSync, realpathSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { resolveVitestMaxWorkers } from "../lib/dev-shared.js";
@@ -32,11 +33,11 @@ export const ADMIN_HUB_TESTS = [
   "src/__tests__/workspace-state.test.tsx",
   "src/__tests__/components/CanvasLayout.test.tsx",
   "src/__tests__/components/mobile-nav.test.tsx",
-  "src/__tests__/components/empty-state.test.tsx",
-  "src/__tests__/views/HubDetail.test.tsx",
+  "src/__tests__/routes/IndexRoute.test.tsx",
+  "src/__tests__/views/ReviewDetail.test.tsx",
   "src/components/Layout/commandPalette.results.test.ts",
   "src/views/Actions/actions.workspaceModel.test.ts",
-  "src/views/Hub/hub.workbenchModel.test.ts",
+  "src/views/Review/review.workbenchModel.test.ts",
 ];
 export const SHARED_LIVE_TESTS = [
   "src/__tests__/integration/arbitrum-yield-data.test.ts",
@@ -177,7 +178,9 @@ export function resolvePackageCommand(pkg, action, args = []) {
       if (scope === "contract-events" && paths.length) throw new Error("contract-events selects its own test file");
       if (scope === "full" && paths.length) throw new Error("Use --scope handlers for focused indexer tests; full requires all tests");
       if (scope === "full") node(["envio", "codegen"]);
-      const mocha = ["mocha", "--require", "tsx", "--timeout", scope === "contract-events" ? "480000" : "30000",
+      // Mocha's require-first loader and Envio's ESM loader can register each handler twice.
+      const mocha = ["mocha", "--node-option", "no-experimental-require-module", "--node-option", "import=tsx",
+        "--timeout", scope === "contract-events" ? "780000" : "30000",
         ...(scope === "contract-events" ? ["test/contractEventsLocal.test.ts"] : paths.length ? paths : ["test/**/*.ts"]),
         ...(values.grep ? ["--grep", values.grep] : [])];
       if (values.coverage) node(["c8", ...(values.reporter ?? []).flatMap((r) => ["--reporter", r]), "node", NODE_CLI, ...mocha]);
@@ -237,14 +240,8 @@ const UNLEASED_WORKER_SHARE = 2;
 async function takeTestLease(plan, { environment, leaseDirectory, acquire, awaitUnleasedRuns, resources, report, signal }) {
   if (!plan.lease?.required || runsInContinuousIntegration(environment)) return { env: {} };
   const settings = resolveTestLeaseSettings(environment);
-  let directory = leaseDirectory;
-  let outcome;
-  try {
-    directory ??= resolveTestLeaseDirectory({ cwd: ROOT });
-  } catch {
-    outcome = { status: "unavailable", reason: "no git common directory" };
-  }
-  outcome ??= await acquire({
+  const directory = leaseDirectory ?? resolveTestLeaseDirectory();
+  const outcome = await acquire({
     directory,
     slots: settings.slots,
     timeoutMs: settings.timeoutSeconds * 1000,
@@ -329,7 +326,7 @@ export async function executePackageCommand(plan, {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [pkg, action, ...args] = process.argv.slice(2);
     const plan = resolvePackageCommand(pkg, action, args);

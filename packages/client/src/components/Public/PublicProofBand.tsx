@@ -2,9 +2,9 @@ import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { useIntl } from "react-intl";
 import {
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialLinkArrow,
+  EditorialSkeleton,
   EditorialStatSkeleton,
 } from "./atoms";
 
@@ -29,7 +29,6 @@ interface ProofMarkerProps {
   defaultLabel: string;
   noteId: string;
   defaultNote: string;
-  className?: string;
 }
 
 function ProofMarker({
@@ -39,14 +38,17 @@ function ProofMarker({
   defaultLabel,
   noteId,
   defaultNote,
-  className,
 }: ProofMarkerProps) {
   const { formatMessage, formatNumber } = useIntl();
   return (
-    <div className={className}>
-      <p className="font-serif text-5xl font-normal leading-none tracking-[-0.025em] text-text-strong-950 md:text-6xl">
+    <div className="flex min-w-0 flex-col">
+      {/* The label names the figure for a reader; the numeral leads for the eye. */}
+      <dt className="mt-3 text-base font-semibold leading-snug text-text-strong-950">
+        {formatMessage({ id: labelId, defaultMessage: defaultLabel })}
+      </dt>
+      <dd className="order-first font-serif text-6xl font-normal leading-none tracking-[-0.025em] text-text-strong-950 md:text-7xl">
         {isLoading ? (
-          <EditorialStatSkeleton className="h-12 w-24 md:h-14 md:w-28" />
+          <EditorialStatSkeleton className="h-[1lh] w-24 md:w-28" />
         ) : value === null ? (
           <>
             <span aria-hidden="true">—</span>
@@ -60,23 +62,21 @@ function ProofMarker({
         ) : (
           formatNumber(value)
         )}
-      </p>
-      <p className="mt-3 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-text-soft-400">
-        {formatMessage({ id: labelId, defaultMessage: defaultLabel })}
-      </p>
-      <p className="mt-2 max-w-[16rem] text-sm leading-[1.55] text-text-sub-600">
+      </dd>
+      <dd className="mt-2 max-w-[16rem] text-sm leading-[1.55] text-text-sub-600">
         {formatMessage({ id: noteId, defaultMessage: defaultNote })}
-      </p>
+      </dd>
     </div>
   );
 }
 
 /**
  * PublicProofBand — confirmed counts only. Editorial "Living Public Record"
- * band on the warm linen surface: what the listed Gardens have documented
- * (Gardens, members, approved submissions, Assessments), then the commitments
- * members have kept across Green Goods (in the `/impact` band's words; the Agent's
- * snapshot spans every pool, not only listed Gardens).
+ * band on the warm linen surface. Three figures lead: the garden members, the
+ * submissions their stewards approved, and the promises members have kept
+ * across Green Goods (in the `/impact` band's words; the Agent's snapshot spans
+ * every pool, not only listed Gardens). The garden and Assessment counts close
+ * the record as one sentence, since each is small beside the three.
  * Treats numerals as public proof, not KPI tiles — no card chrome, no shadows,
  * no domain coloring. Link arrows out to `/impact` for the evidence view.
  */
@@ -107,24 +107,18 @@ export function PublicProofBand({
     >
       <div className="editorial-cascade mx-auto grid max-w-7xl gap-12 sm:gap-8 @min-[70rem]:grid-cols-[1fr_1.6fr] @min-[70rem]:gap-24">
         <div>
-          <EditorialKicker className="mb-5">
-            {formatMessage({
-              id: "public.home.proof.kicker",
-              defaultMessage: "§ 02: Living Public Record",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-proof-title">
             {formatMessage({
               id: "public.home.proof.title",
               defaultMessage: "The public record so far.",
             })}
           </EditorialHeading>
-          <div className="mt-5 max-w-md">
+          <div className="mt-4 max-w-md">
             <EditorialLede>
               {formatMessage({
                 id: "public.home.proof.body",
                 defaultMessage:
-                  "Documented activity across the Gardens listed here, and the commitments members have kept across Green Goods. A steward's approval confirms a submission was reviewed; environmental outcomes need their own measurements and assessments.",
+                  "Documented activity across the gardens listed here, and the promises members have kept across Green Goods. A steward's approval confirms a submission was reviewed; environmental outcomes need their own measurements and assessments.",
               })}
             </EditorialLede>
           </div>
@@ -150,60 +144,69 @@ export function PublicProofBand({
               {formatMessage({
                 id: "public.home.proof.empty",
                 defaultMessage:
-                  "The first records will appear here as Gardens publish their work, season by season.",
+                  "The first records will appear here as gardens publish their work, season by season.",
               })}
             </p>
           </div>
         ) : (
-          // Five figures on doubled tracks, each spanning two, so the short last row can
-          // start halfway and sit centred: 2 + 2 + 1, and 3 + 2 on the wide layout.
-          <dl className="grid grid-cols-4 gap-x-12 gap-y-12 border-l border-stroke-soft-200 pl-12 sm:gap-8 sm:border-l-0 sm:border-t sm:pl-0 sm:pt-8 @min-[70rem]:grid-cols-6 @min-[70rem]:gap-x-16 @min-[70rem]:gap-y-12 @min-[70rem]:border-t-0 @min-[70rem]:border-l @min-[70rem]:pl-16 @min-[70rem]:pt-0">
-            <ProofMarker
-              className="col-span-2"
-              value={gardens}
-              isLoading={isLoading}
-              labelId="public.home.proof.gardens"
-              defaultLabel="Gardens"
-              noteId="public.home.proof.gardensNote"
-              defaultNote="Each with at least one approved submission."
-            />
-            <ProofMarker
-              className="col-span-2"
-              value={contributors}
-              isLoading={isLoading}
-              labelId="public.home.proof.contributors"
-              defaultLabel="Garden members"
-              noteId="public.home.proof.contributorsNote"
-              defaultNote="Gardeners and stewards, each counted once."
-            />
-            <ProofMarker
-              className="col-span-2"
-              value={works}
-              isLoading={isLoading}
-              labelId="public.home.proof.works"
-              defaultLabel="Approved submissions"
-              noteId="public.home.proof.worksNote"
-              defaultNote="Work reviewed by a Garden's stewards."
-            />
-            <ProofMarker
-              className="col-span-2 @min-[70rem]:col-[2/span_2]"
-              value={assessments}
-              isLoading={isLoading}
-              labelId="public.home.proof.assessments"
-              defaultLabel="Assessments"
-              noteId="public.home.proof.assessmentsNote"
-              defaultNote="Starting conditions, evidence standards, or progress."
-            />
-            <ProofMarker
-              className="col-[2/span_2] @min-[70rem]:col-span-2"
-              value={commitmentsKept}
-              isLoading={isCommitmentsLoading}
-              labelId="public.pool.impact.kept.label"
-              defaultLabel="Commitments kept"
-              noteId="public.pool.impact.kept.note"
-              defaultNote="Work carried out and confirmed by the people involved."
-            />
-          </dl>
+          // Three figures lead: the people, the work a steward approved, and the promises kept.
+          // The garden and assessment counts are small beside them, so they close the record
+          // as one sentence instead of standing as figures of their own.
+          <div className="flex flex-col gap-10 border-l border-stroke-soft-200 pl-12 sm:border-l-0 sm:border-t sm:pl-0 sm:pt-8 @min-[70rem]:border-t-0 @min-[70rem]:border-l @min-[70rem]:pl-16 @min-[70rem]:pt-0">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-3 @min-[70rem]:gap-x-12">
+              <ProofMarker
+                value={contributors}
+                isLoading={isLoading}
+                labelId="public.home.proof.contributors"
+                defaultLabel="Garden members"
+                noteId="public.home.proof.contributorsNote"
+                defaultNote="Gardeners and stewards, each counted once."
+              />
+              <ProofMarker
+                value={works}
+                isLoading={isLoading}
+                labelId="public.home.proof.works"
+                defaultLabel="Approved submissions"
+                noteId="public.home.proof.worksNote"
+                defaultNote="Work reviewed by a garden's stewards."
+              />
+              <ProofMarker
+                value={commitmentsKept}
+                isLoading={isCommitmentsLoading}
+                labelId="public.pool.impact.kept.label"
+                defaultLabel="Promises kept"
+                noteId="public.pool.impact.kept.note"
+                defaultNote="Work carried out and confirmed by the people involved."
+              />
+            </dl>
+            {/* A count that could not be read, or no garden yet, leaves the sentence out rather
+                than read as zero. */}
+            {isLoading ? (
+              <div className="border-t border-stroke-soft-200 pt-6">
+                <EditorialSkeleton className="h-[1lh] w-4/5 text-base leading-[1.55] md:text-lg" />
+              </div>
+            ) : gardens ? (
+              <p className="border-t border-stroke-soft-200 pt-6 font-serif text-base italic leading-[1.55] text-text-sub-600 md:text-lg">
+                {assessments !== null
+                  ? formatMessage(
+                      {
+                        id: "public.home.proof.across",
+                        defaultMessage:
+                          "Across {gardens, plural, one {# garden} other {# gardens}} with approved work, and {assessments, plural, =0 {no published assessments yet} one {# published assessment} other {# published assessments}}.",
+                      },
+                      { gardens, assessments }
+                    )
+                  : formatMessage(
+                      {
+                        id: "public.home.proof.acrossGardens",
+                        defaultMessage:
+                          "Across {gardens, plural, one {# garden} other {# gardens}} with approved work.",
+                      },
+                      { gardens }
+                    )}
+              </p>
+            ) : null}
+          </div>
         )}
       </div>
     </section>

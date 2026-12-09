@@ -2,7 +2,7 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { usePublicCommitmentImpact } from "@green-goods/shared/hooks/public/usePublicCommitmentImpact";
 import { useIntl } from "react-intl";
-import { EditorialHeading, EditorialKicker, EditorialLede, EditorialLinkArrow } from "./atoms";
+import { EditorialHeading, EditorialLede, EditorialLinkArrow } from "./atoms";
 import { type PublicProofMarker, PublicProofMarkers } from "./PublicProofMarkers";
 
 /**
@@ -29,7 +29,7 @@ export function PublicCommitmentsBand({ chainId = DEFAULT_CHAIN_ID }: { chainId?
     key: "made",
     label: formatMessage({
       id: "public.pool.impact.made.label",
-      defaultMessage: "Commitments made",
+      defaultMessage: "Promises made",
     }),
     note: formatMessage({
       id: "public.pool.impact.made.note",
@@ -44,7 +44,7 @@ export function PublicCommitmentsBand({ chainId = DEFAULT_CHAIN_ID }: { chainId?
     key: "kept",
     label: formatMessage({
       id: "public.pool.impact.kept.label",
-      defaultMessage: "Commitments kept",
+      defaultMessage: "Promises kept",
     }),
     note: formatMessage({
       id: "public.pool.impact.kept.note",
@@ -64,32 +64,26 @@ export function PublicCommitmentsBand({ chainId = DEFAULT_CHAIN_ID }: { chainId?
       aria-labelledby="public-impact-commitments-title"
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
-        <header className="border-b border-stroke-soft-200 pb-6">
-          <EditorialKicker className="mb-5">
-            {formatMessage({
-              id: "public.pool.impact.kicker",
-              defaultMessage: "§ 02: Commitments",
-            })}
-          </EditorialKicker>
+        <header className="border-b border-stroke-soft-200 pb-8">
           <EditorialHeading id="public-impact-commitments-title" className="max-w-4xl">
             {formatMessage({
               id: "public.pool.impact.title",
-              defaultMessage: "Commitments within communities",
+              defaultMessage: "Promises within communities",
             })}
           </EditorialHeading>
+          <EditorialLede className="mt-4 max-w-3xl">
+            {formatMessage({
+              id: "public.pool.impact.lifecycle",
+              defaultMessage:
+                "Planting trees, maintaining solar panels, sharing skills. The work of a garden starts with what its community needs and what people can offer. Promises give that work a shared record: who will carry it out, when, and whether it was kept. Community members can follow what is happening in their garden. Funders can see the work they help make possible.",
+            })}
+          </EditorialLede>
         </header>
 
         {/* Markers sit directly on the linen (AD-8): the header's hairline
             opens the record, the footer line's hairline closes it. min-h keeps
             an unavailable or empty record holding its place (AD-11). */}
         <div className="mt-10 min-h-40">
-          <EditorialLede className="mb-10 max-w-3xl">
-            {formatMessage({
-              id: "public.pool.impact.lifecycle",
-              defaultMessage:
-                "Planting trees, maintaining solar panels, sharing skills. The work of a Garden starts with what its community needs and what people can offer. Commitments give that work a shared record: who will carry it out, when, and whether it was kept. Community members can follow what is happening in their Garden. Funders can see the work they help make possible.",
-            })}
-          </EditorialLede>
           <PublicProofMarkers layout="panel" markers={[made, kept]} unavailableDisplay="label" />
           {made.unavailable || kept.unavailable ? (
             <p role="status" className="mt-6 max-w-xl text-sm leading-relaxed text-text-sub-600">

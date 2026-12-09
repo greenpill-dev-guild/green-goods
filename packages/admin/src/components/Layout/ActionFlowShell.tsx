@@ -2,11 +2,12 @@
 // scroll body only. The single chrome for admin action flows.
 import { SheetBody } from "@green-goods/shared/components/Canvas/SheetBody";
 import { SheetFooter } from "@green-goods/shared/components/Canvas/SheetFooter";
+import { IconButton } from "@green-goods/shared/components/IconButton";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiArrowLeftLine } from "@remixicon/react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { AdminIconButton } from "../AdminButton";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { type ActionFlowStep, ActionFlowStepper } from "./ActionFlowStepper";
+import { FlowStepHeader } from "./FlowStepHeader";
 
 export interface ActionFlowShellProps {
   /** Sticky title (e.g. "Submit work"). */
@@ -25,6 +26,14 @@ export interface ActionFlowShellProps {
   steps?: ActionFlowStep[];
   /** 1-indexed current step (1..steps.length). */
   currentStep?: number;
+  /**
+   * Pinned step title rendered above the scrolling fields at 16px/600 via
+   * `FlowStepHeader` (DL-219), so the step list, step title, and footer stay
+   * pinned while only the fields scroll.
+   */
+  stepTitle?: ReactNode;
+  /** Move focus to the top of the body when navigating between steps. */
+  focusBodyOnStepChange?: boolean;
   /**
    * Where the flow writes, for a flow with steps (PRD-1022 D11): at the foot of
    * the desktop step rail, and as one line under the stepper on narrow screens.
@@ -79,6 +88,8 @@ export function ActionFlowShell({
   context,
   steps,
   currentStep = 1,
+  stepTitle,
+  focusBodyOnStepChange = false,
   target,
   onStepClick,
   complete = false,
@@ -94,14 +105,19 @@ export function ActionFlowShell({
   const hasSteps = Boolean(steps && steps.length > 0);
   const bodyRef = useRef<HTMLDivElement>(null);
   const wasComplete = useRef(false);
+  const previousStep = useRef(currentStep);
   useLayoutEffect(() => {
-    if (complete && !wasComplete.current) {
+    if (
+      (focusBodyOnStepChange && currentStep !== previousStep.current) ||
+      (complete && !wasComplete.current)
+    ) {
       const scrollBody = bodyRef.current?.parentElement;
       if (scrollBody) scrollBody.scrollTop = 0;
       bodyRef.current?.focus({ preventScroll: true });
     }
     wasComplete.current = complete;
-  }, [complete]);
+    previousStep.current = currentStep;
+  }, [complete, currentStep, focusBodyOnStepChange]);
 
   return (
     <div
@@ -121,31 +137,28 @@ export function ActionFlowShell({
         )}
       >
         {onBack ? (
-          <AdminIconButton
+          <IconButton
             size="lg"
             className="mt-0.5 flex-shrink-0"
             onClick={onBack}
             disabled={backDisabled}
-            label={backLabel ?? ""}
-          >
-            <RiArrowLeftLine />
-          </AdminIconButton>
+            aria-label={backLabel ?? ""}
+            title={backLabel ?? ""}
+            icon={<RiArrowLeftLine />}
+          />
         ) : null}
 
         <div className="min-w-0 flex-1">
           {context ? (
             <p
               data-region="action-flow-context"
-              className="truncate label-xs text-text-soft"
+              className="truncate type-label-sm text-text-soft"
               title={typeof context === "string" ? context : undefined}
             >
               {context}
             </p>
           ) : null}
-          <h1
-            className="truncate text-title-lg font-semibold leading-[var(--type-title-lg-lh)] text-text-strong"
-            title={title}
-          >
+          <h1 className="truncate type-title-lg font-semibold text-text-strong" title={title}>
             {title}
           </h1>
           {/* Mobile stepper — the desktop rail (below) takes over at lg. */}
@@ -193,17 +206,35 @@ export function ActionFlowShell({
           </aside>
         ) : null}
 
-        <SheetBody padded={false} className="min-w-0">
-          <div
-            ref={bodyRef}
-            tabIndex={-1}
-            data-region="action-flow-body"
-            aria-label={ariaLabel}
-            className={cn("mx-auto w-full px-4 py-4 sm:px-6", contentClassName ?? "max-w-3xl")}
-          >
-            {children}
-          </div>
-        </SheetBody>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {stepTitle ? (
+            <div
+              data-region="action-flow-step-header"
+              className={cn(
+                "mx-auto w-full shrink-0 px-4 pt-4 pb-2 sm:px-6",
+                contentClassName ?? "max-w-3xl"
+              )}
+            >
+              <FlowStepHeader title={stepTitle} />
+            </div>
+          ) : null}
+
+          <SheetBody padded={false} className="min-w-0">
+            <div
+              ref={bodyRef}
+              tabIndex={-1}
+              data-region="action-flow-body"
+              aria-label={ariaLabel}
+              className={cn(
+                "mx-auto w-full px-4 sm:px-6",
+                stepTitle ? "pt-2 pb-4" : "py-4",
+                contentClassName ?? "max-w-3xl"
+              )}
+            >
+              {children}
+            </div>
+          </SheetBody>
+        </div>
       </div>
 
       {footer ? (

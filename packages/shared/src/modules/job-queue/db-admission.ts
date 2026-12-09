@@ -6,7 +6,13 @@ import { trackPrivateQueueEvent } from "./job-analytics";
 import { workCompletionScope } from "./work-completions";
 import { dependentWorkLinkPayload } from "../commitment-pooling/work-link-intent";
 import { canonicalJobPayload, commitmentJobIdentity } from "../commitment-pooling/job-identity";
-import { isTerminallyFailedJob, payloadWithoutSendRecord } from "./queue-policy";
+import type { ProofAndSendAdmission } from "./ports";
+import {
+  hasRecordedSend,
+  isTerminallyFailedJob,
+  matchingCommitmentJob,
+  payloadWithoutSendRecord,
+} from "./queue-policy";
 import { compareAddresses } from "../../utils/blockchain/address";
 
 function linkedPayloadFor(
@@ -114,6 +120,14 @@ export async function admitStoredJob<T = unknown>(
             .where("userAddress")
             .equals(jobData.userAddress)
             .toArray();
+          if (["claim", "evidence", "confirmation"].includes(jobData.kind)) {
+            const matching = matchingCommitmentJob(scopedJobs, jobData.kind, jobData.payload);
+            if (matching) {
+              if (!matching.same)
+                throw new Error(`offline_job_identity_conflict:${matching.identity}`);
+              return matching.job.id;
+            }
+          }
           const existing = findExistingWorkJob(scopedJobs, jobData as Job);
           const incomingDependent =
             jobData.kind === "work"
@@ -198,4 +212,63 @@ export async function admitStoredJob<T = unknown>(
     });
     throw error;
   }
+}
+
+/** Publish both rows in one transaction, or only the proof when another send stands. */
+export async function admitStoredProofAndSend(
+  db: JobQueueDatabase,
+  { proof, send, owner, chainId }: ProofAndSendAdmission
+) {
+  const userAddress = owner.toLowerCase() as Job["userAddress"];
+  const addedJob = (kind: string, payload: unknown): Job => ({
+    id: crypto.randomUUID(),
+    kind,
+    payload,
+    userAddress,
+    chainId,
+    createdAt: Date.now(),
+    attempts: 0,
+    synced: false,
+    meta: { chainId },
+  });
+  const newProof = addedJob("evidence", proof);
+  const imageRows = await createJobMediaRows(newProof.id, newProof, newProof.createdAt);
+  return retryOnceAfterQuotaCleanup(() =>
+    db.transaction("rw", [db.jobs, db.job_images, db.execution_claims], async () => {
+      const jobs = await db.jobs.where("userAddress").equals(userAddress).toArray();
+      const existingProof = matchingCommitmentJob(jobs, "evidence", proof);
+      if (existingProof && !existingProof.same)
+        throw new Error(`offline_job_identity_conflict:${existingProof.identity}`);
+
+      const lead = existingProof?.job ?? newProof;
+      const proofJobId = lead.id;
+      const followerPayload = { ...send, afterEvidenceJobId: proofJobId };
+      const existingSend = matchingCommitmentJob(jobs, "confirmation", followerPayload);
+      const added = existingProof ? [] : [lead];
+      if (existingSend?.same) return { proofJobId, followUpJobId: existingSend.job.id, added };
+
+      // A standalone send or a discard may already be using the existing proof. Coordinate
+      // with its lease in the same write that would make the follower visible.
+      const lease = existingProof ? await db.execution_claims.get(proofJobId) : undefined;
+      if (lease && lease.expiresAt > Date.now()) throw new Error("already-processing");
+      const addProof = async () => {
+        await db.jobs.add(lead);
+        if (imageRows.length > 0) await db.job_images.bulkAdd(imageRows);
+      };
+      if (existingSend || lead.synced || hasRecordedSend(lead)) {
+        // An earlier submission stands. The promise can offer its standalone send.
+        if (!existingProof) await addProof();
+        return { proofJobId, added };
+      }
+
+      // A suspended holder must not resume its standalone send or discard after the upgrade.
+      if (lease) await db.execution_claims.delete(proofJobId);
+      const follower = addedJob("confirmation", followerPayload);
+      const followUpJobId = follower.id;
+      if (!existingProof) await addProof();
+      await db.jobs.add(follower);
+      added.push(follower);
+      return { proofJobId, followUpJobId, added };
+    })
+  );
 }

@@ -19,7 +19,6 @@ import { ADMIN_FLOW_DIALOG_CLASS, AdminDialog } from "../../AdminDialog";
 import { ActionFlowShell } from "../../Layout/ActionFlowShell";
 import { FlowSendFooter, flowSendPhase } from "../../Layout/FlowSendFooter";
 import { FlowStatusRow } from "../../Layout/FlowStatusRow";
-import { FlowStepHeader } from "../../Layout/FlowStepHeader";
 import { hypercertSendStatus } from "../HypercertWizard/reviewStatus";
 import { HypercertPreview } from "./HypercertPreview";
 
@@ -179,8 +178,8 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
     stage,
     failure: {
       tone: "warning",
-      title: "Transaction cancelled",
-      description: "Transaction was cancelled. Please try again when ready.",
+      title: "Transaction canceled",
+      description: "Transaction was canceled. Please try again when ready.",
     },
     formatMessage,
   });
@@ -188,9 +187,9 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
   return (
     <AdminDialog
       open
-      size="lg"
+      size="flow"
       variant="flow"
-      tone="hub"
+      tone="review"
       className={ADMIN_FLOW_DIALOG_CLASS}
       onOpenChange={noop}
       preventClose={phase === "sending"}
@@ -204,6 +203,7 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
         context="Rio Rainforest Lab"
         steps={STEPS}
         currentStep={STEPS.length}
+        stepTitle="Review"
         complete={phase === "sent"}
         footer={
           <FlowSendFooter
@@ -223,7 +223,6 @@ function ReviewInFlow({ stage }: { stage: MintingState["status"] }) {
         }
       >
         <div className="space-y-4">
-          <FlowStepHeader title="Review" description="Check everything before minting" />
           <FlowStatusRow
             tone={status.tone}
             busy={status.busy}

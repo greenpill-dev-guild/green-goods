@@ -2,12 +2,7 @@ import type { Enum } from "envio";
 
 type Capital = Enum<"Capital">;
 type Domain = Enum<"Domain">;
-type PoolType = Enum<"PoolType">;
 type WeightScheme = Enum<"WeightScheme">;
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
 
 /**
  * Maps numeric capital type values from the smart contract to Capital enum values.
@@ -46,14 +41,6 @@ export const WEIGHT_SCHEME_MAP: Record<number, WeightScheme> = {
 } as const;
 
 /**
- * Maps numeric pool type values from the GardensModule contract to PoolType enum values.
- */
-export const POOL_TYPE_MAP: Record<number, PoolType> = {
-  0: "HYPERCERT",
-  1: "ACTION",
-} as const;
-
-/**
  * Garden role enum mapping (mirrors IHatsModule.GardenRole)
  */
 export const GARDEN_ROLE = {
@@ -65,7 +52,6 @@ export const GARDEN_ROLE = {
   Community: 5,
 } as const;
 
-// Zero address constant used for guards and defaults.
 export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /**

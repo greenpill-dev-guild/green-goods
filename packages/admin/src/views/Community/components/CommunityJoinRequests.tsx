@@ -1,46 +1,90 @@
 import { Alert } from "@green-goods/shared/components/Alert";
+import { Button } from "@green-goods/shared/components/Button";
+import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAsyncEffect } from "@green-goods/shared/hooks/utils/useAsyncEffect";
 import { useGardenOperations } from "@green-goods/shared/hooks/garden/useGardenOperations";
-import { gardenJoinRequestErrorMessage } from "@green-goods/shared/modules/garden-join-requests";
+import {
+  gardenJoinRequestErrorMessage,
+  welcomeGardenJoinRequest,
+} from "@green-goods/shared/modules/garden-join-requests";
 import {
   GARDEN_JOIN_REQUEST_REASON_MAX_LENGTH,
-  type GardenJoinRequestQueueItem,
+  type GardenJoinRequestCountGrant,
   type GardenJoinRequestKind,
+  type GardenJoinRequestQueueItem,
 } from "@green-goods/shared/public-contracts/join-requests";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { isCancelledTxError } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { RiCheckLine, RiCloseLine, RiInbox2Line } from "@remixicon/react";
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { AdminButton } from "@/components/AdminButton";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
 import { EnsAddressText } from "@/components/EnsAddressText";
 
-export function CommunityJoinRequests({ gardenAddress }: { gardenAddress: Address }) {
+type JoinRequestsReadHandler = (kind: GardenJoinRequestKind, waiting: number) => void;
+type CountGrantHandler = (grant: GardenJoinRequestCountGrant) => void;
+
+function requesterInitials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return displayName.trim().slice(0, 2).toUpperCase() || "?";
+}
+
+export function CommunityJoinRequests({
+  gardenAddress,
+  onRead,
+  onCountGrant,
+}: {
+  gardenAddress: Address;
+  /** Told how many wait in a queue after each read, for the Members tab's badge (DL-134). */
+  onRead: JoinRequestsReadHandler;
+  /** Handed the grant a signed read returns, so the badge can read the count on arrival. */
+  onCountGrant: CountGrantHandler;
+}) {
+  // Keyed by garden: one garden's check never stands for another garden's queue.
   return (
-    <>
-      <CommunityJoinRequestQueue gardenAddress={gardenAddress} kind="garden_membership" />
-      <CommunityJoinRequestQueue gardenAddress={gardenAddress} kind="steward_access" />
-    </>
+    <Fragment key={gardenAddress}>
+      <CommunityJoinRequestQueue
+        gardenAddress={gardenAddress}
+        kind="garden_membership"
+        onRead={onRead}
+        onCountGrant={onCountGrant}
+      />
+      <CommunityJoinRequestQueue
+        gardenAddress={gardenAddress}
+        kind="steward_access"
+        onRead={onRead}
+        onCountGrant={onCountGrant}
+      />
+    </Fragment>
   );
 }
 
 function CommunityJoinRequestQueue({
   gardenAddress,
   kind,
+  onRead,
+  onCountGrant,
 }: {
   gardenAddress: Address;
   kind: GardenJoinRequestKind;
+  onRead: JoinRequestsReadHandler;
+  onCountGrant: CountGrantHandler;
 }) {
   const { formatDate, formatMessage } = useIntl();
   const stewardRequest = kind === "steward_access";
   const isAvailable = useGardenJoinRequestAvailability(kind);
   const join = useGardenJoinRequests(gardenAddress, { kind });
+  const stewardGrant = useStewardReadGrant();
   const queue = join.queue.filter((request) => (request.kind ?? "garden_membership") === kind);
   const operations = useGardenOperations(gardenAddress);
   const [loaded, setLoaded] = useState(false);
@@ -50,37 +94,72 @@ function CommunityJoinRequestQueue({
   const [notice, setNotice] = useState<string>();
   const [localError, setLocalError] = useState<string>();
   const error = join.queueState.error ?? join.mutationState.error;
+  const waiting = queue.length;
+
+  // Only a finished read can say how many wait. With another page left to load,
+  // this is how many the steward has seen so far.
+  useEffect(() => {
+    if (loaded) onRead(kind, waiting);
+  }, [kind, loaded, onRead, waiting]);
 
   async function load(cursor?: string) {
     await join
       .loadQueue({ cursor, append: Boolean(cursor) })
-      .then(() => setLoaded(true))
+      .then((response) => {
+        if (!response) return;
+        setLoaded(true);
+        if (response.countGrant) onCountGrant(response.countGrant);
+      })
       .catch(() => undefined);
   }
+
+  // With a usable grant, read. Without one (declined, lapsed or refused), renew the one
+  // account-wide grant rather than signing for this garden alone. A queue already on screen is
+  // read again once the grant arrives; an unread one is read by the effect below.
+  async function readOrRenew() {
+    if (stewardGrant.hasGrant) return load();
+    const renewed = await stewardGrant.request();
+    if (renewed && loaded) await load();
+  }
+
+  // The steward signed once at Hub sign-in (PRD-1694), so who is asking shows as the page opens.
+  // Without that grant nothing is read here until the steward asks. The page reads on its own
+  // once per garden, queue and grant: a refused or failed read waits for the steward's button.
+  const autoReadKey =
+    isAvailable && stewardGrant.grantExpiresAt !== undefined
+      ? `${gardenAddress.toLowerCase()}:${kind}:${stewardGrant.grantExpiresAt}`
+      : null;
+  const autoReadTried = useRef<string | null>(null);
+  // The latest read and handler, so a new function identity never restarts or drops the read.
+  const latest = useRef({ loadQueue: join.loadQueue, onCountGrant });
+  latest.current = { loadQueue: join.loadQueue, onCountGrant };
+  useAsyncEffect(
+    async ({ isMounted }) => {
+      if (!autoReadKey || loaded || autoReadTried.current === autoReadKey) return;
+      autoReadTried.current = autoReadKey;
+      const response = await latest.current.loadQueue({ allowSignature: false }).catch(() => null);
+      // Unmounted, or another garden, queue or grant since: this answer is not theirs.
+      if (!isMounted() || !response) return;
+      setLoaded(true);
+      if (response.countGrant) latest.current.onCountGrant(response.countGrant);
+    },
+    [autoReadKey, loaded]
+  );
 
   async function welcome(request: GardenJoinRequestQueueItem) {
     setActiveId(request.id);
     setNotice(undefined);
     setLocalError(undefined);
     try {
-      const assignRole = stewardRequest ? operations.addSteward : operations.addGardener;
-      const transaction = await assignRole(request.accountAddress, {
-        trackMemberAnalytics: false,
-      });
-      if (!transaction.success) {
-        if (isCancelledTxError(transaction.error)) return;
-        throw new Error(
-          transaction.error?.message ??
-            formatMessage({
-              id: stewardRequest
-                ? "cockpit.community.stewardRequests.assignFailed"
-                : "app.garden.joinQueue.membershipAddFailed",
-            })
-        );
-      }
-      const resolution = await join.resolveRequest(request.id, {
-        action: "welcome",
-        expectedRevision: request.revision,
+      const resolution = await welcomeGardenJoinRequest({
+        request,
+        assignRole: stewardRequest ? operations.addSteward : operations.addGardener,
+        resolveRequest: join.resolveRequest,
+        failureMessage: formatMessage({
+          id: stewardRequest
+            ? "hub.community.stewardRequests.assignFailed"
+            : "app.garden.joinQueue.membershipAddFailed",
+        }),
       });
       const pendingRole = stewardRequest
         ? resolution.pendingOnchainRole === true
@@ -89,11 +168,11 @@ function CommunityJoinRequestQueue({
         formatMessage({
           id: stewardRequest
             ? pendingRole
-              ? "cockpit.community.stewardRequests.pending"
-              : "cockpit.community.stewardRequests.confirmed"
+              ? "hub.community.stewardRequests.pending"
+              : "hub.community.stewardRequests.confirmed"
             : pendingRole
-              ? "cockpit.community.joinRequests.membershipPending"
-              : "cockpit.community.joinRequests.welcomed",
+              ? "hub.community.joinRequests.membershipPending"
+              : "hub.community.joinRequests.welcomed",
         })
       );
     } catch (caught) {
@@ -102,7 +181,7 @@ function CommunityJoinRequestQueue({
       setLocalError(
         caught instanceof Error
           ? caught.message
-          : formatMessage({ id: "cockpit.community.joinRequests.updateFailed" })
+          : formatMessage({ id: "hub.community.joinRequests.updateFailed" })
       );
     } finally {
       setActiveId(undefined);
@@ -122,7 +201,7 @@ function CommunityJoinRequestQueue({
       });
       setDeclineError(undefined);
       setDeclining(undefined);
-      setNotice(formatMessage({ id: "cockpit.community.joinRequests.declined" }));
+      setNotice(formatMessage({ id: "hub.community.joinRequests.declined" }));
     } finally {
       setActiveId(undefined);
     }
@@ -142,33 +221,49 @@ function CommunityJoinRequestQueue({
             <AdminCardTitle>
               {formatMessage({
                 id: stewardRequest
-                  ? "cockpit.community.stewardRequests.title"
-                  : "cockpit.community.joinRequests.title",
+                  ? "hub.community.stewardRequests.title"
+                  : "hub.community.joinRequests.title",
               })}
             </AdminCardTitle>
-            <p className="mt-1 text-body-sm text-text-sub">
+            <p className="mt-1 type-body text-text-sub">
               {formatMessage({
                 id: stewardRequest
-                  ? "cockpit.community.stewardRequests.description"
-                  : "cockpit.community.joinRequests.description",
+                  ? "hub.community.stewardRequests.description"
+                  : "hub.community.joinRequests.description",
               })}
             </p>
+            {stewardRequest ? null : (
+              <p className="mt-1 type-meta text-text-sub">
+                {formatMessage({ id: "hub.community.joinRequests.countNotice" })}
+              </p>
+            )}
           </div>
-          <AdminButton
+          {/* With the grant from Hub sign-in this reads, or reads again, with no signature. Without
+              it (the signature was declined or lapsed) it asks for that same one signature, and
+              the queue reads once the grant arrives. */}
+          <Button
+            type="button"
             className="ml-auto"
-            variant="outlined"
-            size="sm"
-            loading={join.queueState.isLoading}
-            onClick={() => void load()}
+            emphasis="secondary"
+            size="compact"
+            loading={join.queueState.isLoading || stewardGrant.isRequesting}
+            onClick={() => void readOrRenew()}
           >
             {formatMessage({
-              id: loaded ? "app.common.refresh" : "cockpit.community.joinRequests.load",
+              id: loaded ? "app.common.refresh" : "hub.community.joinRequests.load",
             })}
-          </AdminButton>
+          </Button>
         </div>
 
         <div aria-live="polite" className="space-y-2">
           {notice ? <Alert variant="success">{notice}</Alert> : null}
+          {/* The sign-in or renewal grant could not be kept (a declined signature is no failure):
+              the button asks again. */}
+          {stewardGrant.error && !isCancelledTxError(stewardGrant.error) ? (
+            <Alert variant="error">
+              {formatMessage(gardenJoinRequestErrorMessage(stewardGrant.error))}
+            </Alert>
+          ) : null}
           {join.rateLimitedRecently ? (
             <Alert variant="warning">
               {formatMessage({ id: "app.garden.joinQueue.rateLimitedNotice" })}
@@ -179,7 +274,7 @@ function CommunityJoinRequestQueue({
               {error ? formatMessage(gardenJoinRequestErrorMessage(error)) : localError}
               {localError ? (
                 <p className="mt-2">
-                  {formatMessage({ id: "cockpit.community.joinRequests.assignmentRecovery" })}
+                  {formatMessage({ id: "hub.community.joinRequests.assignmentRecovery" })}
                 </p>
               ) : null}
             </Alert>
@@ -187,90 +282,112 @@ function CommunityJoinRequestQueue({
         </div>
 
         {loaded && queue.length === 0 && !join.queueState.isLoading ? (
-          <div className="flex items-center gap-2 rounded-[var(--m3-shape-md)] bg-bg-soft p-4 text-body-sm text-text-sub">
-            <RiInbox2Line className="h-5 w-5" />
-            {formatMessage({
+          <EmptyState
+            placement="list"
+            icon={<RiInbox2Line />}
+            title={formatMessage({
               id: stewardRequest
-                ? "cockpit.community.stewardRequests.empty"
-                : "cockpit.community.joinRequests.empty",
+                ? "hub.community.stewardRequests.empty"
+                : "hub.community.joinRequests.empty",
+            })}
+          />
+        ) : null}
+
+        {queue.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            {queue.map((request) => {
+              const displayName =
+                formatEnsNameForDisplay(request.displayName) ?? request.displayName;
+              return (
+                <AdminCard
+                  key={request.id}
+                  role="article"
+                  variant="filled"
+                  density="compact"
+                  className="flex flex-col gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bg-white type-label-sm font-semibold text-text-strong"
+                    >
+                      {requesterInitials(displayName)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      {/* A request sent under a Green Goods name reads as the username alone. */}
+                      <h4
+                        className="truncate type-body font-semibold text-text-strong"
+                        title={displayName}
+                      >
+                        {displayName}
+                      </h4>
+                      <EnsAddressText address={request.accountAddress} />
+                      <time
+                        dateTime={request.requestedAt}
+                        className="mt-0.5 block type-meta text-text-sub"
+                      >
+                        {formatMessage(
+                          { id: "hub.community.joinRequests.requestedAt" },
+                          {
+                            date: formatDate(new Date(request.requestedAt), {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }),
+                          }
+                        )}
+                      </time>
+                    </div>
+                  </div>
+                  {request.note ? (
+                    <p className="whitespace-pre-wrap type-body text-text-strong">{request.note}</p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      emphasis="secondary"
+                      size="sm"
+                      className="flex-1"
+                      leadingIcon={<RiCloseLine className="h-4 w-4" aria-hidden="true" />}
+                      disabled={Boolean(activeId)}
+                      onClick={() => {
+                        setDeclineError(undefined);
+                        setDeclining(request);
+                      }}
+                    >
+                      {formatMessage({ id: "hub.community.joinRequests.decline" })}
+                    </Button>
+                    <Button
+                      type="button"
+                      emphasis="primary"
+                      size="sm"
+                      className="flex-1"
+                      leadingIcon={<RiCheckLine className="h-4 w-4" aria-hidden="true" />}
+                      loading={activeId === request.id || operations.isLoading}
+                      onClick={() => void welcome(request)}
+                    >
+                      {formatMessage({
+                        id: stewardRequest
+                          ? "hub.community.stewardRequests.approve"
+                          : "hub.community.joinRequests.welcome",
+                      })}
+                    </Button>
+                  </div>
+                </AdminCard>
+              );
             })}
           </div>
         ) : null}
 
-        <AdminCard variant="outlined" density="none" className="divide-y divide-stroke-soft">
-          {queue.map((request) => (
-            <article
-              key={request.id}
-              className="flex flex-col gap-3 px-4 py-4 @[560px]:flex-row @[560px]:items-start @[560px]:justify-between"
-            >
-              <div className="min-w-0 space-y-2">
-                <div>
-                  {/* A request sent under a Green Goods name reads as the username alone. */}
-                  <AdminCardTitle as="h4">
-                    {formatEnsNameForDisplay(request.displayName) ?? request.displayName}
-                  </AdminCardTitle>
-                  <EnsAddressText address={request.accountAddress} />
-                  <time
-                    dateTime={request.requestedAt}
-                    className="mt-1 block text-body-sm text-text-sub"
-                  >
-                    {formatMessage(
-                      { id: "cockpit.community.joinRequests.requestedAt" },
-                      {
-                        date: formatDate(new Date(request.requestedAt), {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        }),
-                      }
-                    )}
-                  </time>
-                </div>
-                {request.note ? (
-                  <p className="max-w-2xl whitespace-pre-wrap text-body-sm text-text-sub">
-                    {request.note}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                <AdminButton
-                  variant="outlined"
-                  size="sm"
-                  leadingIcon={<RiCloseLine />}
-                  disabled={Boolean(activeId)}
-                  onClick={() => {
-                    setDeclineError(undefined);
-                    setDeclining(request);
-                  }}
-                >
-                  {formatMessage({ id: "cockpit.community.joinRequests.decline" })}
-                </AdminButton>
-                <AdminButton
-                  variant="filled"
-                  size="sm"
-                  leadingIcon={<RiCheckLine />}
-                  loading={activeId === request.id || operations.isLoading}
-                  onClick={() => void welcome(request)}
-                >
-                  {formatMessage({
-                    id: stewardRequest
-                      ? "cockpit.community.stewardRequests.approve"
-                      : "cockpit.community.joinRequests.welcome",
-                  })}
-                </AdminButton>
-              </div>
-            </article>
-          ))}
-        </AdminCard>
-
         {join.nextCursor ? (
-          <AdminButton
-            variant="text"
-            size="sm"
+          <Button
+            type="button"
+            emphasis="tertiary"
+            size="compact"
             loading={join.queueState.isLoading}
             onClick={() => void load(join.nextCursor)}
           >
             {formatMessage({ id: "app.common.loadMore" })}
-          </AdminButton>
+          </Button>
         ) : null}
       </AdminCard>
 
@@ -286,20 +403,20 @@ function CommunityJoinRequestQueue({
           setDeclineError(
             caught instanceof Error
               ? caught.message
-              : formatMessage({ id: "cockpit.community.joinRequests.updateFailed" })
+              : formatMessage({ id: "hub.community.joinRequests.updateFailed" })
           );
         }}
         title={formatMessage({
           id: stewardRequest
-            ? "cockpit.community.stewardRequests.declineTitle"
-            : "cockpit.community.joinRequests.declineTitle",
+            ? "hub.community.stewardRequests.declineTitle"
+            : "hub.community.joinRequests.declineTitle",
         })}
         description={formatMessage(
-          { id: "cockpit.community.joinRequests.declineDescription" },
+          { id: "hub.community.joinRequests.declineDescription" },
           { name: formatEnsNameForDisplay(declining?.displayName) ?? "" }
         )}
-        confirmLabel={formatMessage({ id: "cockpit.community.joinRequests.confirmDecline" })}
-        reasonLabel={formatMessage({ id: "cockpit.community.joinRequests.reason" })}
+        confirmLabel={formatMessage({ id: "hub.community.joinRequests.confirmDecline" })}
+        reasonLabel={formatMessage({ id: "hub.community.joinRequests.reason" })}
         maxReasonLength={GARDEN_JOIN_REQUEST_REASON_MAX_LENGTH}
         variant="danger"
         tone="community"

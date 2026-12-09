@@ -1,3 +1,4 @@
+import { Button } from "@green-goods/shared/components/Button";
 import {
   type CommitmentComposerValues,
   MAX_COMMITMENT_SET_SIZE,
@@ -14,7 +15,6 @@ import { hasActionEnded } from "@green-goods/shared/utils/action/window";
 import { RiAddLine, RiCloseLine } from "@remixicon/react";
 import { Controller, type UseFieldArrayReturn, type UseFormReturn } from "react-hook-form";
 import { useIntl } from "react-intl";
-import { AdminButton } from "@/components/AdminButton";
 import { AdminCardTitle } from "@/components/AdminCard";
 import { AdminChoiceGroup } from "@/components/AdminChoiceGroup";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
@@ -24,8 +24,8 @@ import { dueDateAfter, formatDueDate } from "./seedReward";
 import {
   actionUIDOf,
   closedSeedActions,
-  seedErrorText,
   type SeedFieldError,
+  seedErrorText,
 } from "./seedStepModel";
 
 /** How many separate promises a steward usually seeds at once. */
@@ -77,23 +77,23 @@ export function SeedStepHowMuch({
   ) => form.setValue(field, value as never, { shouldDirty: true, shouldValidate: true });
   const suggestionsFor = (field: string) =>
     formatMessage(
-      { id: "cockpit.garden.pool.seed.suggestionsFor", defaultMessage: "Suggestions for {field}" },
+      { id: "hub.garden.pool.seed.suggestionsFor", defaultMessage: "Suggestions for {field}" },
       { field }
     );
   const promisesText = formatMessage({
-    id: "cockpit.garden.pool.seed.promisesField",
+    id: "hub.garden.pool.seed.promisesField",
     defaultMessage: "Promises",
   });
   const unitLabelText = formatMessage({
-    id: "cockpit.garden.pool.seed.unit",
+    id: "hub.garden.pool.seed.unit",
     defaultMessage: "Unit",
   });
   const amountText = formatMessage({
-    id: "cockpit.garden.pool.seed.amountEach",
+    id: "hub.garden.pool.seed.amountEach",
     defaultMessage: "Amount",
   });
   const dueText = formatMessage({
-    id: "cockpit.garden.pool.seed.dueInDays",
+    id: "hub.garden.pool.seed.dueInDays",
     defaultMessage: "Due in (days)",
   });
   const due = formatDueDate(dueDateAfter(now, values.dueInDays), locale);
@@ -103,7 +103,7 @@ export function SeedStepHowMuch({
       <fieldset className="min-w-0 space-y-2" aria-labelledby={`${noteId}-promises`}>
         <AdminCardTitle as="h4" id={`${noteId}-promises`}>
           {formatMessage({
-            id: "cockpit.garden.pool.seed.promisesToCreate",
+            id: "hub.garden.pool.seed.promisesToCreate",
             defaultMessage: "Promises to create",
           })}
         </AdminCardTitle>
@@ -128,7 +128,7 @@ export function SeedStepHowMuch({
           onChange={(event) => set("count", Number(event.target.value))}
           error={errorOf("count")}
           helperText={formatMessage({
-            id: "cockpit.garden.pool.seed.promisesHint",
+            id: "hub.garden.pool.seed.promisesHint",
             defaultMessage:
               "Each one is taken up and kept on its own; gardeners see them as one group.",
           })}
@@ -142,61 +142,54 @@ export function SeedStepHowMuch({
       <fieldset className="min-w-0 space-y-3" aria-labelledby={`${noteId}-each`}>
         <AdminCardTitle as="h4" id={`${noteId}-each`}>
           {formatMessage({
-            id: "cockpit.garden.pool.seed.eachPromiseAsks",
+            id: "hub.garden.pool.seed.eachPromiseAsks",
             defaultMessage: "Each promise asks for",
           })}
         </AdminCardTitle>
-        {isGardenWork ? (
-          <p className="body-sm text-text-sub">
-            {formatMessage({
-              id: "cockpit.garden.pool.seed.countedInHours",
-              defaultMessage: "Counted in hours",
+        <div className="space-y-2">
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={suggestionsFor(unitLabelText)}
+          >
+            {COMMITMENT_UNIT_CHOICES.map((unit) => {
+              // The chip stores the words it shows, as the member composer's does.
+              const label = formatMessage({
+                id: `app.compose.unit.${unit}`,
+                defaultMessage: unit,
+              });
+              return (
+                <AdminFilterChip
+                  key={unit}
+                  label={label}
+                  selected={values.unitLabel === label}
+                  onToggle={() => set("unitLabel", label)}
+                  disabled={busy}
+                />
+              );
             })}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label={suggestionsFor(unitLabelText)}
-            >
-              {COMMITMENT_UNIT_CHOICES.map((unit) => {
-                // The chip stores the words it shows, as the member composer's does.
-                const label = formatMessage({
-                  id: `app.compose.unit.${unit}`,
-                  defaultMessage: unit,
-                });
-                return (
-                  <AdminFilterChip
-                    key={unit}
-                    label={label}
-                    selected={values.unitLabel === label}
-                    onToggle={() => set("unitLabel", label)}
-                    disabled={busy}
-                  />
-                );
-              })}
-            </div>
-            <AdminTextField
-              label={unitLabelText}
-              value={values.unitLabel}
-              onChange={(event) => set("unitLabel", event.target.value)}
-              error={errorOf("unitLabel")}
-              helperText={formatMessage({
-                id: "cockpit.garden.pool.seed.unitHint",
-                defaultMessage: "What each promise counts.",
-              })}
-              placeholder={formatMessage({
-                id: "cockpit.garden.pool.seed.unitPlaceholder",
-                defaultMessage: "rides",
-              })}
-              disabled={busy}
-              required
-              showCount
-              inputProps={{ maxLength: COMMITMENT_UNIT_LABEL_MAX_LENGTH }}
-            />
           </div>
-        )}
+          <AdminTextField
+            label={unitLabelText}
+            value={values.unitLabel}
+            onChange={(event) => set("unitLabel", event.target.value)}
+            error={errorOf("unitLabel")}
+            helperText={formatMessage({
+              id: "hub.garden.pool.seed.unitHint",
+              defaultMessage: "What each promise counts.",
+            })}
+            placeholder={formatMessage({
+              id: isGardenWork
+                ? "hub.garden.pool.seed.unitPlaceholderWork"
+                : "hub.garden.pool.seed.unitPlaceholder",
+              defaultMessage: isGardenWork ? "buckets" : "rides",
+            })}
+            disabled={busy}
+            required
+            showCount
+            inputProps={{ maxLength: COMMITMENT_UNIT_LABEL_MAX_LENGTH }}
+          />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <div
@@ -220,7 +213,7 @@ export function SeedStepHowMuch({
               onChange={(event) => set("targetUnits", Number(event.target.value))}
               error={errorOf("targetUnits")}
               helperText={formatMessage({
-                id: "cockpit.garden.pool.seed.amountHint",
+                id: "hub.garden.pool.seed.amountHint",
                 defaultMessage: "Per promise.",
               })}
               inputProps={{ inputMode: "numeric" }}
@@ -253,7 +246,7 @@ export function SeedStepHowMuch({
               error={errorOf("dueInDays")}
               helperText={formatMessage(
                 {
-                  id: "cockpit.garden.pool.seed.dueHint",
+                  id: "hub.garden.pool.seed.dueHint",
                   defaultMessage:
                     "{count, plural, one {It is due {date}.} other {Every promise is due {date}.}}",
                 },
@@ -271,7 +264,7 @@ export function SeedStepHowMuch({
           render={({ field }) => (
             <AdminChoiceGroup
               ariaLabel={formatMessage({
-                id: "cockpit.garden.pool.seed.contributorPolicy",
+                id: "hub.garden.pool.seed.contributorPolicy",
                 defaultMessage: "Contributor policy",
               })}
               value={field.value ? "open" : "lead"}
@@ -282,11 +275,11 @@ export function SeedStepHowMuch({
                   value: "open",
                   disabled: busy,
                   label: formatMessage({
-                    id: "cockpit.garden.pool.seed.team.open",
+                    id: "hub.garden.pool.seed.team.open",
                     defaultMessage: "Open team",
                   }),
                   description: formatMessage({
-                    id: "cockpit.garden.pool.seed.team.openHint",
+                    id: "hub.garden.pool.seed.team.openHint",
                     defaultMessage: "Eligible garden members may join",
                   }),
                 },
@@ -294,11 +287,11 @@ export function SeedStepHowMuch({
                   value: "lead",
                   disabled: busy,
                   label: formatMessage({
-                    id: "cockpit.garden.pool.seed.team.lead",
+                    id: "hub.garden.pool.seed.team.lead",
                     defaultMessage: "Lead-managed team",
                   }),
                   description: formatMessage({
-                    id: "cockpit.garden.pool.seed.team.leadHint",
+                    id: "hub.garden.pool.seed.team.leadHint",
                     defaultMessage: "The lead or a steward manages the roster",
                   }),
                 },
@@ -310,13 +303,13 @@ export function SeedStepHowMuch({
           <div className="space-y-2" data-testid="seed-requirements">
             <AdminCardTitle as="h4">
               {formatMessage({
-                id: "cockpit.garden.pool.seed.requirements",
+                id: "hub.garden.pool.seed.requirements",
                 defaultMessage: "Actions this needs",
               })}
             </AdminCardTitle>
-            <p className="body-xs text-text-soft">
+            <p className="type-meta text-text-soft">
               {formatMessage({
-                id: "cockpit.garden.pool.seed.requirementsHint",
+                id: "hub.garden.pool.seed.requirementsHint",
                 defaultMessage:
                   "Each row names a garden action and how many approved works it takes. Add as many as the work needs.",
               })}
@@ -327,7 +320,7 @@ export function SeedStepHowMuch({
                   id={`${noteId}-req-${index}`}
                   className="min-w-0 flex-1"
                   label={formatMessage({
-                    id: "cockpit.garden.pool.seed.requirementAction",
+                    id: "hub.garden.pool.seed.requirementAction",
                     defaultMessage: "Action",
                   })}
                   value={values.requirements[index]?.actionUID ?? ""}
@@ -340,6 +333,7 @@ export function SeedStepHowMuch({
                         )
                       : undefined
                   }
+                  reserveMessage
                   onChange={(event) =>
                     form.setValue(`requirements.${index}.actionUID`, event.target.value, {
                       shouldDirty: true,
@@ -350,7 +344,7 @@ export function SeedStepHowMuch({
                 >
                   <option value="">
                     {formatMessage({
-                      id: "cockpit.garden.pool.seed.requirementChoose",
+                      id: "hub.garden.pool.seed.requirementChoose",
                       defaultMessage: "Choose an Action",
                     })}
                   </option>
@@ -367,7 +361,7 @@ export function SeedStepHowMuch({
                 </AdminSelect>
                 <AdminTextField
                   label={formatMessage({
-                    id: "cockpit.garden.pool.seed.requirementCount",
+                    id: "hub.garden.pool.seed.requirementCount",
                     defaultMessage: "Count",
                   })}
                   value={String(values.requirements[index]?.requiredCount ?? 1)}
@@ -379,6 +373,7 @@ export function SeedStepHowMuch({
                         )
                       : undefined
                   }
+                  reserveMessage
                   onChange={(event) =>
                     form.setValue(
                       `requirements.${index}.requiredCount`,
@@ -390,38 +385,42 @@ export function SeedStepHowMuch({
                     )
                   }
                   inputProps={{ inputMode: "numeric" }}
-                  className="w-24"
+                  // Room for the count and the row's Remove beside it.
+                  className="w-36"
                   disabled={busy}
+                  action={
+                    <Button
+                      type="button"
+                      emphasis="tertiary"
+                      size="compact"
+                      aria-label={formatMessage({
+                        id: "app.common.remove",
+                        defaultMessage: "Remove",
+                      })}
+                      onClick={() => requirements.remove(index)}
+                      disabled={busy}
+                    >
+                      <RiCloseLine className="h-4 w-4" />
+                    </Button>
+                  }
                 />
-                {/* Lifted over the fields' reserved supporting line, so it lines up with them. */}
-                <AdminButton
-                  type="button"
-                  variant="text"
-                  size="sm"
-                  className="mb-5"
-                  aria-label={formatMessage({ id: "app.common.remove", defaultMessage: "Remove" })}
-                  onClick={() => requirements.remove(index)}
-                  disabled={busy}
-                >
-                  <RiCloseLine className="h-4 w-4" />
-                </AdminButton>
               </div>
             ))}
-            <AdminButton
+            <Button
               type="button"
-              variant="outlined"
-              size="sm"
-              leadingIcon={<RiAddLine className="h-4 w-4" />}
+              emphasis="secondary"
+              size="compact"
+              leadingIcon={<RiAddLine className="h-4 w-4" aria-hidden="true" />}
               onClick={() => requirements.append({ actionUID: "", requiredCount: 1 })}
               disabled={busy}
             >
               {formatMessage({
-                id: "cockpit.garden.pool.seed.requirementAdd",
+                id: "hub.garden.pool.seed.requirementAdd",
                 defaultMessage: "Add Action",
               })}
-            </AdminButton>
+            </Button>
             {closedSeedActions(values, actions, chainId, now).map((action) => (
-              <p key={action.id} className="body-xs text-error-dark" role="alert">
+              <p key={action.id} className="type-meta text-error-dark" role="alert">
                 {formatMessage(
                   {
                     id: "app.compose.blocked.closedAction",
@@ -434,7 +433,7 @@ export function SeedStepHowMuch({
             ))}
             {(form.formState.errors.requirements?.root?.message ??
             form.formState.errors.requirements?.message) ? (
-              <p className="body-xs text-error-dark" role="alert">
+              <p className="type-meta text-error-dark" role="alert">
                 {seedErrorText(
                   String(
                     form.formState.errors.requirements?.root?.message ??
@@ -446,9 +445,9 @@ export function SeedStepHowMuch({
             ) : null}
           </div>
         ) : (
-          <p className="body-xs text-text-soft">
+          <p className="type-meta text-text-soft">
             {formatMessage({
-              id: "cockpit.garden.pool.seed.proofOnlyPromise",
+              id: "hub.garden.pool.seed.proofOnlyPromise",
               defaultMessage:
                 "This promise is confirmed by proof, so it has no garden-work action requirements.",
             })}
@@ -464,10 +463,10 @@ export function SeedStepHowMuch({
         onMakeItOne={() => set("targetUnits", 1)}
       />
       {cap !== null ? (
-        <p className="-mt-2 body-xs text-text-soft">
+        <p className="-mt-2 type-meta text-text-soft">
           {formatMessage(
             {
-              id: "cockpit.garden.pool.seed.capHint",
+              id: "hub.garden.pool.seed.capHint",
               defaultMessage:
                 "Each person can hold up to {cap} open promises in this pool at once. They can take up another after finishing one.",
             },

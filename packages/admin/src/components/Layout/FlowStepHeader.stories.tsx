@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { expect, within } from "storybook/test";
 import { FlowStepHeader } from "./FlowStepHeader";
 
 const meta = {
@@ -6,8 +7,8 @@ const meta = {
   component: FlowStepHeader,
   tags: ["autodocs"],
   args: {
-    title: "Choose an Action",
-    description: "Pick the action this work belongs to.",
+    title: "What",
+    description: "Step descriptions stay in the desktop step list, not here.",
   },
   decorators: [
     (Story) => (
@@ -20,10 +21,10 @@ const meta = {
     docs: {
       description: {
         component:
-          "Step title + subtitle block at the top of an action-flow step body (Submit Work, " +
-          "Create Assessment, Create Hypercert). One component so the three flows share the same " +
-          "heading scale: h2 'text-title-lg font-semibold' (22/28) over a 'body-sm' subtitle. The flow-level " +
-          "h1 lives in ActionFlowShell's pinned header, not here.",
+          "Pinned step title above an action-flow step's scrolling fields (DL-219): renders " +
+          "the step title only at 16px/600 (`type-title-md font-semibold`). Step descriptions " +
+          "stay in the desktop step list (`ActionFlowStepper`), and the flow-level h1 lives in " +
+          "`ActionFlowShell`'s header.",
       },
     },
   },
@@ -32,20 +33,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const TitleAndDescription: Story = {};
-
-// Steps without a subtitle render the h2 alone — no reserved empty line.
 export const TitleOnly: Story = {
-  args: { title: "Review", description: undefined },
+  tags: ["storybook-ci"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = canvas.getByRole("heading", { level: 2, name: "What" });
+    await expect(heading).toHaveClass("type-title-md", "font-semibold");
+    const style = getComputedStyle(heading);
+    await expect(style.fontSize).toBe("16px");
+    await expect(style.fontWeight).toBe("600");
+    await expect(
+      canvas.queryByText("Step descriptions stay in the desktop step list, not here.")
+    ).toBeNull();
+  },
 };
 
-// Long dynamic content (action-metadata titles) wraps instead of truncating —
-// the step header is part of the reading column, not chrome.
 export const LongContent: Story = {
   args: {
     title: "Document tree planting, harvests, and land stewardship across the whole season",
-    description:
-      "Add at least three photos that show the planted saplings, the mulched beds, and the " +
-      "compost system so evaluators can verify the work.",
   },
 };

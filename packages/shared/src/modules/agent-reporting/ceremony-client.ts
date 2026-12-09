@@ -104,6 +104,20 @@ export class CeremonyClient {
     return challenge;
   }
 
+  /**
+   * Opens the signing step a page that linked the account for a confirmed report carries on to,
+   * as opening its link would; this browser's own challenge and recognition stand for the link.
+   */
+  async continueChallenge(challengeId: string): Promise<ChallengeResponse> {
+    const challenge = await this.request(
+      "POST",
+      `/challenges/${challengeId}/continue`,
+      challengeResponseSchema
+    );
+    this.csrf = challenge.csrfToken ?? this.csrf;
+    return challenge;
+  }
+
   challenge(challengeId: string): Promise<ChallengeResponse> {
     return this.request("GET", `/challenges/${challengeId}`, challengeResponseSchema);
   }

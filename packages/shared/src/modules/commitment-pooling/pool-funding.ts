@@ -66,6 +66,8 @@ export interface PoolFundingExecution {
   status: string;
   createdAt: number;
   acknowledgmentSent: boolean;
+  /** The Celo transaction that ran the command; null when the index row didn't carry it. */
+  txHash?: `0x${string}` | null;
 }
 
 export type PoolFundingDisbursementState =
@@ -95,6 +97,11 @@ export interface PoolFundingDisbursement {
   amount: bigint;
   state: PoolFundingDisbursementState;
   executionKey: `0x${string}` | null;
+  /**
+   * Which send of the transfer the index has reached: a requeue starts the next attempt, with
+   * its own command. Null when the index row didn't carry it.
+   */
+  attempt: number | null;
 }
 
 export interface PoolFundingPayoutRow {
@@ -109,6 +116,8 @@ export interface PoolFundingPayoutPlan {
   payoutPlanId: bigint;
   commitmentId: bigint;
   finalized: boolean;
+  /** Payouts the plan pays, as the module counted them; its rows may be unread when 0 is not. */
+  payablePayoutCount: number;
   rows: PoolFundingPayoutRow[];
 }
 
@@ -168,6 +177,44 @@ export type PoolFundingTransferLimit =
   | "roles_allowance"
   | "balance";
 
+/**
+ * What Celo would refuse a queued transfer for apart from the Safe's limits: an
+ * inactive route, a paused executor or token, or a G$ fee over the executor's fee
+ * policy. The unreadable ones say the read can't show one of those. Each keeps the
+ * name the Safe's settlement readiness gives it.
+ */
+export type PoolFundingTransferRefusal = Extract<
+  SettlementUnavailableReason,
+  | "inactive_route"
+  | "executor_paused"
+  | "token_paused"
+  | "executor_unreadable"
+  | "token_unreadable"
+  | "fee_policy_unavailable"
+  | "fee_policy_breach"
+>;
+
+/**
+ * Why a transfer can't go yet: something Celo would refuse it for, a limit it is
+ * over, or limits nobody could read.
+ */
+export type PoolFundingTransferBlock =
+  | PoolFundingTransferRefusal
+  | PoolFundingTransferLimit
+  | "limits_unread";
+
+/**
+ * The Celo executor a dispatched transfer's command was recorded for, and whether
+ * it is paused. A resend goes to that executor, which during a route change's grace
+ * window can be the previous one rather than the executor the rest of the read
+ * describes. Either is null when it couldn't be read.
+ */
+export interface PoolFundingCommandExecutor {
+  executionKey: `0x${string}`;
+  executor: Address | null;
+  paused: boolean | null;
+}
+
 export interface PoolFundingReadinessInput {
   accountConfigured: boolean;
   accountActive: boolean;
@@ -199,6 +246,7 @@ export interface PoolFundingCalculationInput {
   disbursements: PoolFundingDisbursement[];
   executions: PoolFundingExecution[];
   readiness: PoolFundingReadinessInput;
+  commandExecutors: PoolFundingCommandExecutor[];
   limits: PoolFundingLimits;
   nativeFeeBalance: bigint | null;
   acknowledgmentFeeReserveLow: boolean | null;
@@ -221,6 +269,15 @@ export interface PoolFundingSnapshot {
   feeBuffer: bigint | null;
   quotedFees: bigint | null;
   feeQuotes: PoolFundingFeeQuote[];
+  /** The Celo executor's fee ceiling, which each sent transfer's own quote has to fit under. */
+  feePolicy: PoolFundingFeePolicy | null;
+  /**
+   * Whether the current Celo executor is paused, as read; null when it couldn't be read.
+   * A resend goes to its command's recorded executor instead, in `commandExecutors`.
+   */
+  executorPaused: boolean | null;
+  /** Each dispatched transfer's recorded executor, which is the one a resend goes to. */
+  commandExecutors: PoolFundingCommandExecutor[];
   available: bigint | null;
   shortfall: bigint | null;
   suggestedTopUp: bigint | null;
@@ -232,6 +289,8 @@ export interface PoolFundingSnapshot {
   transit: PoolFundingTransit;
   /** Indexed settlement rows touching this Safe, retained for steward operations. */
   disbursements: PoolFundingDisbursement[];
+  /** Indexed payout plans this Safe pays, retained to tell which kept promises have nothing left to send. */
+  payoutPlans: PoolFundingPayoutPlan[];
   /** Indexed execution outcomes used to distinguish dispatch from acknowledgement pending. */
   executions: PoolFundingExecution[];
   limits: PoolFundingLimits;
@@ -243,5 +302,12 @@ export {
   calculateKnownTransferFeeBuffer,
   calculateUnknownSplitFeeBuffer,
 } from "./pool-funding-calculations";
-export { selectExceededTransferLimit } from "./pool-funding-readiness";
+export {
+  selectBatchTransferBlock,
+  selectExceededTransferLimit,
+  selectPaymentTransferBlock,
+  selectQueuedTransferBlock,
+  selectTransferBlock,
+  selectTransferLimitsRead,
+} from "./pool-funding-readiness";
 export { selectPoolFundingSnapshot } from "./pool-funding-selector";

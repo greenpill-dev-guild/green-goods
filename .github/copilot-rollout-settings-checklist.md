@@ -24,7 +24,7 @@ Apply these settings in GitHub after the repo-backed rollout files are merged. T
 ## 3. Security And Quality
 
 - [ ] Enable GitHub Code Security or GitHub Advanced Security for this repository if available.
-- [ ] Enable Code scanning and confirm the CodeQL job in `.github/workflows/shared.yml` succeeds on the default branch for both `javascript-typescript` and `actions`.
+- [ ] Enable Code scanning and confirm GitHub's default CodeQL setup succeeds on the default branch for both `javascript-typescript` and `actions`.
 - [ ] Enable the dependency graph.
 - [ ] Enable Dependabot alerts.
 - [ ] Keep npm version-update PRs disabled until the Bun-first remediation loop is intentionally revisited.
@@ -34,8 +34,8 @@ Apply these settings in GitHub after the repo-backed rollout files are merged. T
 
 ## 4. Protected Path Governance
 
-- [ ] Require code-owner review on `main` and `develop` so `.github/CODEOWNERS` protects high-risk paths.
-- [ ] Keep automatic Copilot review enabled even on protected paths, but preserve human merge authority for:
+- [ ] On `develop`, require **CI Gate** and **Merge Gate**. Leave **Require review from Code Owners** off, as specified in the [merge policy](../.agents/merge-policy.json).
+- [ ] Keep automatic Copilot review enabled for the high-risk paths below. The repository owner approves promotions to `main` and releases.
   - `.github/workflows/**`, `.github/copilot-instructions.md`, `.github/instructions/**`, `.github/dependabot.yml`, `.github/CODEOWNERS`
   - `AGENTS.md`, `packages/*/AGENTS.md`, `.codex/**`, `.claude/**`, `CLAUDE.md`
   - `.env*`, `env.schema`

@@ -123,6 +123,7 @@ export function CapitalsStep({ form }: CapitalsStepProps) {
           defaultMessage: "Media (images)",
         })}
         error={form.formState.errors.media?.message}
+        reserveMessage
       >
         <FileUploadField
           surface="admin"

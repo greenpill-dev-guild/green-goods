@@ -7,9 +7,12 @@ import {
   dropSkippedTransitionExceptions,
   initializePostHog,
   protectReportingCeremonies,
+  segmentEvent,
+  tagExternalExceptions,
 } from "../../modules/app/posthog-browser";
+import { getTelemetrySegmentation } from "../../modules/app/telemetry-context";
 import { recordCrash } from "../../modules/app/crash-reports";
-import { restoreExceptionTopLevelProps } from "../../modules/app/posthog";
+import { restoreExceptionTopLevelProps, setBrowserReplayPath } from "../../modules/app/posthog";
 
 const posthogMock = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -18,8 +21,12 @@ const posthogMock = vi.hoisted(() => ({
   get_distinct_id: vi.fn(() => "test-distinct-id"),
   identify: vi.fn(),
   init: vi.fn(),
+  getFeatureFlag: vi.fn(),
+  onFeatureFlags: vi.fn(),
   register: vi.fn(),
   reset: vi.fn(),
+  startSessionRecording: vi.fn(),
+  stopSessionRecording: vi.fn(),
 }));
 
 vi.mock("posthog-js", () => ({ posthog: posthogMock }));
@@ -224,12 +231,36 @@ describe("dropSkippedTransitionExceptions", () => {
   });
 });
 
+describe("segmentEvent", () => {
+  it("replaces a returning browser's stale segmentation on the first pageview (PRD-1560)", () => {
+    // PostHog sends this pageview from inside init, with the last visit's persisted properties.
+    const out = segmentEvent(
+      makeEvent(
+        {
+          $current_url: "https://greengoods.app/",
+          release: "previous-release",
+          is_test_account: true,
+        },
+        "$pageview"
+      )
+    );
+
+    expect(out?.properties).toMatchObject({
+      $current_url: "https://greengoods.app/",
+      ...getTelemetrySegmentation(),
+    });
+    expect(out?.properties.release).not.toBe("previous-release");
+    // Earlier builds registered a test flag; test traffic is filtered in PostHog now.
+    expect(out?.properties).not.toHaveProperty("is_test_account");
+  });
+});
+
 describe("initializePostHog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("protects ceremony pages, then drops development-host exceptions before other filtering", () => {
+  it("protects ceremony pages, drops development-host exceptions first, and tags external ones last", () => {
     initializePostHog("test-project-key");
 
     expect(posthogMock.init).toHaveBeenCalledWith(
@@ -241,9 +272,38 @@ describe("initializePostHog", () => {
           restoreExceptionTopLevelProps,
           dropExtensionExceptions,
           dropSkippedTransitionExceptions,
+          tagExternalExceptions,
+          segmentEvent,
         ],
       })
     );
+  });
+
+  it("starts with replay disabled on permissions and resumes only after leaving reporting", () => {
+    vi.stubGlobal("window", { location: { pathname: "/agent/reporting/permissions", hash: "" } });
+    try {
+      initializePostHog("reporting-replay-key");
+
+      expect(posthogMock.init).toHaveBeenCalledWith(
+        "reporting-replay-key",
+        expect.objectContaining({
+          disable_session_recording: true,
+          session_recording: { maskAllInputs: true },
+        })
+      );
+      setBrowserReplayPath("/agent/reporting/recover/request");
+      expect(posthogMock.startSessionRecording).not.toHaveBeenCalled();
+
+      setBrowserReplayPath("/gardens");
+      setBrowserReplayPath("/gardens/another");
+      expect(posthogMock.startSessionRecording).toHaveBeenCalledTimes(1);
+
+      setBrowserReplayPath("/agent/reporting/permissions");
+      setBrowserReplayPath("/agent/reporting/recover/request");
+      expect(posthogMock.stopSessionRecording).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("sends a crash kept before the transport connected, at the time it happened", () => {
@@ -261,23 +321,71 @@ describe("initializePostHog", () => {
       "error_tracked",
       expect.objectContaining({ source: "RouteErrorBoundary:unknown" }),
       // Sent at once: the page that shows a crash screen is usually reloaded next.
-      { timestamp: expect.any(Date), uuid: expect.any(String), send_instantly: true }
+      // Past posthog-js's own burst limit too, which would drop it silently after a held backlog.
+      {
+        timestamp: expect.any(Date),
+        uuid: expect.any(String),
+        skip_client_rate_limiting: true,
+        send_instantly: true,
+      }
     );
     expect(posthogMock.captureException).toHaveBeenCalledWith(
       expect.objectContaining({ message: "Garden screen failed" }),
       expect.objectContaining({ source: "RouteErrorBoundary:unknown" })
     );
   });
+
+  it("sends an event tracked before the transport connected in the batch, at its own time", async () => {
+    // A page where analytics has not loaded yet.
+    vi.resetModules();
+    const { track } = await import("../../modules/app/posthog");
+    const browser = await import("../../modules/app/posthog-browser");
+
+    track("garden_viewed", { garden_address: "0x1" });
+    expect(posthogMock.capture).not.toHaveBeenCalled();
+    browser.initializePostHog("project-key-held-events");
+
+    expect(posthogMock.capture).toHaveBeenCalledWith(
+      "garden_viewed",
+      expect.objectContaining({ garden_address: "0x1" }),
+      { timestamp: expect.any(Date), uuid: expect.any(String), skip_client_rate_limiting: true }
+    );
+  });
+});
+
+describe("Profile username rollout", () => {
+  it("opens only on a fresh boolean enable and closes on an evaluation failure", async () => {
+    vi.resetModules();
+    const { initializePostHog } = await import("../../modules/app/posthog-browser");
+    const rollout = await import("../../modules/ens/registration-rollout");
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
+
+    initializePostHog("username-rollout-test");
+    const notify = posthogMock.onFeatureFlags.mock.calls.at(-1)?.[0];
+    expect(notify).toBeTypeOf("function");
+    posthogMock.getFeatureFlag.mockReturnValue("control");
+    notify([], {}, { errorsLoading: false });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
+    posthogMock.getFeatureFlag.mockReturnValue(true);
+    notify(["profile-ens-registration"], {}, { errorsLoading: false });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(true);
+    expect(posthogMock.getFeatureFlag).toHaveBeenCalledWith("profile-ens-registration", {
+      send_event: false,
+      fresh: true,
+    });
+    notify([], {}, { errorsLoading: true });
+    expect(rollout.isEnsRegistrationEnabled()).toBe(false);
+  });
 });
 
 describe("protectReportingCeremonies", () => {
   const LOCATOR = "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi";
 
-  it("keeps the route but drops chat link locators from every property", () => {
+  it("keeps the route but drops chat link locators, and their queries, from every property", () => {
     const out = protectReportingCeremonies({
       event: "page_view",
       properties: {
-        $current_url: `https://www.greengoods.app/agent/reporting/${LOCATOR}`,
+        $current_url: `https://www.greengoods.app/agent/reporting/${LOCATOR}?lang=es&chosen=1797000000`,
         path: `/agent/reporting/recover/${LOCATOR}`,
         nested: { $referrer: `https://www.greengoods.app/agent/reporting/${LOCATOR}?x=1` },
       },
@@ -285,10 +393,44 @@ describe("protectReportingCeremonies", () => {
     } as unknown as CaptureResult);
 
     expect(JSON.stringify(out)).not.toContain(LOCATOR);
+    // The chat's language and choice time would tie one person's visits together.
+    expect(JSON.stringify(out)).not.toContain("1797000000");
     expect(out?.properties.$current_url).toBe(
       "https://www.greengoods.app/agent/reporting/:requestId"
     );
     expect(out?.properties.path).toBe("/agent/reporting/recover/:requestId");
+  });
+
+  it("drops a buffered recording of permissions after the visitor has left the page", () => {
+    const frame = (href: string) => ({ type: 4, data: { href } });
+    const publicFrame = frame("https://www.greengoods.app/gardens");
+    const makeSnapshot = (frames: ReturnType<typeof frame>[]) =>
+      makeEvent({ $snapshot_data: frames }, "$snapshot");
+
+    expect(
+      protectReportingCeremonies(
+        makeSnapshot([publicFrame, frame("https://www.greengoods.app/agent/reporting/permissions")])
+      )
+    ).toBeNull();
+    expect(
+      protectReportingCeremonies(
+        makeSnapshot([frame("https://www.greengoods.app/#/agent/reporting/permissions")])
+      )
+    ).toBeNull();
+    expect(protectReportingCeremonies(makeSnapshot([publicFrame]))).not.toBeNull();
+  });
+
+  // A page view sends the query apart from the path, so the path holds no locator to match.
+  it.each([
+    [`/agent/reporting/${LOCATOR}`, false],
+    ["/agent/reporting/permissions", true],
+    ["/gardens", true],
+  ])("drops a page view's query only on a ceremony page (%s)", (path, kept) => {
+    const out = protectReportingCeremonies(
+      makeEvent({ path, search: "?lang=es&chosen=1797000000" }, "page_view")
+    );
+
+    expect(out?.properties.search).toBe(kept ? "?lang=es&chosen=1797000000" : undefined);
   });
 
   it("sends no recordings or element captures from a ceremony page", () => {
@@ -298,7 +440,8 @@ describe("protectReportingCeremonies", () => {
       expect(protectReportingCeremonies(makeEvent({}, "$autocapture"))).toBeNull();
       expect(protectReportingCeremonies(makeEvent({}, "page_view"))).not.toBeNull();
       vi.stubGlobal("window", { location: { pathname: "/agent/reporting/permissions" } });
-      expect(protectReportingCeremonies(makeEvent({}, "$snapshot"))).not.toBeNull();
+      expect(protectReportingCeremonies(makeEvent({}, "$snapshot"))).toBeNull();
+      expect(protectReportingCeremonies(makeEvent({}, "page_view"))).not.toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }

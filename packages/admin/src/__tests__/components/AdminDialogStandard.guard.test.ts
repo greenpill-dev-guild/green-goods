@@ -27,8 +27,8 @@ import { describe, expect, it } from "vitest";
  */
 
 const ADMIN_SRC = join(__dirname, "..", "..");
-const VALID_SIZES = new Set(["sm", "md", "lg"]);
-const VALID_TONES = new Set(["hub", "garden", "community", "actions", "home"]);
+const VALID_SIZES = new Set(["small", "medium", "flow"]);
+const VALID_TONES = new Set(["review", "garden", "community", "actions", "home"]);
 
 /**
  * Files whose `<AdminDialog` sites are deliberately neutral — the only
@@ -123,20 +123,20 @@ export function collectViolations(source: string, filePath: string): string[] {
     const sizeExprStart = tag.search(/\bsize=\{/);
     if (sizeLiteral && !VALID_SIZES.has(sizeLiteral[1])) {
       violations.push(
-        `${where} — size="${sizeLiteral[1]}" is outside the shipped scale (sm|md|lg)`
+        `${where} — size="${sizeLiteral[1]}" is outside the shipped scale (small|medium|flow)`
       );
     } else if (!sizeLiteral && sizeExprStart !== -1) {
       const expr = sliceExpression(tag, sizeExprStart + "size=".length);
       const literals = stringLiteralsIn(expr);
       if (literals.length === 0) {
         violations.push(
-          `${where} — size={…} resolves entirely dynamically; use literal sm|md|lg values so the scale stays auditable`
+          `${where} — size={…} resolves entirely dynamically; use literal small|medium|flow values so the scale stays auditable`
         );
       }
       for (const literal of literals) {
         if (!VALID_SIZES.has(literal)) {
           violations.push(
-            `${where} — size expression contains "${literal}", outside the shipped scale (sm|md|lg)`
+            `${where} — size expression contains "${literal}", outside the shipped scale (small|medium|flow)`
           );
         }
       }
@@ -178,7 +178,7 @@ export function collectViolations(source: string, filePath: string): string[] {
         );
       } else if (toneLiteral && !VALID_TONES.has(toneLiteral[1])) {
         violations.push(
-          `${where} — tone="${toneLiteral[1]}" is outside the shipped set (hub|garden|community|actions|home)`
+          `${where} — tone="${toneLiteral[1]}" is outside the shipped set (review|garden|community|actions|home)`
         );
       }
     }
@@ -228,13 +228,13 @@ describe("AdminDialog size/variant standard", () => {
 
   it("detects seeded violations (self-check)", () => {
     const seeded = `
-      <AdminDialog open size="xl" tone="hub" title="bad">
-      <AdminDialog open size={wide ? "2xl" : "lg"} tone="hub" title="bad">
-      <AdminDialog open size={dynamicSize} tone="hub" title="bad">
-      <AdminDialog open className="p-0 max-w-5xl" tone="hub" title="bad">
-      <AdminDialog open variant="flow" tone="hub" title="bad">
-      <AdminDialog open size="lg" variant="flow" tone="hub" className={ADMIN_FLOW_DIALOG_CLASS} title="good">
-      <AdminDialog open size="md" tone="hub" onOpenChange={(next) => { if (!next) close(); }} title="good">
+      <AdminDialog open size="xl" tone="review" title="bad">
+      <AdminDialog open size={wide ? "2xl" : "medium"} tone="review" title="bad">
+      <AdminDialog open size={dynamicSize} tone="review" title="bad">
+      <AdminDialog open className="p-0 max-w-5xl" tone="review" title="bad">
+      <AdminDialog open variant="flow" tone="review" title="bad">
+      <AdminDialog open size="flow" variant="flow" tone="review" className={ADMIN_FLOW_DIALOG_CLASS} title="good">
+      <AdminDialog open size="small" tone="review" onOpenChange={(next) => { if (!next) close(); }} title="good">
     `;
     const violations = collectViolations(seeded, "seed.tsx");
     expect(violations).toHaveLength(5);
@@ -247,17 +247,17 @@ describe("AdminDialog size/variant standard", () => {
 
   it("detects seeded tone violations (self-check)", () => {
     // Missing tone on a non-exempt file → violation.
-    const missing = `<AdminDialog open size="md" title="bad">`;
+    const missing = `<AdminDialog open size="small" title="bad">`;
     expect(collectViolations(missing, "views/Bad.tsx").join("\n")).toContain("no tone prop");
 
     // Out-of-set literal → violation.
-    const invalid = `<AdminDialog open size="md" tone="brand" title="bad">`;
+    const invalid = `<AdminDialog open size="small" tone="brand" title="bad">`;
     expect(collectViolations(invalid, "views/Bad.tsx").join("\n")).toContain(
       'tone="brand" is outside the shipped set'
     );
 
     // Expressions are fine — descriptor bridges resolve tone dynamically.
-    const expression = `<AdminDialog open size="lg" tone={config?.tone ?? fallbackTone} title="good">`;
+    const expression = `<AdminDialog open size="medium" tone={config?.tone ?? fallbackTone} title="good">`;
     expect(collectViolations(expression, "components/Layout/CanvasLayout.tsx")).toEqual([]);
 
     // Deliberately-neutral files are exempt.
@@ -266,7 +266,7 @@ describe("AdminDialog size/variant standard", () => {
   });
 
   it("detects seeded interior-grammar violations (self-check)", () => {
-    const doubleFooterSeed = `<AdminDialog open size="md" title="x" actions={<button>ok</button>}>
+    const doubleFooterSeed = `<AdminDialog open size="small" title="x" actions={<button>ok</button>}>
       <SheetFooter>dup</SheetFooter>
     </AdminDialog>`;
     expect(collectViolations(doubleFooterSeed, "views/Bad.tsx").join("\n")).toContain(
@@ -274,7 +274,7 @@ describe("AdminDialog size/variant standard", () => {
     );
 
     // Flow dialogs own their chrome via ActionFlowShell — SheetFooter is fine.
-    const flowSeed = `<AdminDialog open size="lg" variant="flow" tone="hub" className={ADMIN_FLOW_DIALOG_CLASS} title="x">
+    const flowSeed = `<AdminDialog open size="flow" variant="flow" tone="review" className={ADMIN_FLOW_DIALOG_CLASS} title="x">
       <SheetFooter>flow footer</SheetFooter>
     </AdminDialog>`;
     expect(collectViolations(flowSeed, "views/Flow.tsx")).toEqual([]);

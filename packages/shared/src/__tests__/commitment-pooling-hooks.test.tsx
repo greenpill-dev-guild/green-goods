@@ -1,13 +1,16 @@
 /** @vitest-environment happy-dom */
 
-import { QueryClient } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
+import commitmentPoolingAbi from "@green-goods/contracts/abis/ICommitmentPoolingModule.json";
+import { ContractFunctionRevertedError, encodeErrorResult, type Abi } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../config/query-keys";
 import { useCommitmentDialogController } from "../hooks/admin-ui/pool/useCommitmentDialogController";
-import type { CommitmentMutationInput } from "../hooks/commitment-pooling/useCommitmentMutations";
-import { useCommitmentMutation } from "../hooks/commitment-pooling/useCommitmentMutations";
+import {
+  type CommitmentMutationInput,
+  useCommitmentMutation,
+} from "../hooks/commitment-pooling/useCommitmentMutations";
 import {
   useCommitment,
   useCommitmentActivity,
@@ -65,10 +68,21 @@ const mocks = await vi.hoisted(async () => ({
   getCommitmentActivity: vi.fn(),
   getPoolMemberHistory: vi.fn(),
   getViewerConfirmedCommitmentIds: vi.fn(),
+  simulateMarkReady: vi.fn(),
   viewer: "0x2222222222222222222222222222222222222222" as string | null,
   jobs: { enqueue: vi.fn(), isPending: false },
   queueState: { pendingCommitmentIds: new Set<string>() },
   protocolPool: { poolId: null as bigint | null, rootGarden: null, isRegistered: false },
+}));
+
+vi.mock("@wagmi/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@wagmi/core")>()),
+  simulateContract: mocks.simulateMarkReady,
+}));
+
+vi.mock("../config/appkit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/appkit")>()),
+  getWagmiConfig: () => ({}),
 }));
 
 vi.mock("../ontology/query", () => ({
@@ -112,9 +126,11 @@ vi.mock("../hooks/assessment/useGardenAssessments", () => ({
 
 vi.mock("../hooks/commitment-pooling/useCommitmentMetadata", () => ({
   useCommitmentMetadataFor: () => null,
+  useCommitmentMetadata: () => ({ byCID: new Map(), isLoading: false, isError: false }),
 }));
 
-vi.mock("../hooks/commitment-pooling/useCommitmentJobs", () => ({
+vi.mock("../hooks/commitment-pooling/useCommitmentJobs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/commitment-pooling/useCommitmentJobs")>()),
   useCommitmentJobs: () => mocks.jobs,
 }));
 
@@ -141,6 +157,9 @@ vi.mock("../hooks/blockchain/useTransactionSender", () => ({
 vi.mock("../utils/blockchain/contracts", () => ({
   CommitmentPoolingModuleABI: [],
   getNetworkContracts: () => ({ commitmentPoolingModule: mocks.moduleAddress }),
+}));
+vi.mock("../utils/blockchain/contract-abis/commitment-service-offers", () => ({
+  CommitmentServiceOffersABI: [{ type: "function", name: "acceptServiceClaim" }],
 }));
 
 vi.mock("../utils/errors/contract-errors", () => ({
@@ -247,62 +266,62 @@ describe("commitment pooling query hooks", () => {
   const listAndDetailCases = [
     {
       name: "pool detail",
-      render: () => useCommitmentPool({ chainId: 42161, poolId: 9n }),
+      useHook: () => useCommitmentPool({ chainId: 42161, poolId: 9n }),
       select: (value: Record<string, unknown>) => value.pool,
       expected: pool,
     },
     {
       name: "cycles",
-      render: () => useCommitmentCycles({ chainId: 42161, poolId: 9n, state: "OPEN" }),
+      useHook: () => useCommitmentCycles({ chainId: 42161, poolId: 9n, state: "OPEN" }),
       select: (value: Record<string, unknown>) => value.cycles,
       expected: [{ id: "cycle" }],
     },
     {
       name: "cycle detail",
-      render: () => useCommitmentCycle({ chainId: 42161, cycleId: 10n }),
+      useHook: () => useCommitmentCycle({ chainId: 42161, cycleId: 10n }),
       select: (value: Record<string, unknown>) => value.cycle,
       expected: { id: "cycle" },
     },
     {
       name: "commitments",
-      render: () => useCommitments({ chainId: 42161, account: ACCOUNT }),
+      useHook: () => useCommitments({ chainId: 42161, account: ACCOUNT }),
       select: (value: Record<string, unknown>) => value.commitments,
       expected: [{ id: "commitment" }],
     },
     {
       name: "commitment detail",
-      render: () => useCommitment({ chainId: 42161, commitmentId: 11n }),
+      useHook: () => useCommitment({ chainId: 42161, commitmentId: 11n }),
       select: (value: Record<string, unknown>) => value.commitment,
       expected: { id: "commitment" },
     },
     {
       name: "claim requests",
-      render: () =>
+      useHook: () =>
         useCommitmentClaimRequests({ chainId: 42161, commitmentId: 11n, state: "PENDING" }),
       select: (value: Record<string, unknown>) => value.claimRequests,
       expected: [{ id: "claim" }],
     },
     {
       name: "series list",
-      render: () => useCommitmentSeries({ chainId: 42161, holder: ACCOUNT }),
+      useHook: () => useCommitmentSeries({ chainId: 42161, holder: ACCOUNT }),
       select: (value: Record<string, unknown>) => value.series,
       expected: [{ id: "series" }],
     },
     {
       name: "series detail",
-      render: () => useCommitmentSeriesDetail({ chainId: 42161, seriesId: 12n }),
+      useHook: () => useCommitmentSeriesDetail({ chainId: 42161, seriesId: 12n }),
       select: (value: Record<string, unknown>) => value.series,
       expected: { id: "series" },
     },
     {
       name: "need lineage",
-      render: () => useNeedCommitments({ chainId: 42161, needUID: "0xneed" }),
+      useHook: () => useNeedCommitments({ chainId: 42161, needUID: "0xneed" }),
       select: (value: Record<string, unknown>) => value.lineage,
       expected: { needUID: "0xneed" },
     },
     {
       name: "exchange",
-      render: () =>
+      useHook: () =>
         useCommitmentExchange({
           chainId: 42161,
           poolId: 9n,
@@ -314,26 +333,26 @@ describe("commitment pooling query hooks", () => {
     },
     {
       name: "Hypercert bundle",
-      render: () => useCommitmentHypercertBundle({ chainId: 42161, hypercertId: 13n }),
+      useHook: () => useCommitmentHypercertBundle({ chainId: 42161, hypercertId: 13n }),
       select: (value: Record<string, unknown>) => value.bundle,
       expected: { id: "bundle" },
     },
     {
       name: "funding",
-      render: () => useCommitmentFunding({ chainId: 42161, commitmentId: 11n, funder: ACCOUNT }),
+      useHook: () => useCommitmentFunding({ chainId: 42161, commitmentId: 11n, funder: ACCOUNT }),
       select: (value: Record<string, unknown>) => value.funding,
       expected: [{ id: "funding" }],
     },
     {
       name: "activity",
-      render: () => useCommitmentActivity({ chainId: 42161, poolId: 9n, limit: 20 }),
+      useHook: () => useCommitmentActivity({ chainId: 42161, poolId: 9n, limit: 20 }),
       select: (value: Record<string, unknown>) => value.events,
       expected: [{ id: "event" }],
     },
   ];
 
   it.each(listAndDetailCases)("returns $name data through the shared hook", async (testCase) => {
-    const { result } = renderHookWithProviders(() => testCase.render());
+    const { result } = renderHookWithProviders(() => testCase.useHook());
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(testCase.select(result.current as unknown as Record<string, unknown>)).toEqual(
       testCase.expected
@@ -551,6 +570,78 @@ describe("useCommitmentMutation", () => {
     }
   });
 
+  // A voucher service offer refuses the generic acceptClaim on chain
+  // (ServiceClaimPathRequired), and the service path is on the offers interface,
+  // not the core module's: the steward's acceptance names the member's exact consent.
+  it("accepts a voucher booking through acceptServiceClaim on the service offers interface", async () => {
+    const queryClient = createTestQueryClient();
+    vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const { result } = renderHookWithProviders(() => useCommitmentMutation({ chainId: 42161 }), {
+      queryClient,
+    });
+    const claimHash = `0x${"c1".repeat(32)}` as const;
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        action: "acceptServiceClaim",
+        commitmentId: 41n,
+        buyer: ACCOUNT,
+        expectedClaimHash: claimHash,
+      });
+    });
+    expect(mocks.sender.sendContractCall).toHaveBeenLastCalledWith({
+      address: MODULE,
+      abi: [{ type: "function", name: "acceptServiceClaim" }],
+      functionName: "acceptServiceClaim",
+      args: [41n, ACCOUNT, claimHash],
+      chainId: 42161,
+    });
+  });
+
+  // PRD-1574: an answer with no receipt that isn't a Safe proposal may still land, and the act
+  // that sent it must hear so; one waiting on a Safe's signers says that instead.
+  it("tells the act when its answer has no receipt yet and waits on no Safe", async () => {
+    const queryClient = createTestQueryClient();
+    vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const { result } = renderHookWithProviders(() => useCommitmentMutation({ chainId: 42161 }), {
+      queryClient,
+    });
+    const claimHash = `0x${"c1".repeat(32)}` as const;
+    const accept = (onUnconfirmed: () => void) =>
+      result.current.mutateAsync({
+        action: "acceptServiceClaim",
+        commitmentId: 41n,
+        buyer: ACCOUNT,
+        expectedClaimHash: claimHash,
+        send: { onUnconfirmed },
+      });
+
+    const opaque = vi.fn();
+    mocks.sender.sendContractCall.mockResolvedValueOnce({
+      hash: "0x1234",
+      sponsored: false,
+      confirmation: "pending",
+    });
+    await act(async () => {
+      await accept(opaque);
+    });
+    expect(opaque).toHaveBeenCalledTimes(1);
+    // The callback stays with the act: the sender is never handed it.
+    expect(mocks.sender.sendContractCall.mock.lastCall?.[1]).not.toHaveProperty("onUnconfirmed");
+
+    const proposal = vi.fn();
+    mocks.sender.sendContractCall.mockResolvedValueOnce({
+      hash: `0x${"5a".repeat(32)}`,
+      sponsored: false,
+      confirmation: "pending",
+      awaiting: "safe-signers",
+    });
+    await act(async () => {
+      await accept(proposal);
+    });
+    expect(proposal).not.toHaveBeenCalled();
+  });
+
   it("invalidates the chain prefix plus the directly changed entity", async () => {
     const queryClient = createTestQueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
@@ -765,6 +856,14 @@ describe("useCommitmentDialogController", () => {
     );
   }
 
+  function pendingReadinessCheck() {
+    let finish: () => void = () => undefined;
+    const response = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    return { response, finish };
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     setAvailable();
@@ -774,11 +873,13 @@ describe("useCommitmentDialogController", () => {
     mocks.roles.mockReturnValue({ roles: ["steward"], isLoading: false, error: null });
     mocks.getCommitmentDetail.mockResolvedValue(detail());
     mocks.getCommitmentPools.mockResolvedValue([{ ...pool, state: "OPEN" }]);
+    mocks.getCommitments.mockResolvedValue([]);
     mocks.getCommitmentCycleDetail.mockResolvedValue({
       cycle: { cycleId: 12n, state: "OPEN", endTime: null },
     });
     mocks.getCommitmentActivity.mockResolvedValue([]);
     mocks.getViewerConfirmedCommitmentIds.mockResolvedValue([]);
+    mocks.simulateMarkReady.mockReset().mockResolvedValue(undefined);
   });
 
   it("keeps cancellation open while the pool is paused, and holds readying and confirming back", async () => {
@@ -791,6 +892,36 @@ describe("useCommitmentDialogController", () => {
     expect(result.current.can.cancel).toBe(true);
     expect(result.current.can.markReady).toBe(false);
     expect(result.current.can.sendForConfirmation).toBe(false);
+  });
+
+  it("offers a steward's cancel while nobody has taken the promise up and once accepted, never after", async () => {
+    const states: Array<[string, boolean]> = [
+      ["OFFERED", true],
+      ["REQUESTED", true],
+      ["ACCEPTED", true],
+      // TerminalLib.cancelCommitment refuses every later state.
+      ["READY_FOR_CONFIRMATION", false],
+      ["FULFILLED", false],
+      ["CANCELLED", false],
+    ];
+
+    for (const [onchainState, expected] of states) {
+      mocks.getCommitmentDetail.mockResolvedValue(detail({ onchainState, state: onchainState }));
+      const { result, unmount } = render();
+      await waitFor(() => expect(result.current.commitment?.onchainState).toBe(onchainState));
+      expect(result.current.can.cancel, onchainState).toBe(expected);
+      unmount();
+    }
+
+    // A gardener who is no steward never gets it, even on an untaken record.
+    mocks.roles.mockReturnValue({ roles: ["gardener"], isLoading: false, error: null });
+    mocks.getCommitmentDetail.mockResolvedValue(
+      detail({ onchainState: "OFFERED", state: "OFFERED" })
+    );
+    const gardener = render();
+    await waitFor(() => expect(gardener.result.current.commitment?.onchainState).toBe("OFFERED"));
+    expect(gardener.result.current.can.cancel).toBe(false);
+    gardener.unmount();
   });
 
   it("offers a dispute only in the three states raiseDispute accepts", async () => {
@@ -887,8 +1018,7 @@ describe("useCommitmentDialogController", () => {
       requirements,
     });
     const offered = render();
-    await waitFor(() => expect(offered.result.current.commitment).not.toBeNull());
-    expect(offered.result.current.can.markReady).toBe(true);
+    await waitFor(() => expect(offered.result.current.can.markReady).toBe(true));
     // The waiver stops at the proof policy: ordinary submission still refuses.
     expect(offered.result.current.can.sendForConfirmation).toBe(false);
     offered.unmount();
@@ -923,6 +1053,173 @@ describe("useCommitmentDialogController", () => {
     closed.unmount();
   });
 
+  it("blocks Mark Ready for a confirmed history mismatch and recovers after a fresh read", async () => {
+    const abi = commitmentPoolingAbi as Abi;
+    const functionName = "markReadyForConfirmation";
+    const data = encodeErrorResult({
+      abi,
+      errorName: "IncompleteDecisionHistory",
+      args: [`0x${"ab".repeat(32)}`, 2n, 1n],
+    });
+    mocks.simulateMarkReady
+      .mockRejectedValueOnce(new ContractFunctionRevertedError({ abi, functionName, data }))
+      .mockRejectedValueOnce(new Error("RPC unavailable"))
+      .mockResolvedValueOnce(undefined);
+    const queryClient = createTestQueryClient();
+    const { result } = renderHookWithProviders(
+      () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+      { queryClient }
+    );
+
+    await waitFor(() => expect(result.current.markReadyStatus).toBe("incomplete"));
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.can.cancel).toBe(true);
+    expect(mocks.simulateMarkReady).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ account: STEWARD, chainId: 42161, functionName })
+    );
+
+    const refresh = () => act(async () => void (await result.current.refetch()));
+    await refresh();
+    expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2);
+    expect(result.current.can.markReady).toBe(false);
+    expect(result.current.markReadyStatus).toBe("incomplete");
+    await refresh();
+    await waitFor(() => expect(result.current.can.markReady).toBe(true));
+    expect(result.current.markReadyStatus).toBe("eligible");
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("requires a new successful check on first open and on a cached reopen", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    const firstCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(firstCheck.response);
+    const first = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    expect(first.result.current.can.markReady).toBe(false);
+    expect(first.result.current.markReadyStatus).toBe("checking");
+    await expect(first.result.current.acts.markReady("Reviewed")).rejects.toThrow();
+    firstCheck.finish();
+    await waitFor(() => expect(first.result.current.can.markReady).toBe(true));
+    first.unmount();
+
+    const reopenedCheck = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(reopenedCheck.response);
+    const reopened = open();
+    expect(reopened.result.current.can.markReady).toBe(false);
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    reopenedCheck.finish();
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+
+    mocks.simulateMarkReady.mockRejectedValueOnce(new Error("RPC unavailable"));
+    await act(async () => void (await reopened.result.current.refetch()));
+    await waitFor(() => expect(reopened.result.current.markReadyStatus).toBe("unavailable"));
+    expect(reopened.result.current.can.markReady).toBe(false);
+    expect(mocks.sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("discards an in-flight Mark Ready check when the inspector reopens", async () => {
+    const queryClient = createTestQueryClient();
+    const open = () =>
+      renderHookWithProviders(
+        () => useCommitmentDialogController({ chainId: 42161, garden: ACCOUNT, commitmentId: 9n }),
+        { queryClient }
+      );
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockReturnValueOnce(fresh.response);
+
+    const closed = open();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+    closed.unmount();
+    const reopened = open();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(2));
+    expect(reopened.result.current.markReadyStatus).toBe("checking");
+    expect(reopened.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(reopened.result.current.can.markReady).toBe(true));
+  });
+
+  it("discards an in-flight Mark Ready check after switching away and back", async () => {
+    const original = pendingReadinessCheck();
+    const fresh = pendingReadinessCheck();
+    mocks.simulateMarkReady
+      .mockReturnValueOnce(original.response)
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(fresh.response);
+    const view = render();
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(1));
+
+    mocks.viewer = TAKER;
+    view.rerender();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+    mocks.viewer = STEWARD;
+    view.rerender();
+    await act(async () => original.finish());
+    await waitFor(() => expect(mocks.simulateMarkReady).toHaveBeenCalledTimes(3));
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    expect(view.result.current.can.markReady).toBe(false);
+
+    await act(async () => fresh.finish());
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+  });
+
+  it.each([
+    { account: TAKER, chainId: 42161, commitmentId: 9n },
+    { account: STEWARD, chainId: 11155111, commitmentId: 9n },
+    { account: STEWARD, chainId: 42161, commitmentId: 10n },
+  ])("checks the new Mark Ready scope $account / $chainId / $commitmentId", async (scope) => {
+    const view = renderHookWithProviders(
+      ({ chainId, commitmentId }) =>
+        useCommitmentDialogController({ chainId, commitmentId, garden: ACCOUNT }),
+      { initialProps: { chainId: 42161, commitmentId: 9n } }
+    );
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+
+    const check = pendingReadinessCheck();
+    mocks.simulateMarkReady.mockReturnValueOnce(check.response);
+    mocks.viewer = scope.account;
+    view.rerender(scope);
+    expect(view.result.current.can.markReady).toBe(false);
+    await waitFor(() =>
+      expect(mocks.simulateMarkReady).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          account: scope.account,
+          chainId: scope.chainId,
+          args: [scope.commitmentId, "Readiness check"],
+        })
+      )
+    );
+    expect(view.result.current.markReadyStatus).toBe("checking");
+    check.finish();
+    await waitFor(() => expect(view.result.current.can.markReady).toBe(true));
+  });
+
+  it("keeps demo readiness on the fixture gates without a live readiness check", async () => {
+    const storageKey = "greengoods_dev_mock_pooling";
+    window.sessionStorage.setItem(storageKey, "1");
+    try {
+      const { result } = render();
+      await waitFor(() => expect(result.current.can.markReady).toBe(true));
+      await act(async () => void (await result.current.refetch()));
+      expect(result.current.markReadyStatus).toBe("notApplicable");
+      expect(mocks.simulateMarkReady).not.toHaveBeenCalled();
+    } finally {
+      window.sessionStorage.removeItem(storageKey);
+    }
+  });
+
   // ConfirmLib.confirmFulfillment reverts AlreadyConfirmed on a repeat, and a
   // threshold above one keeps the record ready in between.
   it("stops offering ordinary confirmation to a confirmer who already signed", async () => {
@@ -952,6 +1249,74 @@ describe("useCommitmentDialogController", () => {
     expect(again.result.current.can.confirmOrdinary).toBe(false);
   });
 
+  // CreditLib.isOrdinaryConfirmer takes a Request's creator by account while nobody
+  // is named, so a garden role lost before the queue sends must not hold it. Once a
+  // group is named the creator is not taken by account, and the membership check stays.
+  it("queues the ordinary Confirm free of the membership wait only for a confirmer by account", async () => {
+    const NAMED = "0x6666666666666666666666666666666666666666";
+    for (const [confirmers, byAccount] of [
+      [[], true],
+      [[NAMED], false],
+    ] as const) {
+      mocks.getCommitmentDetail.mockResolvedValue(
+        detail({
+          onchainState: "READY_FOR_CONFIRMATION",
+          state: "READY_FOR_CONFIRMATION",
+          derivedState: "READY_FOR_CONFIRMATION",
+          direction: "REQUEST",
+          creator: STEWARD,
+          leadProvider: TAKER,
+          counterparty: TAKER,
+          confirmers: [...confirmers],
+          contributorsFrozen: true,
+        })
+      );
+      const { result, unmount } = render();
+      await waitFor(() => expect(result.current.commitment?.confirmers).toEqual(confirmers));
+
+      // The queue says the confirmation landed: the inspector follows it (PRD-1205).
+      mocks.jobs.enqueue.mockImplementationOnce(
+        async (input: { report?: (event: { stage: string; txHash: null }) => void }) => {
+          input.report?.({ stage: "landed", txHash: null });
+          return "job";
+        }
+      );
+      expect(result.current.confirmPhase.status).toBe("idle");
+      await act(async () => {
+        await result.current.acts.confirmOrdinary();
+      });
+      expect(mocks.jobs.enqueue).toHaveBeenLastCalledWith({
+        act: "confirm",
+        commitmentId: 9n,
+        gardenAddress: ACCOUNT,
+        membershipNotRequired: byAccount,
+        report: expect.any(Function),
+      });
+      expect(result.current.confirmPhase.status).toBe("confirmed");
+      unmount();
+    }
+  });
+
+  it("uses the effective confirmer rule in the inspector without changing the indexed terms", async () => {
+    const indexed = detail({
+      onchainState: "READY_FOR_CONFIRMATION",
+      state: "READY_FOR_CONFIRMATION",
+      derivedState: "READY_FOR_CONFIRMATION",
+      direction: "REQUEST",
+      creator: TAKER,
+      counterparty: LEAD,
+      confirmers: [LEAD],
+      protocolFallbackEnabled: true,
+      contributorsFrozen: true,
+    });
+    mocks.getCommitmentDetail.mockResolvedValue(indexed);
+    const { result } = render();
+
+    await waitFor(() => expect(result.current.commitment?.confirmers).toEqual([]));
+    expect(result.current.can.confirmFallback).toBe(false);
+    expect(indexed.commitment.confirmers).toEqual([LEAD]);
+  });
+
   // GuardLib.requirePoolState(Open) and freezeAndReady's Open-cycle check both
   // gate on state a failed read cannot report, so the acts wait for the read.
   it("fails closed on the acts a failed pool or cycle read cannot vouch for", async () => {
@@ -960,7 +1325,10 @@ describe("useCommitmentDialogController", () => {
     );
     mocks.getCommitmentPools.mockRejectedValue(new Error("indexer down"));
     const noPool = render();
-    await waitFor(() => expect(noPool.result.current.isError).toBe(true));
+    // The record is read, so it stays on screen with a refresh note rather than a load error.
+    await waitFor(() => expect(noPool.result.current.refreshFailed).toBe(true));
+    expect(noPool.result.current.isError).toBe(false);
+    expect(noPool.result.current.commitment).not.toBeNull();
     expect(noPool.result.current.poolPaused).toBe(false);
     expect(noPool.result.current.can.acceptClaim).toBe(false);
     expect(noPool.result.current.can.declineClaim).toBe(false);
@@ -970,7 +1338,7 @@ describe("useCommitmentDialogController", () => {
     mocks.getCommitmentDetail.mockResolvedValue(detail());
     mocks.getCommitmentCycleDetail.mockRejectedValue(new Error("indexer down"));
     const noCycle = render();
-    await waitFor(() => expect(noCycle.result.current.isError).toBe(true));
+    await waitFor(() => expect(noCycle.result.current.refreshFailed).toBe(true));
     expect(noCycle.result.current.can.sendForConfirmation).toBe(false);
     expect(noCycle.result.current.can.markReady).toBe(false);
     // The wind-down path a pause never blocks is untouched by an unread cycle.
@@ -1008,7 +1376,7 @@ describe("useCommitmentDialogController", () => {
 
     // As is a named confirmer who is neither party.
     mocks.getCommitmentDetail.mockResolvedValue(
-      detail({ ...gardenClaimed, confirmers: [STEWARD] })
+      detail({ ...gardenClaimed, leadProvider: LEAD, confirmers: [STEWARD] })
     );
     const named = render();
     await waitFor(() => expect(named.result.current.commitment).not.toBeNull());
@@ -1019,9 +1387,44 @@ describe("useCommitmentDialogController", () => {
     mocks.getCommitmentActivity.mockRejectedValue(new Error("indexer down"));
     const { result } = render();
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
     expect(result.current.events).toEqual([]);
     expect(result.current.notFound).toBe(false);
+    expect(result.current.commitment).not.toBeNull();
+  });
+
+  // PRD-1648: after a payout went out, a refetch that failed replaced the read Promise with
+  // "couldn't be loaded" until the steward refreshed the page.
+  it("keeps a read promise on screen through a failed refresh and recovers on the next read", async () => {
+    mocks.getCommitmentDetail.mockResolvedValue(detail());
+    const { result } = render();
+    await waitFor(() => expect(result.current.commitment).not.toBeNull());
+    const shown = result.current.commitment;
+
+    mocks.getCommitmentDetail.mockRejectedValue(new Error("rate limited"));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.notFound).toBe(false);
+    expect(result.current.commitment).toEqual(shown);
+
+    mocks.getCommitmentDetail.mockResolvedValue(detail());
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.refreshFailed).toBe(false));
+    expect(result.current.commitment).not.toBeNull();
+  });
+
+  it("shows a read error, not a missing record, when the first read fails", async () => {
+    mocks.getCommitmentDetail.mockRejectedValue(new Error("indexer down"));
+    const { result } = render();
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.notFound).toBe(false);
+    expect(result.current.refreshFailed).toBe(false);
   });
 
   it("names a chain without pooling as unavailable rather than a missing record", async () => {

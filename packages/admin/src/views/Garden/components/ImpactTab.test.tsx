@@ -47,15 +47,15 @@ describe("ImpactTab", () => {
     expect(screen.queryByRole("link", { name: "View All" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create Hypercert" })).toHaveAttribute(
       "href",
-      expect.stringContaining("/hub/certify/create")
+      expect.stringMatching(/^\/review\/certify\?.*item=create-hypercert/)
     );
     expect(screen.getByRole("link", { name: "Create Assessment" })).toHaveAttribute(
       "href",
-      expect.stringContaining("/hub/assess/create")
+      expect.stringMatching(/^\/review\/assess\?.*item=create-assessment/)
     );
   });
 
-  it("keeps the Hub links from viewers who cannot create", () => {
+  it("keeps the Review links from viewers who cannot create", () => {
     renderImpact({ canReview: false, canCertify: false });
 
     expect(screen.queryByRole("link", { name: "Create Hypercert" })).not.toBeInTheDocument();
@@ -112,7 +112,9 @@ describe("ImpactTab", () => {
     expect(screen.queryByText("No assessments found")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create Assessment" })).not.toBeInTheDocument();
     // The summary does not count a list it could not read.
-    expect(screen.getByText("Total Assessments").nextElementSibling).toHaveTextContent("—");
+    expect(
+      screen.getByText("Total Assessments").closest('[data-component="FactRow"]')
+    ).toHaveTextContent("—");
   });
 
   it("says a failed hypercerts read failed, rather than reading as an empty list", () => {
@@ -120,7 +122,9 @@ describe("ImpactTab", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Failed to load hypercerts");
     expect(screen.queryByRole("link", { name: "Create Hypercert" })).not.toBeInTheDocument();
-    expect(screen.getByText("Total Hypercerts").nextElementSibling).toHaveTextContent("—");
+    expect(
+      screen.getByText("Total Hypercerts").closest('[data-component="FactRow"]')
+    ).toHaveTextContent("—");
   });
 
   it("shows View All once a list has items", () => {
@@ -139,5 +143,46 @@ describe("ImpactTab", () => {
     });
 
     expect(screen.getByText("Sep 23, 2026")).toBeInTheDocument();
+  });
+
+  it("groups approved work by domain and action inside one card with domain totals", () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    renderImpact({
+      approvedWorks: [
+        {
+          id: "w-1",
+          actionUID: 1,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x1111111111111111111111111111111111111111",
+          media: ["ipfs://a", "ipfs://b"],
+        },
+        {
+          id: "w-2",
+          actionUID: 1,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x2222222222222222222222222222222222222222",
+          media: ["ipfs://c"],
+        },
+        {
+          id: "w-3",
+          actionUID: 2,
+          createdAt: nowSec - 86_400,
+          gardenerAddress: "0x1111111111111111111111111111111111111111",
+          media: [],
+        },
+      ],
+      actions: [
+        { id: "42161-1", title: "Tree and shrub planting", domain: 1 },
+        { id: "42161-2", title: "Seedling care", domain: 1 },
+      ],
+    });
+
+    const card = screen.getByTestId("impact-work-by-domain-action");
+    expect(card).toHaveTextContent("Work by Domain and Action");
+    expect(card).toHaveTextContent("Agroforestry");
+    expect(card).toHaveTextContent("Tree and shrub planting");
+    expect(card).toHaveTextContent("Seedling care");
+    expect(card).toHaveTextContent("2 gardeners");
+    expect(card).toHaveTextContent("1 gardener");
   });
 });

@@ -6,12 +6,7 @@ import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 import { publicCuration } from "@/content/publicCuration";
-import {
-  EditorialHeading,
-  EditorialKicker,
-  EditorialLinkArrow,
-  EditorialMediaCardSkeleton,
-} from "./atoms";
+import { EditorialHeading, EditorialLinkArrow, EditorialMediaCardSkeleton } from "./atoms";
 import { PublicGardenCard } from "./PublicGardenCard";
 import { PublicReadUnavailable } from "./PublicReadUnavailable";
 
@@ -80,7 +75,14 @@ function pickFeatured(
  */
 export function PublicFeaturedGardens() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const { ref: sectionRef, revealed } = useInViewReveal<HTMLElement>();
   const [failedImageKeys, setFailedImageKeys] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -97,22 +99,19 @@ export function PublicFeaturedGardens() {
       aria-labelledby="public-featured-title"
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 border-b border-stroke-soft-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+        <header className="flex flex-col gap-4 border-b border-stroke-soft-200 pb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
           <div>
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.home.featured.kicker",
-                defaultMessage: "§ 01: Featured Gardens",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-featured-title">
               {formatMessage({
                 id: "public.home.featured.title",
                 defaultMessage: "Meet the communities doing the work.",
               })}
             </EditorialHeading>
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-text-sub-600 md:text-lg">
+              {formatMessage({ id: "public.home.featured.definition" })}
+            </p>
           </div>
-          <EditorialLinkArrow to="/gardens">
+          <EditorialLinkArrow to="/gardens" className="shrink-0 whitespace-nowrap">
             {formatMessage({
               id: "public.home.featured.cta",
               defaultMessage: "Browse All Gardens",
@@ -120,13 +119,9 @@ export function PublicFeaturedGardens() {
           </EditorialLinkArrow>
         </header>
 
-        <p className="mt-6 max-w-3xl text-base leading-relaxed text-text-sub-600 md:text-lg">
-          {formatMessage({ id: "public.home.featured.definition" })}
-        </p>
-
         {isLoading ? (
           <div
-            className="mt-12 sm:columns-2 sm:gap-12 lg:gap-16"
+            className="mt-10 sm:columns-2 sm:gap-12 lg:gap-16"
             data-testid="public-featured-loading"
           >
             {Array.from({ length: FEATURED_FALLBACK_LIMIT }).map((_, index) => (
@@ -151,12 +146,12 @@ export function PublicFeaturedGardens() {
           <p className="mt-10 max-w-md text-sm text-text-sub-600">
             {formatMessage({
               id: "public.home.featured.empty",
-              defaultMessage: "Featured Gardens will appear here as they come online.",
+              defaultMessage: "Featured gardens will appear here as they come online.",
             })}
           </p>
         ) : (
           <div
-            className="mt-12 sm:columns-2 sm:gap-12 lg:gap-16"
+            className="mt-10 sm:columns-2 sm:gap-12 lg:gap-16"
             data-testid="public-featured-grid"
           >
             {featured.map((garden, index) => (

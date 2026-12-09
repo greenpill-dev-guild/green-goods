@@ -1,6 +1,7 @@
 import { Telegram } from "telegraf";
 import type { Chain } from "viem";
 import type { TrustedProxyConfig } from "../api/public-protection";
+import { createChatMenus } from "../platforms/telegram-commands";
 import {
   createTelegramMediaFetcher,
   createTelegramTransport,
@@ -38,7 +39,7 @@ const CHANNEL_ADAPTERS: Partial<Record<ReportingChannel, ChannelConnector>> = {
     if (!token || !realm) return null;
     const telegram = new Telegram(token);
     return {
-      transport: createTelegramTransport(telegram),
+      transport: createTelegramTransport(telegram, createChatMenus(telegram)),
       mediaFetcher: createTelegramMediaFetcher(telegram, realm),
     };
   },
@@ -62,6 +63,14 @@ export function routeChannels(
         return adapter
           ? adapter.transport.send(request)
           : { status: "terminal", errorCode: "channel_unavailable" };
+      },
+      // A channel whose adapter cannot edit a sent message keeps its old buttons.
+      async retireChoices(question) {
+        await adapterFor(question.providerRealm)?.transport.retireChoices?.(question);
+      },
+      // A channel without a menu per chat has none to set.
+      async drawMenu(chat, menu) {
+        await adapterFor(chat.providerRealm)?.transport.drawMenu?.(chat, menu);
       },
     },
     mediaFetcher: {

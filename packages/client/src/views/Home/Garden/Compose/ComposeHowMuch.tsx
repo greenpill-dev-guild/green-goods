@@ -25,14 +25,17 @@ export interface ComposeHowMuchProps {
   openActions: Action[];
   /** Chosen actions whose window has ended since they were chosen. */
   closedActionUIDs: readonly string[];
+  /** Chosen actions whose window isn't known yet. */
+  uncheckedActionUIDs: readonly string[];
 }
 
 /**
  * How much is put in, by when, and on what terms it is kept.
  *
  * A service counts whatever the member says it counts and is kept by proof;
- * garden work is counted in hours and kept by the garden approving the actions
- * named here, each with how many approved submissions it needs. Those rows are
+ * garden work counts the unit the garden names, such as buckets, and is kept
+ * by the garden approving the actions named here, each with how many approved
+ * submissions it needs. Those rows are
  * what the contract calls requirements. There are as many as the commitment
  * genuinely needs; the module's ceiling is a validation limit, never a number
  * a member is shown as a plan.
@@ -46,6 +49,7 @@ export function ComposeHowMuch({
   actions,
   openActions,
   closedActionUIDs,
+  uncheckedActionUIDs,
 }: ComposeHowMuchProps) {
   const { formatMessage } = useIntl();
   const direction = useWatch({ control: form.control, name: "direction" });
@@ -63,69 +67,70 @@ export function ComposeHowMuch({
   return (
     <div className="space-y-6">
       <h1 className="text-lg font-medium text-text-strong-950">
-        {formatMessage({
-          id: isGardenWork ? "app.compose.howMuch.legendHours" : "app.compose.howMuch.legend",
-        })}
+        {formatMessage({ id: "app.compose.howMuch.legend" })}
       </h1>
 
       {isGardenWork ? (
         <p className="text-sm text-text-sub-600">
           {formatMessage({
             id: isRequest
-              ? "app.compose.howMuch.hoursHelpRequest"
-              : "app.compose.howMuch.hoursHelpOffer",
+              ? "app.compose.howMuch.gardenHelpRequest"
+              : "app.compose.howMuch.gardenHelpOffer",
           })}
         </p>
-      ) : (
-        <fieldset>
-          <legend className="text-sm font-medium text-text-strong-950">
-            {formatMessage({ id: "app.compose.what.unitLabel" })}
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {UNIT_CHOICES.map((unit) => {
-              // The label is the member's own word for what is counted, and it
-              // goes on chain as written. A chip therefore stores what it shows,
-              // so a Spanish reader's commitment does not say "hours".
-              const label = formatMessage({ id: `app.compose.unit.${unit}` });
-              const selected = unitLabel === label;
-              return (
-                <Chip
-                  key={unit}
-                  selected={selected}
-                  onClick={() =>
-                    form.setValue("unitLabel", label, { shouldValidate: true, shouldDirty: true })
-                  }
-                >
-                  {label}
-                </Chip>
-              );
-            })}
-          </div>
-          <label className="mt-2 block text-xs text-text-soft-400" htmlFor="compose-label">
-            {formatMessage({ id: "app.compose.what.unitHelp" })}
-          </label>
-          <TextInput
-            id="compose-label"
-            type="text"
-            value={unitLabel}
-            maxLength={COMMITMENT_UNIT_LABEL_MAX_LENGTH}
-            placeholder={formatMessage({ id: "app.compose.what.unitPlaceholder" })}
-            onChange={(event) =>
-              form.setValue("unitLabel", event.target.value, {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-            }
-            className="mt-1.5"
-          />
-        </fieldset>
-      )}
+      ) : null}
+      <fieldset>
+        <legend className="text-sm font-medium text-text-strong-950">
+          {formatMessage({ id: "app.compose.what.unitLabel" })}
+        </legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {UNIT_CHOICES.map((unit) => {
+            // The label is the member's own word for what is counted, and it
+            // goes on chain as written. A chip therefore stores what it shows,
+            // so a Spanish reader's commitment does not say "hours".
+            const label = formatMessage({ id: `app.compose.unit.${unit}` });
+            const selected = unitLabel === label;
+            return (
+              <Chip
+                key={unit}
+                selected={selected}
+                onClick={() =>
+                  form.setValue("unitLabel", label, { shouldValidate: true, shouldDirty: true })
+                }
+              >
+                {label}
+              </Chip>
+            );
+          })}
+        </div>
+        <label className="mt-2 block text-xs text-text-soft-400" htmlFor="compose-label">
+          {formatMessage({ id: "app.compose.what.unitHelp" })}
+        </label>
+        <TextInput
+          id="compose-label"
+          type="text"
+          value={unitLabel}
+          required
+          aria-required="true"
+          maxLength={COMMITMENT_UNIT_LABEL_MAX_LENGTH}
+          placeholder={formatMessage({
+            id: isGardenWork
+              ? "app.compose.what.unitPlaceholderWork"
+              : "app.compose.what.unitPlaceholder",
+          })}
+          onChange={(event) =>
+            form.setValue("unitLabel", event.target.value, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
+          className="mt-1.5"
+        />
+      </fieldset>
 
       <fieldset>
         <legend className="text-sm font-medium text-text-strong-950">
-          {formatMessage({
-            id: isGardenWork ? "app.compose.howMuch.countHours" : "app.compose.what.countLabel",
-          })}
+          {formatMessage({ id: "app.compose.what.countLabel" })}
         </legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {(isGardenWork ? HOUR_CHOICES : COUNT_CHOICES).map((count) => (
@@ -177,6 +182,7 @@ export function ComposeHowMuch({
           actions={actions}
           openActions={openActions}
           closedActionUIDs={closedActionUIDs}
+          uncheckedActionUIDs={uncheckedActionUIDs}
         />
       ) : null}
 

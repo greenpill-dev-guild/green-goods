@@ -12,7 +12,7 @@ const meta: Meta<typeof CommitmentRecovery> = {
     docs: {
       description: {
         component:
-          "What a steward can do while a commitment sits accepted and the ordinary path has stalled: mark it ready, attach the assessment it waits on, or call it off. Each act records a reason, and the member reads that reason rather than the bare state. The override reads differently for a proof-only record than for a Work-backed one, but both are offered it.",
+          "What a steward can do while a commitment sits accepted and the ordinary path has stalled: mark it ready, attach the assessment it waits on, or call it off. Each act records a reason, and the member reads that reason rather than the bare state. The override reads differently for a proof-only record than for a Work-backed one. Linked-work decisions must be current for either override.",
       },
     },
   },
@@ -20,6 +20,7 @@ const meta: Meta<typeof CommitmentRecovery> = {
     evidenceOnly: true,
     can: dialog.can,
     actDisabled: false,
+    markReadyStatus: "eligible",
     reconciliation: dialog.reconciliation,
     onOpenDialog: () => undefined,
   },
@@ -50,6 +51,30 @@ export const AssessmentRequired: Story = {
  */
 export const WorkBacked: Story = {
   args: { evidenceOnly: false },
+};
+
+export const DecisionHistoryIncomplete: Story = {
+  args: {
+    evidenceOnly: false,
+    can: { ...dialog.can, markReady: false, syncWorkDecisions: true },
+    markReadyStatus: "incomplete",
+    reconciliation: { ...dialog.reconciliation, count: 1 },
+  },
+};
+
+export const CheckingMarkReady: Story = {
+  args: {
+    can: { ...dialog.can, markReady: false },
+    markReadyStatus: "checking",
+  },
+};
+
+export const MarkReadyUnavailable: Story = {
+  args: {
+    can: { ...dialog.can, markReady: false },
+    markReadyStatus: "unavailable",
+    onReadAgain: async () => undefined,
+  },
 };
 
 export const Offline: Story = {
@@ -97,6 +122,25 @@ export const DecisionReadUnavailable: Story = {
       isError: true,
       readbackStatus: "unavailable",
       error: new Error("Story decision read unavailable"),
+    },
+  },
+};
+
+export const Documentation: Story = {
+  args: {
+    evidenceOnly: false,
+    can: {
+      ...dialog.can,
+      markReady: false,
+      attachAssessment: false,
+      cancel: false,
+      expire: false,
+      syncWorkDecisions: true,
+    },
+    reconciliation: {
+      ...dialog.reconciliation,
+      count: 2,
+      decisionUIDs: [`0x${"ab".repeat(32)}`, `0x${"cd".repeat(32)}`],
     },
   },
 };

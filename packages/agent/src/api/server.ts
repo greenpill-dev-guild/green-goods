@@ -7,6 +7,7 @@
 import { publicProviderProofRegistry } from "@green-goods/shared/public-contracts";
 import { Hono } from "hono";
 import * as db from "../services/db";
+import { withFundingAttemptAnalytics } from "../services/funding-attempt-analytics";
 import { MemoryFundingIntentStore, sweepFundingIntents } from "../services/funding-intents";
 import { loggers } from "../services/logger";
 import { captureAgentException } from "../services/sentry";
@@ -25,6 +26,7 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerMessageRoutes } from "./routes/messages";
 import { registerSubscribeRoutes } from "./routes/subscribe";
 import { registerUploadSignRoutes } from "./routes/upload-sign";
+import { registerCommitmentMetadataBackupRoute } from "./routes/commitment-metadata-backup";
 import { registerProfileAvatarRoutes } from "./routes/profile-avatars";
 import { createSqliteProfileAvatarStore } from "../services/profile-avatars";
 import { registerSavedOfferRoutes } from "./routes/saved-offers";
@@ -38,6 +40,10 @@ import { registerMessagingRoutes } from "./routes/messaging";
 import { registerReportingOpsRoutes } from "./routes/reporting-ops";
 import { registerPublicCommitmentImpactRoutes } from "./routes/public-commitment-impact";
 import { registerPasskeyDirectoryRoutes } from "./routes/passkey-directory";
+import { registerOpenfortRecoveryRoutes } from "./routes/openfort-recovery";
+import { registerVoucherAwardRoutes } from "./routes/voucher-awards";
+import { registerServiceIssuerDeskRoutes } from "./routes/service-issuer-desk";
+import { registerBetaSponsorshipRoute } from "./routes/beta-sponsorship";
 
 const log = loggers.api;
 
@@ -56,6 +62,7 @@ const runningServers = new WeakMap<AgentServer, ReturnType<typeof Bun.serve>>();
 /** Create and configure the Hono server. */
 export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>): AgentServer {
   const app = new Hono() as AgentServer;
+  if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {
     log.error({ err, route: c.req.path, method: c.req.method }, "Unhandled API error");
     captureAgentException(err, {
@@ -68,7 +75,10 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
     return c.json({ error: "Internal server error" }, 500);
   });
 
-  const fundingIntents = deps.fundingIntents ?? new MemoryFundingIntentStore();
+  // Each funding intent records one attempt and its ending (PRD-1561).
+  const fundingIntents = withFundingAttemptAnalytics(
+    deps.fundingIntents ?? new MemoryFundingIntentStore()
+  );
   const providerProofRegistry = deps.providerProofRegistry ?? publicProviderProofRegistry;
   const fundingSweepIntervalMs =
     deps.fundingSweepIntervalMs === undefined ? 5 * 60 * 1000 : deps.fundingSweepIntervalMs;
@@ -173,8 +183,11 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   const routeContext: ApiRouteContext = { deps, auth: requireApiAuth(deps) };
   registerHealthRoutes(app, routeContext);
   registerUploadSignRoutes(app, routeContext);
+  registerCommitmentMetadataBackupRoute(app, routeContext);
   registerMessageRoutes(app, routeContext);
   registerSubscribeRoutes(app, routeContext);
+  registerVoucherAwardRoutes(app, routeContext);
+  registerServiceIssuerDeskRoutes(app, routeContext);
   registerPublicGardenImpactRoutes(app, routeContext);
   registerPublicCommitmentImpactRoutes(app, routeContext);
   registerProfileAvatarRoutes(app, {
@@ -202,6 +215,8 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       store: deps.gardenJoinRequestStore,
     });
   }
+
+  registerOpenfortRecoveryRoutes(app, routeContext);
 
   if (deps.passkeyDirectory) {
     registerPasskeyDirectoryRoutes(app, {
@@ -235,6 +250,8 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
 export async function startServer(app: AgentServer, config: ServerConfig): Promise<void> {
   try {
     const server = Bun.serve({
+      // Public impact snapshots have a 20-second budget; allow time to return their fallback.
+      idleTimeout: 30,
       port: config.port,
       hostname: config.host || "0.0.0.0",
       fetch(request, bunServer) {

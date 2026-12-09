@@ -1,9 +1,9 @@
+import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { ReactNode } from "react";
 import { AdminCard } from "@/components/AdminCard";
 import type { FlowSendStatus } from "@/components/Layout/FlowSendFooter";
 import { FlowStatusRow } from "@/components/Layout/FlowStatusRow";
 import type { CampaignCookieJarCreateFormProps } from "./CampaignCookieJarCreateForm.types";
-import { ReviewLine } from "./ReviewLine";
 
 export interface CampaignCreateReviewProps extends CampaignCookieJarCreateFormProps {
   /** Where the send stands, in the one row that changes while it works. */
@@ -19,7 +19,25 @@ export interface CampaignCreateReviewProps extends CampaignCookieJarCreateFormPr
  * Done once the jar exists.
  */
 export function CampaignCreateReview({ status, outcome, ...props }: CampaignCreateReviewProps) {
-  const { formatMessage, payoutLabel, aggregation, publicCampaignUrl } = props;
+  const {
+    formatMessage,
+    claimSchedule,
+    payoutLabel,
+    tokenSymbol,
+    aggregation,
+    publicCampaignUrl,
+    normalizedJarOwner,
+  } = props;
+  const payout =
+    payoutLabel && claimSchedule === "recurring"
+      ? formatMessage(
+          {
+            id: "hub.community.cookies.recurringPayout",
+            defaultMessage: "Up to {amount} every 30 days",
+          },
+          { amount: payoutLabel }
+        )
+      : (payoutLabel ?? (tokenSymbol || "--"));
   return (
     <div className="space-y-4">
       <FlowStatusRow
@@ -29,42 +47,53 @@ export function CampaignCreateReview({ status, outcome, ...props }: CampaignCrea
         description={status.description}
       />
       {outcome}
-      <AdminCard variant="outlined" className="space-y-2">
-        <ReviewLine
-          label={formatMessage({
-            id: "cockpit.community.cookies.reviewPayout",
-            defaultMessage: "Payout",
-          })}
-          value={payoutLabel}
-        />
-        <ReviewLine
-          label={formatMessage({
-            id: "cockpit.community.cookies.selectedGardens",
-            defaultMessage: "Selected gardens",
-          })}
-          value={aggregation.sources.length}
-        />
-        <ReviewLine
-          label={formatMessage({
-            id: "cockpit.community.cookies.generatedStewards",
-            defaultMessage: "Stewards who can claim",
-          })}
-          value={aggregation.allowlist.length}
-        />
-        <ReviewLine
-          label={formatMessage({
-            id: "cockpit.community.cookies.missingStewards",
-            defaultMessage: "Gardens without a steward",
-          })}
-          value={aggregation.missingStewardGardens.length}
-        />
-        <ReviewLine
-          label={formatMessage({
-            id: "cockpit.community.cookies.generatedCampaignLink",
-            defaultMessage: "Campaign page",
-          })}
-          value={publicCampaignUrl}
-        />
+      <AdminCard variant="outlined">
+        <FactList frame="inset">
+          <FactRow
+            label={formatMessage({
+              id: "hub.community.cookies.reviewPayout",
+              defaultMessage: "Payout",
+            })}
+            value={payout}
+          />
+          {normalizedJarOwner ? (
+            <FactRow
+              label={formatMessage({
+                id: "hub.community.cookies.owner",
+                defaultMessage: "Jar owner",
+              })}
+              value={normalizedJarOwner}
+            />
+          ) : null}
+          <FactRow
+            label={formatMessage({
+              id: "hub.community.cookies.selectedGardens",
+              defaultMessage: "Selected gardens",
+            })}
+            value={aggregation.sources.length}
+          />
+          <FactRow
+            label={formatMessage({
+              id: "hub.community.cookies.generatedStewards",
+              defaultMessage: "Stewards who can claim",
+            })}
+            value={aggregation.allowlist.length}
+          />
+          <FactRow
+            label={formatMessage({
+              id: "hub.community.cookies.missingStewards",
+              defaultMessage: "Gardens without a steward",
+            })}
+            value={aggregation.missingStewardGardens.length}
+          />
+          <FactRow
+            label={formatMessage({
+              id: "hub.community.cookies.generatedCampaignLink",
+              defaultMessage: "Campaign page",
+            })}
+            value={publicCampaignUrl}
+          />
+        </FactList>
       </AdminCard>
     </div>
   );

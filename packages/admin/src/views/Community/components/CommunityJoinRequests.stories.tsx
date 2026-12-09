@@ -2,10 +2,11 @@ import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import {
   useGardenJoinRequestAvailability,
   useGardenJoinRequests,
+  useStewardReadGrant,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import type { GardenJoinRequestQueueItem } from "@green-goods/shared/public-contracts/join-requests";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, mocked, userEvent, within } from "storybook/test";
+import { expect, fn, mocked, within } from "storybook/test";
 import {
   withAdminIdentity,
   withSeededQueryClient,
@@ -14,7 +15,7 @@ import { resetHookMocks } from "../../../../../shared/.storybook/moduleMocks";
 import { CommunityJoinRequests } from "./CommunityJoinRequests";
 
 const meta = {
-  title: "Admin/Workflows/Community/Join Requests",
+  title: "Admin/Workflows/Community/Asking to Join",
   component: CommunityJoinRequests,
   tags: ["autodocs"],
   decorators: [
@@ -26,12 +27,14 @@ const meta = {
     docs: {
       description: {
         component:
-          "Steward review queue for pending garden membership requests. Loading is explicit so opening the members workspace never triggers a signature prompt.",
+          "Steward review queue for pending garden membership requests. With the read grant a steward signs for once at Hub sign-in (PRD-1694), the queue loads as the page opens; without one, Check Who's Asking asks for that same single signature.",
       },
     },
   },
   args: {
     gardenAddress: "0x1111111111111111111111111111111111111111",
+    onRead: fn(),
+    onCountGrant: fn(),
   },
 } satisfies Meta<typeof CommunityJoinRequests>;
 
@@ -43,7 +46,7 @@ export const ReadyToCheck: Story = {};
 type JoinRequests = ReturnType<typeof useGardenJoinRequests>;
 const IDLE = { isLoading: false, error: null };
 
-/** The steward's queue after Check Requests, with every write a no-op. */
+/** The steward's queue as the page opens with the sign-in grant, with every write a no-op. */
 function joinRequests(overrides: Partial<JoinRequests> = {}): JoinRequests {
   return {
     accountAddress: "0x2222222222222222222222222222222222222222",
@@ -61,7 +64,11 @@ function joinRequests(overrides: Partial<JoinRequests> = {}): JoinRequests {
     checkStatus: fn(async () => null),
     submitRequest: fn(async () => undefined) as unknown as JoinRequests["submitRequest"],
     withdrawRequest: fn(async () => undefined) as unknown as JoinRequests["withdrawRequest"],
-    loadQueue: fn(async () => undefined) as unknown as JoinRequests["loadQueue"],
+    loadQueue: fn(async () => ({
+      ok: true as const,
+      items: overrides.queue ?? [],
+      rateLimitedRecently: overrides.rateLimitedRecently ?? false,
+    })) as unknown as JoinRequests["loadQueue"],
     resolveRequest: fn(async () => undefined) as unknown as JoinRequests["resolveRequest"],
     ...overrides,
   };
@@ -91,7 +98,18 @@ function withJoinRequests(overrides: Partial<JoinRequests> = {}) {
         overrides.queue?.some((item) => item.kind === "steward_access") === true
     );
     mocked(useGardenJoinRequests).mockReturnValue(joinRequests(overrides));
-    return resetHookMocks(useGardenJoinRequestAvailability, useGardenJoinRequests);
+    mocked(useStewardReadGrant).mockReturnValue({
+      hasGrant: true,
+      grantExpiresAt: 4_000_000_000,
+      isRequesting: false,
+      error: null,
+      request: fn(async () => true),
+    });
+    return resetHookMocks(
+      useGardenJoinRequestAvailability,
+      useGardenJoinRequests,
+      useStewardReadGrant
+    );
   };
 }
 
@@ -105,7 +123,8 @@ async function checkRequests(
       kind === "steward_access" ? "community-steward-requests" : "community-join-requests"
     )
   );
-  await userEvent.click(await queue.findByRole("button", { name: "Check Requests" }));
+  // The queue reads by itself with the sign-in grant: no signature, and then Refresh.
+  await queue.findByRole("button", { name: "Refresh" });
   return canvas;
 }
 
@@ -115,7 +134,7 @@ export const NoPendingRequests: Story = {
   beforeEach: withJoinRequests(),
   play: async ({ canvasElement }) => {
     const canvas = await checkRequests(canvasElement);
-    await expect(await canvas.findByText("There are no pending join requests.")).toBeVisible();
+    await expect(await canvas.findByText("Nobody is asking to join right now.")).toBeVisible();
   },
 };
 
@@ -166,7 +185,9 @@ export const RateLimitedRecently: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await checkRequests(canvasElement);
     await expect(
-      await canvas.findByText("Some join requests were rate-limited recently.")
+      await canvas.findByText(
+        "Some people couldn't ask to join recently because of the rate limit."
+      )
     ).toBeVisible();
   },
 };

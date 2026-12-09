@@ -51,7 +51,7 @@ export function GardenSheetDescriptor({
         title: formatMessage({ id: "app.hypercerts.detail.title", defaultMessage: "Hypercert" }),
         content: <HypercertDetail layout="sheet" hypercertId={hypercertId} />,
         onClose: () => navigate(closeTo),
-        size: "lg",
+        size: "medium",
         tone: "garden",
       };
     }
@@ -59,8 +59,8 @@ export function GardenSheetDescriptor({
     if (poolCommitmentId && gardenAddress && poolCloseTo) {
       return {
         title: formatMessage({
-          id: "cockpit.garden.pool.commitment.title",
-          defaultMessage: "Commitment",
+          id: "hub.garden.pool.commitment.title",
+          defaultMessage: "Promise",
         }),
         content: (
           <CommitmentDialogPanel
@@ -75,7 +75,7 @@ export function GardenSheetDescriptor({
           />
         ),
         onClose: () => navigate(poolCloseTo),
-        size: "lg",
+        size: "medium",
         tone: "garden",
       };
     }

@@ -11,7 +11,7 @@ import { Confidence, VerificationMethod } from "@green-goods/shared/types/domain
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { HelmetProvider } from "react-helmet-async";
 import { IntlProvider } from "react-intl";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { FocusedShell } from "@/components/Navigation/FocusedSiteHeader";
 import {
   FIXTURE_IMAGE_AGROFORESTRY,
@@ -90,6 +90,7 @@ const base: Props = {
   channelLabel: "Telegram",
   pairingCode: null,
   linkedAccount: null,
+  continuesToSigning: false,
   inAppBrowser: false,
   passkeyUnavailable: false,
   linkCopied: false,
@@ -106,6 +107,7 @@ const base: Props = {
   createAccount: async () => true,
   accountKind: null,
   sessionAccount: null,
+  resuming: false,
   resource: null,
   operation: null,
   grant: null,
@@ -159,8 +161,8 @@ const meta: Meta<typeof CeremonyView> = {
     withLocale,
   ],
   parameters: {
-    // The focused shell renders without the website surface: app corners for fields and buttons.
-    surface: "app",
+    // The focused shell carries the website surface (DL-121), as the route does.
+    surface: "website",
     layout: "fullscreen",
     docs: {
       description: {
@@ -180,6 +182,34 @@ export default meta;
 type Story = StoryObj<typeof CeremonyView>;
 
 export const Intro: Story = {};
+/**
+ * The page opens on the account this browser last used. Before Continue, the profile names it
+ * and signs the browser out of it, with nothing to sign, in each language.
+ */
+export const IntroConnected: Story = {
+  args: { account: ACCOUNT },
+  tags: ["storybook-ci"],
+  play: async ({ canvasElement, parameters }) => {
+    const messages = MESSAGES[(parameters.locale as Locale | undefined) ?? "en"];
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: messages["public.reporting.account.title"] })
+    );
+    const sheet = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    await expect(sheet.getByTitle(ACCOUNT)).toBeVisible();
+    await expect(
+      sheet.getByRole("button", { name: messages["public.reporting.account.signOut"] })
+    ).toBeVisible();
+    await expect(
+      sheet.queryByRole("button", { name: messages["public.reporting.leave"] })
+    ).not.toBeInTheDocument();
+  },
+};
+export const IntroConnectedSpanish: Story = { ...IntroConnected, parameters: { locale: "es" } };
+export const IntroConnectedPortuguese: Story = {
+  ...IntroConnected,
+  parameters: { locale: "pt" },
+};
 export const Opening: Story = { args: { stage: "opening" } };
 export const Loading: Story = {
   args: { stage: "loading", purpose: "publish_work", account: ACCOUNT, sessionAccount: ACCOUNT },
@@ -270,7 +300,7 @@ export const JoinDisconnected: Story = {
 export const ConnectFailed: Story = {
   args: {
     ...LinkReturning.args,
-    failure: { reason: "prompt_closed", spoken: "Sign in was cancelled." },
+    failure: { reason: "prompt_closed", spoken: "Sign in was canceled." },
   },
 };
 export const PasskeyNotHere: Story = {
@@ -282,7 +312,7 @@ export const PasskeyNotHere: Story = {
 export const CreateNotMade: Story = {
   args: {
     ...CreateAccount.args,
-    failure: { reason: "not_created", spoken: "Sign in was cancelled." },
+    failure: { reason: "not_created", spoken: "Sign in was canceled." },
   },
 };
 export const CreateNameTaken: Story = {
@@ -322,6 +352,8 @@ export const Pairing: Story = {
   args: { stage: "pairing", purpose: "link_account", pairingCode: "481516", account: ACCOUNT },
 };
 export const Linked: Story = { args: { ...Pairing.args, stage: "linked", pairingCode: null } };
+/** Linked for a confirmed report: the page opens that report's signing once Publish is pressed. */
+export const LinkedForReport: Story = { args: { ...Linked.args, continuesToSigning: true } };
 export const Review: Story = {
   args: {
     stage: "review",
@@ -452,6 +484,24 @@ export const GrantReady: Story = {
       bar.getBoundingClientRect().top
     );
     view.scrollTo({ top: 0, behavior: "instant" });
+    // The page is the website's (DL-121), and its limits are the website receipt's rows: each
+    // value at weight 500 ends at its row's end, and a date stays on one line, where a column of
+    // values would start it mid-row and wrap it on a phone.
+    const limits = within(canvasElement).getByRole("region", { name: "Limits" });
+    const shell = limits.closest("main")?.parentElement;
+    await expect(shell?.dataset.site).toBe("website");
+    for (const label of ["Starts", "Maximum publications"]) {
+      const term = within(limits).getByText(label).closest("dt") as HTMLElement;
+      const value = term.nextElementSibling as HTMLElement;
+      const text = view.document.createRange();
+      text.selectNodeContents(value);
+      const drawn = text.getBoundingClientRect();
+      const rowEnd = (term.parentElement as HTMLElement).getBoundingClientRect().right;
+      await expect(Math.abs(rowEnd - drawn.right)).toBeLessThanOrEqual(1);
+      const line = Number.parseFloat(view.getComputedStyle(value).lineHeight);
+      await expect(drawn.height).toBeLessThan(line * 1.5);
+      await expect(view.getComputedStyle(value).fontWeight).toBe("500");
+    }
   },
 };
 export const GrantSigning: Story = { args: { ...GrantReady.args, stage: "grant_signing" } };

@@ -1,9 +1,28 @@
-import type { Job, SendCheckpoint } from "../../types/job-queue";
+import type { Job, SendCheckpoint, WorkJobPayload } from "../../types/job-queue";
+import {
+  canonicalJobPayload,
+  commitmentJobIdentity,
+  isSameCreationPlacedAgain,
+} from "../commitment-pooling/job-identity";
 
 export const MAX_RETRIES = 5;
 export const COMMITMENT_WAITING_REPROBE_MS = 30_000;
 /** The error a `job:failed` event carries when the person discarded the job. */
 export const JOB_DISCARDED = "discarded";
+
+/** An unsent act whose fixed inputs were refused by the contract. */
+export class ActRefusedByChain extends Error {
+  constructor(refusal: Error) {
+    super(refusal.message, { cause: refusal });
+    this.name = "ActRefusedByChain";
+  }
+}
+
+/** The press that started a queued job's Submit, when its build kept one (PRD-1601). */
+export function attemptIdOf(job: Job): string | undefined {
+  const attemptId = job.meta?.attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
 
 export function createOfflineTxHash(jobId: string): `0x${string}` {
   const paddedId = jobId.replace(/-/g, "").substring(0, 56).padStart(56, "0");
@@ -16,6 +35,32 @@ export function isOfflineTxHash(txHash: string): boolean {
 
 export function isTerminallyFailedJob(job: Job): boolean {
   return !job.synced && job.attempts >= MAX_RETRIES;
+}
+
+export function matchingCommitmentJob(jobs: readonly Job[], kind: string, payload: unknown) {
+  const identity = commitmentJobIdentity(kind, payload);
+  if (!identity) return null;
+  const job = jobs.find(
+    (row) =>
+      !isTerminallyFailedJob(row) && commitmentJobIdentity(row.kind, row.payload) === identity
+  );
+  if (!job) return null;
+  const queued = payloadWithoutSendRecord(job);
+  const same =
+    canonicalJobPayload(queued) === canonicalJobPayload(payload) ||
+    isSameCreationPlacedAgain(job.kind, queued, payload);
+  return { job, same, identity };
+}
+
+/** Whether a failed attempt was the last: the job will not be tried again on its own. */
+export function gaveUpAfter(error: string | undefined, job: Job | undefined): boolean {
+  const reason = error ?? "";
+  return (
+    reason.startsWith("Max retries") ||
+    reason.startsWith("identity_conflict:") ||
+    reason.startsWith("unavailable:") ||
+    (job ? isTerminallyFailedJob(job) : false)
+  );
 }
 
 export function isWaitingReprobeThrottled(job: Job, now: number = Date.now()): boolean {
@@ -78,7 +123,31 @@ export function sendCheckpointOf(job: Pick<Job, "kind" | "payload">): SendCheckp
 /** Whether a job's send may already be on-chain, so it is confirmed and never sent again. */
 export function hasRecordedSend(job: Pick<Job, "kind" | "payload">): boolean {
   const sent = sendCheckpointOf(job);
-  return Boolean(sent?.broadcast || sent?.transactionHash || sent?.broadcastPending);
+  return Boolean(
+    sent?.batchReference || sent?.broadcast || sent?.transactionHash || sent?.broadcastPending
+  );
+}
+
+/**
+ * What a send on record waits for besides its receipt: a Safe's signers, when the wallet answered
+ * with a Safe proposal (PRD-1564). A screen that shows the job says so in place of still
+ * confirming; the queue settles the send the same way either way.
+ */
+export function recordedSendAwaiting(
+  job: Pick<Job, "kind" | "payload">
+): SendCheckpoint["awaiting"] | undefined {
+  return hasRecordedSend(job) ? sendCheckpointOf(job)?.awaiting : undefined;
+}
+
+/** A confirmed revert permits a fresh Work send. A missing receipt does not. */
+export function hasRevertedWorkSend(job: Pick<Job, "kind" | "payload" | "meta">): boolean {
+  return (
+    job.kind === "work" &&
+    Boolean(
+      job.meta?.workTransactionReverted ||
+        (job.payload as WorkJobPayload).uploadCheckpoint?.transactionReverted
+    )
+  );
 }
 
 /** Replace a job's send record, or clear it, keeping whatever else shares its field. */
@@ -88,6 +157,7 @@ export function writeSendCheckpoint(job: Job, send: SendCheckpoint | undefined):
   const payload = job.payload as Record<string, unknown>;
   const {
     broadcast: _broadcast,
+    batchReference: _batchReference,
     broadcastPending: _pending,
     broadcastPendingAt: _pendingAt,
     intentBlock: _block,
@@ -98,6 +168,7 @@ export function writeSendCheckpoint(job: Job, send: SendCheckpoint | undefined):
     intentNonce: _legacyNonce,
     transactionHash: _hash,
     transactionReplaced: _replaced,
+    awaiting: _awaiting,
     ...rest
   } = (payload[record.field] ?? {}) as Record<string, unknown>;
   if (!send && (!record.keepsOtherState || payload[record.field] === undefined)) {

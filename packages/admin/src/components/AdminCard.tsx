@@ -6,64 +6,49 @@ import { tv, type VariantProps } from "tailwind-variants";
 // Variant System
 // ============================================================================
 
-export const adminCardVariants = tv({
+const adminCardVariants = tv({
   base: [
-    // Shape: corner-medium (12dp)
-    "rounded-[var(--m3-shape-md)]",
+    // The one card surface (.gg-card in shared theme.css, F7): the card's fill,
+    // a 1px edge, a faint shadow and the 24px corner, the installed app's card.
+    "gg-card",
     // Transition
     "transition-shadow duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
   ],
   variants: {
     variant: {
-      // Filled — surface-container-highest, no outline, elevation 0→1 on hover
-      filled: ["bg-[rgb(var(--m3-surface-container-highest))]", "shadow-[var(--m3-elevation-0)]"],
-      // Elevated — the white card on the linen canvas (--admin-surface-0 flips
-      // to the warm container step in dark), elevation 1 base
-      elevated: ["bg-[rgb(var(--admin-surface-0))]", "shadow-[var(--m3-elevation-1)]"],
-      // Outlined — surface, no elevation, ring outline
-      outlined: [
-        "bg-[rgb(var(--m3-surface))]",
-        "shadow-[var(--m3-elevation-0)]",
-        "ring-1 ring-inset ring-[rgb(var(--m3-outline-variant))]",
-      ],
+      // Filled — a tinted card on the card's corner: surface-container-highest,
+      // no edge and no shadow (the app's information card).
+      filled: ["border-0 shadow-none", "bg-[rgb(var(--m3-surface-container-highest))]"],
+      // Elevated — the card on the canvas, as the card surface draws it.
+      elevated: [],
+      // Outlined — the same card: the card surface already draws its edge.
+      outlined: [],
     },
     // One density ladder instead of per-view `className="p-3"` overrides:
-    // default = M3 card padding (16dp), compact = dense stat/list tiles (12dp),
+    // default = card padding (16dp), compact = dense stat/list tiles (12dp),
     // none = flush wrapper for edge-to-edge content (tables, media, lists).
     density: {
       default: "p-4",
       compact: "p-3",
       none: "p-0",
     },
+    // Hover and press are the neutral ink layer: the card never lifts.
     interactive: {
       true: ["m3-state-layer", "cursor-pointer", "[--state-layer-color:var(--m3-on-surface)]"],
       false: [],
     },
+    // Scroll-inside list card (DL-217): flex column clipped to the card's
+    // corners so header, filters, and search stay pinned while the list scrolls.
+    scrollable: {
+      true: "flex flex-col overflow-hidden",
+      false: [],
+    },
   },
-  compoundVariants: [
-    // Interactive filled: hover goes 0→1
-    {
-      variant: "filled",
-      interactive: true,
-      class: "hover:shadow-[var(--m3-elevation-1)]",
-    },
-    // Interactive elevated: hover goes 1→2
-    {
-      variant: "elevated",
-      interactive: true,
-      class: "hover:shadow-[var(--m3-elevation-2)]",
-    },
-    // Interactive outlined: hover goes 0→1
-    {
-      variant: "outlined",
-      interactive: true,
-      class: "hover:shadow-[var(--m3-elevation-1)]",
-    },
-  ],
   defaultVariants: {
     variant: "elevated",
     density: "default",
     interactive: false,
+    scrollable: false,
   },
 });
 
@@ -77,6 +62,12 @@ export interface AdminCardProps
   extends React.HTMLAttributes<HTMLDivElement>,
     AdminCardVariantProps {
   interactive?: boolean;
+  /**
+   * Lay the card out as a fixed-height container whose header, filters, and
+   * search stay pinned while `<AdminCardBody scrollable>` scrolls inside with
+   * the scrollbar hidden (DL-217).
+   */
+  scrollable?: boolean;
 }
 
 // ============================================================================
@@ -84,20 +75,23 @@ export interface AdminCardProps
 // ============================================================================
 
 /**
- * AdminCard — M3 Card
+ * AdminCard — the Hub's card, on the shared card surface (F7).
  *
- * Implements Material Design 3 card anatomy with three variants:
- * - filled: surface-container-highest background, no outline, elevation 0→1
- * - elevated: surface-container-low background, elevation 1→2
- * - outlined: surface background, ring-1 outline-variant, elevation 0→1
+ * - elevated and outlined: the card surface, the installed app's card: its fill,
+ *   a 1px edge, a faint shadow and the 24px corner
+ * - filled: a tinted card on the same corner, with no edge and no shadow
  *
- * The interactive prop adds state layer + cursor-pointer + hover elevation upgrade.
+ * The interactive prop adds the neutral ink state layer and cursor-pointer.
+ * The name and props stay for the Hub's call sites while the card itself is
+ * the shared `.gg-card`; its Hub values (fill, edge) are tokens in the
+ * unlayered `:root` block of `index.css` (DL-118).
  */
 export function AdminCard({
   className,
   variant,
   density,
   interactive = false,
+  scrollable = false,
   children,
   style,
   ...props
@@ -108,7 +102,12 @@ export function AdminCard({
   return (
     <div
       data-component="AdminCard"
-      className={cn("relative", adminCardVariants({ variant, density, interactive }), className)}
+      data-scrollable={scrollable ? "true" : undefined}
+      className={cn(
+        "relative",
+        adminCardVariants({ variant, density, interactive, scrollable }),
+        className
+      )}
       style={style}
       {...props}
     >
@@ -134,7 +133,7 @@ export function AdminCardHeader({ className, ...props }: React.HTMLAttributes<HT
     <div
       data-component="AdminCardHeader"
       className={cn(
-        "flex items-center justify-between gap-3 border-b border-stroke-soft px-4 py-3",
+        "flex shrink-0 items-center justify-between gap-3 border-b border-stroke-soft px-4 py-3",
         className
       )}
       {...props}
@@ -149,10 +148,29 @@ export function AdminCardTitle({
   ...props
 }: React.HTMLAttributes<HTMLElement> & { as?: "h2" | "h3" | "h4" | "p" }) {
   return (
-    <Tag className={cn("text-title-md font-semibold text-text-strong", className)} {...props} />
+    <Tag className={cn("type-title-md font-semibold text-text-strong", className)} {...props} />
   );
 }
 
-export function AdminCardBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div data-component="AdminCardBody" className={cn("p-4", className)} {...props} />;
+export interface AdminCardBodyProps extends React.HTMLAttributes<HTMLDivElement> {
+  /**
+   * Scroll the card body inside a bounded height with the scrollbar hidden
+   * while the card header, filters, and search stay pinned (DL-217).
+   */
+  scrollable?: boolean;
+}
+
+export function AdminCardBody({ scrollable = false, className, ...props }: AdminCardBodyProps) {
+  return (
+    <div
+      data-component="AdminCardBody"
+      data-scrollable={scrollable ? "true" : undefined}
+      className={cn(
+        "p-4",
+        scrollable && "min-h-0 flex-1 overflow-y-auto admin-scroll-hidden",
+        className
+      )}
+      {...props}
+    />
+  );
 }

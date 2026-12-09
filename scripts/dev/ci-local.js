@@ -7,14 +7,15 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { createConnection } from "node:net";
-import { availableParallelism, loadavg } from "node:os";
+import { availableParallelism, cpus, loadavg } from "node:os";
 import { delimiter, dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import {
   SUBMODULE_RECOVERY_COMMAND,
@@ -26,7 +27,14 @@ import {
   reexecUnderCompatibleNodeIfNeeded,
   reexecUnderSystemNodeIfNeeded,
 } from "../lib/dev-shared.js";
-import { LOCAL_GATE_VARIABLE, TEST_LEASE_TIMEOUT_EXIT_CODE } from "./test-lease.mjs";
+import {
+  acquireTestLease,
+  LOCAL_GATE_VARIABLE,
+  resolveLeaseRoot,
+  runsInContinuousIntegration,
+  TEST_LEASE_TIMEOUT_EXIT_CODE,
+  TestLeaseTimeoutError,
+} from "./test-lease.mjs";
 import {
   buildReceiptInputs,
   inspectPlaywrightChromium,
@@ -504,8 +512,8 @@ export function isSupportedCiNodeVersion(version) {
   return Number.isInteger(major) && major >= 22;
 }
 
-// The selector compares the toolchain exactly, so a merely runnable Node — 22.22.0 against a
-// 22.22.1 pin — makes every check read `blocked:toolchain.node`, which is what drove people to
+// The selector compares the toolchain exactly, so a Node version that can run the checks but
+// differs from the pin makes every check read `blocked:toolchain.node`, which drove people to
 // --no-verify. Re-exec whenever the running version is not the pin itself; when the pinned Node
 // is installed nowhere, this finds nothing, the run proceeds, and the plan reports the mismatch.
 export function pinnedCiNodeVersion(policyLoader = loadPolicy) {
@@ -553,6 +561,8 @@ export function buildLocalValidationPlan(options, gitInputs, environment) {
 // A host shim that hands `node` or `bun` on to the real tool can leave a loop guard behind:
 // dev-machine's DEV_MACHINE_SHIM_TRIED starts with the process ID, so it differs on every run and
 // tells a check nothing. That shim's other variables say where a command runs, and stay covered.
+// A push hands the hook its focus in GREEN_GOODS_PUSH_TEST_PATHS and GG_PUSH_GATE_ARGS; the hook
+// turns them into --test-path and --check flags, which the plan records, and no check reads them.
 const RECEIPT_IGNORED_VARIABLES = new Set([
   "PATH",
   "GIT_EXEC_PATH",
@@ -564,6 +574,8 @@ const RECEIPT_IGNORED_VARIABLES = new Set([
   "OLDPWD",
   "PWD",
   "DEV_MACHINE_SHIM_TRIED",
+  "GREEN_GOODS_PUSH_TEST_PATHS",
+  "GG_PUSH_GATE_ARGS",
 ]);
 const RECEIPT_IGNORED_PATTERN = /^(?:NVM_\w+|GREEN_GOODS_\w+_REEXEC)$/;
 
@@ -764,6 +776,127 @@ export async function runCommandCheck(
   });
 }
 
+/**
+ * A push gate's hard limit assumes a host with room to run it. When the 1-minute load average
+ * runs past one and a half times the CPU count, every check slows and the limit only produces
+ * repeated budget-exceeded runs (five sessions' gates at once reached loads of 100 to 240 on ten
+ * cores). The plan then runs in full with no deadline, and says so, instead of timing out.
+ *
+ * The load average is the host's run queue, so it is compared with the host's CPU count.
+ * `availableParallelism()` can be this process's affinity mask or container quota, which would
+ * read unrelated host work as saturation for a pinned process. Where the platform reports no
+ * CPUs the two signals cannot be compared and the deadline stays in force.
+ */
+export function liveHost() {
+  return { loadAverage: loadavg()[0], cpuCount: cpus().length };
+}
+
+export function deadlineSuspendedBy(host) {
+  if (!Number.isFinite(host?.loadAverage) || !Number.isInteger(host?.cpuCount) || host.cpuCount <= 0) return false;
+  return host.loadAverage > 1.5 * host.cpuCount;
+}
+
+/**
+ * One local gate at a time per machine. Gates started together on one host slow each other until
+ * they die with no real failure (a 4-CPU dev machine reached a load of 12), so a plan with enough
+ * fresh work to load the machine first waits for the gate slot in the machine's lease folder,
+ * naming the holder every 30 seconds. Waiters take the slot in no fixed order. A GitHub runner holds one job, and a gate a check of another gate starts
+ * must not wait for its parent (GREEN_GOODS_LOCAL_GATE), so both skip it, as does a plan too short
+ * to be worth a queue. An unwritable folder warns and runs without the slot.
+ */
+export const GATE_LEASE_DIRECTORY = "green-goods-gate-lease";
+export const GATE_LEASE_TIMEOUT_VARIABLE = "GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS";
+export const GATE_LEASE_MIN_WALL_SECONDS = 30;
+const DEFAULT_GATE_LEASE_TIMEOUT_SECONDS = 3_600;
+
+// `freshSeconds` is the budget of the checks that would run fresh (freshWorkSeconds).
+export function gateLeaseSkipReason(plan, environment = process.env, freshSeconds = plan.budget?.estimatedWallSeconds ?? 0) {
+  if (runsInContinuousIntegration(environment)) return "a CI runner holds one job";
+  if (environment[LOCAL_GATE_VARIABLE]) return "a check of another gate runs inside that gate's slot";
+  if (["needs-focus", "cancelled"].includes(plan.status)) return "the plan starts no checks";
+  if (freshSeconds < GATE_LEASE_MIN_WALL_SECONDS) return "too little of the plan runs fresh to queue";
+  return null;
+}
+
+function describeGateHolder(holder, now = Date.now()) {
+  if (!holder || holder.unreadable) return "an unreadable holder record";
+  const seconds = Math.max(0, Math.round((now - holder.startedAt) / 1000));
+  return `pid ${holder.pid} (a ${holder.package} in ${holder.cwd}, started ${seconds}s ago)`;
+}
+
+/**
+ * Resolves `{ status: "skipped", reason }`, the lease's own acquired, unavailable or cancelled outcome, or
+ * `{ status: "timeout", reason }` once the timeout passes without a free slot.
+ */
+export async function takeGateLease(
+  plan,
+  { environment = process.env, freshSeconds, directory, acquire = acquireTestLease, report, signal } = {},
+) {
+  const skipped = gateLeaseSkipReason(plan, environment, freshSeconds);
+  if (skipped) return { status: "skipped", reason: skipped };
+  const raw = environment[GATE_LEASE_TIMEOUT_VARIABLE];
+  if (raw !== undefined && raw !== "" && !/^[1-9]\d*$/.test(raw)) {
+    throw new Error(`${GATE_LEASE_TIMEOUT_VARIABLE} must be a positive integer, got ${raw}`);
+  }
+  const timeoutSeconds = raw ? Number(raw) : DEFAULT_GATE_LEASE_TIMEOUT_SECONDS;
+  try {
+    return await acquire({
+      directory: directory ?? resolve(resolveLeaseRoot(), GATE_LEASE_DIRECTORY),
+      slots: 1,
+      timeoutMs: timeoutSeconds * 1000,
+      holder: { pid: process.pid, cwd: projectRoot, package: `${plan.effectiveIntent} gate` },
+      label: "gate lease",
+      slotName: "machine gate slot",
+      describeHolder: describeGateHolder,
+      timeoutAdvice: `rerun with ${GATE_LEASE_TIMEOUT_VARIABLE}=<seconds>`,
+      report,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof TestLeaseTimeoutError) return { status: "timeout", reason: error.message };
+    throw error;
+  }
+}
+
+/**
+ * The environment a check runs with and, when reuse is on and the plan allows it, whether an exact
+ * passing receipt stands in for it. The receipt fingerprints that same environment. Fresh execution
+ * needs no cache identity, so `ignoredConfiguration` is a getter read only when reuse is possible.
+ */
+function receiptFor(plan, check, { reusePassingReceipts, receiptStore, baseEnvironment, ignoredConfiguration }) {
+  const environment = checkEnvironment(check, baseEnvironment, plan.base);
+  if (!reusePassingReceipts || plan.receiptPolicy?.reuseAllowed !== true) return { environment, reusable: false };
+  const receiptInputs = buildReceiptInputs(plan, check, {
+    environment: environmentFingerprint(environment),
+    ignoredConfiguration: ignoredConfiguration(),
+  });
+  const cached = receiptStore.get(receiptInputs.fingerprint);
+  const reusable = cached?.status === "passed" && cached.receiptInputs?.fingerprint === receiptInputs.fingerprint;
+  return { environment, receiptInputs, reusable };
+}
+
+/**
+ * Budgeted seconds of the checks a plan would run fresh: blocked, manual and advisory checks run
+ * nothing, and an exact passing receipt stands in for its check. A push right after a passing
+ * manual gate reuses every check, so it has nothing worth queueing for.
+ */
+export function freshWorkSeconds(
+  plan,
+  { reusePassingReceipts = false, receiptStore = new Map(), environment = process.env, ignoredConfiguration } = {},
+) {
+  let ignored = ignoredConfiguration;
+  const options = {
+    reusePassingReceipts,
+    receiptStore,
+    baseEnvironment: environment,
+    ignoredConfiguration: () => (ignored ??= ignoredConfigurationFingerprint()),
+  };
+  return (plan.checks ?? [])
+    .filter((check) => !check.manual && check.state !== "blocked" && !isAdvisoryManualCheck(check))
+    .filter((check) => !receiptFor(plan, check, options).reusable)
+    .reduce((total, check) => total + (check.budgetSeconds ?? 0), 0);
+}
+
 export async function executePlan(plan, options = {}) {
   const failFast = options.failFast !== false;
   const runCheck = options.runCheck ?? runCommandCheck;
@@ -776,7 +909,7 @@ export async function executePlan(plan, options = {}) {
   const receiptStore = options.receiptStore ?? new Map();
   const reusePassingReceipts = options.reusePassingReceipts === true;
   const baseEnvironment = options.environment ?? process.env;
-  const ignoredConfiguration = options.ignoredConfiguration ?? ignoredConfigurationFingerprint();
+  let ignoredConfiguration;
 
   if (plan.status === "cancelled" || externalSignal?.aborted) {
     return { status: "cancelled", exitCode: 130, results, blocked };
@@ -785,7 +918,15 @@ export async function executePlan(plan, options = {}) {
     return { status: "needs-focus", exitCode: 2, results, blocked };
   }
 
-  const deadlineController = plan.budget?.enforced ? new AbortController() : null;
+  // The start sample is the one the printed plan used, so the reported and the enforced rule
+  // agree. The deadline samples the host again when it fires: the 1-minute load lags a burst of
+  // gates that start together on a quiet machine, so saturation that begins during the run still
+  // suspends the deadline. Tests pass a fixed host and, when they need one, their own sampler.
+  const hostAtStart = options.host ?? liveHost();
+  const sampleHost = options.sampleHost ?? (options.host ? () => options.host : liveHost);
+  let deadlineSuspension =
+    Boolean(plan.budget?.enforced) && deadlineSuspendedBy(hostAtStart) ? { at: "start", host: hostAtStart } : null;
+  const deadlineController = plan.budget?.enforced && !deadlineSuspension ? new AbortController() : null;
   const signal = deadlineController
     ? externalSignal
       ? AbortSignal.any([externalSignal, deadlineController.signal])
@@ -794,13 +935,18 @@ export async function executePlan(plan, options = {}) {
   let budgetExpired = false;
   const deadlineTimer = deadlineController
     ? setTimeout(() => {
+        const hostAtDeadline = sampleHost();
+        if (deadlineSuspendedBy(hostAtDeadline)) {
+          deadlineSuspension = { at: "deadline", host: hostAtDeadline };
+          return;
+        }
         budgetExpired = true;
         deadlineController.abort();
       }, plan.budget.hardLimitSeconds * 1000)
     : null;
   const finish = (result) => {
     if (deadlineTimer) clearTimeout(deadlineTimer);
-    return { pendingManual, ignoredAttestations, ...result };
+    return { pendingManual, ignoredAttestations, deadlineSuspension, ...result };
   };
 
   // The selector owns receipt policy; a plan that does not allow reuse runs every check fresh.
@@ -813,20 +959,14 @@ export async function executePlan(plan, options = {}) {
       receiptInputs,
     });
   };
-  // The receipt fingerprints the same environment the check then runs with.
-  const reusableReceipt = (check) => {
-    const environment = checkEnvironment(check, baseEnvironment, plan.base);
-    const receiptInputs = buildReceiptInputs(plan, check, {
-      environment: environmentFingerprint(environment),
-      ignoredConfiguration,
+  const reusableReceipt = (check) =>
+    receiptFor(plan, check, {
+      reusePassingReceipts,
+      receiptStore,
+      baseEnvironment,
+      ignoredConfiguration: () =>
+        (ignoredConfiguration ??= options.ignoredConfiguration ?? ignoredConfigurationFingerprint()),
     });
-    const cached = reusePassingReceipts ? receiptStore.get(receiptInputs.fingerprint) : null;
-    const reusable =
-      receiptsAllowed &&
-      cached?.status === "passed" &&
-      cached.receiptInputs?.fingerprint === receiptInputs.fingerprint;
-    return { environment, receiptInputs, reusable };
-  };
   let index = 0;
   while (index < plan.checks.length) {
     if (signal?.aborted) {
@@ -944,7 +1084,14 @@ export async function executePlan(plan, options = {}) {
   return finish({ status: "passed", exitCode: 0, results, blocked, pendingManual, ignoredAttestations });
 }
 
+/** What the gate prints when a plan needs focused proof. The selector's advice is one sentence or none. */
+export function needsFocusReport(plan, colors = { yellow: "", reset: "" }) {
+  const advice = [plan.remediation ?? []].flat().filter(Boolean).map((instruction) => `  - ${instruction}`);
+  return [`\n${colors.yellow}Validation needs focused proof; no checks were started.${colors.reset}`, ...advice].join("\n");
+}
+
 /** Summarize observed evidence only; never copy subprocess logs, environment or attestation text. */
+
 export function summarizeExecution(plan, execution, { loadAverage = loadavg(), cpuCount = availableParallelism() } = {}) {
   const results = execution.results ?? [];
   const blocked = (execution.blocked ?? []).map(({ id, blockedBy }) => ({ id, blockedBy: [...blockedBy] }));
@@ -1019,7 +1166,7 @@ export function savePassingReceiptStore(store, path = defaultReceiptPath) {
   renameSync(temporaryPath, path);
 }
 
-function printPlan(plan) {
+function printPlan(plan, host = liveHost()) {
   console.log(
     `${colors.blue}Validation plan${colors.reset}: ${plan.effectiveIntent} · ${plan.risk} · ${plan.changedPaths.length} changed path(s)`,
   );
@@ -1028,7 +1175,9 @@ function printPlan(plan) {
       ` (${plan.budget.automatedSeconds}s summed)` +
       (plan.budget.hardLimitSeconds === null
         ? " / uncapped"
-        : ` / ${plan.budget.hardLimitSeconds}s hard limit`),
+        : deadlineSuspendedBy(host)
+          ? ` / ${plan.budget.hardLimitSeconds}s hard limit suspended: 1-minute load ${host.loadAverage.toFixed(1)} on ${host.cpuCount} CPUs`
+          : ` / ${plan.budget.hardLimitSeconds}s hard limit`),
   );
   for (const check of plan.checks) {
     const flags = [
@@ -1047,6 +1196,12 @@ function printPlan(plan) {
   }
   for (const skipped of plan.skipped ?? []) {
     console.log(`  - ${skipped.id} (skipped by compatibility filter)`);
+  }
+  // A push leaves builds, the Storybook build, the browser presets and whole suites to PR CI.
+  for (const owned of plan.ciOwned ?? []) {
+    console.log(
+      `  - ${owned.id} (${owned.workflow ? `left to the ${owned.workflow} workflow` : "not run: the Shared build is a no-op"})`,
+    );
   }
 }
 
@@ -1093,14 +1248,15 @@ async function main() {
   const environment = options.cancelled
     ? { profile: "cancelled", toolchain: {}, capabilities: {} }
     : await detectEnvironment(options);
-  const plan = buildLocalValidationPlan(options, gitInputs, environment);
+  let plan = buildLocalValidationPlan(options, gitInputs, environment);
 
   if (options.planJson || options.planOnly && options.json) {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
 
-  printPlan(plan);
+  const host = liveHost();
+  printPlan(plan, host);
   if (options.planOnly) return;
   if (options.generateIndexer) {
     console.log(
@@ -1126,44 +1282,102 @@ async function main() {
 
   const abortController = new AbortController();
   const cancel = () => abortController.abort("user-cancelled");
-  process.once("SIGINT", cancel);
+  // SIGTERM and SIGHUP cancel too: a gate that just died would leave its check running in its own
+  // process group while the next gate reclaimed the slot.
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+  const stopListening = () => {
+    for (const name of signals) process.removeListener(name, cancel);
+  };
+  for (const name of signals) process.once(name, cancel);
   if (options.reusePassingReceipts && plan.receiptPolicy?.reuseAllowed !== true) {
     console.log(
       `${colors.yellow}--reuse-passing-receipts is ignored:${colors.reset} ${plan.receiptPolicy?.note ?? "this plan runs every check fresh."}`,
     );
   }
   const receiptStore = options.reusePassingReceipts ? loadPassingReceiptStore() : new Map();
-  const execution = await executePlan(plan, {
-    failFast: options.failFast,
+  const queuedAt = Date.now();
+  const gateLease = await takeGateLease(plan, {
+    freshSeconds: freshWorkSeconds(plan, { reusePassingReceipts: options.reusePassingReceipts, receiptStore }),
     signal: abortController.signal,
-    reusePassingReceipts: options.reusePassingReceipts,
-    receiptStore,
-    attestations: options.attestations,
-    onCheckStart(check) {
-      console.log(`\n${colors.blue}Running ${check.id}:${colors.reset} ${check.command ?? check.builtin}`);
-    },
-    onCheckComplete(check, result) {
-      const color = result.ok ? colors.green : colors.red;
-      if (result.output) {
-        console.log(`\n${colors.blue}── ${check.id} output ──${colors.reset}`);
-        process.stdout.write(result.output.endsWith("\n") ? result.output : `${result.output}\n`);
-      }
-      console.log(
-        `${color}${result.ok ? "✓" : "✗"} ${check.id} (${result.durationSeconds ?? 0}s)${colors.reset}`,
-      );
-      for (const detail of result.details ?? []) console.log(`  ${detail}`);
-    },
-    onCheckReuse(check) {
-      console.log(`\n${colors.green}↻ ${check.id} reused exact passing receipt${colors.reset}`);
-    },
+    report: (line) => console.log(`${colors.yellow}${line}${colors.reset}`),
   });
-  process.removeListener("SIGINT", cancel);
+  if (gateLease.status === "cancelled" || gateLease.status === "timeout") {
+    stopListening();
+    console.log(
+      gateLease.status === "timeout"
+        ? `\n${colors.red}${gateLease.reason}${colors.reset}\nNo check ran.`
+        : `\n${colors.yellow}Validation cancelled while waiting for the machine gate slot; no check ran.${colors.reset}`,
+    );
+    process.exitCode = gateLease.status === "timeout" ? TEST_LEASE_TIMEOUT_EXIT_CODE : 130;
+    return;
+  }
+  if (gateLease.status === "unavailable") {
+    console.log(`${colors.yellow}gate lease: ${gateLease.reason}; running without the machine gate slot.${colors.reset}`);
+  }
+  // After a wait, plan and print again: the tree can change meanwhile, and the checks, the
+  // fingerprint a reused receipt must match and the printed hard-limit rule should all describe
+  // the source and host the checks now run on.
+  let executionHost = host;
+  if (gateLease.status === "acquired" && Date.now() - queuedAt > 1_000) {
+    const current = buildLocalValidationPlan(options, resolveGitInputs(options), environment);
+    executionHost = liveHost();
+    console.log(
+      `${colors.yellow}${
+        current.workingCopyFingerprint === plan.workingCopyFingerprint
+          ? "Planned again after waiting for the gate slot:"
+          : "The working tree changed while this gate waited, so it planned again:"
+      }${colors.reset}`,
+    );
+    printPlan(current, executionHost);
+    plan = current;
+  }
+  const releaseGate = gateLease.release ?? (() => {});
+  process.once("exit", releaseGate);
+  let execution;
+  try {
+    execution = await executePlan(plan, {
+      host: executionHost,
+      sampleHost: liveHost,
+      failFast: options.failFast,
+      signal: abortController.signal,
+      reusePassingReceipts: options.reusePassingReceipts,
+      receiptStore,
+      attestations: options.attestations,
+      onCheckStart(check) {
+        console.log(`\n${colors.blue}Running ${check.id}:${colors.reset} ${check.command ?? check.builtin}`);
+      },
+      onCheckComplete(check, result) {
+        const color = result.ok ? colors.green : colors.red;
+        if (result.output) {
+          console.log(`\n${colors.blue}── ${check.id} output ──${colors.reset}`);
+          process.stdout.write(result.output.endsWith("\n") ? result.output : `${result.output}\n`);
+        }
+        console.log(
+          `${color}${result.ok ? "✓" : "✗"} ${check.id} (${result.durationSeconds ?? 0}s)${colors.reset}`,
+        );
+        for (const detail of result.details ?? []) console.log(`  ${detail}`);
+      },
+      onCheckReuse(check) {
+        console.log(`\n${colors.green}↻ ${check.id} reused exact passing receipt${colors.reset}`);
+      },
+    });
+  } finally {
+    releaseGate();
+    process.removeListener("exit", releaseGate);
+  }
+  stopListening();
   if (options.reusePassingReceipts) savePassingReceiptStore(receiptStore);
 
   for (const ignored of execution.ignoredAttestations ?? []) {
     console.log(
       `\n${colors.yellow}--attest ${ignored.id} was ignored:${colors.reset} only the release gate` +
         ` consumes a manual attestation, so this ${ignored.intent} plan leaves the proof pending.`,
+    );
+  }
+  if (execution.deadlineSuspension?.at === "deadline") {
+    const { host: saturated } = execution.deadlineSuspension;
+    console.log(
+      `\n${colors.yellow}The ${plan.budget.hardLimitSeconds}s hard limit was suspended when it fired: 1-minute load ${saturated.loadAverage.toFixed(1)} on ${saturated.cpuCount} CPUs; it stopped no check.${colors.reset}`,
     );
   }
   if (execution.status === "blocked") {
@@ -1179,8 +1393,7 @@ async function main() {
   } else if (execution.status === "cancelled") {
     console.log(`\n${colors.yellow}Validation cancelled; no additional checks will run.${colors.reset}`);
   } else if (execution.status === "needs-focus") {
-    console.log(`\n${colors.yellow}Validation needs focused proof; no checks were started.${colors.reset}`);
-    for (const instruction of plan.remediation ?? []) console.log(`  - ${instruction}`);
+    console.log(needsFocusReport(plan, colors));
   } else if (execution.status === "budget-exceeded") {
     console.log(
       `\n${colors.red}Validation exceeded its ${plan.budget.hardLimitSeconds}s local budget; remaining noncritical checks were stopped.${colors.reset}`,
@@ -1214,7 +1427,7 @@ async function main() {
 }
 
 const isDirectRun =
-  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+  process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   reexecUnderSystemNodeIfNeeded({
     scriptPath: fileURLToPath(import.meta.url),

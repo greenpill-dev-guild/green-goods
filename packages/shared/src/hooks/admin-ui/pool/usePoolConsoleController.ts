@@ -15,10 +15,14 @@
 
 import { useCallback, useMemo } from "react";
 import type { PoolConsoleController } from "./controller.types";
-import { jobQueue } from "../../../modules/job-queue/default-instance";
+import { logger } from "../../../modules/app/logger";
 import { commitmentNeedsSeat } from "../../../modules/commitment-pooling/acts";
 import { selectPoolConsoleModel } from "../../../modules/commitment-pooling/pool-console";
 import { selectCommitmentSeat } from "../../../modules/commitment-pooling/selectors";
+import {
+  selectVoucherAcceptanceChecks,
+  type VoucherAsk,
+} from "../../../modules/commitment-pooling/voucher-console";
 import {
   actPhaseFor,
   claimActKey,
@@ -28,12 +32,7 @@ import type { Address } from "../../../types/domain";
 import { createMutationErrorHandler } from "../../../utils/errors/mutation-error-handler";
 import { useOnlineStatus } from "../../app/useOnlineStatus";
 import { usePrimaryAddress } from "../../auth/usePrimaryAddress";
-import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useCommitmentCycleNames } from "../../commitment-pooling/useCommitmentCycleNames";
-import {
-  retryQueuedCommitmentJob,
-  toActPhaseReport,
-} from "../../commitment-pooling/useCommitmentJobs";
 import { useCommitmentMetadata } from "../../commitment-pooling/useCommitmentMetadata";
 import { useCommitmentMutation } from "../../commitment-pooling/useCommitmentMutations";
 import {
@@ -47,10 +46,39 @@ import { useCommitmentReason } from "../../commitment-pooling/useCommitmentReaso
 import { usePoolCharter } from "../../commitment-pooling/usePoolCharter";
 import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimRequests";
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
-import { useExpiryClock } from "../../commitment-pooling/useExpiryClock";
+import { selectConsoleRead } from "./console-read";
+import { usePoolPayouts } from "./usePoolPayouts";
+import { usePoolQueuedCreations } from "./usePoolQueuedCreations";
+import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
 import { useClaimDecisions, useClaimDecisionVisit } from "./useClaimDecisions";
 import { useFinishCreating } from "./useFinishCreating";
+import { useVoucherDeclineAbort } from "./useVoucherDeclineAbort";
+import { useVoucherStart } from "./useVoucherStart";
+
+// The voucher console sits beside this one on the same public leaf (PRD-1297 surface 6), and so
+// do a promise's voucher outcomes, for its inspector (PRD-1323).
+export { useCommitmentVoucherOutcomes } from "./useCommitmentVoucherOutcomes";
+export { useVoucherConsole } from "./useVoucherConsole";
+// Edit Confirmers, from a group's inspector or a single promise's, sits here too; its rules
+// are the pool console module's (`confirmerRuleError`).
+export { type ConfirmerEditProgress, useEditConfirmers } from "./useEditConfirmers";
+// Accept and Start's two start sends, for the accept dialog's list (DL-193).
+export {
+  useVoucherStart,
+  VOUCHER_START_IDLE,
+  type VoucherStartProgress,
+  type VoucherStartStepStatus,
+} from "./useVoucherStart";
+
+/**
+ * A declined voucher booking's abort is sent after the decline lands; the decline stands if it
+ * fails, so the failure goes through the shared toast rather than the decline's own dialog.
+ */
+const reportDeclineAbortError = createMutationErrorHandler({
+  source: "usePoolConsoleController",
+  toastContext: "voucher return",
+});
 
 /** Queue acts are not mutations, so their failures go through the same handler by hand. */
 const reportQueuedSendError = createMutationErrorHandler({
@@ -127,7 +155,19 @@ export function usePoolConsoleController(input: {
       ),
     [hasPool, cyclesQuery.cycles]
   );
-  const now = useExpiryClock({ commitments: commitmentsQuery.commitments, cycleEndTimes });
+  const cycleDeadlines = useMemo(
+    () => [...cycleEndTimes.values()].flatMap((end) => (end ? [end] : [])),
+    [cycleEndTimes]
+  );
+  // Ticks at each cycle's end too, as the app's cycle clock does, so a season reads Ended the
+  // second it ends (DL-162), even with no promise in it falling due then.
+  const now = useExpiryClock({
+    chainId,
+    commitments: commitmentsQuery.commitments,
+    cycleEndTimes,
+    deadlines: cycleDeadlines,
+  });
+  const readChainClock = useChainClockReader(chainId);
   const model = useMemo(
     () =>
       selectPoolConsoleModel({
@@ -154,15 +194,21 @@ export function usePoolConsoleController(input: {
     return ids;
   }, [commitmentsQuery.commitments, viewer]);
 
-  const pendingCreates = useMemo(
-    () =>
-      poolId === undefined
-        ? []
-        : queue.pendingCreates.filter(
-            (row) => row.chainId === chainId && row.poolId === poolId.toString()
-          ),
-    [queue.pendingCreates, poolId, chainId]
-  );
+  const {
+    pendingRows: pendingCreates,
+    rows: queuedCreationRows,
+    retry: retryQueued,
+    discard: discardQueued,
+    phaseFor: queuedPhase,
+  } = usePoolQueuedCreations({
+    chainId,
+    garden,
+    poolId,
+    viewer,
+    queue,
+    commitments: commitmentsQuery.commitments,
+    reportError: reportQueuedSendError,
+  });
 
   const poolMutation = useCommitmentPoolMutation({ chainId });
   const commitmentMutation = useCommitmentMutation({ chainId });
@@ -171,14 +217,9 @@ export function usePoolConsoleController(input: {
   useClaimDecisionVisit(chainId, garden, visit === "begin");
   const claimDecisions = useClaimDecisions();
   const { approve: approveClaim, decline: declineClaim } = claimDecisions;
-  // Resume and a queued row's send are single signatures too: each says where
-  // it stands on the card it started from.
+  // Resume is a single signature whose phase stays on the card it started from.
   const poolAct = useTxActPhase();
   const trackPool = poolAct.track;
-  const queuedAct = useTxActPhase();
-  const trackQueued = queuedAct.trackReported;
-  const sender = useTransactionSender();
-  const refreshQueue = queue.refresh;
   // A group's copies that didn't send, and the one act that sends them (PRD-1022 D12).
   const finishing = useFinishCreating({ chainId, owner: viewer ?? null });
   const finishGroup = finishing.finish;
@@ -198,6 +239,60 @@ export function usePoolConsoleController(input: {
           row.claim.claimant.toLowerCase() === claimant.toLowerCase()
       )?.claim.requestedAt,
     [pendingAsks]
+  );
+  const voucherStart = useVoucherStart({ chainId, garden });
+  const abortDeclinedVoucher = useVoucherDeclineAbort({ chainId, garden });
+  const startVoucherBooking = voucherStart.start;
+  const resetVoucherStart = voucherStart.reset;
+  // A voucher booking is the ask's decision on the same line, so its row
+  // follows the act and keeps the outcome. The checks gate the wallet too,
+  // not only the dialog's button, on the chain's latest block read as the act
+  // starts: a tab left open across the deadline holds the time it last drew,
+  // and while the chain's time can't be read the act refuses.
+  const acceptVoucherBooking = useCallback(
+    async (ask: VoucherAsk, now: number) => {
+      let chainNow: bigint;
+      try {
+        chainNow = await readChainClock();
+      } catch (error) {
+        logger.warn("[usePoolConsoleController] the chain's time could not be read to accept", {
+          error,
+          commitmentId: ask.commitmentId.toString(),
+        });
+        throw new Error("The chain's time can't be read right now, so nothing was accepted");
+      }
+      if (!selectVoucherAcceptanceChecks(ask, Math.max(now, Number(chainNow))).ready) {
+        throw new Error("This booking isn't ready to accept");
+      }
+      const { commitmentId, buyer, claimHash } = ask;
+      let awaitingSigners = false;
+      let unconfirmed = false;
+      const hash = await approveClaim(
+        commitmentId,
+        buyer,
+        (send) =>
+          commitmentMutation.mutateAsync({
+            action: "acceptServiceClaim",
+            commitmentId,
+            buyer,
+            expectedClaimHash: claimHash,
+            send: {
+              ...send,
+              onAwaiting: (awaiting) => {
+                awaitingSigners = awaiting === "safe-signers";
+                send.onAwaiting?.(awaiting);
+              },
+              onUnconfirmed: () => {
+                unconfirmed = true;
+                send.onUnconfirmed?.();
+              },
+            },
+          }),
+        askedAt(commitmentId, buyer)
+      );
+      return { hash, awaitingSigners, unconfirmed };
+    },
+    [approveClaim, askedAt, commitmentMutation, readChainClock]
   );
   const acts = useMemo(
     () => ({
@@ -234,8 +329,24 @@ export function usePoolConsoleController(input: {
             commitmentMutation.mutateAsync({ action: "acceptClaim", commitmentId, claimant, send }),
           askedAt(commitmentId, claimant)
         ),
-      declineClaim: (commitmentId: bigint, claimant: Address, reason: string) =>
-        declineClaim(
+      acceptServiceClaim: (ask: VoucherAsk, now: number) =>
+        acceptVoucherBooking(ask, now).then(({ hash }) => hash),
+      // Accept and Start (DL-193): the start follows from the steward's own wallet once the
+      // acceptance has landed. One the Safe's signers still have to approve hasn't, and neither
+      // has one the wallet answered with no receipt (PRD-1574), so its start waits for the
+      // member's fallback; a start that fails never undoes the acceptance.
+      acceptAndStartBooking: async (ask: VoucherAsk, now: number) => {
+        // A new acceptance opens with nothing sent, whatever an earlier start left.
+        resetVoucherStart();
+        const { awaitingSigners, unconfirmed } = await acceptVoucherBooking(ask, now);
+        if (awaitingSigners) return "acceptanceWaiting" as const;
+        if (unconfirmed) return "acceptanceConfirming" as const;
+        const setupId = ask.setup?.setupId;
+        if (!setupId) return "notSent" as const;
+        return startVoucherBooking({ commitmentId: ask.commitmentId, buyer: ask.buyer, setupId });
+      },
+      declineClaim: async (commitmentId: bigint, claimant: Address, reason: string) => {
+        const declined = await declineClaim(
           commitmentId,
           claimant,
           () =>
@@ -247,21 +358,19 @@ export function usePoolConsoleController(input: {
               gardenAddress: garden,
             }),
           askedAt(commitmentId, claimant)
-        ),
-      // The admin mounts no queue provider, so nothing sends a queued creation
-      // unless the steward does. The row is re-read either way: a failed retry
-      // changes what it says.
-      retryQueued: async (jobId: string) => {
+        );
+        // A voucher booking's Decline also sends its abort, so the deposit comes back (PRD-1599).
         try {
-          await trackQueued(jobId, (report) =>
-            retryQueuedCommitmentJob(jobId, sender, toActPhaseReport(report))
-          );
+          await abortDeclinedVoucher(commitmentId, claimant);
         } catch (error) {
-          reportQueuedSendError(error, { gardenAddress: garden, metadata: { act: "retryQueued" } });
-        } finally {
-          refreshQueue();
+          reportDeclineAbortError(error, {
+            gardenAddress: garden,
+            metadata: { act: "declineVoucherAbort", commitmentId: commitmentId.toString() },
+          });
         }
+        return declined;
       },
+      retryQueued,
       finishCreating: async (displayGroupId: string) => {
         try {
           return await finishGroup(displayGroupId);
@@ -273,37 +382,34 @@ export function usePoolConsoleController(input: {
           return "blocked" as const;
         }
       },
-      // The queue refuses a row whose send may already be on chain, and a row on
-      // screen can go stale. Say so rather than leaving it sitting there.
-      discardQueued: async (jobId: string) => {
-        try {
-          const discarded = await jobQueue.discardJob(jobId);
-          if (!discarded) throw new Error("This one may already have been sent, so it was kept.");
-        } catch (error) {
-          reportQueuedSendError(error, {
-            gardenAddress: garden,
-            metadata: { act: "discardQueued" },
-          });
-        } finally {
-          refreshQueue();
-        }
-      },
+      discardQueued,
     }),
     [
       poolMutation,
       commitmentMutation,
       approveClaim,
       declineClaim,
+      abortDeclinedVoucher,
       askedAt,
+      acceptVoucherBooking,
+      startVoucherBooking,
+      resetVoucherStart,
       trackPool,
-      trackQueued,
+      retryQueued,
+      discardQueued,
       finishGroup,
       requirePool,
       garden,
-      sender,
-      refreshQueue,
     ]
   );
+
+  // Kept promises this garden still owes a G$ payout, to pay some or all together (PRD-1647).
+  const payouts = usePoolPayouts({
+    chainId,
+    garden,
+    commitments: commitmentsQuery.commitments,
+    funding: fundingView,
+  });
 
   const refetch = useCallback(
     () =>
@@ -317,12 +423,8 @@ export function usePoolConsoleController(input: {
     [poolsQuery, cyclesQuery, commitmentsQuery, claimsQuery, fundingView]
   );
 
-  const isLoading =
-    poolsQuery.isLoading ||
-    (hasPool && (cyclesQuery.isLoading || commitmentsQuery.isLoading || claimsQuery.isLoading));
-  const isError =
-    poolsQuery.isError ||
-    (hasPool && (cyclesQuery.isError || commitmentsQuery.isError || claimsQuery.isError));
+  const dependents = hasPool ? [cyclesQuery, commitmentsQuery, claimsQuery] : [];
+  const read = selectConsoleRead(poolsQuery, dependents);
 
   return {
     chainId,
@@ -333,6 +435,7 @@ export function usePoolConsoleController(input: {
     pool,
     poolId,
     model,
+    now,
     cycles: hasPool ? cyclesQuery.cycles : [],
     cycleNames: cycleNames.byCycleId,
     commitments: commitmentsQuery.commitments,
@@ -342,21 +445,25 @@ export function usePoolConsoleController(input: {
     charter,
     pauseReason,
     pendingCreates,
+    queuedCreationRows,
     queuedGroupCopies: finishing.waiting,
     finishingGroupId: finishing.sendingGroupId,
     queueUnavailable: queue.isUnavailable,
     funding: fundingView,
+    payouts,
     acts,
     claimPhase: (commitmentId: bigint, claimant: Address) =>
-      actPhaseFor(claimDecisions.phase, claimActKey(commitmentId, claimant)),
+      claimDecisions.phaseOf(claimActKey(commitmentId, claimant)),
     claimDecisions: claimDecisions.decisions,
     claimInFlight:
       claimDecisions.phase.status === "signing" || claimDecisions.phase.status === "confirming",
+    voucherStartFor: voucherStart.progressFor,
     resumePhase: actPhaseFor(poolAct.phase, RESUME_POOL_ACT_KEY),
-    queuedPhase: (jobId: string) => actPhaseFor(queuedAct.phase, jobId),
+    queuedPhase,
     isActing: poolMutation.isPending || commitmentMutation.isPending,
-    isLoading,
-    isError,
+    ...read,
+    /** When the pool on screen was read, in milliseconds since the epoch. */
+    readAt: poolsQuery.dataUpdatedAt,
     refetch,
   };
 }

@@ -1,10 +1,172 @@
-import type { Garden } from "@green-goods/shared/types/domain";
-import type { CommitmentPoolRecord, InboxCommitment } from "@green-goods/shared/commitment-pooling";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
+import type {
+  CommitmentMetadataV1,
+  CommitmentPoolRecord,
+  CommitmentsToConfirm,
+  InboxCommitment,
+  ServiceAccessKey,
+  ServiceAccessSnapshot,
+} from "@green-goods/shared/commitment-pooling";
+import { identicalOpenCopyKey } from "@green-goods/shared/modules/commitment-pooling/display-groups";
+import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
+import { bookingNeedsYouOf, mayBeBooking } from "../Garden/Commitment/serviceBooking";
+
+/**
+ * What the To confirm tab lists, and so what its badge and the launcher count:
+ * the confirmations its gardens make as the party. The reasoned fallbacks and
+ * disputes that `count` adds are the Hub's queue, which this tab does not list.
+ */
+export function listedToConfirmCount(toConfirm: Pick<CommitmentsToConfirm, "groups">): number {
+  return toConfirm.groups.reduce((sum, group) => sum + group.rows.length, 0);
+}
 
 export interface GardenGroup {
   key: string;
   gardenName: string;
   rows: InboxCommitment[];
+}
+
+/** Whom and where a list's booking reads are for: the reader, on the chain the list reads. */
+export function bookingReadScope(
+  viewer: Address | null,
+  chainId: number
+): { viewer: Address | null; sourceChainId: number; coreModule: Address } {
+  return {
+    viewer,
+    sourceChainId: chainId,
+    coreModule: getNetworkContracts(chainId).commitmentPoolingModule as Address,
+  };
+}
+
+/**
+ * The rows that may be the reader's booking of a service, keyed as the promise page reads them:
+ * an approval-gated offer one person takes up, made by someone else, and taken up by nobody yet
+ * or by the reader.
+ */
+export function bookingReadKeys(
+  rows: readonly InboxCommitment[],
+  scope: { viewer: Address | null; sourceChainId: number; coreModule: Address }
+): ServiceAccessKey[] {
+  const { viewer, sourceChainId, coreModule } = scope;
+  if (!viewer) return [];
+  const seen = new Set<string>();
+  return rows.flatMap(({ commitment }) => {
+    const id = commitment.commitmentId.toString();
+    const takenByAnother =
+      Boolean(commitment.counterparty) && !compareAddresses(commitment.counterparty, viewer);
+    if (!mayBeBooking(commitment, viewer) || takenByAnother || seen.has(id)) return [];
+    seen.add(id);
+    return [{ sourceChainId, coreModule, commitmentId: commitment.commitmentId, buyer: viewer }];
+  });
+}
+
+/**
+ * The rows with each booking's own Needs you (its deposit, its split, a failed transfer) added to
+ * what the promise's acts say, and what needs the reader first, so it leads the list and never
+ * folds into identical copies.
+ */
+function withBookingNeedsYou(
+  rows: readonly InboxCommitment[],
+  needs: ReadonlySet<string>
+): InboxCommitment[] {
+  const marked = rows.map((row) =>
+    !row.needsYou && needs.has(row.commitment.commitmentId.toString())
+      ? { ...row, needsYou: true }
+      : row
+  );
+  return [...marked.filter((row) => row.needsYou), ...marked.filter((row) => !row.needsYou)];
+}
+
+/**
+ * The settled rows whose booking's escrow may still owe the reader an act
+ * (`useOpenVoucherBookings`): the only settled rows read as bookings.
+ */
+export function openSettledBookings(
+  settled: readonly InboxCommitment[],
+  open: ReadonlySet<string>
+): InboxCommitment[] {
+  return settled.filter((row) => open.has(row.commitment.commitmentId.toString()));
+}
+
+/**
+ * The list's rows with each answered booking read's own Needs you added, and how many rows need
+ * the reader on each tab: Live (its own rows and the waiting requests) and Over time (settled
+ * promises whose booking still needs the reader), so each tab says what its rows say (DL-129).
+ * Each read names its own promise; the row knows the promise's state.
+ */
+export function withBookingReads(
+  rows: {
+    live: readonly InboxCommitment[];
+    waiting: readonly InboxCommitment[];
+    settled: readonly InboxCommitment[];
+  },
+  reads: readonly { data?: ServiceAccessSnapshot | null }[]
+): {
+  live: InboxCommitment[];
+  waiting: InboxCommitment[];
+  settled: InboxCommitment[];
+  liveActCount: number;
+  settledActCount: number;
+} {
+  const promiseOf = new Map(
+    [...rows.live, ...rows.waiting, ...rows.settled].map(({ commitment }) => [
+      commitment.commitmentId.toString(),
+      commitment,
+    ])
+  );
+  const needs = new Set(
+    reads.flatMap(({ data }) => {
+      const id = data?.key.commitmentId.toString();
+      const promise = id ? promiseOf.get(id) : undefined;
+      return id && bookingNeedsYouOf(data, promise?.derivedState, promise?.acceptanceAt)
+        ? [id]
+        : [];
+    })
+  );
+  const live = withBookingNeedsYou(rows.live, needs);
+  const waiting = withBookingNeedsYou(rows.waiting, needs);
+  const settled = withBookingNeedsYou(rows.settled, needs);
+  const count = (list: readonly InboxCommitment[]) => list.filter((row) => row.needsYou).length;
+  return {
+    live,
+    waiting,
+    settled,
+    liveActCount: count(live) + count(waiting),
+    settledActCount: count(settled),
+  };
+}
+
+/** One line of the Live list: a promise, or its identical open copies as one (DL-150). */
+export type LiveEntry =
+  | { kind: "row"; row: InboxCommitment }
+  | { kind: "copies"; rows: InboxCommitment[] };
+
+/**
+ * Fold identical open copies into one entry that takes the place of its first copy. The display
+ * groups judge what is identical; what waits on the reader, or says it didn't send, keeps its
+ * own row here. Every copy stays its own promise.
+ */
+export function foldIdenticalCopies(
+  rows: readonly InboxCommitment[],
+  metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>,
+  sendFailed: ReadonlySet<string>
+): LiveEntry[] {
+  const copies = new Map<string, InboxCommitment[]>();
+  const keys = rows.map((row) => {
+    const key =
+      row.needsYou || sendFailed.has(row.commitment.commitmentId.toString())
+        ? null
+        : identicalOpenCopyKey(row.commitment, metadataByCID);
+    if (key) copies.set(key, [...(copies.get(key) ?? []), row]);
+    return key;
+  });
+  return rows.flatMap((row, index): LiveEntry[] => {
+    const key = keys[index];
+    const fold = key ? copies.get(key) : undefined;
+    if (!key || !fold || fold.length < 2) return [{ kind: "row", row }];
+    return fold[0] === row ? [{ kind: "copies", rows: fold }] : [];
+  });
 }
 
 /**

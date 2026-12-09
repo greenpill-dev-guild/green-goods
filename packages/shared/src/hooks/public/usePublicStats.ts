@@ -48,8 +48,10 @@ import {
 import { publicKeys } from "../../config/query-keys/public";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
 import { logger } from "../../modules/app/logger";
-import { getGardenAssessments } from "../../modules/data/eas";
+import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
+import { getPublicGardenAssessments } from "./publicReportingRecords";
 import { getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 import { publicGardenHelpers } from "./usePublicGardens";
 
@@ -73,10 +75,11 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: publicKeys.stats(chainId),
-    queryFn: async (): Promise<PublicStats> => {
+    queryFn: async ({ signal }): Promise<PublicStats> => {
+      const reporting = createPublicReportingRead(chainId);
       const [gardensResult, assessmentsResult] = await Promise.allSettled([
-        getGardens(),
-        getGardenAssessments(undefined, chainId),
+        getGardens(cancellableReader(greenGoodsIndexer, signal)),
+        getPublicGardenAssessments(undefined, chainId, reporting),
       ]);
 
       if (gardensResult.status === "rejected") {
@@ -105,7 +108,8 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
       const approved = await fetchListedApprovedWorks(
         queryClient,
         visibleGardens.map((garden) => garden.id),
-        chainId
+        chainId,
+        reporting
       );
       // Every count now depends on establishing which gardens have approved work.
       if (approved.partial) {

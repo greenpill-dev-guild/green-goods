@@ -93,7 +93,17 @@ async function expectTabletFit(canvas: HTMLElement, width: number) {
       proof.querySelector("h2")!.getBoundingClientRect().left,
       0
     );
-    expect(record.children[0].getBoundingClientRect().width).toBeGreaterThan(300);
+    // Three figures share one row on a tablet (DL-210), each wide enough for its label.
+    const figures = Array.from(record.children);
+    expect(figures).toHaveLength(3);
+    for (const figure of figures) {
+      expect(figure.getBoundingClientRect().top).toBeCloseTo(
+        figures[0].getBoundingClientRect().top,
+        0
+      );
+      const label = figure.querySelector("dt")!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    }
     const footer = canvas.querySelector("footer")!;
     const brand = footer.querySelector("a")!.getBoundingClientRect();
     const links = footer.querySelector("nav")!.getBoundingClientRect();
@@ -192,9 +202,10 @@ export const Mobile: Story = {
       expect(paths[1].getBoundingClientRect().top).toBeGreaterThan(
         paths[0].getBoundingClientRect().bottom
       );
+      // On a phone the provenance line ends the footer, below both rows of links.
       const footer = canvasElement.querySelector("footer")!;
-      expect(footer.querySelector("nav")!.getBoundingClientRect().top).toBeGreaterThan(
-        footer.querySelector("p")!.getBoundingClientRect().bottom
+      expect(footer.querySelector("p")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        footer.querySelector("nav")!.getBoundingClientRect().bottom
       );
       expect(canvasElement.scrollWidth).toBeLessThanOrEqual(375);
     });

@@ -76,23 +76,6 @@ export function assertEnvParity({ app, env = process.env, schemaPath, logger = c
 }
 
 /**
- * Sentry aliases are resolved in the Vite configs because each app has its own
- * alias chain. Keep their build-only policy separate from schema annotations.
- */
-export function assertSentryDsnResolvable({ app, sentryDsn, env = process.env, logger = console }) {
-  if (sentryDsn) return true;
-
-  const appAlias = app === "client" ? "VITE_SENTRY_CLIENT_DSN" : "VITE_SENTRY_ADMIN_DSN";
-  reportVercelParityFailure(
-    `Sentry DSN did not resolve from any known alias (${appAlias}, VITE_SENTRY_DSN, SENTRY_DSN via the Vercel integration, ...); error tracking would be disabled in this build.`,
-    env,
-    logger,
-    "set the DSN for this environment.",
-  );
-  return false;
-}
-
-/**
  * Vercel's Vite preset copies its system variables under the `VITE_` prefix (commit message,
  * commit author, deployment and project ids). Vite exposes every `VITE_*` key on
  * `import.meta.env` and inlines the whole object wherever code reads it whole, so the copies
@@ -103,4 +86,21 @@ export function dropVercelFrameworkVariables(env = process.env) {
   for (const key of Object.keys(env)) {
     if (key.startsWith("VITE_VERCEL_")) delete env[key];
   }
+}
+
+/** The Vercel branch that serves alpha.greengoods.app and alpha.hub.greengoods.app. */
+const ALPHA_BRANCH = "alpha";
+// The Hub falls back to the App's key when its own is empty, so both go.
+const ANALYTICS_KEYS = ["VITE_POSTHOG_KEY", "VITE_POSTHOG_ADMIN_KEY"];
+
+/**
+ * Alpha carries experiments shown to a few testers, and PostHog labels events by chain rather
+ * than by deployment, so alpha's sessions would land in the product numbers as production's.
+ * An empty key keeps PostHog off; an empty value, unlike a deleted one, also outranks any env
+ * file Vite reads. Call it before anything reads the keys. Returns whether this build is alpha's.
+ */
+export function clearAlphaAnalyticsKeys(env = process.env) {
+  if (env.VERCEL_GIT_COMMIT_REF !== ALPHA_BRANCH) return false;
+  for (const key of ANALYTICS_KEYS) env[key] = "";
+  return true;
 }

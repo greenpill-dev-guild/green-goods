@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ReportingPurpose } from "@green-goods/shared/modules/agent-reporting";
+import { enqueueJob } from "./jobs";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -67,6 +68,14 @@ function toRequest(row: RequestRow | null): ContinuationRequest | null {
     : null;
 }
 
+/** Where the browser pages a continuation opens live, under the configured browser origin. */
+const REPORTING_PAGES = "/agent/reporting/";
+
+/** Whether a link opens one of the reporting pages, rather than a public record or another site. */
+export function isReportingPage(core: ReportingCore, url: string): boolean {
+  return url.startsWith(`${core.settings.browserOrigin}${REPORTING_PAGES}`);
+}
+
 /** Presentation label for the originating chat; an allowlist, never a query parameter. */
 export function channelLabel(providerRealm: string): string {
   const platform = providerRealm.split(":")[0] ?? "";
@@ -75,11 +84,32 @@ export function channelLabel(providerRealm: string): string {
   return "Chat";
 }
 
-export function issueContinuation(
+/**
+ * Links to the pages where a report or a steward's decision is signed. When one expires, a job
+ * checks whether it still waits for that signature and tells the chat (signing-links.ts).
+ */
+const WATCHED_PURPOSES: ReadonlySet<ReportingPurpose> = new Set([
+  "publish_work",
+  "grant_reporting",
+  "review_decision",
+  "grant_review",
+]);
+
+/** Checks on a signing link at `at`: when it expires, or when a page opened from it closes. */
+export function watchLinkExpiry(core: ReportingCore, requestId: string, at: number): void {
+  enqueueJob(core, {
+    kind: "watch_signing_link",
+    subjectId: requestId,
+    dedupeKey: `link-watch:${requestId}:${at}`,
+    runAfter: at,
+  });
+}
+
+/** Retires the open links to one purpose and resource for a chat source, as a newer link does. */
+export function revokeOpenRequests(
   core: ReportingCore,
-  input: Omit<ContinuationRequest, "id" | "expiresAt"> & { ttlMs?: number }
-): { request: ContinuationRequest; url: string } {
-  const now = core.clock.now();
+  input: Pick<ContinuationRequest, "purpose" | "resourceKind" | "resourceId" | "subjectId">
+): void {
   core.db
     .query(
       `UPDATE continuation_requests SET state = 'revoked'
@@ -92,6 +122,23 @@ export function issueContinuation(
       resource: input.resourceId,
       subject: input.subjectId,
     });
+}
+
+/** Whether a newer link, or a newer answer in the chat, has retired this link. */
+export function requestRevoked(core: ReportingCore, requestId: string): boolean {
+  return (
+    core.db
+      .query("SELECT 1 FROM continuation_requests WHERE id = $id AND state = 'revoked'")
+      .get({ id: requestId }) !== null
+  );
+}
+
+export function issueContinuation(
+  core: ReportingCore,
+  input: Omit<ContinuationRequest, "id" | "expiresAt"> & { ttlMs?: number }
+): { request: ContinuationRequest; url: string } {
+  const now = core.clock.now();
+  revokeOpenRequests(core, input);
   const id = core.ids.id();
   const locator = core.ids.token(24);
   const expiresAt = now + (input.ttlMs ?? core.settings.linkChallengeTtlMs);
@@ -122,7 +169,8 @@ export function issueContinuation(
       now,
       expires: expiresAt,
     });
-  const path = input.purpose === "recovery" ? "/agent/reporting/recover/" : "/agent/reporting/";
+  if (WATCHED_PURPOSES.has(input.purpose)) watchLinkExpiry(core, id, expiresAt);
+  const path = input.purpose === "recovery" ? `${REPORTING_PAGES}recover/` : REPORTING_PAGES;
   return {
     request: {
       ...input,
@@ -153,6 +201,49 @@ export function requestById(core: ReportingCore, id: string): ContinuationReques
       .query("SELECT * FROM continuation_requests WHERE id = $id")
       .get({ id }) as RequestRow | null
   );
+}
+
+/**
+ * Where a page opened to link the account for a confirmed report carries on: that report's own
+ * signing request, once the chat has confirmed the summary naming the account and the report is
+ * ready to sign. Only a request for the same report, chat source and the account the page proved
+ * qualifies; the browser must still be recognized for it, which checks the person, the live chat
+ * binding and the identity epoch again. A link opened from CONNECT or START names no report and
+ * carries on nowhere. `waiting` until the request exists; null where nothing carries on.
+ */
+export function signingAfterLink(
+  core: ReportingCore,
+  link: ContinuationRequest,
+  account: string
+): { status: "waiting" } | { status: "ready"; request: ContinuationRequest } | null {
+  if (link.purpose !== "link_account" || link.resourceKind !== "draft" || !link.resourceId)
+    return null;
+  // Only a report still on its way to its owner's signature carries on: one that waits for its
+  // authority, its signing request or the choice in chat. A report that is sent by a permission,
+  // missing its garden role (it stays waiting for authority, and the page then waits until its
+  // own time is up), done or cancelled has nothing for this page to sign.
+  const open = core.db
+    .query(
+      `SELECT 1 FROM work_drafts WHERE id = $draft AND lifecycle = 'open'
+         AND json_extract(machine_snapshot, '$.value') IN ('authority','grantChoice','preparing','awaitingWallet')`
+    )
+    .get({ draft: link.resourceId });
+  if (!open) return null;
+  const row = core.db
+    .query(
+      `SELECT * FROM continuation_requests
+       WHERE resource_id = $draft AND purpose IN ('publish_work','grant_reporting') AND state = 'open'
+         AND expires_at > $now AND channel_subject_id = $subject AND expected_account = $account
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .get({
+      draft: link.resourceId,
+      now: core.clock.now(),
+      subject: link.subjectId,
+      account: account.toLowerCase(),
+    }) as RequestRow | null;
+  const request = toRequest(row);
+  return request ? { status: "ready", request } : { status: "waiting" };
 }
 
 export function completeRequest(core: ReportingCore, requestId: string): void {

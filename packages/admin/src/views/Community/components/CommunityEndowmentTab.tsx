@@ -1,4 +1,6 @@
 import { Alert } from "@green-goods/shared/components/Alert";
+import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
+import { StatTile } from "@green-goods/shared/components/Cards/StatTile";
 import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -33,68 +35,81 @@ export function CommunityEndowmentTab({
 
   return (
     <div className="garden-tab-shell">
+      <AdminCard variant="elevated" density="none">
+        <section
+          aria-label={formatMessage({ id: "hub.community.endowment" })}
+          className="grid grid-cols-1 divide-y divide-stroke-soft sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        >
+          <div className="p-4 sm:px-6 sm:py-5">
+            <StatTile
+              label={formatMessage({ id: "app.treasury.totalValueLocked" })}
+              value={
+                !hasVaults ? (
+                  formatMessage({ id: "app.garden.detail.community.noVault" })
+                ) : shownAssets.length === 0 ? (
+                  "0"
+                ) : (
+                  <span className="block space-y-1">
+                    {shownAssets.map((entry) => (
+                      <span className="block" key={entry.asset}>
+                        {formatTokenAmount(entry.amount, entry.decimals, 4, locale)} {entry.symbol}
+                      </span>
+                    ))}
+                  </span>
+                )
+              }
+            />
+          </div>
+          <div className="p-4 sm:px-6 sm:py-5">
+            <StatTile
+              label={formatMessage({ id: "app.treasury.totalHarvests" })}
+              value={countsUnread ? "—" : harvestCount}
+            />
+          </div>
+          <div className="p-4 sm:px-6 sm:py-5">
+            <StatTile
+              label={formatMessage({ id: "app.treasury.depositorCount" })}
+              value={countsUnread ? "—" : depositorCount}
+            />
+          </div>
+        </section>
+      </AdminCard>
+
       <div className="garden-tab-layout">
+        <div className="garden-tab-lead">
+          <AdminCard variant="elevated" className="space-y-3">
+            <AdminCardTitle>
+              {formatMessage({ id: "hub.community.endowment.status" })}
+            </AdminCardTitle>
+            {treasurySeverity !== "none" ? (
+              <Alert
+                variant={treasurySeverity === "critical" ? "error" : "warning"}
+                className="p-3"
+              >
+                {treasurySeverity === "critical"
+                  ? formatMessage({ id: "app.garden.detail.alert.treasuryEmpty" })
+                  : formatMessage({ id: "app.garden.detail.alert.treasuryMissing" })}
+              </Alert>
+            ) : null}
+            <FactList frame="inset">
+              <FactRow
+                label={formatMessage({ id: "app.admin.nav.vault" })}
+                value={formatMessage({
+                  id: hasVaults
+                    ? "hub.community.endowment.configured"
+                    : "hub.community.endowment.notConfigured",
+                })}
+              />
+            </FactList>
+          </AdminCard>
+        </div>
+
         <div className="garden-tab-main">
           <GardenVaultView layout="sheet" />
         </div>
+
         <aside className="garden-tab-rail">
           <div className="garden-tab-rail-sticky">
-            <AdminCard variant="elevated" className="space-y-3">
-              <AdminCardTitle>
-                {formatMessage({ id: "cockpit.community.endowment.status" })}
-              </AdminCardTitle>
-              {/* A plain label and value, one line per asset held: amounts of
-                  different assets never add up (D14). */}
-              <div>
-                <p className="text-label-sm text-text-sub">
-                  {formatMessage({ id: "app.treasury.totalValueLocked" })}
-                </p>
-                {!hasVaults ? (
-                  <p className="mt-1 text-title-sm font-semibold text-text-strong">
-                    {formatMessage({ id: "app.garden.detail.community.noVault" })}
-                  </p>
-                ) : shownAssets.length === 0 ? (
-                  <p className="mt-1 text-title-sm font-semibold text-text-strong">0</p>
-                ) : (
-                  <ul className="mt-1 space-y-0.5">
-                    {shownAssets.map((entry) => (
-                      <li
-                        key={entry.asset}
-                        className="text-title-sm font-semibold tabular-nums text-text-strong"
-                      >
-                        {formatTokenAmount(entry.amount, entry.decimals, 4, locale)} {entry.symbol}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className="divide-y divide-stroke-soft">
-                <div className="garden-stat-row">
-                  <span className="garden-stat-row-label">
-                    {formatMessage({ id: "app.treasury.totalHarvests" })}
-                  </span>
-                  <span className="garden-stat-row-value">{countsUnread ? "—" : harvestCount}</span>
-                </div>
-                <div className="garden-stat-row">
-                  <span className="garden-stat-row-label">
-                    {formatMessage({ id: "app.treasury.depositorCount" })}
-                  </span>
-                  <span className="garden-stat-row-value">
-                    {countsUnread ? "—" : depositorCount}
-                  </span>
-                </div>
-              </div>
-              {treasurySeverity !== "none" ? (
-                <Alert
-                  variant={treasurySeverity === "critical" ? "error" : "warning"}
-                  className="p-3"
-                >
-                  {treasurySeverity === "critical"
-                    ? formatMessage({ id: "app.garden.detail.alert.treasuryEmpty" })
-                    : formatMessage({ id: "app.garden.detail.alert.treasuryMissing" })}
-                </Alert>
-              ) : null}
-            </AdminCard>
             {hasVaults ? <GardenSupporters gardenAddress={garden.id as Address} /> : null}
             {hasVaults ? <VaultContractDetails gardenAddress={garden.id as Address} /> : null}
           </div>
