@@ -19,7 +19,10 @@ import {
 } from "../../modules/auth/pilot-account-proof";
 import { LEGACY_PASSKEY_PROFILE, PILOT_PASSKEY_PROFILE } from "../../modules/auth/account-profile";
 import { defaultPasskeyAdapters } from "../../workflows/auth-passkey-adapters";
-import { TransactionRevertedError } from "../../modules/transactions/types";
+import {
+  TransactionConfirmationPendingError,
+  TransactionRevertedError,
+} from "../../modules/transactions/types";
 import { captureSendActs } from "../test-utils/send-acts";
 import {
   preparePilotProofOperation,
@@ -462,7 +465,7 @@ describe("pilot account enrollment", () => {
     const uncertain = harness();
     await uncertain.enrollment.prepare();
     const second = await uncertain.enrollment.quote();
-    uncertain.wait.mockRejectedValueOnce(new Error("timeout"));
+    uncertain.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
     // A reverted receipt is final, though the pending record stays until it is reconciled.
     const reverted = harness();
     await reverted.enrollment.prepare();
@@ -475,7 +478,11 @@ describe("pilot account enrollment", () => {
 
     const { acts, sent } = await captureSendActs(async () => {
       await landed.enrollment.confirm(first.operationHash);
-      await expect(uncertain.enrollment.confirm(second.operationHash)).rejects.toThrow("timeout");
+      await expect(uncertain.enrollment.confirm(second.operationHash)).rejects.toMatchObject({
+        name: "PilotAccountProofError",
+        pending: true,
+        cause: expect.any(TransactionConfirmationPendingError),
+      });
       // A second press while that proof awaits its receipt sends nothing and records nothing.
       await expect(uncertain.enrollment.confirm(second.operationHash)).rejects.toThrow("Reconcile");
       await expect(reverted.enrollment.confirm(third.operationHash)).rejects.toThrow();
@@ -595,8 +602,12 @@ describe("pilot account enrollment", () => {
     const h = harness();
     await h.enrollment.prepare();
     const quote = await h.enrollment.quote();
-    h.wait.mockRejectedValueOnce(new Error("timeout"));
-    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toThrow("timeout");
+    h.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toMatchObject({
+      name: "PilotAccountProofError",
+      pending: true,
+      cause: expect.any(TransactionConfirmationPendingError),
+    });
     expect(h.profileWrites).not.toHaveBeenCalled();
     expect(h.records.size).toBe(1);
     await expect(h.enrollment.quote()).rejects.toThrow("Reconcile");
@@ -639,8 +650,12 @@ describe("pilot account enrollment", () => {
     const h = harness();
     await h.enrollment.prepare();
     const first = await h.enrollment.quote();
-    h.wait.mockRejectedValueOnce(new Error("timeout"));
-    await expect(h.enrollment.confirm(first.operationHash)).rejects.toThrow("timeout");
+    h.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(h.enrollment.confirm(first.operationHash)).rejects.toMatchObject({
+      name: "PilotAccountProofError",
+      pending: true,
+      cause: expect.any(TransactionConfirmationPendingError),
+    });
     h.discover.mockRejectedValueOnce(new PilotProofExecutionFailedError());
     await expect(h.enrollment.reconcile()).rejects.toMatchObject({ pending: false });
     expect(h.records.size).toBe(0);

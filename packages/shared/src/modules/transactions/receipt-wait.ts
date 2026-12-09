@@ -12,6 +12,8 @@ import {
   isReceiptWaitTimeout,
   ReceiptWaitLimitError,
   TransactionConfirmationPendingError,
+  TransactionReplacementError,
+  TransactionRevertedError,
   type TxResult,
 } from "./types";
 
@@ -49,7 +51,13 @@ export function pendingReceiptError(
   limitMs?: number,
   submission?: TxResult
 ): unknown {
-  if (error instanceof ReceiptWaitLimitError) return error;
+  if (
+    error instanceof ReceiptWaitLimitError ||
+    error instanceof TransactionReplacementError ||
+    error instanceof TransactionRevertedError
+  ) {
+    return error;
+  }
   return isReceiptWaitTimeout(error)
     ? asReceiptWaitLimit(error, limitMs, submission?.hash)
     : new TransactionConfirmationPendingError(submission, { cause: error });
