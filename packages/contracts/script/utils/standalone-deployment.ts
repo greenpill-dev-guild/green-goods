@@ -2,9 +2,8 @@ import { getAddress, getCreateAddress, keccak256, type Provider } from "ethers";
 import { CHAIN_ID_MAP } from "./network";
 
 /**
- * A contract deployed on its own by a plain CREATE: no constructor arguments, no linked libraries,
- * no immutables and no authority to hand over. Everything that differs between such contracts is
- * named here; the plan, simulation, journal and verification machinery is shared.
+ * A contract deployed on its own by a plain CREATE, with no linked libraries or authority handoff.
+ * A descriptor can pin constructor arguments and the resulting immutable runtime.
  */
 export interface StandaloneContract {
   /** Lowercase noun the operator reads in messages, e.g. "policy". */
@@ -21,6 +20,10 @@ export interface StandaloneContract {
   sources: readonly string[];
   /** How a localhost broadcast signs: the deployer keystore, or the local node's unlocked account. */
   localhostSigner: "keystore" | "unlocked";
+  networks?: readonly string[];
+  creation?: { args: string; materializeRuntime(artifact: unknown, template: string): string };
+  requireFinalizedReceipt?: boolean;
+  assertDependencies?(getCode: (address: string) => Promise<string>): Promise<void>;
   /**
    * Top-level keys a verified deployment is promoted to in `deployments/<chainId>-latest.json`:
    * its address, and the block its CREATE was mined in, where readers start scanning its logs.
@@ -80,11 +83,11 @@ export interface StandaloneDeploymentArtifact {
   verifiedAt: string;
 }
 
-/** Linked, immutable-free production bytecode only; arbitrary constructor input is unsupported. */
+/** Use the production build and only constructor values pinned by the descriptor. */
 export function standaloneBytecode(contract: StandaloneContract, artifact: unknown): StandaloneBytecode {
   const a = artifact as {
     bytecode?: { object?: string; linkReferences?: object };
-    deployedBytecode?: { object?: string; immutableReferences?: object };
+    deployedBytecode?: { object?: string; immutableReferences?: object; linkReferences?: object };
   } | null;
   const creationCode = a?.bytecode?.object;
   const runtimeCode = a?.deployedBytecode?.object;
@@ -94,11 +97,16 @@ export function standaloneBytecode(contract: StandaloneContract, artifact: unkno
     !HEX.test(creationCode) ||
     !HEX.test(runtimeCode) ||
     Object.keys(a?.bytecode?.linkReferences ?? {}).length ||
-    Object.keys(a?.deployedBytecode?.immutableReferences ?? {}).length
+    Object.keys(a?.deployedBytecode?.linkReferences ?? {}).length ||
+    (!contract.creation && Object.keys(a?.deployedBytecode?.immutableReferences ?? {}).length)
   ) {
     throw new Error(`${capitalized(contract.noun)} requires nonempty linked bytecode without immutable substitutions`);
   }
-  return { creationCode, runtimeCode };
+  if (!contract.creation) return { creationCode, runtimeCode };
+  return {
+    creationCode: creationCode + contract.creation.args.slice(2),
+    runtimeCode: contract.creation.materializeRuntime(artifact, runtimeCode),
+  };
 }
 
 export function standaloneDeploymentPlan(
@@ -106,7 +114,10 @@ export function standaloneDeploymentPlan(
   input: StandaloneBytecode & { network: string; chainId: number; sender: string; nonce: number; commit: string },
 ): StandaloneDeploymentPlan {
   const Noun = capitalized(contract.noun);
-  if (!STANDALONE_NETWORKS.includes(input.network) || Number(CHAIN_ID_MAP[input.network]) !== input.chainId)
+  if (
+    !(contract.networks ?? STANDALONE_NETWORKS).includes(input.network) ||
+    Number(CHAIN_ID_MAP[input.network]) !== input.chainId
+  )
     throw new Error(`${Noun} deployment network/chain mismatch`);
   if (
     !Number.isSafeInteger(input.nonce) ||
@@ -186,6 +197,7 @@ export async function assertStandaloneChain(
   if (latest !== plan.nonce || pending !== plan.nonce)
     throw new Error(`${Noun} deployer nonce changed or has pending transactions`);
   if (code !== "0x") throw new Error(`${Noun} deployment address already has code`);
+  await contract.assertDependencies?.((address) => provider.getCode(address));
   const [gas, fees, balance] = await Promise.all([
     provider.estimateGas({ from: plan.deployer, data: plan.creationCode, value: 0n }),
     provider.getFeeData(),
@@ -201,7 +213,8 @@ export async function assertStandaloneChain(
 /** Confirm CREATE provenance and exact live bytes before publishing any deployment pin. */
 export async function verifyStandaloneDeployment(
   contract: StandaloneContract,
-  provider: Pick<Provider, "getNetwork" | "getTransaction" | "getTransactionReceipt" | "getCode" | "call">,
+  provider: Pick<Provider, "getNetwork" | "getTransaction" | "getTransactionReceipt" | "getCode" | "call"> &
+    Partial<Pick<Provider, "getBlock">>,
   plan: StandaloneDeploymentPlan,
   transactionHash: string,
 ): Promise<StandaloneDeploymentArtifact> {
@@ -226,6 +239,15 @@ export async function verifyStandaloneDeployment(
     getAddress(receipt.contractAddress) !== plan.address
   )
     throw new Error(`${capitalized(contract.noun)} receipt does not prove the reviewed CREATE transaction`);
+  if (contract.requireFinalizedReceipt) {
+    const [finalized, mined] = await Promise.all([
+      provider.getBlock?.("finalized"),
+      provider.getBlock?.(receipt.blockNumber),
+    ]);
+    if (!finalized || finalized.number < receipt.blockNumber || mined?.hash !== receipt.blockHash)
+      throw new Error(`${capitalized(contract.noun)} receipt has not reached canonical finality`);
+  }
+  await contract.assertDependencies?.((address) => provider.getCode(address));
   const code = await provider.getCode(plan.address);
   if (!HEX.test(code) || keccak256(code) !== plan.runtimeCodeHash)
     throw new Error(`Deployed ${contract.noun} runtime does not match the production artifact`);

@@ -67,7 +67,7 @@ export function parseStandaloneOptions(contract: StandaloneContract, argv: strin
     if (token.value !== undefined && (!token.value.trim() || token.value.startsWith("-")))
       throw new Error(`Missing ${noun} option value`);
   }
-  if (positionals.length || !STANDALONE_NETWORKS.includes(values.network ?? ""))
+  if (positionals.length || !(contract.networks ?? STANDALONE_NETWORKS).includes(values.network ?? ""))
     throw new Error(`${Noun} operation requires an explicit supported network`);
   const modes = (["preflight", "plan-only", "simulate", "broadcast"] as const).filter((key) => values[key]);
   if (command === "deploy" ? modes.length !== 1 : modes.length !== 0)
@@ -371,6 +371,7 @@ export function standaloneForgeCommand(
     [`${contract.id}_NONCE`]: String(plan.nonce),
     [`${contract.id}_ADDRESS`]: plan.address,
     [`${contract.id}_RUNTIME_HASH`]: plan.runtimeCodeHash,
+    ...(contract.creation ? { [`${contract.id}_CONSTRUCTOR_ARGS`]: contract.creation.args } : {}),
     PINATA_JWT: "",
     PINATA_GATEWAY: "",
   };
@@ -408,6 +409,7 @@ export function standaloneSourceCommand(
       "etherscan",
       "--verifier-url",
       verifierUrl,
+      ...(contract.creation ? ["--constructor-args", contract.creation.args] : []),
       "--watch",
     ],
     env,
