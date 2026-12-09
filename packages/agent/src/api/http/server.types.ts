@@ -35,6 +35,7 @@ import type { OpenfortRecovery } from "../../services/openfort-recovery";
 import type { MessagingRouteDeps } from "../routes/messaging";
 import type { VoucherAwardService } from "../../services/voucher-awards";
 import type { ServiceIssuerDeskService } from "../../services/service-issuer-desk";
+import type { readBetaSponsorshipConfig } from "../../services/beta-sponsorship";
 
 export interface ServerConfig {
   port: number;
@@ -56,6 +57,7 @@ export interface UploadSigningConfig {
 export interface ServerDeps {
   isAIReady: () => boolean;
   botApiToken?: string;
+  betaSponsorship?: ReturnType<typeof readBetaSponsorshipConfig>;
   /** Live bot instance for the authenticated attachment proxy. */
   telegramBot?: Telegraf;
   subscriptionClient?: SubscriptionClient;

@@ -24,6 +24,7 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_ENVIRONMENT?: string;
   readonly VITE_TELEMETRY_RELEASE?: string;
   readonly VITE_PIMLICO_SPONSORSHIP_POLICY_ID?: string;
+  readonly VITE_BETA_SPONSORSHIP_WALLET?: string;
   readonly VITE_PIMLICO_CELO_SPONSORSHIP_POLICY_ID?: string;
   readonly VITE_USE_HASH_ROUTER?: string;
   readonly VITE_ERC7677_PROXY_URL?: string;

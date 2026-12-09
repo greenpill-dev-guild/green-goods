@@ -41,6 +41,7 @@ import { createVoucherAwardChain } from "./services/voucher-awards-chain";
 import { createServiceIssuerDeskService } from "./services/service-issuer-desk";
 import { createServiceIssuerDeskAuthority } from "./services/service-issuer-desk-authority";
 import { resolveAgentRpc, resolveAgentRpcUrl, rpcHost } from "./services/agent-rpc";
+import { readBetaSponsorshipConfig } from "./services/beta-sponsorship";
 import { createSqliteFundingIntentStore } from "./services/funding-intents";
 import { createSqliteProfileAvatarStore } from "./services/profile-avatars";
 import {
@@ -207,6 +208,7 @@ async function main(): Promise<void> {
 
   // Start HTTP server in both modes (health + API endpoints always available)
   const server = createServer({
+    betaSponsorship: readBetaSponsorshipConfig(process.env),
     isAIReady: isAIModelLoaded,
     voucherAwards: createVoucherAwardService({
       store: getDB().voucherAwardStore(),

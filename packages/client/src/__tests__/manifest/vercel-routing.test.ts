@@ -11,7 +11,7 @@ describe("client Vercel public social shell routing", () => {
     value: "no-cache, no-store, must-revalidate",
   };
 
-  it("serves generated editorial shells and the ceremony proxy before the catch-all SPA rewrite", () => {
+  it("serves generated shells and API proxies before the catch-all SPA rewrite", () => {
     const rewrites = vercelConfig.rewrites;
     const catchAllIndex = rewrites.findIndex(
       (rewrite) => rewrite.source === spaFallbackRewrite.source
@@ -28,6 +28,16 @@ describe("client Vercel public social shell routing", () => {
       {
         source: "/api/messaging/:path*",
         destination: "https://agent.greengoods.app/messaging/:path*",
+      },
+      {
+        source: "/api/beta/sponsorship",
+        has: [{ type: "host", value: "beta.greengoods.app" }],
+        destination: "https://green-goods-agent-staging.fly.dev/api/beta/sponsorship",
+      },
+      {
+        source: "/api/beta/sponsorship/challenge",
+        has: [{ type: "host", value: "beta.greengoods.app" }],
+        destination: "https://green-goods-agent-staging.fly.dev/api/beta/sponsorship/challenge",
       },
     ]);
   });
