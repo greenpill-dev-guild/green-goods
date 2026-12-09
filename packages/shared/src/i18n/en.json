@@ -5387,6 +5387,7 @@
   "hub.garden.pool.payouts.failed": "{sent, plural, =0 {Nothing was sent.} one {# promise was sent.} other {# promises were sent.}} The next payment didn't go out: {reason} It and the rest still wait here, and nothing already sent goes out twice.",
   "hub.garden.pool.payouts.sent": "{sent, plural, one {# payout is} other {# payouts are}} on the way to Celo. Each promise's page shows its delivery.",
   "hub.garden.pool.payouts.sending": "Sending: signature {current} of {total}. Keep this page open until they are all sent.",
+  "hub.garden.pool.payouts.stillConfirming": "{sent, plural, =0 {} one {# promise was sent. } other {# promises were sent. }} The next payment may still go through. Check the original payment before starting another batch.",
   "hub.garden.pool.payouts.tx": "Transaction {index}",
   "hub.garden.pool.payouts.review.title": "Review Payouts",
   "hub.garden.pool.payouts.review.body": "Pay {total} for {count, plural, one {# promise} other {# promises}} from this garden's Celo Safe. {signatures, plural, one {One signature} other {# signatures}}; Celo usually confirms each payout within about 40 minutes.",

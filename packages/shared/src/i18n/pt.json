@@ -5387,6 +5387,7 @@
   "hub.garden.pool.payouts.failed": "{sent, plural, =0 {Nada foi enviado.} one {# promessa foi enviada.} other {# promessas foram enviadas.}} O próximo pagamento não saiu: {reason} Ele e o restante continuam aguardando aqui, e nada que já foi enviado sai duas vezes.",
   "hub.garden.pool.payouts.sent": "{sent, plural, one {# pagamento está} other {# pagamentos estão}} a caminho da Celo. A página de cada promessa mostra a entrega.",
   "hub.garden.pool.payouts.sending": "Enviando: assinatura {current} de {total}. Mantenha esta página aberta até que todas sejam enviadas.",
+  "hub.garden.pool.payouts.stillConfirming": "{sent, plural, =0 {} one {# promessa foi enviada. } other {# promessas foram enviadas. }} O próximo pagamento ainda pode ser concluído. Confira o pagamento original antes de iniciar outro lote.",
   "hub.garden.pool.payouts.tx": "Transação {index}",
   "hub.garden.pool.payouts.review.title": "Revisar pagamentos",
   "hub.garden.pool.payouts.review.body": "Pagar {total} por {count, plural, one {# promessa} other {# promessas}} pela Safe da Celo deste jardim. {signatures, plural, one {Uma assinatura} other {# assinaturas}}; a Celo costuma confirmar cada pagamento em cerca de 40 minutos.",
