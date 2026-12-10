@@ -10,7 +10,8 @@ import {
   isKernel033PasskeyProfile,
 } from "../modules/auth/account-profile";
 import { guardSessionCommit } from "../modules/auth/sessionSignOut";
-import { normalizePasskeyName } from "../public-contracts/passkey-directory";
+import { normalizePasskeyName, PASSKEY_RP_ID } from "../public-contracts/passkey-directory";
+import { isPasskeyCredentialUnavailableError } from "../utils/errors/tx-error-classifier";
 import {
   classifyAuthErrorReason,
   PasskeyNotFoundError,
@@ -21,7 +22,11 @@ import {
   type PasskeyAdapters,
   type PasskeyServerClientAdapter,
 } from "./auth-passkey-adapters";
-import { registerServerPasskey, signInWithDirectory } from "./auth-passkey-directory";
+import {
+  assertListedPasskey,
+  registerServerPasskey,
+  signInWithDirectory,
+} from "./auth-passkey-directory";
 import { matchesBrowserId, verifiedCredential } from "./auth-passkey-ids";
 import type { PasskeyOperationInput, PasskeySessionResult } from "./authMachine.types";
 import { createPasskeySessionServices } from "./auth-passkey-session";
@@ -43,6 +48,10 @@ type PasskeyServerVerificationResult = {
 };
 type VerifyAuthenticationInput = Parameters<PasskeyServerClientAdapter["verifyAuthentication"]>[0];
 
+// The older hosted service issued credentials under the site that created them, but its
+// lookup returns only the credential ID and key. These are the two historical hosted sites.
+const HOSTED_PASSKEY_RP_IDS = ["beta.greengoods.app", "www.greengoods.app"] as const;
+
 function strictArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
@@ -52,6 +61,36 @@ function strictArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 function decodeChallenge(challenge: Hex | Uint8Array | ArrayBuffer): Uint8Array {
   if (typeof challenge === "string") return hexToBytes(challenge);
   return challenge instanceof Uint8Array ? challenge : new Uint8Array(challenge);
+}
+
+async function authenticateAcrossSites(
+  adapters: PasskeyAdapters,
+  assertActive: () => void,
+  credentials: PasskeyServerCredential[],
+  firstRpId: string,
+  initialError: unknown
+): Promise<{ response: Credential; rpId: string; verification: PasskeyServerVerificationResult }> {
+  const site = adapters.getSiteRpId();
+  if (site !== PASSKEY_RP_ID && !site.endsWith(`.${PASSKEY_RP_ID}`)) throw initialError;
+  if (!isPasskeyCredentialUnavailableError(initialError)) throw initialError;
+
+  for (const rpId of HOSTED_PASSKEY_RP_IDS) {
+    if (rpId === firstRpId) continue;
+    assertActive();
+    try {
+      // The hosted challenge belongs to the first domain. Verify a fresh challenge against
+      // the hosted listing's key and exact credential ID, as with directory sign-in.
+      const { held, response } = await assertListedPasskey(adapters, credentials, rpId);
+      return {
+        response,
+        rpId,
+        verification: { success: true, id: held.id, publicKey: held.publicKey },
+      };
+    } catch (error) {
+      if (!isPasskeyCredentialUnavailableError(error)) throw error;
+    }
+  }
+  throw initialError;
 }
 
 export function createAuthServices(
@@ -107,27 +146,36 @@ export function createAuthServices(
     const options = (await client.startAuthentication().catch((error: unknown) => {
       throw new PasskeyServerLookupError(error);
     })) as PasskeyServerAuthenticationOptions;
-    const rpId = options.rpId || adapters.getRpId();
-    const response = await adapters.getWebAuthnCredential({
-      publicKey: {
-        challenge: strictArrayBuffer(decodeChallenge(options.challenge)),
-        rpId,
-        userVerification: options.userVerification || "required",
-        allowCredentials: credentials.flatMap((credential) =>
-          getPasskeyRequestIds(credential).map((id) => ({
-            id,
-            type: "public-key",
-            transports: ["internal", "hybrid"],
-          }))
-        ),
-        timeout: 60_000,
-      },
-    });
-    if (!response) throw new Error("Passkey authentication was cancelled");
-    const verification = (await client.verifyAuthentication({
-      raw: response as PublicKeyCredential,
-      uuid: options.uuid,
-    } as unknown as VerifyAuthenticationInput)) as PasskeyServerVerificationResult;
+    const firstRpId = options.rpId || adapters.getRpId();
+    assertActive();
+    const { response, rpId, verification } = await adapters
+      .getWebAuthnCredential({
+        publicKey: {
+          challenge: strictArrayBuffer(decodeChallenge(options.challenge)),
+          rpId: firstRpId,
+          userVerification: options.userVerification || "required",
+          allowCredentials: credentials.flatMap((credential) =>
+            getPasskeyRequestIds(credential).map((id) => ({
+              id,
+              type: "public-key",
+              transports: ["internal", "hybrid"],
+            }))
+          ),
+          timeout: 60_000,
+        },
+      })
+      .then(
+        async (response) => {
+          if (!response) throw new Error("Passkey authentication was cancelled");
+          const verification = (await client.verifyAuthentication({
+            raw: response as PublicKeyCredential,
+            uuid: options.uuid,
+          } as unknown as VerifyAuthenticationInput)) as PasskeyServerVerificationResult;
+          return { response, rpId: firstRpId, verification };
+        },
+        (error: unknown) =>
+          authenticateAcrossSites(adapters, assertActive, credentials, firstRpId, error)
+      );
     const credential = verifiedCredential(
       verification,
       {

@@ -27,7 +27,7 @@ const SHELL_MODULE_MARKERS = [
 // pages, telemetry, and the wallet connection UI.
 const FIRST_PARTY_MODULE = /\/packages\/(client|shared)\/src\//;
 const SHELL_OPTIONAL_MODULE =
-  /\/src\/(views\/Public|components\/Public|routes\/PublicShell|modules\/app\/sentry|modules\/app\/posthog-browser)\b|\/src\/(PublicApp|bootstrapPublic)\.tsx$/;
+  /\/src\/(views\/Public|components\/Public|routes\/PublicShell|modules\/app\/sentry|modules\/app\/posthog-browser|providers\/OpenfortSignIn)\b|\/src\/(PublicApp|bootstrapPublic)\.tsx$/;
 // The deferred half of the shell splits by what it is for, not by when it was
 // first reached. A steward composes work with no signal, so the HEIC decoder
 // and the other locales are needed to *act* offline and ride the priority

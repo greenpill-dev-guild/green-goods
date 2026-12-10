@@ -213,7 +213,7 @@ describe("PWA shell asset manifest", () => {
     expect(shell.assets).not.toContain("/assets/wallet-connect.js");
   });
 
-  it("follows first-party and offline vendor dynamic imports but leaves public and telemetry entries lazy", () => {
+  it("caches offline dynamic imports and leaves public, wallet and telemetry entries lazy", () => {
     const emitFile = vi.fn();
     const plugin = createPwaShellAssetsPlugin();
     const generateBundle = plugin.generateBundle;
@@ -241,6 +241,7 @@ describe("PWA shell asset manifest", () => {
       "assets/sentry.js",
       "assets/Impact.js",
       "assets/wallet-ui.js",
+      "assets/openfort-signin.js",
       "assets/wallet-submission.js",
       "assets/simulate.js",
       "assets/heic-to.js"
@@ -268,6 +269,10 @@ describe("PWA shell asset manifest", () => {
       "/repo/packages/client/src/views/Public/Impact.tsx",
     ]);
     chunk("assets/wallet-ui.js", ["/repo/node_modules/@reown/appkit/dist/modal.js"]);
+    chunk("assets/openfort-signin.js", ["/repo/packages/shared/src/providers/OpenfortSignIn.tsx"], {
+      imports: ["assets/openfort-vendor.js"],
+    });
+    chunk("assets/openfort-vendor.js", ["/repo/node_modules/@openfort/react/index.js"]);
     // HEIC decoding is vendor-only code the media step needs offline.
     chunk("assets/heic-to.js", ["/repo/node_modules/heic-to/dist/csp/heic-to.js"]);
     // Send-time code is first-party too, so the shell carries it and the EAS
@@ -338,6 +343,8 @@ describe("PWA shell asset manifest", () => {
       "/assets/sentry-vendor.js",
       "/assets/Impact.js",
       "/assets/wallet-ui.js",
+      "/assets/openfort-signin.js",
+      "/assets/openfort-vendor.js",
     ]) {
       expect(shell.assets).not.toContain(optional);
     }

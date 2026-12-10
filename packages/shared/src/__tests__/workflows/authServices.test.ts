@@ -1264,6 +1264,62 @@ describe("createAuthServices", () => {
       expect(harness.calls.verifyAssertion).not.toHaveBeenCalled();
     });
 
+    it("opens a legacy beta passkey on production after the current domain has no credential", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException("No passkey available", "NotAllowedError")
+      );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ publicKey: expect.objectContaining({ rpId: SITE_HOST }) })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({ publicKey: SERVER_CREDENTIAL.publicKey, rpId: SITE_HOST })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        SITE_HOST
+      );
+      expect(harness.server.verifyAuthentication).not.toHaveBeenCalled();
+    });
+
+    it("does not retry on another site when a hosted passkey prompt is cancelled", async () => {
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const cancelled = new DOMException("The operation was not allowed", "NotAllowedError");
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(cancelled);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).rejects.toBe(cancelled);
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+    });
+
+    it("fails closed when a legacy assertion on another site does not match the hosted key", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException("No passkey available", "NotAllowedError")
+      );
+      harness.calls.verifyAssertion.mockResolvedValue(false);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).rejects.toThrow("Passkey server authentication failed");
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+    });
+
     it("reports a directory outage only when the hosted server does not hold the name either", async () => {
       const outage = new Error("HTTP request failed");
       outage.name = "HttpRequestError";

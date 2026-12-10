@@ -33,7 +33,7 @@ interface WalletModal {
   subscribeConnection?: (listener: (event: WalletConnectEvent) => void) => () => void;
 }
 
-// The installed app still uses AppKit. Websites supply their own modal above AuthGate.
+// Openfort supplies a modal above AuthGate; consumers without that provider use AppKit.
 export const WalletModalContext = createContext<WalletModal | null>(null);
 
 const appKitModal: WalletModal = {

@@ -150,7 +150,7 @@ describe("useLoginScreenController", () => {
 
     act(() => result.current.setUsername("alice"));
     await act(async () => result.current.continueWithUsername());
-    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice", { createIfMissing: true });
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice");
     auth.current = { ...auth.current, isAuthenticated: true, userName: "bob" };
     rerender();
 
@@ -171,6 +171,27 @@ describe("useLoginScreenController", () => {
     rerender();
 
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("offers creation for an unused name on a fresh device and waits for confirmation", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("new-gardener"));
+
+    await act(async () => result.current.continueWithUsername());
+
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("new-gardener");
+    expect(result.current.screen).toBe("username");
+    auth.current = { ...auth.current, error: new PasskeyNotFoundError("name") };
+    rerender();
+    expect(result.current.screen).toBe("confirmNewAccount");
+    expect(auth.current.createAccount).not.toHaveBeenCalled();
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledOnce();
+
+    await act(async () => result.current.createNamedAccount());
+    expect(auth.current.loginWithPasskey).toHaveBeenLastCalledWith("new-gardener", {
+      createIfMissing: true,
+    });
   });
 
   describe("on a phone that already has an account saved", () => {
@@ -236,9 +257,7 @@ describe("useLoginScreenController", () => {
       act(() => result.current.setUsername("@Maria "));
       await act(async () => result.current.continueWithUsername());
 
-      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("@Maria", {
-        createIfMissing: true,
-      });
+      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("@Maria");
       expect(result.current.screen).not.toBe("confirmNewAccount");
     });
 
@@ -249,6 +268,7 @@ describe("useLoginScreenController", () => {
         error: Object.assign(new Error("not allowed"), { name: "NotAllowedError" }),
       },
       { failure: "no passkey on the device", error: new PasskeyNotFoundError("device") },
+      { failure: "a passkey the device cannot open", error: new Error("No passkey available") },
     ])("shows $failure as an error instead of offering a new account", async ({ error }) => {
       const { result, rerender } = renderController();
 

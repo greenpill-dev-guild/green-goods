@@ -80,13 +80,15 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider).toHaveBeenCalledWith(
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({
+          url: origin,
           redirect: { native: `${origin}/home/`, universal: `${origin}/home/` },
         }),
       })
     );
+    expect(mockAppKitProvider).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -111,7 +113,7 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
       native: returnUrl,
       universal: returnUrl,
     });
@@ -122,7 +124,7 @@ describe("WalletRuntimeProviders return fallback", () => {
   it("gives wallets a square icon the App serves", () => {
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    const [icon] = mockAppKitProvider.mock.calls[0]?.[0].metadata.icons as string[];
+    const [icon] = mockOpenfortProvider.mock.calls[0]?.[0].metadata.icons as string[];
     const file = readFileSync(
       resolve(__dirname, "../../../public", new URL(icon).pathname.slice(1))
     );
@@ -140,7 +142,7 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
   });
 });
 

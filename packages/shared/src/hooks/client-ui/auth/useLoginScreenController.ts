@@ -20,6 +20,7 @@ import { useApp } from "../../../providers/App";
 import { displayablePasskeyName } from "../../../public-contracts/passkey-directory";
 import { copyToClipboard } from "../../../utils/app/clipboard";
 import { debugError } from "../../../utils/debug";
+import { isPasskeyCredentialUnavailableError } from "../../../utils/errors/tx-error-classifier";
 import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
 import { useInstallGuidance } from "../../app/useInstallGuidance";
 import { useAuth } from "../../auth/useAuth";
@@ -133,8 +134,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
     setPilotQuote(null);
   };
   const recoveryAttemptNameRef = useRef<string | null>(null);
-  // The name being tried as a sign-in only, because another account is saved on this phone.
-  const signInOnlyNameRef = useRef<string | null>(null);
+  const checkingNameRef = useRef(false);
   // The not-found error the new-account question answers. The machine keeps holding it, so a
   // re-run of the error effect (a language change) must leave the question, not show the error.
   const askedAboutErrorRef = useRef<unknown>(null);
@@ -144,7 +144,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
 
   useEffect(() => {
     if (!auth.isAuthenticated) return;
-    signInOnlyNameRef.current = null;
+    checkingNameRef.current = false;
     const attempted = recoveryAttemptNameRef.current;
     recoveryAttemptNameRef.current = null;
     if (
@@ -172,35 +172,38 @@ export function useLoginScreenController(routes: { login: string; home: string }
     });
   }, [auth.isAuthenticated, auth.userName, intl]);
 
-  useEffect(() => {
-    // An email failure is worded by the code flow, never as a passkey failure.
-    if (auth.openfortMethod) return;
-    if (auth.error && !auth.isAuthenticating) {
-      if (auth.error === askedAboutErrorRef.current) return;
+  const showPasskeyFailure = useCallback(
+    (error: unknown) => {
+      if (error === askedAboutErrorRef.current) return;
       setLoadingState(null);
       setLoadingMessage(undefined);
-      const triedSignInOnly = signInOnlyNameRef.current !== null;
-      signInOnlyNameRef.current = null;
-      // Nobody holds the typed name. On a phone that already has an account, a typo must not
-      // quietly become a second account: ask first.
-      if (
-        triedSignInOnly &&
-        auth.error instanceof PasskeyNotFoundError &&
-        auth.error.scope === "name"
-      ) {
-        askedAboutErrorRef.current = auth.error;
+      const wasCheckingName = checkingNameRef.current;
+      checkingNameRef.current = false;
+      if (wasCheckingName && error instanceof PasskeyNotFoundError && error.scope === "name") {
+        askedAboutErrorRef.current = error;
         setLoginError(null);
         setScreen("confirmNewAccount");
         return;
       }
-      // A create the question confirmed failed or was cancelled: back to the form with the name,
-      // so trying again asks again rather than leaving the error over the question.
       setScreen((current) => (current === "confirmNewAccount" ? "username" : current));
+      const recovering = !creatingRef.current && recoveryAttemptNameRef.current !== null;
       setLoginError(
-        getFriendlyLoginErrorMessage(auth.error, intl, { creating: creatingRef.current })
+        recovering && isPasskeyCredentialUnavailableError(error)
+          ? intl.formatMessage({
+              id: "app.login.recovery.trySavedPasskey",
+              defaultMessage: "Try the device or password manager where you saved your passkey.",
+            })
+          : getFriendlyLoginErrorMessage(error, intl, { creating: creatingRef.current })
       );
+    },
+    [intl]
+  );
+
+  useEffect(() => {
+    if (auth.error && !auth.isAuthenticating && !auth.openfortMethod) {
+      showPasskeyFailure(auth.error);
     }
-  }, [auth.error, auth.isAuthenticating, auth.openfortMethod, intl]);
+  }, [auth.error, auth.isAuthenticating, auth.openfortMethod, showPasskeyFailure]);
 
   // A failed wallet sign-in points the member to a passkey. Declared after the effect
   // above, so a passkey error the machine still holds does not cover the newer failure.
@@ -237,10 +240,8 @@ export function useLoginScreenController(routes: { login: string; home: string }
   }, [intl, unsupportedPasskeyContext]);
 
   const handleAuthError = (error: unknown, operation: "login" | "recover" | "create") => {
-    setLoadingState(null);
-    setLoadingMessage(undefined);
+    showPasskeyFailure(error);
     debugError("Authentication failed", error);
-    setLoginError(getFriendlyLoginErrorMessage(error, intl, { creating: operation === "create" }));
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (
       !message.includes("cancel") &&
@@ -264,7 +265,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
 
   const begin = (message: string, { creating = false } = {}) => {
     creatingRef.current = creating;
-    signInOnlyNameRef.current = null;
+    checkingNameRef.current = false;
     setLoginError(null);
     setLoadingMessage(message);
     setLoadingState("welcome");
@@ -284,10 +285,28 @@ export function useLoginScreenController(routes: { login: string; home: string }
       handleAuthError(error, "login");
     }
   };
+  const createAccountForName = async (name: string) => {
+    recoveryAttemptNameRef.current = null;
+    begin(
+      intl.formatMessage({
+        id: "app.login.loading.creatingPasskey",
+        defaultMessage: "Creating your passkey...",
+      }),
+      { creating: true }
+    );
+    try {
+      // Check again before registering in case the name was claimed after the first lookup.
+      if (passkeyServerEnabled) await auth.loginWithPasskey(name, { createIfMissing: true });
+      else await auth.createAccount(name);
+    } catch (error) {
+      handleAuthError(error, "create");
+    }
+  };
   const continueWithUsername = async () => {
     if (blockUnsupportedPasskeyCeremony()) return;
     const name = username.trim();
-    if (name.length < 3) {
+    const normalized = normalizePasskeyAccountIdentifier(name);
+    if (normalized.length < 3) {
       setLoginError(
         intl.formatMessage({
           id: "app.login.error.usernameTooShort",
@@ -296,56 +315,30 @@ export function useLoginScreenController(routes: { login: string; home: string }
       );
       return;
     }
-    if (anotherAccountIsSaved(name)) {
-      // Without the directory there is nothing to ask whether the name exists.
-      if (!passkeyServerEnabled) {
-        goTo("confirmNewAccount");
-        return;
-      }
-      recoveryAttemptNameRef.current = name;
-      begin(
-        intl.formatMessage({
-          id: "app.login.loading.continuing",
-          defaultMessage: "Continuing...",
-        })
-      );
-      signInOnlyNameRef.current = name;
-      try {
-        await auth.loginWithPasskey(name);
-      } catch (error) {
-        signInOnlyNameRef.current = null;
-        handleAuthError(error, "login");
-      }
+    if (!passkeyServerEnabled) {
+      const saved = normalizePasskeyAccountIdentifier(getStoredUsername() ?? "");
+      if (auth.hasStoredCredential && saved !== normalized) goTo("confirmNewAccount");
+      else await createAccountForName(name);
       return;
     }
-    await signInOrCreate(name, !passkeyServerEnabled);
-  };
-  /** Whether this phone already holds an account under a name other than the one typed. */
-  const anotherAccountIsSaved = (name: string) => {
-    if (!auth.hasStoredCredential) return false;
-    const saved = getStoredUsername() ?? "";
-    return normalizePasskeyAccountIdentifier(saved) !== normalizePasskeyAccountIdentifier(name);
-  };
-  const signInOrCreate = async (name: string, creating: boolean) => {
-    recoveryAttemptNameRef.current = passkeyServerEnabled ? name : null;
+
+    recoveryAttemptNameRef.current = name;
     begin(
       intl.formatMessage({
         id: "app.login.loading.continuing",
         defaultMessage: "Continuing...",
-      }),
-      { creating }
+      })
     );
+    checkingNameRef.current = true;
     try {
-      if (passkeyServerEnabled) await auth.loginWithPasskey(name, { createIfMissing: true });
-      else await auth.createAccount(name);
+      await auth.loginWithPasskey(name);
     } catch (error) {
-      handleAuthError(error, creating ? "create" : "login");
+      handleAuthError(error, "recover");
     }
   };
-  /** The person confirmed that the typed name is a new account, not a misspelled one. */
   const createNamedAccount = async () => {
     if (blockUnsupportedPasskeyCeremony()) return;
-    await signInOrCreate(username.trim(), true);
+    await createAccountForName(username.trim());
   };
   const loginWithOriginalAccount = async () => {
     if (!originalAccountAddress || blockUnsupportedPasskeyCeremony()) return;
@@ -371,6 +364,9 @@ export function useLoginScreenController(routes: { login: string; home: string }
     setLoginError(null);
     // Leaving the code flow forgets what was typed, so the next person starts from nothing.
     if (next !== "code") codeSignIn.reset();
+    checkingNameRef.current = false;
+    recoveryAttemptNameRef.current = null;
+    if (next === "entry") setUsername("");
     setScreen(next);
   };
   const switchBrowser = useCallback(async () => {
@@ -432,7 +428,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
     goTo,
     intl,
     isNestedRoute: location.pathname !== routes.login,
-    isUsernameValid: username.trim().length >= 3,
+    isUsernameValid: normalizePasskeyAccountIdentifier(username).length >= 3,
     loadingMessage,
     loadingState,
     loginError: auth.walletReleaseStalled

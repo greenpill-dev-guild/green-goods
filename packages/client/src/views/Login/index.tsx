@@ -206,8 +206,7 @@ export function Login() {
     backTertiaryAction,
   };
 
-  // The typed name belongs to nobody, and this phone already has an account: a typo must not
-  // quietly become a second account, so the person says it is a new one.
+  // A missing name could be a typo. Create only after the person confirms the typed name.
   if (screen === "confirmNewAccount") {
     const name = username.trim();
     return (
@@ -235,21 +234,21 @@ export function Login() {
                   { name, saved: savedAccountName }
                 )
               : intl.formatMessage(
-                  {
-                    id: "app.login.newAccount.info",
-                    defaultMessage:
-                      "No account is named {name}. Another account is saved on this phone. Create a new account?",
-                  },
+                  hasExistingAccount
+                    ? {
+                        id: "app.login.newAccount.info",
+                        defaultMessage:
+                          "No account is named {name}. Another account is saved on this phone. Create a new account?",
+                      }
+                    : {
+                        id: "app.login.newAccount.noPasskey",
+                        defaultMessage:
+                          "No passkey is registered for {name}. Create an account with this name?",
+                      },
                   { name }
                 )
           }
-          tertiaryAction={{
-            label: intl.formatMessage({
-              id: "app.login.newAccount.checkName",
-              defaultMessage: "Check the Name",
-            }),
-            onClick: goToUsername,
-          }}
+          tertiaryAction={{ ...backTertiaryAction, onClick: goToUsername }}
         />
       </>
     );
