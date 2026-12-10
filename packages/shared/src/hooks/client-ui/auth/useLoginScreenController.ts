@@ -20,12 +20,14 @@ import { useApp } from "../../../providers/App";
 import { displayablePasskeyName } from "../../../public-contracts/passkey-directory";
 import { copyToClipboard } from "../../../utils/app/clipboard";
 import { debugError } from "../../../utils/debug";
-import { isPasskeyCredentialUnavailableError } from "../../../utils/errors/tx-error-classifier";
-import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
+import {
+  LegacyPasskeyRetryError,
+  PasskeyNotFoundError,
+} from "../../../workflows/auth-passkey-errors";
 import { useInstallGuidance } from "../../app/useInstallGuidance";
 import { useAuth } from "../../auth/useAuth";
 import { useCodeSignIn } from "../../auth/useCodeSignIn";
-import { getBrowserGuidanceLabel, getFriendlyLoginErrorMessage } from "./login-screen-messages";
+import { getAppPasskeyErrorMessage, getBrowserGuidanceLabel } from "./login-screen-messages";
 
 /** `otherWays` offers email and a wallet; `code` is the email code flow. */
 export type LoginScreen = "entry" | "username" | "confirmNewAccount" | "otherWays" | "code";
@@ -48,6 +50,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
   const [loadingMessage, setLoadingMessage] = useState<string>();
   const [loginError, setLoginError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
+  const [offerOlderPasskey, setOfferOlderPasskey] = useState(false);
   const [screen, setScreen] = useState<LoginScreen>("entry");
   const codeSignIn = useCodeSignIn(auth);
   const pilotInvitation = new URLSearchParams(location.search).get("pilot") === "1";
@@ -177,6 +180,8 @@ export function useLoginScreenController(routes: { login: string; home: string }
       if (error === askedAboutErrorRef.current) return;
       setLoadingState(null);
       setLoadingMessage(undefined);
+      const legacyRetry = error instanceof LegacyPasskeyRetryError;
+      setOfferOlderPasskey(legacyRetry);
       const wasCheckingName = checkingNameRef.current;
       checkingNameRef.current = false;
       if (wasCheckingName && error instanceof PasskeyNotFoundError && error.scope === "name") {
@@ -188,12 +193,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
       setScreen((current) => (current === "confirmNewAccount" ? "username" : current));
       const recovering = !creatingRef.current && recoveryAttemptNameRef.current !== null;
       setLoginError(
-        recovering && isPasskeyCredentialUnavailableError(error)
-          ? intl.formatMessage({
-              id: "app.login.recovery.trySavedPasskey",
-              defaultMessage: "Try the device or password manager where you saved your passkey.",
-            })
-          : getFriendlyLoginErrorMessage(error, intl, { creating: creatingRef.current })
+        getAppPasskeyErrorMessage(error, intl, { creating: creatingRef.current, recovering })
       );
     },
     [intl]
@@ -266,6 +266,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
   const begin = (message: string, { creating = false } = {}) => {
     creatingRef.current = creating;
     checkingNameRef.current = false;
+    setOfferOlderPasskey(false);
     setLoginError(null);
     setLoadingMessage(message);
     setLoadingState("welcome");
@@ -355,6 +356,16 @@ export function useLoginScreenController(routes: { login: string; home: string }
       handleAuthError(error, "login");
     }
   };
+  const retryOlderPasskey = () => {
+    if (blockUnsupportedPasskeyCeremony()) return;
+    begin(
+      intl.formatMessage({
+        id: "app.login.loading.authenticating",
+        defaultMessage: "Signing you in...",
+      })
+    );
+    auth.retry();
+  };
   const walletLogin = () => {
     setLoginError(null);
     recoveryAttemptNameRef.current = null;
@@ -362,6 +373,7 @@ export function useLoginScreenController(routes: { login: string; home: string }
   };
   const goTo = (next: LoginScreen) => {
     setLoginError(null);
+    setOfferOlderPasskey(false);
     // Leaving the code flow forgets what was typed, so the next person starts from nothing.
     if (next !== "code") codeSignIn.reset();
     checkingNameRef.current = false;
@@ -439,6 +451,15 @@ export function useLoginScreenController(routes: { login: string; home: string }
         })
       : loginError,
     loginWithPasskey,
+    olderPasskeyAction: offerOlderPasskey
+      ? {
+          label: intl.formatMessage({
+            id: "app.login.button.tryOlderPasskey",
+            defaultMessage: "Try Older Passkey",
+          }),
+          onClick: retryOlderPasskey,
+        }
+      : undefined,
     passkeyServerEnabled,
     personalizedLabel: storedName
       ? intl.formatMessage(
@@ -452,7 +473,13 @@ export function useLoginScreenController(routes: { login: string; home: string }
       ? routes.home
       : new URLSearchParams(location.search).get("redirectTo") || routes.home,
     screen,
-    setUsername,
+    setUsername: (value: string) => {
+      if (offerOlderPasskey) {
+        setOfferOlderPasskey(false);
+        setLoginError(null);
+      }
+      setUsername(value);
+    },
     username,
     walletLogin,
   };

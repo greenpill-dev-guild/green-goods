@@ -804,7 +804,7 @@ describe("createAuthServices", () => {
 
       await expect(
         invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
-      ).rejects.toThrow("not allowed");
+      ).rejects.toMatchObject({ name: "LegacyPasskeyRetryError", cause: cancellation });
       expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(1);
       expect(harness.telemetry.loginFailed).toHaveBeenCalledWith(
         expect.objectContaining({ source: "server", reason: "cancelled" })
@@ -1293,14 +1293,59 @@ describe("createAuthServices", () => {
       expect(harness.server.verifyAuthentication).not.toHaveBeenCalled();
     });
 
-    it("does not retry on another site when a hosted passkey prompt is cancelled", async () => {
+    it("offers a separate beta retry after Chrome's generic passkey refusal", async () => {
+      harness.state.siteHost = "greengoods.app";
       harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
-      const cancelled = new DOMException("The operation was not allowed", "NotAllowedError");
-      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(cancelled);
+      const refused = new DOMException(
+        "The operation either timed out or was not allowed.",
+        "NotAllowedError"
+      );
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(refused);
+
+      const input = { userName: USER, chainId: CHAIN_ID };
+      const rpIds = ["beta.greengoods.app", "www.greengoods.app"];
+      await expect(invoke(harness.services.authenticatePasskey, input)).rejects.toMatchObject({
+        name: "LegacyPasskeyRetryError",
+        rpIds,
+        cause: refused,
+      });
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
 
       await expect(
-        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
-      ).rejects.toBe(cancelled);
+        invoke(harness.services.authenticatePasskey, { ...input, legacyPasskeyRpIds: rpIds })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ publicKey: expect.objectContaining({ rpId: SITE_HOST }) })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({ publicKey: SERVER_CREDENTIAL.publicKey, rpId: SITE_HOST })
+      );
+    });
+
+    it("offers the remaining older domain without opening another prompt after a retry closes", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const refused = new DOMException(
+        "The operation either timed out or was not allowed.",
+        "NotAllowedError"
+      );
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(refused);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).rejects.toMatchObject({
+        name: "LegacyPasskeyRetryError",
+        rpIds: ["www.greengoods.app"],
+      });
       expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
       expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
     });

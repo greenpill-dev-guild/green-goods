@@ -36,6 +36,7 @@ export function Login() {
     loadingState,
     loginError,
     loginWithPasskey,
+    olderPasskeyAction,
     passkeyServerEnabled,
     personalizedLabel,
     redirectTo,
@@ -266,15 +267,18 @@ export function Login() {
       <>
         {helmet}
         <Splash
-          login={continueWithUsername}
+          login={olderPasskeyAction?.onClick ?? continueWithUsername}
           isLoggingIn={isAuthenticating}
           loadingState={loadingState ?? undefined}
           message={loadingMessage}
-          buttonLabel={intl.formatMessage(
-            passkeyServerEnabled
-              ? { id: "app.login.button.continue", defaultMessage: "Continue" }
-              : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
-          )}
+          buttonLabel={
+            olderPasskeyAction?.label ??
+            intl.formatMessage(
+              passkeyServerEnabled
+                ? { id: "app.login.button.continue", defaultMessage: "Continue" }
+                : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
+            )
+          }
           errorMessage={!isAuthenticating ? loginError : null}
           usernameInput={{
             value: username,
@@ -320,12 +324,15 @@ export function Login() {
     <>
       {helmet}
       <Splash
-        login={hasExistingAccount ? loginWithPasskey : goToUsername}
+        login={
+          olderPasskeyAction?.onClick ?? (hasExistingAccount ? loginWithPasskey : goToUsername)
+        }
         isLoggingIn={isAuthenticating}
         loadingState={loadingState ?? undefined}
         message={loadingMessage}
         buttonLabel={
-          hasExistingAccount
+          olderPasskeyAction?.label ??
+          (hasExistingAccount
             ? (personalizedLabel ??
               intl.formatMessage({
                 id: "app.login.button.loginPasskey",
@@ -338,9 +345,9 @@ export function Login() {
                       defaultMessage: "Continue with Passkey",
                     }
                   : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
-              )
+              ))
         }
-        buttonTitle={personalizedLabel}
+        buttonTitle={olderPasskeyAction ? undefined : personalizedLabel}
         errorMessage={!isAuthenticating ? loginError : null}
         infoMessage={
           pilotInvitation

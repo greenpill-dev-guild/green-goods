@@ -14,7 +14,10 @@ import { toastService } from "../../../components/Toast/toast.service";
 import { useLoginScreenController } from "../../../hooks/client-ui/auth/useLoginScreenController";
 import enMessages from "../../../i18n/en.json";
 import { setStoredUsername } from "../../../modules/auth/session";
-import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
+import {
+  LegacyPasskeyRetryError,
+  PasskeyNotFoundError,
+} from "../../../workflows/auth-passkey-errors";
 
 const auth = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
@@ -65,6 +68,7 @@ beforeEach(() => {
     loginWithPasskey: vi.fn(async () => undefined),
     createAccount: vi.fn(async () => undefined),
     loginWithWallet: vi.fn(),
+    retry: vi.fn(),
   };
 });
 
@@ -171,6 +175,35 @@ describe("useLoginScreenController", () => {
     rerender();
 
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("waits for the person to try an older passkey and clears that choice when the name changes", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("older-gardener"));
+    await act(async () => result.current.continueWithUsername());
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(
+        ["beta.greengoods.app"],
+        new DOMException("The operation either timed out or was not allowed.", "NotAllowedError")
+      ),
+    };
+    rerender();
+
+    expect(result.current.olderPasskeyAction?.label).toBe("Try Older Passkey");
+    expect(auth.current.retry).not.toHaveBeenCalled();
+    act(() => result.current.olderPasskeyAction?.onClick());
+    expect(auth.current.retry).toHaveBeenCalledOnce();
+
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(["www.greengoods.app"], new Error()),
+    };
+    rerender();
+    expect(result.current.olderPasskeyAction).toBeDefined();
+    act(() => result.current.setUsername("different-gardener"));
+    expect(result.current.olderPasskeyAction).toBeUndefined();
   });
 
   it("offers creation for an unused name on a fresh device and waits for confirmation", async () => {
