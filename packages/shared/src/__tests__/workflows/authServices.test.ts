@@ -1350,6 +1350,106 @@ describe("createAuthServices", () => {
       expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
     });
 
+    it("skips a rejected related origin on beta and tries www on the same legacy retry", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException(
+          "The relying party ID is not a registrable domain suffix.",
+          "SecurityError"
+        )
+      );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "beta.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "www.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publicKey: SERVER_CREDENTIAL.publicKey,
+          rpId: "www.greengoods.app",
+        })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        "www.greengoods.app"
+      );
+    });
+
+    it("skips a rejected related origin on beta during explicit missing-credential fallback", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential
+        .mockRejectedValueOnce(new DOMException("No passkey available", "NotAllowedError"))
+        .mockRejectedValueOnce(
+          new DOMException(
+            "The relying party ID is not a registrable domain suffix.",
+            "SecurityError"
+          )
+        );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "www.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        "www.greengoods.app"
+      );
+    });
+
+    it("rethrows SecurityError when every legacy related origin is rejected", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const rejected = new DOMException(
+        "The relying party ID is not a registrable domain suffix.",
+        "SecurityError"
+      );
+      harness.calls.getWebAuthnCredential
+        .mockRejectedValueOnce(rejected)
+        .mockRejectedValueOnce(rejected);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).rejects.toBe(rejected);
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(2);
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+    });
+
     it("fails closed when a legacy assertion on another site does not match the hosted key", async () => {
       harness.state.siteHost = "greengoods.app";
       harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);

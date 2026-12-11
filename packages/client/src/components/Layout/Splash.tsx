@@ -63,6 +63,7 @@ interface SplashProps {
   /** Entry screens only — ignored (not rendered) when usernameInput is set. */
   secondaryAction?: SecondaryActionConfig;
   tertiaryAction?: TertiaryActionConfig;
+  secondaryTertiaryAction?: TertiaryActionConfig;
   usernameInput?: UsernameInputConfig;
 }
 
@@ -86,6 +87,7 @@ export const Splash: FC<SplashProps> = ({
   focusInfo = false,
   secondaryAction,
   tertiaryAction,
+  secondaryTertiaryAction,
   usernameInput,
 }) => {
   const intl = useIntl();
@@ -121,8 +123,31 @@ export const Splash: FC<SplashProps> = ({
     "transition-[opacity,color,border-color,background-color,box-shadow,border-radius,transform] duration-[var(--spring-effects-fast-duration)] ease-[var(--spring-effects-fast-easing)]";
   const tertiaryClassName = cn(
     effectsTransition,
+    "whitespace-nowrap",
     !busy ? "opacity-100" : "opacity-0 pointer-events-none"
   );
+
+  const renderTertiaryAction = (action: TertiaryActionConfig) =>
+    action.onClick ? (
+      <Button
+        type="button"
+        emphasis="tertiary"
+        size="compact"
+        onClick={action.onClick}
+        className={tertiaryClassName}
+        tabIndex={!busy ? 0 : -1}
+        aria-hidden={busy}
+        disabled={busy}
+      >
+        <span>{action.label}</span>
+      </Button>
+    ) : (
+      <Button asChild emphasis="tertiary" size="compact" className={tertiaryClassName}>
+        <Link to={action.href || "#"} viewTransition tabIndex={!busy ? 0 : -1} aria-hidden={busy}>
+          <span>{action.label}</span>
+        </Link>
+      </Button>
+    );
 
   const inputElement = usernameInput ? (
     <>
@@ -264,31 +289,10 @@ export const Splash: FC<SplashProps> = ({
       }
       tertiary={
         tertiaryAction ? (
-          tertiaryAction.onClick ? (
-            <Button
-              type="button"
-              emphasis="tertiary"
-              size="compact"
-              onClick={tertiaryAction.onClick}
-              className={tertiaryClassName}
-              tabIndex={!busy ? 0 : -1}
-              aria-hidden={busy}
-              disabled={busy}
-            >
-              {tertiaryAction.label}
-            </Button>
-          ) : (
-            <Button asChild emphasis="tertiary" size="compact" className={tertiaryClassName}>
-              <Link
-                to={tertiaryAction.href || "#"}
-                viewTransition
-                tabIndex={!busy ? 0 : -1}
-                aria-hidden={busy}
-              >
-                {tertiaryAction.label}
-              </Link>
-            </Button>
-          )
+          <div className="flex items-center justify-center gap-4">
+            {renderTertiaryAction(tertiaryAction)}
+            {secondaryTertiaryAction ? renderTertiaryAction(secondaryTertiaryAction) : null}
+          </div>
         ) : (
           <span className="text-xs text-transparent"> </span>
         )

@@ -23,6 +23,10 @@ function eligibleHostedPasskeyDomains(adapters: PasskeyAdapters, firstRpId?: str
   return HOSTED_PASSKEY_RP_IDS.filter((rpId) => rpId !== firstRpId);
 }
 
+function isRelatedOriginRejectedError(error: unknown): boolean {
+  return error instanceof Error && error.name === "SecurityError";
+}
+
 function offerHostedPasskeyRetry(error: unknown, rpIds: readonly string[]): never {
   // Chrome uses NotAllowedError for both a dismissed prompt and an unavailable credential.
   // Another browser prompt needs a new action when there is no explicit missing-credential signal.
@@ -66,7 +70,7 @@ export async function authenticateAcrossSites(
     try {
       return await authenticateHostedPasskeyOnDomain(adapters, assertActive, credentials, rpId);
     } catch (error) {
-      if (!isPasskeyCredentialUnavailableError(error)) {
+      if (!isPasskeyCredentialUnavailableError(error) && !isRelatedOriginRejectedError(error)) {
         offerHostedPasskeyRetry(error, rpIds.slice(index));
       }
     }
@@ -82,12 +86,19 @@ export async function retryLegacyHostedPasskey(
 ) {
   if (!legacyPasskeyRpIds?.length) return null;
   const allowed = eligibleHostedPasskeyDomains(adapters);
-  const [rpId, ...remaining] = legacyPasskeyRpIds.filter((id) =>
-    allowed.some((domain) => domain === id)
-  );
-  if (!rpId) return null;
+  const rpIds = legacyPasskeyRpIds.filter((id) => allowed.some((domain) => domain === id));
+  if (rpIds.length === 0) return null;
 
-  return authenticateHostedPasskeyOnDomain(adapters, assertActive, credentials, rpId).catch(
-    (error: unknown) => offerHostedPasskeyRetry(error, remaining)
-  );
+  let lastError: unknown;
+  for (const [index, rpId] of rpIds.entries()) {
+    try {
+      return await authenticateHostedPasskeyOnDomain(adapters, assertActive, credentials, rpId);
+    } catch (error) {
+      lastError = error;
+      // A SecurityError rejects the related-origin check before opening a prompt, so try the next domain.
+      if (isRelatedOriginRejectedError(error)) continue;
+      offerHostedPasskeyRetry(error, rpIds.slice(index + 1));
+    }
+  }
+  throw lastError;
 }

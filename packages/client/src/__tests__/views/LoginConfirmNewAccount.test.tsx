@@ -95,3 +95,105 @@ describe("Login: confirm the username before creating an account", () => {
     expect(goTo).toHaveBeenCalledWith("username");
   });
 });
+
+describe("Login: older passkey retry keeps current-domain sign-in available", () => {
+  it("keeps Continue primary on the username form while offering Try Older Passkey and Back", async () => {
+    const user = userEvent.setup();
+    const continueWithUsername = vi.fn();
+    const retryOlderPasskey = vi.fn();
+    const goTo = vi.fn();
+    controller.current = {
+      auth: {
+        hasStoredCredential: false,
+        isAuthenticated: false,
+        isAuthenticating: false,
+        isReady: true,
+        walletReleaseStalled: false,
+      },
+      codeSignIn: { enabled: false },
+      showPilotEnrollment: false,
+      isNestedRoute: false,
+      screen: "username",
+      username: "alice",
+      isUsernameValid: true,
+      passkeyServerEnabled: true,
+      loadingState: null,
+      loadingMessage: undefined,
+      loginError: "If you signed up on an older Green Goods site, try that passkey.",
+      olderPasskeyAction: { label: "Try Older Passkey", onClick: retryOlderPasskey },
+      intl,
+      continueWithUsername,
+      setUsername: vi.fn(),
+      goTo,
+    };
+
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <HelmetProvider>
+          <MemoryRouter initialEntries={["/home/login"]}>
+            <Login />
+          </MemoryRouter>
+        </HelmetProvider>
+      </IntlProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(continueWithUsername).toHaveBeenCalledOnce();
+    expect(retryOlderPasskey).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Try Older Passkey" }));
+    expect(retryOlderPasskey).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(goTo).toHaveBeenCalledWith("entry");
+  });
+
+  it("keeps Continue as <name> primary on entry while offering Try Older Passkey", async () => {
+    const user = userEvent.setup();
+    const loginWithPasskey = vi.fn();
+    const retryOlderPasskey = vi.fn();
+    const walletLogin = vi.fn();
+    controller.current = {
+      auth: {
+        hasStoredCredential: true,
+        isAuthenticated: false,
+        isAuthenticating: false,
+        isReady: true,
+        walletReleaseStalled: false,
+      },
+      codeSignIn: { enabled: false },
+      showPilotEnrollment: false,
+      isNestedRoute: false,
+      screen: "entry",
+      username: "",
+      personalizedLabel: "Continue as maria",
+      passkeyServerEnabled: true,
+      loadingState: null,
+      loadingMessage: undefined,
+      loginError: "If you signed up on an older Green Goods site, try that passkey.",
+      olderPasskeyAction: { label: "Try Older Passkey", onClick: retryOlderPasskey },
+      intl,
+      loginWithPasskey,
+      walletLogin,
+      goTo: vi.fn(),
+    };
+
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <HelmetProvider>
+          <MemoryRouter initialEntries={["/home/login"]}>
+            <Login />
+          </MemoryRouter>
+        </HelmetProvider>
+      </IntlProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Continue as maria" }));
+    expect(loginWithPasskey).toHaveBeenCalledOnce();
+    expect(retryOlderPasskey).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Try Older Passkey" }));
+    expect(retryOlderPasskey).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Sign in with a Wallet" })).toBeInTheDocument();
+  });
+});

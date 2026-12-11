@@ -146,14 +146,29 @@ describe("WalletRuntimeProviders return fallback", () => {
   });
 });
 
-it("uses Openfort for wallet sign-in on the public website", () => {
+it("uses Openfort with the requesting origin for wallet sign-in on the public website", () => {
   vi.clearAllMocks();
+  const originalLocation = window.location;
+  vi.stubEnv("VITE_APP_URL", "https://www.greengoods.app");
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: new URL("https://greengoods.app/gardens"),
+  });
   mockUseApp.mockReturnValue({ isPwaPresentation: false });
-  render(
-    <PublicWalletRuntimeProviders analyticsIdentity={false}>Website</PublicWalletRuntimeProviders>
-  );
-  expect(mockOpenfortProvider).toHaveBeenCalledOnce();
-  expect(mockAppKitProvider).not.toHaveBeenCalled();
+  try {
+    render(
+      <PublicWalletRuntimeProviders analyticsIdentity={false}>Website</PublicWalletRuntimeProviders>
+    );
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ url: "https://greengoods.app" }),
+      })
+    );
+    expect(mockAppKitProvider).not.toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    vi.unstubAllEnvs();
+  }
 });
 
 describe("PwaStartupReadySignal", () => {

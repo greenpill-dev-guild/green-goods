@@ -267,18 +267,15 @@ export function Login() {
       <>
         {helmet}
         <Splash
-          login={olderPasskeyAction?.onClick ?? continueWithUsername}
+          login={continueWithUsername}
           isLoggingIn={isAuthenticating}
           loadingState={loadingState ?? undefined}
           message={loadingMessage}
-          buttonLabel={
-            olderPasskeyAction?.label ??
-            intl.formatMessage(
-              passkeyServerEnabled
-                ? { id: "app.login.button.continue", defaultMessage: "Continue" }
-                : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
-            )
-          }
+          buttonLabel={intl.formatMessage(
+            passkeyServerEnabled
+              ? { id: "app.login.button.continue", defaultMessage: "Continue" }
+              : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
+          )}
           errorMessage={!isAuthenticating ? loginError : null}
           usernameInput={{
             value: username,
@@ -308,7 +305,8 @@ export function Login() {
                     "Keeps same-device sign-in. May need re-enrollment if browser storage is cleared.",
                 }
           )}
-          tertiaryAction={backTertiaryAction}
+          tertiaryAction={olderPasskeyAction ?? backTertiaryAction}
+          secondaryTertiaryAction={olderPasskeyAction ? backTertiaryAction : undefined}
         />
       </>
     );
@@ -324,15 +322,12 @@ export function Login() {
     <>
       {helmet}
       <Splash
-        login={
-          olderPasskeyAction?.onClick ?? (hasExistingAccount ? loginWithPasskey : goToUsername)
-        }
+        login={hasExistingAccount ? loginWithPasskey : goToUsername}
         isLoggingIn={isAuthenticating}
         loadingState={loadingState ?? undefined}
         message={loadingMessage}
         buttonLabel={
-          olderPasskeyAction?.label ??
-          (hasExistingAccount
+          hasExistingAccount
             ? (personalizedLabel ??
               intl.formatMessage({
                 id: "app.login.button.loginPasskey",
@@ -345,9 +340,9 @@ export function Login() {
                       defaultMessage: "Continue with Passkey",
                     }
                   : { id: "app.login.button.createAccount", defaultMessage: "Create Account" }
-              ))
+              )
         }
-        buttonTitle={olderPasskeyAction ? undefined : personalizedLabel}
+        buttonTitle={personalizedLabel}
         errorMessage={!isAuthenticating ? loginError : null}
         infoMessage={
           pilotInvitation
@@ -391,24 +386,25 @@ export function Login() {
               }
         }
         tertiaryAction={
-          browserGuidanceAction ||
-          (originalAccountAddress
-            ? {
-                label: intl.formatMessage({
-                  id: "app.login.pilot.loginOriginal",
-                  defaultMessage: "Use Original Account",
-                }),
-                onClick: loginWithOriginalAccount,
-              }
-            : passkeyServerEnabled && hasExistingAccount
+          olderPasskeyAction ??
+          (browserGuidanceAction ||
+            (originalAccountAddress
               ? {
                   label: intl.formatMessage({
-                    id: "app.login.button.useDifferentUsername",
-                    defaultMessage: "Use Different Username",
+                    id: "app.login.pilot.loginOriginal",
+                    defaultMessage: "Use Original Account",
                   }),
-                  onClick: goToUsername,
+                  onClick: loginWithOriginalAccount,
                 }
-              : undefined)
+              : passkeyServerEnabled && hasExistingAccount
+                ? {
+                    label: intl.formatMessage({
+                      id: "app.login.button.useDifferentUsername",
+                      defaultMessage: "Use Different Username",
+                    }),
+                    onClick: goToUsername,
+                  }
+                : undefined))
         }
       />
     </>
