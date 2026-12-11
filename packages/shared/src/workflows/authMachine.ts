@@ -12,6 +12,7 @@ import { logger } from "../modules/app/logger";
 import { invalidateSmartAccountClientResolver } from "../modules/auth/smartAccountClientResolver";
 import { authOpenfortSessionStates, authOpenfortSignInStates } from "./authOpenfortStates";
 import { authGlobalWalletEvents, authStartupStates } from "./authStartupState";
+import { LegacyPasskeyRetryError } from "./auth-passkey-errors";
 import type {
   AuthContext,
   AuthEvent,
@@ -67,6 +68,7 @@ const authSetup = setup({
       passkeyAccountProfile: null,
       originalAccount: false,
       createIfMissing: false,
+      legacyPasskeyRpIds: undefined,
       walletAddress: null,
       embeddedAddress: null,
       openfortMethod: null,
@@ -171,11 +173,18 @@ const authSetup = setup({
       openfortMethod: null,
       originalAccount: ({ event }) => "originalAccount" in event && event.originalAccount === true,
       createIfMissing: ({ event }) => "createIfMissing" in event && event.createIfMissing === true,
+      legacyPasskeyRpIds: undefined,
       userName: ({ event }) => {
         const e = event as { userName: string };
         return e.userName;
       },
     }),
+
+    storePasskeyRetry: assign(({ context }) =>
+      context.error instanceof LegacyPasskeyRetryError
+        ? { legacyPasskeyRpIds: context.error.rpIds, createIfMissing: false }
+        : { legacyPasskeyRpIds: undefined }
+    ),
 
     /** Store error from failed operation */
     storeError: assign({
@@ -246,7 +255,8 @@ const authSetup = setup({
   },
   guards: {
     /** Can retry authentication (max 3 attempts) */
-    canRetry: ({ context }) => context.retryCount < 3,
+    canRetry: ({ context }) =>
+      context.error instanceof LegacyPasskeyRetryError || context.retryCount < 3,
 
     /** External wallet is connected (can switch to wallet auth) */
     hasExternalWallet: ({ context }) => context.externalWalletConnected === true,
@@ -432,6 +442,7 @@ export const authMachine = authSetup.createMachine({
           chainId: context.chainId,
           originalAccount: context.originalAccount,
           createIfMissing: context.createIfMissing,
+          ...(context.legacyPasskeyRpIds && { legacyPasskeyRpIds: context.legacyPasskeyRpIds }),
         }),
         onDone: {
           target: "authenticated.passkey",
@@ -647,6 +658,7 @@ export const authMachine = authSetup.createMachine({
           {
             guard: "canRetry",
             target: "authenticating",
+            actions: "storePasskeyRetry",
           },
           {
             // Max retries reached, go back to unauthenticated

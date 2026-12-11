@@ -103,6 +103,16 @@ describe("Splash on a translated page", () => {
       to: passkeyInFlight,
       slotTwo: "Sign in with a Wallet",
     },
+    {
+      change: "an older passkey retry appears beside Back",
+      from: form("Continue"),
+      to: {
+        ...form("Continue"),
+        tertiaryAction: { label: "Try Older Passkey", onClick: vi.fn() },
+        secondaryTertiaryAction: { label: "Back", onClick: vi.fn() },
+      },
+      slotTwo: "Continue",
+    },
   ])("keeps the screen when $change", ({ from, to, slotTwo }) => {
     const errors: Error[] = [];
     const renderSplash = (props: SplashProps) => (

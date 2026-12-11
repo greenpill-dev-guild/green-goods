@@ -363,7 +363,7 @@ describe("Login View - username entry", () => {
     await waitFor(() => expect(document.title).toBe("Sign in | Green Goods"));
   });
 
-  it("offers one passkey entry for both existing and new usernames", () => {
+  it("starts passkey sign-in and registration from the same username form", () => {
     renderWithRouter();
     expect(screen.getByTestId("primary-button")).toHaveTextContent("Continue with Passkey");
     expect(screen.getByTestId("secondary-button")).toHaveTextContent("Sign in with a Wallet");
@@ -385,16 +385,13 @@ describe("Login View - username entry", () => {
     expect(screen.getByTestId("primary-button")).toHaveTextContent("Continue with Passkey");
   });
 
-  it.each([
-    "existing-gardener",
-    "new-gardener",
-  ])("continues %s through the same username operation", async (username) => {
+  it("looks up the username before offering account creation", async () => {
     const user = userEvent.setup();
     renderWithRouter();
     await user.click(screen.getByTestId("primary-button"));
-    await user.type(screen.getByTestId("username-input"), username);
+    await user.type(screen.getByTestId("username-input"), "existing-gardener");
     await user.click(screen.getByTestId("primary-button"));
-    expect(mockLoginWithPasskey).toHaveBeenCalledWith(username, { createIfMissing: true });
+    expect(mockLoginWithPasskey).toHaveBeenCalledExactlyOnceWith("existing-gardener");
     expect(mockCreateAccount).not.toHaveBeenCalled();
   });
 
@@ -434,12 +431,16 @@ describe("Login View - username entry", () => {
 
   it("keeps a failed continuation on the same form without another creation action", async () => {
     const user = userEvent.setup();
-    mockLoginWithPasskey.mockRejectedValueOnce(new Error("No passkey credential found"));
+    mockLoginWithPasskey.mockRejectedValueOnce(
+      new DOMException("No passkey available", "NotAllowedError")
+    );
     renderWithRouter();
     await user.click(screen.getByTestId("primary-button"));
     await user.type(screen.getByTestId("username-input"), "gardener");
     await user.click(screen.getByTestId("primary-button"));
-    expect(await screen.findByTestId("error-message")).toHaveTextContent(/no passkey found/i);
+    expect(await screen.findByTestId("error-message")).toHaveTextContent(
+      /device or password manager where you saved your passkey/i
+    );
     expect(screen.getByTestId("primary-button")).toHaveTextContent("Continue");
     expect(screen.queryByRole("button", { name: "Create Account" })).not.toBeInTheDocument();
     await user.click(screen.getByTestId("tertiary-button"));
@@ -626,9 +627,7 @@ describe("Login View - fallback account surfacing", () => {
     await user.click(screen.getByTestId("primary-button"));
     await user.type(screen.getByTestId("username-input"), "mistyped-recovery-name");
     await user.click(screen.getByTestId("primary-button"));
-    expect(mockLoginWithPasskey).toHaveBeenCalledWith("mistyped-recovery-name", {
-      createIfMissing: true,
-    });
+    expect(mockLoginWithPasskey).toHaveBeenCalledWith("mistyped-recovery-name");
 
     // Auth resolves via the device's cached credential under another name.
     mockIsAuthenticated = true;
