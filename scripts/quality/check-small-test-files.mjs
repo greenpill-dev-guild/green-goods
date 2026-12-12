@@ -103,16 +103,27 @@ function closingBracket(code, open) {
 export function classOnlyCases(source) {
   const code = blankNonCode(source);
   const lines = [];
+  // Each case's own call: `it(name, fn)`, the call after `it.skipIf(cond)`, and the call after an
+  // `it.each`/`test.for` table, which runs one case per row from one callback.
+  const calls = [];
   for (const match of code.matchAll(CASE_CALL)) {
-    let open = match.index + match[0].length - 1;
-    // `it.skipIf(cond)(name, fn)`: the case is the call after the condition's.
-    if (/(?:skipIf|runIf)\s*\($/.test(match[0])) open = code.indexOf("(", closingBracket(code, open) + 1);
+    const open = match.index + match[0].length - 1;
+    const conditional = /(?:skipIf|runIf)\s*\($/.test(match[0]);
+    calls.push({ index: match.index, open: conditional ? code.indexOf("(", closingBracket(code, open) + 1) : open });
+  }
+  for (const match of code.matchAll(TABLE_CALL)) {
+    if (match[0].startsWith("describe")) continue;
+    const opener = match.index + match[0].length;
+    const tableEnd = match[1] === "`" ? code.indexOf("`", opener) : closingBracket(code, opener - 1);
+    calls.push({ index: match.index, open: tableEnd < 0 ? -1 : code.indexOf("(", tableEnd + 1) });
+  }
+  for (const { index, open } of calls.sort((left, right) => left.index - right.index)) {
     if (open < 0) continue;
     const end = closingBracket(code, open);
     const matchers = [...code.slice(open, end).matchAll(MATCHER_CALL)].map(([, name]) => name);
     const classOnly = matchers.length > 0 && matchers.every((name) => name === "toHaveClass");
     if (classOnly && !CLASS_ONLY_ALLOWANCE.test(source.slice(open, end))) {
-      lines.push(code.slice(0, match.index).split("\n").length);
+      lines.push(code.slice(0, index).split("\n").length);
     }
   }
   return lines;

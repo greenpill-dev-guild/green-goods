@@ -867,13 +867,28 @@ test("test quality refuses new cases whose every assertion is a class name, unle
     '  expect(chip).toHaveClass("ring-old");',
     "});",
     '// it("commented out", () => { expect(chip).toHaveClass("gone"); });',
+    "it.each(['a', 'b', 'c', 'd'])('styles %s', (name) => {",
+    "  expect(chip).toHaveClass(name);",
+    "});",
+    "test.for([['a'], ['b']])('names %s', ([name]) => {",
+    "  expect(chip).toHaveAccessibleName(name);",
+    "});",
+    "it.each`",
+    "  tone",
+    "  ${'ok'}",
+    "`('tones $tone', ({ tone }) => {",
+    "  expect(chip).toHaveClass(tone);",
+    "});",
+    "describe.each([['dense']])('%s chips', (size) => {",
+    "  it('names the chip', () => expect(chip).toHaveAccessibleName(size));",
+    "});",
   ].join("\n");
-  // Only the class-only cases count: a mixed case, a case with no assertion, a reasoned one and a
-  // commented-out one do not.
-  assert.deepEqual(classOnlyCases(source), [1, 10, 17]);
+  // Only the class-only cases count, a table's one callback included: a mixed case, a case with
+  // no assertion, a reasoned one, a commented-out one and a describe table do not.
+  assert.deepEqual(classOnlyCases(source), [1, 10, 17, 22, 28]);
   assert.deepEqual(
     classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
-    [1, 10, 17].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+    [1, 10, 17, 22, 28].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
   );
 });
 
