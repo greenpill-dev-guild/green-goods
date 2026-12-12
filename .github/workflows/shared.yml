@@ -125,9 +125,45 @@ jobs:
       - name: Setup JavaScript toolchain and dependencies
         uses: ./.github/actions/setup-js
 
-      - name: Run shared tests
+      # Each shard writes its results and coverage to a blob report; the Coverage Floors job merges
+      # both and checks Shared's floors, which a single shard would fail on partial coverage.
+      - name: Run shared tests with coverage
         working-directory: packages/shared
-        run: bun run test --shard ${{ matrix.shard }}
+        run: bun run test --scope all-configured --coverage --shard ${{ matrix.shard }}
+        env:
+          CI: true
+
+      - name: Upload the shard's report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-vitest-blob-${{ strategy.job-index }}
+          path: packages/shared/.vitest-reports/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: Coverage Floors
+    needs: [changes, test]
+    if: needs.changes.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Download the shard reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: shared-vitest-blob-*
+          path: packages/shared/.vitest-reports
+          merge-multiple: true
+
+      - name: Check Shared coverage floors over both shards
+        working-directory: packages/shared
+        run: bun run test --scope all-configured --coverage --mergeReports
         env:
           CI: true
 

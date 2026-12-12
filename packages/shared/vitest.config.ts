@@ -151,6 +151,9 @@ export default defineConfig({
           statements: 68,
         },
       },
+      // A coverage shard sees part of the suite, so the merged report (`--mergeReports`) checks
+      // the floors above instead of each shard (see scripts/dev/package-commands.mjs).
+      ...(process.env.GG_COVERAGE_SHARD === "1" ? { thresholds: undefined } : {}),
     },
     exclude: ["node_modules/", "dist/", "**/*.d.ts"],
     projects: [

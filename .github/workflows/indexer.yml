@@ -26,6 +26,8 @@ on:
       - "scripts/quality/check-source-structure.js"
       - ".github/actions/setup-js/action.yml"
       - ".github/workflows/indexer.yml"
+  # Runs every job, including the contract-event replay, on a chosen branch before it merges.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -87,3 +89,60 @@ jobs:
       - name: Build indexer
         working-directory: packages/indexer
         run: bun run build
+
+  # Mines real Commitment Pooling and CreditRegistry events on an Anvil Arbitrum fork and checks a
+  # local Envio and Postgres index them. It needs the Arbitrum RPC secret and several minutes, so
+  # like the contract fork suites it runs after a merge, only when the validation policy selects
+  # it for the pushed range; a manual run checks a branch before it merges.
+  contract-events:
+    name: Contract Event Replay
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Ask the validation policy whether this push needs the replay
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT_NAME" != "push" || "$BEFORE" =~ ^0+$ ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/quality/select-validation.mjs --intent merge --ci --base "$BEFORE" --head "$GITHUB_SHA" --json > "$RUNNER_TEMP/plan.json"
+          run=$(node -e 'const plan = require(process.argv[1]); console.log(plan.checks.some((check) => check.id === "indexer-contract-events"))' "$RUNNER_TEMP/plan.json")
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [[ "$run" != "true" ]]; then
+            echo "::notice::This push changes no handler, ABI, deployment record or indexer config, so the replay is skipped."
+          fi
+
+      - name: Install Foundry
+        if: steps.select.outputs.run == 'true'
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.7.1
+          cache: false
+
+      - name: Generate indexer code
+        if: steps.select.outputs.run == 'true'
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      # The fork script falls back from ARBITRUM_RPC_URL to an Alchemy key, then to the public RPC.
+      - name: Replay contract events through a local indexer
+        if: steps.select.outputs.run == 'true'
+        working-directory: packages/indexer
+        run: bun run test --scope contract-events
+        env:
+          CI: true
+          ARBITRUM_RPC_URL: ${{ secrets.ARBITRUM_RPC_URL }}
+          ALCHEMY_API_KEY: ${{ secrets.ALCHEMY_API_KEY }}

@@ -42,7 +42,10 @@ function pdf(pages: number): Uint8Array {
   return new TextEncoder().encode(body);
 }
 
-describe.skipIf(!available("pdfinfo"))("document tools with Poppler", () => {
+// Agent CI installs Poppler, so on a GitHub runner a missing pdfinfo fails here instead of skipping.
+const requirePoppler = process.env.GITHUB_ACTIONS === "true";
+
+describe.skipIf(!available("pdfinfo") && !requirePoppler)("document tools with Poppler", () => {
   const tools = createDocumentTools();
 
   it("counts pages within the document budget", async () => {

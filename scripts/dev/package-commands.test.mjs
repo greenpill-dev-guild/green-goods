@@ -39,17 +39,39 @@ test("package test selections retain their actual scope", () => {
   assert.deepEqual(resolve("client", "test", ["--coverage"]).steps[0].args.slice(1), ["vitest", "run", "--coverage"]);
 });
 
-test("Shared CI shards forward through the test wrapper without changing nightly coverage", () => {
+test("Shared CI shards forward through the test wrapper, and coverage shards defer the floors to the merge", () => {
   const unsharded = resolve("shared", "test").steps[0].args;
   for (const shard of ["1/2", "2/2"]) {
     const args = resolve("shared", "test", ["--shard", shard]).steps[0].args;
     assert.deepEqual(args, [...unsharded, "--shard", shard]);
   }
-  assert.ok(!resolve("shared", "test", ["--scope", "all-configured", "--coverage"]).steps[0].args.includes("--shard"));
-  for (const args of [["--shard", "0/2"], ["--shard", "1/3"], ["--shard", "1/2", "--coverage"], ["--shard", "1/2", "--scope", "live"], ["--shard", "1/2", "--testNamePattern", "only"], ["--shard", "1/2", "--exclude", "src/foo.test.ts"]]) {
-    assert.throws(() => resolve("shared", "test", args));
+  const whole = resolve("shared", "test", ["--scope", "all-configured", "--coverage"]).steps[0];
+  assert.ok(!whole.args.includes("--shard"));
+  assert.equal(whole.env.GG_COVERAGE_SHARD, undefined, "an unsharded coverage run checks the floors itself");
+
+  const coverageShard = resolve("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "2/2"]);
+  assert.deepEqual(coverageShard.steps[0].args.slice(1), ["vitest", "run", "--coverage", "--shard", "2/2", "--reporter", "default", "--reporter", "blob"]);
+  assert.equal(coverageShard.steps[0].env.GG_COVERAGE_SHARD, "1");
+  assert.equal(coverageShard.lease.required, true);
+
+  const merge = resolve("shared", "test", ["--scope", "all-configured", "--coverage", "--mergeReports"]);
+  assert.deepEqual(merge.steps[0].args.slice(1), ["vitest", "run", "--merge-reports", "--coverage"]);
+  assert.equal(merge.steps[0].env.GG_COVERAGE_SHARD, undefined);
+  assert.equal(merge.lease.required, false, "merging reports runs no tests");
+
+  for (const args of [
+    ["--shard", "0/2"], ["--shard", "1/3"], ["--shard", "1/2", "--coverage"], ["--shard", "1/2", "--scope", "live"],
+    ["--shard", "1/2", "--scope", "all-configured"], ["--shard", "1/2", "--testNamePattern", "only"], ["--shard", "1/2", "--exclude", "src/foo.test.ts"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "--reporter", "dot"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "src/foo.test.ts"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "--mergeReports"],
+    ["--scope", "all-configured", "--mergeReports"], ["--coverage", "--mergeReports"],
+    ["--scope", "all-configured", "--coverage", "--mergeReports", "src/foo.test.ts"],
+  ]) {
+    assert.throws(() => resolve("shared", "test", args), undefined, args.join(" "));
   }
   assert.throws(() => resolve("client", "test", ["--shard", "1/2"]));
+  assert.throws(() => resolve("client", "test", ["--coverage", "--mergeReports"]));
 });
 
 test("agent default and explicit paths preserve Node and SQLite lanes", () => {
