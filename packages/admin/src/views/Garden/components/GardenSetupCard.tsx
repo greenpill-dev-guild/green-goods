@@ -26,6 +26,8 @@ const STEP_ACTIONS: Partial<Record<GardenSetupStepId, string>> = {
   name: "hub.garden.setup.action.name",
   pools: "hub.garden.setup.action.pools",
   vaults: "hub.garden.setup.action.vaults",
+  jars: "hub.garden.setup.action.jars",
+  commitmentPool: "hub.garden.setup.action.commitmentPool",
 };
 
 const STATUS_BADGES = {
@@ -43,11 +45,13 @@ const PENDING_HINTS = {
 export function GardenSetupPanel({
   gardenId,
   canManage,
+  isOwner,
 }: {
   gardenId: string;
   canManage: boolean;
+  isOwner: boolean;
 }) {
-  const setup = useGardenSetup(gardenId as Address, canManage);
+  const setup = useGardenSetup(gardenId as Address, canManage, isOwner);
   return <GardenSetupCard setup={setup} />;
 }
 
@@ -96,6 +100,8 @@ function GardenSetupRow({ step, setup }: { step: GardenSetupStep; setup: GardenS
     description = formatMessage({ id: PENDING_HINTS[step.pendingOn ?? "update"] });
   } else if (missing && step.fix === "team") {
     description = formatMessage({ id: "hub.garden.setup.hint.team" });
+  } else if (missing && step.fix === "owner") {
+    description = formatMessage({ id: "hub.garden.setup.hint.owner" });
   } else if (missing && step.fix === "waiting") {
     description = formatMessage({ id: "hub.garden.setup.hint.waiting" });
   } else if (missing && step.id === "name" && setup.slug) {
