@@ -27,8 +27,11 @@ import { defineMessages, type NoMessageValues, useIntl } from "react-intl";
 import { FormInfo } from "@/components/Cards";
 import { ImagePreviewDialog } from "@/components/Display";
 import {
+  CameraInput,
+  MediaPickerNotice,
   MediaRulePill,
   type PendingPhotoState,
+  PickerInput,
   SubmissionMediaList,
 } from "@/components/Features/Work";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
@@ -176,8 +179,9 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
-  const uploadSourceRef = useRef<WorkMediaSource | null>(null);
   const isProcessingMedia = processingPhase !== "idle";
+  const actionLimit = (config?.maxImageCount ?? 0) > 0 ? (config?.maxImageCount ?? 0) : Infinity;
+  const visualLimit = Math.min(actionLimit, 10);
   // A pick is processed across awaits while attachments can still be removed, so its limits
   // are checked against what is attached when processing ends, not when it began.
   const attachedRef = useRef({ images, audioNotes });
@@ -203,7 +207,6 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
   }, [images, mediaUrls]);
 
   const handleUploadClick = useCallback((source: WorkMediaSource) => {
-    uploadSourceRef.current = source;
     track("media_upload_clicked", { source, ...getPlatformContext() }, { includeSessionId: false });
     ({ gallery: mediaInputRef, camera: cameraInputRef, documents: documentInputRef })[
       source
@@ -217,25 +220,17 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
     if (onDocumentClickRef) onDocumentClickRef.current = () => handleUploadClick("documents");
   }, [handleUploadClick, onMediaClickRef, onCameraClickRef, onDocumentClickRef]);
 
-  /**
-   * Unified media upload handler for the photo picker, the camera and the documents picker.
-   * Handles mixed image+video selections: validates videos, compresses images,
-   * and appends everything to the existing images[] array.
-   */
-  const handleMediaUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    const source = uploadSourceRef.current ?? "gallery";
+  /** Adds what a picker or the camera returned: checks videos, compresses photos, appends all. */
+  const handleMediaUpload = async (fileArray: File[], source: WorkMediaSource) => {
     const context = getPlatformContext();
     const journeyId = ensureWorkSubmissionJourneyId?.() ?? workSubmissionJourneyId ?? null;
     setVideoError(null);
 
-    if (!files?.length) {
+    if (!fileArray.length) {
       track("media_upload_cancelled", { source, ...context }, { includeSessionId: false });
-      uploadSourceRef.current = null;
       return;
     }
 
-    const fileArray = Array.from(files);
     const safeBatchMetadata = getSafeMediaBatchMetadata(fileArray);
 
     // Every journey event from this pick carries the same facts about where it came from.
@@ -404,9 +399,6 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
 
       // The action's limit and the ten-file cap are on photos and videos, and documents have
       // their own five, so a pick past either keeps what still fits and drops only the extras.
-      const maxCount =
-        config?.maxImageCount && config.maxImageCount > 0 ? config.maxImageCount : Infinity;
-      const visualLimit = Math.min(maxCount, 10);
       const attached = attachedRef.current;
       let visual = attached.images.filter((file) => !isWorkDocument(file)).length;
       let documents = attached.images.length - visual;
@@ -492,8 +484,6 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
     } finally {
       setProcessingPhase("idle");
       setCompressionProgress(0);
-      event.target.value = "";
-      uploadSourceRef.current = null;
     }
   };
 
@@ -559,25 +549,33 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
       <div className="hidden">
         {(
           [
-            [mediaInputRef, "work-media-upload", PHOTO_AND_VIDEO_ACCEPT],
-            [cameraInputRef, "work-media-camera", PHOTO_ACCEPT],
+            [mediaInputRef, "work-media-upload", PHOTO_AND_VIDEO_ACCEPT, "gallery"],
             // Documents have a picker of their own, so the photo picker keeps the photo grid.
-            [documentInputRef, "work-document-upload", WORK_DOCUMENT_ACCEPT],
+            [documentInputRef, "work-document-upload", WORK_DOCUMENT_ACCEPT, "documents"],
           ] as const
-        ).map(([ref, id, accept]) => (
-          <input
+        ).map(([ref, id, accept, source]) => (
+          <PickerInput
             key={id}
-            ref={ref}
+            inputRef={ref}
             id={id}
-            type="file"
             accept={accept}
-            capture={ref === cameraInputRef ? "environment" : undefined}
-            multiple={ref !== cameraInputRef}
-            onChange={handleMediaUpload}
+            surface="work"
+            source={source}
             disabled={isProcessingMedia}
+            onFiles={(files) => void handleMediaUpload(files, source)}
           />
         ))}
+        <CameraInput
+          id="work-media-camera"
+          inputRef={cameraInputRef}
+          accept={PHOTO_ACCEPT}
+          surface="work"
+          disabled={isProcessingMedia}
+          maxPhotos={visualLimit - images.filter((file) => !isWorkDocument(file)).length}
+          onFiles={(files) => void handleMediaUpload(files, "camera")}
+        />
       </div>
+      <MediaPickerNotice surface="work" />
 
       {/* Compression progress */}
       {isProcessingMedia && (
