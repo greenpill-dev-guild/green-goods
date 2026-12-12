@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-07-04",
-    "updated_at": "2026-10-06T09:26:48Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -23,8 +23,7 @@
     "survey_instrument": "survey-instrument.md",
     "onboarding_call": "onboarding-call.md",
     "plan": "plan.todo.md",
-    "eval": "eval.md",
-    "companion_hub": "../../active/commitment-pooling/"
+    "eval": "eval.md"
   },
   "linear": {
     "parentIssue": "PRD-687",
@@ -70,10 +69,9 @@
       "packages/admin",
       "packages/community",
       "packages/client",
-      "docs/docs",
-      ".plans/active/commitment-pooling"
+      "docs/docs"
     ],
-    "depends_on_features": ["commitment-pooling"]
+    "depends_on_features": []
   },
   "notes": [
     "Vocabulary is Need, never problem — code and copy alike (decision #1).",
@@ -462,6 +460,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "PRD-687 remains Backlog. Keep Needs substrate, membership/privacy/pilot gates and Community PWA scope deferred. Join-request delivery and the later PRD-1017 repair are separate; neither establishes every production/pilot gate in this hub. Re-read the current join-request owners before rescoping any overlap. Do not reopen delivered work or promote the broader Needs lanes from this status review."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "The commitment-pooling hub closed in the December plan cleanup; its companion link, surface and dependency are removed. Links to the hub's other files point to a commit-pinned copy; the three contract specs it cites now live in docs/docs/builders/reference."
     }
   ]
 }

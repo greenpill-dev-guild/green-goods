@@ -41,7 +41,7 @@ const ALLOWED_TOP_LEVEL_DIRECTORIES = {
     "strategies",
     "tokens",
   ]),
-  // Grove G0 spike (.plans/ideas/grove, decision 17): execution (Pi Durable), graph (Sigma),
+  // Grove G0 spike (.plans/ideas/green-goods-local, decision 17): execution (Pi Durable), graph (Sigma),
   // model (the Gemma worker and the encoder), sync (the WebRTC direct-sync probe, D56), webmcp
   // (the content-script probe). Entrypoints live outside src/.
   extension: new Set(["execution", "graph", "model", "sync", "webmcp"]),
