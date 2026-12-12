@@ -8,10 +8,15 @@
     "arbitrary-send-eth": {
       "src/accounts/GardenActionRouter.sol": 1,
       "src/accounts/StewardRolePublisher.sol": 1,
+      "src/lib/Settlement/CommandLib.sol": 2,
+      "src/lib/Settlement/LifecycleLib.sol": 1,
       "src/modules/VoucherEndpoint.sol": 1
     },
     "calls-loop": {
       "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 6,
+      "src/lib/CommitmentPooling/SyncLib.sol": 6,
+      "src/lib/Settlement/LifecycleLib.sol": 2,
+      "src/lib/Settlement/PaymentLib.sol": 1,
       "src/modules/CeloSettlement/Base.sol": 2,
       "src/modules/CeloSettlement/Execution.sol": 1,
       "src/modules/CookieJar.sol": 5,
@@ -31,6 +36,7 @@
       "src/tokens/Garden.sol": 4
     },
     "divide-before-multiply": {
+      "src/lib/StringUtils.sol": 4,
       "src/markets/HypercertMarketplaceAdapter.sol": 1,
       "src/modules/SingleAttestationPolicy.sol": 1
     },
@@ -45,6 +51,7 @@
     },
     "incorrect-equality": {
       "src/accounts/StewardRolePublisher.sol": 1,
+      "src/lib/Settlement/PlanLib.sol": 1,
       "src/modules/CeloSettlement/Base.sol": 1,
       "src/registries/ENSMemberNames.sol": 2,
       "src/registries/GreenWill.sol": 1
@@ -117,11 +124,27 @@
       "src/accounts/StewardRolePublisher.sol": 1,
       "src/accounts/StewardSafePublisher.sol": 1,
       "src/accounts/StewardSafeReceiver.sol": 1,
+      "src/lib/CommitmentPooling/AcceptanceLib.sol": 1,
+      "src/lib/CommitmentPooling/CreationLib.sol": 1,
+      "src/lib/CommitmentPooling/CreditLib.sol": 1,
+      "src/lib/CommitmentPooling/ExchangeLib.sol": 1,
+      "src/lib/CommitmentPooling/ServiceOffersLib.sol": 1,
+      "src/lib/CommitmentPooling/TerminalLib.sol": 3,
+      "src/lib/HatsEligibilitySetup.sol": 4,
+      "src/lib/HatsRoleSync.sol": 2,
+      "src/lib/KarmaAccess.sol": 5,
+      "src/lib/KarmaProjects.sol": 4,
+      "src/lib/KarmaUpdates.sol": 3,
+      "src/lib/Settlement/CommandLib.sol": 2,
+      "src/lib/Settlement/LifecycleLib.sol": 1,
+      "src/lib/Settlement/PaymentLib.sol": 1,
+      "src/lib/VoucherService/VoucherEscrowLib.sol": 1,
       "src/modules/CeloSettlement/Base.sol": 1,
       "src/modules/CeloSettlement/Execution.sol": 1,
       "src/modules/Gardens.sol": 16,
       "src/modules/GnosisVoucherAdapter.sol": 2,
       "src/modules/GnosisVoucherEscrow.sol": 2,
+      "src/modules/Hats.sol": 1,
       "src/modules/Octant.sol": 13,
       "src/modules/PasskeyRecoveryExecutor.sol": 1,
       "src/modules/RewardPayer.sol": 1,
@@ -134,7 +157,7 @@
       "src/resolvers/WorkApproval.sol": 1,
       "src/resolvers/Yield.sol": 2,
       "src/strategies/AaveV3ERC4626.sol": 1,
-      "src/tokens/Garden.sol": 3
+      "src/tokens/Garden.sol": 5
     },
     "reentrancy-no-eth": {
       "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 1,
@@ -144,6 +167,7 @@
       "src/modules/CookieJar.sol": 1,
       "src/modules/Gardens.sol": 3,
       "src/modules/GnosisVoucherAdapter.sol": 3,
+      "src/modules/Hats.sol": 1,
       "src/modules/HatsCookieJar.sol": 1,
       "src/modules/Octant.sol": 3,
       "src/modules/Unlock.sol": 1,
@@ -157,9 +181,19 @@
       "src/interfaces/IOctantFactory.sol": 1,
       "src/interfaces/IUnlock.sol": 2
     },
+    "tautology": {
+      "src/lib/StringUtils.sol": 1
+    },
     "timestamp": {
       "src/accounts/CeloGardenAccountRelay.sol": 4,
       "src/accounts/GardenActionRouter.sol": 1,
+      "src/lib/CommitmentPooling/TerminalLib.sol": 1,
+      "src/lib/KarmaUpdates.sol": 1,
+      "src/lib/Settlement/ConfigurationLib.sol": 1,
+      "src/lib/Settlement/LifecycleLib.sol": 2,
+      "src/lib/Settlement/LoanLib.sol": 1,
+      "src/lib/Settlement/PlanLib.sol": 1,
+      "src/lib/VoucherService/VoucherEscrowLib.sol": 2,
       "src/markets/HypercertMarketplaceAdapter.sol": 4,
       "src/modules/CeloSettlement/Admin.sol": 1,
       "src/modules/CeloSettlement/Base.sol": 2,
@@ -181,6 +215,16 @@
     "uninitialized-local": {
       "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 1,
       "src/accounts/CeloGardenAccountRelay.sol": 3,
+      "src/lib/CommitmentPooling/AcceptanceLib.sol": 3,
+      "src/lib/CommitmentPooling/ConfirmLib.sol": 1,
+      "src/lib/CommitmentPooling/CreationChecksLib.sol": 5,
+      "src/lib/CommitmentPooling/CreditLib.sol": 2,
+      "src/lib/CommitmentPooling/RecognitionLib.sol": 3,
+      "src/lib/CommitmentPooling/SyncLib.sol": 1,
+      "src/lib/Settlement/ConfigurationLib.sol": 2,
+      "src/lib/Settlement/LoanLib.sol": 3,
+      "src/lib/Settlement/PaymentLib.sol": 1,
+      "src/lib/Settlement/PlanLib.sol": 5,
       "src/libraries/VoucherRecognitionAllocation.sol": 2,
       "src/markets/HypercertMarketplaceAdapter.sol": 1,
       "src/modules/CeloSettlement/Admin.sol": 2,
@@ -210,6 +254,15 @@
     "unused-return": {
       "src/accounts/StewardRolePublisher.sol": 1,
       "src/accounts/StewardSafeReceiver.sol": 1,
+      "src/lib/CommitmentPooling/ViewsLib.sol": 6,
+      "src/lib/CommitmentPooling/WorkCreditLib.sol": 1,
+      "src/lib/GardenHooks.sol": 5,
+      "src/lib/GardenKarma.sol": 1,
+      "src/lib/Hats.sol": 1,
+      "src/lib/Settlement/FundingLib.sol": 2,
+      "src/lib/Settlement/LoanLib.sol": 1,
+      "src/lib/Settlement/PaymentLib.sol": 2,
+      "src/lib/VoucherService/VoucherServiceOutboxLib.sol": 1,
       "src/libraries/StewardSafeLib.sol": 1,
       "src/modules/CookieJar.sol": 1,
       "src/modules/Gardens.sol": 1,

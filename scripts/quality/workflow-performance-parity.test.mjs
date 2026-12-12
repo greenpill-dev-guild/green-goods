@@ -1155,7 +1155,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.match(slither, /SLITHER_VERSION: "\d+\.\d+\.\d+"/);
   assert.match(slither, /CRYTIC_COMPILE_VERSION: "\d+\.\d+\.\d+"/);
   assert.match(slither, /run: bun run build -- --mode fast/);
-  assert.match(slither, /--filter-paths '\(\^\|\/\)\(lib\|node_modules\|test\|script\)\/\|src\/\(mocks\|vendor\)\/'/);
+  // The first-party src/lib stays in the scan: only dependency lib/ folders are filtered.
+  assert.match(slither, /--filter-paths '\(\^\|\/\)\(\?<!src\/\)\(lib\|node_modules\|test\|script\)\/\|src\/\(mocks\|vendor\)\/'/);
   assert.match(slither, /node scripts\/quality\/check-slither-baseline\.mjs/);
   // A pull request cannot raise a baseline count: CI Gate compares it with the base commit.
   const gate = read(".github/workflows/ci-gate.yml");

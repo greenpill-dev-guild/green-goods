@@ -1,7 +1,8 @@
 name: Slither Weekly
 
 # Once a week, Slither analyzes the contract sources under packages/contracts/src
-# (not lib, node_modules, tests, scripts, mocks or vendored third-party code) and
+# (src/lib included; not dependency lib folders, node_modules, tests, scripts,
+# mocks or vendored third-party code) and
 # holds its findings to scripts/data/slither-baseline.json, which only shrinks.
 # A count above its baseline (per detector and file) turns the run red; nothing on
 # a pull request waits for it. Counts do not name findings, so a fixed finding
@@ -62,13 +63,15 @@ jobs:
         env:
           FOUNDRY_BUILD_INFO: "true"
 
+      # Slither matches the filter against absolute paths. The lookbehind keeps the
+      # first-party src/lib in the scan while dependency lib/ folders stay out.
       - name: Run Slither
         working-directory: packages/contracts
         run: >-
           slither .
           --foundry-ignore-compile
           --foundry-out-directory .generated/foundry/out/default
-          --filter-paths '(^|/)(lib|node_modules|test|script)/|src/(mocks|vendor)/'
+          --filter-paths '(^|/)(?<!src/)(lib|node_modules|test|script)/|src/(mocks|vendor)/'
           --exclude-informational
           --exclude-optimization
           --json "$RUNNER_TEMP/slither.json"

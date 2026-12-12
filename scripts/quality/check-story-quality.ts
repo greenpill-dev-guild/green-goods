@@ -342,6 +342,46 @@ function checkFile(file: string, source: string): Finding[] {
 }
 
 /**
+ * The source with every comment blanked to spaces, keeping line breaks and offsets, so a setting
+ * that is only documented or commented out is not read as live code. Strings are skipped, so a
+ * URL's `//` stays.
+ */
+function maskComments(source: string): string {
+  let out = "";
+  let quote: '"' | "'" | "`" | null = null;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quote) {
+      out += char;
+      if (char === "\\") {
+        out += source[i + 1] ?? "";
+        i += 1;
+      } else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+      out += char;
+      continue;
+    }
+    const end =
+      char === "/" && source[i + 1] === "/"
+        ? source.indexOf("\n", i)
+        : char === "/" && source[i + 1] === "*"
+          ? source.indexOf("*/", i + 2) + 2
+          : -2;
+    if (end === -2) {
+      out += char;
+      continue;
+    }
+    const stop = end <= i ? source.length : end;
+    out += source.slice(i, stop).replace(/[^\n]/g, " ");
+    i = stop - 1;
+  }
+  return out;
+}
+
+/**
  * The stories in one file that opt out of failing on axe violations, keyed
  * `<file>::<export>`, or `<file>::meta` for the file's default meta.
  */
@@ -351,17 +391,18 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
   const keys = new Set<string>();
   const unresolved: Finding[] = [];
 
+  // Only live code counts: a commented-out `a11y: { test: "todo" }` neither opts out nor keeps
+  // a baseline entry alive, and a comment inside a value (`test: "error" /* note, here */`) may
+  // hold a comma or brace. Masking keeps offsets, so lines and owners still match the source.
+  const live = maskComments(source);
   // Keys may be quoted: `"a11y": { "test": "todo" }` opts out just the same.
-  for (const match of source.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
+  for (const match of live.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
     const objectStart = (match.index ?? 0) + match[0].length - 1;
-    const block = extractObjectBlock(source, objectStart)?.block ?? "";
+    const liveBlock = extractObjectBlock(live, objectStart)?.block ?? "";
     const index = match.index ?? 0;
     // Only an exact literal is readable. Anything else (a variable, a call, an interpolated
     // template, an expression continued on the next line) could be "todo" or "off", so it fails
     // rather than pass unlisted. The value runs to the next comma or brace, across lines.
-    // Comments are not part of a value, and one may hold a comma or brace, so the block loses its
-    // comments before values are read: `test: "error" /* note, here */` is readable.
-    const liveBlock = block.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
     const settings = [...liveBlock.matchAll(/(?:\btest|(["'])test\1)\s*:\s*([^,}]*)/g)].map((m) =>
       m[2].trim(),
     );
@@ -378,7 +419,7 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
     // `disable` in parameters and `manual` in globals also stop the test run from failing on axe,
     // so either one set to anything but a literal false is an opt-out too.
     const skipsAxe =
-      /(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block) ||
+      /(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(liveBlock) ||
       [...liveBlock.matchAll(/(?:\b(?:disable|manual)|(["'])(?:disable|manual)\1)\s*:\s*([^,}]*)/g)].some(
         (m) => !/^false(?:\s+as\s+const)?$/.test(m[2].trim()),
       );
@@ -453,7 +494,9 @@ function a11yBaselineFindings(
 async function scanGlobs(patterns: readonly string[]): Promise<string[]> {
   const files = new Set<string>();
   for (const pattern of patterns) {
-    for await (const match of new Glob(pattern).scan({ cwd: REPO_ROOT })) {
+    // `dot` lets wildcards cross hidden folders as well, so stories under
+    // packages/shared/.storybook are read whichever way a Bun version treats the literal segment.
+    for await (const match of new Glob(pattern).scan({ cwd: REPO_ROOT, dot: true })) {
       files.add(match);
     }
   }

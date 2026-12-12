@@ -82,6 +82,12 @@ test("a listed opt-out passes, and a listed story that no longer opts out fails"
   const fixed = check({ [TS_STORY]: story("Plain", "{}") }, [key]);
   assert.equal(fixed.status, 1, fixed.output);
   assert.match(fixed.output, /\[a11y-todo-baseline-stale\] .*Probe\.stories\.ts::Plain no longer skips axe failures/);
+  // A setting that is only commented out or documented is not live, so its entry is stale too.
+  for (const parameters of ['{ /* was a11y: { test: "todo" } */ }', '{\n    // a11y: { test: "todo" },\n  }']) {
+    const commented = check({ [TS_STORY]: story("Plain", parameters) }, [key]);
+    assert.equal(commented.status, 1, `${parameters}\n${commented.output}`);
+    assert.match(commented.output, /\[a11y-todo-baseline-stale\] .*::Plain no longer skips axe failures/);
+  }
 });
 
 test("the preview must keep failing stories on axe violations", () => {
