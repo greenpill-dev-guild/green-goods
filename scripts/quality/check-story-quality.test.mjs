@@ -83,7 +83,7 @@ test("an a11y test value the check cannot read fails, beside the literal control
   }
   const asConst = check({ [TSX_STORY]: story("AsConst", '{ a11y: { test: "error" as const } }') });
   assert.equal(asConst.status, 0, asConst.output);
-  for (const commented of ['{ a11y: { test: "error" /* fail on axe */ } }', '{ a11y: {\n    test: "error", // fail on axe\n  } }']) {
+  for (const commented of ['{ a11y: { test: "error" /* fail on axe */ } }', '{ a11y: { test: "error" /* fail on axe, not warnings } */ } }', '{ a11y: {\n    test: "error", // fail on axe\n  } }']) {
     const result = check({ [TSX_STORY]: story("Commented", commented) });
     assert.equal(result.status, 0, `${commented}\n${result.output}`);
   }
