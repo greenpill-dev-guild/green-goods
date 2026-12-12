@@ -71,10 +71,6 @@ vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", () => ({
   isMeaningfulTxErrorMessage: (message?: string) => Boolean(message),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/vaults", () => ({
   formatTokenAmount: (value: bigint) => String(Number(value) / 1e18),
   getVaultAssetSymbol: (address: string) =>

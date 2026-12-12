@@ -12,6 +12,7 @@
 #   8. A new test file holds at least four cases or says why it needs its own file
 #   9. Shared tests import test-utils leaf modules, not the barrel
 #  10. Solidity tests never read a copied block value after the cheatcode that moves it
+#  11. No test mocks the cn class-merge helper (check-cn-mocks.mjs)
 
 set -euo pipefail
 
@@ -224,6 +225,18 @@ if [ "$BLOCK_READ_STATUS" -eq 1 ]; then
 elif [ "$BLOCK_READ_STATUS" -ne 0 ]; then
   echo "ERROR: Cached block value checker could not run (exit $BLOCK_READ_STATUS)."
   exit "$BLOCK_READ_STATUS"
+fi
+echo ""
+
+# ── Check 11: Mocks of the class-merge helper ───────────────────
+echo "--- Check 11: Mocks of the class-merge helper ---"
+CN_MOCK_STATUS=0
+node "$REPO_ROOT/scripts/quality/check-cn-mocks.mjs" || CN_MOCK_STATUS=$?
+if [ "$CN_MOCK_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$CN_MOCK_STATUS" -ne 0 ]; then
+  echo "ERROR: cn mock checker could not run (exit $CN_MOCK_STATUS)."
+  exit "$CN_MOCK_STATUS"
 fi
 echo ""
 

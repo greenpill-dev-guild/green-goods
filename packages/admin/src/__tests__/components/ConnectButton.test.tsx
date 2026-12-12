@@ -18,10 +18,6 @@ vi.mock("@green-goods/shared/providers/Auth", () => ({
   useAuthState: () => mockUseAuthState(),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@reown/appkit/react", () => ({
   useAppKit: () => ({ open: mockOpen }),
 }));

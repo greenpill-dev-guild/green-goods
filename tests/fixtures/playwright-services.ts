@@ -14,16 +14,11 @@ const PROJECT_APPS: Readonly<Record<string, readonly PlaywrightApp[]>> = {
   "client-ci": ["client"],
   "client-full": ["client"],
   chromium: ["admin"],
-  "chromium-client": ["client"],
-  "critical-path": ["admin", "client"],
-  "iphone-16-pro": ["client"],
-  "mobile-chrome": ["client"],
   "mobile-safari": ["client"],
   "work-exploration": ["client"],
   "pwa-preview": ["client"],
   "passkey-mock": ["client"],
   performance: ["client"],
-  testnet: ["client"],
 };
 
 export function selectedProjectNames(argv: readonly string[]): string[] {
