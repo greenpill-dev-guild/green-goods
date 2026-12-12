@@ -380,7 +380,7 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
     const skipsAxe =
       /(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block) ||
       [...liveBlock.matchAll(/(?:\b(?:disable|manual)|(["'])(?:disable|manual)\1)\s*:\s*([^,}]*)/g)].some(
-        (m) => m[2].trim() !== "false",
+        (m) => !/^false(?:\s+as\s+const)?$/.test(m[2].trim()),
       );
     if (!skipsAxe) continue;
 

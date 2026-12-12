@@ -65,8 +65,14 @@ test("quoted keys, template literals, disable and manual mode all count as opt-o
   });
   assert.equal(manual.status, 1, manual.output);
   assert.match(manual.output, /Probe\.stories\.tsx::Quoted skips axe failures/);
-  const kept = check({ [TSX_STORY]: story("Quoted", "{ a11y: { disable: false } }") });
-  assert.equal(kept.status, 0, kept.output);
+  for (const parameters of ["{ a11y: { disable: false } }", "{ a11y: { disable: false as const } }"]) {
+    const kept = check({ [TSX_STORY]: story("Quoted", parameters) });
+    assert.equal(kept.status, 0, `${parameters}\n${kept.output}`);
+  }
+  const manualOff = check({
+    [TSX_STORY]: story("Quoted", "{}").replace("parameters: {},", "parameters: {},\n  globals: { a11y: { manual: false as const } },"),
+  });
+  assert.equal(manualOff.status, 0, manualOff.output);
 });
 
 test("a listed opt-out passes, and a listed story that no longer opts out fails", () => {
