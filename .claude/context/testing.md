@@ -96,8 +96,9 @@ Five habits keep the suite small and its proof honest:
   must give a reason. A test that is meant to stay off in CI (a live RPC, a model download, a
   local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` in a comment on the skip's
   line or the line above it. A skip used as a value, as in `cond ? describe : describe.skip`, may
-  carry it above the first line of its statement instead, and a condition that reads one name and
-  nothing else may carry it above that name's declaration. `test-quality` fails any other
+  carry it on the first line of its statement or the line above, and a condition that reads one
+  name and nothing else may carry it above that name's declaration, when the file binds that name
+  once with `const` and reads it only in conditions. `test-quality` fails any other
   `skipIf`, `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue,
   owner and expiry.
 - Run the focused file while you work (`bun run test <path>` in the package). Package-wide runs take
@@ -138,9 +139,9 @@ A probe that has to live in the tree for a while is a diagnostic spec, named
 `*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line no more than 90 days
 ahead. `test-quality` fails a diagnostic spec with no such line or a later date, and fails it again
 once the date passes: delete it, or renew the date with the reason it is still needed. No project
-exists for diagnostic specs; name one after its app and run it by path through that app's full
-project, as in `bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts
---project=client-full`, or `--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
+is set aside for diagnostic specs: one named after its app falls in that app's full project, so it
+also runs in a full run. Run it alone by path through that project, as in
+`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or `--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
 project in `playwright.config.ts` needs a caller, a preset in `scripts/dev/test-e2e.js` or a
 workflow step that passes `--project=<name>`, and a commented-out one does not count;
 `workflow-performance-parity.test.mjs` fails a project nothing runs.

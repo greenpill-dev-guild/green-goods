@@ -464,6 +464,9 @@ test("keeps request handling out of the Agent entry file", () => {
     'server?.post("/hook", bodyLimit({ maxSize: 1 }), receive);',
     // A typed binding, an alias, a destructured binding, and a name with a `$` in it.
     "const api: Hono = createServer({ store });\napi.post(path, receive);",
+    "const api: (x: number) => Hono = createServer({ store });\napi.post(path, receive);",
+    "const port = 1, api = createServer({ store });\napi.post(path, receive);",
+    "const api = withRetry(\n  () => createServer({ store }),\n);\napi.post(path, receive);",
     "const server = createServer({ store });\nconst hooks = server;\nhooks.post(path, receive);",
     'const { app: api } = await createServer({ store });\napi.get("/hook", receive);',
     "const [api] = await Promise.all([createServer({ store })]);\napi.post(path, receive);",

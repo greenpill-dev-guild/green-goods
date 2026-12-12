@@ -105,8 +105,9 @@ function boundOnceByConst(code, name) {
 }
 
 // The condition's terms around its outermost `operator` ("&&" or "||"), or undefined when it is not
-// such a chain: a conditional or a comma at the top level, a condition that is itself a function
-// (always truthy; a callback inside a term is fine), or for "&&" an "||" there, which binds looser.
+// such a chain: a conditional or a comma at the top level, an arrow there (the condition is then a
+// function, always truthy; a callback inside a term is fine), or for "&&" an "||" there, which
+// binds looser.
 function topLevelTerms(condition, operator) {
   const terms = [];
   let depth = 0;
@@ -121,8 +122,6 @@ function topLevelTerms(condition, operator) {
       start = at + 2;
       at += 1;
     } else if (depth === 0 && (char === "?" || char === "," || pair === "=>" || (operator === "&&" && pair === "||"))) {
-      return undefined;
-    } else if (depth === 0 && /^function(?![\w$])/.test(condition.slice(at)) && !/[\w$.]$/.test(condition.slice(0, at))) {
       return undefined;
     }
   }
@@ -167,7 +166,7 @@ function allowedAt(source, lineStarts, line) {
  * form. Any other conditional skip needs a `TEST-QUALITY: allow-ci-skip - <reason>` comment on its
  * line or the line above; for a skip used as a value, on the first line of its statement or the
  * line above that; or, when its condition reads one name and nothing else, on that name's
- * declaration.
+ * declaration, if the file binds it once with `const` and only reads it in conditions.
  */
 export function unguardedConditionalSkips(source) {
   const code = codeOnly(source);
@@ -198,7 +197,8 @@ export function unguardedConditionalSkips(source) {
     const line = lineOf(code, at);
     // A skip used as a value may sit lines below its statement's start, as in a wrapped const.
     const statementLine = kind === "skipValue" ? lineOf(code, from + Math.max(0, code.slice(from).search(/\S/))) : line;
-    const onlyName = names.length === 1 ? declared[0] : undefined;
+    // A declaration's reason holds only for a name bound there alone, so the skip reads that value.
+    const onlyName = names.length === 1 && declared.length === 1 && boundOnceByConst(code, declared[0].name) ? declared[0] : undefined;
     const explained =
       allowedAt(source, lineStarts, line) ||
       allowedAt(source, lineStarts, statementLine) ||

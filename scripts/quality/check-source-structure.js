@@ -537,12 +537,15 @@ function isSharedBarrelOrTestFile(filePath) {
 // The Agent's entry wires services and starts the server; coverage leaves it out, so a route
 // registered or a request read there is a boundary no test proves. Handlers live under api/.
 const AGENT_ENTRY = "packages/agent/src/index.ts";
-// The server is any name the entry binds from a value that calls createServer() or builds a Hono
-// app, or that starts from a server it already has (an alias or a sub-app), plus the usual names
-// for one it imports. The binding may carry a type or destructure, and every name in it counts.
-// Any routing call on a server counts, whatever the handler looks like: inline, named, or made by
-// a factory.
-const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+([^=;]+?)\s*=(?![=>])\s*([^;\n]*)/g;
+// The server is any name a `const`, `let` or `var` statement in the entry binds when its value,
+// read to the statement's semicolon, calls createServer() or builds a Hono app, or starts from a
+// server it already has (an alias or a sub-app); plus the usual names for one it imports. The
+// binding may carry a type or destructure, and every name in it, or in a later declarator of the
+// same statement, counts. A server bound some other way, such as assigned after a bare `let`, is
+// not followed. Any routing call on a server counts, whatever the handler looks like: inline,
+// named, or made by a factory.
+const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+([^;]+?)\s*=(?![=>])\s*([^;]*)/g;
+const LATER_DECLARATOR = /,\s*([A-Za-z_$][\w$]*)\s*(?::[^=,;]*)?=(?![=>])/g;
 const BUILDS_SERVER = /(?<![.\w$])createServer\s*\(|(?<![.\w$])new\s+Hono\b/;
 const NAME = /(?<![.\w$])[A-Za-z_$][\w$]*/g;
 const ROUTING_METHODS = "get|post|put|patch|delete|all|on|use|route|options|head|basePath|mount";
@@ -557,7 +560,8 @@ function serverNames(source) {
     for (const { binding, value } of declarations) {
       const from = /^(?:await\s+)?([A-Za-z_$][\w$]*)(?![\w$])/.exec(value)?.[1];
       if (!BUILDS_SERVER.test(value) && !servers.has(from)) continue;
-      for (const [name] of binding.matchAll(NAME)) {
+      const later = [...value.matchAll(LATER_DECLARATOR)].map(([, name]) => name);
+      for (const name of [...[...binding.matchAll(NAME)].map(([match]) => match), ...later]) {
         if (!servers.has(name)) {
           servers.add(name);
           grew = true;

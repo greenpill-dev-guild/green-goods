@@ -1098,7 +1098,7 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     // function, always truthy, is declined.
     ["a callback in a skipIf", [`const requireTool = ${flag};`, 'it.skipIf(!tools.every((t) => has(t)) && !requireTool)("a", () => {});'], []],
     ["a callback in a runIf", [`const requireTool = ${flag};`, 'it.runIf(tools.some((t) => has(t)) || requireTool)("a", () => {});'], []],
-    ["a function condition", [`const requireTool = ${flag};`, 'it.skipIf(async function () { return !hasTool && !requireTool; })("a", () => {});'], [2]],
+    ["an async arrow condition", [`const requireTool = ${flag};`, 'it.skipIf(async () => !hasTool && !requireTool)("a", () => {});'], [2]],
   ]) {
     assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
   }
@@ -1115,9 +1115,10 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     ["on a block comment's inner line", ["/*", ` * ${reason} */`, plain], []],
     ["on a template's inner line", ["const note = `", ` * ${reason}`, `\`; ${plain}`], [3]],
     // A reason on a declaration excuses a condition that reads only that name. One that reads more
-    // names needs its reason on the skip, and a skip used as a value may carry it above the first
-    // line of its statement.
+    // names, or one bound again, needs its reason on the skip, and a skip used as a value may carry
+    // it on or above the first line of its statement.
     ["the one name's declaration", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!hasTemporal)("a", () => {});'], []],
+    ["a name bound again", [`// ${reason}`, "const hasTool = probe();", "function check() {", "  const hasTool = other();", '  it.skipIf(!hasTool)("a", () => {});', "}"], [5]],
     ["one name of two", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!ffmpeg && hasTemporal)("a", () => {});'], [4]],
     ["a statement's first line", [`// ${reason}`, "const describeLocal =", '  process.env.LOCAL === "1" ? describe : describe.skip;'], []],
   ]) {
