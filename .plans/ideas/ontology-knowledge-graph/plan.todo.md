@@ -58,9 +58,9 @@ cycle and no assignee. The pull request for a phase names that phase's issue.
 | FR3 Loop and season steps | `state_api` | 1a.4 | ✅ committed; push checks pass |
 | FR4 Roles outside a garden | `state_api` | 1a.5 | ✅ committed; push checks pass |
 | FR5 Label pairs | `state_api` | 1a.6 | ✅ committed; push checks pass |
-| FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ⏳ |
-| FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ⏳ |
-| FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ⏳ |
+| FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ✅ 110 seed records pass the private checker (16 tests); its move into dev-surfaces waits on a branch |
+| FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ✅ five rows under Results; relationship statuses (2.4) wait on the maintainer |
+| FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ✅ library approved (d3-force), page generated, captures taken; the maintainer's walk is pending |
 
 ## Start Gate
 
@@ -251,15 +251,15 @@ roles (D31); the knowledge agent drafting and maintaining records (D18, O4).
 
 | Lens | Answered with sources, or the gap |
 |---|---|
-| Community | |
-| Marketing | |
-| Growth | |
-| Research | |
-| Product | |
+| Community | Answered in part, 12 December 2026: both pilots' progress and hard parts, with sources (the public brief and public garden pages). Gap: what the pilots said about onboarding is not in the graph, one pilot's onboarding stage is unset, person stages are not recorded. |
+| Marketing | Answered in part: the one story of Green Goods and one pilot's record-backed story, with sources. Gap: no story for the second pilot, no brand asset records, no comparison across materials. |
+| Growth | Answered in part: five funds in Weave's catalog line up with contacts, and the named platform has two contacts. Gap: no relationship status is confirmed and no match is recorded, so nothing can be ranked first. |
+| Research | Answered in part: how the shared protocol layer and the local flow fit, from the brief, and the ten integrations. Gap: no methodology or standard records; Protocol is a phase 1b term. |
+| Product | Named gap: the brief's claim table is the only source in the graph; stability and QA evidence live in the QA catalog, Linear and PostHog. |
 
 ## Validation
 
 - [x] `node --test scripts/quality/check-ontology.test.mjs` (110 pass at `6d328fe7f`)
 - [x] `bun run check --only ontology` (all guards pass, 0 baselined findings)
 - [x] The checks `bun run check --plan -- --intent push` selects (10 of 10 at `1bc5da428`)
-- [ ] The private checker's own tests (phase 2)
+- [x] The private checker's own tests (phase 2): 16 pass, and the seed passes lint
