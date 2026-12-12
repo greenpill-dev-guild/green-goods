@@ -88,7 +88,8 @@ Five habits keep the suite small and its proof honest:
   runtime feature, AND the skip with a runner flag, as in
   `describe.skipIf(!hasFfmpeg && !requireFfmpeg)` with
   `const requireFfmpeg = process.env.GITHUB_ACTIONS === "true"`: a runner then runs the test, and a
-  missing tool fails it. A test that is meant to stay off in CI (a live RPC, a model download, a
+  missing tool fails it. `runIf` has the opposite sense, so it ORs the flag in:
+  `it.runIf(hasFfmpeg || requireFfmpeg)`. A test that is meant to stay off in CI (a live RPC, a model download, a
   local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` on the skip, the line
   above it, or the declaration its condition reads. `test-quality` fails any other `skipIf`,
   `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue, owner and

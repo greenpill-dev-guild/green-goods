@@ -14,7 +14,7 @@ const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "../..");
 
 // `.skipIf(cond)` and `.runIf(cond)`: the condition is the call's argument.
-const CONDITIONAL_CALL = /\.\s*(?:skipIf|runIf)\s*\(/g;
+const CONDITIONAL_CALL = /\.\s*(skipIf|runIf)\s*\(/g;
 // `describe.skip` used as a value, as in `cond ? describe : describe.skip`. A direct `.skip(` call
 // is Check 2's: it needs an issue, an owner and an expiry.
 const SKIP_VALUE = /(?<![.\w$])(?:describe|it|test)\s*\.\s*skip\b(?!\s*\()/g;
@@ -65,9 +65,11 @@ function allowedAt(lines, line) {
 
 /**
  * The 1-based lines of conditional skips that could drop a test on a CI runner without saying so.
- * A skip passes when its condition is a plain `&&` chain holding `!flag`, where `flag` is declared
- * as `process.env.GITHUB_ACTIONS === "true"` (or `CI`): on a runner that condition is false, so the
- * test runs and a missing tool fails it. Any other conditional skip needs a
+ * `flag` below is a name declared as `process.env.GITHUB_ACTIONS === "true"` (or `CI`). A `skipIf`
+ * passes when its condition is a plain `&&` chain holding `!flag`: on a runner that is false, so
+ * the test runs and a missing tool fails it. A `runIf` has the opposite sense and passes when its
+ * condition is a plain `||` chain holding `flag` itself, which is true on a runner. `describe.skip`
+ * used as a value has no such form. Any other conditional skip needs a
  * `TEST-QUALITY: allow-ci-skip - <reason>` comment on its line, the line above, or the declaration
  * of a name its condition reads.
  */
@@ -77,29 +79,28 @@ export function unguardedConditionalSkips(source) {
   const sites = [];
   for (const match of code.matchAll(CONDITIONAL_CALL)) {
     const open = match.index + match[0].length - 1;
-    sites.push({ at: match.index, from: open + 1, to: pastClosingBracket(code, open) - 1 });
+    sites.push({ kind: match[1], at: match.index, from: open + 1, to: pastClosingBracket(code, open) - 1 });
   }
   for (const match of code.matchAll(SKIP_VALUE)) {
     // The statement so far: back to the last statement or block boundary.
     const from = Math.max(...[";", "{", "}"].map((mark) => code.lastIndexOf(mark, match.index))) + 1;
-    sites.push({ at: match.index, from, to: match.index });
+    sites.push({ kind: "skipValue", at: match.index, from, to: match.index });
   }
   const unguarded = [];
-  for (const { at, from, to } of sites.sort((a, b) => a.at - b.at)) {
+  for (const { kind, at, from, to } of sites.sort((a, b) => a.at - b.at)) {
     const condition = code.slice(from, to);
     const declared = [...new Set(condition.match(IDENTIFIER) ?? [])]
       .map((name) => ({ name, value: declaredValue(code, name) }))
       .filter(({ value }) => value);
-    const failsOnRunner =
-      !/\|\||\?/.test(condition) &&
-      declared.some(
-        ({ name, value }) =>
-          new RegExp(`!\\s*${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(condition) &&
-          RUNNER_FLAG.test(source.slice(value.start, value.end)),
-      );
+    const flags = declared.filter(({ value }) => RUNNER_FLAG.test(source.slice(value.start, value.end)));
+    const negated = ({ name }) => new RegExp(`!\\s*${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(condition);
+    // skipIf(a && !flag) is false on a runner; runIf(a || flag) is true there. Either way it runs.
+    const runsOnRunner =
+      (kind === "skipIf" && !/\|\||\?/.test(condition) && flags.some(negated)) ||
+      (kind === "runIf" && !/&&|\?/.test(condition) && flags.some((flag) => !negated(flag)));
     const line = lineOf(code, at);
     const explained = allowedAt(lines, line) || declared.some(({ value }) => allowedAt(lines, lineOf(code, value.at)));
-    if (!failsOnRunner && !explained) unguarded.push(line);
+    if (!runsOnRunner && !explained) unguarded.push(line);
   }
   return [...new Set(unguarded)];
 }
@@ -139,8 +140,8 @@ function main() {
     }
     if (skips.length > 0) {
       console.error(
-        'A conditional skip must not drop a test on a CI runner unseen. Add `&& !flag` to its condition, with `flag` declared as process.env.GITHUB_ACTIONS === "true", ' +
-          "so a runner runs the test, or say why it may skip there with // TEST-QUALITY: allow-ci-skip - <reason>:",
+        'A conditional skip must not drop a test on a CI runner unseen. With `flag` declared as process.env.GITHUB_ACTIONS === "true", write skipIf(missing && !flag) ' +
+          "or runIf(present || flag) so a runner runs the test, or say why it may skip there with // TEST-QUALITY: allow-ci-skip - <reason>:",
       );
       for (const location of skips) console.error(`- ${location}`);
     }

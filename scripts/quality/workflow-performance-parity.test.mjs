@@ -1039,14 +1039,21 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     'it.skipIf(!hasTemporal)("reads its reason from the declaration", () => {});',
     '// it.skipIf(!hasFfmpeg)("commented out", () => {});',
     'const text = "it.skipIf(!hasFfmpeg)";',
+    'it.runIf(hasFfmpeg || requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg && !requireFfmpeg)("never runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || !requireFfmpeg)("drops on a runner without ffmpeg", () => {});',
+    'it.skipIf(!hasFfmpeg && requireFfmpeg)("skips on a runner without ffmpeg", () => {});',
     // Joined here so the governed-skip check does not read this fixture as a real skip.
     `${["it", "skip"].join(".")}("a direct skip belongs to the governed-skip check", () => {});`,
   ].join("\n");
   // Line 3 cannot skip on a runner. Line 4 has no runner flag, line 5 joins it with ||, and line 7
   // uses the flag to skip on a runner rather than to run there. Line 9 gives a reason on the line
   // above; line 10 gives none; line 12's reason is a TODO. Line 15 reads the reason on its
-  // condition's declaration. A comment, a string and a direct skip call are not conditional skips.
-  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12]);
+  // condition's declaration. A comment and a string are not conditional skips. `runIf` has the
+  // opposite sense: line 18 runs on a runner, line 19 never does, line 20 negates the flag, and
+  // line 21 is a skipIf holding the flag unnegated, which skips there. A direct skip call (line 22)
+  // is not a conditional skip.
+  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21]);
 });
 
 test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
