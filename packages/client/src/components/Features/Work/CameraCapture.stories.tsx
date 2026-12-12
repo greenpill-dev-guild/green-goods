@@ -204,6 +204,29 @@ export const CameraBlockedDesktopSteps: Story = {
   },
 };
 
+/** The browser's prompt closed without an answer: it can ask again, so Try Again comes first. */
+export const PromptDismissed: Story = {
+  beforeEach: withCamera("prompt", refused),
+  play: async () => {
+    await expect(await screen.findByText("Camera not allowed yet")).toBeVisible();
+    await expect(screen.queryByText(/Site settings/)).not.toBeInTheDocument();
+    await expect(screen.getByRole("button", { name: "Try Again" })).toBeVisible();
+  },
+};
+
+/** The camera stopped mid-session (another app took it): it says so, and keeps the photos. */
+export const CameraStopped: Story = {
+  beforeEach: withCamera("granted", async () => fakeCameraStream()),
+  play: async () => {
+    await takePhotos(1);
+    const preview = screen.getByLabelText("Camera preview") as HTMLVideoElement;
+    const [track] = (preview.srcObject as MediaStream).getVideoTracks();
+    track.dispatchEvent(new Event("ended"));
+    await expect(await screen.findByText("The camera stopped")).toBeVisible();
+    await expect(screen.getByText("1 photo")).toBeVisible();
+  },
+};
+
 /** No camera could start, as when another app holds it: try again, or the phone's camera. */
 export const CameraUnavailable: Story = {
   beforeEach: withCamera("granted", () =>

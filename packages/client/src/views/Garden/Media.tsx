@@ -12,11 +12,11 @@ import {
   isVideoFile,
   isWorkDocument,
   isWorkMedia,
-  validateWorkAttachments,
   validateWorkVideo,
   WORK_DOCUMENT_ACCEPT,
   WORK_DOCUMENT_MAX_COUNT,
   type WorkMediaSource,
+  fitWorkAttachments,
 } from "@green-goods/shared/modules/work/media-processing";
 import { prepareWorkSubmission } from "@green-goods/shared/modules/work/submission-flow";
 import type { Action } from "@green-goods/shared/types/domain";
@@ -397,44 +397,28 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         newFiles.push(processed);
       }
 
-      // The action's limit and the ten-file cap are on photos and videos, and documents have
-      // their own five, so a pick past either keeps what still fits and drops only the extras.
+      // Every limit in one pass: the action's limit and the ten-file cap on photos and videos,
+      // the five documents, and the sizes. Only a file that fits takes a slot, so a pick past any
+      // of them keeps what still fits and drops only the extras.
       const attached = attachedRef.current;
-      let visual = attached.images.filter((file) => !isWorkDocument(file)).length;
-      let documents = attached.images.length - visual;
-      let droppedDocuments = 0;
-      const keptFiles = newFiles.filter((file) => {
-        if (!isWorkDocument(file)) {
-          visual += 1;
-          return visual <= visualLimit;
-        }
-        documents += 1;
-        if (documents <= WORK_DOCUMENT_MAX_COUNT) return true;
-        droppedDocuments += 1;
-        return false;
+      const fit = fitWorkAttachments(attached.images, newFiles, attached.audioNotes, {
+        pendingHeic: "accept",
+        maxVisual: visualLimit,
       });
-      const droppedCount = newFiles.length - keptFiles.length;
-      if (
-        validateWorkAttachments([...attached.images, ...keptFiles], attached.audioNotes, 0, {
-          pendingHeic: "accept",
-        }).length
-      ) {
-        // Nothing from this pick is added, and the limits say why; trying again cannot help.
-        toastService.error({
-          title: intl.formatMessage(limitMessages.notAdded, { dropped: newFiles.length }),
-          message: intl.formatMessage(limitMessages.limits),
-        });
-        return;
-      }
-      setImages((prev) => [...prev, ...keptFiles]);
+      const fitting = fit.kept;
+      const droppedCount = fit.dropped.length;
+      if (fitting.length > 0) setImages((prev) => [...prev, ...fitting]);
 
       if (droppedCount > 0) {
         // Each limit the pick ran past gets its own sentence, so no dropped file goes unexplained.
+        const byCount = ["visual-limit", "media-count", "document-count"];
         const limits = [
-          droppedCount > droppedDocuments &&
+          fit.reasons.some((reason) => reason === "visual-limit" || reason === "media-count") &&
             intl.formatMessage(limitMessages.actionLimit, { max: visualLimit }),
-          droppedDocuments > 0 &&
+          fit.reasons.includes("document-count") &&
             intl.formatMessage(limitMessages.documentLimit, { max: WORK_DOCUMENT_MAX_COUNT }),
+          fit.reasons.some((reason) => !byCount.includes(reason)) &&
+            intl.formatMessage(limitMessages.limits),
         ];
         toastService.info({
           title: intl.formatMessage(limitMessages.notAdded, { dropped: droppedCount }),
@@ -443,22 +427,24 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         });
       }
 
-      track(
-        "media_upload_complete",
-        {
-          // What the pick added; files past a limit count only in droppedCount.
-          count: keptFiles.length,
-          imageCount: keptFiles.filter((file) => !isVideoFile(file) && !isWorkDocument(file))
-            .length,
-          videoCount: keptFiles.filter((file) => isVideoFile(file)).length,
-          documentCount: keptFiles.filter((file) => isWorkDocument(file)).length,
-          conversionCount: normalized.converted.length,
-          rejectedCount: normalized.rejected.length,
-          droppedCount,
-          ...context,
-        },
-        { includeSessionId: false }
-      );
+      // A pick that added nothing is no upload; its toast has said why.
+      if (fitting.length > 0)
+        track(
+          "media_upload_complete",
+          {
+            // What the pick added; files past a limit count only in droppedCount.
+            count: fitting.length,
+            imageCount: fitting.filter((file) => !isVideoFile(file) && !isWorkDocument(file))
+              .length,
+            videoCount: fitting.filter((file) => isVideoFile(file)).length,
+            documentCount: fitting.filter((file) => isWorkDocument(file)).length,
+            conversionCount: normalized.converted.length,
+            rejectedCount: normalized.rejected.length,
+            droppedCount,
+            ...context,
+          },
+          { includeSessionId: false }
+        );
     } catch (error) {
       track(
         "media_upload_failed",

@@ -92,10 +92,10 @@ export interface ProofComposerController {
   readiness: (beat: ProofBeat) => ProofReadiness;
   toggleCredit: (address: Address) => void;
   toggleRecording: () => void;
-  /** `overLimit`: the pick would take the proof past its document or size limit, so none of it was added. */
+  /** `droppedCount`: files left out because they would take the proof past its document or size limit; the rest were added. */
   pick: (
     files: FileList | File[] | null
-  ) => Promise<{ rejectedCount: number; overLimit?: boolean }>;
+  ) => Promise<{ rejectedCount: number; droppedCount?: number }>;
   removeMedia: (index: number) => void;
   removeAudio: (index: number) => void;
   submit: () => Promise<boolean>;

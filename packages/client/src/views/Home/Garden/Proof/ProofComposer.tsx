@@ -166,25 +166,26 @@ export function ProofComposer() {
         : { kind: "needed" };
 
   const pick = async (files: FileList | File[] | null) => {
-    const { rejectedCount, overLimit } = await controller.pick(files);
-    if (overLimit) {
-      toastService.error({
-        title: formatMessage(
-          { id: "app.garden.upload.truncatedTitle" },
-          { dropped: files?.length ?? 0 }
+    const { rejectedCount, droppedCount = 0 } = await controller.pick(files);
+    if (rejectedCount === 0 && droppedCount === 0) return;
+    // One toast for every file left out: what fit was added, and each reason gets a sentence.
+    const reasons = [
+      droppedCount > 0 && formatMessage({ id: "app.garden.attachments.invalid" }),
+      rejectedCount > 0 &&
+        formatMessage(
+          { id: "app.garden.upload.unsupportedMediaMessage" },
+          { count: rejectedCount }
         ),
-        message: formatMessage({ id: "app.garden.attachments.invalid" }),
-        context: "mediaUpload",
-      });
-      return;
-    }
-    if (rejectedCount === 0) return;
+    ];
     toastService.info({
-      title: formatMessage({ id: "app.garden.upload.unsupportedMediaTitle" }),
-      message: formatMessage(
-        { id: "app.garden.upload.unsupportedMediaMessage" },
-        { count: rejectedCount }
-      ),
+      title:
+        droppedCount > 0
+          ? formatMessage(
+              { id: "app.garden.upload.truncatedTitle" },
+              { dropped: droppedCount + rejectedCount }
+            )
+          : formatMessage({ id: "app.garden.upload.unsupportedMediaTitle" }),
+      message: reasons.filter(Boolean).join(" "),
       context: "mediaUpload",
     });
   };

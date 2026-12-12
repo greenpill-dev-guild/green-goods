@@ -25,7 +25,7 @@ export interface CameraInputProps {
   disabled?: boolean;
   /** How many more photos the step can hold; the in-app camera stops there. */
   maxPhotos?: number;
-  /** The photos taken here, or the one the phone's camera app returned. */
+  /** The photos taken here, or the one the phone's camera app returned; empty on a cancel. */
   onFiles: (files: File[]) => void;
 }
 
