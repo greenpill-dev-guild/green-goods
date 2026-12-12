@@ -5,7 +5,7 @@
  * The parts a mint starts on other chains: a steward Safe on Gnosis and a settlement account on Celo.
  */
 
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { ContractFunctionExecutionError, ContractFunctionZeroDataError } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "../../../modules/app/logger";
@@ -18,8 +18,14 @@ const HATS = "0x3333333333333333333333333333333333333333";
 const SETTLEMENT = "0x4444444444444444444444444444444444444444";
 const BOOTSTRAP = "0x5555555555555555555555555555555555555555";
 const SOMEONE = "0x6666666666666666666666666666666666666666";
+const JARS = "0x7777777777777777777777777777777777777777";
+const POOLING = "0x8888888888888888888888888888888888888888";
 
 const mockReadContract = vi.fn();
+const mockSend = Object.assign(
+  vi.fn(async () => "0xabc"),
+  { authMode: "wallet" }
+);
 
 vi.mock("../../../utils/blockchain/contracts", () => ({
   CommitmentPoolingModuleABI: [],
@@ -32,17 +38,20 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
     settlementModule: SETTLEMENT,
     greenGoodsENS: SOMEONE,
     gardensModule: SOMEONE,
-    cookieJarModule: SOMEONE,
-    commitmentPoolingModule: SOMEONE,
+    cookieJarModule: JARS,
+    commitmentPoolingModule: POOLING,
     octantModule: SOMEONE,
   })),
 }));
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({ useCurrentChain: () => 42161 }));
 vi.mock("../../../hooks/blockchain/useContractTxSender", () => ({
-  useContractTxSender: () => vi.fn(),
+  useContractTxSender: () => mockSend,
 }));
 vi.mock("../../../hooks/app/useToastAction", () => ({
-  useToastAction: () => ({ executeWithToast: vi.fn() }),
+  useToastAction: () => ({ executeWithToast: (run: () => Promise<unknown>) => run() }),
+}));
+vi.mock("../../../modules/app/sendActAnalytics", () => ({
+  recordSendAct: (_context: unknown, run: () => Promise<unknown>) => run(),
 }));
 vi.mock("react-intl", () => ({ useIntl: () => ({ formatMessage: () => "" }) }));
 
@@ -85,15 +94,20 @@ function chainAnswers(overrides: Record<string, unknown> = {}) {
   });
 }
 
-async function readSteps(isOwner = false) {
+async function renderSetup(isOwner = false) {
   const { result } = renderHookWithQueryClient(() => useGardenSetup(GARDEN, true, isOwner));
   await waitFor(() => expect(result.current.steps.length).toBeGreaterThan(0));
-  return result.current;
+  return result;
+}
+
+async function readSteps(isOwner = false) {
+  return (await renderSetup(isOwner)).current;
 }
 
 describe("useGardenSetup", () => {
   beforeEach(() => {
     mockReadContract.mockReset();
+    mockSend.mockClear();
     warn.mockClear();
   });
 
@@ -125,10 +139,32 @@ describe("useGardenSetup", () => {
       fix: "owner",
     });
 
-    // The jar module makes none for an account from before upgradeable accounts.
+    // The jar module makes none for an account from before upgradeable accounts, and without the
+    // token's answer the card cannot tell, so it offers nothing.
     chainAnswers({ getGardenJars: [], token: [42161n, TOKEN, 5n] });
     const older = await readSteps(true);
     expect(older.steps.map((step) => step.id)).not.toContain("jars");
+    chainAnswers({ getGardenJars: [], firstUpgradeableTokenId: new Error("rate limited") });
+    const unread = await readSteps(true);
+    expect(unread.steps.find((step) => step.id === "jars")).toMatchObject({ status: "unknown" });
+  });
+
+  it("creates the jars through the jar module and the pool as a garden pool", async () => {
+    chainAnswers({ getGardenJars: [], getPoolByGarden: [0n, { garden: ZERO, state: 0 }] });
+    const result = await renderSetup(true);
+
+    await act(() => result.current.finish("jars"));
+    await act(() => result.current.finish("commitmentPool"));
+
+    expect(mockSend).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ address: JARS, functionName: "createGardenJars", args: [GARDEN] })
+    );
+    // `PoolType.Garden` is 0; a protocol pool is registered by the module owner, not from here.
+    expect(mockSend).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ address: POOLING, functionName: "registerPool", args: [GARDEN, 0] })
+    );
   });
 
   it("waits for a Green Goods update, not the team, while no mint opens a settlement account", async () => {

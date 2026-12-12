@@ -101,11 +101,7 @@ interface GardenSetupState {
   missingVaultAsset: Address | null;
 }
 
-async function readGardenSetup(
-  garden: Address,
-  chainId: number,
-  isOwner: boolean
-): Promise<GardenSetupState> {
+async function readGardenSetup(garden: Address, chainId: number): Promise<GardenSetupState> {
   const { publicClient } = createClients(chainId);
   const contracts = getNetworkContracts(chainId);
   const read = async <T>(address: Address, abi: unknown, functionName: string, args: unknown[]) => {
@@ -253,8 +249,9 @@ async function readGardenSetup(
                 getsJars === undefined
                   ? "unknown"
                   : answered(jars, (gardenJars) => gardenJars.length > 0),
-              // The jar module takes the garden's Owner, who pays for the jars.
-              fix: isOwner ? "self" : "owner",
+              // The jar module takes only the garden's Owner, who pays for the jars; the hook turns
+              // this into `self` for an Owner viewing it.
+              fix: "owner",
             } as const,
           ]),
       {
@@ -364,10 +361,10 @@ export function useGardenSetup(
   const { executeWithToast } = useToastAction();
   const [finishing, setFinishing] = useState<GardenSetupStepId | null>(null);
 
-  const queryKey = [...gardensKeys.setup(garden ?? "", chainId), isOwner] as const;
+  const queryKey = gardensKeys.setup(garden ?? "", chainId);
   const query = useQuery({
     queryKey,
-    queryFn: () => readGardenSetup(garden as Address, chainId, isOwner),
+    queryFn: () => readGardenSetup(garden as Address, chainId),
     enabled: Boolean(garden) && canManage,
     staleTime: 60_000,
     retry: false,
@@ -404,16 +401,19 @@ export function useGardenSetup(
     [chainId, executeWithToast, formatMessage, garden, queryClient, queryKey, sendContractTx, state]
   );
 
-  return useMemo(
-    () => ({
-      steps: state?.steps ?? [],
-      needsAttention: Boolean(state?.steps.some((step) => step.status === "missing")),
-      hasPending: Boolean(state?.steps.some((step) => step.status === "pending")),
+  return useMemo(() => {
+    // A part only an Owner can finish is this viewer's to finish when they are the Owner.
+    const steps = (state?.steps ?? []).map((step) =>
+      isOwner && step.fix === "owner" ? { ...step, fix: "self" as const } : step
+    );
+    return {
+      steps,
+      needsAttention: steps.some((step) => step.status === "missing"),
+      hasPending: steps.some((step) => step.status === "pending"),
       slug: state?.slug ?? "",
       isLoading: query.isLoading,
       finishing,
       finish,
-    }),
-    [finish, finishing, query.isLoading, state]
-  );
+    };
+  }, [finish, finishing, isOwner, query.isLoading, state]);
 }
