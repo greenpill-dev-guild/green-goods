@@ -4,7 +4,7 @@
 
 - Owner: Claude (implementing session, 11 December 2026)
 - Branch: `claude/elastic-darwin-6d486c`
-- Status: phase 1a implemented and committed; dependency-backed push checks not yet run
+- Status: phase 1a implemented, committed, and the push checks pass locally
 
 ## What changed
 
@@ -18,14 +18,14 @@
 ## What remains
 
 - The maintainer approves or changes each declared term's wording (all are `proposed`).
-- Dependency-backed push checks (below), then a pull request when the maintainer asks.
+- The QA passes, then a pull request when the maintainer asks.
 
 ## TDD Proof
 
 - RED: `node --test scripts/quality/check-ontology.test.mjs`: the declared-term fixtures failed
   3 of 106 before the checker changed; the role, loop, rendering and formal-anchor fixtures
   failed 4 of 109; the lookup fixture failed 1 of 110.
-- GREEN: the same command passes 110 of 110 at `6d328fe7f`.
+- GREEN: the same command passes 111 of 111 at `1bc5da428` (the relation-kind fixture failed first at `6d328fe7f`).
 - Proof limit: fixtures prove required fields and ids, not that a definition is right.
 
 ## Validation
@@ -43,20 +43,21 @@ Run at `6d328fe7f`, 12 December 2026 (UTC):
 - Through the query module: 58 terms, 29 declared; "shared fund", "certificate", "promise",
   "supporter" and "operator" each resolve to one concept.
 
-Not run here, because this worktree has no installed packages: the Docs site build inside
-`check-ontology.mjs --generate` (the artifacts were written by the same exported function with
-only `generate.mjs --check` as its verifier), `format`, `lint`, `test-quality`,
-`source-structure`, the docs audit, the mermaid parse test, and Shared's typecheck and Vitest
-suite. The selector lists them for the push intent as `blocked:dependencies`.
+After `bun install --frozen-lockfile` (approved by the maintainer), the full generator ran with the
+Docs site build (`[SUCCESS] Generated static files`, every status guide and glossary link resolves),
+and a second run of both generators left the working tree byte-identical. Relation kinds and the
+integrations list were added to the manifest (`dd1fb4d18`), the generated digests refreshed after
+the formatter (`0d1d163d8`), and the declared types moved to `declared-types.ts` to keep `types.ts`
+under its 500-line limit (`1bc5da428`).
 
 ## Validation Receipt
 
-- Tested implementation commit SHA: pending (the dependency-backed checks above have not run)
-- Run at (UTC): pending
-- Exact command(s): pending
-- Result: pending
-- Validated paths: pending
-- Worktree identity command and result: pending
+- Tested implementation commit SHA: `1bc5da428ed32c007138488503708dfb1d23fcdc`
+- Run at (UTC): `2026-12-12T04:57:53Z`
+- Exact command(s): `node scripts/dev/ci-local.js --intent push --test-path shared:src/__tests__/ontology/query.test.ts`
+- Result: passed; 10 fresh passes, 0 reused, 0 unrun (format, lint, test-quality, shared-test 12/12, docs-authority, source-structure, ontology, docs-generated, em-dashes, react-patterns)
+- Validated paths: `packages/shared/src/ontology/**`, `scripts/quality/check-ontology*.mjs`, `scripts/quality/ontology-render.mjs`, generated docs under `docs/`, `.claude/context/ontology.md`
+- Worktree identity command and result: `git status --porcelain=v1 --untracked-files=all -- packages/shared/src/ontology scripts/quality docs .claude/context/ontology.md` → empty
 - Evidence-only diff command and result (if applicable): not applicable
 - Evidence-only worktree-status command and result (if applicable): not applicable
 
