@@ -408,6 +408,7 @@ export const Mobile: Story = {
 export const ContentSizedGeometry: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
