@@ -467,6 +467,9 @@ test("keeps request handling out of the Agent entry file", () => {
     "const api: (x: number) => Hono = createServer({ store });\napi.post(path, receive);",
     "const port = 1, api = createServer({ store });\napi.post(path, receive);",
     "const api = withRetry(\n  () => createServer({ store }),\n);\napi.post(path, receive);",
+    // A declaration inside another one's value, and statements with no semicolons, still count.
+    "const main = async () => {\n  const api = createServer({ store });\n  api.post(path, receive);\n};",
+    "const store = getDB()\nconst api = createServer({ store })\napi.post(path, receive)",
     "const server = createServer({ store });\nconst hooks = server;\nhooks.post(path, receive);",
     'const { app: api } = await createServer({ store });\napi.get("/hook", receive);',
     "const [api] = await Promise.all([createServer({ store })]);\napi.post(path, receive);",

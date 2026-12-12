@@ -543,8 +543,9 @@ const AGENT_ENTRY = "packages/agent/src/index.ts";
 // binding may carry a type or destructure, and every name in it, or in a later declarator of the
 // same statement, counts. A server bound some other way, such as assigned after a bare `let`, is
 // not followed. Any routing call on a server counts, whatever the handler looks like: inline,
-// named, or made by a factory.
-const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+([^;]+?)\s*=(?![=>])\s*([^;]*)/g;
+// named, or made by a factory. The binding and value are read in a lookahead, so a declaration
+// inside another's value, or after one with no semicolon, is still read on its own.
+const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+(?=([^;]+?)\s*=(?![=>])\s*([^;]*))/g;
 const LATER_DECLARATOR = /,\s*([A-Za-z_$][\w$]*)\s*(?::[^=,;]*)?=(?![=>])/g;
 const BUILDS_SERVER = /(?<![.\w$])createServer\s*\(|(?<![.\w$])new\s+Hono\b/;
 const NAME = /(?<![.\w$])[A-Za-z_$][\w$]*/g;

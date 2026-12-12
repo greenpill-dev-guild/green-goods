@@ -141,7 +141,8 @@ ahead. `test-quality` fails a diagnostic spec with no such line or a later date,
 once the date passes: delete it, or renew the date with the reason it is still needed. No project
 is set aside for diagnostic specs: one named after its app falls in that app's full project, so it
 also runs in a full run. Run it alone by path through that project, as in
-`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or `--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
+`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or
+`--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
 project in `playwright.config.ts` needs a caller, a preset in `scripts/dev/test-e2e.js` or a
 workflow step that passes `--project=<name>`, and a commented-out one does not count;
 `workflow-performance-parity.test.mjs` fails a project nothing runs.
