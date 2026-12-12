@@ -13,14 +13,14 @@ source_of_truth:
 
 # Offers Over Time: Durable Series and Repeatable Fulfillment
 
-> Standing commitments (offering the same work over time) were specified in the `commitment-pooling` hub; on 11 December 2026 the hub closed and this file came here because ontology terms depend on it. For the companion documents, see [that hub in Git](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
+> Standing commitments (offering the same work over time) were specified in the `commitment-pooling` hub; on 11 December 2026 the hub closed and this file came here because ontology terms depend on it. Its sibling [contract spec](./commitment-pooling-contract-spec.md) is on this site; for the other companion documents, see [that hub in Git](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Status**: SCOPE LOCKED
 **Locked**: 2026-08-02
 **Owner**: Commitment Pooling architecture
-**Companions**: `commitment-pooling-contract-spec.md`, `uiux-spec.md`, `acceptance-matrix.md`,
-`plan.todo.md`, `status.json`, `pilot-evidence-spec.md`
+**Companions**: [`commitment-pooling-contract-spec.md`](./commitment-pooling-contract-spec.md), [`uiux-spec.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/uiux-spec.md), [`acceptance-matrix.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/acceptance-matrix.md),
+[`plan.todo.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/plan.todo.md), [`status.json`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/status.json), [`pilot-evidence-spec.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/pilot-evidence-spec.md)
 
 This specification is the canonical architecture record for Offers used once or over time inside
 Commitment Pooling. It resolves the durable-identity gap identified in the private Fable

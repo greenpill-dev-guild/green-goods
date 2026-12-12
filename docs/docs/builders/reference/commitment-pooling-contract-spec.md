@@ -15,12 +15,12 @@ source_of_truth:
 
 # Commitment Pooling: Contract Spec
 
-> This contract spec lived in the `commitment-pooling` plan hub until that hub closed on 11 December 2026. The ontology still cites it, so it is published here with only docs-site edits: US spelling, commas for em dashes, escaped characters, current command names and updated paths. The plans, reports and sibling specs it names are in [Git history](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
+> This contract spec lived in the `commitment-pooling` plan hub until that hub closed on 11 December 2026. The ontology still cites it, so it is published here with only docs-site edits: US spelling, commas for em dashes, escaped characters, current command names and updated paths. Its sibling specs are on this site: the [settlement spec](./commitment-pooling-settlement-spec.md), the [standing commitments spec](./commitment-pooling-standing-commitments-spec.md) and the [Commitment Credit spec](./commitment-credit-spec.md). The plans, reports and scripts it names from the hub are in [the hub at commit 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Stage**: `active`
 **Created**: 2026-07-03
-**Companions**: `reports/corrections-log.md` (verified repo facts, exact UIDs and addresses), `uiux-spec.md` (surface flows), `plan.todo.md` (execution plan). This spec is the contract-layer source of truth for the August release build track.
+**Companions**: [`reports/corrections-log.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/reports/corrections-log.md) (verified repo facts, exact UIDs and addresses), [`uiux-spec.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/uiux-spec.md) (surface flows), [`plan.todo.md`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/plan.todo.md) (execution plan). This spec is the contract-layer source of truth for the August release build track.
 
 > **Amendment 2026-08-02 (approved ongoing-Offer architecture; sender-safe idempotency corrected 2026-08-03; supersedes “counts-only standing has no additional Solidity” and acceptance-only Offer capacity)**: the initial module gains a pool-scoped, Offer-only `CommitmentSeries` identity, lifecycle, and event surface. `Commitment`, `CreateCommitmentParams`, and `CommitmentCreated` gain `uint256 commitmentSeriesId` (`0` = Offer once). A non-zero reference means Offer over time and must resolve to an Active series in the same pool whose `currentHolder` is the direct Offer creator; it cannot attach to a Request, Garden claim, or steward-recorded `onBehalfOf` commitment. Series creation also takes a stable, holder-scoped `bytes32 creationRequestKey`; exact request replay returns the first `seriesId` without creating or emitting a second series, while key reuse with a different creation payload reverts. This contract boundary is required because the supported wallet, embedded, and passkey senders expose a hash only after submission and cannot persist signed bytes before broadcast. Series metadata changes are prospective and never rewrite an instance. Initial lifecycle is Active, Resting, or Retired; succession relationships remain follow-on. The owning architecture, indexer, shared-state, saved-Offer, product, trust, and artifact contract is `commitment-pooling-standing-commitments-spec.md`. `Practice` is not a contract or product object.
 >
@@ -28,7 +28,7 @@ source_of_truth:
 
 > **Amendment 2026-07-31 (approved vocabulary alignment; prose-only, no identifier in this spec changes)**: the acting persona noun is **gardener**; "garden member" survives only as the membership predicate (wearer of any of the six garden role hats). "Accepted provider" phrasing converges on **lead provider** / the stored provider garden, and self-confirmation prohibitions are worded contributor-wide, matching `SelfConfirmation` semantics. The §9.3 allocation class keeps identifier `operatorBps`; its prose and drawn label read "steward share". Companion identifier renames live in `commitment-pooling-settlement-spec.md` (2026-07-31 amendment).
 >
-> **Amendment 2026-07-04 (approved)**: the commitment record, `CreateCommitmentParams`, and `CommitmentCreated` gain an additive `bytes32 needUID` reference (0 = none) linking a commitment to the community Need that motivated it. Additive reference field beside `assessmentUID`; no state-machine change; the module stores it as-is and never reads EAS for it. Specced before the August build starts so it ships in the initial deploy, not as an upgrade. Owning spec: `.plans/active/community-interface/spec.md` (§11).
+> **Amendment 2026-07-04 (approved)**: the commitment record, `CreateCommitmentParams`, and `CommitmentCreated` gain an additive `bytes32 needUID` reference (0 = none) linking a commitment to the community Need that motivated it. Additive reference field beside `assessmentUID`; no state-machine change; the module stores it as-is and never reads EAS for it. Specced before the August build starts so it ships in the initial deploy, not as an upgrade. Owning spec: `.plans/backlog/community-interface/spec.md` (§11).
 >
 > **Amendment 2026-07-09 (approved architecture contract)**: commitment domains are optional multi-domain arrays. `uint8[] domains` replaces the singular domain; `uint256[] requiredActionUIDs` is positional with domains when action-bound. `DomainImpact` requires 1–4 unique valid domains and one registered, domain-matching action UID per domain. Action UID `0` is valid in the existing registry; array presence, never a numeric sentinel, expresses whether action binding exists. Other commitment kinds may use no domains and no action UIDs. `CommitmentCreated` emits all immutable creation facts needed by Envio (`domains`, `requiredActionUIDs`, `requiresAssessment`, `metadataCID`, `needUID`). Approval-gated claims gain an indexed request entity, a commitment-keyed request index, and explicit decline/supersede semantics. This is pre-build contract shape, not a storage migration.
 >
@@ -72,7 +72,7 @@ source_of_truth:
 > idempotency; claim, contributor, Work-link, pool-charter/cap, consideration, and register projections
 > converge under reverse delivery; Saved is never rendered before authenticated remote
 > persistence; and `closePool` requires both zero live commitments and zero non-terminal cycles.
-> The machine gate is `bun .plans/active/commitment-pooling/architecture-closure.validate.ts`.
+> The machine gate was the hub's [`architecture-closure.validate.ts`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/architecture-closure.validate.ts), run with `bun`.
 >
 > **Frozen-text conflict surfaced, not rewritten.** Canonical decision 17 says “afterwards the module never reads it” and “Atomic swap acceptance remains out of scope with the transferable-voucher layer.” This amendment preserves that historical text while making `acceptExchange` the sole additive acceptance-time read of B's reference and the sole bilateral exception. Decision 17's post-acceptance no-coupling rule remains verbatim.
 >
@@ -2143,7 +2143,7 @@ GardenAccount implementation, bind the new GardenToken implementation to it, upg
 call `gardenToken.setCommitmentPoolingModule(module)`, and verify that reverse link while pooling
 remains paused.
 
-Post-upgrade ops sequence after that compatibility release (one-shot, lives in `.plans/`, not
+Post-upgrade ops sequence after that compatibility release (one-shot, run from the plan hub, not
 `scripts/`): verify both reverse links, updater preservation, storage, ownership, and every
 chain-2/chain-3 readiness fact while the pooling module remains paused; register the protocol pool
 on the root garden first, enumerate the live
@@ -2698,8 +2698,9 @@ bun script/upgrade.ts commitment-pooling --network arbitrum --tx-plan --sender 0
 # One-shot backfill stays in the plan hub, not scripts/. It reads the deployment
 # artifact, prints one Protocol call for the root plus 12 Garden calls for the non-root
 # members of the live-enumerated 18-garden set, records the root as SKIPPED_PROTOCOL_ROOT, and
-# writes no chain state in dry-run mode.
-bun ../../.plans/active/commitment-pooling/backfill-pools.ts --network arbitrum --dry-run
+# writes no chain state in dry-run mode. The hub closed on 11 December 2026; the script
+# (dry run: --network arbitrum --dry-run) is preserved at
+# https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/backfill-pools.ts
 
 # Post-broadcast targets below are also created by this lane. They run only after separately
 # authorized broadcasts and config address replacement.
@@ -2733,8 +2734,8 @@ registry record before activating the verified module last. `upgrade.ts commitme
 upgrades exactly KarmaGAPModule and WorkApprovalResolver in that dependency order, verifies
 implementation slots and storage baselines, wires the WorkApproval module setter, and merges no
 schema keys. It deliberately excludes GardenToken until a compatible GardenAccount implementation
-can be deployed and bound in a separate reviewed release. `backfill-pools.ts` persists a resumable result artifact at
-`.plans/active/commitment-pooling/artifacts/{chainId}-pool-backfill.json` keyed by garden. It
+can be deployed and bound in a separate reviewed release. [`backfill-pools.ts`](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/backfill-pools.ts) persists a resumable result artifact at
+`artifacts/{chainId}-pool-backfill.json` in the hub folder, keyed by garden. It
 normalizes every enumerated address, records the exact root as `SKIPPED_PROTOCOL_ROOT`, and emits
 no Garden-type call for it; the remaining 17 entries record their Garden registration plan or
 receipt. Dry-run produces a simulation artifact under `.generated/runtime` only, while an
@@ -4059,7 +4060,7 @@ authorization.
 ### `packages/contracts` PR chain 3: live upgrades + backfill
 
 Deliverables: KarmaGAPModule prerequisite upgrade, WorkApprovalResolver bridge (6.5), and a 42161
-broadcast runbook (one-shot ops doc in `.plans/active/commitment-pooling/`, not `scripts/`). The
+broadcast runbook (one-shot ops doc in the plan hub, now in [Git history](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling), not `scripts/`). The
 GardenToken change set (6.3), compatible GardenAccount implementation, protocol pool registration,
 and verified live-garden enumeration remain a separately reviewed follow-up (18 gardens / 17
 non-root at the 2026-08-08 census; execution still enumerates live state).
