@@ -53,7 +53,6 @@
     "@babel/core": "8.1.0",
     "@babel/plugin-transform-runtime": "8.0.6",
     "@babel/runtime": "8.1.0",
-    "@reown/appkit": "1.8.24",
     "@rolldown/plugin-babel": "0.3.0",
     "@storybook/react": "10.6.6",
     "@types/babel__core": "7.20.5",

@@ -43,7 +43,7 @@ vi.mock("../../config/app", () => ({
   ONBOARDED_STORAGE_KEY: "greengoods_user_onboarded",
 }));
 
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

@@ -97,11 +97,7 @@ export class ClientTestHelper {
             current: "mock",
           },
         };
-        localStorage.setItem("wagmi.store", JSON.stringify(wagmiState));
-
-        // Reown AppKit (formerly Web3Modal) keeps its connection under the @w3m prefix.
-        localStorage.setItem("@w3m/connected_connector", '"mock"');
-        localStorage.setItem("@w3m/active_caip_network_id", '"eip155:11155111"');
+        localStorage.setItem("gg.openfort.wagmi.store", JSON.stringify(wagmiState));
       },
       { address, authModeKey: AUTH_STORAGE_KEYS.authMode }
     );

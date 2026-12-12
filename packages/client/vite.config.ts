@@ -41,7 +41,7 @@ const CLIENT_QUERY_MODULES =
   /[\\/]node_modules[\\/]@tanstack[\\/](?:query-core|react-query|react-query-persist-client|query-sync-storage-persister)[\\/]/;
 const CLIENT_VIEM_MODULES = /[\\/]node_modules[\\/](?:viem|ox|abitype)[\\/]/;
 const CLIENT_WALLET_MODULES =
-  /[\\/]node_modules[\\/](?:wagmi|permissionless|@wagmi|@walletconnect|@reown|@safe-global|@coinbase)[\\/]/;
+  /[\\/]node_modules[\\/](?:wagmi|permissionless|@wagmi|@walletconnect|@safe-global|@coinbase)[\\/]/;
 const CLIENT_VITE_RUNTIME_MODULES = /\0vite\/(?:preload-helper|modulepreload-polyfill)\.js/;
 const CLIENT_POSTHOG_MODULES = /[\\/]node_modules[\\/]posthog-js[\\/]/;
 const CLIENT_SENTRY_MODULES = /[\\/]node_modules[\\/]@sentry[\\/]/;
@@ -411,15 +411,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       manifest: true,
       rolldownOptions: {
         treeshake: {
-          // AppKit's React barrel re-exports unused Lit button wrappers. Their
-          // module only creates those wrappers, but its imports register the
-          // entire modal UI eagerly. Keep that UI on AppKit's dynamic path when
-          // none of the wrapper exports are used by the client.
           moduleSideEffects: [
-            {
-              test: /[\\/]@reown[\\/]appkit[\\/]dist[\\/]esm[\\/]src[\\/]library[\\/]react[\\/]components\.js$/,
-              sideEffects: false,
-            },
             // Attestation encoding uses only SchemaEncoder. The SDK and generated contracts
             // declare classes, ABIs and constants; importing their barrels must not retain
             // unused clients, decorated methods and contract factories in the offline shell.
@@ -484,7 +476,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
                 priority: 45,
                 includeDependenciesRecursively: false,
               },
-              // Public read paths use viem without needing Reown/Wagmi UI.
+              // Public read paths use viem without needing wallet UI.
               {
                 name: "vendor-viem",
                 test: CLIENT_VIEM_MODULES,
@@ -529,6 +521,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     resolve: {
       dedupe: ["react", "react-dom", "posthog-js", "@sentry/react"],
       alias: {
+        // WalletConnect imports its optional QR picker dynamically even with showQrModal off.
+        "@reown/appkit/core": resolve(__dirname, "../../scripts/lib/walletconnect-no-modal.ts"),
         "@": resolve(__dirname, "./src"),
         "@green-goods/shared/sentry": resolve(__dirname, "../shared/src/modules/app/sentry.ts"),
         "@green-goods/shared/service-worker": resolve(
@@ -602,8 +596,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @openfort/react/wagmi",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
-        "@green-goods/shared > @reown/appkit-adapter-wagmi",
-        "@reown/appkit/react",
         "@green-goods/shared > @tanstack/query-persist-client-core",
         "@green-goods/shared > @use-gesture/react",
         "@green-goods/shared > @wagmi/core",

@@ -9,7 +9,7 @@ import { getEASConfig, type EASConfig } from "../../config/blockchain";
 import { EASABI } from "../../utils/blockchain/contracts";
 import type { Work } from "../../types/domain";
 import type { Job, WorkJobPayload } from "../../types/job-queue";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { claimWorkJobs, type WorkClaimOptions } from "./execution-state";
 
 type WorkConfirmation = "confirmed" | "reverted" | "unresolved";

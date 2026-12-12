@@ -4,7 +4,7 @@ const reads = vi.hoisted(() => ({ head: vi.fn(), role: vi.fn() }));
 vi.mock("@wagmi/core", () => ({
   getPublicClient: () => ({ getBlockNumber: reads.head, readContract: reads.role }),
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 const hats = "0x3333333333333333333333333333333333333333" as const;
 vi.mock("../../utils/blockchain/garden-hats", () => ({
   fetchHatsModuleAddress: async () => hats,

@@ -20,7 +20,7 @@ const rpc = vi.hoisted(() => ({
   simulateContract: vi.fn(),
 }));
 vi.mock("@wagmi/core", () => ({ getPublicClient: () => rpc }));
-vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 const reserve = "0x1111111111111111111111111111111111111111";
 const token = "0x2222222222222222222222222222222222222222";
 const recipient = "0x3333333333333333333333333333333333333333";

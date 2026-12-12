@@ -19,7 +19,6 @@ const TEST_JAR = "0x1111111111111111111111111111111111111111" as const;
 const TEST_TOKEN = "0x2222222222222222222222222222222222222222" as const;
 const TEST_WALLET = "0x3333333333333333333333333333333333333333" as const;
 
-const mockOpenWallet = vi.fn();
 const mockLoginWithWallet = vi.fn();
 const mockSignOut = vi.fn();
 const authMode = vi.hoisted(() => ({ current: "wallet" as "wallet" | "passkey" }));
@@ -137,10 +136,6 @@ vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", async () => {
     useInViewReveal: () => ({ ref: React.createRef<HTMLElement>(), revealed: true }),
   };
 });
-
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  useAppKit: () => ({ open: mockOpenWallet }),
-}));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => ({
@@ -261,7 +256,6 @@ describe("CookiesPage", () => {
     expect(mockLoginWithWallet).toHaveBeenCalledTimes(1);
     await user.click(within(card).getByRole("button", { name: "Add funds" }));
     expect(mockLoginWithWallet).toHaveBeenCalledTimes(2);
-    expect(mockOpenWallet).not.toHaveBeenCalled();
   });
 
   it("does not offer wallet actions when a listed jar cannot be read", async () => {
@@ -286,7 +280,6 @@ describe("CookiesPage", () => {
     renderPage("/cookies");
     await user.click(await screen.findByRole("button", { name: "Disconnect" }));
     expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(mockOpenWallet).not.toHaveBeenCalled();
   });
 
   // A passkey account is the whole app's session: this page never signs it out.

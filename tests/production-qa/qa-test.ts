@@ -64,7 +64,7 @@ export interface QaCase {
   identity: Identity;
   /** Requests the guard refused, and signatures or sends the wallet refused, in this case. */
   writes: string[];
-  /** Whether this run can authenticate this identity with the Hub’s Openfort wallet flow. */
+  /** Whether this run can authenticate this identity with Openfort. */
   canSignInWithOpenfort: boolean;
   /** The installed App, opened at its start page. */
   openApp(): Promise<Page>;
@@ -206,7 +206,7 @@ export const test = base.extend<
     takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
-    // The Hub's Openfort sign-in requests, let through only when the run holds the identity's key.
+    // Openfort sign-in requests, let through only when the run holds the identity's key.
     const signInRequests: string[] = [];
     let allowed: RegExp[] = [];
     let keptLocal = 0;
@@ -322,7 +322,8 @@ export const test = base.extend<
         publicRpcUrl(profile.chainId)
       );
     }
-    // With the identity's key the wallet signs the Hub's sign-in message (SIWE) and nothing else.
+    // Only the installed App's own main frame can request its Openfort login.
+    const installedApps = new WeakSet<Page>();
     const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
     // The sign-in messages it signed, for a write case's receipt beside its other signatures.
     const signedIn: string[] = [];
@@ -365,12 +366,14 @@ export const test = base.extend<
             ? {
                 account: siweAccount,
                 joinPage: () => writePage?.page,
-                // The Hub's own sign-in always; any other host only as the case's approval names it.
-                sites: async () => [
+                sites: async (mainPage) => [
                   {
                     domain: new URL(profile.hubOrigin).host,
                     origin: new URL(profile.hubOrigin).origin,
                   },
+                  ...(mainPage && installedApps.has(mainPage)
+                    ? [{ domain: new URL(profile.appOrigin).host, origin: profile.appOrigin }]
+                    : []),
                   ...(signer ? await signer.approvedSignInSites() : []),
                 ],
                 onSigned: (site) => signedIn.push(`sign-in ${site.domain}`),
@@ -458,7 +461,11 @@ export const test = base.extend<
         identity,
         writes,
         canSignInWithOpenfort: Boolean(siweAccount),
-        openApp: () => browser.openInstalledApp(profile.appOrigin),
+        openApp: async () => {
+          const app = await browser.openInstalledApp(profile.appOrigin);
+          installedApps.add(app);
+          return app;
+        },
         openSite: (path) => tab(profile.appOrigin, path),
         openHub: (path) => tab(profile.hubOrigin, path),
         broadcasts: signer?.sent ?? gate?.sent ?? [],
@@ -627,13 +634,7 @@ async function signInWithWallet(page: Page, button: Locator): Promise<void> {
   await expect(button.or(otherWays).first(), "the sign-in button").toBeVisible({ timeout: 45_000 });
   if (!(await button.first().isVisible())) await otherWays.click();
   await button.first().click();
-  // With one wallet announced the App and the Hub connect at once; a list may still open.
-  const choice = page.getByText(QA_WALLET_NAME, { exact: true }).first();
-  const listed = await choice
-    .waitFor({ state: "visible", timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (listed) await choice.click();
+  await chooseAnnouncedWallet(page);
 }
 
 /**
@@ -678,15 +679,8 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
-/**
- * Picks the QA wallet in the Hub's Openfort sheet: Other Ways to Sign In, then Connect your wallet.
- * The sheet lists only the wallets the Hub names (packages/shared/src/config/openfort-wagmi.ts), not
- * every wallet the browser announces, so a chooser without the QA wallet fails the case with what
- * it offered instead.
- */
-async function chooseOpenfortWallet(hub: Page): Promise<void> {
-  await hub.getByTestId("other-ways-button").click();
-  await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
+/** Both the App and the Hub offer the announced QA wallet in the Openfort sheet. */
+async function chooseAnnouncedWallet(hub: Page): Promise<void> {
   const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
   // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
   // accessible name is the name twice.
@@ -694,7 +688,7 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
     .getByRole("button")
     .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
   const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
-  await expect(qaWallet.or(named).first(), "the Hub's wallet chooser").toBeVisible({
+  await expect(qaWallet.or(named).first(), "the Openfort wallet chooser").toBeVisible({
     timeout: 30_000,
   });
   // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
@@ -707,7 +701,7 @@ async function chooseOpenfortWallet(hub: Page): Promise<void> {
       .map((text) => text.trim())
       .filter(Boolean);
     throw new Error(
-      `The Hub's wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
+      `The Openfort wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
     );
   }
   await qaWallet.click();
@@ -727,7 +721,11 @@ export async function connectHubWallet(hub: Page): Promise<void> {
     timeout: 45_000,
   });
   if (await walletButton.first().isVisible()) await signInWithWallet(hub, walletButton);
-  else await chooseOpenfortWallet(hub);
+  else {
+    await openfort.click();
+    await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
+    await chooseAnnouncedWallet(hub);
+  }
   await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
 }
 

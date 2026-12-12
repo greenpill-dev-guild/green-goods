@@ -45,7 +45,7 @@ vi.mock("@wagmi/core", () => ({
   getTransactionReceipt: mocks.getTransactionReceipt,
 }));
 vi.mock("wagmi", () => ({ useAccount: () => ({ connector: undefined }) }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../modules/data/karma", () => ({
   getKarmaGardenProjection: mocks.getProjection,
 }));

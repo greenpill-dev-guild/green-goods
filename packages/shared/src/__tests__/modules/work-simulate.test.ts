@@ -115,7 +115,7 @@ describe("work simulation", () => {
 
   it("uses the module defaults when no dependency object is supplied", async () => {
     await expect(simulateWorkSubmission(workParams())).rejects.toThrow(
-      "getWagmiConfig() called before AppKit initialization"
+      "getWagmiConfig() called before wallet provider initialization"
     );
   });
 

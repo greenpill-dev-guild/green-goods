@@ -91,7 +91,6 @@ export function DevAuthProvider({
       createAccount: noop,
       loginWithPasskey: noop,
       loginWithWallet: noopSync,
-      loginWithEmbedded: noopSync,
       signOut: async () => {
         persistMockRole("disconnected");
         const url = new URL(window.location.href);

@@ -93,7 +93,7 @@ await page.addInitScript(({ address, authModeKey }) => {
   // Set auth mode
   localStorage.setItem(authModeKey, "wallet");
 
-  // Mock wagmi state (Reown AppKit)
+  // Mock wagmi state (Openfort)
   const wagmiState = {
     state: {
       connections: {
@@ -106,11 +106,8 @@ await page.addInitScript(({ address, authModeKey }) => {
       current: "mock"
     }
   };
-  localStorage.setItem("wagmi.store", JSON.stringify(wagmiState));
+  localStorage.setItem("gg.openfort.wagmi.store", JSON.stringify(wagmiState));
 
-  // Set AppKit state
-  localStorage.setItem("@w3m/connected_connector", '"mock"');
-  localStorage.setItem("@w3m/active_caip_network_id", '"eip155:11155111"');
 }, { address: "0xAddress", authModeKey: "greengoods_auth_mode" });
 
 // 2. Navigate to authenticated route
@@ -413,10 +410,8 @@ const AUTH_STORAGE_KEYS = {
   rpId: "greengoods_rp_id",              // RP ID for Android compat
 };
 
-// wagmi storage (Reown AppKit)
-"wagmi.store"                             // Connection state
-"@w3m/connected_connector"                // Active connector
-"@w3m/active_caip_network_id"            // Active chain
+// wagmi storage (Openfort)
+"gg.openfort.wagmi.store"                             // Connection state
 ```
 
 **Injection strategy:**
@@ -424,7 +419,7 @@ const AUTH_STORAGE_KEYS = {
 await page.addInitScript(({ address, authModeKey }) => {
   // This runs BEFORE page JavaScript executes
   localStorage.setItem(authModeKey, "wallet");
-  localStorage.setItem("wagmi.store", JSON.stringify(mockState));
+  localStorage.setItem("gg.openfort.wagmi.store", JSON.stringify(mockState));
 }, { address, authModeKey });
 ```
 

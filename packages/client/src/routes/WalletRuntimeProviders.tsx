@@ -1,9 +1,7 @@
-import { AppKitProvider } from "@green-goods/shared/providers/AppKitProvider";
-import { AuthGate } from "@green-goods/shared/providers/AuthGate";
 import { useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
 import { APP_DESCRIPTION } from "@green-goods/shared/config/app";
-import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useApp } from "@green-goods/shared/providers/App";
+import { OpenfortWalletProvider } from "@green-goods/shared/providers/OpenfortWalletProvider";
 import { type ReactNode, useEffect } from "react";
 import { createPwaRoutingConfig } from "@/config/pwaRouting";
 import { WalletRuntimeEffects } from "./WalletRuntimeEffects";
@@ -43,10 +41,8 @@ export default function WalletRuntimeProviders({
   const metadata = {
     name: "Green Goods",
     description: APP_DESCRIPTION,
-    url:
-      typeof window !== "undefined"
-        ? import.meta.env.VITE_APP_URL || window.location.origin
-        : "https://www.greengoods.app",
+    // WalletConnect verifies the origin that starts the pairing.
+    url: typeof window !== "undefined" ? window.location.origin : "https://greengoods.app",
     // Wallet prompts crop the mark to a square.
     icons: ["https://www.greengoods.app/icon-512.png"],
     ...(walletReturnUrl
@@ -55,17 +51,10 @@ export default function WalletRuntimeProviders({
   };
   const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
   return (
-    <AppKitProvider
-      projectId={projectId}
-      metadata={metadata}
-      defaultChainId={DEFAULT_CHAIN_ID}
-      fontFamily={'"Inter", system-ui, sans-serif'}
-    >
-      <AuthGate>
-        <PwaStartupReadySignal />
-        <WalletRuntimeEffects analyticsIdentity={analyticsIdentity} />
-        {children}
-      </AuthGate>
-    </AppKitProvider>
+    <OpenfortWalletProvider projectId={projectId} metadata={metadata}>
+      <PwaStartupReadySignal />
+      <WalletRuntimeEffects analyticsIdentity={analyticsIdentity} />
+      {children}
+    </OpenfortWalletProvider>
   );
 }

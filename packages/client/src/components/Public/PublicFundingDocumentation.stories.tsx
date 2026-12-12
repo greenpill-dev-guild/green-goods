@@ -1,4 +1,4 @@
-import { useAppKit } from "@green-goods/shared/providers/AppKitProvider";
+import { useWalletModal } from "@green-goods/shared/hooks/auth/useWalletModalOpen";
 import { withAdminIdentity } from "../../../../shared/.storybook/decorators";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, mocked, screen, userEvent, waitFor } from "storybook/test";
@@ -51,7 +51,14 @@ const POSITION: PublicEndowmentPosition = {
 
 /** Every write is a local stub. This is interface evidence, never a transaction. */
 function documentationFunding() {
-  mocked(useAppKit).mockReturnValue({ open: fn(), close: fn() });
+  mocked(useWalletModal).mockReturnValue({
+    openProviders: fn(),
+    openWallets: fn(),
+    openProfile: fn(),
+    close: fn(),
+    isOpen: () => false,
+    subscribe: () => () => {},
+  });
   mocked(useUser).mockReturnValue({ primaryAddress: JOURNEY_VIEWER } as ReturnType<typeof useUser>);
   mocked(useEthUsdPrice).mockReturnValue({
     price: 2500n * 10n ** 8n,
@@ -139,7 +146,7 @@ function documentationFunding() {
     refetch: fn(),
   } as unknown as ReturnType<typeof useVaultPreview>);
   return resetHookMocks(
-    useAppKit,
+    useWalletModal,
     useUser,
     useEthUsdPrice,
     useGardenCookieJars,

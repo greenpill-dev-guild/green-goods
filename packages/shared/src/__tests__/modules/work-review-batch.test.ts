@@ -44,7 +44,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readContract: vi.fn(),
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../utils/blockchain/simulation", () => ({ simulateTransaction: vi.fn() }));
 vi.mock("../../modules/data/eas", async (importOriginal) => ({
   ...(await importOriginal<object>()),

@@ -1,5 +1,5 @@
 import { encodeFunctionData, formatEther, parseEventLogs } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { CreateGardenParams } from "../../types/contracts";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import {

@@ -22,7 +22,7 @@ function Ready({ onWorkspaceReady }: { onWorkspaceReady?: () => void }) {
 }
 
 function Exploding(): never {
-  throw new Error("AppKitProvider requires a browser environment");
+  throw new Error("OpenfortWalletProvider requires a browser environment");
 }
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(window, "localStorage");
@@ -394,7 +394,9 @@ describe("bootAdmin", () => {
     await waitFor(() =>
       expect(container.querySelector('[data-component="AdminBootRecovery"]')).not.toBeNull()
     );
-    expect(container.textContent).toContain("AppKitProvider requires a browser environment");
+    expect(container.textContent).toContain(
+      "OpenfortWalletProvider requires a browser environment"
+    );
     expect(result.diagnostics.failures).toEqual(
       expect.arrayContaining([expect.objectContaining({ stage: "render" })])
     );

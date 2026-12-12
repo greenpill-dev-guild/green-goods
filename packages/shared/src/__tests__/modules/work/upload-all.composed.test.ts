@@ -9,7 +9,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}), getAppKit: () => null }));
 vi.mock("@wagmi/core", () => ({
   getPublicClient: vi.fn(() => ({ readContract: vi.fn() })),
   getTransactionReceipt: vi.fn(async () => ({ status: "success" })),

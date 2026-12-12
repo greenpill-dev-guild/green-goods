@@ -1,7 +1,7 @@
 import { readContract as wagmiReadContract, type Config } from "@wagmi/core";
 import { isHex, type Hex } from "viem";
 
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { EASWorkApproval } from "../../types/eas-responses";
 import { getWorkApprovalsForWork } from "../data/eas";
 import { MAX_LINKED_WORKS_PER_COMMITMENT, MAX_WORK_DECISIONS_PER_SYNC } from "./acts";

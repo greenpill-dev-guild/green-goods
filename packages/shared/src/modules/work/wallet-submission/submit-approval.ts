@@ -2,7 +2,7 @@ import type { Address } from "viem";
 import { estimateGas, getWalletClient } from "@wagmi/core";
 import type { WorkApprovalDraft } from "../../../types/domain";
 import type { EASWorkApproval } from "../../../types/eas-responses";
-import { getWagmiConfig } from "../../../config/appkit";
+import { getWagmiConfig } from "../../../config/wallet-config";
 import { getEASConfig } from "../../../config/blockchain";
 import { getChain } from "../../../config/chains";
 import { queryClient } from "../../../config/react-query";

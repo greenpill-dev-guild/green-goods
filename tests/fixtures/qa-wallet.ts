@@ -1,10 +1,10 @@
 // The QA wallet: an EIP-1193 provider that production QA injects into Playwright's own browser in
 // place of a wallet extension. It announces itself over EIP-6963, answers with the profile's signer
 // address on the profile's chain, forwards plain reads to the chain's public RPC and refuses every
-// signature, send and wallet change. It holds no key: the App signs in with a wallet connection
-// alone. The Hub signs in with Sign-In with Ethereum (Openfort), so when the run holds the
+// signature, send and wallet change. It holds no key. Both the App and Hub use
+// Sign-In with Ethereum (Openfort), so when the run holds the
 // identity's key the page hands personal_sign to the test process, which signs only a SIWE message
-// for the Hub's own host and origin, for that identity, while the message is valid. A lane B
+// for an approved host and origin, for that identity, while the message is valid. A lane B
 // write case passes a QA signer (tests/fixtures/qa-signer.ts): then the page hands
 // eth_sendTransaction to it, in the test process, and still refuses everything else.
 import type { BrowserContext, Page } from "@playwright/test";
@@ -44,14 +44,14 @@ const ACCOUNT_BINDING = "__greenGoodsQaWalletAccount";
 /** The page event that tells a switchable wallet its account changed, as a wallet's own switch does. */
 const ACCOUNT_EVENT = "green-goods-qa-wallet:accounts-changed";
 
-/** The site a SIWE message must name: the Hub's host (`domain`) and origin (its `uri`). */
+/** The site a SIWE message must name: the site's host (`domain`) and origin (its `uri`). */
 export interface SiweSite {
   domain: string;
   origin: string;
 }
 
 /**
- * The Openfort requests a Hub sign-in sends: the SIWE nonce and the signed message. The read-only
+ * The Openfort requests a wallet sign-in sends: the SIWE nonce and the signed message. The read-only
  * guard lets these two through, and only for a run that signs in, so every other write stays refused.
  */
 const OPENFORT_SIGN_IN = new Set([
@@ -152,7 +152,7 @@ export function qaWalletInit(config: QaWalletConfig): void {
         return answer.result;
       }
       if (config.siwe && name === "personal_sign") {
-        // The test process signs only a SIWE message for the Hub and refuses anything else.
+        // The test process signs only a SIWE message for an approved site and refuses anything else.
         const sign = (window as unknown as Record<string, unknown>)[config.siwe.binding];
         if (typeof sign !== "function")
           throw rpcError(4100, `${config.info.name} cannot sign here`);
@@ -382,7 +382,7 @@ export async function installQaWallet(
   signer?: QaSigner,
   siwe?: {
     account: LocalAccount;
-    sites: () => SiweSite[] | Promise<SiweSite[]>;
+    sites: (mainPage?: Page) => SiweSite[] | Promise<SiweSite[]>;
     onSigned?: (site: SiweSite) => void;
     joinPage?: () => Page | undefined;
   },
@@ -416,7 +416,7 @@ export async function installQaWallet(
           : null) ??
         answerSiwe(
           siwe.account,
-          await siwe.sites(),
+          await siwe.sites(source.frame === source.page.mainFrame() ? source.page : undefined),
           source.frame.url(),
           params,
           onRefused,

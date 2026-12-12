@@ -18,7 +18,7 @@
  */
 
 import { getBlock } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { STRANDED_INTENT_GRACE_MS } from "./stranded-intent";
 
 /** The chain's time at a block, in seconds: the latest block when none is named. */

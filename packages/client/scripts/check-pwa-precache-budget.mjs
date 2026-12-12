@@ -42,7 +42,7 @@ const LIMITS = {
 };
 
 const FORBIDDEN_PUBLIC_MODULES = [
-  "/providers/AppKitProvider",
+  "/providers/OpenfortWalletProvider",
   "/routes/WalletRuntimeProviders",
   "/modules/auth/",
   "/hooks/auth/",

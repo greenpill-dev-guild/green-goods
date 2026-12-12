@@ -16,13 +16,13 @@ import { encodeFunctionData, type Hex } from "viem";
 import { useWriteContract } from "wagmi";
 import { toastService } from "../../components/toast";
 import { ONBOARDED_STORAGE_KEY } from "../../config/app";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getDefaultChain } from "../../config/blockchain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { trackNetworkError } from "../../modules/app/error-tracking";
 import { logger } from "../../modules/app/logger";
 import { recordSendAct } from "../../modules/app/sendActAnalytics";
-import { ensureAppKitWalletChain } from "../../modules/transactions/chain-guard";
+import { ensureMountedWalletChain } from "../../modules/transactions/chain-guard";
 import {
   assertLocalArbitrumForkSmartAccountsDisabled,
   assertLocalArbitrumForkWallet,
@@ -164,7 +164,7 @@ export function useAutoJoinRootGarden() {
         });
       } else {
         // Wallet user - pays gas
-        await ensureAppKitWalletChain(chainId);
+        await ensureMountedWalletChain(chainId);
         await assertLocalArbitrumForkWallet();
 
         txHash = await writeContractAsync({

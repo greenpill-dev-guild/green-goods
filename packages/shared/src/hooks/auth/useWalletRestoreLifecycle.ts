@@ -212,7 +212,7 @@ export function useWalletRestoreLifecycle(
     const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
     // A restore that settles with no wallet is a chance of its own, apart from returns to the
     // front. It is worth taking when wallets have registered since the last such ask, as
-    // AppKit's WalletConnect connector does a moment after launch; with the same wallets, a
+    // The WalletConnect connector does a moment after launch; with the same wallets, a
     // second ask would only end the same way.
     let askedWithConnectors = -1;
     const retryAfterSettle = () => {
@@ -237,7 +237,7 @@ export function useWalletRestoreLifecycle(
   }, [actor, beginAttempt, modalIsOpen, restoringMode, wagmiConfig]);
 
   // wagmi runs one restore at a time and skips any asked for meanwhile, such as
-  // AppKit's restore of a WalletConnect session that registers just after launch.
+  // the restore of a WalletConnect session that registers just after launch.
   // When a restore settles with no wallet while the App still waits, it asks again,
   // which reaches the wallets the skipped restore would have (PRD-1575). A
   // wallet that never answers cannot hold that first restore open: each wallet's

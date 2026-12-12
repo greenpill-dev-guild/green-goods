@@ -38,7 +38,6 @@ function fixture() {
     createAccount: async () => {},
     loginWithPasskey: async () => {},
     loginWithWallet: () => {},
-    loginWithEmbedded: () => {},
     signOut: async () => {},
     switchToWallet: () => {},
     switchToPasskey: () => {},

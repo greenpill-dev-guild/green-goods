@@ -89,7 +89,7 @@ export function deriveAuthSnapshotState(
     hasStoredCredential: facts.hasStoredCredential,
     // Wallet address is only set when wallet is the PRIMARY auth
     walletAddress: snapshot.context.walletAddress,
-    // Embedded wallet address (AppKit email/social auth)
+    // Embedded wallet address (legacy email/social auth)
     embeddedAddress: snapshot.context.embeddedAddress,
     openfortMethod: snapshot.context.openfortMethod,
     // External wallet state (always available)

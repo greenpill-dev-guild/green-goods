@@ -43,7 +43,7 @@ vi.mock("@wagmi/core", () => ({
     getTransaction: gnosis.getTransaction,
   }),
 }));
-vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 
 const VOUCHER = 1_000_000n;
 const ROUTE = SERVICE_LIVE_ROUTES[0]!;
