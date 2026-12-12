@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const BASELINE_PATH = "scripts/data/slither-baseline.json";
 const NOTE =
-  "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact when a count changes.";
+  "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact on every run.";
 const USAGE =
   "Usage: node scripts/quality/check-slither-baseline.mjs --report <slither.json> [--baseline <path>] [--write <path>] [--summary <path>]\n" +
   "       node scripts/quality/check-slither-baseline.mjs --growth [--base <ref>] [--baseline <path>]";
@@ -146,7 +146,7 @@ export function renderSummary(findings, { grown, shrunk }) {
   }
   if (shrunk.length > 0) {
     lines.push(
-      "### Fixed findings",
+      "### Fallen counts",
       "",
       `These counts fell, which does not fail the run. Once a fall holds across runs, lower them in \`${BASELINE_PATH}\`: the slither-report artifact holds the regenerated baseline.`,
       "",
