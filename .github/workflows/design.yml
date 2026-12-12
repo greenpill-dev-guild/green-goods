@@ -190,6 +190,8 @@ jobs:
 
       - name: Check story quality
         run: bun run --filter @green-goods/shared check:story-quality
+        env:
+          STORY_A11Y_BASELINE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
 
       - name: Produce client PWA token audit
         run: node scripts/design/md-generate.mjs --check

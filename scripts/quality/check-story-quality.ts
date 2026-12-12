@@ -11,14 +11,16 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { Glob } from "bun";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 
 // Storybook runs axe on every story with `a11y: { test: "error" }` (set in the
 // preview). A story that opts out with "todo" or "off" must be listed in this
-// baseline, which only shrinks: a new opt-out fails, and so does an entry whose
-// story no longer opts out.
+// baseline, which only shrinks: a new opt-out fails, so does an entry whose
+// story no longer opts out, and so does an entry the base branch's copy lacks.
+// CI names that base in STORY_A11Y_BASELINE_BASE_REF; locally it is origin/develop.
 const A11Y_PREVIEW = "packages/shared/.storybook/preview.tsx";
 const A11Y_BASELINE = "scripts/data/storybook-a11y-todo-baseline.json";
 const A11Y_STORY_GLOBS = [
@@ -424,6 +426,39 @@ async function scanGlobs(patterns: readonly string[]): Promise<string[]> {
   return [...files].sort((a, b) => a.localeCompare(b));
 }
 
+/** Entries the base branch's copy of the baseline lacks; none when the base has no copy. */
+function a11yBaselineGrowth(current: readonly string[]): Finding[] {
+  const git = (...args: string[]) =>
+    spawnSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const resolves = (ref: string) => git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`).status === 0;
+  const required = process.env.STORY_A11Y_BASELINE_BASE_REF;
+  const base = required ? (resolves(required) ? required : undefined) : resolves("origin/develop") ? "origin/develop" : undefined;
+  if (required && base !== required) {
+    return [
+      {
+        file: A11Y_BASELINE,
+        line: 1,
+        rule: "a11y-todo-baseline-base",
+        message: `The base ${required} is not available, so the baseline cannot be compared with it.`,
+      },
+    ];
+  }
+  if (!base) return [];
+  const ref = git("merge-base", "HEAD", base).stdout.trim() || base;
+  const shown = git("show", `${ref}:${A11Y_BASELINE}`);
+  // Before the baseline existed on the base branch there is nothing to grow from.
+  if (shown.status !== 0) return [];
+  const previous = new Set((JSON.parse(shown.stdout) as { stories: string[] }).stories);
+  return current
+    .filter((key) => !previous.has(key))
+    .map((key) => ({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-growth",
+      message: `${key} is not in ${base}'s copy of the baseline. Fix the story's violations instead of adding it; the baseline only shrinks.`,
+    }));
+}
+
 function checkA11yBaseline(storyFiles: readonly string[]): Finding[] {
   const baseline = JSON.parse(readFileSync(join(REPO_ROOT, A11Y_BASELINE), "utf8")) as {
     stories: string[];
@@ -431,11 +466,14 @@ function checkA11yBaseline(storyFiles: readonly string[]): Finding[] {
   const exemptions = storyFiles.flatMap((file) =>
     a11yExemptions(file, readFileSync(join(REPO_ROOT, file), "utf8")),
   );
-  return a11yBaselineFindings(
-    exemptions,
-    baseline.stories,
-    readFileSync(join(REPO_ROOT, A11Y_PREVIEW), "utf8"),
-  );
+  return [
+    ...a11yBaselineFindings(
+      exemptions,
+      baseline.stories,
+      readFileSync(join(REPO_ROOT, A11Y_PREVIEW), "utf8"),
+    ),
+    ...a11yBaselineGrowth(baseline.stories),
+  ];
 }
 
 async function collectStoryFiles(): Promise<string[]> {

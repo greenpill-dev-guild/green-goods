@@ -33,6 +33,11 @@ jobs:
         working-directory: packages/indexer
         run: bun run codegen
 
+      # tests/global-setup.ts checks the services with Chromium before any project runs.
+      - name: Install Playwright Chromium for global setup
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-playwright
+
       - name: Install Playwright WebKit
         timeout-minutes: 15
         uses: ./.github/actions/setup-playwright

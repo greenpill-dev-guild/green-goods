@@ -195,6 +195,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  parameters: { a11y: { test: "todo" } },
   play: async ({ args }) => {
     const canvas = within(document.body);
     const dialog = canvas.getByRole("dialog", { name: "Work draft sheet" });

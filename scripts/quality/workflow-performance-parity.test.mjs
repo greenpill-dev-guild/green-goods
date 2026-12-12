@@ -979,6 +979,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   const webkit = read(".github/workflows/webkit-nightly.yml");
   assert.match(webkit, /uses: \.\/\.github\/actions\/setup-playwright\n\s+with:\n\s+browser: webkit/);
   assert.match(webkit, /bunx playwright test --project=mobile-safari\n/);
+  // tests/global-setup.ts launches Chromium before the WebKit project runs.
+  assert.match(webkit, /uses: \.\/\.github\/actions\/setup-playwright\n\n/);
 
   const smoke = read(".github/workflows/deploy-smoke.yml");
   assert.match(smoke, /node scripts\/dev\/smoke-prod\.js --mode public/);

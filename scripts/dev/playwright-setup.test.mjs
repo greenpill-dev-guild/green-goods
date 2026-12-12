@@ -160,7 +160,8 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
       }
     }
   }
-  assert.equal(callers, 4);
+  // The WebKit lane installs Chromium too: global setup launches it.
+  assert.equal(callers, 5);
 });
 
 test("the package cache keeps only installed versions and is skipped when there are none", () => {

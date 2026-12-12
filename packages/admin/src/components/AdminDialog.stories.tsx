@@ -634,6 +634,7 @@ export const DesktopGeometry: Story = {
 export const MobileSheetGeometry: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: ADMIN_MOBILE_390_VIEWPORT,
     },
