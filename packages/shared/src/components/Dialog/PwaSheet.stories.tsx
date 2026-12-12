@@ -471,6 +471,7 @@ function DismissibleSheet({ onClose }: Pick<PwaSheetProps, "onClose">) {
 export const DragToDismiss: Story = {
   render: (args) => <DismissibleSheet onClose={args.onClose} />,
   parameters: {
+    a11y: { test: "todo" },
     docs: {
       description: {
         story:

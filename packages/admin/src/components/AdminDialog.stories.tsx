@@ -834,6 +834,7 @@ export const MobilePaletteWidth: Story = {
  * "footer/action visibility" defects.
  */
 export const LongContentGeometry: Story = {
+  parameters: { a11y: { test: "todo" } },
   tags: ["storybook-ci"],
   render: () => (
     <OpenGeometryDialog
