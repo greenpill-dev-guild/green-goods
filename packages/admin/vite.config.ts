@@ -15,7 +15,10 @@ import {
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
 import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
-import { telemetryBuildDefines } from "../../scripts/lib/telemetry-build";
+import {
+  resolveTelemetryEnvironment,
+  telemetryBuildDefines,
+} from "../../scripts/lib/telemetry-build";
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions, type UserConfig } from "vite";
 import mkcert from "vite-plugin-mkcert";
 import {
@@ -23,54 +26,6 @@ import {
   type HubInstallBranding,
   resolveHubFlavor,
 } from "./vite/hub-manifest";
-
-const ADMIN_VERCEL_PROJECT_ID = "prj_t2gwwFBMLKM22eYKxtA0yGRBfigg";
-
-function envValue(key: string): string | undefined {
-  const value = process.env[key]?.trim();
-  return value ? value : undefined;
-}
-
-function projectScopedSentryDsn(vercelProjectId: string): string | undefined {
-  const sentryDsn = envValue("SENTRY_DSN");
-  if (!sentryDsn) return undefined;
-
-  return envValue("VERCEL_PROJECT_ID") === vercelProjectId ? sentryDsn : undefined;
-}
-
-function resolveAdminSentryDsn(): string | undefined {
-  return (
-    envValue("VITE_SENTRY_ADMIN_DSN") ||
-    envValue("VITE_SENTRY_DSN") ||
-    envValue("SENTRY_ADMIN_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_ADMIN_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_DSN") ||
-    envValue("PUBLIC_SENTRY_ADMIN_DSN") ||
-    envValue("PUBLIC_SENTRY_DSN") ||
-    projectScopedSentryDsn(ADMIN_VERCEL_PROJECT_ID)
-  );
-}
-
-function normalizeSentryEnvironment(value: string | undefined): string | undefined {
-  const environment = value?.trim().toLowerCase();
-  if (!environment) return undefined;
-  if (environment === "prod") return "production";
-  return environment;
-}
-
-function resolveSentryEnvironment(mode: string): string {
-  return (
-    normalizeSentryEnvironment(envValue("SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VITE_SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("APP_ENV")) ||
-    normalizeSentryEnvironment(mode) ||
-    "development"
-  );
-}
 
 // Boot helpers and query persistence must not preload the wallet SDK. Keep the
 // existing coarse SDK groups: finer splits increase post-paint blocking in admin.
@@ -80,7 +35,7 @@ const ADMIN_QUERY_MODULES =
   /[\\/]node_modules[\\/]@tanstack[\\/](?:query-core|react-query|query-persist-client-core|react-query-persist-client|query-sync-storage-persister)[\\/]/;
 const ADMIN_WEB3_MODULES =
   /[\\/]node_modules[\\/](?:wagmi|viem|permissionless|ox|abitype|@wagmi|@walletconnect|@coinbase)[\\/]/;
-const ADMIN_OBSERVABILITY_MODULES = /[\\/]node_modules[\\/](?:@sentry|posthog-js)[\\/]/;
+const ADMIN_OBSERVABILITY_MODULES = /[\\/]node_modules[\\/]posthog-js[\\/]/;
 
 // The installed Hub's manifest and home-screen tags for the environment this build serves (PRD-1517).
 function hubInstallPlugin(branding: HubInstallBranding): Plugin {
@@ -150,10 +105,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
     command === "build" && (requestedSourceMaps || Boolean(posthogSourceMaps));
-  const sentryDsn = resolveAdminSentryDsn();
-  const sentryEnvironment = resolveSentryEnvironment(mode);
-  // The Sentry environment above is the last reader of Vercel's VITE_-prefixed copies.
-  // Vite collects what it exposes after this function returns.
+  const telemetryEnvironment = resolveTelemetryEnvironment(mode);
   dropVercelFrameworkVariables(process.env);
   if (command === "build") {
     assertEnvParity({
@@ -165,7 +117,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // After the parity check, which would warn about the keys it empties: alpha sends no
   // product analytics.
   clearAlphaAnalyticsKeys(process.env);
-  const sentryRelease = `green-goods-admin@${shortAppVersion}`;
+  const telemetryRelease = `green-goods-admin@${shortAppVersion}`;
 
   // Dev-only plugin: serves admin's tunnel URL at /__dev/tunnel for QR-code testing
   // on real mobile devices. Mirrors the client-side plugin; reads .tunnel-url-admin
@@ -237,7 +189,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     build: {
       // The supported minimum, named so a Vite upgrade cannot move it; the CSS target follows it.
       target: [...SUPPORTED_BROWSER_TARGETS],
-      // 'hidden' emits .map files for server-side upload (PostHog / Sentry) but
+      // 'hidden' emits .map files for server-side upload (PostHog) but
       // omits the sourceMappingURL comment, so the maps are never referenced from
       // — or served to — browsers. The upload lane deletes them after upload.
       sourcemap: enableSourceMaps ? "hidden" : false,
@@ -274,9 +226,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           }
         : {}),
       "import.meta.env.VITE_APP_VERSION": JSON.stringify(shortAppVersion),
-      "import.meta.env.VITE_SENTRY_ADMIN_DSN": JSON.stringify(sentryDsn ?? ""),
-      "import.meta.env.VITE_SENTRY_ENVIRONMENT": JSON.stringify(sentryEnvironment),
-      ...telemetryBuildDefines({ surface: "admin", release: sentryRelease }),
+      ...telemetryBuildDefines({
+        surface: "admin",
+        release: telemetryRelease,
+        environment: telemetryEnvironment,
+      }),
     },
     oxc: {
       jsx: { development: command !== "build" },
@@ -284,13 +238,12 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     plugins,
     // Bun's peer variants otherwise bundle two identical copies of Viem.
     resolve: {
-      dedupe: ["react", "react-dom", "posthog-js", "@sentry/react", "viem"],
+      dedupe: ["react", "react-dom", "posthog-js", "viem"],
       conditions: ["import", "module", "browser", "default"],
       alias: {
         // WalletConnect imports its optional QR picker dynamically even with showQrModal off.
         "@reown/appkit/core": resolve(__dirname, "../../scripts/lib/walletconnect-no-modal.ts"),
         "@": resolve(__dirname, "./src"),
-        "@green-goods/shared/sentry": resolve(__dirname, "../shared/src/modules/app/sentry.ts"),
         "@green-goods/shared/commitment-pooling": resolve(
           __dirname,
           "../shared/src/commitment-pooling"
@@ -334,7 +287,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "zod",
         "posthog-js",
         "posthog-js/react",
-        "@sentry/react",
         "multiformats",
         // ── @green-goods/shared runtime surface ──
         "@green-goods/shared > @ethereum-attestation-service/eas-sdk",

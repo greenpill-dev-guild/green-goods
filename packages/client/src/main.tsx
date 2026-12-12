@@ -26,22 +26,6 @@ function runAfterLoadAndIdle(task: () => void) {
 }
 
 function initializeDeferredRuntime() {
-  const initializeSentry = () =>
-    runAfterLoadAndIdle(() => {
-      void import("@green-goods/shared/sentry").then(({ initBrowserSentry }) => {
-        initBrowserSentry({
-          dsn: import.meta.env.VITE_SENTRY_CLIENT_DSN,
-          surface: "client",
-          debug: import.meta.env.VITE_SENTRY_DEBUG === "true",
-        });
-      });
-    });
-  if (getBootPresentation() === "public") {
-    void import("@/config/publicStartup").then(({ afterPublicContentPaint }) => {
-      afterPublicContentPaint(initializeSentry);
-    });
-  } else initializeSentry();
-
   runAfterLoadAndIdle(() => {
     void import("@green-goods/shared/service-worker").then(({ registerServiceWorkerFromEnv }) => {
       const pwaRouting = createPwaRoutingConfig(import.meta.env.VITE_USE_HASH_ROUTER === "true");

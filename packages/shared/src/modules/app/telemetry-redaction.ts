@@ -19,36 +19,15 @@ const MAX_DEPTH = 8;
 const SENSITIVE_KEY_PATTERN =
   /(authorization|cookie|token|secret|password|private|session|jwt|api[_-]?key|platform[_-]?id|sender|credential|wallet|address|email|distinct|replay|user[_-]?(?:id|name)|chat[_-]?id|thread[_-]?id)/i;
 
-export type RedactedSentryValue =
+export type RedactedTelemetryValue =
   | null
   | boolean
   | number
   | string
-  | RedactedSentryValue[]
-  | { [key: string]: RedactedSentryValue };
+  | RedactedTelemetryValue[]
+  | { [key: string]: RedactedTelemetryValue };
 
-export function createSentryDataCollection() {
-  const privateFields = ["forwarded", "-ip", "remote-", "via", "-user"];
-
-  return {
-    userInfo: false,
-    cookies: false,
-    httpHeaders: {
-      request: { deny: privateFields },
-      response: { deny: privateFields },
-    },
-    httpBodies: [],
-    urlQueryParams: { deny: privateFields },
-    genAI: { inputs: false, outputs: false },
-    mcp: { inputs: false, outputs: false },
-    databaseQueryData: false,
-    queues: false,
-    graphQL: { document: false, variables: false },
-    frameContextLines: 7,
-  };
-}
-
-export function redactSentryString(value: string): string {
+export function redactTelemetryString(value: string): string {
   return redactPrivatePaths(withoutQuotedRequest(value))
     .replace(JWT_PATTERN, REDACTED_TOKEN)
     .replace(EMAIL_PATTERN, REDACTED_EMAIL)
@@ -58,27 +37,31 @@ export function redactSentryString(value: string): string {
     .slice(0, MAX_STRING_LENGTH);
 }
 
-export function sanitizeSentryValue(value: unknown): RedactedSentryValue {
+export function sanitizeTelemetryValue(value: unknown): RedactedTelemetryValue {
   return sanitizeValue(value, 0, new WeakSet<object>());
 }
 
-export function sanitizeSentryContext(value: Record<string, unknown>): Record<string, unknown> {
-  return sanitizeSentryValue(value) as Record<string, unknown>;
+export function sanitizeTelemetryContext(value: Record<string, unknown>): Record<string, unknown> {
+  return sanitizeTelemetryValue(value) as Record<string, unknown>;
 }
 
 function redactUrl(value: string): string {
   try {
     const url = new URL(value);
-    return `${url.origin}${redactSentryString(url.pathname)}`;
+    return `${url.origin}${redactTelemetryString(url.pathname)}`;
   } catch {
     return REDACTED;
   }
 }
 
-function sanitizeValue(value: unknown, depth: number, seen: WeakSet<object>): RedactedSentryValue {
+function sanitizeValue(
+  value: unknown,
+  depth: number,
+  seen: WeakSet<object>
+): RedactedTelemetryValue {
   if (value === null || value === undefined) return null;
 
-  if (typeof value === "string") return redactSentryString(value);
+  if (typeof value === "string") return redactTelemetryString(value);
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value === "boolean") return value;
   if (typeof value === "bigint") return value.toString();
@@ -88,9 +71,9 @@ function sanitizeValue(value: unknown, depth: number, seen: WeakSet<object>): Re
 
   if (value instanceof Error) {
     return {
-      name: redactSentryString(value.name),
-      message: redactSentryString(value.message),
-      stack: value.stack ? redactSentryString(value.stack) : null,
+      name: redactTelemetryString(value.name),
+      message: redactTelemetryString(value.message),
+      stack: value.stack ? redactTelemetryString(value.stack) : null,
     };
   }
 
@@ -105,9 +88,9 @@ function sanitizeValue(value: unknown, depth: number, seen: WeakSet<object>): Re
     if (seen.has(value)) return "[REDACTED_CIRCULAR]";
     seen.add(value);
 
-    const output: Record<string, RedactedSentryValue> = {};
+    const output: Record<string, RedactedTelemetryValue> = {};
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      const safeKey = redactSentryString(key);
+      const safeKey = redactTelemetryString(key);
       if (SENSITIVE_KEY_PATTERN.test(key)) {
         output[safeKey] = REDACTED;
         continue;

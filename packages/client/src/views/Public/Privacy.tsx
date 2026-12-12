@@ -38,7 +38,7 @@ const SECTIONS = [
   {
     key: "analytics",
     title: "Website and app analytics",
-    body: "When configured, Green Goods uses PostHog for page views, usage events, browser and device information, error reports, and session recordings. A signed-in account may be identified by its account address. Sentry may collect error reports and masked recordings after an error. Reporting, review and account-recovery link pages block session recordings and element-level capture, and hide private link identifiers from analytics. Messaging analytics use message metadata and hashed user identifiers rather than raw message text. The app also uses local browser storage for sessions, settings and drafts; clearing app data can remove unpublished work stored on that device.",
+    body: "When configured, Green Goods uses PostHog for page views, usage events, browser and device information, error reports, and session recordings. A signed-in account may be identified by its account address. Reporting, review and account-recovery link pages block session recordings and element-level capture, and hide private link identifiers from analytics. Messaging analytics use message metadata and hashed user identifiers rather than raw message text. The app also uses local browser storage for sessions, settings and drafts; clearing app data can remove unpublished work stored on that device.",
   },
   {
     key: "subscriptions",

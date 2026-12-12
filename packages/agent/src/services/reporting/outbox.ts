@@ -1,5 +1,5 @@
 import { createLogger } from "../logger";
-import { captureAgentException } from "../sentry";
+import { captureAgentException } from "../analytics";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import { decryptConversationChat } from "./identity-store";

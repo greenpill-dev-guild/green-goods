@@ -1,6 +1,7 @@
 import { PostHog } from "posthog-node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  captureAgentException,
   getMessageAnalyticsProperties,
   hashAgentDistinctId,
   initAgentAnalytics,
@@ -17,6 +18,7 @@ describe("agent analytics", () => {
     resetAgentAnalyticsForTests();
     vi.mocked(PostHog).mockClear();
     mockPostHog.capture.mockReset();
+    mockPostHog.captureException.mockReset();
     mockPostHog.shutdown.mockReset();
   });
 
@@ -41,6 +43,35 @@ describe("agent analytics", () => {
     expect(PostHog).toHaveBeenCalledWith("phc_agent_test", {
       host: "https://us.i.posthog.com",
     });
+  });
+
+  it("captures a fatal exception with deployment tags and no raw error message", () => {
+    initAgentAnalytics({
+      apiKey: "phc_agent_test",
+      enabled: true,
+      environment: "production",
+      release: "fly-test-release",
+    });
+
+    captureAgentException(new Error("private message body"), {
+      source: "process.uncaughtException",
+      surface: "runtime",
+      fatal: true,
+    });
+
+    expect(mockPostHog.captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: "process.uncaughtException" }),
+      "green-goods-agent-runtime",
+      expect.objectContaining({
+        environment: "production",
+        app_surface: "agent",
+        release: "fly-test-release",
+        agent_error_fatal: true,
+      })
+    );
+    expect(mockPostHog.captureException.mock.calls[0]?.[0].stack).not.toContain(
+      "private message body"
+    );
   });
 
   it("hashes platform ids into stable non-raw distinct ids", () => {

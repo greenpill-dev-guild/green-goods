@@ -1,5 +1,5 @@
 import { createLogger } from "../logger";
-import { captureAgentException } from "../sentry";
+import { captureAgentException } from "../analytics";
 import { type CoordinatorDeps, processConversation } from "./coordinator/turn";
 import { inTransaction } from "./database";
 import { conversationsWithWork, consumeInboxEvent, readInboxPayload } from "./inbox";

@@ -64,7 +64,7 @@ export function classifyExternalError(
   return null;
 }
 
-/** The properties an external error carries in PostHog and the tags it carries in Sentry. */
+/** The properties an external error carries in PostHog and Error Tracking. */
 export function externalErrorTags(classification: ExternalErrorClassification): {
   error_origin: "external";
   external_source: ExternalErrorSource;

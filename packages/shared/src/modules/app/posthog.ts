@@ -100,7 +100,7 @@ const MAINNET_CHAIN_IDS = new Set([
 
 /**
  * Whether the configured chain is a mainnet or a testnet. Until PRD-1560 events called this
- * `environment`; that name now holds the deployment environment Sentry reports.
+ * `environment`; that name now holds the deployment environment.
  */
 function getNetwork(chainId: number | null): "testnet" | "mainnet" | "unknown" {
   if (chainId === null) return "unknown";

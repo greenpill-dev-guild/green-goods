@@ -67,11 +67,7 @@ export interface Config {
 
   posthogApiKey?: string;
   analyticsEnabled: boolean;
-  sentryDsn?: string;
-  sentryEnabled: boolean;
-  sentryTracesSampleRate: number;
-  sentryRelease?: string;
-  sentryDebug: boolean;
+  analyticsRelease?: string;
 
   nodeEnv: string;
   isDevelopment: boolean;
@@ -105,14 +101,8 @@ export function loadConfig(): Config {
 
   const posthogApiKey = process.env.POSTHOG_AGENT_KEY;
   const analyticsEnabled = process.env.ANALYTICS_ENABLED !== "false" && nodeEnv === "production";
-  const sentryDsn = process.env.SENTRY_AGENT_DSN || process.env.SENTRY_DSN;
-  const sentryEnabled = process.env.SENTRY_ENABLED !== "false" && nodeEnv === "production";
-  const sentryTracesSampleRate = parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, 0.05);
-  const sentryRelease =
-    process.env.SENTRY_RELEASE ||
-    process.env.FLY_MACHINE_VERSION ||
-    process.env.VERCEL_GIT_COMMIT_SHA ||
-    process.env.GITHUB_SHA;
+  const analyticsRelease =
+    process.env.FLY_MACHINE_VERSION || process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
 
   return {
     chain,
@@ -168,11 +158,7 @@ export function loadConfig(): Config {
 
     posthogApiKey,
     analyticsEnabled,
-    sentryDsn,
-    sentryEnabled,
-    sentryTracesSampleRate,
-    sentryRelease,
-    sentryDebug: process.env.SENTRY_DEBUG === "true",
+    analyticsRelease,
 
     nodeEnv,
     isDevelopment: nodeEnv === "development",
@@ -188,12 +174,6 @@ function parsePositiveInteger(value: string | undefined): number | undefined {
 
 function firstNonEmpty(...values: Array<string | undefined>): string | undefined {
   return values.find((value) => Boolean(value?.trim()));
-}
-
-function parseSampleRate(value: string | undefined, fallback: number): number {
-  if (!value?.trim()) return fallback;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : fallback;
 }
 
 /**
@@ -371,10 +351,6 @@ export function validateConfig(config: Config): void {
     warnings.push("POSTHOG_AGENT_KEY not set. Analytics will be disabled.");
   }
 
-  if (config.isProduction && config.sentryEnabled && !config.sentryDsn) {
-    warnings.push("SENTRY_AGENT_DSN not set. Sentry error reporting will be disabled.");
-  }
-
   // Throw on critical errors in production
   if (errors.length > 0) {
     for (const error of errors) {
@@ -391,9 +367,6 @@ export function validateConfig(config: Config): void {
 
   if (config.analyticsEnabled && config.posthogApiKey) {
     logger.info("Analytics enabled");
-  }
-  if (config.sentryEnabled && config.sentryDsn) {
-    logger.info("Sentry error reporting enabled");
   }
 }
 

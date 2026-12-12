@@ -206,6 +206,8 @@ export function flushCrashReports(): void {
         is_offline: properties.is_offline,
         app_version: properties.app_version,
         environment: properties.environment,
+        release: properties.release,
+        app_surface: properties.app_surface,
         chain_id: properties.chain_id,
         error_fingerprint: properties.error_fingerprint,
         component_stack: properties.component_stack,

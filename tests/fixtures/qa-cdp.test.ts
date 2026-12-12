@@ -204,7 +204,6 @@ describe("telling reads from writes", () => {
 describe("analytics kept local", () => {
   it("answers analytics and error reports, and nothing else on those companies' sites", () => {
     expect(KEPT_LOCAL.test("https://us.i.posthog.com/e/")).toBe(true);
-    expect(KEPT_LOCAL.test("https://o1.ingest.sentry.io/api/1/envelope/")).toBe(true);
     expect(KEPT_LOCAL.test("https://cca-lite.coinbase.com/metrics")).toBe(true);
     expect(KEPT_LOCAL.test("https://pulse.walletconnect.org/e")).toBe(true);
     expect(KEPT_LOCAL.test("https://relay.walletconnect.org/")).toBe(false);

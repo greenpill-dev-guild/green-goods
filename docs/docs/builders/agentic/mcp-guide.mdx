@@ -11,7 +11,7 @@ generated_from:
   - AGENTS.md
   - scripts/data/agent-connectors.json
   - scripts/mcp/brave-devtools.mjs
-source_digest: "sha256:4e8a2dd144053ddc3b44b37347e3668d605ecb214b97761619202c302b5ea204"
+source_digest: "sha256:0ca5117bf40f1ae0808fed31fa0ecf2dd54858b3add9b33c57cdf01a8fbbed1c"
 source_of_truth:
   - .mcp.json
   - AGENTS.md
@@ -58,6 +58,5 @@ These are not in `.mcp.json`, and they stay out of it. Each person connects them
 | Linear | The durable backlog. Agents read issues and projects, file and update issues under the routing contract, and post review comments and status updates. | [.claude/context/linear-routing-rules.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/linear-routing-rules.md) |
 | PostHog | Product telemetry, read-only, across three projects: App, Admin, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query. | [.claude/context/posthog-questions.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/posthog-questions.md) |
 | Vercel | Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |
-| Sentry | Error detail beside the PostHog evidence, when a Sentry connection is available. Work that uses it still has to run without it. | [.agents/adapter.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.agents/adapter.md) |
 | GitHub | Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present. | [.claude/skills/resolve-pr-comments/SKILL.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/resolve-pr-comments/SKILL.md) |
 | Google Drive | The Gemini notes of team calls that QA triage reads, and the QA Sheet it records findings in. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |

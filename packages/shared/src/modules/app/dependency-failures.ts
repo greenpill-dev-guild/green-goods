@@ -12,9 +12,8 @@
  */
 
 import { addBreadcrumb } from "./error-breadcrumbs";
-import { captureExternalError, hasExternalErrorReporter } from "./external-error-reporters";
 import { track } from "./posthog";
-import { redactSentryString } from "./sentry-redaction";
+import { redactTelemetryString } from "./telemetry-redaction";
 import { isTelemetryReady } from "./telemetry-sink";
 
 const IS_DEV = import.meta.env.DEV;
@@ -84,7 +83,7 @@ function writeMarks(storage: Storage | undefined, marks: Map<string, number>): v
 }
 
 /**
- * True when this failure should go to one channel; marks it there if so. A report is marked for
+ * Whether this endpoint has been reported. A report is marked for
  * the tab only when the channel could take it (`delivered`); before then the page reports it once.
  */
 function shouldReport(key: string, delivered: boolean): boolean {
@@ -122,15 +121,11 @@ export function reportDependencyFailure(failure: DependencyFailure): void {
     });
   }
 
-  // PostHog and Sentry start apart, and either can start first: each keeps its own mark, so a
-  // failure one of them could not take yet still reaches it later.
-  const toPostHog = shouldReport(key, isTelemetryReady());
-  const toErrors = hasExternalErrorReporter() && shouldReport(`${key}|errors`, true);
-  if (!toPostHog && !toErrors) return;
+  if (IS_DEV || !shouldReport(key, isTelemetryReady())) return;
 
   const fingerprint = `dependency::${dependency}::${endpoint}`;
   // A rejected request's message holds the whole request and response; the first part says why.
-  const message = redactSentryString(error.message.split("\n")[0]?.slice(0, 200) ?? "");
+  const message = redactTelemetryString(error.message.split("\n")[0]?.slice(0, 200) ?? "");
   const properties: Record<string, unknown> = {
     dependency,
     endpoint,
@@ -142,21 +137,5 @@ export function reportDependencyFailure(failure: DependencyFailure): void {
     error_fingerprint: fingerprint,
   };
 
-  const reported = new Error(message);
-  reported.name = error.name || "Error";
-  if (toErrors) {
-    captureExternalError(reported, {
-      severity: "warning",
-      category: "dependency",
-      source: "GQLClient.query",
-      userAction: operationName ? `executing ${operationName} query` : "executing GraphQL query",
-      recoverable: true,
-      isOffline: false,
-      fingerprint,
-      metadata: properties,
-    });
-  }
-
-  if (IS_DEV || !toPostHog) return;
   track("dependency_failed", properties);
 }
