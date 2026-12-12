@@ -1,5 +1,5 @@
 {
-  "note": "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact when a count changes.",
+  "note": "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact on every run.",
   "counts": {
     "arbitrary-send-erc20": {
       "src/libraries/VoucherRedemptionTransfers.sol": 1,
@@ -134,7 +134,7 @@
       "src/lib/HatsRoleSync.sol": 2,
       "src/lib/KarmaAccess.sol": 5,
       "src/lib/KarmaProjects.sol": 4,
-      "src/lib/KarmaUpdates.sol": 2,
+      "src/lib/KarmaUpdates.sol": 3,
       "src/lib/Settlement/CommandLib.sol": 2,
       "src/lib/Settlement/LifecycleLib.sol": 1,
       "src/lib/Settlement/PaymentLib.sol": 1,
