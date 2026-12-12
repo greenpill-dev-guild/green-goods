@@ -14,6 +14,8 @@ const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 // text that only mentions a mock, such as a commented-out call or a fixture string, is not one.
 const MOCK_CALL = /(?<![.\w$])vi\s*\.\s*(?:mock|doMock)\s*\(/g;
 const CN_MODULE = /(?:^|\/)utils\/styles\/cn(?:\.[cm]?[jt]sx?)?$/;
+// A factory property named cn, as in `{ cn: fake }` or `{ ...actual, cn: fake }`.
+const CN_KEY = /(?<![\w$.])cn\s*:/;
 // A slash after one of these, or after a keyword below, opens a regular expression, not a division.
 const REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^";
 const REGEX_AFTER_KEYWORD = /\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw|instanceof|yield|await)\s*$/;
@@ -67,7 +69,13 @@ export function codeOnly(source) {
       } else if (char === "`") {
         at = readTemplate(at);
         last = char;
-      } else if (char === "/" && (last === "" || REGEX_AFTER.includes(last) || REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, at - 16), at)))) {
+      } else if (
+        char === "/" &&
+        // A JSX tag's slash, as in `</p>` or `<Chip {...props} />`, is code: read as a regular
+        // expression it would blank the bracket after it and stretch the mock call's range.
+        !(last === "<" || (last === "}" && next === ">")) &&
+        (last === "" || REGEX_AFTER.includes(last) || REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, at - 16), at)))
+      ) {
         const stop = literalEnd(at, "/", true);
         blank(at, stop);
         at = stop;
@@ -130,13 +138,30 @@ export function testFilesIn(paths) {
   return [...new Set(paths)].filter((file) => TEST_FILE.test(file)).sort();
 }
 
-/** The 1-based lines of `vi.mock` and `vi.doMock` calls whose module is the cn helper. */
+// Past the bracket that closes the one at `open` in blanked code, or the end of the code.
+function pastClosingBracket(code, open) {
+  let depth = 0;
+  for (let at = open; at < code.length; at += 1) {
+    if ("([{".includes(code[at])) depth += 1;
+    else if (")]}".includes(code[at]) && --depth === 0) return at + 1;
+  }
+  return code.length;
+}
+
+/**
+ * The 1-based lines of `vi.mock` and `vi.doMock` calls that fake the cn helper: its own module, or
+ * any module whose factory defines a `cn` key, such as a barrel that re-exports it.
+ */
 export function cnMockLines(source) {
   const code = codeOnly(source);
   const lines = [];
   for (const match of code.matchAll(MOCK_CALL)) {
-    const specifier = firstStringArgument(source, match.index + match[0].length);
-    if (specifier && CN_MODULE.test(specifier)) lines.push(code.slice(0, match.index).split("\n").length);
+    const open = match.index + match[0].length - 1;
+    const specifier = firstStringArgument(source, open + 1);
+    const call = code.slice(open, pastClosingBracket(code, open));
+    if ((specifier && CN_MODULE.test(specifier)) || CN_KEY.test(call)) {
+      lines.push(code.slice(0, match.index).split("\n").length);
+    }
   }
   return lines;
 }

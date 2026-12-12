@@ -11,10 +11,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../test-utils/render-helpers";
 
 // Mock dependencies
-vi.mock("@green-goods/shared/utils", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("../../components/Form/StepIndicator", () => ({
   StepIndicator: ({ steps, currentStep }: { steps: any[]; currentStep: number }) =>
     createElement(
