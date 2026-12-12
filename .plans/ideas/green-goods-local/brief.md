@@ -1,10 +1,10 @@
 # Green Goods, fully local, with Grove
 
-**Slug:** `grove` · **Stage:** ideas · **Updated:** 2026-11-20
+**Slug:** `green-goods-local` (renamed from `grove` on 11 December 2026, because Grove names only the extension) · **Stage:** ideas · **Updated:** 2026-12-11
 
 **Coordinate locally. Govern together. Share by context. Publish by choice.**
 
-**Linear:** [Grove — Garden Knowledge](https://linear.app/green-goods/project/grove-garden-knowledge-8582c2970974), a focused project within [Community Evidence Mesh](https://linear.app/green-goods/initiative/community-evidence-mesh-f7bdee530343). [RESR-103](https://linear.app/green-goods/issue/RESR-103/grove-by-green-goods-roadmap) remains the Backlog parent; this hub owns the implementation checkpoints. Its five undated project milestones still mirror the earlier A0–A4 sequence and have not been reconciled with the order below.
+**Linear:** [Grove — Garden Knowledge](https://linear.app/green-goods/project/grove-garden-knowledge-8582c2970974), a focused project within [Community Evidence Mesh](https://linear.app/green-goods/initiative/community-evidence-mesh-f7bdee530343). [RESR-131](https://linear.app/green-goods/issue/RESR-131/green-goods-works-fully-locally-with-grove) is the Backlog parent ([RESR-103](https://linear.app/green-goods/issue/RESR-103/grove-by-green-goods-roadmap) delivered the research brief and is Done); this hub owns the implementation checkpoints. Its five undated project milestones still mirror the earlier A0–A4 sequence and have not been reconciled with the order below.
 
 This project makes Green Goods work in a fully local environment, with just a phone, a browser and an extension. All current Green Goods functionality works there in essence, with no server, chain or account: the gardener app and the Green Goods Hub both run as separate local builds. A steward defines Actions and writes the assessment. A gardener reports the work they did and makes promises, on the screens that exist today or in their own words with photos. A steward approves, and sends a funder the report. Everything follows one loop, **capture → review → share**, among the devices of the garden's named members. Money and certificates are prepared and approved locally and settle when a device connects. Publishing to the chain is a separate choice, and raw sources can stay private throughout.
 

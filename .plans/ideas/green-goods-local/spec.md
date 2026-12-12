@@ -1,7 +1,7 @@
 # Green Goods, fully local, with Grove: MVP architecture
 
 **Status:** implementation proposal; decisions recorded, product build not started.
-**Updated:** 14 November 2026. **Owner:** the `grove` idea hub. **Parts:** local builds of the Green Goods app and the Green Goods Hub (D37, D44), and Grove, the extension, in `packages/extension` (a spike exists).
+**Updated:** 14 November 2026. **Owner:** the `green-goods-local` idea hub (named `grove` until 11 December 2026). **Parts:** local builds of the Green Goods app and the Green Goods Hub (D37, D44), and Grove, the extension, in `packages/extension` (a spike exists).
 **Current contract:** [community sharing](community-sharing.md), [flows](architecture-flows.md), [identity and roles](identity-role-mapping.md), [implementation sequence](plan.todo.md), [gates](eval.md), [dependencies](dependencies.md), [Pi Durable execution](durable-execution.md).
 **Earlier baselines:** [prototype](prototype.md), [prototype architecture](prototype-architecture.md), [design brief](prototype-design.md), [Vida Verde/TAS spike](first-spike.md), [KOI contract](koi-integration.md), [ontology alignment](ontology-alignment.md), [visual exploration](visual-design.md).
 

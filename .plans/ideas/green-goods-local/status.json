@@ -1,8 +1,8 @@
 {
   "version": 2,
   "feature": {
-    "slug": "grove",
-    "title": "Grove by Green Goods",
+    "slug": "green-goods-local",
+    "title": "Green Goods, fully local, with Grove",
     "kind": "feature",
     "stage": "ideas"
   },
@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-11-28T23:47:41Z"
+    "updated_at": "2026-12-12T04:47:41.899Z"
   },
   "links": {
     "brief": "brief.md",
@@ -20,11 +20,11 @@
     "prototype": "prototype.md"
   },
   "linear": {
-    "parentIssue": "RESR-103",
+    "parentIssue": "RESR-131",
     "project": "P-RESR-36",
     "initiative": "a0a00795-ef64-46c4-ae9a-7a18bef9d760",
     "syncDirection": "plans_to_linear_visibility",
-    "lastSyncedAt": "2026-10-24T02:32:26.326Z",
+    "lastSyncedAt": "2026-12-12T04:47:41.899Z",
     "lanes": {},
     "laneSyncMode": "parent_only"
   },
@@ -32,7 +32,7 @@
     "initiative": "environmental-data",
     "tracks": ["docs"],
     "work_types": ["research"],
-    "surfaces": [".plans/ideas/grove/"],
+    "surfaces": [".plans/ideas/green-goods-local/"],
     "depends_on_features": []
   },
   "notes": [
@@ -424,6 +424,30 @@
       "status": "idea",
       "branch": "research/grove-webrtc-direct-sync",
       "note": "Owner decisions, 28 November: browser-only direct sync over WebRTC (D56) and members carrying files they cannot open (D57), with R22, O23 and O24. C10, E19, the sharing contract's carriers, the dependency rows, the local-first note and the handoff updated. A G0 rig item (packages/extension, webrtc) connected separate headless Brave processes with no ICE servers and initially reported nine cases passing with the VPN off. The final run reported 11 cases passing. See G0 direct sync validation in plan.todo.md. Gates remain unrun; no lane, Linear or dependency change."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Renamed from grove to green-goods-local in the December plan cleanup: Grove names only the extension (D32). RESR-103 delivered the research brief and is Done, so RESR-131 becomes the parent."
+    },
+    {
+      "timestamp": "2026-12-12T04:47:17.245Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-12T04:47:41.899Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_sync_confirmed",
+      "branch": null,
+      "note": "Confirmed that the current Plan Hub state is reflected in Linear"
     }
   ]
 }
