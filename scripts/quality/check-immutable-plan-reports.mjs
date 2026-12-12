@@ -91,6 +91,36 @@ function isCanonicalStageMove(entry) {
   );
 }
 
+const liveStatusPattern = /^(\.plans\/(?:active|backlog|ideas)\/[^/]+)\/status\.json$/;
+
+/** Maps each renamed live hub to its new folder, read from its status.json rename in the same diff. */
+function renamedHubs(entries) {
+  const renames = new Map();
+  for (const entry of entries) {
+    if (entry.status !== "R" || !entry.oldPath || !entry.path) continue;
+    const from = liveStatusPattern.exec(entry.oldPath);
+    const to = liveStatusPattern.exec(entry.path);
+    if (from && to && from[1] !== to[1]) renames.set(from[1], to[1]);
+  }
+  return renames;
+}
+
+/**
+ * A hub renamed to a new slug carries its reports with it. The move keeps each report byte for byte,
+ * under the same name, into the folder its status.json moved to, so it is not an edit.
+ */
+function isCanonicalHubRename(entry, hubRenames) {
+  if (entry.status !== "R" || entry.similarity !== 100 || !entry.oldPath || !entry.path) {
+    return false;
+  }
+  const source = liveReportPattern.exec(entry.oldPath);
+  const destination = liveReportPattern.exec(entry.path);
+  if (!source || !destination || source[3] !== destination[3]) return false;
+  const sourceHub = `.plans/${source[1]}/${source[2]}`;
+  const destinationHub = `.plans/${destination[1]}/${destination[2]}`;
+  return hubRenames.get(sourceHub) === destinationHub;
+}
+
 const hubPrefixPattern = /^(\.plans\/[^/]+\/[^/]+)\//;
 
 function hubOfStatusDeletion(entryPath) {
@@ -108,11 +138,18 @@ export function immutableReportViolations(entries) {
     const hub = hubOfStatusDeletion(entry.path);
     if (hub) retiredHubs.add(hub);
   }
+  const hubRenames = renamedHubs(entries);
   const failures = [];
   for (const entry of entries) {
     if (entry.status === "A" || entry.status === "C") continue;
     const historicalPath = entry.oldPath ?? entry.path;
-    if (isCanonicalArchiveMove(entry) || isCanonicalStageMove(entry)) continue;
+    if (
+      isCanonicalArchiveMove(entry) ||
+      isCanonicalStageMove(entry) ||
+      isCanonicalHubRename(entry, hubRenames)
+    ) {
+      continue;
+    }
     if (entry.status === "D") {
       const hubOfEntry = hubPrefixPattern.exec(historicalPath);
       if (hubOfEntry && retiredHubs.has(hubOfEntry[1])) continue;
