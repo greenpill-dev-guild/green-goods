@@ -914,10 +914,16 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
     'vi.mock("@green-goods/shared/utils/styles/cnx");',
     'vi.mock("@green-goods/shared/hooks/app/useOnlineStatus");',
     "const templated = `${'vi.mock(\"@green-goods/shared/utils/styles/cn\")'}`;",
+    'const commented = `${/* vi.mock("@green-goods/shared/utils/styles/cn") */ 1}`;',
+    'const nested = `${`vi.mock("@green-goods/shared/utils/styles/cn")`}`;',
+    'const quote = /"/; vi.mock("@green-goods/shared/utils/styles/cn");',
+    'const leaf = "🌱"; vi.mock("@green-goods/shared/utils/styles/cn");',
   ].join("\n");
-  // Lines 1, 2 (path on the next line), 6 and 7 mock cn; a comment, a fixture string, one inside
-  // a template expression, a module whose name starts with cn, and an unrelated mock do not.
-  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7]);
+  // Lines 1, 2 (path on the next line), 6 and 7 mock cn, and so do 15, after a regular expression
+  // holding a quote, and 16, after an emoji. A comment, a fixture string, a string, comment or
+  // template inside a template expression, a module whose name starts with cn, and an unrelated
+  // mock do not.
+  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16]);
   // The checker reads every test file check-test-quality.sh finds, not only package sources.
   assert.deepEqual(
     testFilesIn([

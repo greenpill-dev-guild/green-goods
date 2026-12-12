@@ -6,22 +6,108 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { blankNonCode } from "./shared-mutation-surface.mjs";
-
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "../..");
 // The same tracked and new test files check-test-quality.sh discovers, Solidity aside.
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-// A call in code: comments and strings are blanked first, so text that only mentions a mock,
-// such as a commented-out call or a fixture string, is not one.
+// A call in code: comments, strings, template text and regular expressions are blanked first, so
+// text that only mentions a mock, such as a commented-out call or a fixture string, is not one.
 const MOCK_CALL = /(?<![.\w$])vi\s*\.\s*(?:mock|doMock)\s*\(/g;
 const CN_MODULE = /(?:^|\/)utils\/styles\/cn(?:\.[cm]?[jt]sx?)?$/;
-// blankNonCode keeps the code inside a template's `${...}` as written, quoted strings included,
-// so any quoted string still left is blanked here too.
-const QUOTED_STRING = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g;
+// A slash after one of these, or after a keyword below, opens a regular expression, not a division.
+const REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^";
+const REGEX_AFTER_KEYWORD = /\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw|instanceof|yield|await)\s*$/;
 
-function blankCodeAndStrings(source) {
-  return blankNonCode(source).replace(QUOTED_STRING, (literal) => " ".repeat(literal.length));
+/**
+ * The source with everything but code blanked: comments, quoted strings, template text and regular
+ * expressions become spaces, line breaks and offsets stay. A template's `${...}` expressions are
+ * code and are read the same way, so a comment, string or template nested in one is blanked too.
+ */
+export function codeOnly(source) {
+  const chars = source.split("");
+  const blank = (from, to) => {
+    for (let at = from; at < to; at += 1) if (chars[at] !== "\n") chars[at] = " ";
+  };
+  // Past the end of the quoted string or regular expression opening at `start`.
+  const literalEnd = (start, close, inClassAware) => {
+    let at = start + 1;
+    let inClass = false;
+    while (at < source.length && source[at] !== "\n") {
+      if (source[at] === "\\") at += 1;
+      else if (inClassAware && source[at] === "[") inClass = true;
+      else if (inClassAware && source[at] === "]") inClass = false;
+      else if (source[at] === close && !inClass) return at + 1;
+      at += 1;
+    }
+    return Math.min(at, source.length);
+  };
+  // Reads code from `start`. Inside a template expression it returns past the closing brace.
+  const readCode = (start, inExpression) => {
+    let at = start;
+    let depth = 0;
+    let last = "";
+    while (at < source.length) {
+      const char = source[at];
+      const next = source[at + 1];
+      if (char === "/" && next === "/") {
+        const end = source.indexOf("\n", at);
+        const stop = end < 0 ? source.length : end;
+        blank(at, stop);
+        at = stop;
+      } else if (char === "/" && next === "*") {
+        const end = source.indexOf("*/", at + 2);
+        const stop = end < 0 ? source.length : end + 2;
+        blank(at, stop);
+        at = stop;
+      } else if (char === '"' || char === "'") {
+        const stop = literalEnd(at, char, false);
+        blank(at, stop);
+        at = stop;
+        last = char;
+      } else if (char === "`") {
+        at = readTemplate(at);
+        last = char;
+      } else if (char === "/" && (last === "" || REGEX_AFTER.includes(last) || REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, at - 16), at)))) {
+        const stop = literalEnd(at, "/", true);
+        blank(at, stop);
+        at = stop;
+        last = "/";
+      } else {
+        if (inExpression && char === "{") depth += 1;
+        if (inExpression && char === "}") {
+          if (depth === 0) return at + 1;
+          depth -= 1;
+        }
+        if (!/\s/.test(char)) last = char;
+        at += 1;
+      }
+    }
+    return at;
+  };
+  // Blanks a template's text from the backtick at `start`, reads its expressions as code, and
+  // returns past the closing backtick.
+  const readTemplate = (start) => {
+    blank(start, start + 1);
+    let at = start + 1;
+    while (at < source.length && source[at] !== "`") {
+      if (source[at] === "\\") {
+        blank(at, at + 2);
+        at += 2;
+      } else if (source[at] === "$" && source[at + 1] === "{") {
+        blank(at, at + 2);
+        const close = readCode(at + 2, true);
+        blank(close - 1, close);
+        at = close;
+      } else {
+        blank(at, at + 1);
+        at += 1;
+      }
+    }
+    blank(at, at + 1);
+    return at + 1;
+  };
+  readCode(0, false);
+  return chars.join("");
 }
 
 // The string the call's first argument starts with, read from the source at `index`: a module
@@ -46,7 +132,7 @@ export function testFilesIn(paths) {
 
 /** The 1-based lines of `vi.mock` and `vi.doMock` calls whose module is the cn helper. */
 export function cnMockLines(source) {
-  const code = blankCodeAndStrings(source);
+  const code = codeOnly(source);
   const lines = [];
   for (const match of code.matchAll(MOCK_CALL)) {
     const specifier = firstStringArgument(source, match.index + match[0].length);
