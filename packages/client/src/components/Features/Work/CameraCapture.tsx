@@ -1,6 +1,6 @@
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { useAsyncSetup } from "@green-goods/shared/hooks/utils/useAsyncEffect";
-import { useDocumentEvent } from "@green-goods/shared/hooks/utils/useEventListener";
+import { useDocumentEvent, useWindowEvent } from "@green-goods/shared/hooks/utils/useEventListener";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import { track } from "@green-goods/shared/modules/app/posthog";
 import { mediaResourceManager } from "@green-goods/shared/modules/job-queue/media-resource-manager";
@@ -26,6 +26,14 @@ import {
   type TakenPhoto,
   viewerControl,
 } from "./CameraOverlays";
+
+/**
+ * Marks the history entry the open camera adds. It copies the entry under it, router state
+ * included, so going back lands on the same address and state with the camera closed.
+ */
+const CAMERA_HISTORY_MARK = "greenGoodsCameraOpen";
+const isCameraEntry = () =>
+  Boolean((window.history.state as Record<string, unknown> | null)?.[CAMERA_HISTORY_MARK]);
 
 export interface CameraCaptureProps {
   open: boolean;
@@ -162,11 +170,31 @@ export function CameraCapture({
     if (canResume && document.visibilityState === "visible") retry();
   });
 
+  // Android's back gesture closes the camera, as the phone's own camera app does, and keeps every
+  // photo taken. Without this, back left the page and the photos in the strip with it.
+  const closingRef = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    closingRef.current = false;
+    // StrictMode runs this twice; the second run finds the entry already there.
+    if (!isCameraEntry()) {
+      window.history.pushState(
+        { ...(window.history.state ?? {}), [CAMERA_HISTORY_MARK]: true },
+        ""
+      );
+    }
+  }, [open]);
+  useWindowEvent("popstate", () => {
+    if (open && !closingRef.current && !isCameraEntry()) void finish();
+  });
+
   /**
    * Leaving keeps every photo taken, including one still being saved: they go to the step, and
-   * the camera resets.
+   * the camera resets. Leaving any way but back also takes the camera's history entry away.
    */
   const finish = async () => {
+    closingRef.current = true;
+    if (isCameraEntry()) window.history.back();
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);
     reportedRef.current = null;

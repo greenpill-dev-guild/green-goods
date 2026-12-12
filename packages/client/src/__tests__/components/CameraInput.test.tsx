@@ -79,6 +79,8 @@ describe("CameraInput", () => {
     camera.supported = true;
     camera.permission = "granted";
     camera.turnOn = false;
+    // Each test starts on a page entry of its own, not one an earlier camera left marked.
+    window.history.replaceState(null, "");
     camera.stop.mockReset();
     camera.capture.mockReset().mockImplementation(async () => camera.photo);
     camera.open.mockReset().mockResolvedValue({ getTracks: () => [{ stop: camera.stop }] });
@@ -116,6 +118,30 @@ describe("CameraInput", () => {
     await waitFor(() => expect(onFiles).toHaveBeenCalled());
 
     expect(onFiles).toHaveBeenCalledWith([camera.photo, camera.photo]);
+    await waitFor(() => expect(camera.stop).toHaveBeenCalled());
+  });
+
+  it("closes on the back gesture and hands over the photos taken", async () => {
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+    const shutter = await screen.findByRole("button", { name: "Take Photo" });
+    // Opening adds a history entry of the camera's own, so back has something to close.
+    expect(window.history.state).toEqual(expect.objectContaining({ greenGoodsCameraOpen: true }));
+    await waitFor(() => expect(camera.open).toHaveBeenCalled());
+    fireEvent.loadedData(screen.getByLabelText("Camera preview"));
+    await waitFor(() => expect(shutter).toBeEnabled());
+    fireEvent.click(shutter);
+    await screen.findByText("1 photo");
+
+    // What Android's back gesture does: the browser leaves the camera's entry, then says so.
+    const { greenGoodsCameraOpen: _camera, ...under } = window.history.state ?? {};
+    act(() => {
+      window.history.replaceState(under, "");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: under }));
+    });
+
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
     await waitFor(() => expect(camera.stop).toHaveBeenCalled());
   });
 

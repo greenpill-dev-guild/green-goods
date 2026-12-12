@@ -10,8 +10,9 @@ function token(name: string): string {
 /** A stand-in camera: a canvas painted like a garden bed in the theme's colours, as the preview. */
 function fakeCameraStream(): MediaStream {
   const canvas = document.createElement("canvas");
-  canvas.width = 960;
-  canvas.height = 1280;
+  // Small, so each saved photo encodes quickly in CI's headless browser.
+  canvas.width = 480;
+  canvas.height = 640;
   const context = canvas.getContext("2d");
   if (context) {
     const light = context.createLinearGradient(0, 0, 0, canvas.height);
@@ -24,7 +25,7 @@ function fakeCameraStream(): MediaStream {
     for (let row = 0; row < 4; row += 1) {
       for (let plant = 0; plant < 5; plant += 1) {
         context.beginPath();
-        context.arc(120 + plant * 180, 700 + row * 140, 52 - row * 6, 0, Math.PI * 2);
+        context.arc(60 + plant * 90, 350 + row * 70, 26 - row * 3, 0, Math.PI * 2);
         context.fill();
       }
     }
@@ -82,11 +83,14 @@ function withCamera(
 
 const shutter = () => screen.findByRole("button", { name: "Take Photo" });
 
+/** Presses the shutter `count` times, each after the last photo has been saved into the strip. */
 async function takePhotos(count: number) {
   const button = await shutter();
-  for (let taken = 0; taken < count; taken += 1) {
-    await waitFor(() => expect(button).toBeEnabled());
+  for (let taken = 1; taken <= count; taken += 1) {
+    await waitFor(() => expect(button).toBeEnabled(), { timeout: 5000 });
     await userEvent.click(button);
+    const label = taken === 1 ? "1 photo" : `${taken} photos`;
+    await screen.findByText(label, undefined, { timeout: 5000 });
   }
 }
 
@@ -116,7 +120,7 @@ type Story = StoryObj<typeof CameraCapture>;
 export const OpensStraightIn: Story = {
   beforeEach: withCamera("granted", async () => fakeCameraStream()),
   play: async () => {
-    await waitFor(async () => expect(await shutter()).toBeEnabled());
+    await waitFor(async () => expect(await shutter()).toBeEnabled(), { timeout: 5000 });
     await expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
   },
 };
