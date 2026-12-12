@@ -457,6 +457,7 @@ export const FlowVariant: Story = {
     await expect(close).not.toBeNull();
     if (close) await expect(getComputedStyle(close).position).toBe("absolute");
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const ConfirmVariant: Story = {

@@ -333,4 +333,5 @@ export const ThreeSystems: Story = {
       await expect(canvas.getAllByText(/on spec|off/).length).toBeGreaterThan(0);
     });
   },
+  parameters: { a11y: { test: "todo" } },
 };

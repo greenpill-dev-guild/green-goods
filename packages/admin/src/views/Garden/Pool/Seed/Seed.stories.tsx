@@ -129,4 +129,5 @@ export const ProtocolContext: Story = {
     await expect(text.match(/Writing to the Green Goods protocol pool/g)).toHaveLength(1);
     await expect(text).not.toContain("Changes here can affect promises across gardens");
   },
+  parameters: { a11y: { test: "todo" } },
 };

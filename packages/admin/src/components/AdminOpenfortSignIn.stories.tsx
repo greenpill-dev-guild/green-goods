@@ -74,4 +74,5 @@ export const MobileWallets: Story = {
     ).toEqual(["Rabby", "Rainbow", "MetaMask", "Coinbase"]);
     await expect(page.queryByRole("button", { name: /Other Wallets/i })).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };

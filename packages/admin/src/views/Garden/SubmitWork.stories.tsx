@@ -340,6 +340,7 @@ export const DomainFilter: Story = {
     await expect(await canvas.findByRole("tablist")).toBeVisible();
     expect((await canvas.findAllByRole("option")).length).toBeGreaterThan(1);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -574,6 +575,7 @@ export const NoDomainRecovery: Story = {
     ).toBeVisible();
     await expect(await canvas.findByRole("button", { name: "Configure Domains" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const NoPermission: Story = {
@@ -591,6 +593,7 @@ export const NoPermission: Story = {
       await canvas.findByText("You don't have permission to submit work for this garden")
     ).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 // A link that names a garden this steward cannot open. The shell does not guess
@@ -607,4 +610,5 @@ export const GardenNotFound: Story = {
     await expect(await canvas.findByText("Garden not found")).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };

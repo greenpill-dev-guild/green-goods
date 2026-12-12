@@ -25,6 +25,7 @@ const A11Y_STORY_GLOBS = [
   "packages/admin/src/**/*.stories.tsx",
   "packages/client/src/**/*.stories.tsx",
   "packages/shared/src/**/*.stories.tsx",
+  "packages/shared/.storybook/**/*.stories.tsx",
 ] as const;
 
 const TARGET_GLOBS = [

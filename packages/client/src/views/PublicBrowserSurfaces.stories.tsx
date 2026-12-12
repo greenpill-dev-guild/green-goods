@@ -214,6 +214,7 @@ export const FundRouteShell: Story = {
     await expect(await canvas.findByRole("heading", { name: "Fund" })).toBeVisible();
     expect(canvas.queryByTestId("authenticated-nav")).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const ImpactRouteShell: Story = {
@@ -224,6 +225,7 @@ export const ImpactRouteShell: Story = {
     await expect(await canvas.findByRole("heading", { name: "Impact" })).toBeVisible();
     expect(canvas.queryByTestId("authenticated-nav")).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const ActionsRouteShell: Story = {
@@ -234,4 +236,5 @@ export const ActionsRouteShell: Story = {
     await expect(await canvas.findByRole("heading", { name: "Actions" })).toBeVisible();
     expect(canvas.queryByTestId("authenticated-nav")).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };

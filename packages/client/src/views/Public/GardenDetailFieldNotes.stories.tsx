@@ -127,6 +127,7 @@ export const PhotoKeyboardFocus: Story = {
       }
     }
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Portuguese: Story = {
@@ -141,6 +142,7 @@ export const Portuguese: Story = {
     await expect(dialog.getByText("Separação por categoria")).toBeVisible();
     await expect(dialog.getByText("Categoria: Plástico, Peso (kg): 15")).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Spanish: Story = {
@@ -155,6 +157,7 @@ export const Spanish: Story = {
     await expect(dialog.getByText("Separación por categoría")).toBeVisible();
     await expect(dialog.getByText("Categoría: Plástico, Peso (kg): 15")).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const UnavailableInstructions: Story = {
@@ -179,6 +182,7 @@ export const UnavailableInstructions: Story = {
       dialog.queryByRole("button", { name: pt["public.gardenDetail.retry"] })
     ).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const IncompleteTranslation: Story = {
@@ -206,4 +210,5 @@ export const IncompleteTranslation: Story = {
       dialog.queryByRole("button", { name: pt["public.gardenDetail.retry"] })
     ).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };

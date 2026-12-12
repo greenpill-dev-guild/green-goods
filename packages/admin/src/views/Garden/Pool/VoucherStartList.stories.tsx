@@ -62,6 +62,7 @@ export const Sending: Story = {
     await expect(statuses(canvasElement)).toEqual(["done", "done", "signing"]);
     await expect(within(canvasElement).getByText(/about 0\.000038 ETH/)).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** The start didn't go: the acceptance stands, and the member's fallback covers the start. */

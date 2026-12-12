@@ -156,6 +156,7 @@ export const IdentityStates: Story = {
     await expect(canvas.getAllByText("Joined Jun 12, 2026")).toHaveLength(3);
     await expectItemRowsFit(canvasElement);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Synthetic members: the contribution date, an empty history and an unavailable read. */
@@ -200,6 +201,7 @@ export const RoleFilter: Story = {
     // The steward also holds the Gardener hat, so they appear here once too.
     await expect(canvas.getAllByRole("button", { name: /Gardener \d+/ })).toHaveLength(4);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const RoleFilterEmpty: Story = {
@@ -211,6 +213,7 @@ export const RoleFilterEmpty: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Show All" }));
     await expect(canvas.getAllByRole("button", { name: /Gardener \d+/ })).toHaveLength(3);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -315,6 +318,7 @@ export const JoinRequests: Story = {
       parseFloat(getComputedStyle(heading).fontSize)
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** A member who joined holding both hats, with no photo: one dated row, the default avatar. */

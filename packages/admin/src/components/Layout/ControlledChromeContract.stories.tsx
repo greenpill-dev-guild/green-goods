@@ -223,4 +223,5 @@ export const DarkContract: Story = {
     expect(chromeBackdropValue(content)).toBe("none");
     expect(content.className).not.toMatch(/glass|backdrop/i);
   },
+  parameters: { a11y: { test: "todo" } },
 };

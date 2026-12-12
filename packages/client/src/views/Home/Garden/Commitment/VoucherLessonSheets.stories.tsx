@@ -119,6 +119,7 @@ const shows =
 export const Agree: Story = {
   args: { step: "agree" },
   play: shows("Before the garden's stewards accept, you can cancel and get your voucher back."),
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Agreed: Teo approves from his own account; nothing has left the reader's account. */

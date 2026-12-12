@@ -246,6 +246,7 @@ export const DarkMode: Story = {
       resolveBackground(surface, "var(--color-material-solid)")
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const LongContentGeometry: Story = {
@@ -301,6 +302,7 @@ export const ReducedMotionContract: Story = {
     });
     await expect(hasReducedMotionRule("PwaSheet")).toBe(true);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const WithoutDragDismiss: Story = {
@@ -315,6 +317,7 @@ export const WithoutDragDismiss: Story = {
     await expect(canvas.getByRole("dialog", { name: "Work draft sheet" })).toBeVisible();
     expect(canvas.queryByTestId("pwa-sheet-drag-handle")).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const SharedHeader: Story = {

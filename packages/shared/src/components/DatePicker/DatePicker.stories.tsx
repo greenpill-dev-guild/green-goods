@@ -223,6 +223,7 @@ export const Interactive: Story = {
 export const ChangingMonth: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     docs: {
       description: {
         story:

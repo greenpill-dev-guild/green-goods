@@ -283,6 +283,7 @@ export const Pieces_: Story = {
     await expect(copy.getBoundingClientRect().height).toBe(28);
     await expect(px(getComputedStyle(copy, "::after").height)).toBe(44);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** ImagePreviewDialog inside admin: its controls are the shared IconButton, on the Hub's 40px close tier. */

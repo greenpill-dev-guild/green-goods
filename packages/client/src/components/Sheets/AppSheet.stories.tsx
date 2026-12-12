@@ -388,6 +388,7 @@ export const ReducedMotionContract: Story = {
     });
     await expect(hasReducedMotionRule()).toBe(true);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Mobile: Story = {

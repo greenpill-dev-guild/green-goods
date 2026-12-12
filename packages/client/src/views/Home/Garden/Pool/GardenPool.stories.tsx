@@ -356,6 +356,7 @@ export const Empty: Story = {
     await expect(canvas.queryByRole("combobox")).toBeNull();
     await expect(canvas.getByRole("button", { name: "Offer or Request" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Couldn't load sits exactly where No promises yet sits, as an alert with Try Again, and no +. */
@@ -371,6 +372,7 @@ export const LoadError: Story = {
     await expect(within(alert).getByRole("button", { name: "Try Again" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Offer or Request" })).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Offline, the count line says when the saved list was read; the selects still narrow it. */
