@@ -77,6 +77,11 @@ Three habits keep the suite from spreading into small files:
   template or a TODO as none. Use the exception for a valuable isolated regression; never add filler cases to reach four.
 - When a change adds more test lines than source lines, say so in one line of the pull request body
   or commit message, with the reason.
+- Assert what the user sees or can do, not class names. `test-quality` fails a case in a new test
+  file whose every assertion is `toHaveClass`, unless it carries a
+  `// TEST-QUALITY: allow-class-only - <reason>` comment, and it fails any test that mocks the `cn`
+  class-merge helper: a mocked `cn` joins classes the real one merges, so class assertions behind
+  it can pass on markup nobody sees.
 - Run the focused file while you work (`bun run test <path>` in the package). Package-wide runs take
   the machine-wide test lease, so a second one waits for the first. A local `CI=true` run, such as a
   hand-run Coverage Nightly, takes it too; only a GitHub runner skips it. A checkout whose branch

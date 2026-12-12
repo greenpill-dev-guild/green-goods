@@ -55,9 +55,6 @@ vi.mock("@green-goods/shared/modules/job-queue/media-resource-manager", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
-}));
 vi.mock("@green-goods/shared/hooks/app/useOnlineStatus", () => ({
   useOnlineStatus: () => mocks.online.isOnline,
 }));

@@ -86,7 +86,9 @@ Receipt reuse is opt-in and off by default. Pass `--reuse-passing-receipts` to
 `node scripts/dev/ci-local.js` to skip checks whose exact fingerprint already passed. The store
 lives in `.cache/validation`, holds passes only, and any change to the command, policy, toolchain,
 validated paths, environment profile, root `.env` files, or a variable the check inherits
-invalidates the fingerprint. The store keeps only a digest of the environment. `PATH`, `NODE`,
+invalidates the fingerprint. The store keeps only a digest of the environment. Each pass also
+records its duration, its budget and the host's load and CPU count, outside the fingerprint, so
+budget drift can be read from the store. `PATH`, `NODE`,
 git's exec path, nvm's variables and `MANPATH`, the re-exec markers and shell bookkeeping are left
 out, because the hook and Husky's `~/.config/husky/init.sh` change them without changing a check,
 and the toolchain versions already cover what `PATH` resolves. A host tool shim's per-process loop

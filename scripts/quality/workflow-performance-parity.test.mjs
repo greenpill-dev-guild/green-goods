@@ -11,6 +11,8 @@ import { needsOwnGraph, ownGraphReason, partitionNodeTests } from "../lib/vitest
 import { classifySupplyChainChanges } from "./classify-supply-chain-changes.mjs";
 import { sharedGraphProblems } from "./check-shared-graph-tests.mjs";
 import {
+  classOnlyCases,
+  classOnlyNewTestCases,
   countTestCases,
   hasSmallTestFileAllowance,
   MINIMUM_NEW_FILE_CASES,
@@ -840,6 +842,39 @@ test("test quality fails a new small test file unless it gives a reason", () => 
   ]) {
     assert.equal(hasSmallTestFileAllowance(source), true, source);
   }
+});
+
+test("test quality refuses new cases whose every assertion is a class name, unless they say why", () => {
+  const source = [
+    'it("styles the chip", () => {',
+    '  expect(chip).toHaveClass("bg-primary");',
+    '  expect(chip).not.toHaveClass("bg-muted");',
+    "});",
+    'it("names the chip and styles it", () => {',
+    '  expect(chip).toHaveAccessibleName("Approved");',
+    '  expect(chip).toHaveClass("bg-primary");',
+    "});",
+    'it("renders", () => render(<Chip />));',
+    'it.skipIf(isCi)("styles the dense chip", () => {',
+    '  expect(chip).toHaveClass("text-sm");',
+    "});",
+    'it("keeps the brand ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - the ring class is the documented focus contract",
+    '  expect(chip).toHaveClass("ring-brand");',
+    "});",
+    'it("keeps the old ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - <reason>",
+    '  expect(chip).toHaveClass("ring-old");',
+    "});",
+    '// it("commented out", () => { expect(chip).toHaveClass("gone"); });',
+  ].join("\n");
+  // Only the class-only cases count: a mixed case, a case with no assertion, a reasoned one and a
+  // commented-out one do not.
+  assert.deepEqual(classOnlyCases(source), [1, 10, 17]);
+  assert.deepEqual(
+    classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
+    [1, 10, 17].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+  );
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {

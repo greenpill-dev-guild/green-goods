@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // A new test file with three cases or fewer needs a stated reason (testing.md § Test budget): add
 // cases to the file that already covers the subject, and open a new file only for a new subject or
-// a different environment.
+// a different environment. A case in a new file whose every assertion is `toHaveClass` needs one
+// too: class names prove styling, not what the user sees or can do.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +83,48 @@ export function hasSmallTestFileAllowance(source) {
   });
 }
 
+const CLASS_ONLY_ALLOWANCE = /TEST-QUALITY:[ \t]*allow-class-only[ \t]+-[ \t]+[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}/;
+const MATCHER_CALL = /\.\s*(?:not\s*\.\s*)?(to[A-Z]\w*)\s*\(/g;
+
+// The index of the bracket that closes the one at `open`, or the end of the code.
+function closingBracket(code, open) {
+  let depth = 0;
+  for (let index = open; index < code.length; index += 1) {
+    if ("([{".includes(code[index])) depth += 1;
+    else if (")]}".includes(code[index]) && --depth === 0) return index;
+  }
+  return code.length;
+}
+
+/**
+ * The 1-based lines of cases whose assertions are all `toHaveClass`. A case marks a deliberate
+ * one with `// TEST-QUALITY: allow-class-only - <reason>` inside its body.
+ */
+export function classOnlyCases(source) {
+  const code = blankNonCode(source);
+  const lines = [];
+  for (const match of code.matchAll(CASE_CALL)) {
+    let open = match.index + match[0].length - 1;
+    // `it.skipIf(cond)(name, fn)`: the case is the call after the condition's.
+    if (/(?:skipIf|runIf)\s*\($/.test(match[0])) open = code.indexOf("(", closingBracket(code, open) + 1);
+    if (open < 0) continue;
+    const end = closingBracket(code, open);
+    const matchers = [...code.slice(open, end).matchAll(MATCHER_CALL)].map(([, name]) => name);
+    const classOnly = matchers.length > 0 && matchers.every((name) => name === "toHaveClass");
+    if (classOnly && !CLASS_ONLY_ALLOWANCE.test(source.slice(open, end))) {
+      lines.push(code.slice(0, match.index).split("\n").length);
+    }
+  }
+  return lines;
+}
+
+/** The new test files among `files` with cases that assert only class names, by line. */
+export function classOnlyNewTestCases(files, readSource) {
+  return files
+    .filter((file) => testPath.test(file))
+    .flatMap((file) => classOnlyCases(readSource(file)).map((line) => ({ file, line })));
+}
+
 /** The new test files among `files` that declare too few cases and give no reason. */
 export function smallNewTestFiles(files, readSource) {
   return files
@@ -107,16 +150,25 @@ function main() {
       ...namesFrom(runGit(repoRoot, ["ls-files", "--others", "--exclude-standard"]).stdout),
     ]);
     const candidates = [...added].filter((file) => testPath.test(file) && existsSync(path.join(repoRoot, file))).sort();
-    const failures = smallNewTestFiles(candidates, (file) => readFileSync(path.join(repoRoot, file), "utf8"));
+    const readSource = (file) => readFileSync(path.join(repoRoot, file), "utf8");
+    const failures = smallNewTestFiles(candidates, readSource);
     if (failures.length > 0) {
       console.error(
         `A new test file needs at least ${MINIMUM_NEW_FILE_CASES} cases, or a TEST-QUALITY: allow-small-test-file - reason comment ` +
           "saying why its cases cannot join the file that already covers the subject:",
       );
       for (const { file, cases } of failures) console.error(`- ${file} (${cases} case${cases === 1 ? "" : "s"})`);
-      process.exit(1);
     }
-    console.log(`New test files: ${candidates.length}, none too small without a reason.`);
+    const classOnly = classOnlyNewTestCases(candidates, readSource);
+    if (classOnly.length > 0) {
+      console.error(
+        "A case in a new test file asserts only class names, which proves styling, not behavior. Assert what " +
+          "the user sees or can do, or add // TEST-QUALITY: allow-class-only - <reason> inside the case:",
+      );
+      for (const { file, line } of classOnly) console.error(`- ${file}:${line}`);
+    }
+    if (failures.length > 0 || classOnly.length > 0) process.exit(1);
+    console.log(`New test files: ${candidates.length}, none too small or class-only without a reason.`);
   } catch (error) {
     console.error(`Small test file check could not run: ${error.message}`);
     process.exit(2);
