@@ -548,7 +548,10 @@ function agentEntryHandlesRequests(source) {
   if (REQUEST_READ.test(source)) return true;
   const servers = new Set(["server", "app", "router", ...[...source.matchAll(SERVER_BINDING)].map(([, name]) => name)]);
   return [...servers].some((name) =>
-    new RegExp(`(?<![.\\w$])${name.replace(/[$]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`).test(source),
+    // The name goes in as literal text: every metacharacter escaped, backslash included.
+    new RegExp(
+      `(?<![.\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`,
+    ).test(source),
   );
 }
 
