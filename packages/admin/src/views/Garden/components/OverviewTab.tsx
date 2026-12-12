@@ -35,6 +35,8 @@ export interface OverviewTabProps {
   chainId?: number;
   gardenId: string;
   canManage: boolean;
+  /** Whether the viewer holds the garden's Owner role; the setup card has parts only an Owner can finish. */
+  isOwner?: boolean;
   mode: "health" | "activity";
   section: string | undefined;
   selectedItem: string | undefined;
@@ -91,6 +93,7 @@ export function OverviewTab({
   chainId,
   gardenId,
   canManage,
+  isOwner = false,
   mode,
   section,
   selectedItem,
@@ -384,7 +387,9 @@ export function OverviewTab({
             {isActivityMode && !isStacked ? alertsCard : null}
 
             {isHealthMode ? gardenStatusCard : null}
-            {isHealthMode ? <GardenSetupPanel gardenId={gardenId} canManage={canManage} /> : null}
+            {isHealthMode ? (
+              <GardenSetupPanel gardenId={gardenId} canManage={canManage} isOwner={isOwner} />
+            ) : null}
             {isHealthMode ? <KarmaIntegrationPanel integration={karmaIntegration} /> : null}
             {isHealthMode ? (
               <AdminCard density="none" data-component="GardenAboutCard">

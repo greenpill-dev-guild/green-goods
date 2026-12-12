@@ -85,8 +85,8 @@ function chainAnswers(overrides: Record<string, unknown> = {}) {
   });
 }
 
-async function readSteps() {
-  const { result } = renderHookWithQueryClient(() => useGardenSetup(GARDEN, true));
+async function readSteps(isOwner = false) {
+  const { result } = renderHookWithQueryClient(() => useGardenSetup(GARDEN, true, isOwner));
   await waitFor(() => expect(result.current.steps.length).toBeGreaterThan(0));
   return result.current;
 }
@@ -97,7 +97,7 @@ describe("useGardenSetup", () => {
     warn.mockClear();
   });
 
-  it("reads a garden with a pool as having its commitment pool, and one without as missing it", async () => {
+  it("reads a garden with a pool as having its commitment pool, and lets a steward create a missing one", async () => {
     chainAnswers();
     const pooled = await readSteps();
     expect(pooled.steps.find((step) => step.id === "commitmentPool")).toMatchObject({
@@ -108,7 +108,27 @@ describe("useGardenSetup", () => {
     const unpooled = await readSteps();
     expect(unpooled.steps.find((step) => step.id === "commitmentPool")).toMatchObject({
       status: "missing",
+      fix: "self",
     });
+  });
+
+  it("lets the Owner create missing jars, names the Owner to a steward, and leaves jars off an older garden", async () => {
+    chainAnswers({ getGardenJars: [] });
+    const owner = await readSteps(true);
+    expect(owner.steps.find((step) => step.id === "jars")).toMatchObject({
+      status: "missing",
+      fix: "self",
+    });
+    const steward = await readSteps(false);
+    expect(steward.steps.find((step) => step.id === "jars")).toMatchObject({
+      status: "missing",
+      fix: "owner",
+    });
+
+    // The jar module makes none for an account from before upgradeable accounts.
+    chainAnswers({ getGardenJars: [], token: [42161n, TOKEN, 5n] });
+    const older = await readSteps(true);
+    expect(older.steps.map((step) => step.id)).not.toContain("jars");
   });
 
   it("waits for a Green Goods update, not the team, while no mint opens a settlement account", async () => {

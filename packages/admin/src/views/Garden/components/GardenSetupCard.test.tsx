@@ -9,8 +9,9 @@ function setupWith(overrides: Partial<GardenSetup> = {}): GardenSetup {
   return {
     steps: [
       { id: "name", status: "missing", fix: "self" },
-      { id: "community", status: "done", fix: "team" },
-      { id: "jars", status: "missing", fix: "team" },
+      { id: "community", status: "missing", fix: "team" },
+      { id: "jars", status: "missing", fix: "owner" },
+      { id: "commitmentPool", status: "missing", fix: "self" },
     ],
     needsAttention: true,
     hasPending: false,
@@ -38,9 +39,13 @@ describe("GardenSetupCard", () => {
 
     expect(screen.getByText("rio-lab.greengoods.eth")).toBeInTheDocument();
     expect(screen.getByText("The Green Goods team can finish this for you.")).toBeInTheDocument();
+    expect(screen.getByText("The garden's Owner can finish this.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create Jars" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Register Name" }));
     expect(setup.finish).toHaveBeenCalledWith("name");
+    await user.click(screen.getByRole("button", { name: "Create Pool" }));
+    expect(setup.finish).toHaveBeenCalledWith("commitmentPool");
   });
 
   it("offers no action on a name that waits for the fund", () => {

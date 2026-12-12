@@ -33,7 +33,11 @@ const GARDEN_SETUP_ABI = parseAbi([
   "function supportedAssetList(uint256) view returns (address)",
   "function supportedAssets(address) view returns (address)",
   "function createVaultForAsset(address garden, address asset) returns (address)",
+  "function createGardenJars(address garden) returns (address[])",
 ]);
+
+/** `PoolType.Garden` in the commitment pooling module. */
+const GARDEN_POOL_TYPE = 0;
 
 /** What a mint starts on Gnosis and Celo. Older tokens have none of these reads. */
 const CROSS_CHAIN_SETUP_ABI = parseAbi([
@@ -60,10 +64,11 @@ export type GardenSetupStepId =
   | "settlement";
 
 /**
- * Who can finish a missing part: `self` from this screen, `team` only through the Green Goods team,
- * `waiting` once the Green Goods name fund can pay for it.
+ * Who can finish a missing part: `self` from this screen, `owner` only the garden's Owner (who is
+ * not the person viewing), `team` only through the Green Goods team, `waiting` once the Green Goods
+ * name fund can pay for it.
  */
-export type GardenSetupFix = "self" | "team" | "waiting";
+export type GardenSetupFix = "self" | "owner" | "team" | "waiting";
 
 export interface GardenSetupStep {
   id: GardenSetupStepId;
@@ -96,7 +101,11 @@ interface GardenSetupState {
   missingVaultAsset: Address | null;
 }
 
-async function readGardenSetup(garden: Address, chainId: number): Promise<GardenSetupState> {
+async function readGardenSetup(
+  garden: Address,
+  chainId: number,
+  isOwner: boolean
+): Promise<GardenSetupState> {
   const { publicClient } = createClients(chainId);
   const contracts = getNetworkContracts(chainId);
   const read = async <T>(address: Address, abi: unknown, functionName: string, args: unknown[]) => {
@@ -156,6 +165,12 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     tokenId !== undefined &&
     firstUpgradeableTokenId !== undefined &&
     tokenId >= firstUpgradeableTokenId;
+  // Only an upgradeable account gets jars: an older garden's jar share of yield goes to its
+  // treasury, and the jar module refuses to make it any. Unread, the answer stays unknown.
+  const getsJars =
+    tokenId === undefined || firstUpgradeableTokenId === undefined
+      ? undefined
+      : tokenId >= firstUpgradeableTokenId;
   const settlementAccount =
     mintedWithCrossChainSetup && settlementBootstrap && settlementBootstrap !== zeroAddress
       ? await read<{ account: Address; active: boolean }>(
@@ -229,15 +244,24 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
               : "done",
         fix: "self",
       },
-      {
-        id: "jars",
-        status: answered(jars, (gardenJars) => gardenJars.length > 0),
-        fix: "team",
-      },
+      ...(getsJars === false
+        ? []
+        : [
+            {
+              id: "jars",
+              status:
+                getsJars === undefined
+                  ? "unknown"
+                  : answered(jars, (gardenJars) => gardenJars.length > 0),
+              // The jar module takes the garden's Owner, who pays for the jars.
+              fix: isOwner ? "self" : "owner",
+            } as const,
+          ]),
       {
         id: "commitmentPool",
         status: answered(poolByGarden, ([poolId]) => poolId > 0n),
-        fix: "team",
+        // The pooling module registers a garden's pool for its Owner or a steward.
+        fix: "self",
       },
       // An unread bootstrap leaves the Safe unknown; a zero one means the mint makes no Safe.
       ...(mintedWithCrossChainSetup && stewardSafeBootstrap !== zeroAddress
@@ -274,8 +298,65 @@ function settlementStep(
     : { ...step, status: "pending", pendingOn: "delivery" };
 }
 
-/** Reads the setup only for someone who could act on it. */
-export function useGardenSetup(garden: Address | undefined, canManage: boolean): GardenSetup {
+/** The transaction that finishes a missing part from this screen, or null for one it cannot. */
+function finishCall(
+  step: GardenSetupStepId,
+  garden: Address,
+  missingVaultAsset: Address | null,
+  contracts: ReturnType<typeof getNetworkContracts>
+) {
+  switch (step) {
+    case "name":
+      return {
+        address: contracts.gardenToken,
+        abi: GardenTokenABI,
+        functionName: "registerGardenName",
+        args: [garden],
+      };
+    case "pools":
+      return {
+        address: contracts.gardensModule,
+        abi: GARDENS_MODULE_ABI,
+        functionName: "createGardenPools",
+        args: [garden],
+      };
+    case "vaults":
+      return missingVaultAsset
+        ? {
+            address: contracts.octantModule,
+            abi: GARDEN_SETUP_ABI,
+            functionName: "createVaultForAsset",
+            args: [garden, missingVaultAsset],
+          }
+        : null;
+    case "jars":
+      return {
+        address: contracts.cookieJarModule,
+        abi: GARDEN_SETUP_ABI,
+        functionName: "createGardenJars",
+        args: [garden],
+      };
+    case "commitmentPool":
+      return {
+        address: contracts.commitmentPoolingModule,
+        abi: CommitmentPoolingModuleABI,
+        functionName: "registerPool",
+        args: [garden, GARDEN_POOL_TYPE],
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Reads the setup only for someone who could act on it. `isOwner` says whether that person holds
+ * the garden's Owner role, which some parts need.
+ */
+export function useGardenSetup(
+  garden: Address | undefined,
+  canManage: boolean,
+  isOwner = false
+): GardenSetup {
   const { formatMessage } = useIntl();
   const chainId = useCurrentChain();
   const queryClient = useQueryClient();
@@ -283,10 +364,10 @@ export function useGardenSetup(garden: Address | undefined, canManage: boolean):
   const { executeWithToast } = useToastAction();
   const [finishing, setFinishing] = useState<GardenSetupStepId | null>(null);
 
-  const queryKey = gardensKeys.setup(garden ?? "", chainId);
+  const queryKey = [...gardensKeys.setup(garden ?? "", chainId), isOwner] as const;
   const query = useQuery({
     queryKey,
-    queryFn: () => readGardenSetup(garden as Address, chainId),
+    queryFn: () => readGardenSetup(garden as Address, chainId, isOwner),
     enabled: Boolean(garden) && canManage,
     staleTime: 60_000,
     retry: false,
@@ -296,30 +377,7 @@ export function useGardenSetup(garden: Address | undefined, canManage: boolean):
   const finish = useCallback(
     async (step: GardenSetupStepId) => {
       if (!garden || !state) return;
-      const contracts = getNetworkContracts(chainId);
-      const call =
-        step === "name"
-          ? {
-              address: contracts.gardenToken,
-              abi: GardenTokenABI,
-              functionName: "registerGardenName",
-              args: [garden],
-            }
-          : step === "pools"
-            ? {
-                address: contracts.gardensModule,
-                abi: GARDENS_MODULE_ABI,
-                functionName: "createGardenPools",
-                args: [garden],
-              }
-            : step === "vaults" && state.missingVaultAsset
-              ? {
-                  address: contracts.octantModule,
-                  abi: GARDEN_SETUP_ABI,
-                  functionName: "createVaultForAsset",
-                  args: [garden, state.missingVaultAsset],
-                }
-              : null;
+      const call = finishCall(step, garden, state.missingVaultAsset, getNetworkContracts(chainId));
       if (!call) return;
 
       setFinishing(step);
