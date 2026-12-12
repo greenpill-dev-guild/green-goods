@@ -42,8 +42,10 @@ function wav(seconds: number, rate = 8_000): Uint8Array {
 }
 
 const hasFfmpeg = available("ffmpeg") && available("ffprobe");
+// Agent CI installs ffmpeg, so on a GitHub runner a missing binary fails here instead of skipping.
+const requireFfmpeg = process.env.GITHUB_ACTIONS === "true";
 
-describe.skipIf(!hasFfmpeg)("voice normalization with ffmpeg", () => {
+describe.skipIf(!hasFfmpeg && !requireFfmpeg)("voice normalization with ffmpeg", () => {
   const tools = createAudioTools();
 
   it("decodes an Ogg/Opus voice note to 16 kHz mono WAV and reports its length", async () => {

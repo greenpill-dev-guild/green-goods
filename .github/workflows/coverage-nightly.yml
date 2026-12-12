@@ -1,8 +1,9 @@
 name: Coverage Nightly
 
-# Client and Admin pull requests already hold their coverage floors; Shared's
-# sharded PR tests run plain. This lane enforces every package's measured
-# floors nightly and after every push to main.
+# Shared, Client and Admin pull requests hold their own coverage floors, Shared's
+# through the merged shard reports in shared.yml. This lane holds only the
+# contract floors, nightly and after every push to main, so a contract floor
+# miss cannot hide a package floor miss behind the same red run.
 on:
   schedule:
     - cron: "43 8 * * *"
@@ -18,36 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  coverage:
-    name: ${{ matrix.name }} Coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Shared
-            package: shared
-            args: --scope all-configured --coverage
-          - name: Client
-            package: client
-            args: --coverage
-          - name: Admin
-            package: admin
-            args: --coverage
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Setup JavaScript toolchain and dependencies
-        uses: ./.github/actions/setup-js
-
-      - name: Run ${{ matrix.name }} coverage
-        working-directory: packages/${{ matrix.package }}
-        run: bun run test ${{ matrix.args }}
-        env:
-          CI: true
-
   # forge coverage keeps every test's hit maps until its last test ends, so one run over the whole
   # suite outgrew the runner's 16 GB (PRD-1624). Each shard runs on its own runner, and the
   # Contracts Coverage job below merges their LCOV and applies the floors.

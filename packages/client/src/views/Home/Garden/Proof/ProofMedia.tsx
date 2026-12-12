@@ -8,7 +8,13 @@ import { RiLoader4Line } from "@remixicon/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
 
-import { type PendingPhotoState, SubmissionMediaList } from "@/components/Features/Work";
+import {
+  CameraInput,
+  MediaPickerNotice,
+  type PendingPhotoState,
+  PickerInput,
+  SubmissionMediaList,
+} from "@/components/Features/Work";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
 
 export interface ProofMediaProps {
@@ -19,7 +25,7 @@ export interface ProofMediaProps {
   isProcessing: boolean;
   isRecording: boolean;
   recordingElapsed: number;
-  onPick: (files: FileList | null) => void;
+  onPick: (files: FileList | File[] | null) => void;
   onRemoveMedia: (index: number) => void;
   onRemoveAudio: (index: number) => void;
   onPreview: (index: number) => void;
@@ -71,41 +77,32 @@ export function ProofMedia({
       {rule}
 
       <div className="hidden">
-        <input
+        <PickerInput
           id="proof-media-upload"
-          type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/*"
-          multiple
+          surface="proof"
+          source="gallery"
           disabled={isProcessing}
-          onChange={(event) => {
-            onPick(event.target.files);
-            event.target.value = "";
-          }}
+          onFiles={onPick}
         />
-        <input
+        <CameraInput
           id="proof-media-camera"
-          type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-          capture="environment"
+          surface="proof"
           disabled={isProcessing}
-          onChange={(event) => {
-            onPick(event.target.files);
-            event.target.value = "";
-          }}
+          onFiles={onPick}
         />
         {/* Documents have a picker of their own, so the photo picker keeps the photo grid. */}
-        <input
+        <PickerInput
           id="proof-document-upload"
-          type="file"
           accept={WORK_DOCUMENT_ACCEPT}
-          multiple
+          surface="proof"
+          source="documents"
           disabled={isProcessing}
-          onChange={(event) => {
-            onPick(event.target.files);
-            event.target.value = "";
-          }}
+          onFiles={onPick}
         />
       </div>
+      <MediaPickerNotice surface="proof" />
 
       {isProcessing ? (
         <div

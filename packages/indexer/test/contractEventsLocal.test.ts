@@ -13,6 +13,7 @@ import {
   resolvePoolingContracts,
   runAbortableOperationWithCleanup,
   runLocalContractEventIntegration,
+  waitFor,
 } from "./helpers/local-contract-events";
 
 const TEST_CONTRACTS = {
@@ -186,6 +187,30 @@ describe("local contract event indexer config", () => {
       /operation exceeded its 5ms deadline/
     );
     assert.equal(cleanupCalls, 1);
+  });
+
+  it("accepts a process that logged the awaited line and exited before the next check", async () => {
+    // Envio on a fast runner prints "Hasura configuration completed", indexes the short range and
+    // exits with success inside one pause; the earlier exit-first order called that a failure.
+    const exited = { exitCode: 0 };
+    assert.equal(
+      await waitFor(
+        async () => true,
+        1_000,
+        () => "did not finish",
+        exited
+      ),
+      true
+    );
+    await assert.rejects(
+      waitFor(
+        async () => undefined,
+        1_000,
+        () => "Envio did not finish",
+        exited
+      ),
+      /Envio did not finish/
+    );
   });
 
   it("lets the test use an isolated Docker network without changing normal dev defaults", async () => {

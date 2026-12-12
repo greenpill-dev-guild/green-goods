@@ -378,11 +378,22 @@ test("Shared requires both successful shard jobs even when its workflow reports 
   );
 });
 
+// client-ci and each browser preset run as separate jobs, so each one is required. The presets are
+// read from client.yml's matrix, so a preset added there without a required job name fails here.
+const clientWorkflow = readFileSync(resolve(import.meta.dirname, "../../.github/workflows/client.yml"), "utf8");
+const presetJob = clientWorkflow.slice(clientWorkflow.indexOf("\n  browser-presets:\n"));
+const presets = [
+  ...presetJob.slice(0, presetJob.indexOf("\n    steps:\n")).matchAll(/^\s+- preset: ([\w-]+)$/gm),
+].map(([, preset]) => preset);
 const browserJobs = [
-  // client-ci and each qualified browser preset run as separate jobs, so each one is required.
-  ["Client", ["Playwright Client CI", "Browser Preset (passkey)", "Browser Preset (explore)", "Browser Preset (pwa-preview)"]],
+  ["Client", ["Playwright Client CI", ...presets.map((preset) => `Browser Preset (${preset})`)]],
   ["Admin", ["Playwright Admin CI"]],
 ];
+
+test("CI Gate requires a job for every Client browser preset", () => {
+  assert.deepEqual(presets, ["passkey", "explore", "pwa-preview"]);
+  assert.match(presetJob, /^\s+name: Browser Preset \(\$\{\{ matrix\.preset \}\}\)$/m);
+});
 for (const [workflow, jobNames] of browserJobs) {
   test(`${workflow} requires each of its browser jobs despite a successful workflow`, async () => {
     const dependencies = {
