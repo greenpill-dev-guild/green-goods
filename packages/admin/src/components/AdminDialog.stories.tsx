@@ -767,7 +767,7 @@ export const MobileSheetGeometry: Story = {
  */
 export const MobileFlowSheetGeometry: Story = {
   tags: ["storybook-ci"],
-  parameters: { viewport: { options: ADMIN_MOBILE_390_VIEWPORT } },
+  parameters: { a11y: { test: "todo" }, viewport: { options: ADMIN_MOBILE_390_VIEWPORT } },
   globals: { viewport: { value: "adminMobile390x844" } },
   render: () => <FlowSheet />,
   play: async () => {

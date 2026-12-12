@@ -23,11 +23,12 @@ const REPO_ROOT = join(import.meta.dir, "..", "..");
 // CI names that base in STORY_A11Y_BASELINE_BASE_REF; locally it is origin/develop.
 const A11Y_PREVIEW = "packages/shared/.storybook/preview.tsx";
 const A11Y_BASELINE = "scripts/data/storybook-a11y-todo-baseline.json";
+// Every extension Storybook loads stories from (packages/shared/.storybook/main.ts).
 const A11Y_STORY_GLOBS = [
-  "packages/admin/src/**/*.stories.tsx",
-  "packages/client/src/**/*.stories.tsx",
-  "packages/shared/src/**/*.stories.tsx",
-  "packages/shared/.storybook/**/*.stories.tsx",
+  "packages/admin/src/**/*.stories.{ts,tsx}",
+  "packages/client/src/**/*.stories.{ts,tsx}",
+  "packages/shared/src/**/*.stories.{ts,tsx}",
+  "packages/shared/.storybook/**/*.stories.{ts,tsx}",
 ] as const;
 
 const TARGET_GLOBS = [
@@ -348,10 +349,11 @@ function a11yExemptions(file: string, source: string): string[] {
   const stories = extractStoryBlocks(source);
   const keys = new Set<string>();
 
-  for (const match of source.matchAll(/\ba11y\s*:\s*\{/g)) {
+  // Keys may be quoted: `"a11y": { "test": "todo" }` opts out just the same.
+  for (const match of source.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
     const objectStart = (match.index ?? 0) + match[0].length - 1;
     const block = extractObjectBlock(source, objectStart)?.block ?? "";
-    if (!/\btest\s*:\s*["'](?:todo|off)["']/.test(block)) continue;
+    if (!/(?:\btest|(["'])test\1)\s*:\s*["'](?:todo|off)["']/.test(block)) continue;
 
     const index = match.index ?? 0;
     if (meta && index >= meta.start && index < meta.end) {
@@ -374,7 +376,7 @@ function a11yBaselineFindings(
   const listed = new Set(baseline);
   const found = new Set(exemptions);
 
-  if (!/\ba11y\s*:\s*\{\s*test\s*:\s*["']error["']\s*\}/.test(previewSource)) {
+  if (!/(?:\ba11y|(["'])a11y\1)\s*:\s*\{\s*(?:test|(["'])test\2)\s*:\s*["']error["']\s*\}/.test(previewSource)) {
     findings.push({
       file: A11Y_PREVIEW,
       line: 1,

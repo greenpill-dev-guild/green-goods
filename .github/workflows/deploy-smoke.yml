@@ -38,7 +38,10 @@ jobs:
       - name: Run the public production smoke
         env:
           VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL }}
+        # A step without `shell:` runs `bash -e` without pipefail, which would report tee's status.
+        shell: bash
         run: |
+          set -o pipefail
           {
             echo '## Deploy smoke'
             echo

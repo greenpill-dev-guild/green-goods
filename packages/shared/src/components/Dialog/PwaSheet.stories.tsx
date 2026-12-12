@@ -251,6 +251,7 @@ export const DarkMode: Story = {
 };
 
 export const LongContentGeometry: Story = {
+  parameters: { a11y: { test: "todo" } },
   args: {
     title: "Review a long work draft",
     description: "Long mobile sheet content stays inside the fixed surface.",

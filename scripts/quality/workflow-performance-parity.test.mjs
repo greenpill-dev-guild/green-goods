@@ -986,6 +986,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
 
   const smoke = read(".github/workflows/deploy-smoke.yml");
   assert.match(smoke, /node scripts\/dev\/smoke-prod\.js --mode public/);
+  // Without pipefail the tee into the summary would turn a failed smoke into a green run.
+  assert.match(smoke, /shell: bash\n\s+run: \|\n\s+set -o pipefail\n/);
   // The indexer URL is the only secret the read-only smoke needs.
   assert.deepEqual([...smoke.matchAll(/secrets\.(\w+)/g)].map(([, secret]) => secret), ["VITE_ENVIO_INDEXER_URL"]);
 
