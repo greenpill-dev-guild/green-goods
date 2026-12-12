@@ -378,8 +378,24 @@ test("Shared requires both successful shard jobs even when its workflow reports 
   );
 });
 
-for (const [workflow, jobName] of [["Client", "Playwright Client CI"], ["Admin", "Playwright Admin CI"]]) {
-  test(`${workflow} requires its browser job despite a successful workflow`, async () => {
+// client-ci and each browser preset run as separate jobs, so each one is required. The presets are
+// read from client.yml's matrix, so a preset added there without a required job name fails here.
+const clientWorkflow = readFileSync(resolve(import.meta.dirname, "../../.github/workflows/client.yml"), "utf8");
+const presetJob = clientWorkflow.slice(clientWorkflow.indexOf("\n  browser-presets:\n"));
+const presets = [
+  ...presetJob.slice(0, presetJob.indexOf("\n    steps:\n")).matchAll(/^\s+- preset: ([\w-]+)$/gm),
+].map(([, preset]) => preset);
+const browserJobs = [
+  ["Client", ["Playwright Client CI", ...presets.map((preset) => `Browser Preset (${preset})`)]],
+  ["Admin", ["Playwright Admin CI"]],
+];
+
+test("CI Gate requires a job for every Client browser preset", () => {
+  assert.deepEqual(presets, ["passkey", "explore", "pwa-preview"]);
+  assert.match(presetJob, /^\s+name: Browser Preset \(\$\{\{ matrix\.preset \}\}\)$/m);
+});
+for (const [workflow, jobNames] of browserJobs) {
+  test(`${workflow} requires each of its browser jobs despite a successful workflow`, async () => {
     const dependencies = {
       loadChangedFiles: async () => ["fixture.txt"],
       selectWorkflows: () => [workflow],
@@ -389,10 +405,21 @@ for (const [workflow, jobName] of [["Client", "Playwright Client CI"], ["Admin",
       },
       logger: silentLogger,
     };
-    const job = { name: jobName, status: "completed", conclusion: "success" };
-    await runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => [job] });
-    for (const jobs of [[], ...["skipped", "cancelled", "failure"].map(conclusion => [{ ...job, conclusion }]), [{ ...job, status: "in_progress", conclusion: null }]]) {
-      await assert.rejects(runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => jobs }), new RegExp(`${workflow} required job ${jobName}`));
+    const passing = jobNames.map((name) => ({ name, status: "completed", conclusion: "success" }));
+    await runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => passing });
+    for (const [index, job] of passing.entries()) {
+      const others = passing.filter((_, other) => other !== index);
+      const variants = [
+        others,
+        ...["skipped", "cancelled", "failure"].map((conclusion) => [...others, { ...job, conclusion }]),
+        [...others, { ...job, status: "in_progress", conclusion: null }],
+      ];
+      for (const jobs of variants) {
+        await assert.rejects(
+          runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => jobs }),
+          (error) => error.message.includes(`${workflow} required job ${job.name}`),
+        );
+      }
     }
   });
 }

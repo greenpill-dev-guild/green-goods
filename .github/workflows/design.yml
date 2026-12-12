@@ -54,6 +54,9 @@ on:
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
       - "scripts/dev/playwright-setup.test.mjs"
+      # The setup test reads every workflow that calls the setup-playwright action.
+      - ".github/workflows/admin.yml"
+      - ".github/workflows/client.yml"
       - ".claude/brand-voice-guidelines.md"
       - "README.md"
       - "docs/docs/community/how-it-works.mdx"
@@ -112,6 +115,9 @@ on:
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
       - "scripts/dev/playwright-setup.test.mjs"
+      # The setup test reads every workflow that calls the setup-playwright action.
+      - ".github/workflows/admin.yml"
+      - ".github/workflows/client.yml"
       - ".claude/brand-voice-guidelines.md"
       - "README.md"
       - "docs/docs/community/how-it-works.mdx"

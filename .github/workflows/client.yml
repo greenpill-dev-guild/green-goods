@@ -36,6 +36,12 @@ on:
       - "scripts/lib/env-schema.test.mjs"
       - "scripts/lib/env-parity.mjs"
       - "scripts/lib/env-parity.d.mts"
+      # The Vite config and the browser minimum gate test read these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/browser-minimum-gate.js"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/lib/vite-tunnel-hmr.js"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
       - "scripts/dev/env-check.js"
       - "scripts/quality/check-source-structure.js"
       - "scripts/quality/check-staged-modules.mjs"
@@ -79,6 +85,12 @@ on:
       - "scripts/lib/env-schema.test.mjs"
       - "scripts/lib/env-parity.mjs"
       - "scripts/lib/env-parity.d.mts"
+      # The Vite config and the browser minimum gate test read these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/browser-minimum-gate.js"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/lib/vite-tunnel-hmr.js"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
       - "scripts/dev/env-check.js"
       - "scripts/quality/check-source-structure.js"
       - "scripts/quality/check-staged-modules.mjs"
@@ -259,19 +271,6 @@ jobs:
           VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
           VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
 
-      - name: Run qualified browser proof
-        run: |
-          PLAYWRIGHT_JSON_OUTPUT_FILE=tests/test-results/passkey/results.json bun run browser e2e --preset passkey -- --output=tests/test-results/passkey/artifacts
-          PLAYWRIGHT_JSON_OUTPUT_FILE=tests/test-results/explore/results.json bun run browser e2e --preset explore --seed 17 -- --output=tests/test-results/explore/artifacts
-          PLAYWRIGHT_JSON_OUTPUT_FILE=tests/test-results/pwa-preview/results.json bun run browser e2e --preset pwa-preview -- --output=tests/test-results/pwa-preview/artifacts
-        env:
-          VITE_CHAIN_ID: "11155111"
-          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
-          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
-          VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql"
-          VITE_PINATA_GATEWAY_URL: "https://greengoods.mypinata.cloud"
-          VITE_PINATA_API_URL: "https://api.pinata.cloud"
-
       - name: Report skipped Playwright tests
         if: always()
         run: >-
@@ -291,6 +290,57 @@ jobs:
         with:
           name: client-playwright-results
           path: tests/test-results/
+          retention-days: 14
+
+  # The qualified browser proof: each preset boots its own servers, so running them beside
+  # client-ci rather than after it shortens the workflow. CI Gate requires every preset job by name.
+  browser-presets:
+    name: Browser Preset (${{ matrix.preset }})
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci' || inputs.operation == 'all'
+    # Playwright 1.60 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: passkey
+            args: ""
+          - preset: explore
+            args: "--seed 17"
+          - preset: pwa-preview
+            args: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Generate indexer types
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      - name: Install Playwright Chromium
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-playwright
+
+      - name: Run the ${{ matrix.preset }} preset
+        run: PLAYWRIGHT_JSON_OUTPUT_FILE=tests/test-results/${{ matrix.preset }}/results.json bun run browser e2e --preset ${{ matrix.preset }} ${{ matrix.args }} -- --output=tests/test-results/${{ matrix.preset }}/artifacts
+        env:
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql"
+          VITE_PINATA_GATEWAY_URL: "https://greengoods.mypinata.cloud"
+          VITE_PINATA_API_URL: "https://api.pinata.cloud"
+
+      - name: Upload the preset's results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: client-preset-${{ matrix.preset }}-results
+          path: tests/test-results/${{ matrix.preset }}/
           retention-days: 14
 
   lighthouse:

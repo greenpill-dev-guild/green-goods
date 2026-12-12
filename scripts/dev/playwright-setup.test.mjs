@@ -149,19 +149,28 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
   const restoreBound = Number(restore.env?.SEGMENT_DOWNLOAD_TIMEOUT_MINS) * 60;
   assert.ok(restoreBound > 0, "the cache restore needs a segment timeout");
   const worstCase = restoreBound + repairBound + 2 * (attempts * (seconds(install.env.ATTEMPT_TIMEOUT) + seconds(install.env.KILL_GRACE)) + (attempts - 1) * seconds(install.env.RETRY_BACKOFF));
-  let callers = 0;
+  const callers = [];
   for (const file of ["design.yml", "admin.yml", "client.yml", "webkit-nightly.yml"]) {
     const workflow = load(readFileSync(join(root, ".github/workflows", file), "utf8"));
-    for (const job of Object.values(workflow.jobs)) {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
       for (const step of job.steps ?? []) {
         if (step.uses !== "./.github/actions/setup-playwright") continue;
-        callers++;
-        assert.ok(worstCase < step["timeout-minutes"] * 60, `${file} installer budget exceeds caller deadline`);
+        callers.push(`${file}:${name}`);
+        assert.ok(worstCase < step["timeout-minutes"] * 60, `${file} ${name} installer budget exceeds caller deadline`);
       }
     }
   }
-  // The WebKit lane installs Chromium too: global setup launches it.
-  assert.equal(callers, 5);
+  // Every caller is named, so a new one shows up here; Design runs this test when design.yml,
+  // admin.yml or client.yml changes. The WebKit lane calls the action twice: global setup
+  // launches Chromium before its WebKit project runs.
+  assert.deepEqual(callers.sort(), [
+    "admin.yml:e2e",
+    "client.yml:browser-presets",
+    "client.yml:e2e",
+    "design.yml:storybook",
+    "webkit-nightly.yml:webkit",
+    "webkit-nightly.yml:webkit",
+  ]);
 });
 
 test("the package cache keeps only installed versions and is skipped when there are none", () => {

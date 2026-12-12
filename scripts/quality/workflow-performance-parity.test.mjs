@@ -172,7 +172,22 @@ test("Supply Chain classifies format, guidance, audit, and parity work independe
   for (const output of ["format", "guidance", "supply", "parity"]) {
     assert.match(source, new RegExp(`${output}:\\s*\\$\\{\\{\\s*steps\\.classify\\.outputs\\.${output}`));
   }
-  assert.match(source, /format:\s*\n\s+name: Repository formatting/);
+  // Formatting, dead code and regrowth share one job and one install, each step on its own trigger.
+  const repository = source.slice(source.indexOf("  repository-checks:"), source.indexOf("\n  audit:\n"));
+  assert.match(repository, /repository-checks:\s*\n\s+name: Repository checks/);
+  assert.equal(repository.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 1);
+  for (const [step, trigger] of [
+    ["Check repository formatting", /needs\.changes\.outputs\.format == 'true'/],
+    ["Hold knip's findings to their baseline", /needs\.changes\.outputs\.deadcode == 'true'/],
+    ["Test the knip baseline check", /needs\.changes\.outputs\.deadcode == 'true'/],
+    ["Hold purged comments and report markdown off added lines", /github\.event_name == 'pull_request' \|\| github\.ref == 'refs\/heads\/develop'/],
+    ["Test the regrowth check", /github\.event_name == 'pull_request' \|\| github\.ref == 'refs\/heads\/develop'/],
+  ]) {
+    const block = repository.slice(repository.indexOf(`- name: ${step}`)).split("\n      - name:")[0];
+    assert.match(block, /if: \$\{\{ !cancelled\(\) && steps\.setup\.outcome == 'success' && /, step);
+    assert.match(block, trigger, step);
+  }
+  assert.doesNotMatch(source, /\n  (?:format|dead-code|regrowth):\n/);
   assert.match(source, /guidance:\s*\n\s+name: Guidance integrity/);
   assert.match(source, /audit:\s*\n\s+name: Supply-chain guardrails/);
   assert.match(source, /parity:\s*\n\s+name: Workflow performance parity/);
@@ -553,7 +568,7 @@ test("Shared CI runs both coverage shards and checks its floors over their merge
 
 test("test churn summary is informational in the existing Supply Chain workflow", () => {
   const source = read(".github/workflows/supply-chain-guardrails.yml");
-  const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  format:\n"));
+  const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  # Formatting, dead code and regrowth"));
   assert.match(changesJob, /name: Summarize test and source changes\n\s+if: github\.event_name == 'pull_request'\n\s+continue-on-error: true/);
   assert.match(changesJob, /node scripts\/quality\/summarize-test-churn\.mjs/);
   assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs/);
@@ -1094,7 +1109,7 @@ test("repository formatting runs once, early in the broad guardrail", () => {
   const guidanceIndex = guardrails.indexOf("name: Check Codex guidance parity");
   assert.ok(formatIndex >= 0 && formatIndex < guidanceIndex);
   assert.match(
-    guardrails.slice(formatIndex, formatIndex + 120),
+    guardrails.slice(formatIndex, guardrails.indexOf("\n      - name:", formatIndex)),
     /bun run format --check/,
   );
 });
