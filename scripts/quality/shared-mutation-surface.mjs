@@ -55,8 +55,10 @@ function listSharedSource(root) {
 }
 
 // Replaces comments and string/template contents with spaces, keeping line structure and the
-// specifier strings of import/export statements, which the analyzer reads back.
-export function blankNonCode(source) {
+// specifier strings of import/export statements, which the analyzer reads back. With `jsx`, a
+// slash right after `<` or right before `>` closes a JSX tag (`</p>`, `<Chip {...props} />`) and
+// is kept as code instead of opening a regular expression that would blank the rest of the line.
+export function blankNonCode(source, { jsx = false } = {}) {
   let output = "";
   let index = 0;
   let lastSignificant = "";
@@ -123,7 +125,8 @@ export function blankNonCode(source) {
       lastSignificant = "`";
       continue;
     }
-    if (char === "/" && (lastSignificant === "" || "(,=:[!&|?{};+-*%<>~^".includes(lastSignificant))) {
+    const jsxTagSlash = jsx && (lastSignificant === "<" || next === ">");
+    if (char === "/" && !jsxTagSlash && (lastSignificant === "" || "(,=:[!&|?{};+-*%<>~^".includes(lastSignificant))) {
       // A regular expression literal: blank it so quotes or slashes inside cannot mislead.
       let end = index + 1;
       let inClass = false;

@@ -9,7 +9,8 @@
 #   5. Direct-tested seams import their subject and never mock that subject
 #   6. New local query setup uses a shared helper or records why it cannot
 #   7. Shared tests in the shared module graph mock and stub nothing, and none runs twice
-#   8. A new test file holds at least four cases or says why it needs its own file
+#   8. A new test file holds at least four cases or says why it needs its own file, and none of its
+#      cases asserts only class names unless it says why
 #   9. Shared tests import test-utils leaf modules, not the barrel
 #  10. Solidity tests never read a copied block value after the cheatcode that moves it
 #  11. No test mocks the cn class-merge helper (check-cn-mocks.mjs)

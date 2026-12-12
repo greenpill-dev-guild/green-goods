@@ -517,6 +517,7 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
     ".github/workflows/shared.yml",
     "scripts/quality/check-source-structure.js",
     "scripts/lib/vitest-shared-graph.mjs",
+    "scripts/lib/dev-shared.js",
     "packages/shared/**",
     "packages/contracts/abis/**",
     "packages/contracts/deployments/**",
@@ -528,8 +529,13 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
       `Shared push and pull_request routing must include ${required}`,
     );
   }
-  // The Shared config reads the membership helper, so the internal detector must see it too.
-  assert.match(source, /"scripts\/lib\/vitest-shared-graph\.mjs",\n\s+\]\);/);
+  // The Shared config reads the membership and worker-count helpers, so the internal detector
+  // must see them too.
+  const detectorStart = source.indexOf("const exact = new Set([");
+  const detector = source.slice(detectorStart, source.indexOf("]);", detectorStart));
+  for (const helper of ["scripts/lib/vitest-shared-graph.mjs", "scripts/lib/dev-shared.js"]) {
+    assert.ok(detector.includes(`"${helper}",`), `the shared-impact detector must include ${helper}`);
+  }
 
   for (const forbidden of [
     ".github/workflows/**",
@@ -925,12 +931,21 @@ test("test quality refuses new cases whose every assertion is a class name, unle
     'it("styles the paragraph", () => {',
     '  expect(screen.getByText("hi")).toHaveClass("lead");',
     "});",
+    'it("styles the saved button", () => {',
+    "  render(<Button>Save</Button>);",
+    '  expect(button).toHaveClass("bg-primary");',
+    "});",
+    'it("enables the saved button", () => {',
+    "  render(<Button onClick={save} />);",
+    "  expect(button).toBeEnabled();",
+    "});",
   ].join("\n");
   // Only the class-only cases count, a table's one callback included: a mixed case, a case with
   // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
   // inside a matcher's argument, like toLowerCase, is not a second assertion. A TODO is no
-  // reason, and a JSX closing tag earlier in the file does not shift the reported line.
-  const expected = [1, 10, 17, 22, 28, 37, 40, 48];
+  // reason. A JSX closing tag shifts no reported line, and the bracket after it still closes its
+  // case, so a class-only case is not merged with the next one (line 51).
+  const expected = [1, 10, 17, 22, 28, 37, 40, 48, 51];
   assert.deepEqual(classOnlyCases(source), expected);
   assert.deepEqual(
     classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
@@ -956,12 +971,17 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
     'const nested = `${`vi.mock("@green-goods/shared/utils/styles/cn")`}`;',
     'const quote = /"/; vi.mock("@green-goods/shared/utils/styles/cn");',
     'const leaf = "🌱"; vi.mock("@green-goods/shared/utils/styles/cn");',
+    'vi.mock("@green-goods/shared/utils", () => ({',
+    "  cn: (...args) => args.filter(Boolean).join(' '),",
+    "}));",
+    'vi.mock("./Badge", async (importOriginal) => ({ ...(await importOriginal()), cnx: 1, label: "cn: x" }));',
   ].join("\n");
   // Lines 1, 2 (path on the next line), 6 and 7 mock cn, and so do 15, after a regular expression
-  // holding a quote, and 16, after an emoji. A comment, a fixture string, a string, comment or
-  // template inside a template expression, a module whose name starts with cn, and an unrelated
-  // mock do not.
-  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16]);
+  // holding a quote, 16, after an emoji, and 17, a barrel whose factory defines cn. A comment, a
+  // fixture string, a string, comment or template inside a template expression, a module whose
+  // name starts with cn, an unrelated mock, and a factory with only a cnx key or "cn:" in a
+  // string do not.
+  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16, 17]);
   // The checker reads every test file check-test-quality.sh finds, not only package sources.
   assert.deepEqual(
     testFilesIn([
