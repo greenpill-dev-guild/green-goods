@@ -19,7 +19,7 @@ source_of_truth:
 **Status**: SCOPE LOCKED
 **Locked**: 2026-08-02
 **Owner**: Commitment Pooling architecture
-**Companions**: `contract-spec.md`, `uiux-spec.md`, `acceptance-matrix.md`,
+**Companions**: `commitment-pooling-contract-spec.md`, `uiux-spec.md`, `acceptance-matrix.md`,
 `plan.todo.md`, `status.json`, `pilot-evidence-spec.md`
 
 This specification is the canonical architecture record for Offers used once or over time inside

@@ -84,15 +84,26 @@ export function planProblem(file) {
 const HUB_STATUS = /^(\.plans\/(?:active|backlog|ideas)\/[^/]+)\/status\.json$/;
 const HUB_FOLDER = /^(\.plans\/[^/]+\/[^/]+)\//;
 
-/** Maps each live hub renamed in the change to its new folder, read from its status.json rename. */
+/**
+ * Maps each live hub renamed in the change to its new folder, read from its status.json rename. A
+ * hub that also loses a file is being archived, not renamed, even when git pairs its status.json
+ * with another hub's, so it carries nothing.
+ */
 export function renamedHubs(entries) {
   const renames = new Map();
+  const shrinking = new Set();
   for (const [file, { how, from }] of entries) {
+    if (how === "D") {
+      const hub = HUB_FOLDER.exec(file);
+      if (hub) shrinking.add(hub[1]);
+      continue;
+    }
     if (how !== "R" || !from) continue;
     const before = HUB_STATUS.exec(from);
     const after = HUB_STATUS.exec(file);
     if (before && after && before[1] !== after[1]) renames.set(before[1], after[1]);
   }
+  for (const hub of shrinking) renames.delete(hub);
   return renames;
 }
 

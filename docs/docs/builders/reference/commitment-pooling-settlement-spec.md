@@ -14,12 +14,12 @@ source_of_truth:
 
 # Commitment Pooling: G$ Split-State Settlement Spec (August)
 
-> Settlement rules for Commitment Pooling, kept as written when the `commitment-pooling` hub was archived (11 December 2026). Ontology entries point here. Files it mentions by relative path are preserved in [the hub at commit 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
+> Settlement rules for Commitment Pooling, kept as written when the `commitment-pooling` hub was archived (11 December 2026), apart from docs-site edits: US spelling, punctuation, escaped characters and current command names. Ontology entries point here. Files it mentions by relative path are preserved in [the hub at commit 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Stage**: `active`
 **Created**: 2026-07-04
-**Companions**: `contract-spec.md` (the pooling module + register this attaches to, **zero changes to those contracts here**), `diagrams.md` D18–D23 (fund-flow topology, settlement sequence, disbursement state machine), `uiux-spec.md` (surface grammar), `reports/corrections-log.md`.
+**Companions**: `commitment-pooling-contract-spec.md` (the pooling module + register this attaches to, **zero changes to those contracts here**), `diagrams.md` D18–D23 (fund-flow topology, settlement sequence, disbursement state machine), `uiux-spec.md` (surface grammar), `reports/corrections-log.md`.
 **Decision basis**: Architecture 2 (split-state) remains locked from the Linear doc "G$ in Green Goods: Bridged vs. Split-State Settlement" (`657f7233-9ba8-4c38-a0f9-e3a4fdc48739`) and the Architecture 3 re-score (`8243d7ef-f880-418e-86a6-f7da75067aa9`); their comparative reasoning is preserved in §10. The settlement transport was re-frozen on 2026-07-23 after Chainlink Functions retirement: Green Goods now uses **message-only Chainlink CCIP command + acknowledgment**, reusing the repository's existing CCIP sender/receiver pattern. The Arbitrum `SettlementModule` sends an authenticated settlement command; a bounded Celo `CeloSettlementExecutor` executes through Zodiac Roles; the executor sends an authenticated acknowledgment to Arbitrum. Canonical G$ never bridges. This decision replaces every normative Functions/CRE receipt-verification path and removes manual transaction reporting from the settlement lifecycle.
 
 **What stays true from the locked register**: no bridged G$, ever. CCIP transports data only and receives no token amounts. Sarafu integration and transferable settlement vouchers stay deferred. One Celo Safe exists per garden (1:1 mapping, deployed on demand); the Green Goods protocol Safe is the direct House of Alignment receiving account; the only modeled Green Goods funding route is protocol → garden. The Celo executor is a narrowly scoped Zodiac Roles member, never a Safe owner and never an arbitrary-call bridge. Gardeners never initiate a cross-chain command in the field. If the Celo AA/paymaster spike fails, protocol → garden funding may continue while automated gardener consideration delivery and gardener sends remain blocked. No broadcast is authorized by this spec, a milestone date, or a passing implementation test.
@@ -68,7 +68,7 @@ source_of_truth:
 >
 > **Amendment 2026-08-01 (approved credit-wave seam lock; pooling plan register #73)**: the
 > borrow-and-repay `CreditRegister` chain is unblocked into this August wave
-> (`../commitment-credit-follow-on/spec.md`, promoted backlog → active), and its
+> (`commitment-credit-spec.md`, promoted backlog → active), and its
 > loan-principal down-leg locks seam **(a)**: `DisbursementKind` gains a third member,
 > `LoanPrincipal`, reserved until the credit lane dispatches. The kind names loan authority
 > explicitly so the existing per-kind gates stay intact, `ContributorConsideration` remains bound to a
@@ -1145,9 +1145,9 @@ policy before returning
 `recognitionSnapshotHash = keccak256(abi.encode(block.chainid, commitmentId, recognitionEntries))`.
 The SettlementModule compares returned and supplied hashes, so a caller cannot make an arbitrary
 split authoritative by supplying a self-consistent vector and hash. `validateRecognitionSnapshot` is
-a Commitment Pooling core-module view, so `contract-spec.md` §6.1 is the canonical owner of that
+a Commitment Pooling core-module view, so `commitment-pooling-contract-spec.md` §6.1 is the canonical owner of that
 preimage; this section restates it only for the payout-plan caller. A change lands in
-`contract-spec.md` §6.1 first and is mirrored here, never authored independently in this document.
+`commitment-pooling-contract-spec.md` §6.1 first and is mirrored here, never authored independently in this document.
 The default payment vector distributes the full declared consideration by deterministic base-unit
 apportionment: floor each `declaredAmount * recognitionWeightBps / 10_000`, then assign remaining
 base units by descending fractional remainder and ascending lowercase contributor address. The
@@ -2572,7 +2572,7 @@ External Safe owner identities, exact live Zodiac selectors/caps, audit disposit
 
 Bridged G$ (never). CCIP token transfer. Arbitrary destination target/calldata. A settlement receiver that is also a Safe owner. Cancellation or a new logical attempt based only on timeout. Raw Celo/G$ transfer indexing. A settlement relayer or settlement-write automation in `packages/agent`; optional later alerts may read indexed health only and hold no dispatch, retry, acknowledgment, configuration, Safe, or value authority. Sarafu integration. Transferable settlement vouchers and `settlementAdapter` activation. Gardener settlement controls in the separate September Community PWA. Any broadcast, Safe role grant, mainnet ping, or value canary without the human Release gate.
 
-> **Borrow-and-repay touchpoint (August-wave companion chain, `../commitment-credit-follow-on/spec.md`; unblocked 2026-08-01).** The companion `CreditRegistry` disburses **G$ micro-loans** as a `SettlementModule` disbursement (the advance down-leg) and records the repayment on Arbitrum, repayment stays **record-only** (no upward disbursement, no bridge). The seam is resolved: `DisbursementKind.LoanPrincipal` is in the ABI now (2026-08-01 amendment above) and unqueueable until the credit lane dispatches. Its reserved row shape uses `commitmentId = 0`, `payoutPlanId = 0`, `contributor = address(0)`, the loan's pool garden as `garden`/`executorGarden`, the active garden Safe as source, the borrower's canonical Celo account as recipient, canonical G$ as token, principal as amount, and `FundingRoute.None`; `Loan.disbursementId` is the reverse relationship. The credit lane adds the dedicated Approved-loan queue function and batch preflight. Contributor-consideration payout-plan functions remain commitment-bound and are never overloaded for credit.
+> **Borrow-and-repay touchpoint (August-wave companion chain, `commitment-credit-spec.md`; unblocked 2026-08-01).** The companion `CreditRegistry` disburses **G$ micro-loans** as a `SettlementModule` disbursement (the advance down-leg) and records the repayment on Arbitrum, repayment stays **record-only** (no upward disbursement, no bridge). The seam is resolved: `DisbursementKind.LoanPrincipal` is in the ABI now (2026-08-01 amendment above) and unqueueable until the credit lane dispatches. Its reserved row shape uses `commitmentId = 0`, `payoutPlanId = 0`, `contributor = address(0)`, the loan's pool garden as `garden`/`executorGarden`, the active garden Safe as source, the borrower's canonical Celo account as recipient, canonical G$ as token, principal as amount, and `FundingRoute.None`; `Loan.disbursementId` is the reverse relationship. The credit lane adds the dedicated Approved-loan queue function and batch preflight. Contributor-consideration payout-plan functions remain commitment-bound and are never overloaded for credit.
 
 ---
 
@@ -2786,7 +2786,7 @@ Named sinks: garden store; seed/tool bank, equipment hire, water/solar service f
    Goods settlement intent. It does not observe the actual Celo transfer or classify later wallet,
    merchant, cash-out, or DEX activity.
 2. **Celo-side token observation, which the indexer boundary currently excludes.**
-   `settlement-spec.md` §6 indexes Green Goods protocol events from both SettlementModule and
+   `commitment-pooling-settlement-spec.md` §6 indexes Green Goods protocol events from both SettlementModule and
    CeloSettlementExecutor, but no raw G$ transfers or arbitrary token events. Every in-pool
    spend, merchant payment, cash-out, DEX swap, and idle balance is therefore still outside the
    Envio boundary. Four of the five metrics have a numerator or denominator living entirely on

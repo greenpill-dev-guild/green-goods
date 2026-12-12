@@ -93,15 +93,26 @@ function isCanonicalStageMove(entry) {
 
 const liveStatusPattern = /^(\.plans\/(?:active|backlog|ideas)\/[^/]+)\/status\.json$/;
 
-/** Maps each renamed live hub to its new folder, read from its status.json rename in the same diff. */
+/**
+ * Maps each renamed live hub to its new folder, read from its status.json rename in the same diff. A
+ * hub that also loses a file is being archived, not renamed, even when git pairs its status.json with
+ * another hub's.
+ */
 function renamedHubs(entries) {
   const renames = new Map();
+  const shrinking = new Set();
   for (const entry of entries) {
+    if (entry.status === "D") {
+      const hub = hubPrefixPattern.exec(entry.path);
+      if (hub) shrinking.add(hub[1]);
+      continue;
+    }
     if (entry.status !== "R" || !entry.oldPath || !entry.path) continue;
     const from = liveStatusPattern.exec(entry.oldPath);
     const to = liveStatusPattern.exec(entry.path);
     if (from && to && from[1] !== to[1]) renames.set(from[1], to[1]);
   }
+  for (const hub of shrinking) renames.delete(hub);
   return renames;
 }
 

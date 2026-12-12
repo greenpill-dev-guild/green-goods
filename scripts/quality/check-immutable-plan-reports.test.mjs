@@ -100,6 +100,17 @@ test("allows byte-identical dated report moves only when their whole hub is rena
   ]);
 });
 
+test("a hub archived while git pairs its status.json with a new hub is not a rename", () => {
+  const entries = parseNameStatus(
+    [
+      "R070\t.plans/ideas/archived/status.json\t.plans/backlog/new-hub/status.json",
+      "D\t.plans/ideas/archived/plan.todo.md",
+      "R100\t.plans/ideas/archived/reports/g0-2026-10-24.md\t.plans/backlog/new-hub/reports/g0-2026-10-24.md",
+    ].join("\n"),
+  );
+  assert.deepEqual(immutableReportViolations(entries), ["R: .plans/ideas/archived/reports/g0-2026-10-24.md"]);
+});
+
 test("recognizes a NUL-delimited R100 canonical archive move", () => {
   const entries = parseNameStatus(
     "R100\0.plans/active/example/reports/review-2026-08-10.md\0.plans/archive/example/reports/review-2026-08-10.md\0",

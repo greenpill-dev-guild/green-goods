@@ -274,6 +274,37 @@ test("a hub renamed whole carries its files, and nothing else is carried by the 
   assert.equal(movedWithHub(".plans/ideas/old/reports/a.md", ".plans/ideas/renamed/reports/a.md"), false);
 });
 
+test("a hub archived while git pairs its status.json with a new hub carries nothing", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "regrowth-archived-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = fixtureGitEnvironment();
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { env, encoding: "utf8" });
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const move = (from, to) => {
+    mkdirSync(path.dirname(path.join(root, to)), { recursive: true });
+    git("mv", from, to);
+  };
+  git("init", "-q", "-b", "develop");
+  write(".plans/ideas/archived/status.json", '{"feature":{"slug":"archived"}}\n');
+  write(".plans/ideas/archived/plan.todo.md", "the archived plan\n");
+  write(".plans/ideas/archived/artifacts/walkthrough.mjs", "export const walk = 1;\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "base");
+  const base = git("rev-parse", "HEAD").trim();
+
+  // The archive deletes the hub; git pairs its status.json with a new hub's, as it did in practice.
+  git("rm", "-q", ".plans/ideas/archived/plan.todo.md");
+  move(".plans/ideas/archived/status.json", ".plans/backlog/new-hub/status.json");
+  move(".plans/ideas/archived/artifacts/walkthrough.mjs", ".plans/backlog/new-hub/artifacts/walkthrough.mjs");
+
+  const { problems } = judge(root, base);
+  assert.equal(problems.length, 1, problems.join("\n"));
+  assert.ok(problems[0].startsWith(".plans/backlog/new-hub/artifacts/walkthrough.mjs: is code in a plan hub"));
+});
+
 test("re-indenting old comments, as wrapping code in a function does, adds none", (t) => {
   const root = mkdtempSync(path.join(tmpdir(), "regrowth-indent-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

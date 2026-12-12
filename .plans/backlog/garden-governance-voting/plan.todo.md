@@ -20,7 +20,7 @@
 Each step is its own pull request or Safe batch, and nothing live is signed without a fork simulation first and a separate authorization.
 
 1. **Decide** rows 2 to 4 of the decision log, recorded here and on the Linear issues.
-2. **Repair flows that help today** (can ship while governance is hidden): conviction-sync retry (PRD-1596), sub-role repair (PRD-979), bulk role removal in one signature (PRD-1583).
+2. **Repair flows that help today** (can ship while governance is hidden): conviction-sync retry (PRD-1596), flagging missing inherited roles on a member's row (PRD-979), bulk role removal in one signature (PRD-1583).
 3. **Configure live pools**: one reviewed Safe batch, simulated on a fork, sets the arbitrator on all 38 pools and enables the 14 disabled ones; then authorize the Dignity Project's pools for conviction sync once the upgraded Hats module is active (PRD-1585, PRD-1581).
 4. **New gardens start configured**: the GardensModule change or the added launch steps from decision 4, with a fork test that creates and supports a proposal on a freshly minted garden.
 5. **Registration**: the approach from decision 3, across contracts, shared transaction flows and onboarding, with existing-member recovery (PRD-916).

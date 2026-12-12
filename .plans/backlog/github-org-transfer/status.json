@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-11-15T03:38:20.457Z",
-    "updated_at": "2026-12-11T00:00:00.000Z"
+    "updated_at": "2026-12-12T05:36:51.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -166,7 +166,7 @@
       "note": "Recorded Linear parent/lane issue identifiers"
     },
     {
-      "timestamp": "2026-12-11T00:00:00.000Z",
+      "timestamp": "2026-12-12T05:36:51.000Z",
       "actor": "claude",
       "lane": "system",
       "status": "moved_to_backlog",

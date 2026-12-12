@@ -467,7 +467,7 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "The commitment-pooling hub closed in the December plan cleanup; its companion link, surface and dependency are removed. Prose links now point to a commit-pinned copy, and its contract specs live in packages/contracts/docs."
+      "note": "The commitment-pooling hub closed in the December plan cleanup; its companion link, surface and dependency are removed. Links to the hub's other files point to a commit-pinned copy; the three contract specs it cites now live in docs/docs/builders/reference."
     }
   ]
 }
