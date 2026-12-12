@@ -2,7 +2,7 @@
 
 **Feature Slug**: `capital-offramp-corridors`  
 **Stage**: `ideas`
-**Status**: `IDEA: independent review complete; the first corridor is scoped as RESR-132`
+**Status**: `IDEA: independent review complete; the first corridor is RESR-124, the Dignity pilot's route to a South African bank account`
 **Created**: 2026-08-03  
 **Last Updated**: `2026-12-11`
 

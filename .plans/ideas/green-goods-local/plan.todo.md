@@ -236,7 +236,11 @@ C0, C1, C10 and E19 still need their own evidence.
 
 ## Candidate agent capability: plant identification
 
-Folded in from the closed `plant-identification` hub on 2026-12-11. A gardener taps **Identify plant** on a work photo; a light card suggests a name, and relevant facts fill editable fields in the action's Details step, keeping the gardener's entries and the evidence behind each suggestion. Here it would be one more thing the local agent proposes for review. It is outside the MVP until it is chosen. Design exploration: [`plant-identification` at 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/plant-identification).
+Folded in from the closed `plant-identification` hub on 2026-12-11. A gardener taps **Identify plant** on a work photo; a light card suggests a name, and relevant facts fill editable fields in the action's Details step, keeping the gardener's entries and the evidence behind each suggestion. Here it would be one more thing the local agent proposes for review. A related ask from the 2 December Lead Sync: track a plant's authenticity from planting onward, so later photos and reports can be tied back to the same plant. It is outside the MVP until it is chosen. Design exploration: [`plant-identification` at 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/plant-identification).
+
+## Later lane: a passive capture node
+
+Raised on the Engineering Syncs of 16 November and 7 December: an old computer with about 8 GB of memory and a microphone, left in a community space, records and transcribes gatherings on site, so voice notes and meeting knowledge reach the garden's local records without anyone's phone. It fits the voice-note decisions (D49, D50) and the no-dedicated-node starting rule only as an optional later device, never a requirement. Later still, Green Goods hardware or its own operating system came up. Nothing here is scoped or in the MVP.
 
 ## Verification and change boundaries
 

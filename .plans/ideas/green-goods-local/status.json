@@ -456,6 +456,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Took in plant identification from the closed plant-identification hub as a candidate local-agent capability outside the MVP."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Added two call-sourced notes outside the MVP: plant authenticity tracking under the plant identification capability, and a passive capture node as a later lane."
     }
   ]
 }
