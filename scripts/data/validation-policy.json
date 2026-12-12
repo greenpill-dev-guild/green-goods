@@ -2162,7 +2162,10 @@
         ".github/actions/setup-js/action.yml",
         ".github/workflows/admin.yml",
         "scripts/dev/package-commands.mjs",
-        ".github/actions/setup-playwright/action.yml"
+        ".github/actions/setup-playwright/action.yml",
+        "scripts/quality/check-bundle-budget.mjs",
+        "scripts/quality/check-bundle-budget.test.mjs",
+        "scripts/data/bundle-budget.json"
       ],
       "prefixes": [
         "packages/admin/",
@@ -2218,6 +2221,9 @@
         ".github/actions/setup-playwright/action.yml",
         "scripts/quality/check-staged-modules.mjs",
         "scripts/quality/check-staged-modules.test.mjs",
+        "scripts/quality/check-bundle-budget.mjs",
+        "scripts/quality/check-bundle-budget.test.mjs",
+        "scripts/data/bundle-budget.json",
         "scripts/dev/browser.js",
         "scripts/dev/test-e2e.js",
         "scripts/dev/node-cli.js",
@@ -2270,6 +2276,7 @@
         "scripts/quality/check-docs-design-parity.mjs",
         "scripts/quality/check-story-coverage.ts",
         "scripts/quality/check-story-quality.ts",
+        "scripts/data/storybook-a11y-todo-baseline.json",
         "vercel.json",
         ".github/actions/setup-js/action.yml",
         ".github/workflows/design.yml",

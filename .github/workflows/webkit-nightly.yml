@@ -1,0 +1,68 @@
+name: WebKit Nightly
+
+# Safari's engine runs the Client smoke spec and the two offline specs once a
+# night, through the mobile-safari Playwright project. Pull requests run
+# Chromium only, so a failure here is a red run to look into, never a merge
+# blocker: CI Gate does not wait for this workflow.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webkit:
+    name: Playwright Client WebKit
+    # Playwright 1.60 cannot install its browsers on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Generate indexer types
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      - name: Install Playwright WebKit
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-playwright
+        with:
+          browser: webkit
+
+      - name: Run the client specs on WebKit
+        run: PLAYWRIGHT_APP=client APP_ENV=test bunx playwright test --project=mobile-safari
+        env:
+          CI: true
+          SKIP_INDEXER: "true"
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: webkit-playwright-report
+          path: tests/playwright-report/
+          retention-days: 14
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: webkit-playwright-results
+          path: tests/test-results/
+          retention-days: 14

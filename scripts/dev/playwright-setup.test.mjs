@@ -8,7 +8,8 @@ import { load } from "js-yaml";
 
 const root = resolve(import.meta.dirname, "../..");
 const action = load(readFileSync(join(root, ".github/actions/setup-playwright/action.yml"), "utf8"));
-const install = action.runs.steps.find((step) => step.name === "Install Playwright Chromium and system dependencies");
+const install = action.runs.steps.find((step) => step.name === "Install the Playwright browser and system dependencies");
+const cacheKey = action.runs.steps.find((step) => step.id === "apt-cache-key");
 const stage = action.runs.steps.find((step) => step.name === "Stage system packages for the cache");
 const restore = action.runs.steps.find((step) => step.id === "apt-cache");
 // GitHub runs `shell: bash` steps with these flags.
@@ -16,7 +17,7 @@ const GITHUB_BASH = ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c"];
 const AZURE_MIRROR = "http://azure.archive.ubuntu.com/ubuntu/";
 const AWS_MIRROR = "http://us-east-2.ec2.archive.ubuntu.com/ubuntu/";
 
-function runInstall(failures = 0, { mirror = AZURE_MIRROR, cachedPackages = [] } = {}) {
+function runInstall(failures = 0, { mirror = AZURE_MIRROR, cachedPackages = [], browser = action.inputs.browser.default } = {}) {
   const fixture = mkdtempSync(join(tmpdir(), "playwright setup-"));
   const bin = join(fixture, "bin");
   mkdirSync(bin);
@@ -56,7 +57,7 @@ process.exit(command==='install-deps'&&attempt<=Number(process.env.TEST_DEP_FAIL
       encoding: "utf8",
       env: {
         ...process.env, ...Object.fromEntries(Object.entries(install.env).map(([k,v]) => [k,String(v)])),
-        PATH: `${bin}:${process.env.PATH}`, RETRY_BACKOFF: "0",
+        PATH: `${bin}:${process.env.PATH}`, RETRY_BACKOFF: "0", BROWSER: browser,
         TEST_PINNED_CLI: cli, TEST_REAL_NODE: process.execPath,
         TEST_MIRRORS: mirrors, PACKAGE_CACHE: packageCache, APT_ARCHIVES: archives,
         TEST_ATTEMPT_FILE: join(fixture, "attempt"), TEST_CALL_LOG: log,
@@ -77,6 +78,36 @@ test("system dependency timeout owns privilege; browser download stays unprivile
   assert.deepEqual(result.budgets, ["1:--kill-after=30s:150s", "0:--kill-after=30s:150s"]);
   assert.deepEqual(result.calls.map(c => c.argv), [["install-deps", "chromium"], ["install", "chromium"]]);
   assert.equal(result.calls[1].mirrors, result.calls[0].mirrors);
+});
+
+test("the browser input installs WebKit on request and keeps Chromium's cache keys", () => {
+  assert.equal(action.inputs.browser.default, "chromium");
+  assert.equal(install.env.BROWSER, "${{ inputs.browser }}");
+  const webkit = runInstall(0, { browser: "webkit" });
+  assert.equal(webkit.status, 0, webkit.stderr);
+  assert.deepEqual(webkit.calls.map(c => c.argv), [["install-deps", "webkit"], ["install", "webkit"]]);
+
+  const fixture = mkdtempSync(join(tmpdir(), "playwright key-"));
+  try {
+    const bin = join(fixture, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "node"), "#!/bin/sh\necho 1.60.0\n");
+    chmodSync(join(bin, "node"), 0o755);
+    const keyFor = (browser) => {
+      const output = join(fixture, `output-${browser}`);
+      writeFileSync(output, "");
+      const result = spawnSync("bash", [...GITHUB_BASH, cacheKey.run], {
+        cwd: fixture, encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: output, BROWSER: browser, ImageOS: "ubuntu24", ImageVersion: "20261201.1", RUNNER_ARCH: "X64" },
+      });
+      return { ...result, key: readFileSync(output, "utf8").match(/^key=(.*)$/m)?.[1] };
+    };
+    assert.equal(keyFor("chromium").key, "playwright-apt-v1-ubuntu24-X64-1.60.0-20261201.1");
+    assert.equal(keyFor("webkit").key, "playwright-apt-v1-webkit-ubuntu24-X64-1.60.0-20261201.1");
+    const unknown = keyFor("firefox");
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stdout, /Unsupported browser 'firefox'/);
+  } finally { rmSync(fixture, { recursive: true, force: true }); }
 });
 
 test("a timed-out dependency attempt repairs dpkg and leaves either cloud's regional mirror within the same privilege boundary", () => {
@@ -119,7 +150,7 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
   assert.ok(restoreBound > 0, "the cache restore needs a segment timeout");
   const worstCase = restoreBound + repairBound + 2 * (attempts * (seconds(install.env.ATTEMPT_TIMEOUT) + seconds(install.env.KILL_GRACE)) + (attempts - 1) * seconds(install.env.RETRY_BACKOFF));
   let callers = 0;
-  for (const file of ["design.yml", "admin.yml", "client.yml"]) {
+  for (const file of ["design.yml", "admin.yml", "client.yml", "webkit-nightly.yml"]) {
     const workflow = load(readFileSync(join(root, ".github/workflows", file), "utf8"));
     for (const job of Object.values(workflow.jobs)) {
       for (const step of job.steps ?? []) {
@@ -129,7 +160,7 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
       }
     }
   }
-  assert.equal(callers, 3);
+  assert.equal(callers, 4);
 });
 
 test("the package cache keeps only installed versions and is skipped when there are none", () => {

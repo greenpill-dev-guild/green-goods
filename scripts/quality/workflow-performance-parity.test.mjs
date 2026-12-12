@@ -127,8 +127,11 @@ test("dependency-installing workflow jobs use shared JS setup", () => {
     "design.yml",
     "docs.yml",
     "indexer.yml",
+    "lighthouse-weekly.yml",
     "shared.yml",
+    "slither-weekly.yml",
     "supply-chain-guardrails.yml",
+    "webkit-nightly.yml",
   ];
   for (const file of expectedUsers) {
     const source = read(`.github/workflows/${file}`);
@@ -137,7 +140,8 @@ test("dependency-installing workflow jobs use shared JS setup", () => {
       /uses:\s*\.\/\.github\/actions\/setup-js/,
       `${file} must use the shared setup action`,
     );
-    if (!file.includes("nightly")) {
+    // Only a workflow that filters on paths can miss a change to the action; scheduled ones run regardless.
+    if (/^\s+paths:/m.test(source)) {
       assert.match(
         source,
         /\.github\/actions\/setup-js\/action\.yml/,
@@ -948,6 +952,66 @@ test("Client and Admin PR tests hold their coverage floors; sharded Shared runs 
   assert.match(source, /uses:\s*\.\/\.github\/actions\/setup-js/);
   assert.match(source, /run:\s*bun run test \$\{\{ matrix\.args \}\}/);
   assert.match(source, /CI:\s*true/);
+});
+
+test("scheduled quality lanes stay off pull requests and keep their approved shapes", () => {
+  const lanes = {
+    "deploy-smoke.yml": "0 */6 * * *",
+    "webkit-nightly.yml": /^\d+ \d+ \* \* \*$/,
+    "slither-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+    "lighthouse-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+  };
+  const { workflowRules } = JSON.parse(read("scripts/data/validation-policy.json"));
+  for (const [file, cron] of Object.entries(lanes)) {
+    const source = read(`.github/workflows/${file}`);
+    const schedule = source.match(/schedule:\s*\n\s*- cron: "([^"]+)"/)?.[1];
+    assert.ok(schedule, `${file} runs on a schedule`);
+    if (typeof cron === "string") assert.equal(schedule, cron, file);
+    else assert.match(schedule, cron, file);
+    assert.match(source, /workflow_dispatch:\s*\{\}/, `${file} can be run by hand`);
+    // Not a merge blocker: no pull request or push trigger, and CI Gate never expects it.
+    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push):/m, `${file} must stay off pull requests`);
+    const name = source.match(/^name: (.+)$/m)[1];
+    assert.ok(!Object.hasOwn(workflowRules, name), `CI Gate must not wait for ${name}`);
+    assert.match(source, /^permissions:\n\s+contents: read\n\n/m, `${file} reads only`);
+  }
+
+  const webkit = read(".github/workflows/webkit-nightly.yml");
+  assert.match(webkit, /uses: \.\/\.github\/actions\/setup-playwright\n\s+with:\n\s+browser: webkit/);
+  assert.match(webkit, /bunx playwright test --project=mobile-safari\n/);
+
+  const smoke = read(".github/workflows/deploy-smoke.yml");
+  assert.match(smoke, /node scripts\/dev\/smoke-prod\.js --mode public/);
+  // The indexer URL is the only secret the read-only smoke needs.
+  assert.deepEqual([...smoke.matchAll(/secrets\.(\w+)/g)].map(([, secret]) => secret), ["VITE_ENVIO_INDEXER_URL"]);
+
+  const slither = read(".github/workflows/slither-weekly.yml");
+  assert.match(slither, /SLITHER_VERSION: "\d+\.\d+\.\d+"/);
+  assert.match(slither, /CRYTIC_COMPILE_VERSION: "\d+\.\d+\.\d+"/);
+  assert.match(slither, /run: bun run build -- --mode fast/);
+  assert.match(slither, /--filter-paths '\(\^\|\/\)\(lib\|node_modules\|test\|script\)\/\|src\/\(mocks\|vendor\)\/'/);
+  assert.match(slither, /node scripts\/quality\/check-slither-baseline\.mjs/);
+  // A code scanning upload would put the findings under the rulesets' code_scanning merge rule.
+  assert.doesNotMatch(slither, /sarif|codeql-action|security-events/i);
+
+  const lighthouse = read(".github/workflows/lighthouse-weekly.yml");
+  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)$/gm)].map(([, app]) => app), ["client", "admin"]);
+  assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\}/);
+  assert.match(lighthouse, />> "\$GITHUB_STEP_SUMMARY"/);
+});
+
+test("Client and Admin builds hold their bundle budget in Lint And Build", () => {
+  for (const app of ["client", "admin"]) {
+    const source = read(`.github/workflows/${app}.yml`);
+    const job = source.slice(source.indexOf("  lint-build:"), source.indexOf("\n  sourcemaps:"));
+    const build = job.indexOf(`- name: Build ${app}`);
+    const check = job.indexOf(`run: node scripts/quality/check-bundle-budget.mjs --app ${app}\n`);
+    assert.ok(build >= 0 && check > build, `${app}.yml checks the budget after its build`);
+    assert.match(job, /run: node --test scripts\/quality\/check-bundle-budget\.test\.mjs/);
+    for (const path of ["scripts/quality/check-bundle-budget.mjs", "scripts/data/bundle-budget.json"]) {
+      assert.equal(source.split(`- "${path}"`).length - 1, 2, `${app}.yml reruns on ${path} for pushes and pull requests`);
+    }
+  }
 });
 
 test("contract PRs reuse only an exact-input production tree; pushes, releases and the nightly rebuild it", () => {

@@ -40,6 +40,9 @@ on:
       - "scripts/quality/check-source-structure.js"
       - "scripts/quality/check-staged-modules.mjs"
       - "scripts/quality/check-staged-modules.test.mjs"
+      - "scripts/quality/check-bundle-budget.mjs"
+      - "scripts/quality/check-bundle-budget.test.mjs"
+      - "scripts/data/bundle-budget.json"
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
       - ".github/workflows/client.yml"
@@ -80,6 +83,9 @@ on:
       - "scripts/quality/check-source-structure.js"
       - "scripts/quality/check-staged-modules.mjs"
       - "scripts/quality/check-staged-modules.test.mjs"
+      - "scripts/quality/check-bundle-budget.mjs"
+      - "scripts/quality/check-bundle-budget.test.mjs"
+      - "scripts/data/bundle-budget.json"
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
       - ".github/workflows/client.yml"
@@ -167,6 +173,13 @@ jobs:
           VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
           VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
           VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+      # Whole-app JavaScript and CSS totals against scripts/data/bundle-budget.json.
+      - name: Test the bundle budget check
+        run: node --test scripts/quality/check-bundle-budget.test.mjs
+
+      - name: Check the bundle budget
+        run: node scripts/quality/check-bundle-budget.mjs --app client
 
   sourcemaps:
     name: Upload Client Source Maps

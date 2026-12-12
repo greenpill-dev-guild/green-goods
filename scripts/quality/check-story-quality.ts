@@ -15,6 +15,18 @@ import { Glob } from "bun";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 
+// Storybook runs axe on every story with `a11y: { test: "error" }` (set in the
+// preview). A story that opts out with "todo" or "off" must be listed in this
+// baseline, which only shrinks: a new opt-out fails, and so does an entry whose
+// story no longer opts out.
+const A11Y_PREVIEW = "packages/shared/.storybook/preview.tsx";
+const A11Y_BASELINE = "scripts/data/storybook-a11y-todo-baseline.json";
+const A11Y_STORY_GLOBS = [
+  "packages/admin/src/**/*.stories.tsx",
+  "packages/client/src/**/*.stories.tsx",
+  "packages/shared/src/**/*.stories.tsx",
+] as const;
+
 const TARGET_GLOBS = [
   "packages/admin/src/**/*.stories.tsx",
   "packages/shared/src/components/Canvas/**/*.stories.tsx",
@@ -324,6 +336,107 @@ function checkFile(file: string, source: string): Finding[] {
   return findings;
 }
 
+/**
+ * The stories in one file that opt out of failing on axe violations, keyed
+ * `<file>::<export>`, or `<file>::meta` for the file's default meta.
+ */
+function a11yExemptions(file: string, source: string): string[] {
+  const meta = extractMetaBlock(source);
+  const stories = extractStoryBlocks(source);
+  const keys = new Set<string>();
+
+  for (const match of source.matchAll(/\ba11y\s*:\s*\{/g)) {
+    const objectStart = (match.index ?? 0) + match[0].length - 1;
+    const block = extractObjectBlock(source, objectStart)?.block ?? "";
+    if (!/\btest\s*:\s*["'](?:todo|off)["']/.test(block)) continue;
+
+    const index = match.index ?? 0;
+    if (meta && index >= meta.start && index < meta.end) {
+      keys.add(`${file}::meta`);
+      continue;
+    }
+    const owner = stories.filter((story) => story.start <= index).at(-1);
+    keys.add(`${file}::${owner?.name ?? "meta"}`);
+  }
+
+  return [...keys];
+}
+
+function a11yBaselineFindings(
+  exemptions: readonly string[],
+  baseline: readonly string[],
+  previewSource: string,
+): Finding[] {
+  const findings: Finding[] = [];
+  const listed = new Set(baseline);
+  const found = new Set(exemptions);
+
+  if (!/\ba11y\s*:\s*\{\s*test\s*:\s*["']error["']\s*\}/.test(previewSource)) {
+    findings.push({
+      file: A11Y_PREVIEW,
+      line: 1,
+      rule: "a11y-error-default",
+      message: 'The Storybook preview must keep parameters.a11y = { test: "error" }.',
+    });
+  }
+
+  for (const key of [...found].sort()) {
+    if (listed.has(key)) continue;
+    const [file] = key.split("::");
+    findings.push({
+      file,
+      line: 1,
+      rule: "a11y-todo-baseline",
+      message: `${key} skips axe failures (a11y test "todo" or "off") but is not in ${A11Y_BASELINE}. Fix the violations instead; the baseline only shrinks.`,
+    });
+  }
+
+  for (const key of [...listed].sort()) {
+    if (found.has(key)) continue;
+    findings.push({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-stale",
+      message: `${key} no longer skips axe failures; remove it from ${A11Y_BASELINE}.`,
+    });
+  }
+
+  if (listed.size !== baseline.length) {
+    findings.push({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-duplicate",
+      message: "The baseline lists a story more than once.",
+    });
+  }
+
+  return findings;
+}
+
+async function scanGlobs(patterns: readonly string[]): Promise<string[]> {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    for await (const match of new Glob(pattern).scan({ cwd: REPO_ROOT })) {
+      files.add(match);
+    }
+  }
+  return [...files].sort((a, b) => a.localeCompare(b));
+}
+
+function checkA11yBaseline(storyFiles: readonly string[]): Finding[] {
+  const baseline = JSON.parse(readFileSync(join(REPO_ROOT, A11Y_BASELINE), "utf8")) as {
+    stories: string[];
+  };
+  const exemptions = storyFiles.flatMap((file) =>
+    a11yExemptions(file, readFileSync(join(REPO_ROOT, file), "utf8")),
+  );
+  return a11yBaselineFindings(
+    exemptions,
+    baseline.stories,
+    readFileSync(join(REPO_ROOT, A11Y_PREVIEW), "utf8"),
+  );
+}
+
 async function collectStoryFiles(): Promise<string[]> {
   const files = new Set<string>();
 
@@ -345,12 +458,16 @@ async function collectStoryFiles(): Promise<string[]> {
 
 async function main() {
   const files = await collectStoryFiles();
-  const findings = files.flatMap((file) =>
-    checkFile(file, readFileSync(join(REPO_ROOT, file), "utf8")),
-  );
+  const a11yFiles = await scanGlobs(A11Y_STORY_GLOBS);
+  const findings = [
+    ...files.flatMap((file) => checkFile(file, readFileSync(join(REPO_ROOT, file), "utf8"))),
+    ...checkA11yBaseline(a11yFiles),
+  ];
 
   console.log("\n--- Storybook Story Quality (design-system stories) ---\n");
-  console.log(`Checked ${files.length} story file(s).\n`);
+  console.log(
+    `Checked ${files.length} story file(s), and ${a11yFiles.length} for accessibility opt-outs.\n`,
+  );
 
   if (findings.length > 0) {
     console.error("Story quality issues:");

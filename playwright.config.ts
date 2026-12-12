@@ -266,10 +266,16 @@ export default defineConfig({
       },
     },
 
-    // Mobile Safari - for cross-browser testing
+    // Mobile Safari - for cross-browser testing. The nightly WebKit workflow
+    // (.github/workflows/webkit-nightly.yml) runs this project: the smoke spec plus
+    // the two offline specs, whose service worker and IndexedDB paths differ most on WebKit.
     {
       name: "mobile-safari",
-      testMatch: /client\.smoke\.spec\.ts/,
+      testMatch: [
+        /client\.smoke\.spec\.ts$/,
+        /client\.offline-work-submission\.ci\.spec\.ts$/,
+        /client\.offline-sync\.ci\.spec\.ts$/,
+      ],
       use: {
         ...devices["iPhone 13 Pro"],
         viewport: { width: 390, height: 844 },

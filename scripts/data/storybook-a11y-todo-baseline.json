@@ -1,0 +1,4 @@
+{
+  "purpose": "Stories that skip Storybook's axe failures with a11y test \"todo\" or \"off\", keyed <story file>::<story export> or <story file>::meta. The Storybook preview sets a11y test \"error\" for every other story. check-story-quality.ts fails a new opt-out and an entry whose story no longer opts out, so this list only shrinks: fix a story's violations, drop its \"todo\", and remove its entry.",
+  "stories": []
+}
