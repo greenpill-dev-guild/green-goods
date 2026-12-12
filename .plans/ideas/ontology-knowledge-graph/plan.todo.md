@@ -61,7 +61,7 @@ cycle and no assignee. The pull request for a phase names that phase's issue.
 | FR4 Roles outside a garden | `state_api` | 1a.5 | ✅ committed; push checks pass |
 | FR5 Label pairs | `state_api` | 1a.6 | ✅ committed; push checks pass |
 | FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ✅ 110 seed records pass the private checker (16 tests); its move into dev-surfaces waits on a branch |
-| FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ✅ five rows under Results; relationship statuses (2.4) wait on the maintainer |
+| FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ✅ five rows under Results; step 2.4 deferred by the maintainer on 12 December 2026: every relationship stays a draft, with the implementing session's proposed stage and closeness marked as proposals |
 | FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ✅ library approved (d3-force), page generated, captures taken; the maintainer's walk is pending |
 
 ## Start Gate
