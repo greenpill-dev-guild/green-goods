@@ -60,6 +60,27 @@ function declaredValue(code, name) {
   return { at: declaration.index, start, end };
 }
 
+// The condition's terms around its outermost `operator` ("&&" or "||"), or undefined when it is not
+// such a chain: a conditional at the top level, or for "&&" an "||" there, which binds looser.
+function topLevelTerms(condition, operator) {
+  const terms = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < condition.length; at += 1) {
+    const char = condition[at];
+    const pair = condition.slice(at, at + 2);
+    if ("([{".includes(char)) depth += 1;
+    else if (")]}".includes(char)) depth -= 1;
+    else if (depth === 0 && pair === operator) {
+      terms.push(condition.slice(start, at).trim());
+      start = at + 2;
+      at += 1;
+    } else if (depth === 0 && (char === "?" || (operator === "&&" && pair === "||"))) return undefined;
+  }
+  terms.push(condition.slice(start).trim());
+  return terms;
+}
+
 // A reason given on the line at `line` (1-based) or the one above it.
 function allowedAt(lines, line) {
   return [line, line - 1].some((at) => {
@@ -71,9 +92,10 @@ function allowedAt(lines, line) {
 /**
  * The 1-based lines of conditional skips that could drop a test on a CI runner without saying so.
  * `flag` below is a name declared as `process.env.GITHUB_ACTIONS === "true"` (or `CI`). A `skipIf`
- * passes when its condition is a plain `&&` chain holding `!flag`: on a runner that is false, so
- * the test runs and a missing tool fails it. A `runIf` has the opposite sense and passes when its
- * condition is a plain `||` chain holding `flag` itself, which is true on a runner. `describe.skip`
+ * passes when its condition is an `&&` chain with `!flag` as a whole term: on a runner that is
+ * false, so the test runs and a missing tool fails it. A `runIf` has the opposite sense and passes
+ * when its condition is an `||` chain with `flag` as a whole term, which is true on a runner. The
+ * flag nested in brackets, compared, or negated the other way certifies nothing. `describe.skip`
  * used as a value has no such form. Any other conditional skip needs a
  * `TEST-QUALITY: allow-ci-skip - <reason>` comment on its line, the line above, or the declaration
  * of a name its condition reads.
@@ -98,11 +120,11 @@ export function unguardedConditionalSkips(source) {
       .map((name) => ({ name, value: declaredValue(code, name) }))
       .filter(({ value }) => value);
     const flags = declared.filter(({ value }) => RUNNER_FLAG.test(source.slice(value.start, value.end)));
-    const negated = ({ name }) => new RegExp(`!\\s*${literal(name)}(?![\\w$])`).test(condition);
     // skipIf(a && !flag) is false on a runner; runIf(a || flag) is true there. Either way it runs.
-    const runsOnRunner =
-      (kind === "skipIf" && !/\|\||\?/.test(condition) && flags.some(negated)) ||
-      (kind === "runIf" && !/&&|\?/.test(condition) && flags.some((flag) => !negated(flag)));
+    const terms = kind === "skipIf" ? topLevelTerms(condition, "&&") : kind === "runIf" ? topLevelTerms(condition, "||") : undefined;
+    const runsOnRunner = flags.some(({ name }) =>
+      terms?.some((term) => (kind === "skipIf" ? new RegExp(`^!\\s*${literal(name)}$`).test(term) : term === name)),
+    );
     const line = lineOf(code, at);
     const explained = allowedAt(lines, line) || declared.some(({ value }) => allowedAt(lines, lineOf(code, value.at)));
     if (!runsOnRunner && !explained) unguarded.push(line);

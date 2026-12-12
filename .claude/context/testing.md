@@ -89,7 +89,8 @@ Five habits keep the suite small and its proof honest:
   `describe.skipIf(!hasFfmpeg && !requireFfmpeg)` with
   `const requireFfmpeg = process.env.GITHUB_ACTIONS === "true"`: a runner then runs the test, and a
   missing tool fails it. `runIf` has the opposite sense, so it ORs the flag in:
-  `it.runIf(hasFfmpeg || requireFfmpeg)`. A test that is meant to stay off in CI (a live RPC, a model download, a
+  `it.runIf(hasFfmpeg || requireFfmpeg)`. The flag counts only as a whole term of the outermost
+  chain, not nested in brackets or compared. A test that is meant to stay off in CI (a live RPC, a model download, a
   local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` on the skip, the line
   above it, or the declaration its condition reads. `test-quality` fails any other `skipIf`,
   `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue, owner and
@@ -124,9 +125,9 @@ rows takes each row once, at the layer that owns the decision.
 A permanent test names a failure that can recur, is the cheapest faithful signal for it, and runs
 somewhere on its own: a pull request lane, a scheduled lane or a named manual lane. Everything else
 is ephemeral: a reproduction script, an exploratory probe, a one-off migration check, a rendered
-capture. Record ephemeral proof where the change is reviewed (the pull request body, the owning
-Plan Hub's `reports/`, or a Linear comment; private QA evidence stays out of Git) and do not commit
-it as a test.
+capture. Record ephemeral proof where the change is reviewed (the pull request's Verification
+section, the owning Plan Hub's `plan.todo.md` or validation receipt, or a Linear comment; private
+QA evidence stays out of Git) and do not commit it as a test. Plan Hubs take no new report files.
 
 A probe that has to live in the tree for a while is a diagnostic spec, named
 `*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line. `test-quality` fails a

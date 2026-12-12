@@ -1043,6 +1043,11 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     'it.runIf(hasFfmpeg && !requireFfmpeg)("never runs on a runner", () => {});',
     'it.runIf(hasFfmpeg || !requireFfmpeg)("drops on a runner without ffmpeg", () => {});',
     'it.skipIf(!hasFfmpeg && requireFfmpeg)("skips on a runner without ffmpeg", () => {});',
+    'it.skipIf(!(!hasFfmpeg && !requireFfmpeg))("inverts the whole chain", () => {});',
+    'it.runIf(hasFfmpeg || requireFfmpeg === false)("compares the flag away", () => {});',
+    'it.runIf((hasFfmpeg && isLinux) || requireFfmpeg)("runs on a runner", () => {});',
+    'it.skipIf((!hasFfmpeg || !isLinux) && !requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || (requireFfmpeg && isLinux))("needs more than the flag", () => {});',
     // Joined here so the governed-skip check does not read this fixture as a real skip.
     `${["it", "skip"].join(".")}("a direct skip belongs to the governed-skip check", () => {});`,
   ].join("\n");
@@ -1051,9 +1056,11 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
   // above; line 10 gives none; line 12's reason is a TODO. Line 15 reads the reason on its
   // condition's declaration. A comment and a string are not conditional skips. `runIf` has the
   // opposite sense: line 18 runs on a runner, line 19 never does, line 20 negates the flag, and
-  // line 21 is a skipIf holding the flag unnegated, which skips there. A direct skip call (line 22)
-  // is not a conditional skip.
-  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21]);
+  // line 21 is a skipIf holding the flag unnegated, which skips there. The flag counts only as a
+  // whole term of the outermost chain: line 22 inverts the chain, line 23 compares the flag, and
+  // line 26 nests it, while lines 24 and 25 keep it whole beside a bracketed term. A direct skip
+  // call (line 27) is not a conditional skip.
+  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21, 22, 23, 26]);
 });
 
 test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
