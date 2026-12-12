@@ -134,6 +134,7 @@ export const NotEligible: Story = {
       signal.queryByRole("spinbutton", { name: "Points to allocate" })
     ).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const NoHypercerts: Story = {
@@ -144,6 +145,7 @@ export const NoHypercerts: Story = {
       expect(signal.getAllByText("No hypercerts registered in this pool")[0]).toBeVisible()
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Offline: Story = {
@@ -156,4 +158,5 @@ export const Offline: Story = {
       ).toBeVisible()
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };

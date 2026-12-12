@@ -49,6 +49,8 @@ on:
       - "scripts/quality/check-docs-design-parity.mjs"
       - "scripts/quality/check-story-coverage.ts"
       - "scripts/quality/check-story-quality.ts"
+      - "scripts/quality/check-story-quality.test.mjs"
+      - "scripts/data/storybook-a11y-todo-baseline.json"
       - "vercel.json"
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
@@ -109,6 +111,8 @@ on:
       - "scripts/quality/check-docs-design-parity.mjs"
       - "scripts/quality/check-story-coverage.ts"
       - "scripts/quality/check-story-quality.ts"
+      - "scripts/quality/check-story-quality.test.mjs"
+      - "scripts/data/storybook-a11y-todo-baseline.json"
       - "vercel.json"
       - ".github/actions/setup-js/action.yml"
       - ".github/actions/setup-playwright/action.yml"
@@ -166,7 +170,7 @@ jobs:
         run: bun run check --only brand-voice-parity
 
       - name: Run design guardrail tests
-        run: node --test scripts/design/check-guidance-examples.test.mjs scripts/design/token-usage.test.mjs scripts/design/md-generate.test.mjs scripts/design/check-vocab.test.mjs scripts/dev/playwright-setup.test.mjs
+        run: node --test scripts/design/check-guidance-examples.test.mjs scripts/design/token-usage.test.mjs scripts/design/md-generate.test.mjs scripts/design/check-vocab.test.mjs scripts/dev/playwright-setup.test.mjs scripts/quality/check-story-quality.test.mjs
 
       - name: Check banned vocabulary
         run: bun run check --only vocabulary
@@ -194,6 +198,8 @@ jobs:
 
       - name: Check story quality
         run: bun run --filter @green-goods/shared check:story-quality
+        env:
+          STORY_A11Y_BASELINE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
 
       - name: Produce client PWA token audit
         run: node scripts/design/md-generate.mjs --check

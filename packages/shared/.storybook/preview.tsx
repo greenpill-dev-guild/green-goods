@@ -191,6 +191,10 @@ const preview: Preview = {
   parameters: {
     controls: { expanded: true },
     backgrounds: { disable: true }, // Handled by theme decorator
+    // An axe violation fails the story's Vitest run. A story that failed when this
+    // was set says `a11y: { test: "todo" }` and is listed in
+    // scripts/data/storybook-a11y-todo-baseline.json, which only shrinks.
+    a11y: { test: "error" },
     // The Design System review pages lead the sidebar; every other family keeps
     // its alphabetical order.
     options: {

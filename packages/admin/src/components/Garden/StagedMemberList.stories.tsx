@@ -77,21 +77,25 @@ type Story = StoryObj<typeof StagedMemberList>;
 
 export const SingleRoleRecovery: Story = {
   args: { members: [{ address: ROSA, role: "steward" }], reserveSpace: false },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Empty: Story = {};
 
 export const NewPeople: Story = {
   args: { members: newGardeners },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Rosa is promoted to Steward; Kofi, who holds three roles, becomes an Owner. */
 export const WithPromotions: Story = {
   args: { members: withPromotions },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const WriteInFlight: Story = {
   args: { members: withPromotions, disabled: true },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** The chain would refuse Rosa's row, so the person sees why before anything is signed. */
@@ -113,6 +117,7 @@ export const Refused: Story = {
       )
     ).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Nobody can say yet whether these landed, so they cannot be removed. */
@@ -128,6 +133,7 @@ export const NotConfirmed: Story = {
       await expect(remove).toBeDisabled();
     }
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** More rows than the reserved height: the list scrolls, the dialog never grows. */
@@ -139,4 +145,5 @@ export const Overflow: Story = {
       { address: KOFI, role: "owner" },
     ],
   },
+  parameters: { a11y: { test: "todo" } },
 };

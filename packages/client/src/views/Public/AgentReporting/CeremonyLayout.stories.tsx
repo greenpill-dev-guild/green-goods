@@ -315,6 +315,7 @@ export const Ceremony: Story = {
     }
     await expect(bands.length).toBe(CEREMONY.length * LOCALES.length);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 const RECOVERY = [
@@ -344,6 +345,7 @@ export const Recovery: Story = {
   play: async ({ canvasElement }) => {
     await expectOneSize(canvasElement);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 const PERMISSIONS = [
@@ -380,4 +382,5 @@ export const Permissions: Story = {
   play: async ({ canvasElement }) => {
     await expectOneSize(canvasElement);
   },
+  parameters: { a11y: { test: "todo" } },
 };

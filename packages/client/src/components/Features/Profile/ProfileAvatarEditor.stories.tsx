@@ -132,6 +132,7 @@ export const PhotoSet: Story = {
       remove.getBoundingClientRect().top
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const RemoveConfirm: Story = {
@@ -148,6 +149,7 @@ export const RemoveConfirm: Story = {
     await expect(confirmRemove).toHaveAttribute("data-tone", "danger");
     await expect(confirm.getByRole("button", { name: "Keep Photo" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Uploading: Story = {
@@ -189,6 +191,7 @@ export const RestoreFailed: Story = {
       "true"
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const DraftWhileOffline: Story = {

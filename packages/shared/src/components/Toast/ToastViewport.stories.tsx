@@ -77,14 +77,17 @@ function ToastTrigger({ viewport }: { viewport?: React.ReactNode }) {
 
 export const Default: Story = {
   render: () => <ToastTrigger />,
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const BottomRight: Story = {
   render: () => <ToastTrigger viewport={<ToastViewport position="bottom-right" />} />,
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const EditorialWebsite: Story = {
   render: () => <ToastTrigger viewport={<ToastViewport variant="editorial" />} />,
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Interactive: Story = {
@@ -95,6 +98,7 @@ export const Interactive: Story = {
     await userEvent.click(successBtn);
     await expect(successBtn).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -132,6 +136,7 @@ export const TitleMessageAndAction: Story = {
     await expect(getComputedStyle(action).color).toBe(getComputedStyle(probe).color);
     probe.remove();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Saved upload recovery uses the same persistent toast and explicit action as app updates. */
@@ -155,6 +160,7 @@ export const DarkMode: Story = {
     ),
   ],
   render: () => <ToastTrigger />,
+  parameters: { a11y: { test: "todo" } },
 };
 
 const reconnectSession: AuthContextType = {

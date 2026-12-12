@@ -101,6 +101,7 @@ export const Outlined: Story = {
     await expect(edge.borderTopWidth).toBe("1px");
     await expect(edge.borderTopStyle).toBe("solid");
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Interactive: Story = {
@@ -147,6 +148,7 @@ export const StateCatalog: Story = {
       ))}
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -211,6 +213,7 @@ export const ScrollableList: Story = {
     await expect(header.getBoundingClientRect().top).toBe(headerTopBefore);
     await expect(filters.getBoundingClientRect().top).toBe(filtersTopBefore);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const WithToneWash: Story = {

@@ -66,6 +66,11 @@
       "useCase": "An opened, reopened, or updated same-repository Dependabot Bun, npm or GitHub Actions PR. CI Gate requires the no-repair verification job to succeed; a skipped job blocks the head even after its repair artifact is deleted. Dependabot Sync Publish writes any repair on a new head.",
       "required": false
     },
+    ".github/workflows/deploy-smoke.yml": {
+      "purpose": "Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public mode: the agent's /health and its browser-origin allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC and contract bytecode, and that the Client, Admin and Docs sites respond. It never writes, signs or sends a transaction. A failure is a red run, and GitHub's notification is the alert.",
+      "useCase": "Every six hours, or on demand after a deploy.",
+      "required": false
+    },
     ".github/workflows/design.yml": {
       "purpose": "Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing.",
       "useCase": "Shared components, styles, tokens, any DESIGN.md, the docs stylesheet, the i18n catalogs, or the brand voice page and the files that restate it. Dispatch it with publish_chromatic to publish Storybook.",
@@ -79,6 +84,11 @@
     ".github/workflows/indexer.yml": {
       "purpose": "Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer.",
       "useCase": "Indexer handlers, schema, or config, or the ABIs and deployments they read.",
+      "required": false
+    },
+    ".github/workflows/lighthouse-weekly.yml": {
+      "purpose": "Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn.",
+      "useCase": "Weekly on develop, Mondays at 07:23 UTC, or on demand.",
       "required": false
     },
     ".github/workflows/merge-gate.yml": {
@@ -101,9 +111,19 @@
       "useCase": "Any shared source change. It also runs weekly to catch drift that no pull request touched.",
       "required": false
     },
+    ".github/workflows/slither-weekly.yml": {
+      "purpose": "Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning.",
+      "useCase": "Weekly, Tuesdays at 05:41 UTC, or on demand after a contract change.",
+      "required": false
+    },
     ".github/workflows/supply-chain-guardrails.yml": {
       "purpose": "Six lanes over the repository's own safety surfaces: formatting on every run; dead code on every run, holding knip's findings to their shrink-only baseline, since knip reads workflows, hooks and tool configs as well as code; regrowth on every pull request and develop push, failing comments the purge removed and report-style markdown that a change adds; the supply-chain audit of manifests, lockfiles, and the release-age rule; guidance integrity (agent guidance, skill contracts, immutable plan reports, the QA test ID ledger, test quality, and plan hub validation); and workflow performance parity, which pins the validation selector, the git hooks, and the package test configurations.",
       "useCase": "Dependency, lockfile, toolchain, or workflow changes; agent guidance, skills, plan hubs, and the QA catalog; the validation policy, selector, and git hooks. Formatting, dead code and regrowth run every time; each other lane runs only when its own paths change.",
+      "required": false
+    },
+    ".github/workflows/webkit-nightly.yml": {
+      "purpose": "Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker.",
+      "useCase": "Nightly at 06:17 UTC, or on demand after a change to offline, service worker or storage code.",
       "required": false
     }
   }

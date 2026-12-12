@@ -158,4 +158,5 @@ export const Buttons: Story = {
     await expect(px(getComputedStyle(editorial).borderTopLeftRadius)).toBe(0);
     await expect(px(getComputedStyle(editorial).borderBottomWidth)).toBe(1);
   },
+  parameters: { a11y: { test: "todo" } },
 };

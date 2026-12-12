@@ -165,6 +165,7 @@ const reviewedClaim = fn(async () => "queued");
 
 export const TakeUpReview: Story = {
   tags: ["storybook-ci"],
+  parameters: { a11y: { test: "todo" } },
   beforeEach: atStage("working", (page) => ({
     ...page,
     actKind: "takeUp",

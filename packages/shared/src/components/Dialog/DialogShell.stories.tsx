@@ -318,6 +318,7 @@ export const ShellCenteredPinnedActions: Story = {
     </DialogShell>
   ),
   parameters: {
+    a11y: { test: "todo" },
     docs: {
       description: {
         story:
