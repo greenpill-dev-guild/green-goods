@@ -150,20 +150,20 @@ test("ontology-scoped changes require the ontology workflow", () => {
     "Ontology",
     "Supply Chain Guardrails",
   ]);
-  assert.deepEqual(expectedWorkflowNames([".plans/active/commitment-pooling/contract-spec.md"]), [
-    "Ontology",
+  assert.deepEqual(expectedWorkflowNames(["packages/contracts/docs/commitment-pooling-contract-spec.md"]), [
+    "Contracts", "Ontology",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(
-    expectedWorkflowNames([".plans/active/commitment-pooling/standing-commitments-spec.md"]),
-    ["Ontology", "Supply Chain Guardrails"],
+    expectedWorkflowNames(["packages/contracts/docs/commitment-pooling-standing-commitments-spec.md"]),
+    ["Contracts", "Ontology", "Supply Chain Guardrails"],
   );
-  assert.deepEqual(expectedWorkflowNames([".plans/active/commitment-pooling/settlement-spec.md"]), [
-    "Ontology",
+  assert.deepEqual(expectedWorkflowNames(["packages/contracts/docs/commitment-pooling-settlement-spec.md"]), [
+    "Contracts", "Ontology",
     "Supply Chain Guardrails",
   ]);
-  assert.deepEqual(expectedWorkflowNames([".plans/backlog/commitment-credit-follow-on/spec.md"]), [
-    "Ontology",
+  assert.deepEqual(expectedWorkflowNames(["packages/contracts/docs/commitment-credit-spec.md"]), [
+    "Contracts", "Ontology",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames(["packages/contracts/script/DeployBadgeSchema.s.sol"]), [
