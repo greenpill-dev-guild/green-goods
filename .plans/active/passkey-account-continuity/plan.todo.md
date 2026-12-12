@@ -2,10 +2,10 @@
 
 **Feature Slug**: `passkey-account-continuity`
 **Stage**: `active`
-**Status**: `ACTIVE — steps 1 to 3 implemented on feature/passkey-account-continuity; step 4 next`
+**Status**: `CLOSED: steps 1 to 3 shipped; PRD-1154 Done; steps 4 to 11 dropped`
 **Linear Issue**: `PRD-1154` (read-only mirror; COM-39 owns community outreach)
 **Created**: `2026-10-16T19:35:57.040Z`
-**Last Updated**: `2026-10-17`
+**Last Updated**: `2026-12-11`
 
 Read [brief.md](brief.md) for the problem and [spec.md](spec.md) for the current behaviour and
 evidence. The clean-room proof behind this plan is
@@ -551,3 +551,10 @@ it changes.
   critical override retained for shared auth and the agent directory.
 - Rendered proof follows AGENTS.md Browser Evidence: clean-room Chromium for the rig, authenticated
   device proof for signing.
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. Steps 1 to 3 (directory sign-in for hex-ID passkeys, one assertion verifier, stored adopted entries) are on develop (a76570cfd, b89b06bef, 8c1e84f86). PRD-1154 has been Done since 22 October. The hub stayed open in November only because draft PR #1768 linked this spec; #1768 merged on 29 November. No lane receipts were certified.
+
+Still open:
+- Steps 4 to 11 (adoption during sign-in, the related-origins file, the saved-session action, telemetry, proof) never started. Hub and website sign-in has since moved to Openfort (#1830). Dropped; reopen in Linear if older passkey accounts still need adopting.

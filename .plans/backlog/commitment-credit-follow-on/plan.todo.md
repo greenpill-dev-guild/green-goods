@@ -2,8 +2,8 @@
 
 **Feature Slug**: `commitment-credit-follow-on`
 **Stage**: `backlog`
-**Status**: `BACKLOG — backend merged; UI and release remain gated`
-**Last Updated**: `2026-10-06`
+**Status**: `CANCELLED: PRD-697 Canceled; the backend shipped, the UI never will`
+**Last Updated**: `2026-12-11`
 
 ## Status reconciliation (2026-10-06)
 
@@ -84,3 +84,11 @@ The contracts increment has merged. The separately authorized Phase A release-en
 owns every deploy target, `DeploymentResult`/artifact and recovery path, Safe/Zodiac plan, courier,
 configuration plan, and post-deploy command. It may prepare but may not execute the broadcast
 ceremony. None of those were prerequisites or outputs of stage 2.
+
+## Closeout (2026-12-11)
+
+Closed as `cancelled` in the December plan cleanup. The Commitment Credit roadmap (PRD-697) was canceled on 8 November and its UI lane (PRD-787) is Canceled. The August contracts and shared companions (PRD-785, PRD-786) are Done.
+
+The ontology still cites this spec, so `spec.md` moved to `packages/contracts/docs/commitment-credit-spec.md` in the same pull request that archives this hub.
+
+Still open: none.

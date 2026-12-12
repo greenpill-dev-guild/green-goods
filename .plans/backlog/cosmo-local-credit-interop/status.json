@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-08-25T06:09:38.829Z",
-    "updated_at": "2026-11-21T23:45:00.000Z"
+    "updated_at": "2026-12-12T03:12:22.952Z"
   },
   "links": {
     "brief": "brief.md",
@@ -22,44 +22,18 @@
     "hackathon": "hackathon-discussion.md",
     "whitepaper_review": "whitepaper-v8-review.md",
     "reconciliation": "project-reconciliation.md",
-    "research_pitch_handoff": "handoffs/claude-fable-research-pitch.md",
     "delivery_alignment": "delivery-alignment.md",
     "commitment_upgrade_plan": "commitment-upgrade-plan.md",
     "architecture_alignment": "architecture-alignment.md",
-    "architecture_review_handoff": "handoffs/claude-architecture-review.md",
-    "contracts_handoff": "handoffs/codex-contracts.md",
-    "architecture_review_results": "handoffs/claude-architecture-review-results.md",
-    "conformance_evidence": "handoffs/claude-conformance-evidence-2026-10-20.md",
-    "service_access_prompt": "handoffs/codex-service-access.md",
-    "contracts_purchases_handoff": "handoffs/codex-contracts-purchases.md",
-    "service_access_execution": "handoffs/codex-service-access-execution.md",
-    "service_access_api": "handoffs/codex-service-access-api.md",
-    "service_access_integration": "handoffs/codex-service-access-integration.md",
-    "voucher_reconciliation": "handoffs/codex-voucher-reconciliation.md",
-    "member_issuer_readiness": "handoffs/codex-member-issuer-readiness.md",
-    "local_voucher_pilot": "handoffs/codex-local-voucher-pilot.md",
-    "local_voucher_pilot_validation": "handoffs/codex-local-voucher-pilot-validation.json",
-    "local_blocker_readiness_handoff": "handoffs/codex-local-blockers-and-readiness.md",
-    "local_blocker_validation": "handoffs/codex-blocker-repair-validation.json",
-    "gnosis_account_provider_proof": "handoffs/codex-gnosis-account-provider-proof.md",
-    "gnosis_account_provider_evidence": "artifacts/member-gnosis-account-provider-proof-2026-10-22.json",
-    "live_pilot_deployment": "handoffs/codex-live-pilot-deployment.md",
     "pilot_issuer_terms": "pilot-issuer-terms.md",
-    "native_batch_execution": "artifacts/member-native-batch-execution-2026-10-22.json",
-    "green_goods_safe_gnosis": "artifacts/green-goods-safe-gnosis-2026-10-22.json",
-    "live_pilot_tooling_evidence": "artifacts/live-pilot-tooling-evidence-2026-10-23.json",
-    "linear_correction_drafts": "handoffs/claude-linear-correction-drafts-2026-10-20.md",
-    "prd_1096_dispatch_draft": "handoffs/prd-1096-rehearsal-dispatch-draft.md",
-    "linear_voucher_direction_drafts": "handoffs/claude-linear-voucher-direction-drafts-2026-10-21.md",
-    "garden_exchange_plan": "garden-exchange-pools.md",
-    "two_pool_implementation": "handoffs/two-pool-implementation.md"
+    "garden_exchange_plan": "garden-exchange-pools.md"
   },
   "linear": {
     "parentIssue": "RESR-73",
     "project": "Cosmo-Local Integration",
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
-    "lastSyncedAt": "2026-10-21T23:00:35.393Z",
+    "lastSyncedAt": "2026-12-12T03:12:22.952Z",
     "lanes": {},
     "laneSyncMode": "parent_only",
     "stateSyncMode": "preserve_existing",
@@ -703,6 +677,22 @@
       "status": "linear_recorded",
       "branch": null,
       "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: RESR-73, PRD-857 and PRD-1100 Done; live on Gnosis."
+    },
+    {
+      "timestamp": "2026-12-12T03:12:22.952Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_sync_confirmed",
+      "branch": null,
+      "note": "Confirmed that the current Plan Hub state is reflected in Linear"
     }
   ],
   "updatedAt": "2026-10-26T10:53:25.428Z",

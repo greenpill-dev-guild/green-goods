@@ -7,9 +7,9 @@
 **Linear Issue**: `RESR-9`
 **Linear Source**: `source:plans`
 **Stage**: `ideas`
-**Status**: `RESEARCH IN PROGRESS — idea-stage strategy recommendation; no implementation authorized`
+**Status**: `CLOSED: the strategy recommendation was delivered; RESR-9 Done`
 **Created**: `2026-04-17`
-**Last Updated**: `2026-10-06`
+**Last Updated**: `2026-12-11`
 **Current Boundary**: Conservative Arbitrum yield strategy research under RESR-9. All preset/adapter/migration instructions below are historical; no implementation is active.
 **Branch Strategy**: no implementation branch until promoted from research
 
@@ -336,3 +336,9 @@ This hub is now mirrored as Research issue `RESR-9` and should be framed around 
 2. Ondo downtime during migration → keeper completes within 24h
 3. Morpho Arbitrum liquidity insufficient for Balanced → Conservative is fallback
 4. ERC-4626 rounding edge in Ondo adapter → fork tests against live issuer
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. RESR-9 (conservative Arbitrum yield strategies for garden endowments) has been Done since 31 October. The 109 unchecked items are the idea template's execution checklist; no implementation was ever authorized.
+
+Still open: none. Any yield expansion work starts from a new Linear issue.

@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-11-06T21:13:11.564Z",
-    "updated_at": "2026-11-07T07:10:00.000Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -177,6 +177,14 @@
     {
       "date": "2026-11-07",
       "event": "PR #1512 merged as 1700c5f9a. Its five Codex review residuals are fixed in PR #1514: holds and earlier deferrals reach the steward before any automatic rejection, and a line anchored on a pending steward line is decided with it; the edition wording holds for no-bump retries; the Saturday refresh marks a line whose edit the agenda already holds as applied at the current edition instead of dropping it; a same-day research-week retry keeps writing the brief and only suppresses the post; the Drive connector's rules link points to the routines README."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: steps 1 to 5 shipped in #1504 to #1514."
     }
   ]
 }

@@ -2,9 +2,9 @@
 
 **Feature Slug**: `research-threads`
 **Stage**: `active`
-**Status**: `ACTIVE · steps 1 and 2 shipped in PR #1504 (merged 2026-11-07); the RESR-112 fixes and steps 3 and 4 (the Monday spec and its README rows) shipped in PR #1509 (merged 2026-11-07); step 6's trigger exists since 2026-11-07 and is recorded in PR #1510; step 5 (the skill's delegated review mode) shipped in PR #1512 with #1509's review residuals and the first runs' fixes, and #1512's own five review residuals were fixed in PR #1514; the second reader's handle was confirmed on 2026-11-07; the remaining step 6 one-offs (panel line, pin) and step 7 (first runs) follow`
+**Status**: `CLOSED: steps 1 to 5 shipped in PRs #1504 to #1514; the routines run`
 **Created**: `2026-11-06`
-**Last Updated**: `2026-11-07`
+**Last Updated**: `2026-12-11`
 **Supersedes**: the `research-intake-loops` hub, closed as `superseded` in PR #1504 and archived in PR #1508, listed in `.plans/ARCHIVE.md`
 
 ## Decision Log
@@ -169,3 +169,10 @@ a follow-up PR, not silent reruns.
 - `node scripts/quality/check-guidance-links.mjs`
 - `node scripts/dev/ci-local.js --intent push --reuse-passing-receipts` on each PR
 - The first live runs, recorded in [eval.md](eval.md)
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. Steps 1 to 5 shipped in PRs #1504, #1509, #1510, #1512 and #1514 (all merged 7 November), and the Saturday and Monday routines have run since. This hub never had a Linear parent. No lane receipts were certified.
+
+Still open:
+- Step 6's last one-offs (the panel line and the pin) are owner chores outside the repository. Dropped from the plan.

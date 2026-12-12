@@ -2,9 +2,9 @@
 
 **Feature Slug**: `ens-l2-sender-admin-recovery`
 **Stage**: `backlog`
-**Status**: `BACKLOG — registrar contract and carry-over on a pull request for review; deploy and cutover not started`
+**Status**: `CLOSED: the upgradeable registrar with operator recovery shipped; PRD-1402 Done`
 **Created**: `2026-04-26`
-**Last Updated**: `2026-11-21`
+**Last Updated**: `2026-12-11`
 
 ## Status reconciliation (2026-10-06)
 
@@ -128,3 +128,10 @@ The November 21 rehearsal used Arbitrum One block 526331210 and Ethereum block 2
 - [ ] Shared/client tests for passkey request/change states
 - [ ] Admin/support workflow tests if a UI surface is added
 - [ ] Production build for touched client/admin surfaces
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. The upgradeable ENS registrar with carry-over and operator name recovery merged in PR #1773 (29 November), interrupted claims are reconciled (679ed6259), and Profile ENS registration is behind a PostHog flag (#2012). PRD-1402 (usernames on the upgradeable ENS contract) is Done. This hub never had a Linear parent. No lane receipts were certified.
+
+Still open:
+- The operator instructions, the separate lost-passkey copy and an admin support surface were never started. Dropped; file under User Account Management if support needs them.

@@ -2,9 +2,9 @@
 
 **Feature Slug**: `voucher-booking-experience`
 **Stage**: `active`
-**Status**: `ACTIVE`
+**Status**: `CLOSED: the hub-day booking build shipped; PRD-1574, PRD-1600 and PRD-1669 Done`
 **Created**: `2026-11-19T23:04:34.193Z`
-**Last Updated**: `2026-12-06T12:00:00.000Z`
+**Last Updated**: `2026-12-11`
 **Linear Issue**: PRD-1574
 **Linear Project**: Cosmo-Local Integration
 **Linear Source**: source:plans
@@ -69,3 +69,9 @@ they are checked. Merge `origin/develop` before every push; never touch `vercel.
 - [ ] Focused tests per PR, then `node scripts/dev/ci-local.js --intent push`
 - [ ] Storybook proof at 375 and 1280: hub day from Book to Kept on both apps, the cut-short
       path, every recovery and cross-chain wait state; Earn, Exchange and Setup unchanged
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. The hub-day booking build (PRD-1574, Done 3 December), the live Report Visit and Your Reserve design (PRD-1600, Done 7 December, recorded in PR #1941) and the voucher console's date and visit report (PRD-1669, Done 8 December) are on develop, and the voucher pilot went live on Gnosis under PRD-1100 (Done 9 December). The proof checklist (RED/GREEN per PR, the critical gate, Storybook captures) was never recorded in this hub, so it closes as `closed` rather than `completed`.
+
+Still open: none here. Voucher follow-ups are tracked in the Cosmo-Local Integration project in Linear.

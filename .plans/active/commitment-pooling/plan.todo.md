@@ -8,9 +8,9 @@
 
 **Feature Slug**: `commitment-pooling`
 **Stage**: `active`
-**Status**: `IMPLEMENTED — roadmap Done; deployed QA, release, documentation and evidence remain open`
+**Status**: `CLOSED: Commitment Pooling shipped in 2.0 and 2.1; PRD-650 Done`
 **Created**: `2026-07-03`
-**Last Updated**: `2026-11-08`
+**Last Updated**: `2026-12-11`
 
 Linear mirror: the [Commitment Pooling](https://linear.app/greenpill-dev-guild/project/commitment-pooling-4bc53572f354) project, now Completed; its closed issues stay there, and an issue a sync creates follows routing rule 4. Native phases: **Scope and Design** (2026-07-22), **Build** (2026-07-31), **Release** (2026-08-12), and **Follow On / Hardening** (2026-09-30). Operational checkpoints are separate: July dry run (2026-07-31) and Community plus settlement-evidence delivery (2026-09-30). **The full document map is the next section.** Community-specific diagrams, wireframes, journeys, and research operations live in `.plans/active/community-interface/`. The 2026-07-10/11 reconciliation, PRD-686/RESR-57 predicate, and null PRD-651/697 dates were live-verified historical state; current Linear convergence must be reread before any write. **Fourth-garden policy (Decision Log #29, 2026-07-18 — supersedes Decision Log #25 and Decision Log #27): no fourth garden is selected.** The slot is open, candidates are under consideration, and **no artifact names one**. The three named gardens cover all four action domains on their own. The earlier Decision Log #25→Decision Log #26→Decision Log #27 naming sequence is closed history; do not re-apply it.
 
@@ -2384,3 +2384,18 @@ inventory, production reading/source evidence, current progress and validation r
 release includes Garden promises and defers new money rewards and settlement writes. PRD-727
 retains the full community/builder, pilot and settlement documentation scope; no historical lane
 is certified or external issue closed by this slice. Release guides are implemented in the working tree, with selected automated checks passed. Human QA and full PRD-727 lane certification remain separate.
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. PRD-650 has been Done since 6 October, every issue in the Commitment Pooling project is Done or Canceled, pooling shipped in releases 2.0 and 2.1, and its voucher exchange went live on Gnosis (PRD-1100). The remaining checklist items are historical lane templates and July to September sequencing; the lanes were never certified here, so it closes as `closed`.
+
+The ontology, its workflow and the validation policy cite three specs from this hub, so they moved in the same pull request that archives it:
+- `contract-spec.md` to `packages/contracts/docs/commitment-pooling-contract-spec.md`
+- `settlement-spec.md` to `packages/contracts/docs/commitment-pooling-settlement-spec.md`
+- `standing-commitments-spec.md` to `packages/contracts/docs/commitment-pooling-standing-commitments-spec.md`
+
+Other links into this hub (the 2.0.0 release docs, the deploy script's pinned Zodiac evidence, the Storybook capture tool) point to commit-pinned copies.
+
+Still open:
+- Walkthrough videos → MAR-46 (Todo, Cosmo-Local Integration)
+- Community seeding intake → PRD-691 (Backlog, Community Needs & Signals)

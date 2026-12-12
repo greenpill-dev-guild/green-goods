@@ -4,9 +4,9 @@
 **Linear Source**: source:plans
 **Feature Slug**: `green-goods-name-reservation`
 **Stage**: `backlog`
-**Status**: `Direction set on 21 Nov 2026; the on-chain claim is on a pull request, the directory and app halves are not started`
+**Status**: `SUPERSEDED: PRD-949 Canceled; member names shipped with the upgradeable registrar`
 **Created**: `2026-09-22T00:26:22Z`
-**Last Updated**: `2026-11-21`
+**Last Updated**: `2026-12-11`
 
 ## Status reconciliation (2026-10-06)
 
@@ -230,3 +230,9 @@ expiry, and interaction with the 30-day cooldown.
 ## Fork evidence
 
 The November 23 rerun passed on `b9501ba36ef55bea943638a99fb9eb3f486c5587`, using Arbitrum One block 526331210 and Ethereum block 26465945. The test rejected a different username and a non-member, then registered the member's directory username with the quoted fee paid from the reserve. It simulated the relay to Ethereum. [Original fork record](https://github.com/greenpill-dev-guild/green-goods/blob/96ca6f5f7c5dbfccdfcbcfac360dbe27b6b2fb63/.plans/backlog/green-goods-name-reservation/reports/2026-11-21-live-state-fork.md)
+
+## Closeout (2026-12-11)
+
+Closed as `superseded` in the December plan cleanup. PRD-949 was canceled on 8 November. The directory-vouched member claim merged in PR #1810 (29 November) on the upgradeable registrar (#1773, PRD-1402 Done), and the app no longer asks a member who already has a username to claim one (PRD-1207 Done). The founder questions this plan waited on were overtaken by that work. No lane receipts were certified.
+
+Still open: none. The rename-with-alias and sign-up confirmation ideas are dropped unless reopened in Linear.

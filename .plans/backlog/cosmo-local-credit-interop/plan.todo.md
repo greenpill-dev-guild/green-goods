@@ -5,9 +5,9 @@
 **Linear Project**: Cosmo-Local Integration
 **Linear Source**: source:plans
 **Stage**: `backlog`
-**Status**: `LOCAL TWO-POOL IMPLEMENTATION PREPARED; WORKING-TREE PROOF RECORDED; LIVE ACTIVATION PENDING`
+**Status**: `CLOSED: the voucher integration is live on Gnosis; RESR-73, PRD-857 and PRD-1100 Done`
 **Created**: 2026-08-25
-**Last Updated**: `2026-11-07 Pacific`
+**Last Updated**: `2026-12-11`
 **Companion documents**: [`brief.md`](./brief.md) · [`spec.md`](./spec.md) ·
 [`tensions.md`](./tensions.md) · [`resources.md`](./resources.md) · [`eval.md`](./eval.md)
 
@@ -647,3 +647,9 @@ accepted cap update. These completed preparation tasks do not complete the contr
 live gate. Same-address production bootstrap/native-gas signing work is the next priority, with the
 actual public member account/login-method intake pending. The live deployment handoff records the
 accepted Friday/Saturday checkpoints; this chat owns no Linear writes.
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. The integration definition (RESR-73) is Done, the Tech and Sun voucher pilot (PRD-857) is Done, and the shared voucher exchange went live on Gnosis under PRD-1100 (Done 9 December; go-live packet in #2008, endpoints pinned in #2033). The lanes were never certified here, so it closes as `closed`.
+
+Still open: none here. Further Cosmo-Local work is tracked in the Cosmo-Local Integration project in Linear. `pilot-issuer-terms.md` stays readable through the commit-pinned link in `service-issuer-live-config.ts`.

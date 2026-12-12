@@ -10,47 +10,13 @@
     "overall_status": "blocked",
     "priority": "p1",
     "created_at": "2026-07-03",
-    "updated_at": "2026-11-08T04:06:05Z"
+    "updated_at": "2026-12-12T03:12:25.366Z"
   },
   "links": {
     "brief": "external-brief.md",
-    "spec": "contract-spec.md",
-    "corrections_log": "reports/corrections-log.md",
-    "standing_commitments_spec": "standing-commitments-spec.md",
-    "contract_spec": "contract-spec.md",
-    "uiux_spec": "uiux-spec.md",
-    "settlement_spec": "settlement-spec.md",
-    "exchange_architecture_brief": "exchange-architecture-brief.md",
-    "credit_spec": "../../backlog/commitment-credit-follow-on/spec.md",
-    "diagrams": "diagrams.md",
-    "wireframes": "wireframes.md",
-    "acceptance_matrix": "acceptance-matrix.md",
-    "qa_readiness_plan": "qa-readiness-plan.md",
-    "erd_simplification_proposals": "reports/erd-simplification-proposals.md",
-    "exchange_wave_gdoc_checklist": "reports/exchange-wave-gdoc-checklist.md",
-    "standing_commitments_gdoc_checklist": "reports/standing-commitments-gdoc-checklist.md",
-    "standing_commitments_artifact_handoff": "handoffs/claude-standing-artifacts.md",
-    "offer_vocabulary_correction_handoff": "handoffs/claude-offer-vocabulary-correction.md",
-    "release_ops_handoff": "handoffs/human-release-ops.md",
-    "release_engineering_handoff": "handoffs/codex-release-engineering.md",
-    "fable_phase_a_release_review": "handoffs/fable-phase-a-release-review.md",
-    "release_engineering_prompt": "reports/codex-deployment-release-session-prompt-2026-08-10.md",
-    "release_engineering_review": "reports/phase-a-release-engineering-review-2026-08-11.md",
-    "release_scope_correction": "reports/phase-a-release-scope-correction-2026-08-11.md",
-    "production_readiness_review": "reports/production-readiness-review-2026-08-22.md",
-    "linear_update_pack": "reports/linear/linear-update-pack.md",
-    "admin_prototype_follow_up": "reports/admin-prototype-follow-up-2026-08-11.md",
+    "spec": "uiux-spec.md",
     "plan": "plan.todo.md",
-    "eval": "acceptance-matrix.md",
-    "contracts_hardening_handoff": "handoffs/claude-contracts-hardening.md",
-    "garden_safe_erc6551_owner_spike": "erc6551-garden-safe-owner-spike.md",
-    "celo_garden_account_safe_ownership": "../../ARCHIVE.md",
-    "celo_zodiac_roles_pin": "evidence/celo-zodiac-roles-mastercopies-2026-08-18.json",
-    "work_linking_closure_handoff": "handoffs/codex-work-linking.md",
-    "gardener_celo_wallets": "gardener-celo-wallets.md",
-    "gardener_celo_wallets_handoff": "handoffs/codex-gardener-celo-wallets.md",
-    "gardener_celo_wallets_validation": "evidence/gardener-celo-wallet-validation-2026-09-05.json",
-    "cosmo_local_reconciliation": "../../backlog/cosmo-local-credit-interop/project-reconciliation.md"
+    "eval": "acceptance-matrix.md"
   },
   "linear": {
     "parentIssue": "PRD-650",
@@ -84,7 +50,7 @@
         "milestone": "release"
       }
     },
-    "lastSyncedAt": "2026-10-21T18:13:18Z",
+    "lastSyncedAt": "2026-12-12T03:12:25.366Z",
     "lastSyncPreviewAt": "2026-07-20",
     "consolidatedTrackers": {
       "note": "Historical aggregate trackers remain for context; thin execution sub-lane issues are the current dispatch mirrors. Lane content and proof remain in this hub. linear.lastSyncedAt intentionally records the last completed external write/re-read and is not advanced by local review corrections; live convergence must update it only after verified Linear/source-document writes.",
@@ -1853,6 +1819,22 @@
       "status": "blocked",
       "branch": "chore/update-pooling-walkthrough-notes",
       "note": "Afo reorganized the demo-video issues on 2026-11-07 in a desktop session: quick, unedited recordings come first in MAR-38 (app), MAR-16 (website donate and endow) and MAR-47 (admin), and editing, captions and docs embedding wait for the packaging parent MAR-48. MAR-46, formerly PRD-728, moved there from PRD-650 on the Marketing team, in Backlog with its due date cleared (read back 2026-11-08T02:54Z). This lane is now manual_blocked behind that packaging pass, and its Linear sync is off because its parent sits outside this hub's tree; under preserve_existing, linear-sync only verifies the MAR-46 identifier. This change records the move and writes nothing to Linear; hub gates and the lane's acceptance text are unchanged."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: PRD-650 Done and every project issue closed; specs move to packages/contracts/docs."
+    },
+    {
+      "timestamp": "2026-12-12T03:12:25.366Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_sync_confirmed",
+      "branch": null,
+      "note": "Confirmed that the current Plan Hub state is reflected in Linear"
     }
   ]
 }

@@ -2,7 +2,8 @@
 
 **Feature slug** `eoa-passkey-recovery`  
 **Stage** Backlog  
-**Status** Contract steps 1 and 2 on a pull request for review; later steps wait on rollout decisions  
+**Status**: `CLOSED: wallet recovery for Kernel passkey accounts shipped; PRD-1447 Done`
+**Last Updated**: `2026-12-11`
 **Created** 2026-11-08  
 **Last updated** 2026-11-21  
 **Linear Issue** [PRD-1447](https://linear.app/green-goods/issue/PRD-1447/recover-a-kernel-passkey-account-with-a-wallet)  
@@ -61,3 +62,10 @@ The November 8 research run used an Arbitrum One fork at block 522329710 to demo
 Record RED and GREEN in each behavior-changing lane when implementation starts. Use focused Contracts fork and unit proof, Shared auth and permission suites, Agent SQLite migration and replay tests, and the Client browser journey. Run the selector's mandatory critical-surface gates for the exact implementation changes. Keep current-head evidence and real-device proof separate from the research fork. [Acceptance checks](eval.md) · [Validation pipeline](../../../.claude/context/validation-pipeline.md)
 
 Move this hub to active after Product accepts the delivery scope. Use the Plan Hub start gate to verify the Product mirror and evidence lanes before editing runtime code. The mirror tracks the whole plan. Lane details stay in this hub.
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. The recovery executor merged in PR #1768 (29 November), its deployment commands in #2037 and the Arbitrum deployment record in #2040 (9 December). PRD-1447 is Done. No lane receipts were certified.
+
+Still open:
+- The later steps that waited on rollout decisions (the member-facing recovery flow) have no accepted scope. Dropped; file a new Linear issue under User Account Management if the flow is wanted.

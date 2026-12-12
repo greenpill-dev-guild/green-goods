@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-11-19T23:04:34.193Z",
-    "updated_at": "2026-11-20T00:22:30.352Z"
+    "updated_at": "2026-12-12T03:12:08.461Z"
   },
   "links": {
     "brief": "brief.md",
@@ -23,9 +23,10 @@
     "project": "Cosmo-Local Integration",
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
-    "lastSyncedAt": null,
+    "lastSyncedAt": "2026-12-12T03:12:08.461Z",
     "lanes": {},
-    "laneSyncMode": "parent_only"
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "engineering-quality",
@@ -150,6 +151,30 @@
       "status": "linear_recorded",
       "branch": null,
       "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_state_preservation_enabled",
+      "branch": null,
+      "note": "The Linear parent is Done; preserve it instead of deriving In Progress from the hub stage. This records no external write."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: PRD-1574, PRD-1600 and PRD-1669 Done; the pilot is live on Gnosis (PRD-1100)."
+    },
+    {
+      "timestamp": "2026-12-12T03:12:08.461Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_sync_confirmed",
+      "branch": null,
+      "note": "Confirmed that the current Plan Hub state is reflected in Linear"
     }
   ]
 }

@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-10-16T19:35:57.040Z",
-    "updated_at": "2026-10-17T07:22:09.673Z"
+    "updated_at": "2026-12-12T03:12:05.861Z"
   },
   "links": {
     "brief": "brief.md",
@@ -23,7 +23,7 @@
     "project": null,
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
-    "lastSyncedAt": null,
+    "lastSyncedAt": "2026-12-12T03:12:05.861Z",
     "lanes": {},
     "laneSyncMode": "parent_only",
     "stateSyncMode": "preserve_existing"
@@ -329,6 +329,22 @@
       "status": "tdd_recorded",
       "branch": "feature/passkey-account-continuity",
       "note": "Recorded RED/GREEN TDD proof"
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: steps 1 to 3 on develop, PRD-1154 Done, steps 4 to 11 dropped."
+    },
+    {
+      "timestamp": "2026-12-12T03:12:05.861Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_sync_confirmed",
+      "branch": null,
+      "note": "Confirmed that the current Plan Hub state is reflected in Linear"
     }
   ]
 }
