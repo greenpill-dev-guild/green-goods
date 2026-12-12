@@ -5,7 +5,9 @@
  *
  * This validates local browser surfaces plus production agent, Arbitrum, and
  * indexer connectivity. It never submits transactions or calls mutating RPC
- * methods.
+ * methods. `--mode public` swaps the local surfaces for the deployed Client,
+ * Admin and Docs sites and probes nothing on this machine; the Deploy Smoke
+ * workflow runs it every six hours.
  */
 
 import fs from "node:fs";
@@ -40,6 +42,13 @@ const PRODUCTION_AGENT_BROWSER_ORIGINS = [
 ];
 // An origin the agent must refuse with HTTP 403, so an allowlist that admits anything fails too.
 const PRODUCTION_AGENT_REFUSED_ORIGIN = "https://not-allowed.example.com";
+// The deployed surfaces `--mode public` checks instead of the local dev servers.
+const PUBLIC_SURFACES = [
+  { name: "client", url: "https://greengoods.app" },
+  { name: "admin", url: "https://admin.greengoods.app" },
+  { name: "docs", url: "https://docs.greengoods.app" },
+];
+const PUBLIC_SURFACE_TIMEOUT_MS = 15_000;
 const LOCAL_INDEXER_URL = "http://localhost:3006/v1/graphql";
 const DEFAULT_ARBITRUM_RPC_URL = "https://arb1.arbitrum.io/rpc";
 const DEFAULT_MAX_INDEXER_LAG_BLOCKS = 2_000;
@@ -72,11 +81,12 @@ function usage(exitCode = 0) {
   const stream = exitCode === 0 ? process.stdout : process.stderr;
   stream.write(
     [
-      "Usage: node scripts/dev/smoke-prod.js [--mode prod|mirror] [--json] [--timeout seconds]",
+      "Usage: node scripts/dev/smoke-prod.js [--mode prod|mirror|public] [--json] [--timeout seconds]",
       "",
       "Modes:",
       "  prod    local browser apps + hosted production indexer",
       "  mirror  local browser apps + local indexer mirror on localhost:3006",
+      "  public  deployed Client, Admin and Docs + hosted production indexer; no local probes",
       "",
       "Options:",
       `  --timeout <seconds>                Maximum time to wait for local browser surfaces (default: ${DEFAULT_TIMEOUT_MS / 1000})`,
@@ -146,7 +156,7 @@ function parseArgs(argv) {
     usage(1);
   }
 
-  if (!["prod", "mirror"].includes(options.mode)) {
+  if (!["prod", "mirror", "public"].includes(options.mode)) {
     process.stderr.write(`Invalid mode: ${options.mode || "(missing)"}\n`);
     usage(1);
   }
@@ -271,6 +281,32 @@ async function waitForService(service, deadlineMs) {
       error: attempt.error || `HTTP ${attempt.statusCode}`,
     })),
   };
+}
+
+async function checkPublicSurface(surface) {
+  try {
+    const response = await fetch(surface.url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(PUBLIC_SURFACE_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return {
+      name: `public-${surface.name}`,
+      level: "pass",
+      ready: true,
+      detail: `HTTP ${response.status}`,
+      url: surface.url,
+    };
+  } catch (error) {
+    return {
+      name: `public-${surface.name}`,
+      level: "fail",
+      ready: false,
+      detail: error instanceof Error ? error.message : String(error),
+      url: surface.url,
+    };
+  }
 }
 
 async function postJson(url, body, timeoutMs = 12_000) {
@@ -684,7 +720,12 @@ async function checkLocalIndexerService() {
 
 function printText(payload) {
   console.log("\nGreen Goods Production Smoke\n");
-  console.log(`Mode: ${payload.mode === "mirror" ? "local live-indexer mirror" : "hosted production"}`);
+  const modeLabel = {
+    prod: "hosted production",
+    mirror: "local live-indexer mirror",
+    public: "deployed public surfaces (no local probes)",
+  }[payload.mode];
+  console.log(`Mode: ${modeLabel}`);
   console.log("Mutation policy: read-only smoke; wallet transactions remain manual.\n");
 
   for (const result of payload.results) {
@@ -701,16 +742,20 @@ function printText(payload) {
   }
 }
 
-const serviceResults = await Promise.all(
-  services.map((service) => waitForService(service, Date.now() + options.timeoutMs))
-);
+const serviceResults =
+  options.mode === "public"
+    ? await Promise.all(PUBLIC_SURFACES.map(checkPublicSurface))
+    : await Promise.all(
+        services.map((service) => waitForService(service, Date.now() + options.timeoutMs))
+      );
 const rpcChainResult = await checkRpcChain();
 const contractBytecodeResult = await checkContractBytecode();
 const productionAgentHealthResult = await checkProductionAgentHealth();
 const productionAgentBrowserOriginsResult = await checkProductionAgentBrowserOrigins();
 const indexerGraphqlResult = await checkIndexerGraphql();
 const indexerLagResult = await checkIndexerLag(indexerGraphqlResult);
-const localIndexerServiceResult = await checkLocalIndexerService();
+const localIndexerServiceResult =
+  options.mode === "public" ? null : await checkLocalIndexerService();
 const results = [
   ...serviceResults,
   rpcChainResult,
@@ -720,7 +765,7 @@ const results = [
   indexerGraphqlResult,
   indexerLagResult,
   localIndexerServiceResult,
-];
+].filter(Boolean);
 const failures = results.filter((result) => !result.ready).length;
 const payload = {
   mode: options.mode,

@@ -11,9 +11,26 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { Glob } from "bun";
 
-const REPO_ROOT = join(import.meta.dir, "..", "..");
+// STORY_QUALITY_ROOT points the check at a fixture tree (check-story-quality.test.mjs).
+const REPO_ROOT = process.env.STORY_QUALITY_ROOT ?? join(import.meta.dir, "..", "..");
+
+// Storybook runs axe on every story with `a11y: { test: "error" }` (set in the
+// preview). A story that opts out with "todo" or "off" must be listed in this
+// baseline, which only shrinks: a new opt-out fails, so does an entry whose
+// story no longer opts out, and so does an entry the base branch's copy lacks.
+// CI names that base in STORY_A11Y_BASELINE_BASE_REF; locally it is origin/develop.
+const A11Y_PREVIEW = "packages/shared/.storybook/preview.tsx";
+const A11Y_BASELINE = "scripts/data/storybook-a11y-todo-baseline.json";
+// Every extension Storybook loads stories from (packages/shared/.storybook/main.ts).
+const A11Y_STORY_GLOBS = [
+  "packages/admin/src/**/*.stories.{ts,tsx}",
+  "packages/client/src/**/*.stories.{ts,tsx}",
+  "packages/shared/src/**/*.stories.{ts,tsx}",
+  "packages/shared/.storybook/**/*.stories.{ts,tsx}",
+] as const;
 
 const TARGET_GLOBS = [
   "packages/admin/src/**/*.stories.tsx",
@@ -324,6 +341,170 @@ function checkFile(file: string, source: string): Finding[] {
   return findings;
 }
 
+/**
+ * The stories in one file that opt out of failing on axe violations, keyed
+ * `<file>::<export>`, or `<file>::meta` for the file's default meta.
+ */
+function a11yExemptions(file: string, source: string): { keys: string[]; unresolved: Finding[] } {
+  const meta = extractMetaBlock(source);
+  const stories = extractStoryBlocks(source);
+  const keys = new Set<string>();
+  const unresolved: Finding[] = [];
+
+  // Keys may be quoted: `"a11y": { "test": "todo" }` opts out just the same.
+  for (const match of source.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
+    const objectStart = (match.index ?? 0) + match[0].length - 1;
+    const block = extractObjectBlock(source, objectStart)?.block ?? "";
+    const index = match.index ?? 0;
+    // Only an exact literal is readable. Anything else (a variable, a call, an interpolated
+    // template, an expression continued on the next line) could be "todo" or "off", so it fails
+    // rather than pass unlisted. The value runs to the next comma or brace, across lines.
+    // Comments are not part of a value, and one may hold a comma or brace, so the block loses its
+    // comments before values are read: `test: "error" /* note, here */` is readable.
+    const liveBlock = block.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+    const settings = [...liveBlock.matchAll(/(?:\btest|(["'])test\1)\s*:\s*([^,}]*)/g)].map((m) =>
+      m[2].trim(),
+    );
+    const readable = /^(["'`])(?:error|todo|off)\1(?:\s+as\s+const)?$/;
+    if (settings.some((value) => !readable.test(value))) {
+      unresolved.push({
+        file,
+        line: lineForIndex(source, index),
+        rule: "a11y-test-unresolved",
+        message: 'Write the a11y test setting as a string literal ("error", "todo" or "off") so this check can read it.',
+      });
+      continue;
+    }
+    if (!/(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block)) continue;
+
+    if (meta && index >= meta.start && index < meta.end) {
+      keys.add(`${file}::meta`);
+      continue;
+    }
+    const owner = stories.filter((story) => story.start <= index).at(-1);
+    keys.add(`${file}::${owner?.name ?? "meta"}`);
+  }
+
+  return { keys: [...keys], unresolved };
+}
+
+function a11yBaselineFindings(
+  exemptions: readonly string[],
+  baseline: readonly string[],
+  previewSource: string,
+): Finding[] {
+  const findings: Finding[] = [];
+  const listed = new Set(baseline);
+  const found = new Set(exemptions);
+
+  // Comments are removed first, so a commented-out default cannot stand in for the live one.
+  const livePreview = previewSource
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'\\])\/\/.*$/gm, "$1");
+  if (!/(?:\ba11y|(["'])a11y\1)\s*:\s*\{\s*(?:test|(["'])test\2)\s*:\s*["']error["']\s*,?\s*\}/.test(livePreview)) {
+    findings.push({
+      file: A11Y_PREVIEW,
+      line: 1,
+      rule: "a11y-error-default",
+      message: 'The Storybook preview must keep parameters.a11y = { test: "error" }.',
+    });
+  }
+
+  for (const key of [...found].sort()) {
+    if (listed.has(key)) continue;
+    const [file] = key.split("::");
+    findings.push({
+      file,
+      line: 1,
+      rule: "a11y-todo-baseline",
+      message: `${key} skips axe failures (a11y test "todo" or "off") but is not in ${A11Y_BASELINE}. Fix the violations instead; the baseline only shrinks.`,
+    });
+  }
+
+  for (const key of [...listed].sort()) {
+    if (found.has(key)) continue;
+    findings.push({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-stale",
+      message: `${key} no longer skips axe failures; remove it from ${A11Y_BASELINE}.`,
+    });
+  }
+
+  if (listed.size !== baseline.length) {
+    findings.push({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-duplicate",
+      message: "The baseline lists a story more than once.",
+    });
+  }
+
+  return findings;
+}
+
+async function scanGlobs(patterns: readonly string[]): Promise<string[]> {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    for await (const match of new Glob(pattern).scan({ cwd: REPO_ROOT })) {
+      files.add(match);
+    }
+  }
+  return [...files].sort((a, b) => a.localeCompare(b));
+}
+
+/** Entries the base branch's copy of the baseline lacks; none when the base has no copy. */
+function a11yBaselineGrowth(current: readonly string[]): Finding[] {
+  const git = (...args: string[]) =>
+    spawnSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const resolves = (ref: string) => git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`).status === 0;
+  const required = process.env.STORY_A11Y_BASELINE_BASE_REF;
+  const base = required ? (resolves(required) ? required : undefined) : resolves("origin/develop") ? "origin/develop" : undefined;
+  if (required && base !== required) {
+    return [
+      {
+        file: A11Y_BASELINE,
+        line: 1,
+        rule: "a11y-todo-baseline-base",
+        message: `The base ${required} is not available, so the baseline cannot be compared with it.`,
+      },
+    ];
+  }
+  if (!base) return [];
+  const ref = git("merge-base", "HEAD", base).stdout.trim() || base;
+  const shown = git("show", `${ref}:${A11Y_BASELINE}`);
+  // Before the baseline existed on the base branch there is nothing to grow from.
+  if (shown.status !== 0) return [];
+  const previous = new Set((JSON.parse(shown.stdout) as { stories: string[] }).stories);
+  return current
+    .filter((key) => !previous.has(key))
+    .map((key) => ({
+      file: A11Y_BASELINE,
+      line: 1,
+      rule: "a11y-todo-baseline-growth",
+      message: `${key} is not in ${base}'s copy of the baseline. Fix the story's violations instead of adding it; the baseline only shrinks.`,
+    }));
+}
+
+function checkA11yBaseline(storyFiles: readonly string[]): Finding[] {
+  const baseline = JSON.parse(readFileSync(join(REPO_ROOT, A11Y_BASELINE), "utf8")) as {
+    stories: string[];
+  };
+  const scanned = storyFiles.map((file) =>
+    a11yExemptions(file, readFileSync(join(REPO_ROOT, file), "utf8")),
+  );
+  const exemptions = scanned.flatMap((result) => result.keys);
+  return [
+    ...scanned.flatMap((result) => result.unresolved),
+    ...a11yBaselineFindings(
+      exemptions,
+      baseline.stories,
+      readFileSync(join(REPO_ROOT, A11Y_PREVIEW), "utf8"),
+    ),
+    ...a11yBaselineGrowth(baseline.stories),
+  ];
+}
+
 async function collectStoryFiles(): Promise<string[]> {
   const files = new Set<string>();
 
@@ -345,12 +526,16 @@ async function collectStoryFiles(): Promise<string[]> {
 
 async function main() {
   const files = await collectStoryFiles();
-  const findings = files.flatMap((file) =>
-    checkFile(file, readFileSync(join(REPO_ROOT, file), "utf8")),
-  );
+  const a11yFiles = await scanGlobs(A11Y_STORY_GLOBS);
+  const findings = [
+    ...files.flatMap((file) => checkFile(file, readFileSync(join(REPO_ROOT, file), "utf8"))),
+    ...checkA11yBaseline(a11yFiles),
+  ];
 
   console.log("\n--- Storybook Story Quality (design-system stories) ---\n");
-  console.log(`Checked ${files.length} story file(s).\n`);
+  console.log(
+    `Checked ${files.length} story file(s), and ${a11yFiles.length} for accessibility opt-outs.\n`,
+  );
 
   if (findings.length > 0) {
     console.error("Story quality issues:");

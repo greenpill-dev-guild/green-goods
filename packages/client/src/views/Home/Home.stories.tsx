@@ -338,6 +338,7 @@ export const NoGardenYet: Story = {
     );
     await expect(canvas.queryByText("Green Goods Community Garden")).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 const NONE_REMEMBERED = activeGarden("choose", SEVERAL);
@@ -448,6 +449,7 @@ export const BookingNeedsYou: Story = {
     await expect(sheet.getByTestId("tab-live")).toHaveTextContent("1");
     await expect(await sheet.findByText("Needs you")).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 const MESSAGES = { en, es, pt } as const;

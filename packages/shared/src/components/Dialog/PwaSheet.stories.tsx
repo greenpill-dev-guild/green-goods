@@ -195,6 +195,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
+  parameters: { a11y: { test: "todo" } },
   play: async ({ args }) => {
     const canvas = within(document.body);
     const dialog = canvas.getByRole("dialog", { name: "Work draft sheet" });
@@ -246,9 +247,11 @@ export const DarkMode: Story = {
       resolveBackground(surface, "var(--color-material-solid)")
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const LongContentGeometry: Story = {
+  parameters: { a11y: { test: "todo" } },
   args: {
     title: "Review a long work draft",
     description: "Long mobile sheet content stays inside the fixed surface.",
@@ -301,6 +304,7 @@ export const ReducedMotionContract: Story = {
     });
     await expect(hasReducedMotionRule("PwaSheet")).toBe(true);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const WithoutDragDismiss: Story = {
@@ -315,6 +319,7 @@ export const WithoutDragDismiss: Story = {
     await expect(canvas.getByRole("dialog", { name: "Work draft sheet" })).toBeVisible();
     expect(canvas.queryByTestId("pwa-sheet-drag-handle")).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const SharedHeader: Story = {
@@ -466,6 +471,7 @@ function DismissibleSheet({ onClose }: Pick<PwaSheetProps, "onClose">) {
 export const DragToDismiss: Story = {
   render: (args) => <DismissibleSheet onClose={args.onClose} />,
   parameters: {
+    a11y: { test: "todo" },
     docs: {
       description: {
         story:

@@ -1,0 +1,231 @@
+{
+  "note": "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact when a count changes.",
+  "counts": {
+    "arbitrary-send-erc20": {
+      "src/libraries/VoucherRedemptionTransfers.sol": 1,
+      "src/modules/GnosisVoucherAdapter.sol": 1
+    },
+    "arbitrary-send-eth": {
+      "src/accounts/GardenActionRouter.sol": 1,
+      "src/accounts/StewardRolePublisher.sol": 1,
+      "src/modules/VoucherEndpoint.sol": 1
+    },
+    "calls-loop": {
+      "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 6,
+      "src/modules/CeloSettlement/Base.sol": 2,
+      "src/modules/CeloSettlement/Execution.sol": 1,
+      "src/modules/CookieJar.sol": 5,
+      "src/modules/Gardens.sol": 3,
+      "src/modules/GnosisVoucherAdapter.sol": 2,
+      "src/modules/Hats.sol": 15,
+      "src/modules/HatsCookieJar.sol": 1,
+      "src/modules/Octant.sol": 14,
+      "src/modules/RewardPayer.sol": 3,
+      "src/registries/GreenWill.sol": 2,
+      "src/registries/Power.sol": 3,
+      "src/resolvers/Assessment.sol": 6,
+      "src/resolvers/Testimony.sol": 3,
+      "src/resolvers/Work.sol": 4,
+      "src/resolvers/WorkApproval.sol": 5,
+      "src/resolvers/Yield.sol": 3,
+      "src/tokens/Garden.sol": 4
+    },
+    "divide-before-multiply": {
+      "src/markets/HypercertMarketplaceAdapter.sol": 1,
+      "src/modules/SingleAttestationPolicy.sol": 1
+    },
+    "events-access": {
+      "src/modules/CookieJar.sol": 1,
+      "src/modules/Karma.sol": 4,
+      "src/strategies/AaveV3ERC4626.sol": 1
+    },
+    "events-maths": {
+      "src/markets/HypercertMarketplaceAdapter.sol": 1,
+      "src/resolvers/Yield.sol": 1
+    },
+    "incorrect-equality": {
+      "src/accounts/StewardRolePublisher.sol": 1,
+      "src/modules/CeloSettlement/Base.sol": 1,
+      "src/registries/ENSMemberNames.sol": 2,
+      "src/registries/GreenWill.sol": 1
+    },
+    "incorrect-return": {
+      "src/modules/CommitmentPooling/Admin.sol": 2,
+      "src/modules/CommitmentPooling/Extensions.sol": 7,
+      "src/modules/CommitmentPooling/Operations.sol": 1,
+      "src/modules/CommitmentPooling/ServiceOffers.sol": 3,
+      "src/modules/CommitmentPooling/VoucherAcceptance.sol": 2,
+      "src/modules/Settlement/Views.sol": 4
+    },
+    "locked-ether": {
+      "src/modules/PasskeyRecoveryExecutor.sol": 1,
+      "src/modules/SingleAttestationPolicy.sol": 1,
+      "src/registries/LocalCCIPRouter.sol": 1
+    },
+    "missing-zero-check": {
+      "src/accounts/Garden.sol": 2,
+      "src/markets/HypercertMarketplaceAdapter.sol": 2,
+      "src/modules/CeloSettlement/Admin.sol": 1,
+      "src/modules/CookieJar.sol": 3,
+      "src/modules/Gardens.sol": 2,
+      "src/modules/Hats.sol": 2,
+      "src/modules/Hypercerts.sol": 2,
+      "src/modules/Karma.sol": 4,
+      "src/modules/Octant.sol": 1,
+      "src/modules/Settlement/Admin.sol": 1,
+      "src/registries/Commitment.sol": 1,
+      "src/registries/ENS.sol": 2,
+      "src/registries/ENSMemberNames.sol": 1,
+      "src/registries/ENSReceiver.sol": 4,
+      "src/registries/Power.sol": 2,
+      "src/resolvers/Work.sol": 1,
+      "src/resolvers/WorkApproval.sol": 1,
+      "src/resolvers/Yield.sol": 3,
+      "src/tokens/Garden.sol": 4
+    },
+    "msg-value-in-nonpayable": {
+      "src/modules/VoucherRedemptionReceiver.sol": 1
+    },
+    "msg-value-loop": {
+      "src/tokens/Garden.sol": 4
+    },
+    "reentrancy-balance": {
+      "src/modules/GnosisVoucherAdapter.sol": 1,
+      "src/modules/RewardPayer.sol": 1
+    },
+    "reentrancy-benign": {
+      "src/accounts/Garden.sol": 3,
+      "src/accounts/StewardRolePublisher.sol": 1,
+      "src/modules/Gardens.sol": 4,
+      "src/modules/GnosisVoucherAdapter.sol": 1,
+      "src/modules/Hypercerts.sol": 1,
+      "src/modules/Octant.sol": 3,
+      "src/registries/ENS.sol": 2,
+      "src/registries/ENSRegistrar.sol": 1,
+      "src/registries/GreenWill.sol": 1,
+      "src/resolvers/WorkApproval.sol": 1,
+      "src/resolvers/Yield.sol": 2,
+      "src/tokens/Garden.sol": 1
+    },
+    "reentrancy-eth": {
+      "src/registries/ENSRegistrar.sol": 1
+    },
+    "reentrancy-events": {
+      "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 3,
+      "src/accounts/Garden.sol": 2,
+      "src/accounts/GardenActionRouter.sol": 1,
+      "src/accounts/StewardRolePublisher.sol": 1,
+      "src/accounts/StewardSafePublisher.sol": 1,
+      "src/accounts/StewardSafeReceiver.sol": 1,
+      "src/modules/CeloSettlement/Base.sol": 1,
+      "src/modules/CeloSettlement/Execution.sol": 1,
+      "src/modules/Gardens.sol": 16,
+      "src/modules/GnosisVoucherAdapter.sol": 2,
+      "src/modules/GnosisVoucherEscrow.sol": 2,
+      "src/modules/Octant.sol": 13,
+      "src/modules/PasskeyRecoveryExecutor.sol": 1,
+      "src/modules/RewardPayer.sol": 1,
+      "src/modules/Unlock.sol": 2,
+      "src/modules/VoucherRedemptionReceiver.sol": 1,
+      "src/registries/ENS.sol": 5,
+      "src/registries/ENSReceiver.sol": 4,
+      "src/registries/ENSRegistrar.sol": 4,
+      "src/registries/GreenWill.sol": 1,
+      "src/resolvers/WorkApproval.sol": 1,
+      "src/resolvers/Yield.sol": 2,
+      "src/strategies/AaveV3ERC4626.sol": 1,
+      "src/tokens/Garden.sol": 3
+    },
+    "reentrancy-no-eth": {
+      "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 1,
+      "src/accounts/Garden.sol": 1,
+      "src/modules/CeloSettlement/Execution.sol": 2,
+      "src/modules/CommitmentPooling/Lifecycle.sol": 1,
+      "src/modules/CookieJar.sol": 1,
+      "src/modules/Gardens.sol": 3,
+      "src/modules/GnosisVoucherAdapter.sol": 3,
+      "src/modules/HatsCookieJar.sol": 1,
+      "src/modules/Octant.sol": 3,
+      "src/modules/Unlock.sol": 1,
+      "src/resolvers/Yield.sol": 2
+    },
+    "shadowing-local": {
+      "src/interfaces/ICLCGiftableToken.sol": 1,
+      "src/interfaces/ICommitmentPoolingModule.sol": 1,
+      "src/interfaces/IENS.sol": 1,
+      "src/interfaces/IERC6551Registry.sol": 2,
+      "src/interfaces/IOctantFactory.sol": 1,
+      "src/interfaces/IUnlock.sol": 2
+    },
+    "timestamp": {
+      "src/accounts/CeloGardenAccountRelay.sol": 4,
+      "src/accounts/GardenActionRouter.sol": 1,
+      "src/markets/HypercertMarketplaceAdapter.sol": 4,
+      "src/modules/CeloSettlement/Admin.sol": 1,
+      "src/modules/CeloSettlement/Base.sol": 2,
+      "src/modules/CeloSettlement/Execution.sol": 1,
+      "src/modules/GnosisVoucherEscrow.sol": 1,
+      "src/modules/Octant.sol": 1,
+      "src/modules/PasskeyRecoveryExecutor.sol": 5,
+      "src/modules/VoucherEndpoint.sol": 1,
+      "src/modules/VoucherRedemptionModule.sol": 3,
+      "src/registries/Credit.sol": 1,
+      "src/registries/CreditBase.sol": 2,
+      "src/registries/ENS.sol": 2,
+      "src/registries/ENSMemberNames.sol": 5,
+      "src/registries/ENSReceiver.sol": 2,
+      "src/registries/ENSRegistrar.sol": 2,
+      "src/resolvers/Work.sol": 1,
+      "src/resolvers/WorkApproval.sol": 1
+    },
+    "uninitialized-local": {
+      "src/accounts/CeloGardenAccountDeploymentCoordinator.sol": 1,
+      "src/accounts/CeloGardenAccountRelay.sol": 3,
+      "src/libraries/VoucherRecognitionAllocation.sol": 2,
+      "src/markets/HypercertMarketplaceAdapter.sol": 1,
+      "src/modules/CeloSettlement/Admin.sol": 2,
+      "src/modules/CeloSettlement/Base.sol": 1,
+      "src/modules/CeloSettlement/Execution.sol": 1,
+      "src/modules/GnosisVoucherAdapter.sol": 2,
+      "src/modules/GnosisVoucherEscrow.sol": 1,
+      "src/modules/Hats.sol": 2,
+      "src/modules/HatsCookieJar.sol": 2,
+      "src/modules/Hypercerts.sol": 1,
+      "src/modules/Octant.sol": 1,
+      "src/modules/VoucherRedemptionModule.sol": 1,
+      "src/registries/Credit.sol": 2,
+      "src/registries/CreditBase.sol": 5,
+      "src/registries/ENSMemberNames.sol": 1,
+      "src/registries/Power.sol": 1,
+      "src/resolvers/Assessment.sol": 1,
+      "src/resolvers/Testimony.sol": 3,
+      "src/resolvers/Work.sol": 1,
+      "src/resolvers/WorkApproval.sol": 2,
+      "src/resolvers/Yield.sol": 2
+    },
+    "uninitialized-state": {
+      "src/modules/VoucherRedemptionModule.sol": 2,
+      "src/modules/VoucherRedemptionReceiver.sol": 3
+    },
+    "unused-return": {
+      "src/accounts/StewardRolePublisher.sol": 1,
+      "src/accounts/StewardSafeReceiver.sol": 1,
+      "src/libraries/StewardSafeLib.sol": 1,
+      "src/modules/CookieJar.sol": 1,
+      "src/modules/Gardens.sol": 1,
+      "src/modules/Hats.sol": 6,
+      "src/modules/HatsCookieJar.sol": 1,
+      "src/modules/Hypercerts.sol": 1,
+      "src/modules/Octant.sol": 3,
+      "src/modules/PasskeyRecoveryExecutor.sol": 1,
+      "src/modules/VoucherEntitlementModule.sol": 1,
+      "src/modules/VoucherRedemptionModule.sol": 1,
+      "src/registries/ENSReceiver.sol": 4,
+      "src/resolvers/Assessment.sol": 1,
+      "src/resolvers/WorkApproval.sol": 1,
+      "src/resolvers/Yield.sol": 3,
+      "src/strategies/AaveV3ERC4626.sol": 3,
+      "src/tokens/Garden.sol": 2
+    }
+  }
+}

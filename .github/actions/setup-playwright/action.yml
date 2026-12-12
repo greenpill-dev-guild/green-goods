@@ -1,5 +1,11 @@
-name: Setup Playwright Chromium
-description: Install Playwright's Chromium browser and system dependencies from a package cache, with bounded, retried network access
+name: Setup Playwright browser
+description: Install one Playwright browser (Chromium by default) and its system dependencies from a package cache, with bounded, retried network access
+
+inputs:
+  browser:
+    description: The Playwright browser to install, chromium or webkit. The nightly WebKit workflow is the only caller that passes webkit.
+    required: false
+    default: chromium
 
 runs:
   using: composite
@@ -36,12 +42,22 @@ runs:
     # only costs time when the runner image or Playwright version changes.
     # The image and Playwright version together fix which packages are
     # missing, so they key the cache.
+    # Each browser needs its own system packages, so a browser other than
+    # Chromium keys its own cache; Chromium keeps the keys it had before the
+    # browser input existed.
     - name: Key the system package cache
       id: apt-cache-key
       shell: bash
+      env:
+        BROWSER: ${{ inputs.browser }}
       run: |
+        case "$BROWSER" in
+          chromium) browser_tag="" ;;
+          webkit) browser_tag="webkit-" ;;
+          *) echo "::error title=Playwright environment setup::Unsupported browser '$BROWSER'; use chromium or webkit"; exit 1 ;;
+        esac
         playwright_version="$(node -p 'require("@playwright/test/package.json").version')"
-        os_prefix="playwright-apt-v1-${ImageOS:-unknown}-${RUNNER_ARCH}-"
+        os_prefix="playwright-apt-v1-${browser_tag}${ImageOS:-unknown}-${RUNNER_ARCH}-"
         {
           echo "dir=$HOME/.cache/green-goods-playwright-apt"
           echo "os-prefix=$os_prefix"
@@ -70,7 +86,7 @@ runs:
           ${{ steps.apt-cache-key.outputs.os-prefix }}
 
     # Split from the browser download so the log names which half stalled: the
-    # apt leg (system libraries) or the CDN leg (Chromium itself).
+    # apt leg (system libraries) or the CDN leg (the browser itself).
     #
     # Retry budget must stay under the caller's `timeout-minutes`, which covers
     # this whole action. `--kill-after` extends each attempt, so one attempt costs
@@ -82,9 +98,10 @@ runs:
     # Keep that inequality true if any value here or `timeout-minutes` changes.
     # A cache lookup that stalls past its own retries is outside this sum; the
     # caller's timeout then reports the stall.
-    - name: Install Playwright Chromium and system dependencies
+    - name: Install the Playwright browser and system dependencies
       shell: bash
       env:
+        BROWSER: ${{ inputs.browser }}
         ATTEMPT_TIMEOUT: 150s
         KILL_GRACE: 30s
         REPAIR_TIMEOUT: 30s
@@ -145,8 +162,8 @@ runs:
         # The timeout must own the same privilege as apt's children. With sudo
         # inside an unprivileged timeout, timed-out root children can retain
         # the dpkg lock. This targets only this attempt's process group.
-        retry "playwright install-deps" prepare_dependency_retry sudo timeout --kill-after="$KILL_GRACE" "$ATTEMPT_TIMEOUT" "$PLAYWRIGHT_NODE_BINARY" "$PLAYWRIGHT_CLI" install-deps chromium
-        retry "playwright install chromium" : timeout --kill-after="$KILL_GRACE" "$ATTEMPT_TIMEOUT" bunx playwright install chromium
+        retry "playwright install-deps" prepare_dependency_retry sudo timeout --kill-after="$KILL_GRACE" "$ATTEMPT_TIMEOUT" "$PLAYWRIGHT_NODE_BINARY" "$PLAYWRIGHT_CLI" install-deps "$BROWSER"
+        retry "playwright install $BROWSER" : timeout --kill-after="$KILL_GRACE" "$ATTEMPT_TIMEOUT" bunx playwright install "$BROWSER"
 
     # Runs only after a successful install that missed the exact key. Only the
     # package versions now installed are kept, so entries restored from an

@@ -53,6 +53,7 @@ export const WithPicks: Story = { args: { hasPicks: true, activeFilter: "selecte
 /** Opened from one person's row: the list shows only them, and no filter reads as chosen. */
 export const OpenedForOnePerson: Story = {
   args: { scopedTo: CHIDI as Address, scopedName: "chidinma.greengoods.eth" },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Four of six roles held, so the chips fold into one select in a narrow dialog. */

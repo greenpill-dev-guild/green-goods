@@ -50,6 +50,7 @@ export const Demo: Story = {
       </div>
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -75,6 +76,7 @@ export const LoadingToast: Story = {
       </button>
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -102,6 +104,7 @@ export const MultipleToasts: Story = {
       </button>
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const DarkMode: Story = {
@@ -132,6 +135,7 @@ export const DarkMode: Story = {
       </div>
     ),
   ],
+  parameters: { a11y: { test: "todo" } },
 };
 
 // ─── Interactive play() test variants ───────────────────────────────
@@ -168,6 +172,7 @@ export const InteractiveSuccess: Story = {
       { timeout: 2000 }
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -199,6 +204,7 @@ export const InteractiveError: Story = {
       { timeout: 2000 }
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -278,4 +284,5 @@ export const InteractiveLoading: Story = {
       { timeout: 3000 }
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };

@@ -232,6 +232,7 @@ export const Sending: Story = {
     await expect(await body().findByText("Confirm in your wallet (1 of 3)")).toBeVisible();
     await expect(body().queryByRole("button", { name: "Back" })).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Every pick landed: the done state stays until Done. */
@@ -296,6 +297,7 @@ export const Walkthrough: Story = {
 /** Opened from one person's row: just them, until Show Everyone. */
 export const OpenedForOnePerson: Story = {
   args: { initialMember: TOMI },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Someone who cannot change roles reads them without checkboxes. */
@@ -388,4 +390,5 @@ export const ContributionDetails: Story = {
     });
     return resetHookMocks(useGardenMemberContributions);
   },
+  parameters: { a11y: { test: "todo" } },
 };

@@ -49,6 +49,7 @@ export const ActiveGarden: Story = {
     await expect(args.onLeave).toHaveBeenCalledOnce();
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 export const AnotherGarden: Story = {
   args: {
@@ -66,8 +67,9 @@ export const AnotherGarden: Story = {
       },
     },
   },
+  parameters: { a11y: { test: "todo" } },
 };
-export const Owner: Story = { args: { role: "owner" } };
+export const Owner: Story = { args: { role: "owner" }, parameters: { a11y: { test: "todo" } } };
 export const PreviousDeparture: Story = {
   args: {
     role: undefined,
@@ -92,8 +94,12 @@ export const Rejoined: Story = {
       roleSince: { gardener: Date.UTC(2026, 9, 4, 12) },
     },
   },
+  parameters: { a11y: { test: "todo" } },
 };
-export const HistoryUnavailable: Story = { args: { history: undefined, historyError: true } };
+export const HistoryUnavailable: Story = {
+  args: { history: undefined, historyError: true },
+  parameters: { a11y: { test: "todo" } },
+};
 
 /** Joined holding both hats on one day: both roles in words, one joined line. */
 export const SameDayRoles: Story = {
@@ -109,6 +115,7 @@ export const SameDayRoles: Story = {
       roleSince: { gardener: Date.UTC(2026, 5, 12, 12), steward: Date.UTC(2026, 5, 12, 12) },
     },
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Three roles, highest first, fit on one line in words and leave Leave Garden alone in the footer. */
@@ -118,6 +125,7 @@ export const ThreeRoles: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Steward, Evaluator, and Gardener")).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -158,4 +166,5 @@ export const ListKeepsOneHeight: Story = {
     );
     await expect(new Set(heights.map(Math.round)).size).toBe(1);
   },
+  parameters: { a11y: { test: "todo" } },
 };

@@ -262,4 +262,5 @@ export const Tokens: Story = {
       "Plus Jakarta Sans"
     );
   },
+  parameters: { a11y: { test: "todo" } },
 };

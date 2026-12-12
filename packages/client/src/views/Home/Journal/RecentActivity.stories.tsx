@@ -137,6 +137,7 @@ export const StateCatalog: Story = {
       await expect(Math.round(row.getBoundingClientRect().height)).toBe(88);
     }
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** The states without data, in three languages at both widths, each fitting its one line. */

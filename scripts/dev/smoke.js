@@ -17,7 +17,7 @@ try {
       const mode = first && !first.startsWith("-") ? first : "local";
       process.stdout.write((result.stdout || "")
         .replace(/^Usage: node scripts\/dev\/smoke-[\w-]+\.js/, `Usage: bun run dev:smoke -- ${mode}`)
-        .replace(/ \[--(?:mode prod\|mirror|core|fork)\]/g, "")
+        .replace(/ \[--(?:mode [\w|]+|core|fork)\]/g, "")
         .replace(/\nModes:[\s\S]*?\nOptions:/, "\nOptions:"));
       if (result.stderr) process.stderr.write(result.stderr);
     }

@@ -326,6 +326,7 @@ export const Interactive: Story = {
 export const MobileGeometry: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
@@ -388,6 +389,7 @@ export const ReducedMotionContract: Story = {
     });
     await expect(hasReducedMotionRule()).toBe(true);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Mobile: Story = {
@@ -406,6 +408,7 @@ export const Mobile: Story = {
 export const ContentSizedGeometry: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
@@ -444,6 +447,7 @@ export const ContentSizedGeometry: Story = {
 export const LongContentScrolls: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
@@ -496,6 +500,7 @@ export const LongContentScrolls: Story = {
 export const PinnedActionBar: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
