@@ -24,6 +24,7 @@ decided and the details still proposed, is in [spec.md](spec.md#decision-log).
 | 9 | Added to phase 1a by the implementing session on 12 December 2026, a proposal until the maintainer confirms it: 14 `relation_kinds` (member of, holds role, based in, uses, tie with, matches, answers and others), each naming the record types at either end, and the integrations listed in the agent manifest. | Step 2.2's checker must resolve every relation kind and target against the manifest, which had neither. Kinds are vocabulary, so they belong in the one ontology (D1). |
 | 10 | Decided by the maintainer on 12 December 2026 (O2, replacing P3): a relationship has a stage (not in touch yet, reached out, in conversation, exploring together, working together, paused, ended) and a closeness (knows of us, acquaintance, trusted, close), not one status word. Both are declared value lists in the sidecar. | Warm, dormant and cold mixed how close a tie is with what is happening in it; the two move separately. |
 | 11 | Decided by the maintainer on 12 December 2026, changing D20 and the rule that a status is never inferred: the implementing session researches and proposes each relationship's stage and closeness, and the maintainer corrects them. A proposal names who set it, when and on what evidence, and the record stays a draft; only values the maintainer sets validate a relationship. The private checker enforces this. | The maintainer asked for a researched first pass to correct, rather than setting every value from a blank list. Keeping proposals marked and draft means no inferred value reads as confirmed. |
+| 12 | Decided by the maintainer on 12 December 2026, after walking the explorer: the next step is a conversational explorer. The knowledge agent answers questions about the graph read-only, cites records and links into the explorer; voice works from the start; views separate the graph by project, by source, and by topic clusters. It gets its own plan. | The static explorer reads well, but asking questions in a natural voice, and pulling in context, is how the team would actually use it. |
 
 ## Research / Plan Gate
 
@@ -62,7 +63,7 @@ cycle and no assignee. The pull request for a phase names that phase's issue.
 | FR5 Label pairs | `state_api` | 1a.6 | ✅ committed; push checks pass |
 | FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ✅ 110 seed records pass the private checker (16 tests); its move into dev-surfaces waits on a branch |
 | FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ✅ five rows under Results; step 2.4 deferred by the maintainer on 12 December 2026: every relationship stays a draft, with the implementing session's proposed stage and closeness marked as proposals |
-| FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ✅ library approved (d3-force), page generated, captures taken; the maintainer's walk is pending |
+| FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ✅ library approved (d3-force), page generated, captures taken, walked by the maintainer |
 
 ## Start Gate
 
@@ -235,6 +236,7 @@ that answer its question.
 **Details**: walk one pilot through all five lenses. Capture the page at 375 and 1280 wide,
 labelled as a local static page. The captures stay in the private folder.
 **Done when**: the captures exist and the maintainer has walked it.
+**Result**: captures at 375 and 1280 wide are in the private folder; the maintainer walked the explorer on 12 December 2026.
 
 ## Phase 1b: the rest of the vocabulary
 
@@ -247,7 +249,9 @@ its adoption as the impact canon (D33, P9); pointers to the five evidence states
 
 A story template, which also defines the consent and reuse vocabulary (D21); a funding shortlist;
 AT Protocol and ontology-pack mapping; links from capabilities to tests and findings; the evidence
-roles (D31); the knowledge agent drafting and maintaining records (D18, O4).
+roles (D31); the knowledge agent drafting and maintaining records (D18, O4); a conversational explorer
+(decision 12): the knowledge agent answering graph questions by voice and text, with views by
+project, source and topic.
 
 ## Results
 
