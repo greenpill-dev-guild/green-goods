@@ -406,7 +406,7 @@ for (const [workflow, jobNames] of browserJobs) {
       for (const jobs of variants) {
         await assert.rejects(
           runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => jobs }),
-          new RegExp(`${workflow} required job ${job.name.replace(/[()]/g, "\\$&")}`),
+          (error) => error.message.includes(`${workflow} required job ${job.name}`),
         );
       }
     }
