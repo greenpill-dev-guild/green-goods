@@ -35,7 +35,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:9afd444bcd178566f87b1c4f086218e0b855fd2334b22e73d5e686317d33ffd9"
+source_digest: "sha256:0011934c6ecb888e302a4d5916ebdc9c337900db2ddcd3676abea88fdc60ad9d"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -100,7 +100,7 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Pull Request Edited](#pull-request-edited) | Marks an edit to a pull request's title, body or base so the Merge Gate, running from develop on its completion, decides again. It holds no permissions and runs nothing from the pull request. | edits to a pull request's title, body or base | No |
 | [Release](#release) | Builds and publishes a tagged release. | pushed tags matching `v*.*.*` | No |
 | [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both. | pull requests that touch its paths (13 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
-| [Slither Weekly](#slither-weekly) | Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to the shrink-only scripts/data/slither-baseline.json, so a new finding turns the run red. Findings go to the job summary and an artifact, never to code scanning. | a schedule (`41 5 * * 2` UTC); manual dispatch | No |
+| [Slither Weekly](#slither-weekly) | Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning. | a schedule (`41 5 * * 2` UTC); manual dispatch | No |
 | [Supply Chain Guardrails](#supply-chain-guardrails) | Six lanes over the repository's own safety surfaces: formatting on every run; dead code on every run, holding knip's findings to their shrink-only baseline, since knip reads workflows, hooks and tool configs as well as code; regrowth on every pull request and develop push, failing comments the purge removed and report-style markdown that a change adds; the supply-chain audit of manifests, lockfiles, and the release-age rule; guidance integrity (agent guidance, skill contracts, immutable plan reports, the QA test ID ledger, test quality, and plan hub validation); and workflow performance parity, which pins the validation selector, the git hooks, and the package test configurations. | pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [WebKit Nightly](#webkit-nightly) | Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker. | a schedule (`17 6 * * *` UTC); manual dispatch | No |
 
@@ -326,7 +326,7 @@ Typechecks and tests the shared package: hooks, providers, protocol modules, and
 
 ### Slither Weekly {#slither-weekly}
 
-Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to the shrink-only scripts/data/slither-baseline.json, so a new finding turns the run red. Findings go to the job summary and an artifact, never to code scanning.
+Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning.
 
 - **Use it when:** Weekly, Tuesdays at 05:41 UTC, or on demand after a contract change.
 - **Runs on:** a schedule (`41 5 * * 2` UTC); manual dispatch.

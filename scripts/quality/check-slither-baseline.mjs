@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Holds Slither's findings on the contract sources to a shrink-only baseline: per detector and
-// file, a count may go down, never up. The weekly Slither workflow is the only caller. A count above
+// file, a count may go down, never up. Counts do not name findings, so a fixed finding replaced by
+// another of the same detector in the same file leaves its count unchanged and passes. The weekly Slither workflow is the only caller. A count above
 // its baseline is a new finding and fails the run; a count below it fails too, so a fix lands with
 // the lower count. `--write` saves the counts this report shows, which the workflow uploads so a
 // shrink is one copy. Slither's own line numbers stay out of the key, so moving code does not churn it.
@@ -60,6 +61,27 @@ export function parseSlitherReport(text) {
     file: findingFile(detector),
     description: String(detector.description ?? "").trim().split("\n")[0],
   }));
+}
+
+/**
+ * A baseline file's counts, `{ [check]: { [file]: count } }`. Every count must be a non-negative
+ * safe integer: a malformed one (a string, a fraction) would fail both comparisons and silently
+ * stop watching its detector and file.
+ */
+export function parseBaselineCounts(text, label) {
+  const counts = JSON.parse(text)?.counts;
+  if (counts === undefined) return {};
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isObject(counts)) throw new Error(`${label}: counts must be an object of detectors`);
+  for (const [check, files] of Object.entries(counts)) {
+    if (!isObject(files)) throw new Error(`${label}: ${check} must map files to counts`);
+    for (const [file, count] of Object.entries(files)) {
+      if (!Number.isSafeInteger(count) || count < 0) {
+        throw new Error(`${label}: ${check} in ${file} has count ${JSON.stringify(count)}; counts are non-negative integers`);
+      }
+    }
+  }
+  return counts;
 }
 
 /** Findings as `{ [check]: { [file]: count } }`, sorted so the saved baseline diffs cleanly. */
@@ -161,12 +183,19 @@ function checkGrowth(options, { root, env, log, error }) {
   }
   let current;
   try {
-    current = JSON.parse(readFileSync(path.resolve(root, options.baseline), "utf8")).counts ?? {};
+    current = parseBaselineCounts(readFileSync(path.resolve(root, options.baseline), "utf8"), options.baseline);
   } catch (problem) {
     error(problem instanceof Error ? problem.message : String(problem));
     return 2;
   }
-  const { grown } = compareCounts(current, JSON.parse(shown.stdout).counts ?? {});
+  let previous;
+  try {
+    previous = parseBaselineCounts(shown.stdout, `${base}:${options.baseline}`);
+  } catch (problem) {
+    error(problem instanceof Error ? problem.message : String(problem));
+    return 2;
+  }
+  const { grown } = compareCounts(current, previous);
   if (grown.length === 0) {
     log(`The Slither baseline does not grow over ${base}.`);
     return 0;
@@ -184,7 +213,7 @@ export function run(argv, { root = repoRoot, env = process.env, log = console.lo
     options = parseArgs(argv);
     if (options.growth) return checkGrowth(options, { root, env, log, error });
     findings = parseSlitherReport(readFileSync(path.resolve(root, options.report), "utf8"));
-    baseline = JSON.parse(readFileSync(path.resolve(root, options.baseline), "utf8")).counts ?? {};
+    baseline = parseBaselineCounts(readFileSync(path.resolve(root, options.baseline), "utf8"), options.baseline);
   } catch (problem) {
     error(problem instanceof Error ? problem.message : String(problem));
     return 2;

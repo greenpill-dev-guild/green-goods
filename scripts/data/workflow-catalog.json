@@ -112,7 +112,7 @@
       "required": false
     },
     ".github/workflows/slither-weekly.yml": {
-      "purpose": "Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to the shrink-only scripts/data/slither-baseline.json, so a new finding turns the run red. Findings go to the job summary and an artifact, never to code scanning.",
+      "purpose": "Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning.",
       "useCase": "Weekly, Tuesdays at 05:41 UTC, or on demand after a contract change.",
       "required": false
     },

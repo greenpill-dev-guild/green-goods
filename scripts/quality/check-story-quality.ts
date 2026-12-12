@@ -345,18 +345,30 @@ function checkFile(file: string, source: string): Finding[] {
  * The stories in one file that opt out of failing on axe violations, keyed
  * `<file>::<export>`, or `<file>::meta` for the file's default meta.
  */
-function a11yExemptions(file: string, source: string): string[] {
+function a11yExemptions(file: string, source: string): { keys: string[]; unresolved: Finding[] } {
   const meta = extractMetaBlock(source);
   const stories = extractStoryBlocks(source);
   const keys = new Set<string>();
+  const unresolved: Finding[] = [];
 
   // Keys may be quoted: `"a11y": { "test": "todo" }` opts out just the same.
   for (const match of source.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
     const objectStart = (match.index ?? 0) + match[0].length - 1;
     const block = extractObjectBlock(source, objectStart)?.block ?? "";
+    const index = match.index ?? 0;
+    // A value this check cannot read (a variable, a call) could be "todo" or "off", so it fails
+    // rather than pass unlisted.
+    if (/(?:\btest|(["'])test\1)\s*:\s*(?!["'`])[^\s,}]/.test(block)) {
+      unresolved.push({
+        file,
+        line: lineForIndex(source, index),
+        rule: "a11y-test-unresolved",
+        message: 'Write the a11y test setting as a string literal ("error", "todo" or "off") so this check can read it.',
+      });
+      continue;
+    }
     if (!/(?:\btest|(["'])test\1)\s*:\s*["'](?:todo|off)["']/.test(block)) continue;
 
-    const index = match.index ?? 0;
     if (meta && index >= meta.start && index < meta.end) {
       keys.add(`${file}::meta`);
       continue;
@@ -365,7 +377,7 @@ function a11yExemptions(file: string, source: string): string[] {
     keys.add(`${file}::${owner?.name ?? "meta"}`);
   }
 
-  return [...keys];
+  return { keys: [...keys], unresolved };
 }
 
 function a11yBaselineFindings(
@@ -377,7 +389,11 @@ function a11yBaselineFindings(
   const listed = new Set(baseline);
   const found = new Set(exemptions);
 
-  if (!/(?:\ba11y|(["'])a11y\1)\s*:\s*\{\s*(?:test|(["'])test\2)\s*:\s*["']error["']\s*\}/.test(previewSource)) {
+  // Comments are removed first, so a commented-out default cannot stand in for the live one.
+  const livePreview = previewSource
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'\\])\/\/.*$/gm, "$1");
+  if (!/(?:\ba11y|(["'])a11y\1)\s*:\s*\{\s*(?:test|(["'])test\2)\s*:\s*["']error["']\s*,?\s*\}/.test(livePreview)) {
     findings.push({
       file: A11Y_PREVIEW,
       line: 1,
@@ -466,10 +482,12 @@ function checkA11yBaseline(storyFiles: readonly string[]): Finding[] {
   const baseline = JSON.parse(readFileSync(join(REPO_ROOT, A11Y_BASELINE), "utf8")) as {
     stories: string[];
   };
-  const exemptions = storyFiles.flatMap((file) =>
+  const scanned = storyFiles.map((file) =>
     a11yExemptions(file, readFileSync(join(REPO_ROOT, file), "utf8")),
   );
+  const exemptions = scanned.flatMap((result) => result.keys);
   return [
+    ...scanned.flatMap((result) => result.unresolved),
     ...a11yBaselineFindings(
       exemptions,
       baseline.stories,

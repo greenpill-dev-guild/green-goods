@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { compareCounts, countFindings, parseArgs, parseSlitherReport, run } from "./check-slither-baseline.mjs";
+import { compareCounts, countFindings, parseArgs, parseBaselineCounts, parseSlitherReport, run } from "./check-slither-baseline.mjs";
 
 function detector(check, file, line, impact = "Medium") {
   return {
@@ -136,4 +136,16 @@ test("--growth fails a count above the base revision's baseline and passes a shr
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a malformed baseline count stops both modes instead of passing", () => {
+  assert.deepEqual(parseBaselineCounts(JSON.stringify({ counts: { "unused-return": { [SOURCE]: 0 } } }), "b"), { "unused-return": { [SOURCE]: 0 } });
+  for (const bad of ["unlimited", -1, 1.5, null]) {
+    assert.throws(() => parseBaselineCounts(JSON.stringify({ counts: { "unused-return": { [SOURCE]: bad } } }), "b"), /non-negative integers/);
+  }
+  assert.throws(() => parseBaselineCounts(JSON.stringify({ counts: { "unused-return": [1] } }), "b"), /must map files to counts/);
+  withFixture([detector("unused-return", SOURCE, 4), detector("unused-return", SOURCE, 9)], { "unused-return": { [SOURCE]: "unlimited" } }, ({ code, err }) => {
+    assert.equal(code, 2);
+    assert.match(err, /has count "unlimited"/);
+  });
 });

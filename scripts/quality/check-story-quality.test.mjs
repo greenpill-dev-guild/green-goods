@@ -69,3 +69,24 @@ test("the preview must keep failing stories on axe violations", () => {
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /\[a11y-error-default\]/);
 });
+
+test("an a11y test value the check cannot read fails, beside the literal control", () => {
+  const variable = check({
+    [TSX_STORY]: `const mode = "off" as const;\n${story("Indirect", "{ a11y: { test: mode } }")}`,
+  });
+  assert.equal(variable.status, 1, variable.output);
+  assert.match(variable.output, /\[a11y-test-unresolved\] .*string literal/);
+  const literal = check({ [TSX_STORY]: story("Literal", '{ a11y: { test: "off" } }') }, [`${TSX_STORY}::Literal`]);
+  assert.equal(literal.status, 0, literal.output);
+});
+
+test("the preview check reads live code: a commented default fails and a trailing comma passes", () => {
+  const commented =
+    'const preview = { parameters: {\n  // a11y: { test: "error" },\n  a11y: { test: "todo" },\n} };\nexport default preview;\n';
+  const downgraded = check({ "packages/shared/.storybook/preview.tsx": commented });
+  assert.equal(downgraded.status, 1, downgraded.output);
+  assert.match(downgraded.output, /\[a11y-error-default\]/);
+  const trailing = 'const preview = { parameters: { a11y: { test: "error", } } };\nexport default preview;\n';
+  const passed = check({ "packages/shared/.storybook/preview.tsx": trailing });
+  assert.equal(passed.status, 0, passed.output);
+});

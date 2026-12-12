@@ -3,7 +3,9 @@ name: Slither Weekly
 # Once a week, Slither analyzes the contract sources under packages/contracts/src
 # (not lib, node_modules, tests, scripts, mocks or vendored third-party code) and
 # holds its findings to scripts/data/slither-baseline.json, which only shrinks.
-# A new finding turns the run red; nothing on a pull request waits for it.
+# A count above its baseline (per detector and file) turns the run red; nothing on
+# a pull request waits for it. Counts do not name findings, so a fixed finding
+# replaced by another of the same detector in the same file is not caught.
 # Findings go to the job summary and an artifact, never to code scanning: the
 # develop and main rulesets' code_scanning rule would then gate merges on them.
 on:
