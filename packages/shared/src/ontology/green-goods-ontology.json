@@ -1060,6 +1060,701 @@
       "reason": "Wallet infrastructure, not domain vocabulary."
     }
   ],
+  "outside_vocabularies": [
+    {
+      "id": "schema-org",
+      "display": "schema.org",
+      "url": "https://schema.org/"
+    },
+    {
+      "id": "w3c-org",
+      "display": "W3C Organization Ontology",
+      "url": "https://www.w3.org/TR/vocab-org/"
+    },
+    {
+      "id": "dublin-core",
+      "display": "Dublin Core",
+      "url": "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/"
+    },
+    {
+      "id": "skos",
+      "display": "SKOS",
+      "url": "https://www.w3.org/TR/skos-reference/"
+    },
+    {
+      "id": "bkc",
+      "display": "Bioregional Knowledge Commons ontology",
+      "url": "https://github.com/BioregionalKnowledgeCommons/Octo"
+    },
+    {
+      "id": "weave",
+      "display": "Weave",
+      "url": "https://github.com/regen-commons/weave"
+    }
+  ],
+  "declared_terms_note": "Terms the team defines with no code behind them. Each names its family, the lens whose team owns it, the lenses it serves and its audience. A proposed term's wording waits for the maintainer's approval. An outside match is a pointer to another vocabulary, never a claim of conformance.",
+  "declared_terms": [
+    {
+      "id": "lens",
+      "display": "Lens",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "product",
+          "display": "Product"
+        },
+        {
+          "id": "research",
+          "display": "Research"
+        },
+        {
+          "id": "growth",
+          "display": "Growth"
+        },
+        {
+          "id": "community",
+          "display": "Community"
+        },
+        {
+          "id": "marketing",
+          "display": "Marketing"
+        }
+      ]
+    },
+    {
+      "id": "audience",
+      "display": "Audience",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Who may read a term or a record: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "private",
+          "display": "Private"
+        },
+        {
+          "id": "team",
+          "display": "Team"
+        },
+        {
+          "id": "public",
+          "display": "Public"
+        }
+      ]
+    },
+    {
+      "id": "layer",
+      "display": "Layer",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "community-devices",
+          "display": "Community devices"
+        },
+        {
+          "id": "shared-protocol",
+          "display": "Shared protocol"
+        },
+        {
+          "id": "public-chain",
+          "display": "Public chain"
+        }
+      ]
+    },
+    {
+      "id": "garden-member",
+      "display": "Garden member",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Anyone holding any of the six roles in a garden.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "role": {
+        "scope": "garden",
+        "hats": ["gardener", "evaluator", "steward", "owner", "funder", "community"]
+      }
+    },
+    {
+      "id": "app-member-roles",
+      "display": "App member roles",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "The four roles the app lists as a garden's members: owner, steward, evaluator and gardener. It is narrower than garden member, and its name is still open.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team",
+      "role": {
+        "scope": "garden",
+        "hats": ["owner", "steward", "evaluator", "gardener"]
+      }
+    },
+    {
+      "id": "team-member",
+      "display": "Team member",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Someone who works on Green Goods as part of its team.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "pilot-steward",
+      "display": "Pilot steward",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A person who stewards a pilot garden and works with the Green Goods team while the pilot runs.",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "partner",
+      "display": "Partner",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A person or organization that works with Green Goods through a partnership.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "methodology-collaborator",
+      "display": "Methodology collaborator",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A person or organization that helps shape, test or verify a methodology a garden uses.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "person",
+      "display": "Person",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A human being who takes part in Green Goods or works with it. A person can hold roles inside gardens and outside them, and can act for an organization.",
+      "owner": "community",
+      "lenses": ["community", "growth", "marketing"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Person",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "organization",
+      "display": "Organization",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A group that acts as one, such as a community group, a nonprofit, a company, a foundation or a program. An organization can stand behind a garden, fund one, or partner with Green Goods.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Organization",
+          "match": "exact"
+        },
+        {
+          "vocabulary": "w3c-org",
+          "term": "Organization",
+          "match": "exact"
+        },
+        {
+          "vocabulary": "weave",
+          "term": "Initiative",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "place",
+      "display": "Place",
+      "family": "places",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A location where a garden works, or where a person or organization is based. A garden's site sits inside a town, and a town inside a region.",
+      "owner": "community",
+      "lenses": ["community", "growth", "research"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Place",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "display": "Region",
+      "family": "places",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A larger area where Green Goods, its pilots or its partners have roots, such as a state or a country. A region groups places.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "AdministrativeArea",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "relationship",
+      "display": "Relationship",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a status the maintainer confirms and the date it was last checked.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team"
+    },
+    {
+      "id": "funding-opportunity",
+      "display": "Funding opportunity",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A way Green Goods or a garden could be funded, such as a grant round, a program or a fund. An opportunity says nothing about eligibility.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Opportunity",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "match",
+      "display": "Match",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A recorded fit between Green Goods or a garden and a funding opportunity or a partner, with its reason, its evidence, the date and what is still unknown. A match is never eligibility.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Match",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "partnership",
+      "display": "Partnership",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "An agreed way of working together between Green Goods, or a garden, and a partner. It is its own record, separate from the roles the people in it hold.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Recipe",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "display": "Practice",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "What a community does on the ground, such as composting or seed saving.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Practice",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "playbook",
+      "display": "Playbook",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "How to run a practice locally, step by step.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Playbook",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "pattern",
+      "display": "Pattern",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "What several practices have in common.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Pattern",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "methodology",
+      "display": "Methodology",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "How results are measured and verified. An action is measured under a methodology, and a garden's assessment names the methodology its measurements rely on.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "standard",
+      "display": "Standard",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "An outside rule set that a methodology can hand off to.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public"
+    },
+    {
+      "id": "story",
+      "display": "Story",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment.",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "CreativeWork",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "brand-asset",
+      "display": "Brand asset",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates.",
+      "owner": "marketing",
+      "lenses": ["marketing"],
+      "audience": "public"
+    },
+    {
+      "id": "onboarding-stage",
+      "display": "Onboarding stage",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Two lists: where a garden is in getting started, and where a person is in getting set up.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "talk",
+          "display": "Talk"
+        },
+        {
+          "id": "steward",
+          "display": "A steward"
+        },
+        {
+          "id": "assess",
+          "display": "Assess"
+        },
+        {
+          "id": "first-season",
+          "display": "First season"
+        },
+        {
+          "id": "first-support",
+          "display": "First support"
+        }
+      ],
+      "note": "The values are the garden list, from the start-a-garden steps in the 2026 brief. The person list is kept with the private records."
+    },
+    {
+      "id": "question",
+      "display": "Question",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A question a team is working to answer, dated so a later question can replace it.",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Question",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "display": "Decision",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A choice made by someone with the authority to make it, with when it was made, why, and what it replaced.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team"
+    },
+    {
+      "id": "meeting",
+      "display": "Meeting",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "A dated conversation among the team or with others, with its notes and the decisions and actions that came from it.",
+      "owner": "community",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Event",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "display": "Source",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Where a fact comes from: the chain and indexer, this repository, Linear, the private knowledge folder, Weave, or an outside publisher. Every fact names its source.",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "dublin-core",
+          "term": "source",
+          "match": "related"
+        }
+      ]
+    }
+  ],
+  "loop": {
+    "source": "Green Goods 2026 brief",
+    "note": "The loop and the season, in the words of the public 2026 brief. Each step names the entities it touches; each season step names who acts in it.",
+    "steps": [
+      {
+        "id": "needs",
+        "display": "Needs",
+        "entities": ["assessment", "need"],
+        "season_steps": [
+          {
+            "id": "assess",
+            "display": "Assess",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "assesses the garden"
+              },
+              {
+                "ref": "persona:evaluator",
+                "does": "assesses the garden"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "promise",
+        "display": "Promise",
+        "entities": ["commitment-pool", "commitment-cycle", "commitment"],
+        "season_steps": [
+          {
+            "id": "open",
+            "display": "Open",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "opens the season and posts requests and offers"
+              }
+            ]
+          },
+          {
+            "id": "take-up",
+            "display": "Take up",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "takes up promises"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "takes up promises"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "display": "Work",
+        "entities": ["action", "work", "work-approval"],
+        "season_steps": [
+          {
+            "id": "work",
+            "display": "Work",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "does the work and records it"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "display": "Review",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "approves the work or sends it back"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "support",
+        "display": "Support",
+        "entities": ["cookie-jar", "vault", "hypercert"],
+        "season_steps": [
+          {
+            "id": "confirm",
+            "display": "Confirm",
+            "roles": [
+              {
+                "ref": "persona:community-member",
+                "does": "confirms a promise was kept, as the person served"
+              }
+            ]
+          },
+          {
+            "id": "report-and-fund",
+            "display": "Report and fund",
+            "roles": [
+              {
+                "ref": "persona:funder",
+                "does": "funds what the record shows"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "vocabularies": [
     {
       "id": "capital",

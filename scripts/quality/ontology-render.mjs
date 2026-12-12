@@ -169,6 +169,104 @@ function renderStateMachine(machine, headingLevel) {
   return lines.join("\n");
 }
 
+// Display names for a declared term's value list, such as the five lenses.
+function declaredValueNames(ontology, termId) {
+  const term = (ontology.declared_terms ?? []).find((entry) => entry.id === termId);
+  return new Map((term?.members ?? []).map((member) => [member.id, member.display]));
+}
+
+function roleDisplayNames(ontology) {
+  return new Map([
+    ...ontology.personas.map((persona) => [`persona:${persona.id}`, persona.display]),
+    ...(ontology.declared_terms ?? []).map((term) => [`declared:${term.id}`, term.display]),
+  ]);
+}
+
+function renderDeclaredTerms(ontology) {
+  const declared = ontology.declared_terms ?? [];
+  if (declared.length === 0) return [];
+  const lensNames = declaredValueNames(ontology, "lens");
+  const audienceNames = declaredValueNames(ontology, "audience");
+  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const lines = ["## Declared terms", ""];
+  if (ontology.declared_terms_note) lines.push(prose(ontology.declared_terms_note), "");
+  lines.push("| Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |");
+  lines.push("|---|---|---|---|---|---|---|---|");
+  for (const term of declared) {
+    const matches = (term.outside_matches ?? [])
+      .map((match) => `${vocabularyNames.get(match.vocabulary) ?? match.vocabulary} ${match.term} (${match.match})`)
+      .join(" · ");
+    const cells = [
+      `<TermAnchor id="${term.id}" />**${esc(term.display)}**`,
+      esc(term.family),
+      esc(term.semantic_status),
+      esc(lensNames.get(term.owner) ?? term.owner),
+      esc(term.lenses.map((lens) => lensNames.get(lens) ?? lens).join(" · ")),
+      esc(audienceNames.get(term.audience) ?? term.audience),
+      esc(term.definition),
+      esc(matches),
+    ];
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  lines.push("");
+  // Lists, not tables: the term-reference check reads every table row in this section as a term.
+  const valued = declared.filter((term) => term.members?.length);
+  if (valued.length > 0) {
+    lines.push("### Value lists", "");
+    for (const term of valued) {
+      lines.push(`- **${esc(term.display)}**: ${term.members.map((member) => esc(member.display)).join(", ")}`);
+    }
+    lines.push("");
+  }
+  const roles = declared.filter((term) => term.role);
+  if (roles.length > 0) {
+    lines.push("### Roles", "");
+    for (const term of roles) {
+      const where = term.role.scope === "garden"
+        ? `in a garden, holding any of these hats: ${term.role.hats.join(", ")}`
+        : "outside a garden";
+      lines.push(`- **${esc(term.display)}**: ${where}`);
+    }
+    lines.push("");
+  }
+  return lines;
+}
+
+function renderLoop(ontology) {
+  const loop = ontology.loop;
+  if (!loop?.steps?.length) return [];
+  const entityNames = new Map(ontology.entities.map((entity) => [entity.id, entity.display]));
+  const roleNames = roleDisplayNames(ontology);
+  const lines = ["## The loop", ""];
+  if (loop.note) lines.push(prose(loop.note), "");
+  lines.push("| Step | Season steps | Who acts | Entities |");
+  lines.push("|---|---|---|---|");
+  const stepsByRole = new Map();
+  for (const step of loop.steps) {
+    const who = [];
+    for (const season of step.season_steps) {
+      for (const role of season.roles) {
+        who.push(`${roleNames.get(role.ref) ?? role.ref} ${role.does}`);
+        if (!stepsByRole.has(role.ref)) stepsByRole.set(role.ref, []);
+        if (!stepsByRole.get(role.ref).includes(season.display)) stepsByRole.get(role.ref).push(season.display);
+      }
+    }
+    const cells = [
+      `**${esc(step.display)}**`,
+      esc(step.season_steps.map((season) => season.display).join(" · ")),
+      esc(who.join("; ")),
+      esc(step.entities.map((entity) => entityNames.get(entity) ?? entity).join(" · ")),
+    ];
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  lines.push("", "### Season steps by role", "");
+  for (const [ref, seasons] of stepsByRole) {
+    lines.push(`- **${esc(roleNames.get(ref) ?? ref)}**: ${esc(seasons.join(", "))}`);
+  }
+  lines.push("");
+  return lines;
+}
+
 export function renderOntologyMdx(ontology, projections) {
   const schemas = Object.entries(ontology.schemas).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
   const digestOntology = { ...ontology, schemas: Object.fromEntries(schemas) };
@@ -275,6 +373,8 @@ export function renderOntologyMdx(ontology, projections) {
     lines.push(`The canonical machine ordering is the \`Capital\` enum: ${ordering}.`);
     lines.push("");
   }
+  lines.push(...renderDeclaredTerms(ontology));
+  lines.push(...renderLoop(ontology));
   lines.push("## Language policy");
   lines.push("");
   lines.push("Product copy uses the declared terms and aliases. The [vocabulary policy](https://github.com/greenpill-dev-guild/green-goods/blob/develop/scripts/data/banned-vocabulary.json) owns lint rules and admin/client prompt vocabulary; consult that source for the current lists.");
@@ -677,8 +777,35 @@ export function renderAgentManifest(ontology, projections) {
       safe_claims: claimsByRef.get(ref) ?? [],
     });
   }
+  // Declared terms name lenses and an audience instead of product surfaces.
+  for (const term of ontology.declared_terms ?? []) {
+    const ref = `declared:${term.id}`;
+    terms.push({
+      ref,
+      id: term.id,
+      kind: "declared",
+      canonical: term.display,
+      definition: term.definition,
+      semantic_status: term.semantic_status,
+      surfaces: [],
+      ...humanFields(ref),
+      relationships: [],
+      maturity: null,
+      safe_claims: claimsByRef.get(ref) ?? [],
+      family: term.family,
+      owner: term.owner,
+      lenses: term.lenses,
+      audience: term.audience,
+      ...(term.members ? { members: term.members } : {}),
+      ...(term.role ? { role: term.role } : {}),
+      ...(term.outside_matches ? { outside_matches: term.outside_matches } : {}),
+    });
+  }
   const statuses = projectStatuses(projections);
-  const pretty = JSON.stringify({ version: 1, verified_at: ontology.meta.last_verified, terms, statuses }, null, 2);
+  const manifest = { version: 1, verified_at: ontology.meta.last_verified, terms, statuses };
+  if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
+  if (ontology.loop) manifest.loop = ontology.loop;
+  const pretty = JSON.stringify(manifest, null, 2);
   const lines = pretty.split("\n");
   const compact = [];
   for (let index = 0; index < lines.length; index += 1) {

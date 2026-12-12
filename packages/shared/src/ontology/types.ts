@@ -15,6 +15,102 @@ export type OntologySemanticStatus = "canonical" | "proposed";
 /** Whether a vocabulary, schema, constraint, or machine has an executable source. */
 export type OntologySourceStatus = "implemented" | "specified";
 
+/**
+ * Marks a term the team defines with no code behind it. Only declared terms carry it;
+ * it is deliberately not an `OntologySourceStatus`, so no chain-backed record can.
+ */
+export type OntologyDeclaredSourceStatus = "declared";
+
+/** The ten families every term belongs to. */
+export type OntologyFamily =
+  | "actors"
+  | "places"
+  | "concepts"
+  | "loop"
+  | "methods"
+  | "outputs"
+  | "support"
+  | "tools"
+  | "knowledge"
+  | "quality";
+
+/** SKOS mapping strengths. An outside match is a pointer, never a claim of conformance. */
+export type OntologyOutsideMatchKind = "exact" | "close" | "broad" | "narrow" | "related";
+
+export interface OntologyOutsideVocabulary {
+  id: string;
+  display: string;
+  url: string;
+}
+
+export interface OntologyOutsideMatch {
+  /** An `OntologyOutsideVocabulary` id. */
+  vocabulary: string;
+  term: string;
+  match: OntologyOutsideMatchKind;
+}
+
+/** One value in a declared term's closed list, such as one lens. */
+export interface OntologyDeclaredValue {
+  id: string;
+  display: string;
+}
+
+/**
+ * A role held by a person or an organization. Inside a garden it is a group of the
+ * chain hats (`garden-role` shared ids); outside a garden it holds none.
+ */
+export type OntologyDeclaredRole =
+  | { scope: "garden"; hats: string[] }
+  | { scope: "outside-garden" };
+
+export interface OntologyDeclaredTerm {
+  id: string;
+  display: string;
+  family: OntologyFamily;
+  source_status: OntologyDeclaredSourceStatus;
+  /** `proposed` until the maintainer approves the wording, then `canonical`. */
+  semantic_status: OntologySemanticStatus;
+  definition: string;
+  /** The lens whose team owns the definition. */
+  owner: string;
+  /** Members of the `lens` declared term. */
+  lenses: string[];
+  /** A member of the `audience` declared term; never `private` in this repository. */
+  audience: "team" | "public";
+  members?: OntologyDeclaredValue[];
+  role?: OntologyDeclaredRole;
+  outside_matches?: OntologyOutsideMatch[];
+  note?: string;
+}
+
+/** Who acts in a season step: a persona or a declared role, and what they do. */
+export interface OntologyLoopRole {
+  ref: `persona:${string}` | `declared:${string}`;
+  does: string;
+}
+
+export interface OntologySeasonStep {
+  id: string;
+  display: string;
+  roles: OntologyLoopRole[];
+}
+
+export interface OntologyLoopStep {
+  id: string;
+  display: string;
+  /** Existing entity ids this step touches. */
+  entities: string[];
+  season_steps: OntologySeasonStep[];
+}
+
+/** The loop every lens shares, in the words of the public brief. */
+export interface OntologyLoop {
+  source: string;
+  note?: string;
+  steps: OntologyLoopStep[];
+}
+
 export type OntologyImplementationStatus =
   | "implemented"
   | "partial"
@@ -385,9 +481,9 @@ export type OntologyStatusResult =
   | { kind: "unknown" };
 
 export interface AgentOntologyTerm {
-  ref: `entity:${string}` | `persona:${string}`;
+  ref: `entity:${string}` | `persona:${string}` | `declared:${string}`;
   id: string;
-  kind: "entity" | "persona";
+  kind: "entity" | "persona" | "declared";
   canonical: string;
   definition: string;
   semantic_status: OntologySemanticStatus;
@@ -398,6 +494,14 @@ export interface AgentOntologyTerm {
   relationships: EntityRelationship[];
   maturity: OntologyCapability | null;
   safe_claims: AgentOntologyClaim[];
+  /** Declared terms only: they name lenses and an audience instead of product surfaces. */
+  family?: OntologyFamily;
+  owner?: string;
+  lenses?: string[];
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  role?: OntologyDeclaredRole;
+  outside_matches?: OntologyOutsideMatch[];
 }
 
 export interface AgentOntologyManifest {
@@ -405,6 +509,8 @@ export interface AgentOntologyManifest {
   verified_at: string;
   terms: AgentOntologyTerm[];
   statuses: AgentOntologyStatus[];
+  outside_vocabularies?: OntologyOutsideVocabulary[];
+  loop?: OntologyLoop;
 }
 
 export interface GreenGoodsOntology {
@@ -420,6 +526,10 @@ export interface GreenGoodsOntology {
   personas_note: string;
   supporting_terms_note: string;
   supporting_terms: OntologySupportingTerm[];
+  outside_vocabularies: OntologyOutsideVocabulary[];
+  declared_terms_note: string;
+  declared_terms: OntologyDeclaredTerm[];
+  loop: OntologyLoop;
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;
   constraints: OntologyConstraint[];
