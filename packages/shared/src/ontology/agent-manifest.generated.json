@@ -1715,7 +1715,7 @@
       "id": "relationship",
       "kind": "declared",
       "canonical": "Relationship",
-      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a status the maintainer confirms and the date it was last checked.",
+      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked.",
       "semantic_status": "proposed",
       "surfaces": [],
       "aliases": [],
@@ -1727,6 +1727,90 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "team"
+    },
+    {
+      "ref": "declared:relationship-stage",
+      "id": "relationship-stage",
+      "kind": "declared",
+      "canonical": "Relationship stage",
+      "definition": "Where a relationship stands, from not in touch yet through reaching out and talking to exploring or working together, or paused or ended. The maintainer sets it; it is never inferred.",
+      "semantic_status": "proposed",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "not-in-touch-yet",
+          "display": "Not in touch yet"
+        },
+        {
+          "id": "reached-out",
+          "display": "Reached out"
+        },
+        {
+          "id": "in-conversation",
+          "display": "In conversation"
+        },
+        {
+          "id": "exploring-together",
+          "display": "Exploring together"
+        },
+        {
+          "id": "working-together",
+          "display": "Working together"
+        },
+        {
+          "id": "paused",
+          "display": "Paused"
+        },
+        {
+          "id": "ended",
+          "display": "Ended"
+        }
+      ]
+    },
+    {
+      "ref": "declared:closeness",
+      "id": "closeness",
+      "kind": "declared",
+      "canonical": "Closeness",
+      "definition": "How well the two sides of a relationship know each other, from knowing of us to close. It moves separately from the relationship's stage. The maintainer sets it; it is never inferred.",
+      "semantic_status": "proposed",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "knows-of-us",
+          "display": "Knows of us"
+        },
+        {
+          "id": "acquaintance",
+          "display": "Acquaintance"
+        },
+        {
+          "id": "trusted",
+          "display": "Trusted"
+        },
+        {
+          "id": "close",
+          "display": "Close"
+        }
+      ]
     },
     {
       "ref": "declared:funding-opportunity",

@@ -1379,10 +1379,80 @@
       "family": "support",
       "source_status": "declared",
       "semantic_status": "proposed",
-      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a status the maintainer confirms and the date it was last checked.",
+      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked.",
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "team"
+    },
+    {
+      "id": "relationship-stage",
+      "display": "Relationship stage",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "Where a relationship stands, from not in touch yet through reaching out and talking to exploring or working together, or paused or ended. The maintainer sets it; it is never inferred.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "not-in-touch-yet",
+          "display": "Not in touch yet"
+        },
+        {
+          "id": "reached-out",
+          "display": "Reached out"
+        },
+        {
+          "id": "in-conversation",
+          "display": "In conversation"
+        },
+        {
+          "id": "exploring-together",
+          "display": "Exploring together"
+        },
+        {
+          "id": "working-together",
+          "display": "Working together"
+        },
+        {
+          "id": "paused",
+          "display": "Paused"
+        },
+        {
+          "id": "ended",
+          "display": "Ended"
+        }
+      ]
+    },
+    {
+      "id": "closeness",
+      "display": "Closeness",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "proposed",
+      "definition": "How well the two sides of a relationship know each other, from knowing of us to close. It moves separately from the relationship's stage. The maintainer sets it; it is never inferred.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "knows-of-us",
+          "display": "Knows of us"
+        },
+        {
+          "id": "acquaintance",
+          "display": "Acquaintance"
+        },
+        {
+          "id": "trusted",
+          "display": "Trusted"
+        },
+        {
+          "id": "close",
+          "display": "Close"
+        }
+      ]
     },
     {
       "id": "funding-opportunity",

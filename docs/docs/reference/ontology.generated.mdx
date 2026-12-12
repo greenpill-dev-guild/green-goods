@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:c20e5d889e6fb1fd7e10ed9aee42b815628cf50cb1397de30ffefe4731b140bc"
+source_digest: "sha256:c4d545f216fb15e92c3ef3ff0ebc5f2ce394b0ff11b27ebb02d1257c2548c731"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -117,7 +117,9 @@ Terms the team defines with no code behind them. Each names its family, the lens
 | <TermAnchor id="organization" />**Organization** | actors | proposed | Growth | Growth · Community | Public | A group that acts as one, such as a community group, a nonprofit, a company, a foundation or a program. An organization can stand behind a garden, fund one, or partner with Green Goods. | schema.org Organization (exact) · W3C Organization Ontology Organization (exact) · Weave Initiative (close) |
 | <TermAnchor id="place" />**Place** | places | proposed | Community | Community · Growth · Research | Public | A location where a garden works, or where a person or organization is based. A garden's site sits inside a town, and a town inside a region. | schema.org Place (exact) |
 | <TermAnchor id="region" />**Region** | places | proposed | Growth | Growth · Community | Public | A larger area where Green Goods, its pilots or its partners have roots, such as a state or a country. A region groups places. | schema.org AdministrativeArea (close) |
-| <TermAnchor id="relationship" />**Relationship** | support | proposed | Growth | Growth · Community | Team | A tie between Green Goods, or someone on the team, and an outside person or organization, with a status the maintainer confirms and the date it was last checked. |  |
+| <TermAnchor id="relationship" />**Relationship** | support | proposed | Growth | Growth · Community | Team | A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked. |  |
+| <TermAnchor id="relationship-stage" />**Relationship stage** | support | proposed | Growth | Growth · Community | Team | Where a relationship stands, from not in touch yet through reaching out and talking to exploring or working together, or paused or ended. The maintainer sets it; it is never inferred. |  |
+| <TermAnchor id="closeness" />**Closeness** | support | proposed | Growth | Growth · Community | Team | How well the two sides of a relationship know each other, from knowing of us to close. It moves separately from the relationship's stage. The maintainer sets it; it is never inferred. |  |
 | <TermAnchor id="funding-opportunity" />**Funding opportunity** | support | proposed | Growth | Growth | Public | A way Green Goods or a garden could be funded, such as a grant round, a program or a fund. An opportunity says nothing about eligibility. | Weave Opportunity (close) |
 | <TermAnchor id="match" />**Match** | support | proposed | Growth | Growth | Team | A recorded fit between Green Goods or a garden and a funding opportunity or a partner, with its reason, its evidence, the date and what is still unknown. A match is never eligibility. | Weave Match (exact) |
 | <TermAnchor id="partnership" />**Partnership** | support | proposed | Growth | Growth · Community | Public | An agreed way of working together between Green Goods, or a garden, and a partner. It is its own record, separate from the roles the people in it hold. | Weave Recipe (close) |
@@ -139,6 +141,8 @@ Terms the team defines with no code behind them. Each names its family, the lens
 - **Lens**: Product, Research, Growth, Community, Marketing
 - **Audience**: Private, Team, Public
 - **Layer**: Community devices, Shared protocol, Public chain
+- **Relationship stage**: Not in touch yet, Reached out, In conversation, Exploring together, Working together, Paused, Ended
+- **Closeness**: Knows of us, Acquaintance, Trusted, Close
 - **Onboarding stage**: Talk, A steward, Assess, First season, First support
 
 ### Roles
