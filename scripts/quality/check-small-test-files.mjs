@@ -76,14 +76,19 @@ export function countTestCases(source) {
   return cases;
 }
 
-export function hasSmallTestFileAllowance(source) {
-  return [...source.matchAll(ALLOWANCE)].some(([, reason]) => {
-    const text = reason.trim();
-    return !TEMPLATE_REASON.test(text) && !DEFERRED_REASON.test(text) && TWO_WORDS.test(text);
-  });
+function isReason(reason) {
+  const text = reason.trim();
+  return !TEMPLATE_REASON.test(text) && !DEFERRED_REASON.test(text) && TWO_WORDS.test(text);
 }
 
-const CLASS_ONLY_ALLOWANCE = /TEST-QUALITY:[ \t]*allow-class-only[ \t]+-[ \t]+[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}/;
+export function hasSmallTestFileAllowance(source) {
+  return [...source.matchAll(ALLOWANCE)].some(([, reason]) => isReason(reason));
+}
+
+// A case keeps its class-only assertions when a comment inside it gives a reason, held to the same
+// rules as the small-file reason.
+const CLASS_ONLY_ALLOWANCE = /TEST-QUALITY:[ \t]*allow-class-only[ \t]+-[ \t]+(.*?)[ \t]*(?:\*\/)?[ \t]*$/gm;
+const hasClassOnlyAllowance = (text) => [...text.matchAll(CLASS_ONLY_ALLOWANCE)].some(([, reason]) => isReason(reason));
 const EXPECT_CALL = /(?<![.\w$])expect(?:\s*\.\s*soft)?\s*\(/g;
 // The matcher chained on an `expect(...)` call, past `.not`, `.resolves` or `.rejects`.
 const CHAINED_MATCHER = /^\s*(?:\.\s*(?:not|resolves|rejects)\s*)*\.\s*(to[A-Z]\w*)\s*\(/;
@@ -136,8 +141,10 @@ export function classOnlyCases(source) {
     const end = closingBracket(code, open);
     const matchers = assertionMatchers(code, open, end);
     const classOnly = matchers.length > 0 && matchers.every((name) => name === "toHaveClass");
-    if (classOnly && !CLASS_ONLY_ALLOWANCE.test(source.slice(open, end))) {
-      lines.push(code.slice(0, index).split("\n").length);
+    if (classOnly && !hasClassOnlyAllowance(source.slice(open, end))) {
+      // Counted in the source: blankNonCode keeps offsets but can drop a line break after a JSX
+      // closing tag, which it reads as a regular expression.
+      lines.push(source.slice(0, index).split("\n").length);
     }
   }
   return lines;

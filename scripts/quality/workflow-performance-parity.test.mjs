@@ -889,14 +889,27 @@ test("test quality refuses new cases whose every assertion is a class name, unle
     'it("styles a lowered name", () => {',
     "  expect(chip).toHaveClass(name.toLowerCase());",
     "});",
+    'it("keeps the later ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - TODO later",
+    '  expect(chip).toHaveClass("ring-later");',
+    "});",
+    'it("shows the paragraph", () => {',
+    "  render(<p>hi</p>);",
+    '  expect(screen.getByText("hi")).toBeVisible();',
+    "});",
+    'it("styles the paragraph", () => {',
+    '  expect(screen.getByText("hi")).toHaveClass("lead");',
+    "});",
   ].join("\n");
   // Only the class-only cases count, a table's one callback included: a mixed case, a case with
   // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
-  // inside a matcher's argument, like toLowerCase, is not a second assertion.
-  assert.deepEqual(classOnlyCases(source), [1, 10, 17, 22, 28, 37]);
+  // inside a matcher's argument, like toLowerCase, is not a second assertion. A TODO is no
+  // reason, and a JSX closing tag earlier in the file does not shift the reported line.
+  const expected = [1, 10, 17, 22, 28, 37, 40, 48];
+  assert.deepEqual(classOnlyCases(source), expected);
   assert.deepEqual(
     classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
-    [1, 10, 17, 22, 28, 37].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+    expected.map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
   );
 });
 

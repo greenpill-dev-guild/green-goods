@@ -12,6 +12,7 @@
 #   8. A new test file holds at least four cases or says why it needs its own file
 #   9. Shared tests import test-utils leaf modules, not the barrel
 #  10. Solidity tests never read a copied block value after the cheatcode that moves it
+#  11. No test mocks the cn class-merge helper (check-cn-mocks.mjs)
 
 set -euo pipefail
 
