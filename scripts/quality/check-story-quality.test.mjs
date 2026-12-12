@@ -47,8 +47,8 @@ test("an unlisted opt-out in a .stories.ts file fails", () => {
   assert.match(result.output, /\[a11y-todo-baseline\] packages\/admin\/src\/components\/Probe\.stories\.ts::Plain skips axe failures/);
 });
 
-test("quoted a11y and test keys still count as opt-outs", () => {
-  for (const parameters of ['{ "a11y": { "test": "off" } }', "{ a11y: { 'test': \"todo\" } }"]) {
+test("quoted keys and template-literal values still count as opt-outs", () => {
+  for (const parameters of ['{ "a11y": { "test": "off" } }', "{ a11y: { 'test': \"todo\" } }", "{ a11y: { test: `off` } }"]) {
     const result = check({ [TSX_STORY]: story("Quoted", parameters) });
     assert.equal(result.status, 1, `${parameters}\n${result.output}`);
     assert.match(result.output, /Probe\.stories\.tsx::Quoted skips axe failures/);

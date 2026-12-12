@@ -367,7 +367,7 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
       });
       continue;
     }
-    if (!/(?:\btest|(["'])test\1)\s*:\s*["'](?:todo|off)["']/.test(block)) continue;
+    if (!/(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block)) continue;
 
     if (meta && index >= meta.start && index < meta.end) {
       keys.add(`${file}::meta`);

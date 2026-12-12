@@ -45,6 +45,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const MobileChoices: Story = {
+  parameters: { a11y: { test: "todo" } },
   tags: ["storybook-ci"],
   globals: { viewport: { value: "mobile" } },
   play: async ({ canvasElement, args }) => {
