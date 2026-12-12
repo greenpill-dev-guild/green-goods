@@ -537,14 +537,24 @@ function isSharedBarrelOrTestFile(filePath) {
 // The Agent's entry wires services and starts the server; coverage leaves it out, so a route
 // registered or a request read there is a boundary no test proves. Handlers live under api/.
 const AGENT_ENTRY = "packages/agent/src/index.ts";
-const ROUTE_REGISTRATION =
-  /\.\s*(?:get|post|put|patch|delete|all)\s*\(\s*[^,()]+,\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/;
-const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\.\s*req\b/;
+// The server is whatever the entry binds from createServer() or builds as a Hono app, plus the
+// usual names for one it imports. Any routing call on it counts, whatever the handler looks like:
+// inline, named, or made by a factory.
+const SERVER_BINDING = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:createServer\s*\(|new\s+Hono\b)/g;
+const ROUTING_METHODS = "get|post|put|patch|delete|all|on|use|route|options|head|basePath|mount";
+const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\??\.\s*req\b/;
+
+function agentEntryHandlesRequests(source) {
+  if (REQUEST_READ.test(source)) return true;
+  const servers = new Set(["server", "app", "router", ...[...source.matchAll(SERVER_BINDING)].map(([, name]) => name)]);
+  return [...servers].some((name) =>
+    new RegExp(`(?<![.\\w$])${name.replace(/[$]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`).test(source),
+  );
+}
 
 function agentEntryViolations(root, filePaths) {
   if (!filePaths.includes(AGENT_ENTRY) || !existsSync(resolve(root, AGENT_ENTRY))) return [];
-  const source = withoutComments(readSource(root, AGENT_ENTRY));
-  if (!ROUTE_REGISTRATION.test(source) && !REQUEST_READ.test(source)) return [];
+  if (!agentEntryHandlesRequests(withoutComments(readSource(root, AGENT_ENTRY)))) return [];
   return [
     {
       id: `agent-entry:${AGENT_ENTRY}:route-handler`,

@@ -193,6 +193,7 @@
         "scripts/lib/command-runner.mjs",
         "scripts/dev/test.js",
         "scripts/dev/test-e2e.js",
+        "playwright.config.ts",
         "scripts/dev/browser.js",
         "scripts/lib/vitest-shared-graph.mjs",
         "scripts/quality/check-shared-graph-tests.mjs",

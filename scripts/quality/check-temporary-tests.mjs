@@ -15,13 +15,15 @@ const repoRoot = path.resolve(path.dirname(scriptPath), "../..");
 
 // `.skipIf(cond)` and `.runIf(cond)`: the condition is the call's argument.
 const CONDITIONAL_CALL = /\.\s*(skipIf|runIf)\s*\(/g;
-// `describe.skip` used as a value, as in `cond ? describe : describe.skip`. A direct `.skip(` call
-// is Check 2's: it needs an issue, an owner and an expiry.
-const SKIP_VALUE = /(?<![.\w$])(?:describe|it|test)\s*\.\s*skip\b(?!\s*\()/g;
+// `describe.skip` used as a value, as in `cond ? describe : describe.skip`, in Vitest's spelling or
+// Playwright's `test.describe.skip`. A direct `.skip(` call is Check 2's: it needs an issue, an
+// owner and an expiry.
+const SKIP_VALUE = /(?<![.\w$])(?:test\s*\.\s*)?(?:describe|it|test)\s*\.\s*skip\b(?!\s*\()/g;
 const IDENTIFIER = /(?<![.\w$])[A-Za-z_$][\w$]*/g;
 // Set to "true" on a runner: GitHub sets both, and a hand-run `CI=true` gate sets the second.
 const RUNNER_FLAG = /^\s*process\s*\.\s*env\s*\.\s*(?:GITHUB_ACTIONS|CI)\s*===\s*["']true["']\s*$/;
-const ALLOWANCE = /TEST-QUALITY:[ \t]*allow-ci-skip[ \t]+-[ \t]+(.*?)[ \t]*(?:\*\/)?[ \t]*$/;
+// The marker sits in a comment, and its reason is the rest of that line.
+const ALLOWANCE = /(?:\/\/+|\/\*+|^[ \t]*\*)[ \t]*TEST-QUALITY:[ \t]*allow-ci-skip[ \t]+-[ \t]+(.*?)[ \t]*(?:\*\/)?[ \t]*$/;
 const DIAGNOSTIC_FILE = /\.diagnostic\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const EXPIRY = /^[ \t]*\/\/+[ \t]*EXPIRES:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]+-[ \t]+(.*?)[ \t]*$/m;
 
@@ -60,9 +62,25 @@ function declaredValue(code, name) {
   return { at: declaration.index, start, end };
 }
 
+// Whether `name` is bound exactly once in the file, by a plain `const`. A second declaration, a
+// destructured one, or a parameter of that name could be the binding a condition reads instead, and
+// `let` or `var` can be reassigned, so none of those is taken for the flag.
+function boundOnceByConst(code, name) {
+  const word = literal(name);
+  const declarations = [...code.matchAll(new RegExp(`(?<![.\\w$])(const|let|var)\\s+${word}(?![\\w$])`, "g"))];
+  if (declarations.length !== 1 || declarations[0][1] !== "const") return false;
+  const destructured = new RegExp(`(?<![.\\w$])(?:const|let|var)\\s*[{[][^=;]*(?<![.\\w$])${word}(?![\\w$])[^=;]*[}\\]]\\s*=`);
+  const parameter = new RegExp(
+    `(?<![.\\w$])${word}\\s*=>|\\(([^()]*,)?\\s*(?:\\.\\.\\.)?${word}\\s*(?:=[^,()]*)?(,[^()]*)?\\)\\s*(?:=>|\\{)|catch\\s*\\(\\s*${word}\\s*\\)`,
+  );
+  return !destructured.test(code) && !parameter.test(code);
+}
+
 // The condition's terms around its outermost `operator` ("&&" or "||"), or undefined when it is not
-// such a chain: a conditional at the top level, or for "&&" an "||" there, which binds looser.
+// such a chain: a conditional or a comma at the top level, a function (always truthy), or for "&&"
+// an "||" there, which binds looser.
 function topLevelTerms(condition, operator) {
+  if (condition.includes("=>")) return undefined;
   const terms = [];
   let depth = 0;
   let start = 0;
@@ -75,17 +93,21 @@ function topLevelTerms(condition, operator) {
       terms.push(condition.slice(start, at).trim());
       start = at + 2;
       at += 1;
-    } else if (depth === 0 && (char === "?" || (operator === "&&" && pair === "||"))) return undefined;
+    } else if (depth === 0 && (char === "?" || char === "," || (operator === "&&" && pair === "||"))) return undefined;
   }
   terms.push(condition.slice(start).trim());
   return terms;
 }
 
-// A reason given on the line at `line` (1-based) or the one above it.
+// A reason given in a comment on the line at `line` (1-based) or the one above it. Marker text
+// inside a string is not one: a comment opens after an even number of each quote on its line.
 function allowedAt(lines, line) {
   return [line, line - 1].some((at) => {
-    const reason = ALLOWANCE.exec(lines[at - 1] ?? "")?.[1];
-    return reason !== undefined && isReason(reason);
+    const text = lines[at - 1] ?? "";
+    const match = ALLOWANCE.exec(text);
+    if (!match || !isReason(match[1])) return false;
+    const before = text.slice(0, match.index);
+    return ['"', "'", "`"].every((quote) => before.split(quote).length % 2 === 1);
   });
 }
 
@@ -95,8 +117,9 @@ function allowedAt(lines, line) {
  * passes when its condition is an `&&` chain with `!flag` as a whole term: on a runner that is
  * false, so the test runs and a missing tool fails it. A `runIf` has the opposite sense and passes
  * when its condition is an `||` chain with `flag` as a whole term, which is true on a runner. The
- * flag nested in brackets, compared, or negated the other way certifies nothing. `describe.skip`
- * used as a value has no such form. Any other conditional skip needs a
+ * flag nested in brackets, compared, or negated the other way certifies nothing, and neither does
+ * a name the file binds more than once or not by a plain `const`. `describe.skip` used as a value
+ * has no such form. Any other conditional skip needs a
  * `TEST-QUALITY: allow-ci-skip - <reason>` comment on its line, the line above, or the declaration
  * of a name its condition reads.
  */
@@ -119,7 +142,9 @@ export function unguardedConditionalSkips(source) {
     const declared = [...new Set(condition.match(IDENTIFIER) ?? [])]
       .map((name) => ({ name, value: declaredValue(code, name) }))
       .filter(({ value }) => value);
-    const flags = declared.filter(({ value }) => RUNNER_FLAG.test(source.slice(value.start, value.end)));
+    const flags = declared.filter(
+      ({ name, value }) => RUNNER_FLAG.test(source.slice(value.start, value.end)) && boundOnceByConst(code, name),
+    );
     // skipIf(a && !flag) is false on a runner; runIf(a || flag) is true there. Either way it runs.
     const terms = kind === "skipIf" ? topLevelTerms(condition, "&&") : kind === "runIf" ? topLevelTerms(condition, "||") : undefined;
     const runsOnRunner = flags.some(({ name }) =>
@@ -144,7 +169,9 @@ export function isDiagnosticSpec(file) {
 export function diagnosticExpiryProblem(source, today) {
   const [, date, reason] = EXPIRY.exec(source) ?? [];
   if (!date || !isReason(reason)) return "has no `// EXPIRES: YYYY-MM-DD - <reason>` line";
-  if (Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return `has an expiry that is not a date (${date})`;
+  // A date the calendar does not have, such as 2027-02-30, parses but does not read back the same.
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return `has an expiry that is not a date (${date})`;
   if (date < today) return `expired on ${date}: delete it, or renew the date with the reason it is still needed`;
   return undefined;
 }

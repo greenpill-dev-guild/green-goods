@@ -450,15 +450,33 @@ test("keeps request handling out of the Agent entry file", () => {
     }
   };
   const flagged = [`agent-entry:${entry}:route-handler`];
-  // The inline Telegram webhook this rule exists for: a route registered on the server.
-  assert.deepEqual(findings('server.post(webhookPath, async (c) => c.json({ ok: true }));\n'), flagged);
-  assert.deepEqual(findings('app.get("/health", handleHealth);\nconst handleHealth = (c) => c.req.header("x");\n'), flagged);
-  // Wiring the server, reading a store and a commented-out route are not request handling.
+  // The inline Telegram webhook this rule exists for, then the ordinary forms of the same move: a
+  // named handler, one made by a factory, middleware, a method-and-path call and a sub-app, on the
+  // server the entry builds, whatever it is called. None of these reads the request in the entry.
+  for (const source of [
+    "server.post(webhookPath, async (c) => c.json({ ok: true }));",
+    "server.post(webhookPath, handleTelegramWebhook);",
+    'app.get("/health", handlers.health);',
+    "const api = createServer({ store });\napi.post(path, bot.webhookCallback(path));",
+    "const api = await createServer({ store });\napi.use(\"/hook/*\", guard);",
+    'const hooks = new Hono();\nhooks.on("POST", "/hook", receive);',
+    'server.route("/hook", hookApp);',
+    'server?.post("/hook", bodyLimit({ maxSize: 1 }), receive);',
+  ]) {
+    assert.deepEqual(findings(`${source}\n`), flagged, source);
+  }
+  // A request read in the entry counts with no route beside it.
+  assert.deepEqual(findings("const secret = (c) => c.req.header(\"x-secret\");\n"), flagged);
+  // Wiring the server, reading a store, a commented-out route, and calls that share a method name
+  // on other objects are not request handling.
   assert.deepEqual(
     findings(
       [
         "const server = createServer({ store: getDB().voucherAwardStore(), verify: (hash) => cache.get(hash) });",
         "// server.post(path, async (c) => c.req.json());",
+        'const port = config.get("PORT", (value) => Number(value));',
+        "db.all(sql, (error, rows) => done(rows));",
+        "process.on(\"uncaughtException\", (error) => logger.error(error));",
         "await startServer(server, { port: config.port });",
       ].join("\n"),
     ),

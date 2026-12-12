@@ -49,7 +49,7 @@ test("hook and doctor edits select their behavioral proof", () => {
       "scripts/quality/check-staged-modules.mjs", "scripts/quality/check-commit-identity.mjs",
       "scripts/dev/surface-leases.mjs", "scripts/dev/stack.js", "scripts/dev/smoke-full.js",
       "scripts/lib/dev-modes.mjs", "scripts/lib/setup-env.mjs", "scripts/lib/command-runner.mjs",
-      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "scripts/dev/browser.js",
+      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "playwright.config.ts", "scripts/dev/browser.js",
       "scripts/lib/vitest-shared-graph.mjs", "scripts/quality/check-shared-graph-tests.mjs",
       "scripts/quality/check-small-test-files.mjs", "scripts/quality/check-cn-mocks.mjs", "scripts/quality/check-temporary-tests.mjs", "scripts/quality/check-test-utils-barrel.mjs",
       // The parity suite reads both git hooks, so a change to either must run it.

@@ -1048,6 +1048,11 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     'it.runIf((hasFfmpeg && isLinux) || requireFfmpeg)("runs on a runner", () => {});',
     'it.skipIf((!hasFfmpeg || !isLinux) && !requireFfmpeg)("runs on a runner", () => {});',
     'it.runIf(hasFfmpeg || (requireFfmpeg && isLinux))("needs more than the flag", () => {});',
+    "const describeE2e = process.env.E2E ? test.describe : test.describe.skip;",
+    'it.skipIf(() => !hasFfmpeg && !requireFfmpeg)("passes a function", () => {});',
+    'it.skipIf(!hasFfmpeg, isLinux && !requireFfmpeg)("hides the flag in a second argument", () => {});',
+    'const note = "// TEST-QUALITY: allow-ci-skip - a string is not a comment";',
+    'it.skipIf(!hasFfmpeg)("has only a string above it", () => {});',
     // Joined here so the governed-skip check does not read this fixture as a real skip.
     `${["it", "skip"].join(".")}("a direct skip belongs to the governed-skip check", () => {});`,
   ].join("\n");
@@ -1058,9 +1063,28 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
   // opposite sense: line 18 runs on a runner, line 19 never does, line 20 negates the flag, and
   // line 21 is a skipIf holding the flag unnegated, which skips there. The flag counts only as a
   // whole term of the outermost chain: line 22 inverts the chain, line 23 compares the flag, and
-  // line 26 nests it, while lines 24 and 25 keep it whole beside a bracketed term. A direct skip
-  // call (line 27) is not a conditional skip.
-  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21, 22, 23, 26]);
+  // line 26 nests it, while lines 24 and 25 keep it whole beside a bracketed term. Line 27 is
+  // Playwright's spelling of a skip used as a value, line 28 passes a function, line 29 puts the
+  // flag in an argument nothing reads, and line 31 has marker text in a string, not a comment. A
+  // direct skip call (line 32) is not a conditional skip.
+  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21, 22, 23, 26, 27, 28, 29, 31]);
+
+  // The flag is certified only when the file binds its name once, with a plain const: a shadow, a
+  // reassignable declaration, a parameter or a destructured binding could be what the skip reads.
+  const flag = 'process.env.GITHUB_ACTIONS === "true"';
+  const skip = 'it.skipIf(!hasTool && !requireTool)("a", () => {});';
+  for (const [name, lines, expected] of [
+    ["one const", [`const requireTool = ${flag};`, skip], []],
+    ["shadowed in a block", [`const requireTool = ${flag};`, "{", "const requireTool = false;", skip, "}"], [4]],
+    ["let, reassigned", [`let requireTool = ${flag};`, "requireTool = false;", skip], [3]],
+    ["var, declared twice", [`var requireTool = ${flag};`, "var requireTool = false;", skip], [3]],
+    ["an arrow parameter", [`const requireTool = ${flag};`, `const make = (requireTool) => ${skip}`], [2]],
+    ["a function parameter", [`const requireTool = ${flag};`, `function make(hasTool, requireTool) { ${skip} }`], [2]],
+    ["destructured", [`const requireTool = ${flag};`, "{", "const { requireTool } = options;", skip, "}"], [4]],
+    ["runIf, shadowed", [`const requireTool = ${flag};`, "{", "const requireTool = false;", 'it.runIf(hasTool || requireTool)("a", () => {});', "}"], [4]],
+  ]) {
+    assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
+  }
 });
 
 test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
@@ -1075,6 +1099,7 @@ test("test quality gives a diagnostic spec an expiry date that has not passed", 
   // A date with no reason in words, or a template, is not an expiry line.
   assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-12-31 - <reason>"), "2026-12-12"), /has no/);
   assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-13-45 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2027-02-30 - waits for the sheet fix"), "2026-12-12"), /not a date/);
 });
 
 test("every Playwright project has a caller", () => {
