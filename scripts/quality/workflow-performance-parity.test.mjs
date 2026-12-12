@@ -18,6 +18,7 @@ import {
   MINIMUM_NEW_FILE_CASES,
   smallNewTestFiles,
 } from "./check-small-test-files.mjs";
+import { cnMockLines } from "./check-cn-mocks.mjs";
 import { testUtilsBarrelImports } from "./check-test-utils-barrel.mjs";
 import {
   addedQuerySetupFromDiff,
@@ -258,6 +259,7 @@ test("Supply Chain classifier routes each change class without broad fallthrough
     "scripts/lib/vitest-shared-graph.mjs",
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
+    "scripts/quality/check-cn-mocks.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.deepEqual(classifySupplyChainChanges([membershipPath]), {
@@ -777,6 +779,8 @@ test("test quality Check 5 enforces direct-tested seams", () => {
   assert.match(source, /scripts\/quality\/check-small-test-files\.mjs/);
   assert.match(source, /Check 9: Shared tests import test-utils leaves/);
   assert.match(source, /scripts\/quality\/check-test-utils-barrel\.mjs/);
+  assert.match(source, /Check 11: Mocks of the class-merge helper/);
+  assert.match(source, /scripts\/quality\/check-cn-mocks\.mjs/);
 });
 
 test("test quality rejects the test-utils barrel in Shared tests but keeps its own tests", () => {
@@ -882,14 +886,37 @@ test("test quality refuses new cases whose every assertion is a class name, unle
     "describe.each([['dense']])('%s chips', (size) => {",
     "  it('names the chip', () => expect(chip).toHaveAccessibleName(size));",
     "});",
+    'it("styles a lowered name", () => {',
+    "  expect(chip).toHaveClass(name.toLowerCase());",
+    "});",
   ].join("\n");
   // Only the class-only cases count, a table's one callback included: a mixed case, a case with
-  // no assertion, a reasoned one, a commented-out one and a describe table do not.
-  assert.deepEqual(classOnlyCases(source), [1, 10, 17, 22, 28]);
+  // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
+  // inside a matcher's argument, like toLowerCase, is not a second assertion.
+  assert.deepEqual(classOnlyCases(source), [1, 10, 17, 22, 28, 37]);
   assert.deepEqual(
     classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
-    [1, 10, 17, 22, 28].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+    [1, 10, 17, 22, 28, 37].map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
   );
+});
+
+test("test quality finds real mocks of the cn helper, wrapped or not, but not text about one", () => {
+  const source = [
+    'vi.mock("@green-goods/shared/utils/styles/cn", () => ({ cn: () => "" }));',
+    "vi.mock(",
+    '  "../../utils/styles/cn",',
+    "  () => ({ cn: () => '' }),",
+    ");",
+    "vi.doMock('@/utils/styles/cn.ts');",
+    'vi.mock(import("@green-goods/shared/utils/styles/cn"));',
+    '// vi.mock("@green-goods/shared/utils/styles/cn", factory);',
+    'const fixture = \'vi.mock("@green-goods/shared/utils/styles/cn")\';',
+    'vi.mock("@green-goods/shared/utils/styles/cnx");',
+    'vi.mock("@green-goods/shared/hooks/app/useOnlineStatus");',
+  ].join("\n");
+  // Lines 1, 2 (path on the next line), 6 and 7 mock cn; a comment, a fixture string, a
+  // different module whose name starts with cn, and an unrelated mock do not.
+  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7]);
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {

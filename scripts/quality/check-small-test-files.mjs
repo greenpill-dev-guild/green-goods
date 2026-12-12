@@ -84,7 +84,9 @@ export function hasSmallTestFileAllowance(source) {
 }
 
 const CLASS_ONLY_ALLOWANCE = /TEST-QUALITY:[ \t]*allow-class-only[ \t]+-[ \t]+[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}/;
-const MATCHER_CALL = /\.\s*(?:not\s*\.\s*)?(to[A-Z]\w*)\s*\(/g;
+const EXPECT_CALL = /(?<![.\w$])expect(?:\s*\.\s*soft)?\s*\(/g;
+// The matcher chained on an `expect(...)` call, past `.not`, `.resolves` or `.rejects`.
+const CHAINED_MATCHER = /^\s*(?:\.\s*(?:not|resolves|rejects)\s*)*\.\s*(to[A-Z]\w*)\s*\(/;
 
 // The index of the bracket that closes the one at `open`, or the end of the code.
 function closingBracket(code, open) {
@@ -94,6 +96,18 @@ function closingBracket(code, open) {
     else if (")]}".includes(code[index]) && --depth === 0) return index;
   }
   return code.length;
+}
+
+// The matchers asserted in code[start, end): only the one chained on each `expect(...)`, so a
+// method inside an argument, such as `toHaveClass(name.toLowerCase())`, is not a matcher.
+function assertionMatchers(code, start, end) {
+  const names = [];
+  for (const match of code.slice(start, end).matchAll(EXPECT_CALL)) {
+    const close = closingBracket(code, start + match.index + match[0].length - 1);
+    const chained = code.slice(close + 1, end).match(CHAINED_MATCHER);
+    if (chained) names.push(chained[1]);
+  }
+  return names;
 }
 
 /**
@@ -120,7 +134,7 @@ export function classOnlyCases(source) {
   for (const { index, open } of calls.sort((left, right) => left.index - right.index)) {
     if (open < 0) continue;
     const end = closingBracket(code, open);
-    const matchers = [...code.slice(open, end).matchAll(MATCHER_CALL)].map(([, name]) => name);
+    const matchers = assertionMatchers(code, open, end);
     const classOnly = matchers.length > 0 && matchers.every((name) => name === "toHaveClass");
     if (classOnly && !CLASS_ONLY_ALLOWANCE.test(source.slice(open, end))) {
       lines.push(code.slice(0, index).split("\n").length);

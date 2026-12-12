@@ -13,7 +13,6 @@ graph TD
   subgraph Tests["GREEN GOODS E2E TESTS"]
     subgraph Browsers["Browser Projects"]
       CH[Chromium<br/>Desktop]
-      AC[Android Chrome<br/>Pixel 5]
       IS[iOS Safari<br/>iPhone 13 Pro]
     end
 
@@ -24,7 +23,7 @@ graph TD
     end
 
     CH --> AD
-    AC --> CP1
+    CH --> CP1
     IS --> CP2
   end
 ```

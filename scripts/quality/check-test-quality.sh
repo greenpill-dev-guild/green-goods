@@ -229,17 +229,13 @@ echo ""
 
 # ── Check 11: Mocks of the class-merge helper ───────────────────
 echo "--- Check 11: Mocks of the class-merge helper ---"
-# A mocked cn joins class names that the real helper merges, so class assertions behind it can
-# pass on markup nobody sees. Import the real helper; it loads nothing heavy.
-CN_MOCKS=$(grep -n -E 'vi\.mock\([^,)]*utils/styles/cn["'"'"'`]' "${TEST_FILES[@]}" 2>/dev/null || true)
-
-if [ -n "$CN_MOCKS" ]; then
-  echo "FAIL: Found mocks of the cn class-merge helper:"
-  echo "$CN_MOCKS"
-  echo ""
-  VIOLATIONS=$((VIOLATIONS + $(echo "$CN_MOCKS" | wc -l)))
-else
-  echo "PASS: No test mocks the cn class-merge helper."
+CN_MOCK_STATUS=0
+node "$REPO_ROOT/scripts/quality/check-cn-mocks.mjs" || CN_MOCK_STATUS=$?
+if [ "$CN_MOCK_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$CN_MOCK_STATUS" -ne 0 ]; then
+  echo "ERROR: cn mock checker could not run (exit $CN_MOCK_STATUS)."
+  exit "$CN_MOCK_STATUS"
 fi
 echo ""
 
