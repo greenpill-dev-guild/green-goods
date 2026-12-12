@@ -48,6 +48,15 @@ describe("GardenSetupCard", () => {
     expect(setup.finish).toHaveBeenCalledWith("commitmentPool");
   });
 
+  it("gives the Owner a Create Jars button", async () => {
+    const setup = setupWith({ steps: [{ id: "jars", status: "missing", fix: "self" }] });
+    const user = userEvent.setup();
+    renderWithProviders(<GardenSetupCard setup={setup} />);
+
+    await user.click(screen.getByRole("button", { name: "Create Jars" }));
+    expect(setup.finish).toHaveBeenCalledWith("jars");
+  });
+
   it("offers no action on a name that waits for the fund", () => {
     renderWithProviders(
       <GardenSetupCard

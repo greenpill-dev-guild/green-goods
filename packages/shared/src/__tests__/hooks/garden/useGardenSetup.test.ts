@@ -75,6 +75,7 @@ function chainAnswers(overrides: Record<string, unknown> = {}) {
     getGardenCommunity: SOMEONE,
     getGardenSignalPools: [SOMEONE],
     getGardenJars: [SOMEONE],
+    getSupportedAssets: [SOMEONE],
     // The contract answers `(uint256 poolId, Pool pool)`, which viem decodes as a pair.
     getPoolByGarden: [3n, { garden: GARDEN, state: 3 }],
     gardenNameReserve: 0n,
@@ -147,6 +148,11 @@ describe("useGardenSetup", () => {
     chainAnswers({ getGardenJars: [], firstUpgradeableTokenId: new Error("rate limited") });
     const unread = await readSteps(true);
     expect(unread.steps.find((step) => step.id === "jars")).toMatchObject({ status: "unknown" });
+
+    // With no jar asset configured, creating jars would make none.
+    chainAnswers({ getGardenJars: [], getSupportedAssets: [] });
+    const noAssets = await readSteps(true);
+    expect(noAssets.steps.map((step) => step.id)).not.toContain("jars");
   });
 
   it("creates the jars through the jar module and the pool as a garden pool", async () => {

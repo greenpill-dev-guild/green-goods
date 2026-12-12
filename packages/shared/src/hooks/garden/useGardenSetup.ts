@@ -129,6 +129,7 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     stewardSafeBootstrap,
     settlementBootstrap,
     stewardObserver,
+    jarAssets,
   ] = await Promise.all([
     read<string>(garden, GARDEN_SETUP_ABI, "slug", []),
     read<string>(contracts.greenGoodsENS, GreenGoodsENSABI, "ownerToSlug", [garden]),
@@ -153,6 +154,12 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     read<Address>(contracts.gardenToken, CROSS_CHAIN_SETUP_ABI, "stewardSafeBootstrap", []),
     read<Address>(contracts.gardenToken, CROSS_CHAIN_SETUP_ABI, "settlementAccountBootstrap", []),
     read<Address>(contracts.hatsModule, CROSS_CHAIN_SETUP_ABI, "stewardObserver", [garden]),
+    read<readonly Address[]>(
+      contracts.cookieJarModule,
+      COOKIE_JAR_MODULE_ABI,
+      "getSupportedAssets",
+      []
+    ),
   ]);
 
   // Gardens minted before upgradeable accounts were set up by hand, so the card leaves these off.
@@ -163,10 +170,11 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
     tokenId >= firstUpgradeableTokenId;
   // Only an upgradeable account gets jars: an older garden's jar share of yield goes to its
   // treasury, and the jar module refuses to make it any. Unread, the answer stays unknown.
+  // With no jar asset configured, the module makes none for anyone, so there is nothing to finish.
   const getsJars =
-    tokenId === undefined || firstUpgradeableTokenId === undefined
+    tokenId === undefined || firstUpgradeableTokenId === undefined || jarAssets === undefined
       ? undefined
-      : tokenId >= firstUpgradeableTokenId;
+      : tokenId >= firstUpgradeableTokenId && jarAssets.length > 0;
   const settlementAccount =
     mintedWithCrossChainSetup && settlementBootstrap && settlementBootstrap !== zeroAddress
       ? await read<{ account: Address; active: boolean }>(
