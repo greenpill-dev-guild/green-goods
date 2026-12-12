@@ -329,6 +329,11 @@ export const UNLISTED_AGENT_ROUTE_FAMILIES = [
     described:
       "`/messaging/`, the private same-origin API behind the browser messaging ceremonies (host-only session cookies, with the exact Origin and a CSRF token required on requests that change state)",
   },
+  {
+    prefixes: ["/webhook/telegram"],
+    described:
+      "`/webhook/telegram`, which takes Telegram's updates only with the configured webhook secret; production refuses every update when none is configured, and any other environment without one, staging included, lets them through",
+  },
 ];
 
 function inRouteFamily(routePath, prefix) {
