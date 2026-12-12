@@ -1012,6 +1012,10 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.match(slither, /run: bun run build -- --mode fast/);
   assert.match(slither, /--filter-paths '\(\^\|\/\)\(lib\|node_modules\|test\|script\)\/\|src\/\(mocks\|vendor\)\/'/);
   assert.match(slither, /node scripts\/quality\/check-slither-baseline\.mjs/);
+  // A pull request cannot raise a baseline count: CI Gate compares it with the base commit.
+  const gate = read(".github/workflows/ci-gate.yml");
+  assert.match(gate, /SLITHER_BASELINE_BASE_REF: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+run: node scripts\/quality\/check-slither-baseline\.mjs --growth\n/);
+  assert.match(gate, /node --test [^\n]*scripts\/quality\/check-slither-baseline\.test\.mjs/);
   // A code scanning upload would put the findings under the rulesets' code_scanning merge rule.
   assert.doesNotMatch(slither, /sarif|codeql-action|security-events/i);
 

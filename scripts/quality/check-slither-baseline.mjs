@@ -4,6 +4,10 @@
 // its baseline is a new finding and fails the run; a count below it fails too, so a fix lands with
 // the lower count. `--write` saves the counts this report shows, which the workflow uploads so a
 // shrink is one copy. Slither's own line numbers stay out of the key, so moving code does not churn it.
+// `--growth` needs no report: CI Gate runs it on every pull request so a change cannot raise a count
+// in the baseline, which would let a new finding pass the weekly run. It compares with the base's
+// copy (`--base`, SLITHER_BASELINE_BASE_REF, or origin/develop).
+import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,12 +17,17 @@ export const BASELINE_PATH = "scripts/data/slither-baseline.json";
 const NOTE =
   "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact when a count changes.";
 const USAGE =
-  "Usage: node scripts/quality/check-slither-baseline.mjs --report <slither.json> [--baseline <path>] [--write <path>] [--summary <path>]";
+  "Usage: node scripts/quality/check-slither-baseline.mjs --report <slither.json> [--baseline <path>] [--write <path>] [--summary <path>]\n" +
+  "       node scripts/quality/check-slither-baseline.mjs --growth [--base <ref>] [--baseline <path>]";
 
 export function parseArgs(argv) {
-  const options = { baseline: BASELINE_PATH };
-  const names = { "--report": "report", "--baseline": "baseline", "--write": "write", "--summary": "summary" };
+  const options = { baseline: BASELINE_PATH, growth: false };
+  const names = { "--report": "report", "--baseline": "baseline", "--write": "write", "--summary": "summary", "--base": "base" };
   for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === "--growth") {
+      options.growth = true;
+      continue;
+    }
     const key = names[argv[index]];
     const value = argv[index + 1];
     if (!key) throw new Error(`Unknown argument: ${argv[index]}\n${USAGE}`);
@@ -26,7 +35,10 @@ export function parseArgs(argv) {
     options[key] = value;
     index += 1;
   }
-  if (!options.report) throw new Error(`--report is required\n${USAGE}`);
+  if (!options.growth && !options.report) throw new Error(`--report is required\n${USAGE}`);
+  if (options.growth && (options.report || options.write || options.summary)) {
+    throw new Error(`--growth compares baselines only; it takes no report\n${USAGE}`);
+  }
   return options;
 }
 
@@ -125,12 +137,52 @@ export function renderSummary(findings, { grown, shrunk }) {
   return `${lines.join("\n")}\n`;
 }
 
-export function run(argv, { root = repoRoot, log = console.log, error = console.error } = {}) {
+function git(root, args) {
+  return spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+}
+
+/** Fails a baseline count above the base revision's copy. A base without the file passes. */
+function checkGrowth(options, { root, env, log, error }) {
+  const required = options.base ?? env.SLITHER_BASELINE_BASE_REF;
+  const base = required ?? "origin/develop";
+  if (git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]).status !== 0) {
+    if (!required) {
+      log(`No ${base} to compare the Slither baseline with; skipped.`);
+      return 0;
+    }
+    error(`The base ${base} is not available, so the Slither baseline cannot be compared with it.`);
+    return 2;
+  }
+  const ref = git(root, ["merge-base", "HEAD", base]).stdout.trim() || base;
+  const shown = git(root, ["show", `${ref}:${options.baseline}`]);
+  if (shown.status !== 0) {
+    log(`${base} has no ${options.baseline}; nothing to grow from.`);
+    return 0;
+  }
+  let current;
+  try {
+    current = JSON.parse(readFileSync(path.resolve(root, options.baseline), "utf8")).counts ?? {};
+  } catch (problem) {
+    error(problem instanceof Error ? problem.message : String(problem));
+    return 2;
+  }
+  const { grown } = compareCounts(current, JSON.parse(shown.stdout).counts ?? {});
+  if (grown.length === 0) {
+    log(`The Slither baseline does not grow over ${base}.`);
+    return 0;
+  }
+  for (const row of grown) error(`${row.check} in ${row.file}: ${row.before} on ${base}, ${row.now} here.`);
+  error(`${options.baseline} only shrinks: fix the finding instead of raising its count.`);
+  return 1;
+}
+
+export function run(argv, { root = repoRoot, env = process.env, log = console.log, error = console.error } = {}) {
   let options;
   let findings;
   let baseline;
   try {
     options = parseArgs(argv);
+    if (options.growth) return checkGrowth(options, { root, env, log, error });
     findings = parseSlitherReport(readFileSync(path.resolve(root, options.report), "utf8"));
     baseline = JSON.parse(readFileSync(path.resolve(root, options.baseline), "utf8")).counts ?? {};
   } catch (problem) {

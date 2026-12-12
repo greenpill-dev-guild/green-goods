@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -85,6 +86,53 @@ test("bad input stops with usage instead of comparing", () => {
     const err = [];
     assert.equal(run(["--report", "missing.json"], { root, log: () => {}, error: (line) => err.push(line) }), 2);
     assert.match(err.join("\n"), /ENOENT/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("--growth fails a count above the base revision's baseline and passes a shrink", () => {
+  const root = mkdtempSync(join(tmpdir(), "slither-growth-"));
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const writeBaseline = (counts) => {
+    mkdirSync(join(root, "scripts/data"), { recursive: true });
+    writeFileSync(join(root, "scripts/data/slither-baseline.json"), JSON.stringify({ counts }));
+  };
+  const growth = (...extra) => {
+    const out = [];
+    const err = [];
+    const code = run(["--growth", ...extra], { root, env: {}, log: (line) => out.push(line), error: (line) => err.push(line) });
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+  try {
+    git("init", "-q", "-b", "develop");
+    git("config", "user.email", "fixture@example.com");
+    git("config", "user.name", "Fixture");
+    writeFileSync(join(root, "README"), "fixture\n");
+    git("add", "README");
+    git("commit", "-q", "-m", "before the baseline");
+    const beforeBaseline = git("rev-parse", "HEAD");
+    writeBaseline({ "unused-return": { [SOURCE]: 1 } });
+    git("add", "scripts/data/slither-baseline.json");
+    git("commit", "-q", "-m", "baseline");
+    const base = git("rev-parse", "HEAD");
+
+    writeBaseline({ "unused-return": { [SOURCE]: 1 }, "arbitrary-send-eth": { [SOURCE]: 1 } });
+    const grown = growth("--base", base);
+    assert.equal(grown.code, 1);
+    assert.match(grown.err, /arbitrary-send-eth in src\/tokens\/Garden\.sol: 0 on [0-9a-f]+, 1 here\./);
+
+    writeBaseline({});
+    assert.equal(growth("--base", base).code, 0);
+    // The baseline's first appearance has nothing to grow from.
+    writeBaseline({ "unused-return": { [SOURCE]: 3 } });
+    assert.equal(growth("--base", beforeBaseline).code, 0);
+    assert.equal(growth("--base", "no-such-ref").code, 2);
+    assert.throws(() => parseArgs(["--growth", "--report", "r.json"]), /takes no report/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
