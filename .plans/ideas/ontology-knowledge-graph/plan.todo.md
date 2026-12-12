@@ -52,11 +52,11 @@ cycle and no assignee. The pull request for a phase names that phase's issue.
 
 | Requirement | Lane | Planned Step | Status |
 |---|---|---|---|
-| FR1 One ontology package | `state_api` | 1a.1 | ⏳ |
-| FR2 Declared terms and their gate | `state_api` | 1a.2, 1a.3 | ⏳ |
-| FR3 Loop and season steps | `state_api` | 1a.4 | ⏳ |
-| FR4 Roles outside a garden | `state_api` | 1a.5 | ⏳ |
-| FR5 Label pairs | `state_api` | 1a.6 | ⏳ |
+| FR1 One ontology package | `state_api` | 1a.1 | ✅ committed; push checks pending |
+| FR2 Declared terms and their gate | `state_api` | 1a.2, 1a.3 | ✅ committed; push checks pending |
+| FR3 Loop and season steps | `state_api` | 1a.4 | ✅ committed; push checks pending |
+| FR4 Roles outside a garden | `state_api` | 1a.5 | ✅ committed; push checks pending |
+| FR5 Label pairs | `state_api` | 1a.6 | ✅ committed; push checks pending |
 | FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ⏳ |
 | FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ⏳ |
 | FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ⏳ |
@@ -258,7 +258,7 @@ roles (D31); the knowledge agent drafting and maintaining records (D18, O4).
 
 ## Validation
 
-- [ ] `node --test scripts/quality/check-ontology.test.mjs`
-- [ ] `bun run check --only ontology`
+- [x] `node --test scripts/quality/check-ontology.test.mjs` (110 pass at `6d328fe7f`)
+- [x] `bun run check --only ontology` (all guards pass, 0 baselined findings)
 - [ ] The checks `bun run check --plan -- --intent push` selects
 - [ ] The private checker's own tests (phase 2)
