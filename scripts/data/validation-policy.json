@@ -2588,6 +2588,7 @@
         "env.schema",
         "scripts/quality/check-source-structure.js",
         "scripts/lib/vitest-shared-graph.mjs",
+        "scripts/lib/dev-shared.js",
         ".github/actions/setup-js/action.yml",
         ".github/workflows/shared.yml",
         "scripts/dev/package-commands.mjs"
