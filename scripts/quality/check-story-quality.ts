@@ -356,9 +356,11 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
     const objectStart = (match.index ?? 0) + match[0].length - 1;
     const block = extractObjectBlock(source, objectStart)?.block ?? "";
     const index = match.index ?? 0;
-    // A value this check cannot read (a variable, a call) could be "todo" or "off", so it fails
-    // rather than pass unlisted.
-    if (/(?:\btest|(["'])test\1)\s*:\s*(?!["'`])[^\s,}]/.test(block)) {
+    // Only an exact literal is readable. Anything else (a variable, a call, an interpolated
+    // template) could be "todo" or "off", so it fails rather than pass unlisted.
+    const settings = [...block.matchAll(/(?:\btest|(["'])test\1)\s*:\s*([^,}\n]*)/g)].map((m) => m[2].trim());
+    const readable = /^(["'`])(?:error|todo|off)\1(?:\s+as\s+const)?$/;
+    if (settings.some((value) => !readable.test(value))) {
       unresolved.push({
         file,
         line: lineForIndex(source, index),

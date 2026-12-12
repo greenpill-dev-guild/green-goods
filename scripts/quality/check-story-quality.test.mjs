@@ -76,6 +76,13 @@ test("an a11y test value the check cannot read fails, beside the literal control
   });
   assert.equal(variable.status, 1, variable.output);
   assert.match(variable.output, /\[a11y-test-unresolved\] .*string literal/);
+  for (const value of ["`${mode}`", '"of" + "f"', "pick()"]) {
+    const indirect = check({ [TSX_STORY]: `const mode = "off" as const;\n${story("Indirect", `{ a11y: { test: ${value} } }`)}` });
+    assert.equal(indirect.status, 1, `${value}\n${indirect.output}`);
+    assert.match(indirect.output, /\[a11y-test-unresolved\]/);
+  }
+  const asConst = check({ [TSX_STORY]: story("AsConst", '{ a11y: { test: "error" as const } }') });
+  assert.equal(asConst.status, 0, asConst.output);
   const literal = check({ [TSX_STORY]: story("Literal", '{ a11y: { test: "off" } }') }, [`${TSX_STORY}::Literal`]);
   assert.equal(literal.status, 0, literal.output);
 });
