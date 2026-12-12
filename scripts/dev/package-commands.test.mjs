@@ -71,7 +71,10 @@ test("Shared CI shards forward through the test wrapper, and coverage shards def
     assert.throws(() => resolve("shared", "test", args), undefined, args.join(" "));
   }
   assert.throws(() => resolve("client", "test", ["--shard", "1/2"]));
-  assert.throws(() => resolve("client", "test", ["--coverage", "--mergeReports"]));
+  for (const pkg of ["client", "admin", "agent", "indexer"]) {
+    assert.throws(() => resolve(pkg, "test", ["--mergeReports"]), /only for Shared/, pkg);
+  }
+  assert.throws(() => resolve("indexer", "test", ["--scope", "handlers", "--coverage", "--mergeReports"]), /only for Shared/);
 });
 
 test("agent default and explicit paths preserve Node and SQLite lanes", () => {

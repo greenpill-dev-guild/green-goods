@@ -331,7 +331,8 @@ export const UNLISTED_AGENT_ROUTE_FAMILIES = [
   },
   {
     prefixes: ["/webhook/telegram"],
-    described: "`/webhook/telegram`, which accepts Telegram's updates only with the secret the webhook was registered with",
+    described:
+      "`/webhook/telegram`, which takes Telegram's updates only with the configured webhook secret; production refuses every update when none is configured, and development without one lets them through",
   },
 ];
 

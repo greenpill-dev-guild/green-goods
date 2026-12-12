@@ -2162,7 +2162,8 @@
         ".github/actions/setup-js/action.yml",
         ".github/workflows/admin.yml",
         "scripts/dev/package-commands.mjs",
-        ".github/actions/setup-playwright/action.yml"
+        ".github/actions/setup-playwright/action.yml",
+        "packages/contracts/config/actions.json"
       ],
       "prefixes": [
         "packages/admin/",

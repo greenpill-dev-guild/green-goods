@@ -165,6 +165,8 @@ export function resolvePackageCommand(pkg, action, args = []) {
     for (const name of ["maxWorkers", "testTimeout"]) {
       if (values[name] !== undefined && !/^[1-9]\d*$/.test(values[name])) throw new Error(`--${name} requires a positive integer`);
     }
+    // Only Shared merges shard reports; anywhere else the flag would be ignored and run a whole suite.
+    if (values.mergeReports && pkg !== "shared") throw new Error("--mergeReports is only for Shared's coverage shards");
     // A package-wide run competes for the whole machine, so it takes the machine test lease.
     // Focused paths, named selections, the live RPC pair and interactive modes stay free.
     const focused = paths.length > 0 || Boolean(values.suite) || values.scope === "live" || Boolean(values.watch || values.ui || values.mergeReports);

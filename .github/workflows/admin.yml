@@ -24,6 +24,8 @@ on:
       - "packages/shared/src/__tests__/setupTests.core.ts"
       - "packages/contracts/abis/**"
       - "packages/contracts/deployments/**"
+      # actionDisplay.test.ts reads the action catalog directly.
+      - "packages/contracts/config/actions.json"
       - "scripts/ops/upload-sourcemaps.js"
       - "scripts/lib/env-schema.mjs"
       - "scripts/lib/env-schema.test.mjs"
@@ -56,6 +58,8 @@ on:
       - "packages/shared/src/__tests__/setupTests.core.ts"
       - "packages/contracts/abis/**"
       - "packages/contracts/deployments/**"
+      # actionDisplay.test.ts reads the action catalog directly.
+      - "packages/contracts/config/actions.json"
       - "scripts/ops/upload-sourcemaps.js"
       - "scripts/lib/env-schema.mjs"
       - "scripts/lib/env-schema.test.mjs"

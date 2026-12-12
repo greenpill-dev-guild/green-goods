@@ -32,9 +32,11 @@ on:
 permissions:
   contents: read
 
+# The contract-event replay judges only the range its own push changed, so a later push must not
+# cancel it: pushes and manual runs each get their own group, and pull requests still cancel.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
