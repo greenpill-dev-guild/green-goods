@@ -20,9 +20,6 @@ const { mockUseEnsName } = vi.hoisted(() => ({
 }));
 
 // Mock dependencies
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
 
 vi.mock("@green-goods/shared/components/Display/ImageWithFallback", () => ({
   ImageWithFallback: ({ src, alt, className }: { src: string; alt: string; className?: string }) =>

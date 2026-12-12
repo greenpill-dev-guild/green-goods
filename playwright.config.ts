@@ -219,23 +219,6 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
 
-    // Desktop Chrome - client smoke tests only (default for CI)
-    // Uses wallet injection for auth (passkey e2e tests skipped - virtual authenticator
-    // credentials are rejected by real Pimlico server)
-    {
-      name: "chromium-client",
-      testMatch: /client\.smoke\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
-    },
-
-    // Desktop Chrome - critical path CI tests (work submission, approval, offline sync)
-    // Lightweight mock-based tests that validate core UI flows without real infrastructure
-    {
-      name: "critical-path",
-      testMatch: /\.ci\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"] },
-    },
-
     // Performance tests - separate project for load time and resource checks
     {
       name: "performance",
@@ -256,16 +239,6 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
 
-    // Mobile Chrome - for cross-browser testing
-    {
-      name: "mobile-chrome",
-      testMatch: /client\.smoke\.spec\.ts/,
-      use: {
-        ...devices["Pixel 5"],
-        viewport: { width: 375, height: 667 },
-      },
-    },
-
     // Mobile Safari - for cross-browser testing. The nightly WebKit workflow
     // (.github/workflows/webkit-nightly.yml) runs this project: the smoke spec plus
     // the two offline specs, whose service worker and IndexedDB paths differ most on WebKit.
@@ -279,18 +252,6 @@ export default defineConfig({
       use: {
         ...devices["iPhone 13 Pro"],
         viewport: { width: 390, height: 844 },
-      },
-    },
-
-    // iPhone 16 Pro diagnostic — layout/safe-area investigation via WebKit
-    // Run with: bun x playwright test --project=iphone-16-pro
-    {
-      name: "iphone-16-pro",
-      testMatch: /\.diagnostic\.spec\.ts$/,
-      use: {
-        ...devices["iPhone 15 Pro"],
-        viewport: { width: 402, height: 874 },
-        deviceScaleFactor: 3,
       },
     },
 
@@ -330,16 +291,6 @@ export default defineConfig({
       testMatch: /.*\.passkey\.spec\.ts$/,
       workers: 1,
       use: { ...devices["Desktop Chrome"], channel: "chromium" },
-    },
-
-    // Testnet - Tests against real Sepolia (manual only)
-    // Run with: bun run browser e2e --preset testnet
-    // Requires: TEST_WALLET_PRIVATE_KEY env var
-    {
-      name: "testnet",
-      testMatch: /.*\.testnet\.spec\.ts$/,
-      use: { ...devices["Desktop Chrome"] },
-      timeout: 120000, // Extra long timeout for real transactions
     },
   ],
 

@@ -11,11 +11,14 @@ import { needsOwnGraph, ownGraphReason, partitionNodeTests } from "../lib/vitest
 import { classifySupplyChainChanges } from "./classify-supply-chain-changes.mjs";
 import { sharedGraphProblems } from "./check-shared-graph-tests.mjs";
 import {
+  classOnlyCases,
+  classOnlyNewTestCases,
   countTestCases,
   hasSmallTestFileAllowance,
   MINIMUM_NEW_FILE_CASES,
   smallNewTestFiles,
 } from "./check-small-test-files.mjs";
+import { cnMockLines, testFilesIn } from "./check-cn-mocks.mjs";
 import { testUtilsBarrelImports } from "./check-test-utils-barrel.mjs";
 import {
   addedQuerySetupFromDiff,
@@ -275,6 +278,7 @@ test("Supply Chain classifier routes each change class without broad fallthrough
     "scripts/lib/vitest-shared-graph.mjs",
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
+    "scripts/quality/check-cn-mocks.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.deepEqual(classifySupplyChainChanges([membershipPath]), {
@@ -804,6 +808,8 @@ test("test quality Check 5 enforces direct-tested seams", () => {
   assert.match(source, /scripts\/quality\/check-small-test-files\.mjs/);
   assert.match(source, /Check 9: Shared tests import test-utils leaves/);
   assert.match(source, /scripts\/quality\/check-test-utils-barrel\.mjs/);
+  assert.match(source, /Check 11: Mocks of the class-merge helper/);
+  assert.match(source, /scripts\/quality\/check-cn-mocks\.mjs/);
 });
 
 test("test quality rejects the test-utils barrel in Shared tests but keeps its own tests", () => {
@@ -869,6 +875,114 @@ test("test quality fails a new small test file unless it gives a reason", () => 
   ]) {
     assert.equal(hasSmallTestFileAllowance(source), true, source);
   }
+});
+
+test("test quality refuses new cases whose every assertion is a class name, unless they say why", () => {
+  const source = [
+    'it("styles the chip", () => {',
+    '  expect(chip).toHaveClass("bg-primary");',
+    '  expect(chip).not.toHaveClass("bg-muted");',
+    "});",
+    'it("names the chip and styles it", () => {',
+    '  expect(chip).toHaveAccessibleName("Approved");',
+    '  expect(chip).toHaveClass("bg-primary");',
+    "});",
+    'it("renders", () => render(<Chip />));',
+    'it.skipIf(isCi)("styles the dense chip", () => {',
+    '  expect(chip).toHaveClass("text-sm");',
+    "});",
+    'it("keeps the brand ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - the ring class is the documented focus contract",
+    '  expect(chip).toHaveClass("ring-brand");',
+    "});",
+    'it("keeps the old ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - <reason>",
+    '  expect(chip).toHaveClass("ring-old");',
+    "});",
+    '// it("commented out", () => { expect(chip).toHaveClass("gone"); });',
+    "it.each(['a', 'b', 'c', 'd'])('styles %s', (name) => {",
+    "  expect(chip).toHaveClass(name);",
+    "});",
+    "test.for([['a'], ['b']])('names %s', ([name]) => {",
+    "  expect(chip).toHaveAccessibleName(name);",
+    "});",
+    "it.each`",
+    "  tone",
+    "  ${'ok'}",
+    "`('tones $tone', ({ tone }) => {",
+    "  expect(chip).toHaveClass(tone);",
+    "});",
+    "describe.each([['dense']])('%s chips', (size) => {",
+    "  it('names the chip', () => expect(chip).toHaveAccessibleName(size));",
+    "});",
+    'it("styles a lowered name", () => {',
+    "  expect(chip).toHaveClass(name.toLowerCase());",
+    "});",
+    'it("keeps the later ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - TODO later",
+    '  expect(chip).toHaveClass("ring-later");',
+    "});",
+    'it("shows the paragraph", () => {',
+    "  render(<p>hi</p>);",
+    '  expect(screen.getByText("hi")).toBeVisible();',
+    "});",
+    'it("styles the paragraph", () => {',
+    '  expect(screen.getByText("hi")).toHaveClass("lead");',
+    "});",
+  ].join("\n");
+  // Only the class-only cases count, a table's one callback included: a mixed case, a case with
+  // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
+  // inside a matcher's argument, like toLowerCase, is not a second assertion. A TODO is no
+  // reason, and a JSX closing tag earlier in the file does not shift the reported line.
+  const expected = [1, 10, 17, 22, 28, 37, 40, 48];
+  assert.deepEqual(classOnlyCases(source), expected);
+  assert.deepEqual(
+    classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
+    expected.map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+  );
+});
+
+test("test quality finds real mocks of the cn helper, wrapped or not, but not text about one", () => {
+  const source = [
+    'vi.mock("@green-goods/shared/utils/styles/cn", () => ({ cn: () => "" }));',
+    "vi.mock(",
+    '  "../../utils/styles/cn",',
+    "  () => ({ cn: () => '' }),",
+    ");",
+    "vi.doMock('@/utils/styles/cn.ts');",
+    'vi.mock(import("@green-goods/shared/utils/styles/cn"));',
+    '// vi.mock("@green-goods/shared/utils/styles/cn", factory);',
+    'const fixture = \'vi.mock("@green-goods/shared/utils/styles/cn")\';',
+    'vi.mock("@green-goods/shared/utils/styles/cnx");',
+    'vi.mock("@green-goods/shared/hooks/app/useOnlineStatus");',
+    "const templated = `${'vi.mock(\"@green-goods/shared/utils/styles/cn\")'}`;",
+    'const commented = `${/* vi.mock("@green-goods/shared/utils/styles/cn") */ 1}`;',
+    'const nested = `${`vi.mock("@green-goods/shared/utils/styles/cn")`}`;',
+    'const quote = /"/; vi.mock("@green-goods/shared/utils/styles/cn");',
+    'const leaf = "🌱"; vi.mock("@green-goods/shared/utils/styles/cn");',
+  ].join("\n");
+  // Lines 1, 2 (path on the next line), 6 and 7 mock cn, and so do 15, after a regular expression
+  // holding a quote, and 16, after an emoji. A comment, a fixture string, a string, comment or
+  // template inside a template expression, a module whose name starts with cn, and an unrelated
+  // mock do not.
+  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16]);
+  // The checker reads every test file check-test-quality.sh finds, not only package sources.
+  assert.deepEqual(
+    testFilesIn([
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/contracts/test/unit/Garden.t.sol",
+      "packages/client/src/views/Home.tsx",
+    ]),
+    [
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+    ],
+  );
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {

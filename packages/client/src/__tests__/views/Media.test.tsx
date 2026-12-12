@@ -31,10 +31,6 @@ vi.mock("@green-goods/shared/config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/modules/work/media-processing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/modules/work/media-processing")>()),
   // Mirrors the real rule: a HEIC photo is refused unless the caller keeps it waiting.

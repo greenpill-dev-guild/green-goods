@@ -16,9 +16,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 
 // Mock dependencies
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
 
 vi.mock("@green-goods/shared/components/DatePicker/DatePicker", () => {
   // The stand-in keeps the contract of the real picker: it shows the local

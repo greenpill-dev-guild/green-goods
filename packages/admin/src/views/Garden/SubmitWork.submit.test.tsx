@@ -398,10 +398,6 @@ vi.mock("@green-goods/shared/utils/navigation/admin-routes", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/work/image-compression", () => ({
   imageCompressor: mockImageCompressor,
 }));

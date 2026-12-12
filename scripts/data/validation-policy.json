@@ -197,6 +197,7 @@
         "scripts/lib/vitest-shared-graph.mjs",
         "scripts/quality/check-shared-graph-tests.mjs",
         "scripts/quality/check-small-test-files.mjs",
+        "scripts/quality/check-cn-mocks.mjs",
         "scripts/quality/check-test-utils-barrel.mjs",
         "scripts/quality/merge-gate.mjs"
       ]
@@ -669,6 +670,7 @@
         "scripts/lib/vitest-shared-graph.mjs",
         "scripts/quality/check-shared-graph-tests.mjs",
         "scripts/quality/check-small-test-files.mjs",
+        "scripts/quality/check-cn-mocks.mjs",
         "scripts/quality/check-test-utils-barrel.mjs"
       ]
     },
@@ -2158,6 +2160,8 @@
         "scripts/lib/env-parity.mjs",
         "scripts/lib/env-parity.d.mts",
         "scripts/lib/browser-support.mjs",
+        "scripts/lib/browser-minimum-gate.js",
+        "scripts/lib/dev-shared.js",
         "scripts/lib/telemetry-build.ts",
         "scripts/ops/staging-posthog-sourcemaps.ts",
         "scripts/dev/env-check.js",

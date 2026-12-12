@@ -54,10 +54,6 @@ describe("Playwright service selection", () => {
       admin: true,
       client: true,
     });
-    expect(resolvePlaywrightApps({ argv: ["--project=critical-path"] })).toEqual({
-      admin: true,
-      client: true,
-    });
   });
 
   it("uses PLAYWRIGHT_APP only without CLI projects and keeps unknown selectors safe", () => {

@@ -1,13 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 // The hero only needs `cn` from the shared barrel; mocking the barrel keeps
 // this suite off the wallet dependency graph (same pattern as fund.test.tsx).
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
 
 import { PublicEditorialHero } from "../../components/Public/PublicEditorialHero";
 
