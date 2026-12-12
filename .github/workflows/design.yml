@@ -49,6 +49,7 @@ on:
       - "scripts/quality/check-docs-design-parity.mjs"
       - "scripts/quality/check-story-coverage.ts"
       - "scripts/quality/check-story-quality.ts"
+      - "scripts/quality/check-story-quality.test.mjs"
       - "scripts/data/storybook-a11y-todo-baseline.json"
       - "vercel.json"
       - ".github/actions/setup-js/action.yml"
@@ -110,6 +111,7 @@ on:
       - "scripts/quality/check-docs-design-parity.mjs"
       - "scripts/quality/check-story-coverage.ts"
       - "scripts/quality/check-story-quality.ts"
+      - "scripts/quality/check-story-quality.test.mjs"
       - "scripts/data/storybook-a11y-todo-baseline.json"
       - "vercel.json"
       - ".github/actions/setup-js/action.yml"
@@ -168,7 +170,7 @@ jobs:
         run: bun run check --only brand-voice-parity
 
       - name: Run design guardrail tests
-        run: node --test scripts/design/check-guidance-examples.test.mjs scripts/design/token-usage.test.mjs scripts/design/md-generate.test.mjs scripts/design/check-vocab.test.mjs scripts/dev/playwright-setup.test.mjs
+        run: node --test scripts/design/check-guidance-examples.test.mjs scripts/design/token-usage.test.mjs scripts/design/md-generate.test.mjs scripts/design/check-vocab.test.mjs scripts/dev/playwright-setup.test.mjs scripts/quality/check-story-quality.test.mjs
 
       - name: Check banned vocabulary
         run: bun run check --only vocabulary

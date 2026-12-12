@@ -35,7 +35,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:3eacbcddf0836e62af43530df6ce03652661e91e212ba4c6d3441cc46a27f9e5"
+source_digest: "sha256:bf9e068b1ee16190f4f3c7f3e7dbb44c7d4fded94b1ff6b04152844b5e617fd0"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -91,7 +91,7 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Dependabot Sync Publish](#dependabot-sync-publish) | Publishes repair data from a successful Dependabot Sync run. It validates the origin run, associated PR and current head, executes only trusted default-branch code, and writes a fast-forward repair commit. | completion of another workflow | No |
 | [Dependabot Sync](#dependabot-sync) | Prepares aligned root and matching workspace dependency pins, the root Bun lockfile, and generated docs on Dependabot package PRs; refreshes generated docs for pinned GitHub Actions updates. Preparation has read-only permissions and lifecycle scripts disabled. | every pull request | No |
 | [Deploy Smoke](#deploy-smoke) | Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public mode: the agent's /health and its browser-origin allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC and contract bytecode, and that the Client, Admin and Docs sites respond. It never writes, signs or sends a transaction. A failure is a red run, and GitHub's notification is the alert. | a schedule (`0 */6 * * *` UTC); manual dispatch | No |
-| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (58 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (59 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Docs](#docs) | Tests the docs generators, audits documentation authority, checks that generated projections and ontology pages are current, and builds the docs site. | pull requests that touch its paths (111 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Lighthouse Weekly](#lighthouse-weekly) | Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn. | a schedule (`23 7 * * 1` UTC); manual dispatch | No |
@@ -239,7 +239,7 @@ Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public m
 Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing.
 
 - **Use it when:** Shared components, styles, tokens, any DESIGN.md, the docs stylesheet, the i18n catalogs, or the brand voice page and the files that restate it. Dispatch it with publish_chromatic to publish Storybook.
-- **Runs on:** pull requests that touch its paths (58 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Runs on:** pull requests that touch its paths (59 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
 - **Jobs:** `design-guardrails`, `storybook`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/design.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/design.yml)

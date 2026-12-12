@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Glob } from "bun";
 
-const REPO_ROOT = join(import.meta.dir, "..", "..");
+// STORY_QUALITY_ROOT points the check at a fixture tree (check-story-quality.test.mjs).
+const REPO_ROOT = process.env.STORY_QUALITY_ROOT ?? join(import.meta.dir, "..", "..");
 
 // Storybook runs axe on every story with `a11y: { test: "error" }` (set in the
 // preview). A story that opts out with "todo" or "off" must be listed in this

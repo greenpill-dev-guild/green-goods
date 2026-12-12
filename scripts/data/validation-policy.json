@@ -2285,6 +2285,7 @@
         "scripts/quality/check-docs-design-parity.mjs",
         "scripts/quality/check-story-coverage.ts",
         "scripts/quality/check-story-quality.ts",
+        "scripts/quality/check-story-quality.test.mjs",
         "scripts/data/storybook-a11y-todo-baseline.json",
         "vercel.json",
         ".github/actions/setup-js/action.yml",
