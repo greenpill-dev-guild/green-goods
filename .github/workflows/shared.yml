@@ -137,7 +137,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: shared-vitest-blob-${{ strategy.job-index }}
-          path: packages/shared/.vitest-reports/
+          # Vitest 5 writes blob reports here, and --merge-reports reads the same directory.
+          path: packages/shared/.vitest/blob/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -158,7 +159,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: shared-vitest-blob-*
-          path: packages/shared/.vitest-reports
+          path: packages/shared/.vitest/blob
           merge-multiple: true
 
       - name: Check Shared coverage floors over both shards

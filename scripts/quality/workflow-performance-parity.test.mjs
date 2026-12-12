@@ -532,11 +532,11 @@ test("Shared CI runs both coverage shards and checks its floors over their merge
   assert.match(testJob, /name: Test \(\$\{\{ matrix\.shard \}\}\)/);
   assert.match(testJob, /run: bun run test --scope all-configured --coverage --shard \$\{\{ matrix\.shard \}\}/);
   assert.doesNotMatch(testJob, /fail-fast:\s*true/);
-  assert.match(testJob, /path: packages\/shared\/\.vitest-reports\/\n\s+include-hidden-files: true\n\s+if-no-files-found: error/);
+  assert.match(testJob, /path: packages\/shared\/\.vitest\/blob\/\n\s+include-hidden-files: true\n\s+if-no-files-found: error/);
 
   const coverageJob = source.slice(source.indexOf("  coverage:"), source.indexOf("  lint-"));
   assert.match(coverageJob, /needs: \[changes, test\]/);
-  assert.match(coverageJob, /pattern: shared-vitest-blob-\*\n\s+path: packages\/shared\/\.vitest-reports\n\s+merge-multiple: true/);
+  assert.match(coverageJob, /pattern: shared-vitest-blob-\*\n\s+path: packages\/shared\/\.vitest\/blob\n\s+merge-multiple: true/);
   assert.match(coverageJob, /run: bun run test --scope all-configured --coverage --mergeReports/);
 
   // A shard reports partial coverage, so only the merge may apply the floors.

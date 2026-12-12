@@ -28,8 +28,8 @@ lcov.info
 # nyc test coverage
 .nyc_output
 
-# Vitest blob reports from sharded coverage runs
-.vitest-reports
+# Vitest blob reports from sharded coverage runs (Vitest 5's default directory)
+.vitest/blob
 
 # Grunt intermediate storage (https://gruntjs.com/creating-plugins#storing-task-files)
 .grunt
