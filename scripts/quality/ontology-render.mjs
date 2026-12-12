@@ -267,6 +267,24 @@ function renderLoop(ontology) {
   return lines;
 }
 
+function renderRelationKinds(ontology) {
+  const kinds = ontology.relation_kinds ?? [];
+  if (kinds.length === 0) return [];
+  const typeNames = new Map([
+    ...ontology.entities.map((entity) => [entity.id, entity.display]),
+    ...(ontology.declared_terms ?? []).map((term) => [term.id, term.display]),
+  ]);
+  const names = (types) => esc(types.map((type) => typeNames.get(type) ?? type).join(" · "));
+  const lines = ["## Relation kinds", ""];
+  if (ontology.relation_kinds_note) lines.push(prose(ontology.relation_kinds_note), "");
+  lines.push("| Kind | From | To | Definition |", "|---|---|---|---|");
+  for (const kind of kinds) {
+    lines.push(`| **${esc(kind.display)}** | ${names(kind.from)} | ${names(kind.to)} | ${esc(kind.definition)} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
 export function renderOntologyMdx(ontology, projections) {
   const schemas = Object.entries(ontology.schemas).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
   const digestOntology = { ...ontology, schemas: Object.fromEntries(schemas) };
@@ -375,6 +393,7 @@ export function renderOntologyMdx(ontology, projections) {
   }
   lines.push(...renderDeclaredTerms(ontology));
   lines.push(...renderLoop(ontology));
+  lines.push(...renderRelationKinds(ontology));
   lines.push("## Language policy");
   lines.push("");
   lines.push("Product copy uses the declared terms and aliases. The [vocabulary policy](https://github.com/greenpill-dev-guild/green-goods/blob/develop/scripts/data/banned-vocabulary.json) owns lint rules and admin/client prompt vocabulary; consult that source for the current lists.");
@@ -804,6 +823,11 @@ export function renderAgentManifest(ontology, projections) {
   const statuses = projectStatuses(projections);
   const manifest = { version: 1, verified_at: ontology.meta.last_verified, terms, statuses };
   if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
+  // Private graph records point at integrations and link through these kinds.
+  if (ontology.relation_kinds?.length) {
+    manifest.integrations = (ontology.integrations ?? []).map(({ id, display, definition }) => ({ id, display, definition }));
+    manifest.relation_kinds = ontology.relation_kinds;
+  }
   if (ontology.loop) manifest.loop = ontology.loop;
   const pretty = JSON.stringify(manifest, null, 2);
   const lines = pretty.split("\n");

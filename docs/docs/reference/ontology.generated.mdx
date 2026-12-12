@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:90fff8c3429aaded7e0ec44ec384362bef0d2d8d8cea1a6a1b0be1d0029a589c"
+source_digest: "sha256:c20e5d889e6fb1fd7e10ed9aee42b815628cf50cb1397de30ffefe4731b140bc"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -169,6 +169,27 @@ The loop and the season, in the words of the public 2026 brief. Each step names 
 - **Garden member**: Take up
 - **Community Member**: Confirm
 - **Funder**: Report and fund
+
+## Relation kinds
+
+Kinds that link the records of the private knowledge graph. Each names the record types at either end. A link is stored as a full assertion: its source, the date it was observed, its review state and who asserted it.
+
+| Kind | From | To | Definition |
+|---|---|---|---|
+| **Member of** | Person | Organization · Garden | A person belongs to an organization or a garden. |
+| **Holds role** | Person · Organization | role | A person or organization holds a role. The assertion names the garden or organization where the role is held, when there is one. |
+| **Stands behind** | Organization | Garden | An organization runs or backs a garden. |
+| **Based in** | Person · Organization · Garden | Place · Region | Where a person, organization or garden is based. |
+| **Works in** | Person · Organization | Place · Region | Where a person or organization works, beyond where it is based. |
+| **Part of** | Place · Region | Place · Region | A place sits inside a larger place or a region. |
+| **Uses** | Garden · Organization | integration | A garden or organization works with an integration. |
+| **Funds** | Person · Organization | Garden · Organization | A person or organization has funded a garden or Green Goods. |
+| **Tie with** | Relationship | Person · Organization | The outside person or organization a relationship is with. |
+| **Held by** | Relationship | Person · Organization | Green Goods, or the team member, who holds a relationship. |
+| **Matches** | Match | Funding opportunity · Organization · Person | The funding opportunity or partner a match found. |
+| **Match for** | Match | Garden · Organization | The garden or organization a match was found for. |
+| **Partner in** | Person · Organization | Partnership | A person or organization takes part in a partnership. |
+| **Answers** | * | Question | A record gives part of the answer to a question. |
 
 ## Language policy
 

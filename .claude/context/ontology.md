@@ -104,6 +104,11 @@ Each step names the entities it touches and each season step names the personas 
 that act in it; the gate checks every id. Every label the query seam resolves (ref, id, display
 name or alias) must name one term.
 
+The `relation_kinds` section names the links between private knowledge-graph records, with the
+record types at each end. The agent manifest carries them with the integrations, so a checker
+outside this repository can validate private records against the manifest alone; this repository
+never reads private records.
+
 ## PoolType name collision
 
 Solidity has two unrelated `PoolType` enums:

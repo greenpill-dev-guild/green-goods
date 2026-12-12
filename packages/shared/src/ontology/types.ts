@@ -84,6 +84,26 @@ export interface OntologyDeclaredTerm {
   note?: string;
 }
 
+/**
+ * A kind of link between private knowledge-graph records. Each end names record types:
+ * an entity or declared term id, `role` (a persona or declared role), `integration`, or `*`.
+ */
+export interface OntologyRelationKind {
+  id: string;
+  display: string;
+  semantic_status: OntologySemanticStatus;
+  definition: string;
+  from: string[];
+  to: string[];
+}
+
+/** An integration as the agent manifest lists it, for graph records that point at one. */
+export interface AgentOntologyIntegration {
+  id: string;
+  display: string;
+  definition: string;
+}
+
 /** Who acts in a season step: a persona or a declared role, and what they do. */
 export interface OntologyLoopRole {
   ref: `persona:${string}` | `declared:${string}`;
@@ -510,6 +530,8 @@ export interface AgentOntologyManifest {
   terms: AgentOntologyTerm[];
   statuses: AgentOntologyStatus[];
   outside_vocabularies?: OntologyOutsideVocabulary[];
+  integrations?: AgentOntologyIntegration[];
+  relation_kinds?: OntologyRelationKind[];
   loop?: OntologyLoop;
 }
 
@@ -530,6 +552,8 @@ export interface GreenGoodsOntology {
   declared_terms_note: string;
   declared_terms: OntologyDeclaredTerm[];
   loop: OntologyLoop;
+  relation_kinds_note: string;
+  relation_kinds: OntologyRelationKind[];
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;
   constraints: OntologyConstraint[];

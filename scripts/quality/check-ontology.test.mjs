@@ -1229,6 +1229,29 @@ test("the reference and agent manifest carry declared terms and the loop", () =>
   assert.deepEqual(manifest.loop, ontology.loop);
 });
 
+test("relation kinds name the record types they link, and the manifest carries them with the integrations", () => {
+  const kind = (id, from, to) => ({ id, display: id, semantic_status: "proposed", definition: `${id} link.`, from, to });
+  const valid = withDeclaredTerms((ontology) => {
+    ontology.relation_kinds = [kind("based-in", ["story", "garden"], ["story"]), kind("uses", ["garden"], ["integration"]), kind("holds-role", ["*"], ["role"])];
+  });
+  const kindErrors = (ontology) => checkSidecarIntegrity(ontology, () => true).filter((error) => error.startsWith("relation kind"));
+  assert.deepEqual(kindErrors(valid), []);
+
+  const broken = structuredClone(valid);
+  broken.relation_kinds.push(kind("based-in", ["nope"], []), { ...kind("x", ["garden"], ["garden"]), definition: "" });
+  assert.deepEqual(kindErrors(broken), [
+    'relation kinds: duplicate id "based-in"',
+    'relation kind based-in: type "nope" is not an entity, a declared term, role, integration or *',
+    "relation kind based-in: to must name at least one type",
+    "relation kind x: definition is required",
+  ]);
+
+  const manifest = JSON.parse(renderAgentManifest(valid, miniProjections));
+  assert.deepEqual(manifest.relation_kinds, valid.relation_kinds);
+  assert.deepEqual(manifest.integrations, [{ id: "karma", display: "Karma GAP", definition: "Project reporting." }]);
+  assert.match(renderOntologyMdx(valid, miniProjections), /^\| \*\*uses\*\* \| Garden \| integration \| uses link\. \|$/m);
+});
+
 test("every label an agent can look up resolves to one term", () => {
   const ontology = withDeclaredTerms();
   assert.deepEqual(checkProjectionIntegrity(ontology, miniProjections, () => true).filter((error) => error.startsWith("lookup")), []);

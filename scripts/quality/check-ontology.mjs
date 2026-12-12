@@ -1204,6 +1204,40 @@ function checkDeclaredTerms(ontology, errors) {
   }
 }
 
+// A relation kind links private graph records. Its ends name record types: an entity, a
+// declared term, a role (a persona or declared role), an integration, or any type (*).
+function checkRelationKinds(ontology, errors) {
+  const types = new Set([
+    ...ontology.entities.map((entity) => entity.id),
+    ...(ontology.declared_terms ?? []).map((term) => term.id),
+    "role",
+    "integration",
+    "*",
+  ]);
+  const seen = new Set();
+  for (const kind of ontology.relation_kinds ?? []) {
+    const label = `relation kind ${kind.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(kind.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(kind.id)) errors.push(`relation kinds: duplicate id "${kind.id}"`);
+    seen.add(kind.id);
+    for (const field of ["display", "definition"]) {
+      if (typeof kind[field] !== "string" || !kind[field].trim()) errors.push(`${label}: ${field} is required`);
+    }
+    if (!["canonical", "proposed"].includes(kind.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    for (const end of ["from", "to"]) {
+      if (!Array.isArray(kind[end]) || kind[end].length === 0) {
+        errors.push(`${label}: ${end} must name at least one type`);
+        continue;
+      }
+      for (const type of kind[end]) {
+        if (!types.has(type)) errors.push(`${label}: type "${type}" is not an entity, a declared term, role, integration or *`);
+      }
+    }
+  }
+}
+
 // The loop is the spine every lens shares: four steps, each with its season steps, the
 // roles that act in them and the entities they touch.
 function checkLoop(ontology, errors) {
@@ -1326,6 +1360,7 @@ export function checkSidecarIntegrity(ontology, fileExists) {
   }
   checkDeclaredTerms(ontology, errors);
   checkLoop(ontology, errors);
+  checkRelationKinds(ontology, errors);
 
   for (const integration of ontology.integrations ?? []) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(integration.id ?? "")) {
