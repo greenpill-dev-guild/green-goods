@@ -31,6 +31,10 @@ on:
       - "scripts/lib/env-schema.test.mjs"
       - "scripts/lib/env-parity.mjs"
       - "scripts/lib/env-parity.d.mts"
+      # The Vite config reads these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
       - "scripts/dev/env-check.js"
       - "scripts/quality/check-source-structure.js"
       - ".github/actions/setup-js/action.yml"
@@ -65,6 +69,10 @@ on:
       - "scripts/lib/env-schema.test.mjs"
       - "scripts/lib/env-parity.mjs"
       - "scripts/lib/env-parity.d.mts"
+      # The Vite config reads these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
       - "scripts/dev/env-check.js"
       - "scripts/quality/check-source-structure.js"
       - ".github/actions/setup-js/action.yml"
