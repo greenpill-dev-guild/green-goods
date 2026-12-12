@@ -397,40 +397,28 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         newFiles.push(processed);
       }
 
-      // The action's limit and the ten-file cap are on photos and videos, and documents have
-      // their own five, so a pick past either keeps what still fits and drops only the extras.
+      // Every limit in one pass: the action's limit and the ten-file cap on photos and videos,
+      // the five documents, and the sizes. Only a file that fits takes a slot, so a pick past any
+      // of them keeps what still fits and drops only the extras.
       const attached = attachedRef.current;
-      let visual = attached.images.filter((file) => !isWorkDocument(file)).length;
-      let documents = attached.images.length - visual;
-      let droppedDocuments = 0;
-      const keptFiles = newFiles.filter((file) => {
-        if (!isWorkDocument(file)) {
-          visual += 1;
-          return visual <= visualLimit;
-        }
-        documents += 1;
-        if (documents <= WORK_DOCUMENT_MAX_COUNT) return true;
-        droppedDocuments += 1;
-        return false;
+      const fit = fitWorkAttachments(attached.images, newFiles, attached.audioNotes, {
+        pendingHeic: "accept",
+        maxVisual: visualLimit,
       });
-      // Past the size limits too, what fits is kept and only the rest is left out.
-      const { kept: fitting, dropped: overSize } = fitWorkAttachments(
-        attached.images,
-        keptFiles,
-        attached.audioNotes,
-        { pendingHeic: "accept" }
-      );
-      const droppedCount = newFiles.length - fitting.length;
+      const fitting = fit.kept;
+      const droppedCount = fit.dropped.length;
       if (fitting.length > 0) setImages((prev) => [...prev, ...fitting]);
 
       if (droppedCount > 0) {
         // Each limit the pick ran past gets its own sentence, so no dropped file goes unexplained.
+        const byCount = ["visual-limit", "media-count", "document-count"];
         const limits = [
-          droppedCount - overSize.length > droppedDocuments &&
+          fit.reasons.some((reason) => reason === "visual-limit" || reason === "media-count") &&
             intl.formatMessage(limitMessages.actionLimit, { max: visualLimit }),
-          droppedDocuments > 0 &&
+          fit.reasons.includes("document-count") &&
             intl.formatMessage(limitMessages.documentLimit, { max: WORK_DOCUMENT_MAX_COUNT }),
-          overSize.length > 0 && intl.formatMessage(limitMessages.limits),
+          fit.reasons.some((reason) => !byCount.includes(reason)) &&
+            intl.formatMessage(limitMessages.limits),
         ];
         toastService.info({
           title: intl.formatMessage(limitMessages.notAdded, { dropped: droppedCount }),

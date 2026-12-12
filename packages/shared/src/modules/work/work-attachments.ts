@@ -370,28 +370,43 @@ export function validateWorkAttachments(
 
 /**
  * Splits a pick into the files that still fit beside what is held and the ones that do not,
- * taking them in the order picked. A file fits when adding it raises none of the `limits`
- * that what is already kept does not already break, so a pick that would go past a limit keeps
- * what fits instead of losing all of it. With no `limits`, every check counts.
+ * taking them in the order picked. A file fits when adding it raises none of the `limits` that
+ * what is already kept does not already break, and, for a photo or video, while fewer than
+ * `maxVisual` are attached (an action's own limit). Every limit is checked in this one pass, and
+ * only a file that fits takes a slot, so a smaller file after a refused one can still fit. With
+ * no `limits`, every check counts. `reasons` names the limits that left files out, with
+ * `visual-limit` for `maxVisual`.
  */
 export function fitWorkAttachments(
   held: File[],
   picked: File[],
   audio: File[] = [],
-  { limits, ...policy }: WorkAttachmentPolicy & { limits?: readonly string[] } = {}
-): { kept: File[]; dropped: File[] } {
+  {
+    limits,
+    maxVisual = Number.POSITIVE_INFINITY,
+    ...policy
+  }: WorkAttachmentPolicy & { limits?: readonly string[]; maxVisual?: number } = {}
+): { kept: File[]; dropped: File[]; reasons: string[] } {
   const breaks = (media: File[]) =>
     validateWorkAttachments(media, audio, 0, policy).filter(
       (error) => !limits || limits.includes(error)
     );
   const kept: File[] = [];
   const dropped: File[] = [];
+  const reasons = new Set<string>();
   for (const file of picked) {
-    const before = breaks([...held, ...kept]);
-    const fits = breaks([...held, ...kept, file]).every((error) => before.includes(error));
-    (fits ? kept : dropped).push(file);
+    const media = [...held, ...kept];
+    const before = breaks(media);
+    const raised = breaks([...media, file]).filter((error) => !before.includes(error));
+    const visual = media.filter((item) => !isWorkDocument(item)).length;
+    if (!isWorkDocument(file) && visual >= maxVisual) raised.unshift("visual-limit");
+    if (raised.length === 0) kept.push(file);
+    else {
+      dropped.push(file);
+      reasons.add(raised[0]);
+    }
   }
-  return { kept, dropped };
+  return { kept, dropped, reasons: [...reasons] };
 }
 
 export async function validateWorkVideo(file: File): Promise<boolean> {
