@@ -427,21 +427,24 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         });
       }
 
-      track(
-        "media_upload_complete",
-        {
-          // What the pick added; files past a limit count only in droppedCount.
-          count: fitting.length,
-          imageCount: fitting.filter((file) => !isVideoFile(file) && !isWorkDocument(file)).length,
-          videoCount: fitting.filter((file) => isVideoFile(file)).length,
-          documentCount: fitting.filter((file) => isWorkDocument(file)).length,
-          conversionCount: normalized.converted.length,
-          rejectedCount: normalized.rejected.length,
-          droppedCount,
-          ...context,
-        },
-        { includeSessionId: false }
-      );
+      // A pick that added nothing is no upload; its toast has said why.
+      if (fitting.length > 0)
+        track(
+          "media_upload_complete",
+          {
+            // What the pick added; files past a limit count only in droppedCount.
+            count: fitting.length,
+            imageCount: fitting.filter((file) => !isVideoFile(file) && !isWorkDocument(file))
+              .length,
+            videoCount: fitting.filter((file) => isVideoFile(file)).length,
+            documentCount: fitting.filter((file) => isWorkDocument(file)).length,
+            conversionCount: normalized.converted.length,
+            rejectedCount: normalized.rejected.length,
+            droppedCount,
+            ...context,
+          },
+          { includeSessionId: false }
+        );
     } catch (error) {
       track(
         "media_upload_failed",

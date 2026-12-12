@@ -400,7 +400,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick([accepted])).resolves.toEqual({ rejectedCount: 2 });
+      await expect(result.current.pick([accepted])).resolves.toEqual({
+        rejectedCount: 2,
+        droppedCount: 0,
+      });
     });
     expect(result.current.media).toEqual([accepted]);
     expect(result.current.imageUrls).toEqual(["blob:garden.jpg"]);
@@ -418,6 +421,30 @@ describe("useProofComposerController", () => {
     await act(async () => {
       await expect(result.current.pick(null)).resolves.toEqual({ rejectedCount: 0 });
     });
+
+    // Two picks at once (the camera's photos, then the phone camera's): the proof stays busy
+    // until the last one is ready, so it cannot be sent without the slower pick's photos.
+    const ready: Array<() => void> = [];
+    mocks.prepare.mockImplementation(
+      (files) => new Promise((resolve) => ready.push(() => resolve({ files, rejectedCount: 0 })))
+    );
+    let first: Promise<unknown> = Promise.resolve();
+    let second: Promise<unknown> = Promise.resolve();
+    act(() => {
+      first = result.current.pick([accepted]);
+      second = result.current.pick([accepted]);
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[1]();
+      await second;
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[0]();
+      await first;
+    });
+    expect(result.current.isProcessing).toBe(false);
   });
 
   it("keeps what fits from a pick that would take the proof past five documents", async () => {
@@ -427,7 +454,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(four)).resolves.toEqual({ rejectedCount: 0 });
+      await expect(result.current.pick(four)).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 0,
+      });
     });
     // Whatever is queued is uploaded, so a sixth is left out rather than published and dropped,
     // while the fifth picked beside it still fits.
@@ -453,7 +483,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(full)).resolves.toEqual({ rejectedCount: 0 });
+      await expect(result.current.pick(full)).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 0,
+      });
     });
     const error = vi.spyOn(toastService, "error");
     act(() => mocks.recordingComplete?.(sized("note.webm", "audio/webm", mib)));

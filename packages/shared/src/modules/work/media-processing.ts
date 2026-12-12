@@ -316,24 +316,25 @@ export async function prepareMediaForUpload(
 ): Promise<PreparedMedia> {
   const normalized = await normalizeWorkMediaFiles(files);
   const accepted = normalized.accepted.map((item) => item.file);
-  const videos = accepted.filter(isVideoFile);
-  // A document is queued as it was picked: nothing compresses or converts it.
-  const documents = accepted.filter(isWorkDocument);
-  const photos = accepted.filter((file) => !isVideoFile(file) && !isWorkDocument(file));
-  // An unconverted HEIC skips compression: the compressor decodes through the
-  // browser, which is the very step that is not available for this format.
-  const deferred = photos.filter((file) => isHeicFile(file));
-  const images = photos.filter((file) => !isHeicFile(file));
-  const toCompress = images.filter((file) => compressor.shouldCompress(file, 1024));
-  const asIs = images.filter((file) => !compressor.shouldCompress(file, 1024));
+  // Only photos compress. A video or document is queued as picked, and an unconverted HEIC
+  // skips compression: the compressor decodes through the browser, which is the very step that
+  // is not available for this format.
+  const toCompress = accepted.filter(
+    (file) =>
+      !isVideoFile(file) &&
+      !isWorkDocument(file) &&
+      !isHeicFile(file) &&
+      compressor.shouldCompress(file, 1024)
+  );
   const compressed =
     toCompress.length > 0
-      ? (await compressor.compressImages(toCompress, WORK_PHOTO_COMPRESSION)).map(
-          (result) => result.file
-        )
+      ? await compressor.compressImages(toCompress, WORK_PHOTO_COMPRESSION)
       : [];
+  // The compressor gives one result per photo, in order. Files stay in the order picked, since
+  // what fits under a limit is decided in that order.
+  const compressedOf = new Map(toCompress.map((file, index) => [file, compressed[index]?.file]));
   return {
-    files: [...asIs, ...compressed, ...deferred, ...videos, ...documents],
+    files: accepted.map((file) => compressedOf.get(file) ?? file),
     rejectedCount: normalized.rejected.length,
   };
 }

@@ -253,9 +253,9 @@ export function useProofComposerController(
     [roster, viewer]
   );
 
-  const composerScope = useRef({ key: draft.key, cancelled: false });
+  const composerScope = useRef({ key: draft.key, cancelled: false, preparing: 0 });
   if (composerScope.current.key !== draft.key)
-    composerScope.current = { key: draft.key, cancelled: false };
+    composerScope.current = { key: draft.key, cancelled: false, preparing: 0 };
   useEffect(() => {
     const scope = composerScope.current;
     scope.cancelled = false;
@@ -267,19 +267,20 @@ export function useProofComposerController(
     async (files: FileList | File[] | null) => {
       if (!draftSync.isRestored || !files || files.length === 0) return { rejectedCount: 0 };
       const scope = composerScope.current;
+      scope.preparing += 1;
       setIsProcessing(true);
       try {
         const prepared = await prepareMediaForUpload(Array.from(files), imageCompressor);
         if (composerScope.current !== scope || scope.cancelled) return { rejectedCount: 0 };
-        // The whole proof keeps to the document and size limits, since whatever is queued is
-        // uploaded and the published proof lists all of it. A pick past them keeps what fits.
+        // Whatever is queued is uploaded, so a pick past the proof's limits keeps what fits.
         const { media: held, audioNotes: voiceNotes } = attachments.current;
         const { kept, dropped } = fitWorkAttachments(held, prepared.files, voiceNotes, PROOF_PICK);
         if (kept.length > 0) setMedia((current) => [...current, ...kept]);
-        const droppedCount = dropped.length;
-        return { rejectedCount: prepared.rejectedCount, ...(droppedCount ? { droppedCount } : {}) };
+        return { rejectedCount: prepared.rejectedCount, droppedCount: dropped.length };
       } finally {
-        if (composerScope.current === scope && !scope.cancelled) setIsProcessing(false);
+        scope.preparing -= 1;
+        const live = composerScope.current === scope && !scope.cancelled;
+        if (live && scope.preparing === 0) setIsProcessing(false);
       }
     },
     [draftSync.isRestored]

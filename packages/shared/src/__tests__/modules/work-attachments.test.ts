@@ -198,6 +198,15 @@ describe("work attachment boundaries", () => {
     expect(fitWorkAttachments([sized("image/jpeg", 1)], photos, [], { maxVisual: 2 })).toEqual(
       expect.objectContaining({ dropped: [photos[1]], reasons: ["visual-limit"] })
     );
+    // Held files already past the total (a photo that grew when it converted) let nothing in.
+    const over = [
+      sized("video/mp4", 20 * mib),
+      sized("video/mp4", 20 * mib),
+      sized("video/mp4", 11 * mib),
+    ];
+    expect(fitWorkAttachments(over, [sized("image/jpeg", 1)])).toEqual(
+      expect.objectContaining({ kept: [], reasons: ["total-size"] })
+    );
   });
   it("names a document by its type, or by its extension when the picker reports none", () => {
     const file = (name: string, type: string) => new File(["x"], name, { type });

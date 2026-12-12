@@ -368,14 +368,18 @@ export function validateWorkAttachments(
   return errors;
 }
 
+/** The limits on a work's attachments as a whole, as against each file's own. */
+const WORK_ATTACHMENT_TOTALS = ["media-count", "document-count", "total-size"];
+
 /**
  * Splits a pick into the files that still fit beside what is held and the ones that do not,
- * taking them in the order picked. A file fits when adding it raises none of the `limits` that
- * what is already kept does not already break, and, for a photo or video, while fewer than
- * `maxVisual` are attached (an action's own limit). Every limit is checked in this one pass, and
- * only a file that fits takes a slot, so a smaller file after a refused one can still fit. With
- * no `limits`, every check counts. `reasons` names the limits that left files out, with
- * `visual-limit` for `maxVisual`.
+ * taking them in the order picked. A file fits when it keeps within its own limits, when held
+ * and kept files with it stay within the totals (counts and size), and, for a photo or video,
+ * while fewer than `maxVisual` are attached (an action's own limit). Every limit is checked in
+ * this one pass, and only a file that fits takes a slot, so a smaller file after a refused one
+ * can still fit; held files already past a total let nothing more in. With no `limits`, every
+ * check counts. `reasons` names the limits that left files out, with `visual-limit` for
+ * `maxVisual`.
  */
 export function fitWorkAttachments(
   held: File[],
@@ -387,17 +391,19 @@ export function fitWorkAttachments(
     ...policy
   }: WorkAttachmentPolicy & { limits?: readonly string[]; maxVisual?: number } = {}
 ): { kept: File[]; dropped: File[]; reasons: string[] } {
-  const breaks = (media: File[]) =>
-    validateWorkAttachments(media, audio, 0, policy).filter(
-      (error) => !limits || limits.includes(error)
-    );
+  const counted = (error: string) => !limits || limits.includes(error);
+  const isTotal = (error: string) => WORK_ATTACHMENT_TOTALS.includes(error);
   const kept: File[] = [];
   const dropped: File[] = [];
   const reasons = new Set<string>();
   for (const file of picked) {
     const media = [...held, ...kept];
-    const before = breaks(media);
-    const raised = breaks([...media, file]).filter((error) => !before.includes(error));
+    const raised = [
+      ...validateWorkAttachments([file], [], 0, policy).filter((e) => counted(e) && !isTotal(e)),
+      ...validateWorkAttachments([...media, file], audio, 0, policy).filter(
+        (error) => counted(error) && isTotal(error)
+      ),
+    ];
     const visual = media.filter((item) => !isWorkDocument(item)).length;
     if (!isWorkDocument(file) && visual >= maxVisual) raised.unshift("visual-limit");
     if (raised.length === 0) kept.push(file);

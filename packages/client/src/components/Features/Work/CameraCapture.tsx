@@ -186,9 +186,12 @@ export function CameraCapture({
   // Android's back gesture closes the camera, as the phone's own camera app does, and keeps every
   // photo taken. Without this, back left the page and the photos in the strip with it.
   const closingRef = useRef(false);
+  // True while this camera's open history entry is its own, not one a reload restored.
+  const ownsEntryRef = useRef(false);
   useEffect(() => {
     if (!open) return;
     closingRef.current = false;
+    ownsEntryRef.current = true;
     // StrictMode runs this twice; the second run finds the entry already there.
     if (!isCameraEntry()) {
       window.history.pushState(
@@ -203,7 +206,7 @@ export function CameraCapture({
   // entry is already on top by then, and the camera's stays under it.
   useEffect(
     () => () => {
-      if (!closingRef.current && isCameraEntry()) window.history.back();
+      if (ownsEntryRef.current && !closingRef.current && isCameraEntry()) window.history.back();
     },
     []
   );
@@ -220,6 +223,7 @@ export function CameraCapture({
   const finish = async ({ handingOver = false } = {}) => {
     if (closingRef.current) return;
     closingRef.current = true;
+    ownsEntryRef.current = false;
     if (isCameraEntry()) window.history.back();
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);

@@ -184,6 +184,17 @@ describe("CameraInput", () => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a camera entry a reload restored alone when the page lets the camera go", () => {
+    // The page was reloaded on the camera's entry (Android closed the app while it was open).
+    window.history.replaceState({ greenGoodsCameraOpen: true }, "");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    const { unmount } = renderIntl(
+      <CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={vi.fn()} />
+    );
+    unmount();
+    expect(back).not.toHaveBeenCalled();
+  });
+
   it("does not ask a browser that will not ask again, and hands over to the phone's camera", async () => {
     camera.permission = "denied";
     const onFiles = vi.fn();
