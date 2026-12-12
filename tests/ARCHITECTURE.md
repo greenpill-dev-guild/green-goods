@@ -13,7 +13,6 @@ graph TD
   subgraph Tests["GREEN GOODS E2E TESTS"]
     subgraph Browsers["Browser Projects"]
       CH[Chromium<br/>Desktop]
-      AC[Android Chrome<br/>Pixel 5]
       IS[iOS Safari<br/>iPhone 13 Pro]
     end
 
@@ -24,7 +23,7 @@ graph TD
     end
 
     CH --> AD
-    AC --> CP1
+    CH --> CP1
     IS --> CP2
   end
 ```
@@ -182,13 +181,12 @@ flowchart TD
     IDX & CLI & ADM --> CS[client.smoke.spec.ts]
     IDX & CLI & ADM --> AS[admin.smoke.spec.ts]
     CS --> CH1[Chromium: mockAuth]
-    CS --> MC[mobile-chrome: mockAuth]
     CS --> MS[mobile-safari: wallet]
     AS --> CH2[Chromium: mockAuth]
   end
 
   subgraph Teardown["4. Teardown"]
-    CH1 & MC & MS & CH2 --> GT[global-teardown.ts]
+    CH1 & MS & CH2 --> GT[global-teardown.ts]
     GT --> DONE([Complete])
   end
 ```

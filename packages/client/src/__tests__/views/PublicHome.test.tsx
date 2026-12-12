@@ -32,10 +32,6 @@ const {
   mockUseInViewReveal: vi.fn(() => ({ ref: vi.fn(), revealed: true })),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: mockUseApp,
 }));

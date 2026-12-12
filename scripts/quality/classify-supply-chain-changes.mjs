@@ -83,6 +83,7 @@ const parityExact = new Set([
   "scripts/quality/check-shared-graph-tests.mjs",
   "scripts/quality/check-small-test-files.mjs",
   "scripts/quality/check-test-query-setup.mjs",
+  "scripts/quality/check-cn-mocks.mjs",
   "scripts/quality/check-test-utils-barrel.mjs",
 ]);
 

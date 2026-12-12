@@ -951,11 +951,16 @@ export async function executePlan(plan, options = {}) {
 
   // The selector owns receipt policy; a plan that does not allow reuse runs every check fresh.
   const receiptsAllowed = plan.receiptPolicy?.reuseAllowed === true;
-  const recordPass = (receiptInputs) => {
+  // A pass also keeps how long the check took against its budget, and how loaded the host was, so
+  // budget drift can be read from the store. None of it enters the fingerprint.
+  const recordPass = (receiptInputs, check, result) => {
     if (!reusePassingReceipts || !receiptsAllowed) return;
     receiptStore.set(receiptInputs.fingerprint, {
       status: "passed",
       passedAt: new Date().toISOString(),
+      durationSeconds: result.durationSeconds ?? null,
+      budgetSeconds: check.budgetSeconds ?? null,
+      host: sampleHost(),
       receiptInputs,
     });
   };
@@ -1071,7 +1076,7 @@ export async function executePlan(plan, options = {}) {
     if (!result.ok && failFast) {
       return finish({ status: "failed", exitCode: result.exitCode || 1, results, blocked });
     }
-    if (result.ok) recordPass(receiptInputs);
+    if (result.ok) recordPass(receiptInputs, check, result);
     index += 1;
   }
 
