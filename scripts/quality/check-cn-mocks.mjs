@@ -69,7 +69,13 @@ export function codeOnly(source) {
       } else if (char === "`") {
         at = readTemplate(at);
         last = char;
-      } else if (char === "/" && (last === "" || REGEX_AFTER.includes(last) || REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, at - 16), at)))) {
+      } else if (
+        char === "/" &&
+        // A JSX tag's slash, as in `</p>` or `<Chip {...props} />`, is code: read as a regular
+        // expression it would blank the bracket after it and stretch the mock call's range.
+        !(last === "<" || (last === "}" && next === ">")) &&
+        (last === "" || REGEX_AFTER.includes(last) || REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, at - 16), at)))
+      ) {
         const stop = literalEnd(at, "/", true);
         blank(at, stop);
         at = stop;

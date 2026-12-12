@@ -939,13 +939,21 @@ test("test quality refuses new cases whose every assertion is a class name, unle
     "  render(<Button onClick={save} />);",
     "  expect(button).toBeEnabled();",
     "});",
+    'it("styles the note and its rule", () => {',
+    "  const rule = /> \\[data-note\\]\\s*\\{/;",
+    '  expect(note).toHaveClass("note");',
+    "});",
+    'it("names the note", () => {',
+    '  expect(note).toHaveAccessibleName("Note");',
+    "});",
   ].join("\n");
   // Only the class-only cases count, a table's one callback included: a mixed case, a case with
   // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
   // inside a matcher's argument, like toLowerCase, is not a second assertion. A TODO is no
   // reason. A JSX closing tag shifts no reported line, and the bracket after it still closes its
-  // case, so a class-only case is not merged with the next one (line 51).
-  const expected = [1, 10, 17, 22, 28, 37, 40, 48, 51];
+  // case, so a class-only case is not merged with the next one (line 51), and a regular
+  // expression that starts with `>` stays a regular expression (line 59).
+  const expected = [1, 10, 17, 22, 28, 37, 40, 48, 51, 59];
   assert.deepEqual(classOnlyCases(source), expected);
   assert.deepEqual(
     classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
@@ -975,12 +983,15 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
     "  cn: (...args) => args.filter(Boolean).join(' '),",
     "}));",
     'vi.mock("./Badge", async (importOriginal) => ({ ...(await importOriginal()), cnx: 1, label: "cn: x" }));',
+    'vi.mock("./Feedback", () => ({ Feedback: () => <div>saved</div> }));',
+    'const locale = { cn: "中文" };',
   ].join("\n");
   // Lines 1, 2 (path on the next line), 6 and 7 mock cn, and so do 15, after a regular expression
   // holding a quote, 16, after an emoji, and 17, a barrel whose factory defines cn. A comment, a
   // fixture string, a string, comment or template inside a template expression, a module whose
   // name starts with cn, an unrelated mock, and a factory with only a cnx key or "cn:" in a
-  // string do not.
+  // string do not. A JSX closing tag ends with its mock call, so a cn key after it (line 22)
+  // does not count against that call (line 21).
   assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16, 17]);
   // The checker reads every test file check-test-quality.sh finds, not only package sources.
   assert.deepEqual(
