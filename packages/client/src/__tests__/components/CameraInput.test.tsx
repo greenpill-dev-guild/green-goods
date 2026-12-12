@@ -17,6 +17,7 @@ const camera = vi.hoisted(() => ({
   permissionChanged: null as null | ((state: string) => void),
   turnOnAllowed: null as null | (() => void),
   photo: new File(["jpeg"], "camera-1.jpg", { type: "image/jpeg" }),
+  capture: vi.fn(),
 }));
 
 vi.mock("@green-goods/shared/modules/work/media-processing", async (importOriginal) => ({
@@ -37,7 +38,7 @@ vi.mock("@green-goods/shared/modules/work/media-processing", async (importOrigin
     return () => undefined;
   },
   // jsdom draws no canvas; the frame's encoding is the browser's.
-  captureCameraFrame: async () => camera.photo,
+  captureCameraFrame: () => camera.capture(),
 }));
 
 vi.mock("@green-goods/shared/modules/app/posthog", () => ({ track: vi.fn() }));
@@ -54,6 +55,7 @@ vi.mock("@green-goods/shared/modules/job-queue/media-resource-manager", () => ({
 
 import enMessages from "@green-goods/shared/i18n/en.json";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
+import { mediaResourceManager } from "@green-goods/shared/modules/job-queue/media-resource-manager";
 import { track } from "@green-goods/shared/modules/app/posthog";
 import { pickerHandoff } from "@green-goods/shared/modules/work/media-processing";
 import { CameraInput, MediaPickerNotice } from "@/components/Features/Work";
@@ -78,6 +80,7 @@ describe("CameraInput", () => {
     camera.permission = "granted";
     camera.turnOn = false;
     camera.stop.mockReset();
+    camera.capture.mockReset().mockImplementation(async () => camera.photo);
     camera.open.mockReset().mockResolvedValue({ getTracks: () => [{ stop: camera.stop }] });
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     // jsdom takes only its own MediaStream as a source; the browser shows the camera's.
@@ -101,16 +104,23 @@ describe("CameraInput", () => {
     await waitFor(() => expect(shutter).toBeEnabled());
     fireEvent.click(shutter);
     await screen.findByText("1 photo");
+    // Done pressed while the second photo is still saving waits for it, so it is not dropped.
+    let saveSecond: () => void = () => undefined;
+    camera.capture.mockImplementationOnce(
+      () => new Promise<File>((resolve) => (saveSecond = () => resolve(camera.photo)))
+    );
     fireEvent.click(shutter);
-    await screen.findByText("2 photos");
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onFiles).not.toHaveBeenCalled();
+    act(() => saveSecond());
+    await waitFor(() => expect(onFiles).toHaveBeenCalled());
 
     expect(onFiles).toHaveBeenCalledWith([camera.photo, camera.photo]);
     await waitFor(() => expect(camera.stop).toHaveBeenCalled());
   });
 
-  it("stops the shutter at the step's limit", async () => {
-    renderIntl(
+  it("stops the shutter at the step's limit, and lets its thumbnails go on leaving the page", async () => {
+    const { unmount } = renderIntl(
       <CameraInput id="cam" accept="image/jpeg" surface="work" maxPhotos={1} onFiles={vi.fn()} />
     );
     act(() => void pressCamera("cam"));
@@ -124,6 +134,13 @@ describe("CameraInput", () => {
       await screen.findByText("That's all the photos this work can hold.")
     ).toBeInTheDocument();
     expect(shutter).toBeDisabled();
+
+    // Leaving by the back button, not the camera's close: the thumbnails' URLs are still revoked.
+    vi.mocked(mediaResourceManager.cleanupUrls).mockClear();
+    unmount();
+    expect(mediaResourceManager.cleanupUrls).toHaveBeenCalledWith(
+      expect.stringMatching(/^camera-capture-/)
+    );
   });
 
   it("does not ask a browser that will not ask again, and hands over to the phone's camera", async () => {

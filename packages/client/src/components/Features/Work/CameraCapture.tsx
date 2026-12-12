@@ -17,7 +17,7 @@ import {
 } from "@green-goods/shared/modules/work/media-processing";
 import * as Dialog from "@radix-ui/react-dialog";
 import { RiCloseLine } from "@remixicon/react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import {
   type CameraPhase,
@@ -26,9 +26,6 @@ import {
   type TakenPhoto,
   viewerControl,
 } from "./CameraOverlays";
-
-/** The thumbnails' blob URLs, revoked when a photo is removed or the camera closes. */
-const THUMBNAIL_TRACKING_ID = "camera-capture-thumbnails";
 
 export interface CameraCaptureProps {
   open: boolean;
@@ -64,6 +61,25 @@ export function CameraCapture({
   const [phase, setPhase] = useState<CameraPhase>("opening");
   const [attempt, setAttempt] = useState(0);
   const [photos, setPhotos] = useState<TakenPhoto[]>([]);
+  // The photos as of now, for leaving right after a shutter press, before the next render.
+  const photosRef = useRef<TakenPhoto[]>([]);
+  const replacePhotos = (next: TakenPhoto[]) => {
+    photosRef.current = next;
+    setPhotos(next);
+  };
+  // A photo still being saved; leaving waits for it so it is handed over, not dropped.
+  const pendingCaptureRef = useRef<Promise<void> | null>(null);
+  // The thumbnails' blob URLs, tracked per camera and revoked when a photo is removed, when the
+  // camera closes, and when it leaves the page some other way, such as the back button.
+  const thumbnailTrackingId = `camera-capture-${useId()}`;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      mediaResourceManager.cleanupUrls(thumbnailTrackingId);
+    };
+  }, [thumbnailTrackingId]);
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureFailed, setCaptureFailed] = useState(false);
   const atLimit = photos.length >= maxPhotos;
@@ -146,26 +162,28 @@ export function CameraCapture({
     if (canResume && document.visibilityState === "visible") retry();
   });
 
-  /** Leaving keeps every photo taken: they go to the step, and the camera resets. */
-  const finish = () => {
-    const files = photos.map((photo) => photo.file);
+  /**
+   * Leaving keeps every photo taken, including one still being saved: they go to the step, and
+   * the camera resets.
+   */
+  const finish = async () => {
+    if (pendingCaptureRef.current) await pendingCaptureRef.current;
+    const files = photosRef.current.map((photo) => photo.file);
     reportedRef.current = null;
-    mediaResourceManager.cleanupUrls(THUMBNAIL_TRACKING_ID);
-    setPhotos([]);
+    mediaResourceManager.cleanupUrls(thumbnailTrackingId);
+    replacePhotos([]);
     setPhase("opening");
     onClose();
     if (files.length > 0) onDone(files);
   };
 
-  const takePhoto = async () => {
-    const video = videoRef.current;
-    if (!video || phase !== "live" || isCapturing || atLimit) return;
-    setIsCapturing(true);
-    setCaptureFailed(false);
+  const capture = async (video: HTMLVideoElement) => {
     try {
       const file = await captureCameraFrame(video);
-      const url = mediaResourceManager.createUrl(file, THUMBNAIL_TRACKING_ID);
-      setPhotos((current) => [...current, { file, url }]);
+      // A camera that left the page meanwhile has no strip to add to, nor thumbnails to revoke.
+      if (!mountedRef.current) return;
+      const url = mediaResourceManager.createUrl(file, thumbnailTrackingId);
+      replacePhotos([...photosRef.current, { file, url }]);
       if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         flashRef.current?.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 180 });
       }
@@ -174,13 +192,22 @@ export function CameraCapture({
       track("media_camera_failed", { surface, reason: "capture" }, { includeSessionId: false });
       setCaptureFailed(true);
     } finally {
+      pendingCaptureRef.current = null;
       setIsCapturing(false);
     }
   };
 
+  const takePhoto = () => {
+    const video = videoRef.current;
+    if (!video || phase !== "live" || pendingCaptureRef.current || atLimit) return;
+    setIsCapturing(true);
+    setCaptureFailed(false);
+    pendingCaptureRef.current = capture(video);
+  };
+
   const removePhoto = (photo: TakenPhoto) => {
     mediaResourceManager.cleanupUrl(photo.url);
-    setPhotos((current) => current.filter((item) => item !== photo));
+    replacePhotos(photosRef.current.filter((item) => item !== photo));
   };
 
   const showsViewfinder = phase !== "blocked" && phase !== "unavailable";
@@ -189,7 +216,7 @@ export function CameraCapture({
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
-        if (!next) finish();
+        if (!next) void finish();
       }}
     >
       <Dialog.Portal>
@@ -232,7 +259,9 @@ export function CameraCapture({
             <CameraPhaseNotice
               phase={phase}
               onUsePhoneCamera={() => {
-                finish();
+                // Nothing is being saved here, so this finishes at once, inside the press, as the
+                // phone's camera needs.
+                void finish();
                 onUsePhoneCamera();
               }}
               surface={surface}
@@ -261,7 +290,7 @@ export function CameraCapture({
                 className={viewerControl}
                 aria-label={formatMessage({ id: "app.common.close" })}
                 icon={<RiCloseLine className="h-6 w-6" aria-hidden="true" />}
-                onClick={finish}
+                onClick={() => void finish()}
               />
             </div>
 
@@ -271,9 +300,9 @@ export function CameraCapture({
                 note={captureFailed ? "captureFailed" : atLimit ? "atLimit" : null}
                 canShoot={phase === "live" && !atLimit}
                 isCapturing={isCapturing}
-                onShoot={() => void takePhoto()}
+                onShoot={takePhoto}
                 onRemove={removePhoto}
-                onDone={finish}
+                onDone={() => void finish()}
               />
             ) : null}
           </div>
