@@ -18,7 +18,7 @@ import {
   MINIMUM_NEW_FILE_CASES,
   smallNewTestFiles,
 } from "./check-small-test-files.mjs";
-import { cnMockLines } from "./check-cn-mocks.mjs";
+import { cnMockLines, testFilesIn } from "./check-cn-mocks.mjs";
 import { testUtilsBarrelImports } from "./check-test-utils-barrel.mjs";
 import {
   addedQuerySetupFromDiff,
@@ -913,10 +913,28 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
     'const fixture = \'vi.mock("@green-goods/shared/utils/styles/cn")\';',
     'vi.mock("@green-goods/shared/utils/styles/cnx");',
     'vi.mock("@green-goods/shared/hooks/app/useOnlineStatus");',
+    "const templated = `${'vi.mock(\"@green-goods/shared/utils/styles/cn\")'}`;",
   ].join("\n");
-  // Lines 1, 2 (path on the next line), 6 and 7 mock cn; a comment, a fixture string, a
-  // different module whose name starts with cn, and an unrelated mock do not.
+  // Lines 1, 2 (path on the next line), 6 and 7 mock cn; a comment, a fixture string, one inside
+  // a template expression, a module whose name starts with cn, and an unrelated mock do not.
   assert.deepEqual(cnMockLines(source), [1, 2, 6, 7]);
+  // The checker reads every test file check-test-quality.sh finds, not only package sources.
+  assert.deepEqual(
+    testFilesIn([
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/contracts/test/unit/Garden.t.sol",
+      "packages/client/src/views/Home.tsx",
+    ]),
+    [
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+    ],
+  );
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {
