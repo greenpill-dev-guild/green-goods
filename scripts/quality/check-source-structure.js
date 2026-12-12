@@ -537,17 +537,40 @@ function isSharedBarrelOrTestFile(filePath) {
 // The Agent's entry wires services and starts the server; coverage leaves it out, so a route
 // registered or a request read there is a boundary no test proves. Handlers live under api/.
 const AGENT_ENTRY = "packages/agent/src/index.ts";
-// The server is whatever the entry binds from createServer() or builds as a Hono app, plus the
-// usual names for one it imports. Any routing call on it counts, whatever the handler looks like:
-// inline, named, or made by a factory.
-const SERVER_BINDING = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:createServer\s*\(|new\s+Hono\b)/g;
+// The server is any name the entry binds from a value that calls createServer() or builds a Hono
+// app, or that starts from a server it already has (an alias or a sub-app), plus the usual names
+// for one it imports. The binding may carry a type or destructure, and every name in it counts.
+// Any routing call on a server counts, whatever the handler looks like: inline, named, or made by
+// a factory.
+const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+([^=;]+?)\s*=(?![=>])\s*([^;\n]*)/g;
+const BUILDS_SERVER = /(?<![.\w$])createServer\s*\(|(?<![.\w$])new\s+Hono\b/;
+const NAME = /(?<![.\w$])[A-Za-z_$][\w$]*/g;
 const ROUTING_METHODS = "get|post|put|patch|delete|all|on|use|route|options|head|basePath|mount";
 const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\??\.\s*req\b/;
 
+function serverNames(source) {
+  const servers = new Set(["server", "app", "router"]);
+  const declarations = [...source.matchAll(DECLARATION)].map(([, binding, value]) => ({ binding, value }));
+  // Follow aliases of aliases until a pass finds no new name.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { binding, value } of declarations) {
+      const from = /^(?:await\s+)?([A-Za-z_$][\w$]*)(?![\w$])/.exec(value)?.[1];
+      if (!BUILDS_SERVER.test(value) && !servers.has(from)) continue;
+      for (const [name] of binding.matchAll(NAME)) {
+        if (!servers.has(name)) {
+          servers.add(name);
+          grew = true;
+        }
+      }
+    }
+  }
+  return servers;
+}
+
 function agentEntryHandlesRequests(source) {
   if (REQUEST_READ.test(source)) return true;
-  const servers = new Set(["server", "app", "router", ...[...source.matchAll(SERVER_BINDING)].map(([, name]) => name)]);
-  return [...servers].some((name) =>
+  return [...serverNames(source)].some((name) =>
     // The name goes in as literal text: every metacharacter escaped, backslash included.
     new RegExp(
       `(?<![.\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`,
