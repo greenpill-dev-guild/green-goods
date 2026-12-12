@@ -350,6 +350,7 @@ export {
   validateWorkAttachments,
   validateWorkVideo,
   workDocumentType,
+  fitWorkAttachments,
 } from "./work-attachments";
 export type { PublishedWorkDocument } from "./work-attachments";
 export {

@@ -12,11 +12,11 @@ import {
   isVideoFile,
   isWorkDocument,
   isWorkMedia,
-  validateWorkAttachments,
   validateWorkVideo,
   WORK_DOCUMENT_ACCEPT,
   WORK_DOCUMENT_MAX_COUNT,
   type WorkMediaSource,
+  fitWorkAttachments,
 } from "@green-goods/shared/modules/work/media-processing";
 import { prepareWorkSubmission } from "@green-goods/shared/modules/work/submission-flow";
 import type { Action } from "@green-goods/shared/types/domain";
@@ -413,28 +413,24 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         droppedDocuments += 1;
         return false;
       });
-      const droppedCount = newFiles.length - keptFiles.length;
-      if (
-        validateWorkAttachments([...attached.images, ...keptFiles], attached.audioNotes, 0, {
-          pendingHeic: "accept",
-        }).length
-      ) {
-        // Nothing from this pick is added, and the limits say why; trying again cannot help.
-        toastService.error({
-          title: intl.formatMessage(limitMessages.notAdded, { dropped: newFiles.length }),
-          message: intl.formatMessage(limitMessages.limits),
-        });
-        return;
-      }
-      setImages((prev) => [...prev, ...keptFiles]);
+      // Past the size limits too, what fits is kept and only the rest is left out.
+      const { kept: fitting, dropped: overSize } = fitWorkAttachments(
+        attached.images,
+        keptFiles,
+        attached.audioNotes,
+        { pendingHeic: "accept" }
+      );
+      const droppedCount = newFiles.length - fitting.length;
+      if (fitting.length > 0) setImages((prev) => [...prev, ...fitting]);
 
       if (droppedCount > 0) {
         // Each limit the pick ran past gets its own sentence, so no dropped file goes unexplained.
         const limits = [
-          droppedCount > droppedDocuments &&
+          droppedCount - overSize.length > droppedDocuments &&
             intl.formatMessage(limitMessages.actionLimit, { max: visualLimit }),
           droppedDocuments > 0 &&
             intl.formatMessage(limitMessages.documentLimit, { max: WORK_DOCUMENT_MAX_COUNT }),
+          overSize.length > 0 && intl.formatMessage(limitMessages.limits),
         ];
         toastService.info({
           title: intl.formatMessage(limitMessages.notAdded, { dropped: droppedCount }),
@@ -447,11 +443,10 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         "media_upload_complete",
         {
           // What the pick added; files past a limit count only in droppedCount.
-          count: keptFiles.length,
-          imageCount: keptFiles.filter((file) => !isVideoFile(file) && !isWorkDocument(file))
-            .length,
-          videoCount: keptFiles.filter((file) => isVideoFile(file)).length,
-          documentCount: keptFiles.filter((file) => isWorkDocument(file)).length,
+          count: fitting.length,
+          imageCount: fitting.filter((file) => !isVideoFile(file) && !isWorkDocument(file)).length,
+          videoCount: fitting.filter((file) => isVideoFile(file)).length,
+          documentCount: fitting.filter((file) => isWorkDocument(file)).length,
           conversionCount: normalized.converted.length,
           rejectedCount: normalized.rejected.length,
           droppedCount,

@@ -166,13 +166,11 @@ export function ProofComposer() {
         : { kind: "needed" };
 
   const pick = async (files: FileList | File[] | null) => {
-    const { rejectedCount, overLimit } = await controller.pick(files);
-    if (overLimit) {
-      toastService.error({
-        title: formatMessage(
-          { id: "app.garden.upload.truncatedTitle" },
-          { dropped: files?.length ?? 0 }
-        ),
+    const { rejectedCount, droppedCount = 0 } = await controller.pick(files);
+    if (droppedCount > 0) {
+      // What fit was added; the rest would have taken the proof past its limits.
+      toastService.info({
+        title: formatMessage({ id: "app.garden.upload.truncatedTitle" }, { dropped: droppedCount }),
         message: formatMessage({ id: "app.garden.attachments.invalid" }),
         context: "mediaUpload",
       });

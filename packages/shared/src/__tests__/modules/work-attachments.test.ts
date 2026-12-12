@@ -9,6 +9,7 @@ import {
   roundWorkLocation,
   validateWorkVideo,
   workDocumentType,
+  fitWorkAttachments,
 } from "../../modules/work/work-attachments";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -172,6 +173,19 @@ describe("work attachment boundaries", () => {
         [sized("audio/webm", 10 * mib + 1)]
       )
     ).toContain("total-size");
+    // A pick past the total keeps what fits, in the order picked, instead of losing all of it.
+    const held = [sized("video/mp4", 20 * mib), sized("video/mp4", 20 * mib)];
+    const picked = [
+      sized("image/jpeg", 6 * mib),
+      sized("image/jpeg", 6 * mib),
+      sized("image/jpeg", 3 * mib),
+    ];
+    const { kept, dropped } = fitWorkAttachments(held, picked);
+    expect(kept).toHaveLength(2);
+    expect(kept[0]).toBe(picked[0]);
+    expect(kept[1]).toBe(picked[2]);
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toBe(picked[1]);
   });
   it("names a document by its type, or by its extension when the picker reports none", () => {
     const file = (name: string, type: string) => new File(["x"], name, { type });

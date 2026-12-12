@@ -368,6 +368,32 @@ export function validateWorkAttachments(
   return errors;
 }
 
+/**
+ * Splits a pick into the files that still fit beside what is held and the ones that do not,
+ * taking them in the order picked. A file fits when adding it raises none of the `limits`
+ * that what is already kept does not already break, so a pick that would go past a limit keeps
+ * what fits instead of losing all of it. With no `limits`, every check counts.
+ */
+export function fitWorkAttachments(
+  held: File[],
+  picked: File[],
+  audio: File[] = [],
+  { limits, ...policy }: WorkAttachmentPolicy & { limits?: readonly string[] } = {}
+): { kept: File[]; dropped: File[] } {
+  const breaks = (media: File[]) =>
+    validateWorkAttachments(media, audio, 0, policy).filter(
+      (error) => !limits || limits.includes(error)
+    );
+  const kept: File[] = [];
+  const dropped: File[] = [];
+  for (const file of picked) {
+    const before = breaks([...held, ...kept]);
+    const fits = breaks([...held, ...kept, file]).every((error) => before.includes(error));
+    (fits ? kept : dropped).push(file);
+  }
+  return { kept, dropped };
+}
+
 export async function validateWorkVideo(file: File): Promise<boolean> {
   if (!VIDEO_TYPES.has(file.type) || file.size > WORK_VIDEO_MAX_BYTES) return false;
   return new Promise((resolve) => {
