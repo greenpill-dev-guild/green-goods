@@ -2304,7 +2304,7 @@ test("workflow mapping preserves exact live and intended trigger parity", () => 
     ["docs/docs/reference/ontology.generated.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/quality/ontology-render.mjs", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/data/ontology-drift-baseline.json", ["Ontology", "Supply Chain Guardrails"]],
-    ["packages/contracts/docs/commitment-pooling-contract-spec.md", ["Contracts", "Ontology", "Supply Chain Guardrails"]],
+    ["docs/docs/builders/reference/commitment-pooling-contract-spec.md", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["docs/docs/builders/architecture/data-model.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["packages/contracts/script/DeployBadgeSchema.s.sol", ["Contracts", "Ontology", "Supply Chain Guardrails"]],
     ["bunfig.toml", ["Supply Chain Guardrails"]],

@@ -231,6 +231,49 @@ test("the check judges a change against its merge base, uncommitted and untracke
   assert.ok(problems.some((problem) => problem.startsWith("packages/shared/REVIEW_FINDINGS.md: reads as a report")));
 });
 
+test("a hub renamed whole carries its files, and nothing else is carried by the rename", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "regrowth-rename-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = fixtureGitEnvironment();
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { env, encoding: "utf8" });
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const move = (from, to) => {
+    mkdirSync(path.dirname(path.join(root, to)), { recursive: true });
+    git("mv", from, to);
+  };
+  git("init", "-q", "-b", "develop");
+  write(".plans/ideas/old/status.json", '{"feature":{"slug":"old"}}\n');
+  write(".plans/ideas/old/reports/2026-10-24-feasibility.md", "dated report\n");
+  write(".plans/ideas/old/artifacts/demo.html", "<p>demo</p>\n");
+  write(".plans/ideas/old/reports/2026-11-20-stray.md", "another report\n");
+  write(".plans/ideas/kept/status.json", '{"feature":{"slug":"kept"}}\n');
+  write(".plans/ideas/kept/artifacts/kept-demo.html", "<p>kept</p>\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "base");
+  const base = git("rev-parse", "HEAD").trim();
+
+  move(".plans/ideas/old/status.json", ".plans/ideas/renamed/status.json");
+  move(".plans/ideas/old/reports/2026-10-24-feasibility.md", ".plans/ideas/renamed/reports/2026-10-24-feasibility.md");
+  move(".plans/ideas/old/artifacts/demo.html", ".plans/ideas/renamed/artifacts/demo.html");
+  // Moved into a hub that is not the renamed one: judged where it lands.
+  move(".plans/ideas/old/reports/2026-11-20-stray.md", ".plans/ideas/other/reports/2026-11-20-stray.md");
+  // A hub whose status.json did not move is not renamed, so its moved files are judged too.
+  move(".plans/ideas/kept/artifacts/kept-demo.html", ".plans/ideas/elsewhere/artifacts/kept-demo.html");
+
+  const { problems } = judge(root, base);
+  assert.equal(problems.length, 2, problems.join("\n"));
+  assert.ok(problems.some((problem) => problem.startsWith(".plans/ideas/other/reports/2026-11-20-stray.md: reads as a report")));
+  assert.ok(problems.some((problem) => problem.startsWith(".plans/ideas/elsewhere/artifacts/kept-demo.html: is code in a plan hub")));
+
+  const renames = new Map([[".plans/ideas/old", ".plans/ideas/renamed"]]);
+  assert.equal(movedWithHub(".plans/ideas/old/reports/a.md", ".plans/ideas/renamed/reports/a.md", renames), true);
+  assert.equal(movedWithHub(".plans/ideas/old/reports/a.md", ".plans/ideas/renamed/a.md", renames), false);
+  assert.equal(movedWithHub(".plans/ideas/old/reports/a.md", ".plans/ideas/renamed/reports/a.md"), false);
+});
+
 test("re-indenting old comments, as wrapping code in a function does, adds none", (t) => {
   const root = mkdtempSync(path.join(tmpdir(), "regrowth-indent-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

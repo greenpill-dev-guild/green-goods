@@ -1,6 +1,19 @@
+---
+title: "Commitment Pooling: standing commitments spec"
+sidebar_label: Standing commitments
+slug: /builders/specs/commitment-pooling-standing-commitments-spec
+audience: developer
+owner: docs
+last_verified: "2026-12-11"
+feature_status: Live
+source_of_truth:
+  - packages/contracts/src/lib/CommitmentPooling/SeriesLib.sol
+  - packages/contracts/src/modules/CommitmentPooling.sol
+---
+
 # Offers Over Time: Durable Series and Repeatable Fulfillment
 
-> Moved here on 2026-12-11 from the closed `commitment-pooling` plan hub, because the ontology cites it. Companion files it names (plans, reports, other specs) are in Git history at [2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/).
+> Standing commitments (offering the same work over time) were specified in the `commitment-pooling` hub; on 11 December 2026 the hub closed and this file came here because ontology terms depend on it. For the companion documents, see [that hub in Git](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Status**: SCOPE LOCKED
@@ -262,14 +275,14 @@ or wrong configured proxy; that field does not authorize concurrent multi-module
 `Commitment` gains nullable `commitmentSeriesId` and `commitmentSeriesEntityId`. Series-linked
 creation increments instance and current-state counts once. The existing cursor-ordered lifecycle
 projection helper applies the same reversible current-outcome deltas to the series and series-cycle
-rows, including Expired to Disputed to RestorePrevious or Cancelled.
+rows, including Expired to Disputed to RestorePrevious or `Cancelled`.
 
 Fulfilled instances are terminal, so `fulfilledCycleIds` appends a cycle once when its first
 series instance becomes Fulfilled. Cycle ID `0` never enters that list.
 
 The Story may say “kept 12 times across 5 cycles” because both values are exact event-derived
 facts. A participant count is not derivable from the current protocol. UI may show only a clearly
-labelled reported participant count sourced from evidence or assessment data; it may not silently
+labeled reported participant count sourced from evidence or assessment data; it may not silently
 present that value as an indexed protocol fact.
 
 Raw series events remain public onchain facts. Product disclosure is pool-scoped:
@@ -507,7 +520,7 @@ The complete future boundary, lifecycle, single-pool proof, and federation gates
 ## 9. Trust, burden, and evidence
 
 - “Kept N times” means N Fulfilled Commitment instances. It does not mean verified impact N times.
-- Disputed, repaired, cancelled, and expired instances remain visible in the Story as records, not
+- Disputed, repaired, canceled, and expired instances remain visible in the Story as records, not
   penalty points.
 - No per-series or per-person percentage, score, ranking, comparison, or protocol-consumed
   reliability value exists.
@@ -548,7 +561,7 @@ The private Fable exploration must be corrected before its concepts enter the ca
 - `Practice` is removed as a defined noun; the product offers **Offer once** and **Offer over
   time**;
 - reusable saved Offer metadata is signed offchain, not device-only;
-- participant counts are reported evidence unless separately modelled;
+- participant counts are reported evidence unless separately modeled;
 - “pool participation history” replaces the ambiguous product phrase “counts-only standing.”
 
 ## 11. Delivery horizons

@@ -1,6 +1,21 @@
+---
+title: "Commitment Pooling: contract spec"
+sidebar_label: Commitment Pooling contracts
+slug: /builders/specs/commitment-pooling-contract-spec
+audience: developer
+owner: docs
+last_verified: "2026-12-11"
+feature_status: Live
+source_of_truth:
+  - packages/contracts/src/modules/CommitmentPooling.sol
+  - packages/contracts/src/modules/CommitmentPooling/Lifecycle.sol
+  - packages/contracts/src/lib/CommitmentPooling/PoolsLib.sol
+  - packages/contracts/src/registries/Commitment.sol
+---
+
 # Commitment Pooling: Contract Spec
 
-> Moved here on 2026-12-11 from the closed `commitment-pooling` plan hub, because the ontology cites it. Companion files it names (plans, reports, other specs) are in Git history at [2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/).
+> This contract spec lived in the `commitment-pooling` plan hub until that hub closed on 11 December 2026. The ontology still cites it, so it is published here unchanged apart from US spelling and escaped characters. The plans, reports and sibling specs it names are in [Git history](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Stage**: `active`
@@ -11,7 +26,7 @@
 >
 > **Honest-capacity correction.** Every Offer is an accountable provider obligation before it is claimed, so `createCommitment` registers its class and immediately calls `commitUnits`; Offered and Accepted Offers occupy the same single slot with no second registry mutation at acceptance. An unaccepted Offer releases on cancel/expiry. Requests remain `Registered` until acceptance because their provider is not yet known. `acceptExchange` revalidates both already-Committed Offer classes but does not commit either class again. `providerOpenCommitmentCount` therefore means non-terminal provider obligations, not merely accepted commitments. One displayed available place is one already-created Offer instance with reserved capacity; a claim never spawns an instance. These are initial-deploy corrections, not migrations.
 
-> **Amendment 2026-07-31 (approved vocabulary alignment; prose-only — no identifier in this spec changes)**: the acting persona noun is **gardener**; "garden member" survives only as the membership predicate (wearer of any of the six garden role hats). "Accepted provider" phrasing converges on **lead provider** / the stored provider garden, and self-confirmation prohibitions are worded contributor-wide, matching `SelfConfirmation` semantics. The §9.3 allocation class keeps identifier `operatorBps`; its prose and drawn label read "steward share". Companion identifier renames live in `settlement-spec.md` (2026-07-31 amendment).
+> **Amendment 2026-07-31 (approved vocabulary alignment; prose-only, no identifier in this spec changes)**: the acting persona noun is **gardener**; "garden member" survives only as the membership predicate (wearer of any of the six garden role hats). "Accepted provider" phrasing converges on **lead provider** / the stored provider garden, and self-confirmation prohibitions are worded contributor-wide, matching `SelfConfirmation` semantics. The §9.3 allocation class keeps identifier `operatorBps`; its prose and drawn label read "steward share". Companion identifier renames live in `settlement-spec.md` (2026-07-31 amendment).
 >
 > **Amendment 2026-07-04 (approved)**: the commitment record, `CreateCommitmentParams`, and `CommitmentCreated` gain an additive `bytes32 needUID` reference (0 = none) linking a commitment to the community Need that motivated it. Additive reference field beside `assessmentUID`; no state-machine change; the module stores it as-is and never reads EAS for it. Specced before the August build starts so it ships in the initial deploy, not as an upgrade. Owning spec: `.plans/active/community-interface/spec.md` (§11).
 >
@@ -19,7 +34,7 @@
 >
 > **Readiness correction 2026-07-10 (scope-locked; Garden-ID clause superseded 2026-08-02)**: confirmer defaults are direction-aware (Offer recipient; Request creator), pending claims persist their requested terms, disputes restore an explicit pre-dispute state, and only states with committed units release them. One Season may be open per pool while Campaigns may overlap. DomainImpact Work and assessments anchor to the stored provider garden. The Envio/deployment contract preserves the documented bare-address `Garden.id` compatibility exception while every new Commitment Pooling entity keeps a chain-scoped composite ID and explicit `chainId`; nullable event actors and preservation tests cover generated contract blocks. These are initial-deploy requirements, not upgrade migrations.
 >
-> **Amendment 2026-07-18 (approved, user visual-asset audit)**: per-action required counts. The scalar `requiredApprovedWorkCount`/`approvedWorkCount` pair becomes positional `uint32[] requiredApprovedWorkCounts` / `uint32[] approvedWorkCounts`, aligned with `requiredActionUIDs` (same length; the max-4 bound carries over from domains). A creator states "this promise needs [Action] × [count]" per bound action; the Work decision bridge credits or reverses the counter of the explicit requirement row as newer approval/rejection attestations arrive before freeze; ReadyForConfirmation auto-flips only when **every** requirement meets its non-zero count (assessment predicate unchanged); `approvedUnits = floor(targetUnits × Σ min(approvedWorkCounts[i], requiredApprovedWorkCounts[i]) / Σ requiredApprovedWorkCounts)` — the single-requirement case degenerates to the previous formula. Evidence-only kinds (SupportService/StewardCaptured/SeasonCampaign) express "no work requirement" as empty or all-zero counts, preserving the prior `== 0` semantics. `ApprovedWorkCounted` and `ApprovedWorkReversed` carry `requirementIndex`; the indexer gains a per-requirement `CommitmentRequirement` entity. Pre-build contract shape, not a storage migration. Recorded in `reports/corrections-log.md` §10.
+> **Amendment 2026-07-18 (approved, user visual-asset audit)**: per-action required counts. The scalar `requiredApprovedWorkCount`/`approvedWorkCount` pair becomes positional `uint32[] requiredApprovedWorkCounts` / `uint32[] approvedWorkCounts`, aligned with `requiredActionUIDs` (same length; the max-4 bound carries over from domains). A creator states "this promise needs [Action] × [count]" per bound action; the Work decision bridge credits or reverses the counter of the explicit requirement row as newer approval/rejection attestations arrive before freeze; ReadyForConfirmation auto-flips only when **every** requirement meets its non-zero count (assessment predicate unchanged); `approvedUnits = floor(targetUnits × Σ min(approvedWorkCounts[i], requiredApprovedWorkCounts[i]) / Σ requiredApprovedWorkCounts)`, the single-requirement case degenerates to the previous formula. Evidence-only kinds (SupportService/StewardCaptured/SeasonCampaign) express "no work requirement" as empty or all-zero counts, preserving the prior `== 0` semantics. `ApprovedWorkCounted` and `ApprovedWorkReversed` carry `requirementIndex`; the indexer gains a per-requirement `CommitmentRequirement` entity. Pre-build contract shape, not a storage migration. Recorded in `reports/corrections-log.md` §10.
 >
 > **Amendment 2026-07-22 (approved architecture correction)**: heterogeneous commitment units never mix arithmetically. `unitLabel`, `targetUnits`, per-commitment `approvedUnits`, class quota, and committed/fulfilled class balances remain unchanged. Pool/cycle progress uses state counts; `promiseKeptRate = commitmentsFulfilled / commitmentsDue` is the only cross-commitment percentage. The register's per-pool raw-unit exposure cap becomes a concurrent commitment-count cap (`providerOpenCommitmentCap` / `providerOpenCommitmentCount`). Envio stores exact-label `CommitmentUnitSummary` rows for meaningful unit totals and `CommitmentProviderExposure` rows for the current provider count. Unit identity is exact UTF-8 bytes: `hours` and `Hours` are distinct. All affected interfaces are NET-NEW and unimplemented, so this is an initial-deploy correction with no compatibility aliases or migration.
 >
@@ -27,17 +42,17 @@
 >
 > **Amendment 2026-07-30 (approved PRD-759 architecture lock)**: the protocol pool is the root garden's ordinary commitment pool and does not gain a special consideration state machine. After the normal claim, work/evidence, confirmation, and Fulfilled transitions, a `CeloSettlement` consideration uses the same provider-garden payout-plan contract in `settlement-spec.md` as every other pool. No sixth offline settlement job and no `queueDisbursement(commitmentId)` entrypoint are introduced. The separate `queueFunding(garden, amount)` path remains a discretionary ProtocolToGarden treasury action with no commitment identity.
 >
-> **Amendment 2026-08-01 (approved CPP-alignment additions — Grassroots Economics review response; plan decisions #71–#73)**: two additive commitment-record fields land pre-build, both following the `needUID` additive-reference template (no state-machine change, no migration, initial deploy only).
+> **Amendment 2026-08-01 (approved CPP-alignment additions, Grassroots Economics review response; plan decisions #71–#73)**: two additive commitment-record fields land pre-build, both following the `needUID` additive-reference template (no state-machine change, no migration, initial deploy only).
 >
-> **(1) Declared valuation record — the GE "valuing" primitive as a records-only term.** `CreateCommitmentParams` and the commitment record gain `uint256 declaredUnitValue` + `string declaredValueBasis`: an optional statement of one unit's relative value against a named basis (free-text exact-label identity mirroring `unitLabel` discipline — `"G$"` and `"g$"` are distinct). Pair rule: zero value requires empty basis and vice versa (`InvalidValueDeclaration`). Steward-adjustable pre-acceptance only via new `setDeclaredValue` (mirrors the `setDeclaredConsideration` lock); immutable after acceptance; `ValueDeclared` mirrors `ConsiderationDeclared`; `CommitmentCreated` carries both fields. A commitment may be valued without carrying a consideration (`ConsiderationRail.None` with a declared value is valid). The 2026-07-22 count-safe lock stands in full: declared value prices a single commitment's units into one named basis; no protocol arithmetic consumes it; cross-commitment aggregation of declared value is permitted only within one exact basis, only at the read-model layer, and only as informational sums; `promiseKeptRate` remains the only cross-commitment percentage. When a consideration is declared, the app pre-fills `consideration.amount = declaredUnitValue × targetUnits`; the module never enforces that identity.
+> **(1) Declared valuation record, the GE "valuing" primitive as a records-only term.** `CreateCommitmentParams` and the commitment record gain `uint256 declaredUnitValue` + `string declaredValueBasis`: an optional statement of one unit's relative value against a named basis (free-text exact-label identity mirroring `unitLabel` discipline, `"G$"` and `"g$"` are distinct). Pair rule: zero value requires empty basis and vice versa (`InvalidValueDeclaration`). Steward-adjustable pre-acceptance only via new `setDeclaredValue` (mirrors the `setDeclaredConsideration` lock); immutable after acceptance; `ValueDeclared` mirrors `ConsiderationDeclared`; `CommitmentCreated` carries both fields. A commitment may be valued without carrying a consideration (`ConsiderationRail.None` with a declared value is valid). The 2026-07-22 count-safe lock stands in full: declared value prices a single commitment's units into one named basis; no protocol arithmetic consumes it; cross-commitment aggregation of declared value is permitted only within one exact basis, only at the read-model layer, and only as informational sums; `promiseKeptRate` remains the only cross-commitment percentage. When a consideration is declared, the app pre-fills `consideration.amount = declaredUnitValue × targetUnits`; the module never enforces that identity.
 >
-> **(2) Counter-commitment reference — the GE "exchange" step as a social record.** `uint256 counterCommitmentId` (0 = none) records that this commitment is made in exchange for an existing same-pool commitment. Creation-time validation only: referenced commitment must exist (`UnknownCounterCommitment`), live in the same pool (`CounterCommitmentPoolMismatch`), and differ from self (`SelfCounterCommitment` — self-reference is structurally impossible at creation since the id is unassigned, but the error guards the invariant explicitly). Immutable thereafter and strictly one-way: neither commitment's lifecycle ever transitions the other (`needUID` discipline); the app derives pair views and "counterpart lapsed" states from events. Cross-pool references are rejected so exchange memory stays pool-scoped; garden-to-garden exchange remains reserved with `counterpartyPoolId` (decision #13).
+> **(2) Counter-commitment reference, the GE "exchange" step as a social record.** `uint256 counterCommitmentId` (0 = none) records that this commitment is made in exchange for an existing same-pool commitment. Creation-time validation only: referenced commitment must exist (`UnknownCounterCommitment`), live in the same pool (`CounterCommitmentPoolMismatch`), and differ from self (`SelfCounterCommitment`, self-reference is structurally impossible at creation since the id is unassigned, but the error guards the invariant explicitly). Immutable thereafter and strictly one-way: neither commitment's lifecycle ever transitions the other (`needUID` discipline); the app derives pair views and "counterpart lapsed" states from events. Cross-pool references are rejected so exchange memory stays pool-scoped; garden-to-garden exchange remains reserved with `counterpartyPoolId` (decision #13).
 >
-> **(3) Scope: borrow-and-repay joins the August wave.** The `CreditRegister` companion chain (records-only, no-custody, interest-free) is promoted from blocked follow-on into this build wave with **zero changes to the pooling module or register**, governed by its own spec at `../commitment-credit-follow-on/spec.md` (hub promoted backlog → active 2026-08-01). Its dispatch still requires the in-code pooling/settlement interface freeze and its own revalidation + legal/operations review gates; the G$ leg locks settlement seam **(a)** (`DisbursementKind.LoanPrincipal`) now that both modules build in the same wave (see `settlement-spec.md` 2026-08-01 amendment). Transferable vouchers, swap execution, relative-pricing enforcement, and protocol-consumed standing (reliability-adjusted caps, earned draw rights — a per-person score by another name) remain excluded exactly as before.
+> **(3) Scope: borrow-and-repay joins the August wave.** The `CreditRegister` companion chain (records-only, no-custody, interest-free) is promoted from blocked follow-on into this build wave with **zero changes to the pooling module or register**, governed by its own spec at `../commitment-credit-follow-on/spec.md` (hub promoted backlog → active 2026-08-01). Its dispatch still requires the in-code pooling/settlement interface freeze and its own revalidation + legal/operations review gates; the G$ leg locks settlement seam **(a)** (`DisbursementKind.LoanPrincipal`) now that both modules build in the same wave (see `settlement-spec.md` 2026-08-01 amendment). Transferable vouchers, swap execution, relative-pricing enforcement, and protocol-consumed standing (reliability-adjusted caps, earned draw rights, a per-person score by another name) remain excluded exactly as before.
 >
 > **(4) Product identity and roadmap boundary (plan Decision Log #40 / register #74; amended 2026-08-02).** These additions are staged **Commitment Pooling**, not a separate "commitment coordination" product. Coordination names the first layer of the pool. Contract implementation in the August wave includes the value and exchange records above, the separately gated credit companion, and the module-native series amendment in `standing-commitments-spec.md`. The former “counts-only standing with no additional Solidity” conclusion is superseded. Garden-to-garden routing, transferable vouchers/exchange execution, relative-pricing enforcement, protocol-consumed standing, and succession verbs remain later-roadmap seams. Narrative surfaces must connect those seams to this architecture while never presenting them as shipped.
 >
-> **Amendment 2026-08-01 (approved bilateral-exchange addition — second same-day amendment; direct consent hardened 2026-08-03)**: PRD-649's architecture freeze reopens for exactly one additive module function and re-closes with this amendment set (plan Decision Log #41 / register #75). `acceptExchange(uint256 exchangeCommitmentId)` atomically accepts an Offer×Offer pair. Its argument is commitment B, created after A with `B.counterCommitmentId == A`; the immutable one-way reference means A never points back to B. The caller must be A's creator. B must have been created directly by B's creator, never by a steward through `StewardCaptured` / `onBehalfOf`, and A's creator consents by calling. These two direct creator actions are stricter than either claim gate, so this path is valid for Open and ApprovalGated commitments on both sides and never consults the ApprovalGated operator path.
+> **Amendment 2026-08-01 (approved bilateral-exchange addition, second same-day amendment; direct consent hardened 2026-08-03)**: PRD-649's architecture freeze reopens for exactly one additive module function and re-closes with this amendment set (plan Decision Log #41 / register #75). `acceptExchange(uint256 exchangeCommitmentId)` atomically accepts an Offer×Offer pair. Its argument is commitment B, created after A with `B.counterCommitmentId == A`; the immutable one-way reference means A never points back to B. The caller must be A's creator. B must have been created directly by B's creator, never by a steward through `StewardCaptured` / `onBehalfOf`, and A's creator consents by calling. These two direct creator actions are stricter than either claim gate, so this path is valid for Open and ApprovalGated commitments on both sides and never consults the ApprovalGated operator path.
 >
 > Preconditions are fail-closed and named: B must carry a non-zero counterpart that resolves to an existing same-pool A (`ExchangeCounterpartMismatch`); both directions must be Offer (`ExchangeDirectionInvalid`); both on-chain states must be Offered (`ExchangeStateInvalid`); creators must differ (`SelfExchange`); both stored claim types must be Individual (`ExchangeClaimTypeUnsupported`); and B must be direct-created (`ExchangeCreatorConsentRequired`); and both sides must be free, because one pooled `gardenContext` covers both acceptances and a priced side would record a single garden as payer for a two-person trade (`ExchangeConsiderationUnsupported`, register #90). The Offer-B creation transaction already checks A's direction/state/claim type/creator/reservation before any B mutation, and `acceptExchange` repeats every mutable predicate. Every ordinary acceptance predicate then runs independently for A and B, including the conditional Open-cycle rule when `cycleId != 0`, creator-identity exclusions, and exact class quota/reservation. If either side fails, the entire transaction reverts.
 >
@@ -45,9 +60,9 @@
 >
 > **Review hardening 2026-08-03 (consent, transaction ordering, root identity, and index namespace).** A direct Individual Offer B may name A for bilateral acceptance only when B is created by its own creator: `StewardCaptured` / non-zero `onBehalfOf` creation is rejected for this path, and `acceptExchange` repeats the B-kind guard before mutation. In the same `createCommitment` transaction, before allocating/storing B or registering its class, the module revalidates A as a same-pool, Offered, Individual Offer owned by someone other than B's creator with its exact full class still Committed to A's creator; the app's preflight remains early feedback, not the safety boundary. Protocol registration is bound to the non-zero canonical `rootGarden` supplied at initialization and rejects any other garden before writing `protocolPoolId`. Each emitted `CommitmentAccepted` independently sweeps its bounded request index, so exchange acceptance cannot leave an unrelated claim request Pending. The initial indexer supports exactly one canonical UUPS `CommitmentPoolingModule` proxy per chain; its chain-scoped entity IDs rely on that stable proxy identity, and config rejects a second/replacement proxy unless a future migration defines a new namespace and full-replay plan. Saved Offer `moduleAddress` keeps client links fail-closed against the configured proxy and does not authorize concurrent multi-module indexing.
 >
-> **Review hardening 2026-08-03 (creation-order replay and root backfill).** A commitment lifecycle event that arrives at the indexer before `CommitmentCreated` is stored as a typed, event-keyed pending projection and consumes neither the placeholder lifecycle cursor nor any state-derived delta. Creation supplies the immutable pool/cycle/series/lead/Need facts and atomically drains that commitment's explicit pending index in block/log order through the same lifecycle helper, so reverse delivery converges for live count, series outcome, PoolMemberHistory, attribution confirmation, and Need lineage. Operationally, the root GardenAccount receives exactly one Protocol pool; the 13-garden enumeration records that normalized root as `SKIPPED_PROTOCOL_ROOT` and submits Garden-type registrations only for the 12 non-root gardens. *(Count language superseded 2026-08-11: the backfill enumerates live GardenToken accounts at execution — the 2026-08-08 finalized census found 18 with root token 0 — and no count is frozen into the runbook.)*
+> **Review hardening 2026-08-03 (creation-order replay and root backfill).** A commitment lifecycle event that arrives at the indexer before `CommitmentCreated` is stored as a typed, event-keyed pending projection and consumes neither the placeholder lifecycle cursor nor any state-derived delta. Creation supplies the immutable pool/cycle/series/lead/Need facts and atomically drains that commitment's explicit pending index in block/log order through the same lifecycle helper, so reverse delivery converges for live count, series outcome, PoolMemberHistory, attribution confirmation, and Need lineage. Operationally, the root GardenAccount receives exactly one Protocol pool; the 13-garden enumeration records that normalized root as `SKIPPED_PROTOCOL_ROOT` and submits Garden-type registrations only for the 12 non-root gardens. *(Count language superseded 2026-08-11: the backfill enumerates live GardenToken accounts at execution, the 2026-08-08 finalized census found 18 with root token 0, and no count is frozen into the runbook.)*
 >
-> **Review hardening 2026-08-03 (terminal capacity and late member-history facts).** Cancelling or expiring an unaccepted Offer releases the class and provider slot reserved at creation exactly once; an unaccepted Request still has no registry effect. Indexer terminal state projection no longer assumes acceptance and frozen-roster facts have already arrived: `CommitmentAccepted`, contributor mutations, and `ContributorRosterFrozen` all invoke an idempotent terminal-member-history reconciler. It applies the lead's current terminal outcome only after acceptance facts exist and applies Fulfilled contributor/receiver history only after the frozen active roster is fully materialized, so a reverse-delivered Fulfilled event cannot permanently omit history counters.
+> **Review hardening 2026-08-03 (terminal capacity and late member-history facts).** Canceling or expiring an unaccepted Offer releases the class and provider slot reserved at creation exactly once; an unaccepted Request still has no registry effect. Indexer terminal state projection no longer assumes acceptance and frozen-roster facts have already arrived: `CommitmentAccepted`, contributor mutations, and `ContributorRosterFrozen` all invoke an idempotent terminal-member-history reconciler. It applies the lead's current terminal outcome only after acceptance facts exist and applies Fulfilled contributor/receiver history only after the frozen active roster is fully materialized, so a reverse-delivered Fulfilled event cannot permanently omit history counters.
 >
 > **Architecture closure 2026-08-03 (replay, retry, persistence, and wind-down).** The normative
 > closure inventory is `architecture-closure-matrices.md`. It assigns all 54 indexed events,
@@ -65,23 +80,23 @@
 
 > **Amendment 2026-08-02 (approved structural protocol-team confirmation fallback; pre-build)**: a commitment may explicitly set `protocolFallbackEnabled = true` at creation or through the pre-acceptance `setConfirmerRule` call. That selection permits wearers of the **protocol (root) garden's current steward or owner Hats** to call the existing `confirmFulfillmentAsFallback(commitmentId, reason)` on the commitment in **any** pool, not only the protocol pool. This is the structural escape hatch for the pilot's small, newly established gardens, where the same person frequently seeds a commitment and then works it, leaving no eligible confirmer inside that garden.
 >
-> The anti-farming spine is explicitly preserved. The mandatory `reason` still applies and is still emitted. **Contributor exclusion is unchanged and absolute**: a protocol steward who is a frozen contributor on the commitment is blocked by the same `SelfConfirmation` predicate as anyone else, so the protocol fallback can never be used to confirm one's own work. It is a separate *fallback* path only — it never satisfies a named-confirmer threshold and never substitutes for the direction-aware default (Offer recipient; Request creator).
+> The anti-farming spine is explicitly preserved. The mandatory `reason` still applies and is still emitted. **Contributor exclusion is unchanged and absolute**: a protocol steward who is a frozen contributor on the commitment is blocked by the same `SelfConfirmation` predicate as anyone else, so the protocol fallback can never be used to confirm one's own work. It is a separate *fallback* path only, it never satisfies a named-confirmer threshold and never substitutes for the direction-aware default (Offer recipient; Request creator).
 >
 > **The selection solves reachability instead of merely resolving incidents.** Ordinary named/default reachability is still evaluated first after excluding every contributor. When that ordinary path is unreachable, `protocolFallbackEnabled` satisfies the structural Ready predicate only if the module has registered exactly one `PoolType.Protocol` pool and stored its ID in `protocolPoolId`; caller eligibility is then checked against that registered pool's *current* garden Hats at confirmation time. An unselected commitment never silently depends on the Green Goods team. Enabling the flag while `protocolPoolId == 0` reuses `ModuleNotReady` and changes no state.
 >
-> **Local and protocol authority remain distinguishable.** `confirmFulfillmentAsFallback` checks the commitment pool's current steward/owner Hats first and records `PoolFallback`; only then may an opted-in protocol-pool steward/owner record `ProtocolFallback`. A dual-role caller is therefore classified by the narrower local authority. The module owner is not a fulfillment confirmer through either path. `CommitmentFulfilled` emits the confirmer and `ConfirmationPath`, and app/indexer surfaces render `ProtocolFallback` as **“confirmed by Green Goods team — fallback”** rather than as an ordinary counterparty or local-garden confirmation. Recorded as plan Decision Log #44 / register #79.
+> **Local and protocol authority remain distinguishable.** `confirmFulfillmentAsFallback` checks the commitment pool's current steward/owner Hats first and records `PoolFallback`; only then may an opted-in protocol-pool steward/owner record `ProtocolFallback`. A dual-role caller is therefore classified by the narrower local authority. The module owner is not a fulfillment confirmer through either path. `CommitmentFulfilled` emits the confirmer and `ConfirmationPath`, and app/indexer surfaces render `ProtocolFallback` as **“confirmed by Green Goods team, fallback”** rather than as an ordinary counterparty or local-garden confirmation. Recorded as plan Decision Log #44 / register #79.
 
-> **Amendment 2026-08-08 (approved payer-identity correction; supersedes the payer half of the 2026-07-30 PRD-759 lock)**: settlement follows the ask, not the delivery. The commitment record gains an immutable `address payerGarden` beside `providerGarden`, and it — never `providerGarden` — is the garden whose registered Celo Safe owes the declared consideration.
+> **Amendment 2026-08-08 (approved payer-identity correction; supersedes the payer half of the 2026-07-30 PRD-759 lock)**: settlement follows the ask, not the delivery. The commitment record gains an immutable `address payerGarden` beside `providerGarden`, and it, never `providerGarden`, is the garden whose registered Celo Safe owes the declared consideration.
 >
-> **Where it is stored.** A **Request** stores `pools[poolId].garden` at creation: the asker is the pool itself, so the payer is known before anyone claims and acceptance must never overwrite it. An **Offer** leaves it zero until acceptance, then stores the claiming `gardenContext`: nobody owes anything until the Offer is taken up. Garden-internal commitments in both directions resolve `payerGarden == providerGarden`, so every existing single-garden pool is behaviourally unchanged — that equality is the backwards-compatibility guard, and `test/unit/CommitmentPoolingPayer.t.sol` asserts it directly.
+> **Where it is stored.** A **Request** stores `pools[poolId].garden` at creation: the asker is the pool itself, so the payer is known before anyone claims and acceptance must never overwrite it. An **Offer** leaves it zero until acceptance, then stores the claiming `gardenContext`: nobody owes anything until the Offer is taken up. Garden-internal commitments in both directions resolve `payerGarden == providerGarden`, so every existing single-garden pool is behaviourally unchanged, that equality is the backwards-compatibility guard, and `test/unit/CommitmentPoolingPayer.t.sol` asserts it directly.
 >
-> **Why it was wrong.** The provider-pays binding assumed the asker and the doer are the same account. That holds in every garden pool and fails in the protocol pool, whose whole purpose is that they differ, so both intended protocol-pool flows inverted: a protocol Request ("run this event", "complete this survey") made the *claiming garden* pay its own gardeners, and a protocol Offer (technical support, onboarding) was unpayable in the other direction. `providerGarden` keeps its existing meaning — EAS recipient scope and the provider-role/roster boundary — and simply stops being the payer.
+> **Why it was wrong.** The provider-pays binding assumed the asker and the doer are the same account. That holds in every garden pool and fails in the protocol pool, whose whole purpose is that they differ, so both intended protocol-pool flows inverted: a protocol Request ("run this event", "complete this survey") made the *claiming garden* pay its own gardeners, and a protocol Offer (technical support, onboarding) was unpayable in the other direction. `providerGarden` keeps its existing meaning, EAS recipient scope and the provider-role/roster boundary, and simply stops being the payer.
 >
-> **The declared-reward struct becomes `DeclaredConsideration`**, with direction implied by `payerGarden` rather than by the struct. Every `Reward*` identifier gains a matching `Consideration*` name: the struct itself, the rail enum, the commitment field and its paid flag, the `*Declared` and `*Paid` events, the pre-acceptance setter, the payout recorder, and the four legacy `RewardAlreadyRecorded` / `RewardNotDeclared` / `RewardRailMismatch` / `InvalidRewardConfiguration` errors. Settlement's undeployed ordinal-zero kind moves with it from `ContributorReward` to `ContributorConsideration`; the sibling institutional kind is `GardenBeneficiary`. Human-facing “reward” and “support” copy remains presentation vocabulary. `amount == 0` means the commitment is **free**, which is the default and remains fully valid — an unpriced Offer still records its payer and creates no settlement plan.
+> **The declared-reward struct becomes `DeclaredConsideration`**, with direction implied by `payerGarden` rather than by the struct. Every `Reward*` identifier gains a matching `Consideration*` name: the struct itself, the rail enum, the commitment field and its paid flag, the `*Declared` and `*Paid` events, the pre-acceptance setter, the payout recorder, and the four legacy `RewardAlreadyRecorded` / `RewardNotDeclared` / `RewardRailMismatch` / `InvalidRewardConfiguration` errors. Settlement's undeployed ordinal-zero kind moves with it from `ContributorReward` to `ContributorConsideration`; the sibling institutional kind is `GardenBeneficiary`. Human-facing “reward” and “support” copy remains presentation vocabulary. `amount == 0` means the commitment is **free**, which is the default and remains fully valid, an unpriced Offer still records its payer and creates no settlement plan.
 >
-> **Paired acceptance is barter, and the module now enforces it.** `acceptExchange` derives one `gardenContext` from the pool and passes it to both acceptances, so a priced side would store that single garden as payer for a trade between two individuals — in the protocol pool that would silently bill the protocol Safe for both halves. Because a person may belong to several gardens, the current ABI cannot authenticate a per-side payer, so exchange eligibility rejects a non-zero consideration on either side with `ExchangeConsiderationUnsupported(commitmentId, amount)`, checked before either side mutates. Priced bilateral exchange needs an explicit authenticated payer context and is deliberately out of scope for August.
+> **Paired acceptance is barter, and the module now enforces it.** `acceptExchange` derives one `gardenContext` from the pool and passes it to both acceptances, so a priced side would store that single garden as payer for a trade between two individuals, in the protocol pool that would silently bill the protocol Safe for both halves. Because a person may belong to several gardens, the current ABI cannot authenticate a per-side payer, so exchange eligibility rejects a non-zero consideration on either side with `ExchangeConsiderationUnsupported(commitmentId, amount)`, checked before either side mutates. Priced bilateral exchange needs an explicit authenticated payer context and is deliberately out of scope for August.
 >
-> **Who receives follows who claimed (register #91).** The protocol pool asks for two different kinds of thing, and `claimType` separates them: garden-scoped work — running an event, a garden-scoped survey — is claimed by an external garden through `ClaimType.Garden`, while individual work is claimed by a gardener through `ClaimType.Individual`. Settlement follows that: a **Request** claimed by a garden pays one recipient, that garden's registered Celo Safe; a **Request** claimed by an individual pays contributor accounts; and an **Offer** always pays contributors, because its claimant is the payer. The full declared amount goes to the beneficiary Safe, so `gardenRetainedAmount` is zero for that shape; retention remains meaningful only for garden-internal contributor plans. Pooling now enforces both sides of the institutional boundary: garden pools reject Garden claims and a protocol garden cannot claim its own Garden-scoped Request (`GardenClaimMustBeExternal`), which would otherwise create a Safe-to-itself settlement.
+> **Who receives follows who claimed (register #91).** The protocol pool asks for two different kinds of thing, and `claimType` separates them: garden-scoped work, running an event, a garden-scoped survey, is claimed by an external garden through `ClaimType.Garden`, while individual work is claimed by a gardener through `ClaimType.Individual`. Settlement follows that: a **Request** claimed by a garden pays one recipient, that garden's registered Celo Safe; a **Request** claimed by an individual pays contributor accounts; and an **Offer** always pays contributors, because its claimant is the payer. The full declared amount goes to the beneficiary Safe, so `gardenRetainedAmount` is zero for that shape; retention remains meaningful only for garden-internal contributor plans. Pooling now enforces both sides of the institutional boundary: garden pools reject Garden claims and a protocol garden cannot claim its own Garden-scoped Request (`GardenClaimMustBeExternal`), which would otherwise create a Safe-to-itself settlement.
 >
 > **Scope of the freeze exception.** This is a deliberate, bounded exception to Decision Log #51 / register #86 / PRD-796's "every event byte-identical" freeze: `CommitmentAccepted` and `CommitmentCreated` each gain one trailing `payerGarden` argument; the consideration rename lands; `ExchangeConsiderationUnsupported`, `GardenClaimRequiresProtocolPool`, and `GardenClaimMustBeExternal` are added; and the undeployed settlement interface gains `GardenBeneficiary` plus `prepareGardenBeneficiaryPayout` while ordinal-zero contributor naming becomes `ContributorConsideration`. `CommitmentCreated` carries payer rather than leaving it derivable because reverse delivery may project a commitment before `PoolRegistered` and there is no bounded backfill index. No new `FundingRoute` is introduced: the read model derives flow from `payerGarden` vs `providerGarden` and the protocol garden. Voucher, custody, backing, federation, and redemption remain untouched.
 >
@@ -137,7 +152,7 @@ Settled for v1 unless explicitly revised. Numbers in parentheses reference the l
 5. **EAS bridge** (register #5). `WorkApprovalResolver.onAttest` calls `module.onWorkDecision(...)` for both approved and rejected decisions in try/catch (non-blocking, module optional), mirroring the existing GAP side effect (`packages/contracts/src/resolvers/WorkApproval.sol:179-183`). Steward-callable `syncWorkDecisions` is the catch-up fallback. Work attestations cannot carry commitment refs (schema immutable, `reports/corrections-log.md` H2), so linkage is module-side: an active contributor, accountable lead, or resolved pool steward links workUID to commitmentId before a roster freeze. The module applies the deterministic latest valid decision and freezes that effective credit at ReadyForConfirmation.
 6. **v3 authorship split** (register #7). Baseline assessment: evaluator OR operator (analog capture preserved, matches today's `packages/contracts/src/resolvers/Assessment.sol:114-121`). Delta/re-assessment and technical assessment: Evaluator Hat only. Community testimony: Community Hat only (`packages/contracts/src/interfaces/IGardenAccessControl.sol:45` provides `isCommunity`).
 7. **Protocol pool = root garden pool** (register #8). The root garden (`packages/contracts/deployments/42161-latest.json:40-43`: `0xf401f34378384713222d1d21f63359cc4E8a858a`, tokenId 0) anchors the protocol pool with `poolType = Protocol`. Cross-garden claiming uses one canonical identity formula: Individual claim → `claimant = requestedBy = msg.sender`; Garden claim → `claimant = gardenContext` (the GardenAccount) and `requestedBy = msg.sender` (its authenticated operator/owner). Neither identity may equal the commitment creator; ApprovalGated acceptance rechecks the stored requester. The creation-time `claimType` is immutable eligibility and must equal the runtime claim `kind`. Protocol-pool stewardship reuses root-garden Hats.
-8. **Considerations are references; contributor payment is a garden-accounted plan** (register #18, superseded for group settlement by registers #63–#67). A commitment carries an explicit consideration rail and amount. `ArbitrumExternal` also stores its exact source and token for the existing operator-recorded jar/treasury reference path. `CeloSettlement` stores zero source/token sentinels because pooling has no canonical-G$ configuration; the SettlementModule derives and stores both its write-once `gDollarToken` and the commitment's `payerGarden` Safe as payer (register #90) — known at creation for a Request, at acceptance for an Offer. That rail is ineligible for `recordConsiderationPaid`; the payer garden's Safe funds a conserved parent plan whose shape follows who claimed (register #91) — one `GardenBeneficiary` row for a Garden-claimed Request, otherwise contributor child payouts with an explicit retained amount, and retention forced to zero whenever payer and provider differ. Zero CookieJar changes; jars remain pull-based (`packages/contracts/src/modules/CookieJar.sol:243-296`).
+8. **Considerations are references; contributor payment is a garden-accounted plan** (register #18, superseded for group settlement by registers #63–#67). A commitment carries an explicit consideration rail and amount. `ArbitrumExternal` also stores its exact source and token for the existing operator-recorded jar/treasury reference path. `CeloSettlement` stores zero source/token sentinels because pooling has no canonical-G$ configuration; the SettlementModule derives and stores both its write-once `gDollarToken` and the commitment's `payerGarden` Safe as payer (register #90), known at creation for a Request, at acceptance for an Offer. That rail is ineligible for `recordConsiderationPaid`; the payer garden's Safe funds a conserved parent plan whose shape follows who claimed (register #91), one `GardenBeneficiary` row for a Garden-claimed Request, otherwise contributor child payouts with an explicit retained amount, and retention forced to zero whenever payer and provider differ. Zero CookieJar changes; jars remain pull-based (`packages/contracts/src/modules/CookieJar.sol:243-296`).
 9. **Claim mode per commitment** (register #19). Open claim vs approval gated, set at seeding. App-level defaults: protocol pool prefills ApprovalGated, garden campaign commitments prefill Open. The module stores what is passed.
 10. **Lightweight evidence** (register #20). `EvidenceAttached(commitmentId, cid, attacher)` module event, offline-queueable. For SupportService and StewardCaptured commitments, counterparty confirmation IS the review; no separate approval step. DomainImpact keeps the full Work to WorkApproval path.
 11. **Schema registration is the first deployable PR chain of the August track** (register #26), via the standalone badge-schemas-style path (`packages/contracts/script/deploy/badge-schemas.ts`, `packages/contracts/script/DeployBadgeSchema.s.sol`), never via `--update-schemas` (which re-registers and overwrites all existing schema artifact keys, `packages/contracts/script/Deploy.s.sol:122-151`). The same first contracts PR may begin with non-deployable RED ABI/storage/event tests and `CommitmentPoolingBounds.t.sol`; those tests freeze the five bounded constants before any bounded module loop turns GREEN. This ordering does not authorize a deployment or make an unfrozen provisional value part of the ABI.
@@ -145,7 +160,7 @@ Settled for v1 unless explicitly revised. Numbers in parentheses reference the l
 13. **Post-MVP garden-to-garden is reserved, not implemented**. `counterpartyPoolId` and `counterpartyGardenAccount` exist as reserved struct fields (always zero in MVP) so the L3 amendment is additive.
 14. **Anti-farming posture from day one**: direction-aware independent confirmation (Offer recipient; Request creator), contributor self-confirmation blocked on both ordinary and steward-fallback paths (mirrors `SelfAttestation`, `packages/contracts/src/resolvers/WorkApproval.sol:153-156`), operator fallback requires a visible reason, concurrent open-commitment caps in the register, and disputes restore an explicitly stored prior state.
 15. **Protocol-pool parity, not a settlement fork** (register #69). Protocol-pool commitments use the same provider-garden payout-plan lifecycle as garden-pool commitments after Fulfilled. The app may expose those existing plan writes from indexed state, but core fulfillment never synchronously moves value or creates a browser-local settlement attempt. Discretionary ProtocolToGarden funding remains an independently authorized settlement action and never changes commitment state.
-16. **Valuation is a recorded term, never protocol arithmetic** (register #71, amendment 2026-08-01). `declaredUnitValue`/`declaredValueBasis` state one unit's relative value against a named basis as commitment terms — settable at creation, steward-adjustable pre-acceptance, immutable after. Valid with `ConsiderationRail.None`. No transition, cap, quota, recognition weight, or settlement amount is derived from it on-chain; the app pre-fills `consideration.amount` from it as a suggestion only. Cross-commitment value aggregation exists only per-exact-basis at the read-model layer. This realizes the GE "valuing" primitive as data while relative-pricing execution stays reserved for the transferable-voucher layer (§6.2).
+16. **Valuation is a recorded term, never protocol arithmetic** (register #71, amendment 2026-08-01). `declaredUnitValue`/`declaredValueBasis` state one unit's relative value against a named basis as commitment terms, settable at creation, steward-adjustable pre-acceptance, immutable after. Valid with `ConsiderationRail.None`. No transition, cap, quota, recognition weight, or settlement amount is derived from it on-chain; the app pre-fills `consideration.amount` from it as a suggestion only. Cross-commitment value aggregation exists only per-exact-basis at the read-model layer. This realizes the GE "valuing" primitive as data while relative-pricing execution stays reserved for the transferable-voucher layer (§6.2).
 17. **Exchange-of-commitments is a one-way reference, never a coupling** (register #72, amendment 2026-08-01; creation guard hardened 2026-08-03). `counterCommitmentId` records "made in exchange for" against an existing same-pool commitment at creation and is immutable. Existence, same-pool, and non-self checks run for every reference. When new B is an Offer, `createCommitment` additionally performs the bilateral eligibility check in the same transaction before allocating/storing B or registering its class: B must be Individual and direct (`onBehalfOf == 0`, therefore not `StewardCaptured`); A must still be an Offered Individual Offer with a different creator and its exact full class Committed to A's creator. Afterwards the module never reads the reference except through decision 18's `acceptExchange`; cancellation, expiry, dispute, or fulfillment of either side never transitions the other. Pair views and counterpart-lapsed states are derived app/indexer-side. Atomic swap acceptance remains out of scope with the transferable-voucher layer. (Amended by decision 18, second 2026-08-01 amendment: `acceptExchange` is the sole additive acceptance-time read of the reference and the sole bilateral exception; the post-acceptance no-coupling rule stands unchanged.)
 18. **Bilateral exchange acceptance is atomic; multilateral and transferable exchange stay reserved** (Decision Log #41 / register #75, second amendment 2026-08-01; capacity effects amended 2026-08-02; consent hardened 2026-08-03). `acceptExchange(B)` requires `B.counterCommitmentId == A`, A and B in the same pool, both directions Offer, both states Offered, distinct creators, Individual claim type on both sides, direct creation of B rather than `StewardCaptured` / `onBehalfOf`, and every ordinary per-side cycle and identity predicate. It also verifies that both immutable full-quota classes remain Committed to their creators. Only A's creator calls. B's direct creator consented by creating B and A's creator consents by calling; a steward cannot consent for B's represented gardener, so neither claim mode invokes the ApprovalGated operator path. B's creator accepts A and A's creator accepts B; both ordinary acceptance events, one `ContributorAdded` lead event per side, and the `ExchangeAccepted` marker succeed or revert together. Each ordinary acceptance event independently resolves any matching request and supersedes every other still-Pending indexed request for that commitment, even when no matching request exists. Both classes and lead-provider slots are already committed from Offer creation, so acceptance performs no second registry mutation and does not reapply provider-cap headroom. A later cap reduction constrains only a new `commitUnits` reservation; it cannot strand an already-reserved Offer. Thereafter decision 17's lifecycle-independence rule applies per side; no cross-side arithmetic or transition exists. The transferable and multilateral layer remains design-only in `exchange-architecture-brief.md`.
 19. **An Offer used over time has a module-native series, not an inferred grouping** (Decision Log #46 / register #81, amendment 2026-08-02). `CommitmentSeries` is the internal durable pool-scoped Offer identity with direct-holder authorship, prospective metadata, and Active/Resting/Retired lifecycle. A validated non-zero `commitmentSeriesId` links ordinary immutable instances; zero preserves Offer once. No cross-pool merge, holder transfer, or automatic obligation creation exists.
@@ -187,7 +202,7 @@ On-chain enum: `PoolState { None, NotReady, Ready, Open, Paused, Closed, Compost
 | (create) -> NotReady | on-chain | `onGardenMinted(garden)` (GardenToken-only, idempotent) or `registerPool(garden, poolType)` (backfill + protocol pool). Event `PoolRegistered`. |
 | NotReady -> Ready | on-chain | `markPoolReady(poolId)`, requires non-empty charter CID and a non-zero register provider-open-commitment cap. Event `PoolReady`. App additionally requires one current non-revoked Baseline assessment for the pool garden before offering the action. |
 | Ready -> Open | on-chain | `openPool(poolId)`. Event `PoolOpened`. |
-| Open <-> Paused | on-chain | `pausePool(poolId, reasonCID)` / `resumePool(poolId)`. `reasonCID` is mandatory and emitted in `PoolPaused`; the indexer keeps it as the current pause reason until resume. |
+| Open &lt;-> Paused | on-chain | `pausePool(poolId, reasonCID)` / `resumePool(poolId)`. `reasonCID` is mandatory and emitted in `PoolPaused`; the indexer keeps it as the current pause reason until resume. |
 | Open or Paused -> Closed | on-chain | `closePool(poolId)` requires `Pool.liveCommitmentCount == 0` and `Pool.nonTerminalCycleCount == 0`; otherwise it reverts `PoolHasLiveCommitments` or `PoolHasNonTerminalCycles`. A pool-level pause preserves the wind-down path: cancel/expire/resolve every live commitment, then cancel or compost every cycle. A module-wide pause preserves commitment cancel/expire/resolve only and must be lifted by its owner before cycle/pool lifecycle writes resume. Event `PoolClosed`. |
 | Closed -> Composted | on-chain | `compostPool(poolId)`. Event `PoolComposted`. |
 | Composted -> Ready or Open | on-chain | `reopenPool(poolId, toOpen)`. Event `PoolReopened`. |
@@ -203,21 +218,21 @@ On-chain enum: `CycleState { None, Seeded, Open, Reconciled, Composted, Cancelle
 | Seeded -> Open | on-chain | `openCycle(cycleId, allocation, recognitionPolicy)`. The six allocation-class bps and two recognition-policy bps each sum to 10000; the call stores both immutable snapshots and emits them in `CycleOpened`. |
 | Open -> InProgress | derived | Indexer/app: cycle is Open on-chain AND (first `CommitmentAccepted` with this cycleId OR block time >= startTime). |
 | InProgress -> Reviewing | derived | Indexer/app: cycle Open on-chain AND block time > endTime, OR all cycle commitments in terminal or ReadyForConfirmation states. |
-| Reviewing <-> InProgress | derived | New `EvidenceAttached` / `WorkLinked` / `ApprovedWorkCounted` on a cycle commitment while still Open on-chain flips back. |
-| Reviewing -> Reconciled | on-chain | `closeCycle(cycleId)` (the reconcile act) requires `liveCommitmentCount == 0`; every cycle-scoped commitment must already be Fulfilled, Cancelled, or Expired. Event `CycleClosed`. Commitment-level `Reconciled` derivation hangs off this event (5.3). |
+| Reviewing &lt;-> InProgress | derived | New `EvidenceAttached` / `WorkLinked` / `ApprovedWorkCounted` on a cycle commitment while still Open on-chain flips back. |
+| Reviewing -> Reconciled | on-chain | `closeCycle(cycleId)` (the reconcile act) requires `liveCommitmentCount == 0`; every cycle-scoped commitment must already be Fulfilled, `Cancelled`, or Expired. Event `CycleClosed`. Commitment-level `Reconciled` derivation hangs off this event (5.3). |
 | Reconciled -> Composted | on-chain | `compostCycle(cycleId)`. Event `CycleComposted`. |
-| Draft -> Cancelled | off-chain | Discard the Admin IndexedDB draft; no chain state or event exists. |
-| Seeded/Open/InProgress -> Cancelled | on-chain | `cancelCycle(cycleId, reasonCID)` only when `liveCommitmentCount == 0`; event `CycleCancelled`. InProgress is derived from on-chain Open, so the same function covers it. |
+| Draft -> `Cancelled` | off-chain | Discard the Admin IndexedDB draft; no chain state or event exists. |
+| Seeded/Open/InProgress -> `Cancelled` | on-chain | `cancelCycle(cycleId, reasonCID)` only when `liveCommitmentCount == 0`; event `CycleCancelled`. InProgress is derived from on-chain Open, so the same function covers it. |
 | Composted -> Draft/Seeded/Open (next cycle) | on-chain | A fresh `seedCycle` on the same pool. Succession is derived by pool ordering; no on-chain predecessor pointer. |
 
-Concurrency invariant: a pool may have **one open Season** and any number of open Campaigns. `Pool.openSeasonCycleId` is the bounded O(1) Season guard: opening a Season requires it to be zero and stores the cycle ID; closing or cancelling that open Season clears it. Campaign open/close never reads or writes that field and no contract function enumerates cycles. Multiple Seeded Seasons may exist, but only one can become Open.
+Concurrency invariant: a pool may have **one open Season** and any number of open Campaigns. `Pool.openSeasonCycleId` is the bounded O(1) Season guard: opening a Season requires it to be zero and stores the cycle ID; closing or canceling that open Season clears it. Campaign open/close never reads or writes that field and no contract function enumerates cycles. Multiple Seeded Seasons may exist, but only one can become Open.
 
 Pool closure is also O(1). Every successful `createCommitment` increments
 `Pool.liveCommitmentCount`, including Requests and cycle-less Offers. The same reversible
-commitment transition helper decrements it exactly once on Fulfilled, Cancelled, or Expired;
+commitment transition helper decrements it exactly once on Fulfilled, `Cancelled`, or Expired;
 Expired -> Disputed re-increments it and the next terminal resolution decrements it again.
 `seedCycle` increments `Pool.nonTerminalCycleCount`. A cycle decrements that count exactly once
-when it first becomes Cancelled or Composted; Reconciled remains non-terminal for pool closure
+when it first becomes `Cancelled` or Composted; Reconciled remains non-terminal for pool closure
 until it is composted. Replays and invalid transitions never change either counter.
 
 ### 5.3 Commitment
@@ -244,17 +259,17 @@ state permits.
 | Accepted -> Active | derived | First `WorkLinked` or `EvidenceAttached` after acceptance. |
 | Active -> EvidenceSubmitted | derived | Any `EvidenceAttached` or `WorkLinked` event. |
 | EvidenceSubmitted -> PartiallyApproved | derived | `ApprovedWorkCounted` events: at least one requirement counter above zero while any requirement remains below its required count. |
-| PartiallyApproved <-> EvidenceSubmitted | derived | New evidence/work after partial approvals flips forward; the counter events flip back. |
+| PartiallyApproved &lt;-> EvidenceSubmitted | derived | New evidence/work after partial approvals flips forward; the counter events flip back. |
 | -> ReadyForConfirmation | on-chain | Three paths, all requiring `totalVerifiedCredits > 0` as the pre-fulfillment verified-credit predicate, requiring an Open cycle when `cycleId != 0` (cycle-less commitments use the immutable protocol 20/80 policy for contributor recognition and payout defaults only), proving every active linked Work is current against `WorkApprovalResolver.latestDecisionSequence`, freezing both the contributor roster and contribution-credit accounting, and emitting `ContributorRosterFrozen` before `CommitmentReadyForConfirmation`: (a) automatic inside `onWorkDecision`, `syncWorkDecisions`, or the one-time `attachAssessment` call once every requirement reaches its non-zero count and any declared assessment is attached; (b) `submitForConfirmation(commitmentId)` only for SupportService, StewardCaptured, or SeasonCampaign commitments with `requirements.length == 0`, with >= 1 pre-freeze evidence record and any declared assessment attached; DomainImpact can never use this path; (c) `markReadyForConfirmation(commitmentId, reason)` steward override, reason emitted. The override may bypass requirement counts, never the recognition-policy, verified-credit, or linked-Work freshness prerequisites. All paths require either an ordinary named/default threshold that remains reachable after excluding every contributor, or an explicitly enabled protocol fallback backed by a registered `protocolPoolId`. |
 | ReadyForConfirmation -> Fulfilled | on-chain | `confirmFulfillment(commitmentId)` by a named confirmer or the direction-aware default (Offer recipient; Request creator), where a GardenAccount default resolves to that garden's operator/owner Hat wearers as direct callers rather than an ERC-6551 `execute`; each confirmation emits `ConfirmationRecorded`; reaching threshold N emits `CommitmentFulfilled(..., confirmer, Ordinary, "")`. Every frozen contributor is excluded from every confirmation path. `confirmFulfillmentAsFallback(commitmentId, reason)` is available only while that ordinary path is unreachable after contributor exclusion; it requires a current local garden steward/owner and emits `PoolFallback`, or, only when `protocolFallbackEnabled`, a current protocol-garden steward/owner and emits `ProtocolFallback`. Both require a reason and reject contributors. Local authority is tested first for dual-role callers, and module ownership alone grants neither confirmation path. Register converts the lead provider's units (`UnitsFulfilled`). |
 | Fulfilled -> Reconciled | derived | `CycleClosed` for the commitment's cycleId; cycle-less commitments (cycleId == 0) derive Reconciled from `PoolClosed`. |
-| -> Cancelled | on-chain | `cancelCommitment(commitmentId, reasonCID)` from Offered/Requested (creator or steward) and Accepted (steward only; derived Active/PartiallyApproved are on-chain Accepted). Event `CommitmentCancelled`. An Offered Offer releases exactly `targetUnits` and its provider slot because creation already committed them; an unaccepted Request has no committed units and emits no register release; Accepted Offers and Requests release exactly `targetUnits`. Not allowed from ReadyForConfirmation except via dispute resolution. Envio uses the commitment request index to mark any still-Pending claim requests Superseded with terminal reason `COMMITMENT_CANCELLED`. |
+| -> `Cancelled` | on-chain | `cancelCommitment(commitmentId, reasonCID)` from Offered/Requested (creator or steward) and Accepted (steward only; derived Active/PartiallyApproved are on-chain Accepted). Event `CommitmentCancelled`. An Offered Offer releases exactly `targetUnits` and its provider slot because creation already committed them; an unaccepted Request has no committed units and emits no register release; Accepted Offers and Requests release exactly `targetUnits`. Not allowed from ReadyForConfirmation except via dispute resolution. Envio uses the commitment request index to mark any still-Pending claim requests Superseded with terminal reason `COMMITMENT_CANCELLED`. |
 | -> Expired | on-chain | `expireCommitment(commitmentId)`, permissionless, allowed once block time > dueDate (or the cycle endTime when dueDate == 0), from Offered/Requested/Accepted/ReadyForConfirmation. Event `CommitmentExpired`. An Offered Offer releases exactly `targetUnits` and its provider slot; an unaccepted Request emits no register release; Accepted/ReadyForConfirmation Offers and Requests release exactly `targetUnits`. Envio marks any still-Pending indexed claim requests Superseded with terminal reason `COMMITMENT_EXPIRED`. |
 | -> Disputed | on-chain | `raiseDispute(commitmentId, reasonCID)` from Accepted/ReadyForConfirmation/Expired (the locked EvidenceSubmitted/PartiallyApproved entries map to on-chain Accepted). Before setting Disputed, the module stores the exact prior state in `preDisputeState`. Raiser: creator, counterparty, named confirmer, or steward. The actor is recorded in the ERC-7201 namespace `green.goods.commitment.disputes.v1`, without changing the frozen commitment tuple. Event `CommitmentDisputed`. |
-| Disputed -> previous state / Fulfilled / Cancelled / Expired | on-chain | `resolveDispute(commitmentId, RestorePrevious / Fulfilled / Cancelled / Expired, reasonCID)` steward-only. `RestorePrevious` restores the stored state. An Expired prior state may only restore Expired or resolve Cancelled; it can never resolve Fulfilled. A Fulfilled resolution first rejects its dispute raiser (`SelfDisputeResolution`) and an unknown pre-upgrade actor (`UnknownDisputeRaiser`). The raising steward may still cancel, expire, or restore the previous state. A legacy dispute must be restored and re-raised to record an actor before fulfillment; successful resolution clears the actor. It also applies the ordinary anti-farming guard: a resolving steward who is on the current or already-frozen contributor roster reverts `SelfConfirmation`. It then requires the same opened-policy, `totalVerifiedCredits > 0`, and complete linked-Work freshness predicates as ReadyForConfirmation; when the pre-dispute state was not already ReadyForConfirmation, it freezes the roster and contribution-credit accounting and emits `ContributorRosterFrozen` before `DisputeResolved`. Unit effects depend on `preDisputeState`: Fulfilled converts still-committed units; Cancelled/Expired release still-committed units; no resolution releases units that Expired already released. Event `DisputeResolved` carries the restored/final state. |
-| Cancelled/Expired -> Reconciled at cycle close | derived | `CycleClosed` event; no on-chain per-commitment write (no unbounded loops at close). |
+| Disputed -> previous state / Fulfilled / `Cancelled` / Expired | on-chain | `resolveDispute(commitmentId, RestorePrevious / Fulfilled / Cancelled / Expired, reasonCID)` steward-only. `RestorePrevious` restores the stored state. An Expired prior state may only restore Expired or resolve `Cancelled`; it can never resolve Fulfilled. A Fulfilled resolution first rejects its dispute raiser (`SelfDisputeResolution`) and an unknown pre-upgrade actor (`UnknownDisputeRaiser`). The raising steward may still cancel, expire, or restore the previous state. A legacy dispute must be restored and re-raised to record an actor before fulfillment; successful resolution clears the actor. It also applies the ordinary anti-farming guard: a resolving steward who is on the current or already-frozen contributor roster reverts `SelfConfirmation`. It then requires the same opened-policy, `totalVerifiedCredits > 0`, and complete linked-Work freshness predicates as ReadyForConfirmation; when the pre-dispute state was not already ReadyForConfirmation, it freezes the roster and contribution-credit accounting and emits `ContributorRosterFrozen` before `DisputeResolved`. Unit effects depend on `preDisputeState`: Fulfilled converts still-committed units; `Cancelled`/Expired release still-committed units; no resolution releases units that Expired already released. Event `DisputeResolved` carries the restored/final state. |
+| `Cancelled`/Expired -> Reconciled at cycle close | derived | `CycleClosed` event; no on-chain per-commitment write (no unbounded loops at close). |
 
-Fulfillment posture (locked): the party receiving the delivered work confirms by default—Offer recipient/counterparty or Request creator/requester—contributor self-confirmation is blocked, and local garden fallback requires a reason and is also blocked for a steward who is a contributor. When that receiving party is a GardenAccount, the claiming garden's stewards confirm directly: the module resolves the GardenAccount to its operator/owner Hat wearers and accepts those addresses, never an ERC-6551 `execute` from the account itself. A commitment whose ordinary path would be structurally unreachable must explicitly opt into the Green Goods protocol-garden fallback before acceptance; the protocol team is never added silently.
+Fulfillment posture (locked): the party receiving the delivered work confirms by default, Offer recipient/counterparty or Request creator/requester, contributor self-confirmation is blocked, and local garden fallback requires a reason and is also blocked for a steward who is a contributor. When that receiving party is a GardenAccount, the claiming garden's stewards confirm directly: the module resolves the GardenAccount to its operator/owner Hat wearers and accepts those addresses, never an ERC-6551 `execute` from the account itself. A commitment whose ordinary path would be structurally unreachable must explicitly opt into the Green Goods protocol-garden fallback before acceptance; the protocol team is never added silently.
 
 ## 6. Contract Work
 
@@ -288,7 +303,7 @@ One UUPS module that owns the whole commitment-pooling control plane: durable po
 - Steward gate `_requirePoolSteward(poolId)` resolves `pools[poolId].garden` and applies `hatsModule.isStewardOf || isOwnerOf`, falling back to module owner: copy of `_requireOperator` in `packages/contracts/src/modules/Hypercerts.sol:282-287`. `IHatsModule.isOperatorOf` is the deprecated alias that forwards to `isStewardOf` (`packages/contracts/src/modules/Hats.sol:294-296`); the frozen form is `isStewardOf` so this lane and the settlement lane name one predicate. For the protocol pool this resolves to root-garden Hats, so the protocol team stewards it by wearing root-garden Steward hats (register #8). Note the deliberate asymmetry with settlement: the module-owner fallback exists here for pool administration, while settlement's value-moving payout writes have no module-owner bypass.
 - Graceful mint integration: GardenToken wraps `onGardenMinted` in try/catch (`packages/contracts/src/tokens/Garden.sol:421-430` pattern); the module itself is idempotent like `packages/contracts/src/modules/CookieJar.sol:138-141`.
 
-#### Deployed-library architecture (EIP-170) — binding since 2026-08-08
+#### Deployed-library architecture (EIP-170): binding since 2026-08-08
 
 The module's behavior exceeds one contract's 24,576-byte EIP-170 budget (it measured 56,601
 bytes assembled monolithically; evidence in `reports/eip170-size-wall-2026-08-08.md`). The
@@ -304,7 +319,7 @@ future selector must follow the same pattern:
 2. **Only `CommitmentPoolingStorage` declares state.** Libraries hold none and receive
    explicit `mapping(...) storage` references plus a value-typed
    `CommitmentPoolingCommonLib.Env` snapshot built by `CommitmentPoolingBase._env()`.
-   Never introduce a struct-of-mappings "storage handle" — the module's slots are not
+   Never introduce a struct-of-mappings "storage handle", the module's slots are not
    contiguous and no such struct pointer can alias them.
 3. **Counters increment in the shell**: libraries take `next*Id` by value; the shell
    increments only when the returned id equals the passed value, which preserves the
@@ -320,7 +335,7 @@ future selector must follow the same pattern:
    externals.
 6. **Gate**: `bun run check:sizes` (CI-enforced) fails any deployable over 24,576 bytes and
    warns above 90%. The module currently measures 21,198 bytes; new selectors land their
-   weight in libraries (a shell costs a few hundred bytes), so headroom erodes slowly — but
+   weight in libraries (a shell costs a few hundred bytes), so headroom erodes slowly, but
    check the gate output in every contracts PR.
 7. **Deploy/upgrade shape**: `new CommitmentPoolingModule()` in a Foundry script
    auto-deploys and links every library in the same broadcast (~13 extra CREATEs). Etherscan
@@ -1392,7 +1407,7 @@ queued-callback retry.
 |---|---|---|---|
 | Pool | `onGardenMinted` | GardenToken only | idempotent; creates a Garden-type pool in NotReady; reverts `ModulePaused` while the module is paused, which GardenToken's try/catch swallows so minting never blocks, and the missed garden is picked up by the paused `registerPool` backfill |
 | Pool | `registerPool` | Protocol type: module owner · Garden type: garden operator/owner or module owner | callable while module paused; one pool per garden (`PoolExists`); Protocol requires `garden == rootGarden` or reverts `ProtocolGardenMismatch` before any pool/protocol ID write; first exact-root Protocol registration sets write-once `protocolPoolId`, and a second Protocol registration reuses `PoolExists(existingProtocolGarden)`. The one-shot Garden backfill compares normalized addresses and skips `rootGarden`, whose existing Protocol pool satisfies the one-pool-per-garden invariant. Register #104 accepts the unchanged-authority residual: a current root-garden steward can register the root as Garden before the owner registers Protocol, consuming the one-pool slot and blocking later Protocol registration. The reviewed backfill rejects that shape and executes owner-first root Protocol registration, but this increment adds no authority guard. No other operational mutation is un-gated by this exception. |
-| Pool | `setPoolCharter` | steward | — |
+| Pool | `setPoolCharter` | steward |, |
 | Pool | `markPoolReady` | steward | NotReady only; charter CID non-empty; non-zero provider open-commitment cap already set in the register. The app additionally requires one current non-revoked Baseline assessment (v2 or v3, recipient = pool garden, resolver-validated Baseline kind) before enabling this write. |
 | Pool | `openPool` / `pausePool` / `resumePool` / `closePool` / `compostPool` / `reopenPool` | steward | transitions exactly per the §5.1 table; pause reason CID mandatory and indexed until resume. `closePool` additionally requires `liveCommitmentCount == 0` and `nonTerminalCycleCount == 0`; paused state does not remove the cancel/expire/resolve and cancel/compost wind-down path. |
 | Cycle | `seedCycle` | steward | pool Ready or Open; valid time window; allocation is not accepted or stored |
@@ -1462,8 +1477,8 @@ EAS authorship, enforced by the resolvers (§6.4.3), for completeness of the acc
 
 | Attestation | Authorized attester |
 |---|---|
-| Assessment v3 — Baseline | garden evaluator OR operator (analog capture preserved, v2 parity) |
-| Assessment v3 — Delta / Technical | garden evaluator only |
+| Assessment v3, Baseline | garden evaluator OR operator (analog capture preserved, v2 parity) |
+| Assessment v3, Delta / Technical | garden evaluator only |
 | Community testimony | Community Hat only (first real attestation gate for that hat) |
 | Work / WorkApproval (existing) | unchanged: gardener-or-operator / operator with no self-attestation |
 
@@ -1518,14 +1533,14 @@ Four rules make this reproducible by three independent implementations:
    matrix's `createCommitmentSeries` row.
 2. **`creator` and `creationRequestKey` are deliberately outside the preimage.** They are the
    mapping key (`commitmentIdByCreationRequest[creator][key]`), so including them would be
-   redundant — the same exclusion the series rule already makes for holder and key.
+   redundant, the same exclusion the series rule already makes for holder and key.
 3. **`domainTags` is hashed exactly as submitted, never as the ActionRegistry-derived `domains`.**
    The hash is therefore a pure function of the caller's payload and can never drift with registry
    state. Consequence for clients: a DomainImpact retry must resend the identical `domainTags`
    array even though the module ignores it. The offline runner satisfies this for free because it
    persists the exact payload before the first send and retries that same payload.
-4. **`confirmationThreshold` is hashed as the effective threshold** — forced to `1` when
-   `confirmers` is empty — so the two payloads the module treats as identical hash identically.
+4. **`confirmationThreshold` is hashed as the effective threshold**, forced to `1` when
+   `confirmers` is empty, so the two payloads the module treats as identical hash identically.
 
 `SeriesCreationRequestConflict` / `CommitmentCreationRequestConflict` compare this stored value
 against the recomputed one. The read-through recovery path is unchanged: clients call
@@ -1561,7 +1576,7 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   empty-list default may resolve its own threshold, and it resolves to 1. Duplicates in the
   submitted list never change the stored threshold: the stored value is exactly the
   caller-supplied number, de-duplication happens at acceptance, and it is the de-duplicated
-  eligible count — after excluding every active contributor — that the ordinary
+  eligible count, after excluding every active contributor, that the ordinary
   `InvalidConfirmerRule` check compares the stored threshold against. The named group is data,
   not a hat. Fallback confirmation first proves that the current ordinary named/default path is
   unreachable after contributor exclusion, reverting `OrdinaryConfirmationStillReachable`
@@ -1623,17 +1638,17 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   rule limiting team size. `isEligibleContributor` additionally requires the commitment to be
   `Fulfilled`, so attachment records attribution without treating unconfirmed work as verified.
 - **Cycle terminal safety**: creating any commitment with `cycleId != 0` increments that Cycle's
-  `liveCommitmentCount`. Every live-to-Fulfilled, Cancelled, or Expired transition decrements it
+  `liveCommitmentCount`. Every live-to-Fulfilled, `Cancelled`, or Expired transition decrements it
   exactly once; a dispute preserves whether the pre-dispute commitment was already terminal, so
   resolving an already Expired record cannot decrement twice. ReadyForConfirmation remains live.
   `raiseDispute` from a still-live state changes no count, because that record was never
   decremented. `raiseDispute` from an already-terminal Expired record **re-increments**
-  `liveCommitmentCount`, and that dispute's resolution — restore Expired or resolve Cancelled,
-  never Fulfilled — decrements exactly once. Increment and decrement therefore pair per dispute
+  `liveCommitmentCount`, and that dispute's resolution, restore Expired or resolve `Cancelled`,
+  never Fulfilled, decrements exactly once. Increment and decrement therefore pair per dispute
   episode, which is what "resolving an already Expired record cannot decrement twice" means: the
   guard is against an unpaired second decrement, not against ever counting a reopened record.
   This is the accounting form of the §5.2 rule that every cycle-scoped commitment must be
-  Fulfilled, Cancelled, or Expired before `closeCycle`: a Disputed record is none of those, so an
+  Fulfilled, `Cancelled`, or Expired before `closeCycle`: a Disputed record is none of those, so an
   open dispute must hold the cycle open. Without the re-increment the count could read zero while a
   Disputed record remained, `closeCycle` would admit it, and §5.3 would have no defined Reconciled
   derivation for a commitment whose on-chain state is `Disputed`.
@@ -1675,7 +1690,7 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   "who delivered" only; it is never the settlement payer (register #90).
 - **Payer-garden anchor**: the asking side owes the consideration, so `payerGarden` is stored
   separately and settlement may spend no other Safe. A **Request** stores `pools[poolId].garden` at
-  creation — the pool made the ask, so the payer is fixed before any claim exists and acceptance
+  creation, the pool made the ask, so the payer is fixed before any claim exists and acceptance
   must not overwrite it. An **Offer** stores the claiming `gardenContext` at acceptance and is zero
   before that, because nobody owes anything until an Offer is taken up. Garden-internal commitments
   in both directions resolve `payerGarden == providerGarden`, which is the backwards-compatibility
@@ -1684,7 +1699,7 @@ against the recomputed one. The read-through recovery path is unchanged: clients
 - **Consideration binding**: `ConsiderationRail.None` is valid only with zero source/token/amount.
   `ArbitrumExternal` requires a non-zero exact source/token/amount. `CeloSettlement` requires
   zero declared source/token sentinels and a non-zero amount, because pooling owns no canonical-G$
-  authority — not because the payer is unknown. The payer is `payerGarden`, resolved at creation
+  authority, not because the payer is unknown. The payer is `payerGarden`, resolved at creation
   for a Request and at acceptance for an Offer; the SettlementModule then derives and stores its
   write-once `gDollarToken` and **that** garden's active Celo Safe as the plan token/source.
   `amount == 0` is free; the pair rule means a free commitment sits on `ConsiderationRail.None`,
@@ -1694,7 +1709,7 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   on-chain contributor split. `CeloSettlement` rejects that function and instead requires the
   fulfilled commitment's frozen contributor roster and recognition output to seed the
   garden-managed payout plan in `settlement-spec.md`. The **payer** garden Celo Safe is the payer
-  — the pool garden for a Request, the claiming garden for an Offer, equal to the provider garden
+, the pool garden for a Request, the claiming garden for an Offer, equal to the provider garden
   only for garden-internal commitments (register #90);
   contributor accounts and amounts derive from the locked plan. The explicit rail makes recording
   both paths for one commitment impossible.
@@ -1714,9 +1729,9 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   `test/GasBenchmarks.t.sol` and `test/StorageLayout.t.sol`, which is where this repo keeps
   cross-cutting harnesses), run as
   `bun run --filter @green-goods/contracts test:match -- test/CommitmentPoolingBounds.t.sol`. It
-  covers all five bounded vectors — `MAX_REQUIREMENTS`, `MAX_LINKED_WORKS_PER_COMMITMENT`,
+  covers all five bounded vectors, `MAX_REQUIREMENTS`, `MAX_LINKED_WORKS_PER_COMMITMENT`,
   `MAX_CONTRIBUTORS_PER_COMMITMENT`, `MAX_EVIDENCE_CONTRIBUTORS_PER_ATTACHMENT`, and
-  `MAX_CONFIRMERS` — at 8/16/24/32 each. The selected value and the recorded 8/16/24/32 result
+  `MAX_CONFIRMERS`, at 8/16/24/32 each. The selected value and the recorded 8/16/24/32 result
   table land in `handoffs/codex-contracts.md`; no constant may be frozen before that table exists.
 - **approvedUnits math**: computed on-chain as
   `targetUnits * Σ min(requirements[i].approvedCount, requirements[i].requiredCount) /
@@ -1778,8 +1793,8 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   weights and deterministic remainders from on-chain records before returning the
   domain-separated hash. That hash has exactly one canonical preimage,
   `recognitionSnapshotHash = keccak256(abi.encode(block.chainid, commitmentId,
-  recognitionEntries))` (`settlement-spec.md` §3.1.3), and every off-chain caller — SettlementModule
-  payout-plan creation and Hypercert composition — reproduces that encoding rather than inventing
+  recognitionEntries))` (`settlement-spec.md` §3.1.3), and every off-chain caller, SettlementModule
+  payout-plan creation and Hypercert composition, reproduces that encoding rather than inventing
   its own domain separator.
   SettlementModule must call this view for every payout plan. The Hypercert allowlist composer
   calls it only after rejecting `cycleId == 0`, because a cycle-less commitment has no immutable
@@ -1812,14 +1827,14 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   recovery, and the non-blocking Work-decision hook remain available under their ordinary state
   gates. `PoolPaused` carries the mandatory reason CID and `PoolResumed` clears the indexed reason.
 - **Cycle binding**: `cycleId == 0` is the only cycle-less sentinel, and any caller class may use
-  it — gardeners create cycle-less commitments exactly as stewards do. The cycle-state requirement
+  it, gardeners create cycle-less commitments exactly as stewards do. The cycle-state requirement
   is conditional on `cycleId != 0` and never applies to `cycleId == 0`. Any non-zero cycle must
   exist and belong to `params.poolId`; a gardener-created commitment additionally requires that
   cycle to be Open, while steward-seeded SeasonCampaign/StewardCaptured commitments permit Seeded
   or Open. A cycle-less commitment uses the immutable protocol 20/80 preset returned by
   `cyclelessRecognitionPolicy()` for contributor recognition and payout defaults, and stays
   ineligible for COMMITMENT-bundle Hypercert minting because it has no immutable six-role
-  allocation snapshot. Cancelled, Reconciled, Composted, or cross-pool cycles always revert before class registration. A non-zero cycle increments `liveCommitmentCount` only after all creation validation succeeds.
+  allocation snapshot. `Cancelled`, Reconciled, Composted, or cross-pool cycles always revert before class registration. A non-zero cycle increments `liveCommitmentCount` only after all creation validation succeeds.
 - **onWorkDecision must never revert** for unrecognized state: the EAS approval/rejection decision succeeds regardless (the Work decision flow is a `critical` path per repo criticality matrix).
 
 #### Acceptance criteria
@@ -1848,9 +1863,9 @@ against the recomputed one. The read-through recovery path is unchanged: clients
   once, same-block and out-of-order decision sync converging by resolver sequence, unsequenced
   historical-decision rejection with re-attestation recovery, late evidence rejection, and
   post-freeze decision observation without credit mutation, cycle close/cancel
-  rejection while any live commitment remains — including a dispute raised from an already-Expired
+  rejection while any live commitment remains, including a dispute raised from an already-Expired
   record, which re-increments the live count, blocks `closeCycle` and `cancelCycle` while it is
-  open, and decrements exactly once on resolution so the pair never double-counts — roster
+  open, and decrements exactly once on resolution so the pair never double-counts, roster
   and credit freeze on every Ready path, every-contributor confirmation exclusion, a Garden-claimed
   default confirmer resolved to the claiming garden's operator/owner wearers with the GardenAccount
   address itself rejected and a wearer who is also a contributor reverting `SelfConfirmation`,
@@ -1899,7 +1914,7 @@ Design vocabulary comes from Ruddick's "Commitment Pooling: an Economic Protocol
 
 - **Curation**: which commitments enter the pool's register. Implemented as steward-gated `createCommitment`/`acceptClaim` on the module plus module-only `registerClass` here; nothing enters the register except through curated module paths.
 - **Limiting**: hard caps per asset in the pool. Implemented as the per-class `quota` (defaults to the commitment's `targetUnits`) plus a per-pool `providerOpenCommitmentCap` on concurrent non-terminal provider obligations per lead provider. Offered Offers reserve that capacity from creation; Requests reserve it at acceptance. The first remains unit-denominated within one exact label/class; the second is count-denominated and never adds unlike units.
-- **Valuing**: relative value against a reference asset. MVP records it as a commitment term — `declaredUnitValue` against an exact-label `declaredValueBasis` on the module record (decision 16, amendment 2026-08-01) — with no swaps, no cross-label conversion, and no protocol arithmetic consuming it; units remain per-commitment labels. Relative-pricing *execution* stays reserved for the transferable-voucher layer, which owns separate voucher classes and may reference the exact declared label/basis without collapsing the identities.
+- **Valuing**: relative value against a reference asset. MVP records it as a commitment term, `declaredUnitValue` against an exact-label `declaredValueBasis` on the module record (decision 16, amendment 2026-08-01), with no swaps, no cross-label conversion, and no protocol arithmetic consuming it; units remain per-commitment labels. Relative-pricing *execution* stays reserved for the transferable-voucher layer, which owns separate voucher classes and may reference the exact declared label/basis without collapsing the identities.
 
 The GE pool step sequence (seed round, exchange in/out, redemption, cross exchange) is a
 **future-capability reference**, not a list of synonyms for the initial module:
@@ -1953,7 +1968,7 @@ Comment style follows `packages/contracts/src/modules/CookieJar.sol:55-59`.
 
 Gap: `uint256[44] private __gap;` (6 named + 44 reserved = 50 total).
 
-Ownership note: the decision language "owned by the module" is implemented as an `onlyModule` mutation gate (same shape as `onlyGardenToken`, `packages/contracts/src/modules/CookieJar.sol:65-68`). The `OwnableUpgradeable` owner stays the protocol upgrade owner, like every other upgradeable contract in the repo (`_authorizeUpgrade onlyOwner`, `packages/contracts/src/modules/CookieJar.sol:302-304`) — the exact approved protocol Safe satisfying the §6.1 minimum before this lane's mainnet activation. If the owner were the module, nobody could upgrade the register.
+Ownership note: the decision language "owned by the module" is implemented as an `onlyModule` mutation gate (same shape as `onlyGardenToken`, `packages/contracts/src/modules/CookieJar.sol:65-68`). The `OwnableUpgradeable` owner stays the protocol upgrade owner, like every other upgradeable contract in the repo (`_authorizeUpgrade onlyOwner`, `packages/contracts/src/modules/CookieJar.sol:302-304`), the exact approved protocol Safe satisfying the §6.1 minimum before this lane's mainnet activation. If the owner were the module, nobody could upgrade the register.
 
 #### Interface (canonical)
 
@@ -2279,8 +2294,8 @@ are distinct.
    both UIDs are non-zero and distinct.
 2. Decode the selected v2 or v3 tuple.
 3. IDENTITY by kind (register #7): Baseline requires `accessControl.isEvaluator || accessControl.isOperator` (exact parity with today's `packages/contracts/src/resolvers/Assessment.sol:114-121`, preserving operator analog capture); Delta and Technical require `accessControl.isEvaluator` only (`packages/contracts/src/interfaces/IGardenAccessControl.sol:25`).
-4. REQUIRED FIELDS: title, assessmentConfigCID non-empty; domain <= 3 (`Assessment.sol:124-136` parity).
-5. KIND VALIDATION for v3 only: assessmentKind <= 2; Delta requires baselineUID != 0 and `_eas.getAttestation(baselineUID)` returning an attestation whose schema is `schemaUID` (v2) or `assessmentV3SchemaUID` and whose recipient equals `attestation.recipient`; Baseline/Technical require baselineUID == 0. Existing v2 attestations retain their current evaluator-or-operator rule and seven-field validation without fabricating v3 fields.
+4. REQUIRED FIELDS: title, assessmentConfigCID non-empty; domain &lt;= 3 (`Assessment.sol:124-136` parity).
+5. KIND VALIDATION for v3 only: assessmentKind &lt;= 2; Delta requires baselineUID != 0 and `_eas.getAttestation(baselineUID)` returning an attestation whose schema is `schemaUID` (v2) or `assessmentV3SchemaUID` and whose recipient equals `attestation.recipient`; Baseline/Technical require baselineUID == 0. Existing v2 attestations retain their current evaluator-or-operator rule and seven-field validation without fabricating v3 fields.
 6. GAP INTEGRATION: same optional KarmaGAP milestone try/catch as v2 (`Assessment.sol:138-141,150-167`), reusing `createMilestone`.
 
 Storage append: existing slots 1–2 remain `karmaGAPModule`, `schemaUID`; slot 3 becomes
@@ -2477,7 +2492,7 @@ frozen/reverting-module cases, plus
 `bun run --filter @green-goods/contracts test:match -- test/StorageLayout.t.sol` for the
 48-to-45 gap change.
 
-### Commitment metadata JSON schema v1 (2026-08-11 addendum — app-layer payload contract, correction pass D4)
+### Commitment metadata JSON schema v1 (2026-08-11 addendum: app-layer payload contract, correction pass D4)
 
 `Commitment.metadataCID` / `CreateCommitmentParams.metadataCID` pin one UTF-8 JSON document with this shape (`version` required; every other field optional; unknown fields are preserved-but-ignored by readers):
 
@@ -2493,7 +2508,7 @@ frozen/reverting-module cases, plus
 }
 ```
 
-Contract semantics are unchanged — this is an **app-layer contract only**, with no ABI, storage, or event change: the module stores and emits the CID opaquely. `creationPayloadHash` makes commitment metadata **write-once** (there is no `updateCommitmentMetadata`), so anything added after creation rides `attachEvidence`, whose CIDs and credited-contributor vectors already carry post-creation media. `CommitmentSeries.metadataCID` remains updatable via `updateCommitmentSeriesMetadata` and uses this same document shape. Media and audio referenced here upload through the existing offline IPFS job pipeline before the `commitment` job serializes its CID (uiux-spec §5.4 addendum 2026-08-11 / §5.11). The same schema backs the composer's optional "Add details" step; an empty document (`{"version":1}`) is legal and expected for lean creations.
+Contract semantics are unchanged, this is an **app-layer contract only**, with no ABI, storage, or event change: the module stores and emits the CID opaquely. `creationPayloadHash` makes commitment metadata **write-once** (there is no `updateCommitmentMetadata`), so anything added after creation rides `attachEvidence`, whose CIDs and credited-contributor vectors already carry post-creation media. `CommitmentSeries.metadataCID` remains updatable via `updateCommitmentSeriesMetadata` and uses this same document shape. Media and audio referenced here upload through the existing offline IPFS job pipeline before the `commitment` job serializes its CID (uiux-spec §5.4 addendum 2026-08-11 / §5.11). The same schema backs the composer's optional "Add details" step; an empty document (`{"version":1}`) is legal and expected for lean creations.
 
 ## 7. Deployment
 
@@ -2536,7 +2551,7 @@ Deployment artifacts are the source of truth for addresses; pre-broadcast zero/m
 > `arbitrum` CI shard). It registers both additive schemas on the real SchemaRegistry, pins
 > assessment v2, activates v3, deploys and wires the module and register, unpauses, opens a pool,
 > and drives a full commitment through a real EAS work approval into the module's
-> `onWorkDecision` bridge — the only place that bridge is exercised without a mock resolver. It
+> `onWorkDecision` bridge, the only place that bridge is exercised without a mock resolver. It
 > also proves the deterministic UID the release tooling computes off-chain is the UID real EAS
 > assigns, which is what makes an interrupted registration resumable rather than duplicated.
 >
@@ -2568,7 +2583,7 @@ Every `--network arbitrum-sepolia` invocation below is currently unrunnable, and
 this lane's work, not an assumption. Four concrete gaps, each verified against the tree: no
 `arbitrum-sepolia` / `421614` record exists in `packages/contracts/deployments/networks.json`
 (only `mainnet`, `sepolia`, `localhost`, `arbitrum`, `celo`); no
-`packages/contracts/deployments/421614-latest.json` artifact exists;
+the Arbitrum Sepolia deployment record (`421614-latest.json`, since retired) artifact exists;
 `script/DeployBadgeSchema.s.sol:65-76` hard-codes a chain-id → name map that reverts
 `UnsupportedChain(421614)`; and `script/utils/release-gate.ts` pins `SEPOLIA_CHAIN_ID =
 "11155111"`, so `assertSepoliaGate` has no `421614` posture at all. §10 PR chain 1 carries these
@@ -2636,7 +2651,7 @@ and `WorkApprovalResolver`.
   unchanged, and exercises rollback to the prior implementation in simulation.
 - Assessment is specifically 2+48 → 3+47; GardenToken appends at slot 213 offset 2 and retains
   its 37-slot gap; WorkApprovalResolver is 2+48 → 5+45 because §6.5 appends exactly three
-  entries — `commitmentModule`, `latestDecisionSequence`, and `decisionSequenceByUID` — at slots
+  entries, `commitmentModule`, `latestDecisionSequence`, and `decisionSequenceByUID`, at slots
   3–5, leaving 5 named plus `__gap[45]`. New contracts commit their
   compiler-generated baseline before any deploy dry-run. Any prose feature-slot/gap count for a
   new contract is an expected design value only until the generated baseline confirms it.
@@ -2706,7 +2721,7 @@ bootstrap artifact, while the verified `42161` owner is pinned above. A mismatch
 must fail before plan persistence rather than defaulting.
 Both angle-bracketed `421614` senders are mandatory future artifact inputs, not optional
 placeholders or inferred defaults. The grouped `commitment-pooling` upgrade target is likewise
-NET-NEW — it is not a current `upgrade.ts` contract name — and ships with its own owner check: it
+NET-NEW, it is not a current `upgrade.ts` contract name, and ships with its own owner check: it
 verifies that KarmaGAPModule and WorkApprovalResolver report the same live owner
 before persisting one transaction plan; differing owners require separately named targets and
 plans rather than an inferred sender.
@@ -2811,7 +2826,7 @@ must not configure a second copy of the proxy:
       - event: FundingWithdrawn(uint256 indexed fundingId, uint256 indexed commitmentId, address indexed funder, address withdrawnBy)
 ```
 
-Pooling network entries are `42161` only — the `421614` entry was withdrawn 2026-08-06 with the
+Pooling network entries are `42161` only, the `421614` entry was withdrawn 2026-08-06 with the
 fork-rehearsal decision (§7.3 amendments); addresses start as zero-address placeholders until
 broadcast and then swap to verified artifact addresses. Existing `11155111` blocks remain
 untouched as a legacy regression lane and receive no pooling block unless Green Goods separately
@@ -3441,7 +3456,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
 - **Create-if-not-exists, representable placeholders**: update-before-base handlers materialize
   placeholders instead of throwing (`createDefaultGarden` precedent,
   `packages/indexer/src/handlers/helpers.ts:89-110`; `.claude/rules/indexer.md`). Absence is
-  represented only by nullable fields plus an explicit seen flag—never by an invented enum,
+  represented only by nullable fields plus an explicit seen flag, never by an invented enum,
   zero address, zero raw identity, or empty-string identity that a reader could mistake for
   emitted data. `CommitmentPool.registrationSeen`, `CommitmentCycle.seedSeen`,
   `CommitmentSeries.creationSeen`, `Commitment.creationSeen`,
@@ -3508,7 +3523,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
 - **Pool closure counters**: `CommitmentCreated` increments
   `CommitmentPool.liveCommitmentCount` exactly once after immutable creation facts exist.
   The reversible lifecycle-delta helper decrements that pool count on the first live-to-terminal
-  Fulfilled, Cancelled, or Expired transition, re-increments Expired -> Disputed, and decrements
+  Fulfilled, `Cancelled`, or Expired transition, re-increments Expired -> Disputed, and decrements
   the next terminal resolution. `CycleSeeded` increments
   `CommitmentPool.nonTerminalCycleCount`; `CycleCancelled` and `CycleComposted` decrement it
   exactly once, while `CycleClosed` leaves it unchanged because Reconciled is still awaiting
@@ -3535,7 +3550,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   the same database transaction, so the one committed series/current-state result reflects the
   final replay state rather than an Offered row stranded behind a newer cursor. The existing
   reversible lifecycle-delta helper updates both series and non-zero-cycle summary rows through
-  Offered/Accepted/Ready/Fulfilled/Cancelled/Expired/Disputed and dispute restoration. The first
+  Offered/Accepted/Ready/Fulfilled/`Cancelled`/Expired/Disputed and dispute restoration. The first
   Fulfilled instance in a cycle appends its composite cycle ID once. No handler computes a rate,
   score, rank, participant count, cross-pool grouping, or unit total across labels.
 - **Creation payload completeness**: `CommitmentCreated` initializes `commitmentSeriesId`,
@@ -3603,7 +3618,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   `confirmationPath`, and reason to `fulfilledBy`, `confirmationPath`, and `fallbackReason`;
   `fulfilledByFallback` is derived only for `PoolFallback` or `ProtocolFallback`. `Ordinary`
   requires an empty reason. `PoolFallback` renders as local-garden fallback and
-  `ProtocolFallback` renders as “confirmed by Green Goods team — fallback”; handlers never infer
+  `ProtocolFallback` renders as “confirmed by Green Goods team, fallback”; handlers never infer
   either authority from `transaction.from`. A `DisputeResolved` transition to Fulfilled leaves
   these confirmation-only fields null. Each unique `ConfirmationRecorded` still increments the
   emitted confirmer's history once, while the commitment projection assigns
@@ -3632,10 +3647,10 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   terminal `DisputeResolved.finalState`; `RestorePrevious` passes the emitted restored state.
   Transitioning from Expired to Disputed reverses the current Expired pool/cycle/member-history
   bucket and re-increments a non-zero cycle's `liveCommitmentCount`. Resolving that dispute to
-  Expired restores the Expired bucket, while resolving it to Cancelled applies only the Cancelled
+  Expired restores the Expired bucket, while resolving it to `Cancelled` applies only the `Cancelled`
   bucket. A live Accepted/Ready dispute changes no live count until its terminal resolution.
   Therefore `Expired -> Disputed -> Cancelled` leaves exactly one current terminal outcome and one
-  paired live-count decrement, never both Expired and Cancelled history for the same commitment.
+  paired live-count decrement, never both Expired and `Cancelled` history for the same commitment.
 - **Pool-member-history deltas and late-fact reconciliation**: every touched row is
   create-if-not-exists with zero counters. `CommitmentAccepted` stores its immutable acceptance
   payload, `(acceptanceBlockNumber, acceptanceLogIndex)`, and `acceptanceSeen = true` even when its
@@ -3648,7 +3663,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
 
   `reconcileTerminalMemberHistory(commitment)` is called after every terminal lifecycle
   projection and after `CommitmentAccepted`, `ContributorAdded`, `ContributorRemoved`, and
-  `ContributorRosterFrozen`. When the current state is Fulfilled, Cancelled, or Expired and
+  `ContributorRosterFrozen`. When the current state is Fulfilled, `Cancelled`, or Expired and
   `acceptanceSeen` supplies a non-zero lead, it reverses any different non-null
   `memberHistoryOutcome`, applies exactly one `leadFulfilled`, `leadCancelled`, or `leadExpired`
   bucket for the current terminal state, and stores that outcome. Expired-to-Disputed reverses and
@@ -3669,7 +3684,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   `DisputeResolved(finalState = Fulfilled)`, loads the bounded attribution index and marks each
   referenced attribution confirmed, appends the commitment to
   `NeedCommitmentIndex.fulfilledCommitmentEntityIds` once when `needUID != 0`, and applies the same
-  pool/cycle/current-outcome counters as ordinary fulfillment. Cancelled and Expired resolutions
+  pool/cycle/current-outcome counters as ordinary fulfillment. `Cancelled` and Expired resolutions
   apply their ordinary current-outcome counters. Exact-label units and provider exposure remain
   event-owned by `UnitsFulfilled`/`UnitsReleased`, so the lifecycle helper never duplicates those
   accounting deltas. If an `EvidenceAttached` row is itself delivered after the Fulfilled
@@ -3683,11 +3698,11 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   transaction, so a reverse-delivered terminal commitment commits the correct zero live count and
   final series/member/Need outcome without exposing or stranding an intermediate live increment.
   `applyLifecycleTransition` decrements on every live-to-terminal
-  Fulfilled/Cancelled/Expired transition, including terminal `DisputeResolved`; Expired-to-Disputed
+  Fulfilled/`Cancelled`/Expired transition, including terminal `DisputeResolved`; Expired-to-Disputed
   re-increments, and its later terminal resolution decrements once. Ready and disputes raised from
   live states do not change the count. Replay fixtures deliver Accepted, Ready, Fulfilled,
-  Cancelled, Expired, Disputed, and resolved-dispute events both before and after creation, plus
-  Fulfilled/Cancelled/Expired before acceptance and Fulfilled before contributor/freeze rows. Every
+  `Cancelled`, Expired, Disputed, and resolved-dispute events both before and after creation, plus
+  Fulfilled/`Cancelled`/Expired before acceptance and Fulfilled before contributor/freeze rows. Every
   order preserves the exact on-chain count and the same series outcome, PoolMemberHistory rows,
   attribution confirmation, and Need lineage. W26 reads this field rather than provider-capacity
   exposure when deciding whether close can run.
@@ -3706,7 +3721,7 @@ NET-NEW `packages/indexer/src/handlers/commitmentPool.ts`, registered as a side-
   request index. A **late `ClaimRequested`** first compares its position with the commitment's
   stored acceptance and terminal positions: when a newer acceptance already won, the matching
   accepted claimant materializes directly as `ACCEPTED` and every other claimant as
-  `SUPERSEDED`; when a newer Cancelled or Expired marker already won, it materializes directly as
+  `SUPERSEDED`; when a newer `Cancelled` or Expired marker already won, it materializes directly as
   `SUPERSEDED`. It can become `PENDING` only when no newer commitment result or same-row decline
   exists. `ClaimDeclined` always upserts the claimant-keyed row and request index. When the
   request payload has not arrived, it creates a terminal placeholder with `requestSeen = false`,
@@ -3837,7 +3852,7 @@ Cross-commitment arithmetic is count-based. `promiseKeptRate` is the only cross-
 
 | Aggregate | Numerator | Denominator | Notes |
 |---|---|---|---|
-| promiseKeptRate | `commitmentsFulfilled` | `commitmentsDue` (accepted minus cancelled) | per pool/cycle; expiries count against; mutual releases do not |
+| promiseKeptRate | `commitmentsFulfilled` | `commitmentsDue` (accepted minus canceled) | per pool/cycle; expiries count against; mutual releases do not |
 | openCommitmentCount | event-driven current count | none | committed Offers plus accepted Requests not released or fulfilled; count-safe across unit labels |
 
 Active-cycle surfaces show state counts and exact-label `CommitmentUnitSummary` groups instead of a synthetic overall progress percentage. Per-commitment `approvedUnits / targetUnits` remains meaningful within that commitment only. No selector may sum unit totals across different `unitLabelHash` values.
@@ -3952,7 +3967,7 @@ Default is Model 1. Guidance (not chain-enforced): keep the treasury class at a 
 - A COMMITMENT-bundle mint accepts only fulfilled commitments from one non-zero cycle whose
   on-chain state is already `Reconciled`, produces an indexed Hypercert with
   `bundleKind: COMMITMENT` and populated `commitmentIds`, and rejects `cycleId == 0`, Open,
-  Seeded, Composted, or Cancelled selections before metadata or allowlist construction. This gate
+  Seeded, Composted, or `Cancelled` selections before metadata or allowlist construction. This gate
   lives in the shared composer used by both W26 and the independently reachable
   `/hub/certify/create` route. A legacy mint still resolves `WORK_LEGACY`.
 - Every COMMITMENT-bundle mint persists certificate-scoped
@@ -3998,7 +4013,7 @@ an in-place `src/resolvers/Assessment.sol` UUPS upgrade plus NET-NEW
 dual-schema Assessment upgrade tests, Community Testimony tests, and storage-layout baselines.
 
 **Superseded 2026-08-06 (fork-rehearsal decision; §7.3 amendments)**: the four `421614` bullets
-below were withdrawn with the Arbitrum Sepolia target — the pooling rehearsal is an Arbitrum One
+below were withdrawn with the Arbitrum Sepolia target, the pooling rehearsal is an Arbitrum One
 fork, and they are retained only as historical design context. The §7.4 sender-contract bullet
 remains live. Originally: additional NET-NEW deliverables this chain must build before any
 `--network arbitrum-sepolia` command in §7.3/§7.4 can run at all:
@@ -4007,7 +4022,7 @@ remains live. Originally: additional NET-NEW deliverables this chain must build 
   chain id, name, `${ARBITRUM_SEPOLIA_RPC_URL}`, explorer/verify config, deploy config, and the
   chain-local-verified `eas` / `easSchemaRegistry` addresses, plus the matching NetworkManager /
   RPC env wiring and `.env.schema` key.
-- The `packages/contracts/deployments/421614-latest.json` artifact path, created by the chain's
+- The the Arbitrum Sepolia deployment record (`421614-latest.json`, since retired) artifact path, created by the chain's
   first authorized broadcast and read by every later `--network arbitrum-sepolia` invocation and
   by the §7.4 owner check.
 - Extension of `script/DeployBadgeSchema.s.sol` `_getNetworkName` (`:65-76`), whose current
@@ -4090,12 +4105,12 @@ Acceptance: renders exclusively from indexer aggregates; no per-person listings;
 
 ## 11. Native Phases and Operational Checkpoints
 
-### Native phase 1: Scope and Design — closes 2026-07-22
+### Native phase 1: Scope and Design: closes 2026-07-22
 
 Goal: finish the audit reconciliation with one authoritative interface, lifecycle, dispatch, release, and evidence model.
 Exit criteria: specs, handoffs, acceptance sources, machine state, and generated planning artifacts agree or name an explicit external blocker.
 
-### Native phase 2: Build — closes 2026-07-31
+### Native phase 2: Build: closes 2026-07-31
 
 Goal: implement and verify the scoped product lanes during the remaining July build window, then
 broadcast and activate the non-value pooling/register/schema tier by July 31 only after its complete
@@ -4114,24 +4129,24 @@ Exit criteria, in dependency order:
 5. Shared substrate (types, signed saved-Offer persistence, hooks, six offline queue job kinds including `commitmentSeries` plus online wallet `transfer`, settlement selectors) consumed by admin + client + editorial surfaces.
 6. First cycle is ready to seed and open with an allocation preset; the non-value deployments have persisted post-deploy and rollback proof; and the commitment, confirmation, consideration, and settlement paths have deployment-grade proof without treating the July broadcast as a user-facing release or value-tier authorization.
 
-### Native phase 3: Release — 2026-08-12
+### Native phase 3: Release: 2026-08-12
 
 Goal: release the user-facing pooling flow, preserve the July non-value deployment proof, and complete one bounded production proof. The fixed date does not waive the value-tier gates or human authorization in `handoffs/human-release-ops.md`.
 Exit criteria: user-facing release authorization; persisted July deployment and post-deploy evidence; first real cycle opened; first team commitment fulfilled with eligible counterparty confirmation; first Arbitrum-rail `ConsiderationPaid` recorded; and, only if every value-tier gate passes, one commitment-bound child payout executed from the immutable payer garden's registered Celo Safe under a conserved parent plan, acknowledged through authenticated Celo → Arbitrum CCIP, indexed as `Confirmed`, and visible as “support arrived.” A dispatch, Celo execution, timeout, or operator report without that acknowledgment is not confirmation. A blocked settlement leg remains blocked rather than weakening Release evidence.
 
-### Native phase 4: Follow On / Hardening — 2026-09-30
+### Native phase 4: Follow On / Hardening: 2026-09-30
 
 Goal: use pilot evidence to harden accepted paths and make explicit promote/defer decisions in parallel with the separately labeled September Community and settlement-evidence checkpoint.
 Exit criteria: evidence-backed decisions only. This date authorizes no follow-on implementation, transferable voucher, credit, arbitrary bridge executor, or custody expansion.
 
-### Operational checkpoint: July dry run — 2026-07-31
+### Operational checkpoint: July dry run: 2026-07-31
 
 Goal: run the commitment loop socially on existing rails while the Build phase completes.
 Exit criteria: methodology + scoping surveys complete (mandate artifact per garden); activations recorded; considerations flowing through existing Cookie Jar/treasury paths; zero contract dependencies.
 
-### Operational checkpoint: Community and settlement evidence — 2026-09-30
+### Operational checkpoint: Community and settlement evidence: 2026-09-30
 
-Goal: deliver the independent `packages/community` PWA evidence package and the separately governed settlement-evidence packet.
+Goal: deliver the independent Community package (planned, never created) PWA evidence package and the separately governed settlement-evidence packet.
 Exit criteria: Community view/signal/confirm paths work without contract changes; testimony is available only on the September Community surface; settlement data sources, privacy boundary, thresholds, and reporting proof meet the human-owned evidence definition.
 
 ## 12. Risks and Open Questions
@@ -4157,8 +4172,8 @@ repeats the schema-key pattern; nothing may ever rewrite an existing key (the
     `Fulfilled`; its units argument does not imply partial-fulfillment readiness. A module v1.1
     must separately specify remaining-slot semantics, register transitions, events, and indexer
     deltas before permitting partial conversion.
-12. **Register upgrade authority.** The register is UUPS-owned by the protocol upgrade owner — the protocol Safe satisfying §6.1's live threshold >= 2 before mainnet activation — while mutations are module-gated (6.2). Anyone proposing owner==module must answer who upgrades the register.
-13. **No address-less member path for steward capture** (open question, surfaced by the 2026-08-16 admin prototype review / Decision Log #66). "Device-free" means no device to sign with, never no wallet: every `StewardCaptured` path requires `onBehalfOf` to be an address holding a garden role Hat (`CreationChecksLib.sol:38-45`, re-checked at acceptance per §5's `NotEligibleContributor` rule), and no name-string, registry-entry, or placeholder identity exists anywhere in the spec. Onboarding therefore has to provision an address and mint the Hat *before* capture, and that step appears in no flow; captured members are additionally locked out of exchanges (`ExchangeCreatorConsentRequired` — a steward cannot consent for a represented gardener) and standing series (standing-commitments-spec §"initial version" exclusion). The prototype now says this plainly (W9's not-a-member empty state), but the provisioning story — who creates the address, who custodies it, and whether a garden-held identity is acceptable for a member who will never touch a device — is undecided. Decide before pilot gardens onboard genuinely address-less members; until then, capture requires prior membership.
+12. **Register upgrade authority.** The register is UUPS-owned by the protocol upgrade owner, the protocol Safe satisfying §6.1's live threshold >= 2 before mainnet activation, while mutations are module-gated (6.2). Anyone proposing owner==module must answer who upgrades the register.
+13. **No address-less member path for steward capture** (open question, surfaced by the 2026-08-16 admin prototype review / Decision Log #66). "Device-free" means no device to sign with, never no wallet: every `StewardCaptured` path requires `onBehalfOf` to be an address holding a garden role Hat (`CreationChecksLib.sol:38-45`, re-checked at acceptance per §5's `NotEligibleContributor` rule), and no name-string, registry-entry, or placeholder identity exists anywhere in the spec. Onboarding therefore has to provision an address and mint the Hat *before* capture, and that step appears in no flow; captured members are additionally locked out of exchanges (`ExchangeCreatorConsentRequired`, a steward cannot consent for a represented gardener) and standing series (standing-commitments-spec §"initial version" exclusion). The prototype now says this plainly (W9's not-a-member empty state), but the provisioning story, who creates the address, who custodies it, and whether a garden-held identity is acceptable for a member who will never touch a device, is undecided. Decide before pilot gardens onboard genuinely address-less members; until then, capture requires prior membership.
 
 ---
 

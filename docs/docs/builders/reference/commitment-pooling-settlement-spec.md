@@ -1,11 +1,25 @@
+---
+title: "Commitment Pooling: settlement spec"
+sidebar_label: Commitment Pooling settlement
+slug: /builders/specs/commitment-pooling-settlement-spec
+audience: developer
+owner: docs
+last_verified: "2026-12-11"
+feature_status: Live
+source_of_truth:
+  - packages/contracts/src/modules/SettlementModule.sol
+  - packages/contracts/src/modules/CeloSettlementExecutor.sol
+  - packages/contracts/src/modules/Settlement/Payments.sol
+---
+
 # Commitment Pooling: G$ Split-State Settlement Spec (August)
 
-> Moved here on 2026-12-11 from the closed `commitment-pooling` plan hub, because the ontology cites it. Companion files it names (plans, reports, other specs) are in Git history at [2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/).
+> Settlement rules for Commitment Pooling, kept as written when the `commitment-pooling` hub was archived (11 December 2026). Ontology entries point here. Files it mentions by relative path are preserved in [the hub at commit 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling).
 
 **Feature Slug**: `commitment-pooling`
 **Stage**: `active`
 **Created**: 2026-07-04
-**Companions**: `contract-spec.md` (the pooling module + register this attaches to — **zero changes to those contracts here**), `diagrams.md` D18–D23 (fund-flow topology, settlement sequence, disbursement state machine), `uiux-spec.md` (surface grammar), `reports/corrections-log.md`.
+**Companions**: `contract-spec.md` (the pooling module + register this attaches to, **zero changes to those contracts here**), `diagrams.md` D18–D23 (fund-flow topology, settlement sequence, disbursement state machine), `uiux-spec.md` (surface grammar), `reports/corrections-log.md`.
 **Decision basis**: Architecture 2 (split-state) remains locked from the Linear doc "G$ in Green Goods: Bridged vs. Split-State Settlement" (`657f7233-9ba8-4c38-a0f9-e3a4fdc48739`) and the Architecture 3 re-score (`8243d7ef-f880-418e-86a6-f7da75067aa9`); their comparative reasoning is preserved in §10. The settlement transport was re-frozen on 2026-07-23 after Chainlink Functions retirement: Green Goods now uses **message-only Chainlink CCIP command + acknowledgment**, reusing the repository's existing CCIP sender/receiver pattern. The Arbitrum `SettlementModule` sends an authenticated settlement command; a bounded Celo `CeloSettlementExecutor` executes through Zodiac Roles; the executor sends an authenticated acknowledgment to Arbitrum. Canonical G$ never bridges. This decision replaces every normative Functions/CRE receipt-verification path and removes manual transaction reporting from the settlement lifecycle.
 
 **What stays true from the locked register**: no bridged G$, ever. CCIP transports data only and receives no token amounts. Sarafu integration and transferable settlement vouchers stay deferred. One Celo Safe exists per garden (1:1 mapping, deployed on demand); the Green Goods protocol Safe is the direct House of Alignment receiving account; the only modeled Green Goods funding route is protocol → garden. The Celo executor is a narrowly scoped Zodiac Roles member, never a Safe owner and never an arbitrary-call bridge. Gardeners never initiate a cross-chain command in the field. If the Celo AA/paymaster spike fails, protocol → garden funding may continue while automated gardener consideration delivery and gardener sends remain blocked. No broadcast is authorized by this spec, a milestone date, or a passing implementation test.
@@ -26,7 +40,7 @@
 
 > **Amendment 2026-07-28 (approved group settlement contract; supersedes singular
 > commitment-beneficiary wording below where it conflicts. Its payer identity is itself
-> superseded by the 2026-08-08 register #90 correction — the payer garden Safe pays, so
+> superseded by the 2026-08-08 register #90 correction, the payer garden Safe pays, so
 > "provider" in this banner reads "payer" wherever the two differ)**: a fulfilled CeloSettlement
 > commitment creates one garden-managed `CommitmentPayoutPlan`. The payer garden Safe is the
 > payer (register #90; the provider garden pays only when it is also the payer). Creation asks CommitmentPooling to recompute one complete recognition vector and hash
@@ -57,7 +71,7 @@
 > (`../commitment-credit-follow-on/spec.md`, promoted backlog → active), and its
 > loan-principal down-leg locks seam **(a)**: `DisbursementKind` gains a third member,
 > `LoanPrincipal`, reserved until the credit lane dispatches. The kind names loan authority
-> explicitly so the existing per-kind gates stay intact — `ContributorConsideration` remains bound to a
+> explicitly so the existing per-kind gates stay intact, `ContributorConsideration` remains bound to a
 > Fulfilled commitment's payout plan, `Funding` remains the garden-level ProtocolToGarden hop,
 > and no `commitmentId == 0` relaxation of the member-disbursement gate is introduced. A
 > `LoanPrincipal` disbursement is queueable only against an Approved `CreditRegistry` loan (that
@@ -108,17 +122,17 @@ Good Labs Foundation-funded House of Alignment pilot ($800/month paid in G$, Jul
       → Commitment contributors (same-address smart accounts on Celo)
 ```
 
-- Each hop below the protocol Safe is a Celo G$ transfer executed by the bounded `CeloSettlementExecutor` as a scoped Zodiac Roles member. The Foundation pilot's three $800 monthly allocations are an upstream funding fact, not a Green Goods queued action; the $2,400 agreement must remain distinct from transaction-level G$ token counts and from onward settlement evidence. The module models exactly one downstream route—protocol → garden—with derived garden, recipients, amounts, and canonical G$ token. Every queued hop becomes complete only after the authenticated Celo executor sends a success acknowledgment for the current execution key and attempt through CCIP.
-- Commitment considerations are paid by the fulfilled commitment's **payer** garden Safe — the side
+- Each hop below the protocol Safe is a Celo G$ transfer executed by the bounded `CeloSettlementExecutor` as a scoped Zodiac Roles member. The Foundation pilot's three $800 monthly allocations are an upstream funding fact, not a Green Goods queued action; the $2,400 agreement must remain distinct from transaction-level G$ token counts and from onward settlement evidence. The module models exactly one downstream route, protocol → garden, with derived garden, recipients, amounts, and canonical G$ token. Every queued hop becomes complete only after the authenticated Celo executor sends a success acknowledgment for the current execution key and attempt through CCIP.
+- Commitment considerations are paid by the fulfilled commitment's **payer** garden Safe, the side
   that made the ask, not the side that delivered (register #90). For an ordinary garden-pool
   commitment the asker and the doer are the same garden, so this is that garden's Safe exactly as
   before. The protocol pool is where they separate, and both directions matter:
-  - A **protocol-pool Request** — Green Goods asking gardens to run an event or complete a survey —
+  - A **protocol-pool Request**, Green Goods asking gardens to run an event or complete a survey, 
     is paid by the **protocol Safe** to the claiming garden Safe for an institutional claim or to
     contributors for an individual claim. The protocol asked, so the protocol pays; the delivering
     garden never funds work it was asked to do.
-  - A **protocol-pool Offer** — Green Goods providing a support session, onboarding, or technical
-    help — is paid by the **claiming garden's Safe** to the protocol team's contributors. This is
+  - A **protocol-pool Offer**, Green Goods providing a support session, onboarding, or technical
+    help, is paid by the **claiming garden's Safe** to the protocol team's contributors. This is
     the leg that lets a garden spend G$ it earned on Green Goods services, closing the circulation
     loop that the topology above previously left open.
   Requests come in two flavours, and who receives follows who claimed: a garden-scoped Request
@@ -128,7 +142,7 @@ Good Labs Foundation-funded House of Alignment pilot ($800/month paid in G$, Jul
   smart accounts on Celo; an institutional claimant instead uses the frozen
   `GardenBeneficiary` Safe path. `ProtocolToGarden`
   remains available as a discretionary treasury top-up, but it is no longer how the protocol pays
-  for work it commissioned — that is now commitment-bound and therefore evidenceable.
+  for work it commissioned, that is now commitment-bound and therefore evidenceable.
 - Top-ups flow down the chain (GG → garden) as **funding transfers** (not commitment-bound); they are recorded as funding events in the module so downstream exposure reporting stays honest. Protocol-Safe *inflow* (the HoA stream) is a Celo balance read + external treasury reporting, never a fabricated module event.
 
 ## 3. Arbitrum `SettlementModule`
@@ -154,10 +168,10 @@ ProtocolToGarden funding is entered in the capability-gated Operations form and 
 deliberate treasury write rather than a background agent or keeper action.
 
 The source state is `None → Queued → Dispatched → Confirmed | Failed`, where `Failed` arrives by
-the authenticated failure acknowledgment or — for a Dispatched subject whose snapshotted executor
-peer was retired past its grace window — by the owner-only `failStrandedSubject` disposition
+the authenticated failure acknowledgment or, for a Dispatched subject whose snapshotted executor
+peer was retired past its grace window, by the owner-only `failStrandedSubject` disposition
 (`FailureCode.SourceStranded`, Decision Log #60; never from delay, never producing Confirmed),
-with `Cancelled` available for an unbatched Queued item, an atomically cancelled whole Queued
+with `Cancelled` available for an unbatched Queued item, an atomically canceled whole Queued
 batch, or a Failed batch entry. Delivery delay is an operational/indexed view over `Dispatched`,
 not an authenticated payment failure and never a cancellation gate. A new logical attempt is
 allowed only after an authenticated failure acknowledgment. Each deployed implementation accepts exactly
@@ -215,7 +229,7 @@ The implementation constructor takes exactly
 `(address ccipRouter_, uint64 sourceChainSelector_, uint64 destinationEvmChainId_)`.
 All three are non-zero immutable arguments exposed as `CCIP_ROUTER()`,
 `SOURCE_CHAIN_SELECTOR()`, and `DESTINATION_EVM_CHAIN_ID()`. The proxy initializer accepts
-none. The source selector is the Chainlink CCIP selector—not `block.chainid`—and is the exact
+none. The source selector is the Chainlink CCIP selector, not `block.chainid`, and is the exact
 value Celo receives as `message.sourceChainSelector` when recomputing `executionKey`.
 `DESTINATION_EVM_CHAIN_ID` is `42220` for the production Arbitrum One deployment.
 An isolated local/mock or paused Arbitrum Sepolia component rehearsal may use `11142220` only to
@@ -233,7 +247,7 @@ overpayment. On Celo, a caller-funded acknowledgment retry requires the exact cu
 reverts atomically if the quote/send cannot be honored, returning the caller's CELO. This
 removes a push-refund or trapped-overpayment path while preserving the safe
 pull/guarded-excess principle used by the existing ENS CCIP integration. The generated
-storage-layout baseline—not a prose slot estimate—sets the final storage gap.
+storage-layout baseline, not a prose slot estimate, sets the final storage gap.
 
 **Member-funding namespace (register #103).** The ABI increment does not consume or reorder the
 legacy layout above. It adds one ERC-7201 namespace,
@@ -503,7 +517,7 @@ Consumed -> RefundQueued
   cancellation, retry, or replay can allocate a second refund.
 - An authenticated success acknowledgment of that child moves `RefundQueued -> Refunded`. An
   authenticated failure leaves the funding in `RefundQueued`; ordinary `requeue` creates the next
-  attempt on the same child. Cancelling the ordinary child never clears the refund obligation or
+  attempt on the same child. Canceling the ordinary child never clears the refund obligation or
   relationship and never permits a replacement child.
 
 Garden-Safe earmarks are accounting, not token locks. The spendable view is
@@ -527,9 +541,9 @@ as a batch. Batch composition also mirrors state: `dispatchBatch` moves the batc
 Queued to Dispatched together, an authenticated success acknowledgment moves the batch and every
 entry to Confirmed, an authenticated execution-failure acknowledgment moves the batch and every
 entry to Failed carrying the batch's bounded `failureCode`, and `cancelBatch` moves the batch and
-every entry to Cancelled with `cancelledFromState = Queued`; plan counters are maintained by those
+every entry to `Cancelled` with `cancelledFromState = Queued`; plan counters are maintained by those
 mirrored entry transitions, never by the batch row alone. Each failed entry is then individually
-requeued or terminally cancelled before any new
+requeued or terminally canceled before any new
 attempt. Setting either chain's configured limit back to zero is the explicit batching kill switch.
 
 The exact approved command tuple is:
@@ -572,12 +586,12 @@ Transport retries rebuild the canonical tuple, require the hash to match, and re
 snapshot, `executionKey`, and logical payload; each retry has a new CCIP message ID. A
 same-key retry can never target a replacement executor because idempotency storage is local to
 one executor contract. Within one disbursement, a new `attempt` and execution key can be created only
-after an authenticated execution-failure acknowledgment. Cancelling an unbatched Queued or
+after an authenticated execution-failure acknowledgment. Canceling an unbatched Queued or
 Failed commitment-consideration child terminally closes that child without clearing or replacing the
 stable `payoutPlanOfCommitment` parent pointer. No second payout plan or replacement child may be
 created for that contributor row; requeue is the retry path for an authenticated failure.
-Cancelling a Queued batch closes every immutable batch entry atomically through `cancelBatch`; no
-queued entry with a non-zero `batchId` can be cancelled alone. A delay,
+Canceling a Queued batch closes every immutable batch entry atomically through `cancelBatch`; no
+queued entry with a non-zero `batchId` can be canceled alone. A delay,
 missing acknowledgment, or manual CCIP execution state never creates a new logical attempt. The target failure contract is the
 `FailureCode` enum above: `None == 0` means success and the source accepts only codes through
 `BalanceDeltaMismatch == 11` **over CCIP**; `SourceStranded == 12` is a source-side disposition
@@ -604,10 +618,10 @@ requeues, cancels, overwrites, or pays a replacement command merely because grac
 | Function | Authorized caller | Gates |
 |---|---|---|
 | `registerSettlementAccount(garden, chainId, account, recoveryOwners[3], rolesModifier, roleKey, allowanceKey, permissionsConfigHash)` / `updateSettlementRecovery(garden, recoveryOwners[3])` / `setAccountActive(garden, bool)` | steward or module owner | registration is write-once for garden/account/Roles/role/allowance keys and the immutable permission-tree hash; `chainId == DESTINATION_EVM_CHAIN_ID()` (`42220` production; `11142220` only in isolated, paused component proof and never as lane evidence); account/Roles/keys/hashes non-zero; owners sorted, unique, non-zero and none is a current executor; threshold fixed at 2. Recovery update may change only owners and the recovery hash. The permission hash excludes mutable executor caps, fee policy, period policy, and live allowance balances; their dedicated setters/events remain authoritative. Replacing the immutable target/selector/condition tree requires a paused new executor/route registration and re-verification |
-| `setCcipRoute(selector, executor, gasLimit, version, previousPeerGraceSeconds)` | module owner — owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; immutable implementation router is unchanged; non-zero supported route values. Same-selector/same-version executor rotation may store the prior peer with expiry no later than `block.timestamp + 30 days`. While that previous peer remains authorized, a second executor, selector, or version rotation reverts rather than overwriting its grace; the owner must drain it or wait until expiry. Repeating the call with the unchanged active route may only extend that same previous peer's expiry, never shorten it, revive a cleared peer, or reshuffle peers. Selector or protocol-version change requires a drained cutover with zero grace and clears the previous peer |
-| `setBatchSizeLimit(limit)` | module owner — owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; 0–24; zero explicitly disables batching; source and destination configured limits must match before any non-zero release |
-| `setDispatcher(dispatcher)` | module owner — owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; zero disables delegated dispatch; dispatcher can dispatch/retry only |
-| `setFeeReserveMinimum(minimum)` | module owner — owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; the new floor is immediately observable and every dispatch/retry/withdrawal must preserve it |
+| `setCcipRoute(selector, executor, gasLimit, version, previousPeerGraceSeconds)` | module owner, owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; immutable implementation router is unchanged; non-zero supported route values. Same-selector/same-version executor rotation may store the prior peer with expiry no later than `block.timestamp + 30 days`. While that previous peer remains authorized, a second executor, selector, or version rotation reverts rather than overwriting its grace; the owner must drain it or wait until expiry. Repeating the call with the unchanged active route may only extend that same previous peer's expiry, never shorten it, revive a cleared peer, or reshuffle peers. Selector or protocol-version change requires a drained cutover with zero grace and clears the previous peer |
+| `setBatchSizeLimit(limit)` | module owner, owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; 0–24; zero explicitly disables batching; source and destination configured limits must match before any non-zero release |
+| `setDispatcher(dispatcher)` | module owner, owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; zero disables delegated dispatch; dispatcher can dispatch/retry only |
+| `setFeeReserveMinimum(minimum)` | module owner, owner-direct in code; timelock ownership is an ops-policy target, waived this release (`timelockWaivedForRelease`) | requires pause; the new floor is immediately observable and every dispatch/retry/withdrawal must preserve it |
 | `setGardenerDeliveryEnabled(bool)` | module owner | enabling requires the Celo AA/paymaster exit evidence recorded in the settlement handoff; disabling blocks new contributor-payout preparation and gardener sends but never blocks the funding route |
 | `createCommitmentPayoutPlan(commitmentId, recognitionEntries[], recognitionSnapshotHash)` | resolved payer-garden settlement steward | commitment `Fulfilled`; no existing plan; non-zero immutable `payerGarden`; caller is its operator/owner steward; declared consideration is non-zero and uses exactly `CeloSettlement` with zero source/token sentinels. The active payer account freezes `source`; module configuration freezes `token`. Shape derives from the commitment and can never be edited: Request + Garden claim creates `GardenBeneficiary`, requires `providerGarden != payerGarden`, an active registered provider/beneficiary account, an empty recognition vector/hash, and freezes that garden, its Celo Safe, and `beneficiaryAmount = declaredAmount`; it creates no contributor rows. Every other combination creates `ContributorConsideration`, requires zero beneficiary fields, validates the complete recognition vector through `CommitmentPoolingModule.validateRecognitionSnapshot`, persists the ascending contributor order, and creates the deterministic full-consideration default vector. Cross-garden contributor shape starts and remains at zero retention. Both shapes begin Draft with no child; `gardenerDeliveryEnabled` is not a creation gate. The creation event carries the immutable kind and beneficiary fields so reverse indexing needs no RPC read |
 | `setContributorPayouts(planId, gardenRetainedAmount, payouts[], reasonCID)` | resolved payer-garden settlement steward | caller is an operator/owner steward of immutable `payerGarden`; payer account active; Draft `ContributorConsideration` plan only. `GardenBeneficiary` reverts `PayoutKindMismatch` and is never editable into a contributor plan. Replaces the complete payout vector atomically in stored contributor order; recipients derive from approved Celo profiles and weights derive from amounts. `gardenRetainedAmount` must be zero when `payerGarden != providerGarden`. Contributor conservation is always `declaredAmount == gardenRetainedAmount + contributorPayoutTotal`. Zero rows remain visible and create no child. Noncanonical amount/retention divergence requires a reason. After all validation, increment the snapshot version once, emit the complete versioned replacement, and emit its trailing commit marker |
@@ -625,8 +639,8 @@ requeues, cancels, overwrites, or pays a replacement command merely because grac
 | `retryCommand(id)` / `retryBatchCommand(batchId)` | resolved settlement steward for immutable `executorGarden`, or exact configured `dispatcher` | subject remains Dispatched without authenticated acknowledgment; native fee balance covers the quote without falling below `feeReserveMinimum`; uses the command's snapshotted selector/executor/gas/version/payload hash, never the later active route; records a new CCIP message ID; never creates a second payment authority |
 | CCIP acknowledgment receiver | the implementation's immutable CCIP router only | zero token amounts; supported snapshotted version; execution key maps to the current subject/attempt; `originatingCommandMessageId` must already map to that same key; source selector and encoded sender must equal that `CommandRecord`'s snapshotted destination selector/executor (which must still be the active or unexpired previous global peer); success requires `FailureCode.None`, failure requires a bounded non-zero code. Success → Confirmed; execution failure → Failed. Duplicate/stale acknowledgments are emitted and ignored without mutating settled state |
 | `requeue(id)` | resolved settlement steward for immutable `executorGarden` | Failed → Queued, `attempt++`; operates on one child, clears command/ack fields and active `batchId` while the failed Batch keeps its historical members. Any `payoutPlanId != 0` child, regardless of contributor/beneficiary kind, moves one parent counter from failed back to active. A new execution key is created only on next dispatch; prior failure code/reason remain historical facts |
-| `cancelDisbursement(id, reasonCID)` | resolved settlement steward for immutable `executorGarden` | unbatched Queued (`batchId == 0`) or Failed only, and `kind != Refund`; Refund children cannot be cancelled because their immutable funding relationship remains an open recorded obligation and the same child must stay dispatchable or requeueable. Other kinds record `cancelledFromState`, preserve failed history, and create no new key. Any commitment-bound child updates the same general plan counters and never clears/replaces `payoutPlanOfCommitment` or its row/beneficiary child pointer. Dispatched subjects cannot be cancelled on timeout alone; event `DisbursementCancelled` |
-| `cancelBatch(batchId, reasonCID)` | resolved batch steward | batch must be Queued and contain no Refund entry; atomically marks the immutable batch and every other-kind entry Cancelled-from-Queued and preserves the entry list. Refund batches remain Queued so their recorded obligations retain the ordinary dispatch/failure/requeue path. No child or batch cancellation clears `payoutPlanOfCommitment`, and there is no partial queued-batch cancellation; event `BatchCancelled` |
+| `cancelDisbursement(id, reasonCID)` | resolved settlement steward for immutable `executorGarden` | unbatched Queued (`batchId == 0`) or Failed only, and `kind != Refund`; Refund children cannot be canceled because their immutable funding relationship remains an open recorded obligation and the same child must stay dispatchable or requeueable. Other kinds record `cancelledFromState`, preserve failed history, and create no new key. Any commitment-bound child updates the same general plan counters and never clears/replaces `payoutPlanOfCommitment` or its row/beneficiary child pointer. Dispatched subjects cannot be canceled on timeout alone; event `DisbursementCancelled` |
+| `cancelBatch(batchId, reasonCID)` | resolved batch steward | batch must be Queued and contain no Refund entry; atomically marks the immutable batch and every other-kind entry `Cancelled`-from-Queued and preserves the entry list. Refund batches remain Queued so their recorded obligations retain the ordinary dispatch/failure/requeue path. No child or batch cancellation clears `payoutPlanOfCommitment`, and there is no partial queued-batch cancellation; event `BatchCancelled` |
 | `initialize(owner, hatsModule, commitmentPoolingModule, protocolGarden, gDollarToken)` | proxy initializer | every address non-zero; protocol garden and canonical G$ become write-once configuration; disbursement, batch, and payout-plan IDs start at 1; delivery disabled; batch limit/dispatcher/reserve start at zero; `paused = true`; owner-only UUPS authorization |
 | fee operations (`fundFees`, `withdrawExcessFees`, `quoteCommandFee`, balance/readiness views) | anyone / owner / public | fees use native ETH; dispatch/retry and withdrawal preserve `feeReserveMinimum`; funding, floor changes, withdrawals, current balance, and low-balance state are observable |
 | dependency setters (`setHatsModule`, `setCommitmentPoolingModule`) | module owner | source must be paused; zero rejected; every real change emits exact old/new addresses |
@@ -637,7 +651,7 @@ requeues, cancels, overwrites, or pays a replacement command merely because grac
 “Resolved settlement steward” names no new role. Every steward gate above resolves through the
 module's `hatsModule` trust root as
 `IHatsModule.isStewardOf(garden, msg.sender) || IHatsModule.isOwnerOf(garden, msg.sender)`,
-evaluated against the subject's immutable `payerGarden` or `executorGarden` — the same
+evaluated against the subject's immutable `payerGarden` or `executorGarden`, the same
 operator/owner predicate `_requireOperator` applies in
 `packages/contracts/src/modules/Hypercerts.sol`. `IHatsModule.isOperatorOf` is the deprecated alias
 that `HatsModule` forwards to `isStewardOf`, so either name resolves identically; the frozen
@@ -1037,9 +1051,9 @@ from racing an otherwise dispatchable command.
 rail must be `CeloSettlement` and its declared source/token must both be zero sentinels, which
 makes the core module's `recordConsiderationPaid` path unavailable. The plan token derives exclusively
 from this module's write-once `gDollarToken`; the payer is the active registered Celo Safe for
-`commitment.payerGarden` — the asking side, which is the pool garden for a Request and the claiming
+`commitment.payerGarden`, the asking side, which is the pool garden for a Request and the claiming
 garden for an Offer (register #90). For every garden-internal commitment that address equals
-`commitment.providerGarden`, so single-garden behaviour is unchanged; in the protocol pool they
+`commitment.providerGarden`, so single-garden behavior is unchanged; in the protocol pool they
 differ, which is the entire point. `executorGarden = payerGarden`. `providerGarden` is still stored
 for attribution and role scope, and is never spent.
 
@@ -1056,14 +1070,14 @@ time: garden-scoped work (running an event, a garden-scoped survey) is claimed b
 through `ClaimType.Garden`, which only a garden steward may do, while individual work is claimed by
 a gardener through `ClaimType.Individual`. The payout recipient follows that distinction:
 
-- **Request + `ClaimType.Garden`** — one recipient: the claiming garden's active registered Celo
+- **Request + `ClaimType.Garden`**, one recipient: the claiming garden's active registered Celo
   Safe. The garden took the commitment on as an institution and earns it as one; how it then
   distributes internally is the garden's own business and is not a protocol concern. This is what
   lets a garden accumulate G$ from protocol Requests and later spend it on protocol Offers. The
   full declared amount goes to that Safe; this shape does not use `gardenRetainedAmount`.
-- **Request + `ClaimType.Individual`** — recipients are the frozen eligible contributors' own Celo
+- **Request + `ClaimType.Individual`**, recipients are the frozen eligible contributors' own Celo
   accounts, unchanged.
-- **Offer, either claim type** — recipients are the contributors, because on an Offer the
+- **Offer, either claim type**, recipients are the contributors, because on an Offer the
   delivering side is the creator and their roster while the claimant is the *payer*. Paying the
   claimant here would be a self-transfer.
 
@@ -1076,7 +1090,7 @@ a contributor's Celo account.
 wrong (corrected 2026-08-08).** The contributor machinery cannot carry it: plan creation allocates
 the whole amount across contributor rows, `prepareContributorPayout` only ever materializes a
 `ContributorConsideration` child for a roster member, and a 100%-retained plan produces no payable row at
-all and completes locally — which would silently leave the money in the payer Safe rather than
+all and completes locally, which would silently leave the money in the payer Safe rather than
 paying the garden. `Funding` cannot carry it either, because `Funding` is deliberately not
 commitment-bound, and `ContributorConsideration` cannot honestly classify a garden Safe as a contributor.
 
@@ -1098,14 +1112,14 @@ commitment-bound, and `ContributorConsideration` cannot honestly classify a gard
   account active, source unpaused, the **claiming garden's** settlement account active and still
   resolving to the frozen Safe, and parent
   status Pending/Partial. It allocates one immutable Queued child and emits
-  `DisbursementQueued(kind=GardenBeneficiary)`. `gardenerDeliveryEnabled` does **not** gate it —
+  `DisbursementQueued(kind=GardenBeneficiary)`. `gardenerDeliveryEnabled` does **not** gate it, 
   that flag governs delivery to individual gardener accounts, and this recipient is a Safe.
 - **Batching and dispatch.** `GardenBeneficiary` follows the same homogeneity rule as every other
   kind: same kind, source, token, executor, and unique recipients per batch. `createBatch` and
   `dispatchDisbursement` recheck both the immutable payer-garden account and the beneficiary
   garden's account immediately before fee quote and send; deactivating either side or finding a
   recipient mismatch blocks authorization without mutating the Queued subject. Requeue,
-  acknowledgement, and cancellation update the same general parent counters as contributor
+  acknowledgment, and cancellation update the same general parent counters as contributor
   children; they never clear the beneficiary child pointer or the commitment-to-plan pointer.
 - **Authority.** Creation, edit, finalization, and preparation all resolve stewardship from the
   immutable `payerGarden`, unchanged. The receiving garden has no authority over a payment made to
@@ -1159,7 +1173,7 @@ where `paymentSnapshotEntries` is the ascending-contributor
 `PaymentSnapshotEntry[] { contributor, recipient, recognitionWeightBps, paymentWeightBps, amount }`
 sequence emitted by `ContributorPayoutSet`. Creation hashes version 1; a Draft edit computes its
 next version before hashing. The tuple deliberately excludes mutable `disbursementId`,
-prepared/confirmed/failed/cancelled counters, and every other child lifecycle fact, so preparation
+prepared/confirmed/failed/canceled counters, and every other child lifecycle fact, so preparation
 cannot change a frozen snapshot. The contract, trailing commit marker, indexer verifier, shared
 helper, and tests use this exact ABI encoding and field order. Default token-unit and bps
 remainders use descending fractional remainder, then ascending lowercase contributor address;
@@ -1187,11 +1201,11 @@ immediately only when a finalized contributor plan has no payable payout, or whe
 `confirmedPayoutCount == payablePayoutCount`; `Partial` when at least one payable child is
 Confirmed but the plan is not complete; and `Failed` when no child is Confirmed and
 `failedPayoutCount + cancelledPayoutCount == payablePayoutCount`. Every other finalized
-state is `Pending`, including unprepared rows, Queued/Dispatched children, or failed/cancelled
+state is `Pending`, including unprepared rows, Queued/Dispatched children, or failed/canceled
 siblings while another row remains unprepared or active. Preparation and each child transition
 moves the same general plan counters for any `payoutPlanId != 0` child; requeue moves one child
 from failed back to active, and cancellation
-moves a queued or failed row into the cancelled count without changing the payable total. A plan has no CCIP execution key, command,
+moves a queued or failed row into the canceled count without changing the payable total. A plan has no CCIP execution key, command,
 acknowledgment, retry, or mutable
 cross-chain state. Those facts belong only to child disbursements. The stable
 `payoutPlanOfCommitment` pointer is never cleared by child or batch cancellation. One child failure
@@ -1239,8 +1253,8 @@ On Arbitrum, only an authenticated success acknowledgment for the subject's curr
 **Consideration-status precedence**:
 
 1. Confirmed after authenticated success acknowledgment → “support arrived.”
-2. Cancelled from Queued → “this support was withdrawn before it was sent.”
-3. Cancelled from Failed → “this support was closed after delivery could not complete.”
+2. `Cancelled` from Queued → “this support was withdrawn before it was sent.”
+3. `Cancelled` from Failed → “this support was closed after delivery could not complete.”
 4. Failed after authenticated execution-failure acknowledgment.
 5. Celo `SettlementExecutionStored` indexed but acknowledgment absent → gardener copy remains “support on its way”; steward/ops may show acknowledgment pending.
 6. Dispatched without Celo execution → “support on its way”; after the configured service window, add a delivery-delayed recovery state without changing contract state.
@@ -1271,8 +1285,8 @@ CCIP manual-execution eligibility and native-fee shortage are operational condit
 
 - Full state-machine coverage: unbatched/batch queue → dispatch → Celo execute → acknowledgment → Confirmed; authenticated execution failure → Failed → per-entry requeue or terminal cancel; disbursement/batch key-domain separation for the same numeric ID and attempt; homogeneous batch kind/fundingRoute enforcement; same-key command retry on the exact snapshotted destination and rejection of cross-executor reroute/acknowledgment during peer grace; duplicate/out-of-order command delivery without duplicate payment; independent acknowledgment retry; contradictory success/failure-code pairs; individual cancel from unbatched Queued or Failed but never Dispatched; atomic whole-batch cancel while Queued and no partial queued-batch cancel; duplicate commitment queue, duplicate batch entry, batch limit zero rejecting batches while permitting exactly-one-recipient unbatched commands, re-disable from non-zero to zero, configured limit + 1, hard ceiling + 1, malformed payload, stale acknowledgment, wrong router/source/sender, and token-bearing CCIP messages revert or are ignored as specified.
 - Binding tests: every contributor consideration derives source/executorGarden from the fulfilled
-  commitment's **payer** garden Safe — the pool garden for a Request, the claiming garden for an
-  Offer — and never from the provider garden when the two differ. Cover all four cases: garden
+  commitment's **payer** garden Safe, the pool garden for a Request, the claiming garden for an
+  Offer, and never from the provider garden when the two differ. Cover all four cases: garden
   Request and garden Offer must resolve payer == provider; a protocol-pool Request must spend the
   protocol Safe while paying either the claiming garden Safe or its individual contributors as
   claim type requires; a protocol-pool Offer must spend the claiming garden's Safe while paying
@@ -1310,9 +1324,9 @@ CCIP manual-execution eligibility and native-fee shortage are operational condit
   `PaymentSnapshotEntry[]` preimage excludes every mutable child field,
   explicit finalization before preparation/dispatch, idempotent one-child preparation from a
   frozen row, no draft/finalization orphan children, zero-child all-retained completion without CCIP,
-  exact preparation retry after Confirmed/Failed/Cancelled and while paused/delivery-disabled,
+  exact preparation retry after Confirmed/Failed/`Cancelled` and while paused/delivery-disabled,
   immutable `payoutPlanOfCommitment` across child/batch cancellation, partial completion,
-  a Failed/Cancelled plus Queued/Dispatched mix remaining Pending until a child confirms or all
+  a Failed/`Cancelled` plus Queued/Dispatched mix remaining Pending until a child confirms or all
   active delivery ends, duplicate-recipient batch rejection before any fee quote or dispatch,
   independent failure/requeue, and multi-batch teams. No consideration, wrong rail/token, inactive payer,
   non-Fulfilled commitment, or a second plan reverts. Core `recordConsiderationPaid` symmetrically rejects
@@ -1356,7 +1370,7 @@ The 2026-07-23 planning snapshot records Arbitrum One selector
 plus Celo mainnet selector `1346049177634351622` and router
 `0xfB48f15480926A4ADf9116Dca468bDd2EE6C5F62`;
 ~~the repository's Celo network entry remains zero until the implementation/configuration lane
-is explicitly dispatched~~ — **superseded 2026-08-06: the Celo entry now holds both values and is
+is explicitly dispatched~~, **superseded 2026-08-06: the Celo entry now holds both values and is
 verified on chain by `APP_ENV=development bun run --cwd packages/contracts test:shard run settlement-lane`; see the amendment in §10.2.**
 These values are evidence, not timeless constants. Immediately
 before implementation, dry-run, and broadcast, the verifier must read the official Chainlink
@@ -1364,7 +1378,7 @@ CCIP directory, prove the Arbitrum One ↔ Celo lane in both directions, reject 
 router/selector values, read router bytecode, and persist the source URL, observation time,
 block, router/selector pair, and code hash in the settlement metadata.
 
-**Selector serialization is a release-critical migration.** ✅ **Done 2026-08-06 — this paragraph
+**Selector serialization is a release-critical migration.** ✅ **Done 2026-08-06, this paragraph
 describes the problem, not remaining work.** All five `ccipChainSelector` entries are base-10
 strings, read through the single parser `script/lib/NetworkSelectors.sol`, and three regression
 tests reject the numeric form. Nothing below is outstanding for PRD-686.
@@ -1746,7 +1760,7 @@ event AcknowledgmentDeferred(
 );
 ```
 
-- **Safes — one per garden, 1:1 mapping, every garden eligible**: the existing GG protocol
+- **Safes, one per garden, 1:1 mapping, every garden eligible**: the existing GG protocol
   Safe covers the protocol pool; each participating garden gets exactly one Celo Safe
   attributed to its Arbitrum garden account. Deployment is on-demand and Release-gated. The
   implementation lane must add a `settlement-safe` **dry-run/predict/deploy/verify** target,
@@ -1775,14 +1789,14 @@ event AcknowledgmentDeferred(
   The Safe must have nonce zero, zero native and canonical-G$ balance, no guard, no modules, and no
   Zodiac, executor, Settlement, peer, allowance, or value authority. Generic ERC-20/ERC-721/
   ERC-1155 absence still requires separate inventory evidence.
-- **Owner set before value activation**: exactly 2-of-3 for the pilot — the exact same-address
+- **Owner set before value activation**: exactly 2-of-3 for the pilot, the exact same-address
   GardenAccount, protocol recovery Safe `0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19`,
   and Dev Guild recovery Safe `0x49fa954B6C2Cd14B4b3604EF1Cc17cED20a9E42C`. Deployment fails if
   an owner is duplicated, zero, unresolved, unnamed in the artifact, or configured as an executor.
   The relay remains outside the owner set and cannot satisfy threshold two alone.
 - **Signer scoping (one Zodiac Roles Modifier; no AllowanceModule)**: deploy or verify one
-  Roles Modifier whose avatar and target are the Safe. `CeloSettlementExecutor`—not an
-  operator key—is assigned to the exact `roleKey`. That role permits only canonical G$
+  Roles Modifier whose avatar and target are the Safe. `CeloSettlementExecutor`, not an
+  operator key, is assigned to the exact `roleKey`. That role permits only canonical G$
   `transfer(address,uint256)` and references a centrally defined native Roles allowance
   through `WithinAllowance(allowanceKey)` on the amount argument. The executor independently
   enforces gross-debit per-transfer, batch, and period caps so GoodDollar fees cannot bypass
@@ -1817,7 +1831,7 @@ event AcknowledgmentDeferred(
 
 ## 5. Gardener receipt + multi-chain app
 
-**Decision (register #16)**: gardeners receive at **same-address smart accounts on Celo** — the same passkey-owned account address they have on Arbitrum, counterfactually deployable on Celo.
+**Decision (register #16)**: gardeners receive at **same-address smart accounts on Celo**, the same passkey-owned account address they have on Arbitrum, counterfactually deployable on Celo.
 
 - **Verification spike (first week of the implementation track, blocking only gardener
   delivery)**: Pimlico's current official
@@ -1829,7 +1843,7 @@ event AcknowledgmentDeferred(
   on Arbitrum One, Arbitrum Sepolia, and Celo Mainnet, but **not** on Celo Sepolia. Celo Sepolia
   lists Kernel `0.2.4` with v0.7. Therefore Celo Mainnet is not blocked by this provider matrix;
   only an exact production-stack rehearsal on Celo Sepolia is unavailable.
-- **Frozen workaround — two evidence tiers, no silent account migration**:
+- **Frozen workaround, two evidence tiers, no silent account migration**:
   1. **Testnet mechanics** use a test-only Kernel `0.2.4` profile on both Arbitrum Sepolia and
      Celo Sepolia. Shared adds explicit `421614` and `11142220` Pimlico endpoints plus a typed
      account-profile registry; both testnets must use the same Kernel version, EntryPoint,
@@ -1860,7 +1874,7 @@ event AcknowledgmentDeferred(
   without the exact production receipt does not enable delivery.
 - **Failure behavior**: if the spike fails, `gardenerDeliveryEnabled` remains false. ProtocolToGarden settlement may continue, but contributor-payout preparation, automated gardener delivery, and gardener G$ sends remain blocked. There is no alternate gardener-delivery path.
 
-**Multi-chain app (register #17)** — the Single Chain principle amends to: **primary chain (`VITE_CHAIN_ID`) + settlement chain (Celo, 42220) for value legs**. The CLAUDE.md principle edit rides the implementation PR, not this spec. August scope, all tiers:
+**Multi-chain app (register #17)**, the Single Chain principle amends to: **primary chain (`VITE_CHAIN_ID`) + settlement chain (Celo, 42220) for value legs**. The CLAUDE.md principle edit rides the implementation PR, not this spec. August scope, all tiers:
 
 | Tier | What ships | Notes |
 |---|---|---|
@@ -2316,7 +2330,7 @@ Exact indexer proof from the repo root: `bun run --filter @green-goods/indexer c
 
 ## 7. Surface impact (deltas to `uiux-spec.md` / `wireframes.md`; W21/W22/W23 are the settlement frames)
 
-- **W2 commitment detail (PWA)**: consideration copy deliberately collapses transport detail to three truthful phrases — “support on its way” before an authenticated outcome (delay keeps this phrase), “support arrived” + Celo ref after Confirmed, and “support is being rearranged” after an authenticated failure until stewards reconcile or cancel it (cancellation then uses its own truthful withdrawn/closed copy). A calm action explanation may accompany any of them, but the gardener surface never renders a success phrase for a failed state and never exposes the Queued / Dispatched / acknowledgment-pending / Failed operational state nouns. Steward and Operations surfaces retain the full state and recovery detail.
+- **W2 commitment detail (PWA)**: consideration copy deliberately collapses transport detail to three truthful phrases, “support on its way” before an authenticated outcome (delay keeps this phrase), “support arrived” + Celo ref after Confirmed, and “support is being rearranged” after an authenticated failure until stewards reconcile or cancel it (cancellation then uses its own truthful withdrawn/closed copy). A calm action explanation may accompany any of them, but the gardener surface never renders a success phrase for a failed state and never exposes the Queued / Dispatched / acknowledgment-pending / Failed operational state nouns. Steward and Operations surfaces retain the full state and recovery detail.
 - **W23 WalletDrawer G$ section (settlement delta to W5)**: only after the AA gate, G$ balance section (Celo) + received-support rows; send action → chain-aware transfer flow. When disabled, no balance/send affordance renders and explanatory copy points to the blocked delivery gate.
 - **W21 Garden Pool tab settlement section (delta to W7)**: settlement account card (Safe address, active, cap snapshot, plus read-only gardener-delivery status) + disbursement queue. The CCIP command/ack console is **W22** and distinguishes retrying the same command from retrying a stored acknowledgment or creating a new attempt.
 - **W10 commitment dialog**: `CeloSettlement` exposes the recognition-aligned contributor payout draft and never "Record payout"; W21 finalizes the plan and prepares each payable row. `ArbitrumExternal` exposes "Record payout" and never creates a settlement plan. Batch actions remain in W21/W22.
@@ -2393,7 +2407,7 @@ The implementation adds Bun-wrapped, help-documented commands for:
 3. selective dry-run/deploy/verify targets for protocol, executor, Safe prediction/config, and
    post-deploy peer wiring only where an exact supported lane has been verified;
 4. a cross-chain lifecycle fixture that exports only message tuples and receipts between
-   processes—never shared mutable fork state;
+   processes, never shared mutable fork state;
 5. post-deploy verification that rereads proxy implementations, owners/timelocks, routers,
    selectors, supported-lane peers when applicable, Safe/Role/allowance configuration, token fee
    mode, and artifact hashes before any Envio update.
@@ -2529,8 +2543,8 @@ Proof order:
 7. Human-authorized, tightly capped minimum-value G$ canary, observation period, and separate
    approval before raising caps.
 
-**Owner ruling on the endpoint proof.** Lane GREEN is rungs 1 through 3. Rungs 4 through 7 —
-including the ephemeral Arbitrum Sepolia↔Ethereum Sepolia endpoint proof — are release-ops
+**Owner ruling on the endpoint proof.** Lane GREEN is rungs 1 through 3. Rungs 4 through 7, 
+including the ephemeral Arbitrum Sepolia↔Ethereum Sepolia endpoint proof, are release-ops
 evidence and never gate settlement-lane completion. Where a lane-GREEN acceptance sentence names
 the endpoint proof, that clause constrains **artifact placement only**: its addresses and artifacts
 stay under `.generated/runtime` and never merge into canonical `421614-latest.json`. A reader who
@@ -2558,40 +2572,40 @@ External Safe owner identities, exact live Zodiac selectors/caps, audit disposit
 
 Bridged G$ (never). CCIP token transfer. Arbitrary destination target/calldata. A settlement receiver that is also a Safe owner. Cancellation or a new logical attempt based only on timeout. Raw Celo/G$ transfer indexing. A settlement relayer or settlement-write automation in `packages/agent`; optional later alerts may read indexed health only and hold no dispatch, retry, acknowledgment, configuration, Safe, or value authority. Sarafu integration. Transferable settlement vouchers and `settlementAdapter` activation. Gardener settlement controls in the separate September Community PWA. Any broadcast, Safe role grant, mainnet ping, or value canary without the human Release gate.
 
-> **Borrow-and-repay touchpoint (August-wave companion chain, `../commitment-credit-follow-on/spec.md`; unblocked 2026-08-01).** The companion `CreditRegistry` disburses **G$ micro-loans** as a `SettlementModule` disbursement (the advance down-leg) and records the repayment on Arbitrum — repayment stays **record-only** (no upward disbursement, no bridge). The seam is resolved: `DisbursementKind.LoanPrincipal` is in the ABI now (2026-08-01 amendment above) and unqueueable until the credit lane dispatches. Its reserved row shape uses `commitmentId = 0`, `payoutPlanId = 0`, `contributor = address(0)`, the loan's pool garden as `garden`/`executorGarden`, the active garden Safe as source, the borrower's canonical Celo account as recipient, canonical G$ as token, principal as amount, and `FundingRoute.None`; `Loan.disbursementId` is the reverse relationship. The credit lane adds the dedicated Approved-loan queue function and batch preflight. Contributor-consideration payout-plan functions remain commitment-bound and are never overloaded for credit.
+> **Borrow-and-repay touchpoint (August-wave companion chain, `../commitment-credit-follow-on/spec.md`; unblocked 2026-08-01).** The companion `CreditRegistry` disburses **G$ micro-loans** as a `SettlementModule` disbursement (the advance down-leg) and records the repayment on Arbitrum, repayment stays **record-only** (no upward disbursement, no bridge). The seam is resolved: `DisbursementKind.LoanPrincipal` is in the ABI now (2026-08-01 amendment above) and unqueueable until the credit lane dispatches. Its reserved row shape uses `commitmentId = 0`, `payoutPlanId = 0`, `contributor = address(0)`, the loan's pool garden as `garden`/`executorGarden`, the active garden Safe as source, the borrower's canonical Celo account as recipient, canonical G$ as token, principal as amount, and `FundingRoute.None`; `Loan.disbursementId` is the reverse relationship. The credit lane adds the dedicated Approved-loan queue function and batch preflight. Contributor-consideration payout-plan functions remain commitment-bound and are never overloaded for credit.
 
 ---
 
 ## 10. Alternatives considered
 
-*Extracted 2026-07-18 from the two Linear research documents this spec's §Decision-basis cites — "G$ in Green Goods: Bridged vs. Split-State Settlement" (`657f7233`) and "Architecture 3 Re-Score: Sarafu Commitment Pools on Celo" (`8243d7ef`), both dated 2026-07-02. Those documents recorded the only comparison behind the locked choice; this spec previously carried the conclusion alone. Preserved here so they can be retired.*
+*Extracted 2026-07-18 from the two Linear research documents this spec's §Decision-basis cites, "G$ in Green Goods: Bridged vs. Split-State Settlement" (`657f7233`) and "Architecture 3 Re-Score: Sarafu Commitment Pools on Celo" (`8243d7ef`), both dated 2026-07-02. Those documents recorded the only comparison behind the locked choice; this spec previously carried the conclusion alone. Preserved here so they can be retired.*
 
-- **Architecture 1 — bridged G$ on Arbitrum.** Bridge or wrap G$ onto Arbitrum so proof and value share one chain.
-- **Architecture 2 — split-state (ADOPTED).** Commitment truth on Arbitrum; canonical G$ settles on Celo from a garden-controlled Safe via a batched, operator-executed step.
-- **Architecture 3 — Sarafu pools on Celo.** Keep the Arbitrum proof layer, run pooling and settlement on Grassroots Economics' deployed `erc20-pool` stack.
+- **Architecture 1, bridged G$ on Arbitrum.** Bridge or wrap G$ onto Arbitrum so proof and value share one chain.
+- **Architecture 2, split-state (ADOPTED).** Commitment truth on Arbitrum; canonical G$ settles on Celo from a garden-controlled Safe via a batched, operator-executed step.
+- **Architecture 3, Sarafu pools on Celo.** Keep the Arbitrum proof layer, run pooling and settlement on Grassroots Economics' deployed `erc20-pool` stack.
 
 ### 10.1 Why Architecture 1 lost
 
-**Buy-pressure fidelity to the GoodDollar reserve — the decisive criterion.** G$ is reserve-backed on an augmented bonding curve: buying against the reserve mints and raises price. Demand for *wrapped* G$ on Arbitrum reaches that reserve only if an arbitrageur buys canonical G$ on Celo, bridges it, then sells into the wrapped pool — a loop that closes only when the Arbitrum price exceeds Celo price + bridge cost + exit friction. At pool-relevant volumes (tens to low hundreds of dollars) fees dwarf the spread on a cent-fraction token, so the arbitrage never runs and buy pressure becomes **cosmetic**. Architecture 2 inverts this: the garden, a patron, or the HoA stream acquires canonical G$ *on Celo*, so demand originates on the reserve chain and no arbitrage is required. **This, not build cost or custody convenience, is why bridging was rejected.** (The "uneconomic at pool sizes" step is the research pass's own inference, labelled as such in the source — not a measured figure.)
+**Buy-pressure fidelity to the GoodDollar reserve, the decisive criterion.** G$ is reserve-backed on an augmented bonding curve: buying against the reserve mints and raises price. Demand for *wrapped* G$ on Arbitrum reaches that reserve only if an arbitrageur buys canonical G$ on Celo, bridges it, then sells into the wrapped pool, a loop that closes only when the Arbitrum price exceeds Celo price + bridge cost + exit friction. At pool-relevant volumes (tens to low hundreds of dollars) fees dwarf the spread on a cent-fraction token, so the arbitrage never runs and buy pressure becomes **cosmetic**. Architecture 2 inverts this: the garden, a patron, or the HoA stream acquires canonical G$ *on Celo*, so demand originates on the reserve chain and no arbitrage is required. **This, not build cost or custody convenience, is why bridging was rejected.** (The "uneconomic at pool sizes" step is the research pass's own inference, labeled as such in the source, not a measured figure.)
 
 **Partner gate.** V4 (GIP-24) recentralized minting and reserve on Celo and made the bridge mesh Celo-primary. There is no canonical Arbitrum G$; creating one asks GoodDollar to bless infrastructure against its own direction. The source concluded Architecture 1 "may not be blessable by GoodDollar at all."
 
-**Bridge risk.** Ronin **$625M** (Mar 2022, validator key compromise), Wormhole **~$325M** (Feb 2022, wETH minted without collateral), Nomad **$190M** (Aug 2022, upgrade accepting the 0x00 root). A wrapper adds unbacked-mint risk, depeg from canonical G$, stuck liquidity mid-settlement, and **no backstop** — GoodDollar will not backstop a wrapper it did not bless.
+**Bridge risk.** Ronin **$625M** (Mar 2022, validator key compromise), Wormhole **~$325M** (Feb 2022, wETH minted without collateral), Nomad **$190M** (Aug 2022, upgrade accepting the 0x00 root). A wrapper adds unbacked-mint risk, depeg from canonical G$, stuck liquidity mid-settlement, and **no backstop**, GoodDollar will not backstop a wrapper it did not bless.
 
-**Market depth.** G$ trades thin: 24h volume **$11,910.67** total, most active pair USDGLO/$G on Uniswap V3 Celo at **$10,892.52**, Crypto.com **$4,057**, Binance **$48.41** (CoinGecko; undated in source, sampled July 2026). ⚠️ **These do not reconcile** — the three venue figures sum to $14,997.93, above the stated $11,910.67 total, so they mix timestamps or metric definitions. The qualitative point (G$ markets are thin, so an Arbitrum pool would be thinner still) stands; the specific numbers should be re-sampled to one timestamp before being reused as evidence. A thin Arbitrum pool becomes the price oracle that decouples the wrapper from the $0.0001 canonical anchor — exits then fail or execute at punitive rates against the mutual-aid participants the system exists to serve.
+**Market depth.** G$ trades thin: 24h volume **$11,910.67** total, most active pair USDGLO/$G on Uniswap V3 Celo at **$10,892.52**, Crypto.com **$4,057**, Binance **$48.41** (CoinGecko; undated in source, sampled July 2026). ⚠️ **These do not reconcile**, the three venue figures sum to $14,997.93, above the stated $11,910.67 total, so they mix timestamps or metric definitions. The qualitative point (G$ markets are thin, so an Arbitrum pool would be thinner still) stands; the specific numbers should be re-sampled to one timestamp before being reused as evidence. A thin Arbitrum pool becomes the price oracle that decouples the wrapper from the $0.0001 canonical anchor, exits then fail or execute at punitive rates against the mutual-aid participants the system exists to serve.
 
-**Causal background — the Dec-2023 reserve exploit.** Per the Good Labs Foundation post-mortem, 2023-12-17 saw "the unauthorized withdrawal of 627,328.47 cDAI and the unapproved minting of 14 billion G$ tokens," inflating supply from ~6 billion (~233% per Messari). ~1 billion G$ was liquidated on Celo/Fuse DEXs, price fell ~95%, reserve paused. This drove the V4 consolidation to Celo-primary that makes Arbitrum a dead end for canonical G$.
+**Causal background, the Dec-2023 reserve exploit.** Per the Good Labs Foundation post-mortem, 2023-12-17 saw "the unauthorized withdrawal of 627,328.47 cDAI and the unapproved minting of 14 billion G$ tokens," inflating supply from ~6 billion (~233% per Messari). ~1 billion G$ was liquidated on Celo/Fuse DEXs, price fell ~95%, reserve paused. This drove the V4 consolidation to Celo-primary that makes Arbitrum a dead end for canonical G$.
 
 ### 10.2 Bridging and messaging paths evaluated
 
 Two buckets, rejected for different reasons; Hyperlane and LayerZero appear in both.
 
-**Token-bridging (Arch 1).** LayerZero OFT/OFT-Adapter was technically cleanest (burn-and-mint, non-custodial) but **must be deployed and owned by the token issuer** — a Greenpill-deployed OFT is an unblessed synthetic. Axelar ITS, Wormhole NTT and canonical lock-and-mint carry the same constraint. A **Hyperlane warp route** was the one path Greenpill could run alone, and was rejected precisely for that. Extending GoodDollar's official mesh needs a GIP.
+**Token-bridging (Arch 1).** LayerZero OFT/OFT-Adapter was technically cleanest (burn-and-mint, non-custodial) but **must be deployed and owned by the token issuer**, a Greenpill-deployed OFT is an unblessed synthetic. Axelar ITS, Wormhole NTT and canonical lock-and-mint carry the same constraint. A **Hyperlane warp route** was the one path Greenpill could run alone, and was rejected precisely for that. Extending GoodDollar's official mesh needs a GIP.
 
-**Messaging for the settle-trigger (Arch 2).** The 2026-07-02 research declined cross-chain messaging in favour of operator execution plus receipt verification. That conclusion is **superseded by the 2026-07-23 transport re-freeze** after Chainlink Functions retirement and review of Green Goods' existing Chainlink CCIP sender/receiver integration. Message-only CCIP is now adopted because it creates an authenticated Arbitrum-command → bounded-Celo-execution → Arbitrum-acknowledgment path without bridging G$. The old cost figures were point-in-time estimates and are not release evidence; implementation must quote the live route and monitor native fee reserves.
+**Messaging for the settle-trigger (Arch 2).** The 2026-07-02 research declined cross-chain messaging in favor of operator execution plus receipt verification. That conclusion is **superseded by the 2026-07-23 transport re-freeze** after Chainlink Functions retirement and review of Green Goods' existing Chainlink CCIP sender/receiver integration. Message-only CCIP is now adopted because it creates an authenticated Arbitrum-command → bounded-Celo-execution → Arbitrum-acknowledgment path without bridging G$. The old cost figures were point-in-time estimates and are not release evidence; implementation must quote the live route and monitor native fee reserves.
 
 > **Amendment 2026-08-06 (transport verified; testing pattern recorded).** Nothing here is
-> implemented — `src/` still contains no settlement module, and `settlementEnabled` /
+> implemented, `src/` still contains no settlement module, and `settlementEnabled` /
 > `settlementAdapter` remain reserved MVP fields that are always false and zero. What has changed
 > is that the transport this architecture depends on is now **proven live rather than assumed**,
 > and the lane has a testing approach it does not have to invent.
@@ -2613,13 +2627,13 @@ Two buckets, rejected for different reasons; Hyperlane and LayerZero appear in b
 > funds. The routers and selectors are read from `networks.json`, so a pass proves the shipped
 > config is the live one.
 >
-> **Testing pattern — use `test/fork/CrossChainENS.t.sol`, do not re-derive one.** It already runs
+> **Testing pattern, use `test/fork/CrossChainENS.t.sol`, do not re-derive one.** It already runs
 > two forks in one process, alternates with `vm.selectFork`, hand-builds a
 > `Client.Any2EVMMessage`, and delivers it with `vm.prank(router)` then `receiver.ccipReceive`.
 > That is the right shape: a CCIP receiver's whole trust model is "the router called me, from this
 > source selector, with this sender," so impersonating the real router on a fork exercises exactly
 > that boundary with real contracts on both ends. The only simulated part is Chainlink's transport
-> — their audited infrastructure, not ours. Same reasoning as the pooling fork decision: simulate
+>, their audited infrastructure, not ours. Same reasoning as the pooling fork decision: simulate
 > only what belongs to someone else.
 >
 > The August 10 owner decision applies the revised release ladder. Celo Sepolia Safe/Zodiac
@@ -2628,9 +2642,9 @@ Two buckets, rejected for different reasons; Hyperlane and LayerZero appear in b
 
 ### 10.3 Why Architecture 3 is an evolution, not a replacement
 
-It wins decisively on **build reuse** — pool, limiter, quoter and registry already exist and are permissionlessly deployable (~1 CELO via `ge-publish`). It loses on **third-party protocol dependency**: it binds Green Goods to GE's roadmap and maintenance, **doubles the partnership surface** (GoodDollar *and* GE must agree), and amends the locked "one poolId carries both capabilities" principle to "poolId anchors proof; settlement venue is a referenced external Celo contract." It is also less reversible.
+It wins decisively on **build reuse**, pool, limiter, quoter and registry already exist and are permissionlessly deployable (~1 CELO via `ge-publish`). It loses on **third-party protocol dependency**: it binds Green Goods to GE's roadmap and maintenance, **doubles the partnership surface** (GoodDollar *and* GE must agree), and amends the locked "one poolId carries both capabilities" principle to "poolId anchors proof; settlement venue is a referenced external Celo contract." It is also less reversible.
 
-**Named gates to revisit it:** (1) an **ERC-777 reentrancy audit** of the deployed pool version — G$'s ERC-777 superform is a documented vector (Uniswap V1 imBTC, 2020-04-18, ~1,278 ETH; Cream Finance, 2021-08-30, 418,311,571 AMP + 1,308.09 ETH, ~$25M+); (2) a **Grassroots Economics conversation** confirming partnership, roadmap, third-party pool support and `erc20-pool` licence status; (3) GoodDollar confirming HoA G$ may seed a non-GE pool; (4) operator burden of bare-Safe settlement becoming binding. Target end-state if those clear: the **hybrid** — the garden Celo Safe transacts against a Sarafu pool instead of bare Safe-to-Safe transfers.
+**Named gates to revisit it:** (1) an **ERC-777 reentrancy audit** of the deployed pool version, G$'s ERC-777 superform is a documented vector (Uniswap V1 imBTC, 2020-04-18, ~1,278 ETH; Cream Finance, 2021-08-30, 418,311,571 AMP + 1,308.09 ETH, ~$25M+); (2) a **Grassroots Economics conversation** confirming partnership, roadmap, third-party pool support and `erc20-pool` license status; (3) GoodDollar confirming HoA G$ may seed a non-GE pool; (4) operator burden of bare-Safe settlement becoming binding. Target end-state if those clear: the **hybrid**, the garden Celo Safe transacts against a Sarafu pool instead of bare Safe-to-Safe transfers.
 
 *Licensing nuance recorded nowhere else:* interacting with **deployed** GE contracts creates no AGPL obligation; only forking or reimplementing triggers copyleft. This is narrower than the clean-room rule (register #17) and needs counsel to confirm. The `erc20-pool` repo had **no LICENSE file** as of 2026-07-02 despite the org's stated AGPL-3.0 policy.
 
@@ -2639,13 +2653,13 @@ quoter, limiter, venue, Sarafu-hybrid fork, settlement-rail generality, evidence
 2026-08-19 conversation questions. The pointer authorizes no implementation and leaves
 `settlementAdapter` / `settlementEnabled` activation gated.
 
-### 10.4 ⚠️ Superseded by GIP-24 — the exit fee
+### 10.4 ⚠️ Superseded by GIP-24: the exit fee
 
-Doc `8243d7ef` asserted a "correction" that the G$ exit contribution is **3%, not 10%**, citing pre-V4 documentation, and treated it as leak containment reducible via the G$X discount token. **That correction is itself superseded.** GIP-24 (V4) is authoritative: **10% decreasing toward a 5% floor** while outflows stay under 20% over two months. Doc `657f7233` was right. The G$X "reducible from 3%" mechanism rides the same pre-V4 source and must not be relied on without re-confirmation. **Not superseded:** V4 outflow limits of **40K cUSD/week and 80K cUSD/month** — both documents agree.
+Doc `8243d7ef` asserted a "correction" that the G$ exit contribution is **3%, not 10%**, citing pre-V4 documentation, and treated it as leak containment reducible via the G$X discount token. **That correction is itself superseded.** GIP-24 (V4) is authoritative: **10% decreasing toward a 5% floor** while outflows stay under 20% over two months. Doc `657f7233` was right. The G$X "reducible from 3%" mechanism rides the same pre-V4 source and must not be relied on without re-confirmation. **Not superseded:** V4 outflow limits of **40K cUSD/week and 80K cUSD/month**, both documents agree.
 
 ### 10.5 Scored comparison
 
-Doc `657f7233` scored Architecture 2 the winner on **8 of 10** criteria. ⚠️ **Only the discriminating rows were carried across below — three of the ten are not reproduced here.** Before `657f7233` is deleted, either copy the full ten-row table or restate this as "the majority of criteria"; as written, the 8-of-10 result cannot be reconstructed from the repo, which defeats the preservation goal. Architecture 1's only genuine advantages were single-chain custody simplicity and lower build cost *if* a blessed Arbitrum OFT existed — which it does not.
+Doc `657f7233` scored Architecture 2 the winner on **8 of 10** criteria. ⚠️ **Only the discriminating rows were carried across below, three of the ten are not reproduced here.** Before `657f7233` is deleted, either copy the full ten-row table or restate this as "the majority of criteria"; as written, the 8-of-10 result cannot be reconstructed from the repo, which defeats the preservation goal. Architecture 1's only genuine advantages were single-chain custody simplicity and lower build cost *if* a blessed Arbitrum OFT existed, which it does not.
 
 | Criterion | Arch 1 | Arch 2 | Arch 3 |
 |---|---|---|---|
@@ -2659,11 +2673,11 @@ Doc `657f7233` scored Architecture 2 the winner on **8 of 10** criteria. ⚠️ 
 
 ### 10.6 Facts preserved verbatim
 
-- **G$ token addresses** — Celo `0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A` (18 dec, canonical) · Fuse `0x495d133B938596C9984d462F007B676bDc57eCEC` (2 dec) · Ethereum `0x67C5870b4A41D4Ebef24d2456547A03F1f3e094B` · XDC `0xEC2136843a983885AebF2feB3931F73A8eBEe50c`. **Not natively on Arbitrum.** GOOD is a separate non-transferable governance token, out of scope.
-- **Official bridge mesh** — spender `0xa3247276DbCC76Dd7705273f766eB3E8a5ecF4a5` (same on all chains); Axelar = bridge id 0, LayerZero = bridge id 1; 300M G$ max per bridge; fee estimator at `goodserver.gooddollar.org`; Fuse/XDC are LayerZero-only. V4 shut the legacy Ethereum–Fuse bridge and reversed direction so Celo is source of truth.
-- **V4 reserve** — Mento Broker + Mento Expansion Controller (G$/cUSD), replacing Ethereum's GoodReserveCDai. G$ initial value $0.0001 under V4.
-- **Sarafu scale — report as a range; sources conflict ~6× on users, both "as of 2025-07-20".** GE's 2025 Network Survey: 55 pools, 561 vouchers, 4,476 users, 251,449 P2P exchanges, 1,803 pool swaps, 899 impact reports. Cosmo-Local Credit white paper citing Dune: 26,367 users, 285,197 P2P exchanges, 188 active pools, 745 vouchers, $320,692 pool swap volume. Sept-2024 baseline: 33 pools, 239 vouchers, 3,149 MAU.
-- **Unresolved at time of writing** — no deployed Sarafu pool was found holding G$, and no GoodDollar × GE collaboration exists. This is "no evidence found", **not** on-chain proof: sarafu.network and Celoscan pool pages were bot-blocked during the research pass.
+- **G$ token addresses**, Celo `0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A` (18 dec, canonical) · Fuse `0x495d133B938596C9984d462F007B676bDc57eCEC` (2 dec) · Ethereum `0x67C5870b4A41D4Ebef24d2456547A03F1f3e094B` · XDC `0xEC2136843a983885AebF2feB3931F73A8eBEe50c`. **Not natively on Arbitrum.** GOOD is a separate non-transferable governance token, out of scope.
+- **Official bridge mesh**, spender `0xa3247276DbCC76Dd7705273f766eB3E8a5ecF4a5` (same on all chains); Axelar = bridge id 0, LayerZero = bridge id 1; 300M G$ max per bridge; fee estimator at `goodserver.gooddollar.org`; Fuse/XDC are LayerZero-only. V4 shut the legacy Ethereum–Fuse bridge and reversed direction so Celo is source of truth.
+- **V4 reserve**, Mento Broker + Mento Expansion Controller (G$/cUSD), replacing Ethereum's GoodReserveCDai. G$ initial value $0.0001 under V4.
+- **Sarafu scale, report as a range; sources conflict ~6× on users, both "as of 2025-07-20".** GE's 2025 Network Survey: 55 pools, 561 vouchers, 4,476 users, 251,449 P2P exchanges, 1,803 pool swaps, 899 impact reports. Cosmo-Local Credit white paper citing Dune: 26,367 users, 285,197 P2P exchanges, 188 active pools, 745 vouchers, $320,692 pool swap volume. Sept-2024 baseline: 33 pools, 239 vouchers, 3,149 MAU.
+- **Unresolved at time of writing**, no deployed Sarafu pool was found holding G$, and no GoodDollar × GE collaboration exists. This is "no evidence found", **not** on-chain proof: sarafu.network and Celoscan pool pages were bot-blocked during the research pass.
 
 ---
 
@@ -2682,27 +2696,27 @@ Reproduced as written. The document states **no excluded states** for any metric
 
 | Metric | Formula (numerator / denominator) | Observation window |
 |---|---|---|
-| Recirculation rate | in-pool G$ spend / total G$ paid out — ⚠️ **must be cohort-based and non-duplicative**, see note below | season |
+| Recirculation rate | in-pool G$ spend / total G$ paid out, ⚠️ **must be cohort-based and non-duplicative**, see note below | season |
 | Reseed rate | G$ returning to the next season pool / G$ that entered this season | season boundary |
 | Velocity | total in-pool G$ transaction volume / average pool G$ balance over the season | over the season |
 | Leak rate | G$ cashed out or DEX-exited / total G$ entered | season, compared across seasons |
 | Hoard share | G$ idle in gardener wallets at season end / total distributed | at season end |
 | promiseKeptRate | existing indexed stat, carried unchanged | season |
 
-Plus a **per-season cohort view** — "track each season's seed cohort separately (how far did *this* season's G$ travel before leaving)."
+Plus a **per-season cohort view**, "track each season's seed cohort separately (how far did *this* season's G$ travel before leaving)."
 
-**⚠️ Recirculation must be defined non-duplicatively.** If "in-pool G$ spend" is implemented by summing transfers, the same payout spent twice inside a garden contributes twice while the denominator stays fixed — the rate can exceed 100% and degenerates into transaction volume, which is exactly what the reporting promise rejects. The healthy-season test asks whether settled G$ *circulated at least once*, so the numerator must be cohort-based: the share of a season's distributed G$ that was spent in-pool at least once, counted per unit, not per transfer. Settle this before the metric drives the 2026-09-30 evaluation.
+**⚠️ Recirculation must be defined non-duplicatively.** If "in-pool G$ spend" is implemented by summing transfers, the same payout spent twice inside a garden contributes twice while the denominator stays fixed, the rate can exceed 100% and degenerates into transaction volume, which is exactly what the reporting promise rejects. The healthy-season test asks whether settled G$ *circulated at least once*, so the numerator must be cohort-based: the share of a season's distributed G$ that was spent in-pool at least once, counted per unit, not per transfer. Settle this before the metric drives the 2026-09-30 evaluation.
 
 ### One-season targets
 
 **The document states no numeric target for any metric.** Every target is a directional hedge, carried verbatim:
 
-- **Recirculation rate** — "a majority of settled G$ is spent inside the pool at least once before any cash-out."
-- **Reseed rate** — "a meaningful, growing share (avoid treasury hoarding while proving retention)."
-- **Velocity** — "Watch the trend, not an absolute; rising velocity with stable promiseKeptRate is the healthy signal."
-- **Leak rate** — "minority, and falling across seasons."
-- **Hoard share** — no target stated; "High hoard means the sink is missing."
-- **promiseKeptRate** — "keep high; a healthy loop does not trade circulation for broken promises."
+- **Recirculation rate**, "a majority of settled G$ is spent inside the pool at least once before any cash-out."
+- **Reseed rate**, "a meaningful, growing share (avoid treasury hoarding while proving retention)."
+- **Velocity**, "Watch the trend, not an absolute; rising velocity with stable promiseKeptRate is the healthy signal."
+- **Leak rate**, "minority, and falling across seasons."
+- **Hoard share**, no target stated; "High hoard means the sink is missing."
+- **promiseKeptRate**, "keep high; a healthy loop does not trade circulation for broken promises."
 
 Only recirculation ("majority") and leak ("minority") imply a threshold at all, and the document never writes the number. Any numeric gate is a decision still to be made, not an extraction.
 
@@ -2716,28 +2730,28 @@ All five conditions, as stated. "One season is 'healthy' if:"
 4. at least one merchant or sink absorbed repeat spend; and
 5. stewards were not the only nodes keeping it alive.
 
-(Section F's experiment "done condition" is a separate, experiment-scoped test — not this.)
+(Section F's experiment "done condition" is a separate, experiment-scoped test, not this.)
 
 ### Settled-flow tagging dependency
 
 The document names this **"the one hard dependency"**: the metrics "require the settlement/read model to tag G$ flows by type (in-pool spend vs cash-out)."
 
-- **What must be tagged** — each settled G$ flow, by type: in-pool spend versus cash-out.
-- **Where** — in the settlement/read model, on the settled flow itself. The doc asks whether "the split-state settlement path [can] tag in-pool spend vs cash-out for measurement," and asks GoodDollar to "confirm settled-flow tagging is possible for reporting."
-- **What becomes uncomputable without it** — "recirculation rate, leak rate, and reseed rate." Stated twice: "If it cannot be tagged, the loop cannot be called healthy with evidence, and HoA reporting will be narrative-only."
+- **What must be tagged**, each settled G$ flow, by type: in-pool spend versus cash-out.
+- **Where**, in the settlement/read model, on the settled flow itself. The doc asks whether "the split-state settlement path [can] tag in-pool spend vs cash-out for measurement," and asks GoodDollar to "confirm settled-flow tagging is possible for reporting."
+- **What becomes uncomputable without it**, "recirculation rate, leak rate, and reseed rate." Stated twice: "If it cannot be tagged, the loop cannot be called healthy with evidence, and HoA reporting will be narrative-only."
 
-HoA reporting must carry "G$ seeded, G$ recirculated in-pool, reseed rate, leak rate, promises kept, and a short promises-kept narrative with evidence" — answering GoodDAO's requirement that members "must distribute their funds in a way that increases G$ circulation, while promoting their own growth and growth of the GoodDollar reserve."
+HoA reporting must carry "G$ seeded, G$ recirculated in-pool, reseed rate, leak rate, promises kept, and a short promises-kept narrative with evidence", answering GoodDAO's requirement that members "must distribute their funds in a way that increases G$ circulation, while promoting their own growth and growth of the GoodDollar reserve."
 
 ### Redemption points, sinks, and merchant design
 
 *Green Goods design proposal, not observed precedent.* Six mechanisms in the document's own ranking order:
 
-1. **In-pool service sink / garden store** (highest fit) — confirmed promise pays the gardener in G$; gardener buys seeds, tools, food, or workshop access from a garden-run store priced in G$; store revenue reseeds the pool. Needs only settlement payout plus a simple G$ point-of-sale.
-2. **Local merchant acceptance loop** (high fit, high friction) — gardener pays a participating kiosk/vendor; merchant re-spends or cashes out. Leaks at the merchant's cash-out.
-3. **Seasonal cycle with soft spend-by** (high fit, culturally native) — demurrage reframed as seasonal rhythm, on the existing cycle state machine (Draft → Seeded → Open → InProgress → Reviewing → Reconciled → Composted).
-4. **Re-seeding / compost loop** (medium-high fit) — at season close, a share of pool revenue and unspent G$ is composted into the next season's seed.
-5. **Mutual-aid commitment exchange without settlement** (medium fit, proof-only) — offers and requests matched and confirmed with no G$ moving.
-6. **Patron top-up matching** (medium fit, growth-oriented) — "Keeps circulating only if paired with sinks; otherwise it just enlarges the amount available to cash out."
+1. **In-pool service sink / garden store** (highest fit), confirmed promise pays the gardener in G$; gardener buys seeds, tools, food, or workshop access from a garden-run store priced in G$; store revenue reseeds the pool. Needs only settlement payout plus a simple G$ point-of-sale.
+2. **Local merchant acceptance loop** (high fit, high friction), gardener pays a participating kiosk/vendor; merchant re-spends or cashes out. Leaks at the merchant's cash-out.
+3. **Seasonal cycle with soft spend-by** (high fit, culturally native), demurrage reframed as seasonal rhythm, on the existing cycle state machine (Draft → Seeded → Open → InProgress → Reviewing → Reconciled → Composted).
+4. **Re-seeding / compost loop** (medium-high fit), at season close, a share of pool revenue and unspent G$ is composted into the next season's seed.
+5. **Mutual-aid commitment exchange without settlement** (medium fit, proof-only), offers and requests matched and confirmed with no G$ moving.
+6. **Patron top-up matching** (medium fit, growth-oriented), "Keeps circulating only if paired with sinks; otherwise it just enlarges the amount available to cash out."
 
 Ranking rationale, verbatim: "sinks and merchant loops create the *reason* to hold G$; seasonal and compost loops create the *rhythm* and structurally retain funds; proof-only and patronage are enablers. Without a sink (mechanism 1), everything else just accelerates the trip to the exit."
 
@@ -2747,20 +2761,20 @@ Named sinks: garden store; seed/tool bank, equipment hire, water/solar service f
 
 | Precedent | Figures exactly as given | Evidence quality |
 |---|---|---|
-| **Sarafu** | Jan 2020–Jun 2021; "over 400,000 transactions totaling 293.7 million Sarafu among approximately 40,000 users"; five largest geographic modules "capture 99.7% of the total transaction volume"; flow dominated by cycles of length 2 and 3 | Peer-reviewed — Mattsson, Criscione & Takes, *Scientific Reports* 13, Art. 5864 (2023) |
+| **Sarafu** | Jan 2020–Jun 2021; "over 400,000 transactions totaling 293.7 million Sarafu among approximately 40,000 users"; five largest geographic modules "capture 99.7% of the total transaction volume"; flow dominated by cycles of length 2 and 3 | Peer-reviewed, Mattsson, Criscione & Takes, *Scientific Reports* 13, Art. 5864 (2023) |
 | **Banco Palmas** (Conjunto Palmeiras, Fortaleza) | "80% of [Palmeira] inhabitants' purchases were made outside the community" (1997) → "93% were made in the district" (2011); merchant discounts of 5–10% for paying in social currency | Hedged in-doc as "a single secondary estimate," via *People Money* |
 | **Chiemgauer** | Demurrage scrip of 3% of note value every six months; velocity 10.6 in 2009 vs roughly 3.5 for the former Deutsche Mark ("three times greater than that of the Euro"); businesses "exchange 100 Chiemgauer for €95 minus VAT" (5% reconversion fee); 3% of each euro-to-Chiemgauer exchange routed to a local nonprofit chosen by the buyer; scale stayed roughly 2,500 users | Founder-authored (Gelleri, IJCCR); 10.6 hedged as "a 2009 author estimate" |
 | **Sardex / WIR** | No figures given. "Golden rule": spend only what you expect to earn back; no interest on positive balances, penalties on stale negative balances; transaction cycles increase in prevalence over time | Cited without numbers |
 | **GoodMarket** (2020–21 beta) | 212 items, ~G$5,981, 50+ trades, among only 500 eToro employees; four-week snapshot averaged "23 users making 53 transactions" | Self-reported; storefront now dormant; current community site "not an official product of GoodDollar" |
-| **GoodCollective — DeTrash + Silvi** | DeTrash (Neduc, Coroadinho, Brazil): "48 women" recycled "2,000 kg of waste", received "$USD 700". Silvi (near Kakamega Forest, Kenya): "onboarded 39 people", compensated "at least two farmers". Combined: "over $USD 700 was automatically distributed to 50 pilot participants" | Oct 2024 case study, Serota; self-reported pilot. Blockers verbatim: "additional training required to establish web3 wallets, dependency on local off-ramps, and currency volatility" |
+| **GoodCollective, DeTrash + Silvi** | DeTrash (Neduc, Coroadinho, Brazil): "48 women" recycled "2,000 kg of waste", received "$USD 700". Silvi (near Kakamega Forest, Kenya): "onboarded 39 people", compensated "at least two farmers". Combined: "over $USD 700 was automatically distributed to 50 pilot participants" | Oct 2024 case study, Serota; self-reported pilot. Blockers verbatim: "additional training required to establish web3 wallets, dependency on local off-ramps, and currency volatility" |
 
 **Exit fee as a recirculation lever (GIP-24).** "10% no exception (to be gradually decreased to 5%)," replacing V3's 3% exit contribution; passed unanimously via Snapshot, late March 2025. "If the reserve experiences a net outflow of less than 20% over a two-month period, the guardians will reduce the fee by 1% incrementally until it reaches a minimum of 5%." The Celo Reserve (with Mento Labs) was funded with 200k cUSD, net-outflow limits of 40K cUSD per week and 80K cUSD per month, 1 G$ set at $0.0001. In-pool spend is the fee-free path; cash-out is the taxed path.
 
 ### Conflicts with current truth
 
-- **SUPERSEDED** — the doc's entry point 1, "HoA stream into a garden-controlled account." Current topology: the HoA stream lands directly in the **Green Goods protocol Safe on Celo** as an upstream fact the module never queues; `ProtocolToGarden` is the only modeled queued route onward to a garden Celo Safe (`reports/corrections-log.md` §9). No working-capital hop.
-- **UNMODELED (not superseded)** — the entry points "patron top-ups / matching into a season pool" and "gardener's own claimed UBI G$ brought into the pool," and the loop "store/merchant revenue in G$ reseeds the next season's pool." None has a modeled route. **Amended 2026-08-02**: one return leg above garden Safes is now modelled — gardens spending earned G$ on Green Goods team services (plan Decision Log #45; `reports/corrections-log.md` 2026-08-02). **Amended 2026-08-08**: that leg is no longer merely a circulation-model claim. Under the payer correction (register #90) a garden claiming a protocol-pool Offer records itself as `payerGarden`, so its payment is an ordinary commitment-bound `ContributorConsideration` from its own Safe — a modelled, indexed path. It adds no `FundingRoute`; the indexer derives `GARDEN_TO_PROTOCOL` from payer/provider identity. Its external compatibility with the House of Alignment mandate is **confirmed** as of 2026-08-08; GoodDollar want to see circulation. The three entry points above remain unmodeled exactly as recorded.
-- **CONFIRMED** — the exit fee (GIP-24, 10% decreasing to a 5% floor) matches current truth, resolving the doc's own caveat to "confirm the current value before quoting it to gardeners." GIP-24 (exit fee) is distinct from GIP-26 (the House of Alignment distribution stream).
+- **SUPERSEDED**, the doc's entry point 1, "HoA stream into a garden-controlled account." Current topology: the HoA stream lands directly in the **Green Goods protocol Safe on Celo** as an upstream fact the module never queues; `ProtocolToGarden` is the only modeled queued route onward to a garden Celo Safe (`reports/corrections-log.md` §9). No working-capital hop.
+- **UNMODELED (not superseded)**, the entry points "patron top-ups / matching into a season pool" and "gardener's own claimed UBI G$ brought into the pool," and the loop "store/merchant revenue in G$ reseeds the next season's pool." None has a modeled route. **Amended 2026-08-02**: one return leg above garden Safes is now modeled, gardens spending earned G$ on Green Goods team services (plan Decision Log #45; `reports/corrections-log.md` 2026-08-02). **Amended 2026-08-08**: that leg is no longer merely a circulation-model claim. Under the payer correction (register #90) a garden claiming a protocol-pool Offer records itself as `payerGarden`, so its payment is an ordinary commitment-bound `ContributorConsideration` from its own Safe, a modeled, indexed path. It adds no `FundingRoute`; the indexer derives `GARDEN_TO_PROTOCOL` from payer/provider identity. Its external compatibility with the House of Alignment mandate is **confirmed** as of 2026-08-08; GoodDollar want to see circulation. The three entry points above remain unmodeled exactly as recorded.
+- **CONFIRMED**, the exit fee (GIP-24, 10% decreasing to a 5% floor) matches current truth, resolving the doc's own caveat to "confirm the current value before quoting it to gardeners." GIP-24 (exit fee) is distinct from GIP-26 (the House of Alignment distribution stream).
 
 ---
 
@@ -2782,7 +2796,7 @@ Named sinks: garden store; seed/tool bank, equipment hire, water/solar service f
    extending Envio to raw G$ transfers, estimating the missing denominator, or adding
    participant-level tracking. A repeated-cycle need for a Celo read model is a separate
    architecture decision.
-3. **Reseed rate needs Celo-side observation and season attribution — not a new funding route.** Its numerator is "G$ returning to the next season pool." A garden carrying store revenue or retained G$ into its next season does so **inside its own persistent Celo Safe** (§2), which is already the garden pool's settlement account — the funds never travel above it, so this is independent of the open Garden→protocol question in `reports/corrections-log.md` §9b. What it does require is observing Celo-side balances and attributing them to a season cohort. Do not add an upward funding route to scope on this metric's account.
+3. **Reseed rate needs Celo-side observation and season attribution, not a new funding route.** Its numerator is "G$ returning to the next season pool." A garden carrying store revenue or retained G$ into its next season does so **inside its own persistent Celo Safe** (§2), which is already the garden pool's settlement account, the funds never travel above it, so this is independent of the open Garden→protocol question in `reports/corrections-log.md` §9b. What it does require is observing Celo-side balances and attributing them to a season cohort. Do not add an upward funding route to scope on this metric's account.
 4. **A pool-balance time series.** Velocity divides by "average pool G$ balance over the season," which needs sampled balances over time for the pool's Celo Safe. The admin Operations funding view currently plans a point-in-time Celo balance *read*, not a series.
 5. **A registry of in-pool counterparties per garden per season.** "In-pool spend" is only decidable against a known set (garden store, seed/tool bank, participating merchant, steward accounts). Without an allowlist, every transfer out of a gardener wallet is indistinguishable from a cash-out.
 6. **Season cohort identity carried through settlement,** so "this season's G$" is separable for the per-season cohort view.
@@ -2792,7 +2806,7 @@ Named sinks: garden store; seed/tool bank, equipment hire, water/solar service f
 ### 11.9 Why this section exists
 
 The GoodDollar-facing plan commits Green Goods to reporting *"how much G$ recirculates inside a
-garden versus leaves it — real circulation, not just transaction volume."* That commitment had
+garden versus leaves it, real circulation, not just transaction volume."* That commitment had
 **no specced data source**: §§3.1.2–3.1.3 model disbursement state only, and §6 indexes Green Goods
 protocol events from both `SettlementModule` and `CeloSettlementExecutor` while explicitly
 excluding raw G$ transfers and arbitrary Celo token events.
@@ -2812,7 +2826,7 @@ creating implementation authority. Tracked at `reports/corrections-log.md` §9c.
 
 Decision Log #45 resolves the model choice: gardens spend earned G$ on Green Goods team
 services such as support sessions, onboarding, and workshops. Local merchant, store, seed-bank,
-and neighbour-spend routes remain explicitly unmodeled; they are not alternate arrows in the
+and neighbor-spend routes remain explicitly unmodeled; they are not alternate arrows in the
 selected architecture.
 
 **Both halves are now closed.** The external half resolved on 2026-08-08: GoodDollar confirmed the
@@ -2820,14 +2834,14 @@ arrangement and stated they want to see circulation. The "awaiting confirmation"
 therefore retired from the gallery, the implementation surfaces, and the partner-facing claim
 rules; the compatibility question must no longer be presented as pending. What still gates
 partner-facing claims is evidence that circulation actually happened, which is `pilot-evidence-spec.md`'s
-job — not the mandate reading, which is settled.
+job, not the mandate reading, which is settled.
 
 The internal half changed shape the same day. The return leg is no longer only a circulation-model
 claim: under the payer correction (register #90) a garden claiming a protocol-pool Offer records
 `payerGarden = <that garden>`, so its payment for Green Goods services is an ordinary
 commitment-bound `ContributorConsideration` disbursement from its own Safe. It introduces no new
 `FundingRoute`; direction is derived as `GARDEN_TO_PROTOCOL` from `payerGarden` vs
-`providerGarden`, both already carried on the disbursement — so it is a **modelled and
+`providerGarden`, both already carried on the disbursement, so it is a **modeled and
 indexed** path rather than an off-protocol social fact. This also supplies what §11's first
 settlement-evidence implication said was missing: the protocol↔garden leg now has a named derived
 flow fact. The remaining metrics that depend on
