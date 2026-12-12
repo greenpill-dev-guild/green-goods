@@ -1041,6 +1041,108 @@ test("integrity rejects incomplete and duplicated supporting terms", () => {
   assert.ok(errors.includes("supporting term outcome: reason is required"));
 });
 
+// A declared term is defined by the team with no code behind it. The two tag terms
+// (lens, audience) carry the value lists every other declared term draws from.
+const declaredTerms = [
+  {
+    id: "lens",
+    display: "Lens",
+    family: "concepts",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "A team view.",
+    owner: "product",
+    lenses: ["product", "research"],
+    audience: "team",
+    members: [{ id: "product", display: "Product" }, { id: "research", display: "Research" }],
+  },
+  {
+    id: "audience",
+    display: "Audience",
+    family: "concepts",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "Who may read a record.",
+    owner: "product",
+    lenses: ["product"],
+    audience: "team",
+    members: [
+      { id: "private", display: "Private" },
+      { id: "team", display: "Team" },
+      { id: "public", display: "Public" },
+    ],
+  },
+  {
+    id: "story",
+    display: "Story",
+    family: "outputs",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "An account a garden publishes.",
+    owner: "research",
+    lenses: ["product", "research"],
+    audience: "public",
+    outside_matches: [{ vocabulary: "schema-org", term: "CreativeWork", match: "close" }],
+  },
+];
+
+function withDeclaredTerms(mutate = () => {}) {
+  const ontology = structuredClone(miniOntology);
+  ontology.outside_vocabularies = [{ id: "schema-org", display: "schema.org", url: "https://schema.org/" }];
+  ontology.declared_terms = structuredClone(declaredTerms);
+  mutate(ontology, (id) => ontology.declared_terms.find((term) => term.id === id));
+  return ontology;
+}
+
+const declaredErrors = (ontology) =>
+  checkSidecarIntegrity(ontology, () => true).filter((error) => error.includes("declared") || error.startsWith("outside vocabular"));
+
+test("a complete declared term passes, and each required field is enforced", () => {
+  assert.deepEqual(declaredErrors(withDeclaredTerms()), []);
+
+  for (const field of ["definition", "owner", "lenses", "audience"]) {
+    const errors = declaredErrors(withDeclaredTerms((_, term) => delete term("story")[field]));
+    assert.ok(errors.includes(`declared term story: ${field} is required`), `${field}: ${errors.join("; ")}`);
+  }
+  const wrongTags = withDeclaredTerms((_, term) => {
+    Object.assign(term("story"), { owner: "finance", lenses: ["product", "finance"], audience: "private" });
+  });
+  assert.deepEqual(declaredErrors(wrongTags), [
+    'declared term story: owner "finance" is not a lens',
+    'declared term story: lens "finance" is not a lens',
+    'declared term story: audience "private" cannot be declared in this public repository',
+  ]);
+  const unknownMatch = withDeclaredTerms((_, term) => {
+    term("story").outside_matches = [{ vocabulary: "foaf", term: "Document", match: "same" }];
+  });
+  assert.deepEqual(declaredErrors(unknownMatch), [
+    'declared term story: outside match vocabulary "foaf" is not a declared outside vocabulary',
+    'declared term story: outside match "same" must be one of exact, close, broad, narrow, related',
+  ]);
+});
+
+test("a declared term that names a code anchor fails", () => {
+  const anchored = withDeclaredTerms((_, term) => {
+    term("story").layers = { shared: [{ file: "packages/shared/src/types/domain.ts", symbol: "Story" }] };
+  });
+  assert.deepEqual(declaredErrors(anchored), [
+    "declared term story: names a code anchor (layers); a declared term has no code behind it",
+  ]);
+});
+
+test("a chain-backed term cannot be relabelled as declared", () => {
+  const relabelled = withDeclaredTerms((ontology) => {
+    ontology.vocabularies.find((vocabulary) => vocabulary.id === "domain").source_status = "declared";
+    ontology.entities.find((entity) => entity.id === "garden").source_status = "declared";
+    ontology.declared_terms.push({ ...structuredClone(declaredTerms[2]), id: "garden", display: "Garden" });
+  });
+  assert.deepEqual(declaredErrors(relabelled), [
+    'vocabulary domain: source_status "declared" belongs to declared terms; this record stays implemented or specified',
+    'entity garden: source_status "declared" belongs to declared terms; this record stays implemented or specified',
+    "declared term garden: reuses the id of entity garden",
+  ]);
+});
+
 test("projection integrity requires capability and human coverage", () => {
   const broken = structuredClone(miniProjections);
   broken.capabilities = [];

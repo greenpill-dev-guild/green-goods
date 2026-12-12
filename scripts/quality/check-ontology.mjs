@@ -40,6 +40,18 @@ const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 // Community experiences use the product surface that hosts them.
 export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
 
+// Declared terms are vocabulary the team defines with no code behind it. They live in
+// their own sidecar collection so no chain-backed record can borrow their looser rules.
+const CODE_BACKED_SOURCE_STATUSES = ["implemented", "specified"];
+const DECLARED_FAMILIES = ["actors", "places", "concepts", "loop", "methods", "outputs", "support", "tools", "knowledge", "quality"];
+const DECLARED_TERM_FIELDS = new Set([
+  "id", "display", "family", "source_status", "semantic_status", "definition", "owner",
+  "lenses", "audience", "members", "role", "outside_matches", "note",
+]);
+const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
+// SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
+const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
+
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
 
@@ -1041,6 +1053,112 @@ function hasCanonicalRepresentation(vocabulary) {
   });
 }
 
+function checkDeclaredTerms(ontology, errors) {
+  const terms = ontology.declared_terms ?? [];
+  if (!Array.isArray(terms)) {
+    errors.push("declared_terms must be an array");
+    return;
+  }
+  const outsideIds = new Set();
+  for (const vocabulary of ontology.outside_vocabularies ?? []) {
+    for (const field of ["id", "display", "url"]) {
+      if (typeof vocabulary[field] !== "string" || !vocabulary[field].trim()) {
+        errors.push(`outside vocabulary ${vocabulary.id ?? "?"}: ${field} is required`);
+      }
+    }
+    if (typeof vocabulary.url === "string" && !vocabulary.url.startsWith("https://")) {
+      errors.push(`outside vocabulary ${vocabulary.id}: url must use https`);
+    }
+    if (outsideIds.has(vocabulary.id)) errors.push(`outside vocabularies: duplicate id "${vocabulary.id}"`);
+    outsideIds.add(vocabulary.id);
+  }
+  if (terms.length === 0) return;
+
+  // An id names one thing across the whole ontology.
+  const taken = new Map();
+  for (const [kind, ids] of [
+    ["entity", ontology.entities.map((entity) => entity.id)],
+    ["persona", ontology.personas.map((persona) => persona.id)],
+    ["vocabulary", ontology.vocabularies.map((vocabulary) => vocabulary.id)],
+    ["supporting term", ontology.supporting_terms.map((term) => term.id)],
+    ["integration", (ontology.integrations ?? []).map((integration) => integration.id)],
+  ]) {
+    for (const id of ids) if (!taken.has(id)) taken.set(id, kind);
+  }
+  // The lens and audience terms carry the value lists every declared term draws from.
+  const valuesOf = (id) => new Set((terms.find((term) => term.id === id)?.members ?? []).map((member) => member.id));
+  const lenses = valuesOf("lens");
+  const audiences = valuesOf("audience");
+  if (lenses.size === 0) errors.push('declared terms need a "lens" term with members');
+  if (audiences.size === 0) errors.push('declared terms need an "audience" term with members');
+
+  const seen = new Set();
+  for (const term of terms) {
+    const label = `declared term ${term.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(term.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(term.id)) errors.push(`declared_terms: duplicate id "${term.id}"`);
+    seen.add(term.id);
+    if (taken.has(term.id)) errors.push(`${label}: reuses the id of ${taken.get(term.id)} ${term.id}`);
+
+    const anchors = CODE_ANCHOR_FIELDS.filter((field) => Object.hasOwn(term, field));
+    if (anchors.length > 0) {
+      errors.push(`${label}: names a code anchor (${anchors.join(", ")}); a declared term has no code behind it`);
+    }
+    for (const key of Object.keys(term)) {
+      if (!DECLARED_TERM_FIELDS.has(key) && !CODE_ANCHOR_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`);
+    }
+    if (term.source_status !== "declared") errors.push(`${label}: source_status must be "declared"`);
+    if (!["canonical", "proposed"].includes(term.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    for (const field of ["display", "definition", "owner", "lenses", "audience"]) {
+      const value = term[field];
+      const present = Array.isArray(value) ? value.length > 0 : typeof value === "string" && value.trim() !== "";
+      if (!present) errors.push(`${label}: ${field} is required`);
+    }
+    if (!DECLARED_FAMILIES.includes(term.family)) errors.push(`${label}: family "${term.family}" is not one of the ten families`);
+
+    if (typeof term.owner === "string" && term.owner.trim() && !lenses.has(term.owner)) {
+      errors.push(`${label}: owner "${term.owner}" is not a lens`);
+    }
+    const lensSeen = new Set();
+    for (const lens of Array.isArray(term.lenses) ? term.lenses : []) {
+      if (!lenses.has(lens)) errors.push(`${label}: lens "${lens}" is not a lens`);
+      if (lensSeen.has(lens)) errors.push(`${label}: duplicate lens "${lens}"`);
+      lensSeen.add(lens);
+    }
+    if (term.audience === "private") {
+      errors.push(`${label}: audience "private" cannot be declared in this public repository`);
+    } else if (typeof term.audience === "string" && term.audience.trim() && !audiences.has(term.audience)) {
+      errors.push(`${label}: audience "${term.audience}" is not an audience`);
+    }
+
+    if (term.members !== undefined) {
+      if (!Array.isArray(term.members) || term.members.length === 0) {
+        errors.push(`${label}: members must list at least one value when declared`);
+      } else {
+        const memberSeen = new Set();
+        for (const member of term.members) {
+          if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(member?.id ?? "")) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
+          if (typeof member?.display !== "string" || !member.display.trim()) errors.push(`${label}: member ${member?.id} needs a display`);
+          if (memberSeen.has(member?.id)) errors.push(`${label}: duplicate member "${member?.id}"`);
+          memberSeen.add(member?.id);
+        }
+      }
+    }
+
+    for (const match of term.outside_matches ?? []) {
+      if (!outsideIds.has(match.vocabulary)) {
+        errors.push(`${label}: outside match vocabulary "${match.vocabulary}" is not a declared outside vocabulary`);
+      }
+      if (typeof match.term !== "string" || !match.term.trim()) errors.push(`${label}: outside match needs a term`);
+      if (!OUTSIDE_MATCH_KINDS.includes(match.match)) {
+        errors.push(`${label}: outside match "${match.match}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
+      }
+    }
+  }
+}
+
 export function checkSidecarIntegrity(ontology, fileExists) {
   const errors = [];
   const validSymbol = (symbol) => typeof symbol === "string" && /^[A-Za-z_$][\w$]*$/.test(symbol);
@@ -1098,6 +1216,30 @@ export function checkSidecarIntegrity(ontology, fileExists) {
       if (!term[field]?.trim()) errors.push(`supporting term ${term.id ?? "?"}: ${field} is required`);
     }
   }
+
+  // Only declared terms may be "declared". A chain-backed or code-backed record keeps
+  // its strict checks: relabelling it would otherwise read as implemented and pass.
+  const relabelMessage = 'source_status "declared" belongs to declared terms; this record stays implemented or specified';
+  for (const [kind, records] of [
+    ["vocabulary", ontology.vocabularies],
+    ["constraint", ontology.constraints],
+    ["state machine", ontology.state_machines],
+    ["schema", Object.entries(ontology.schemas).map(([id, schema]) => ({ ...schema, id }))],
+  ]) {
+    for (const record of records) {
+      if (record.source_status === "declared") errors.push(`${kind} ${record.id}: ${relabelMessage}`);
+      else if (!CODE_BACKED_SOURCE_STATUSES.includes(record.source_status)) {
+        errors.push(`${kind} ${record.id}: unknown source_status "${record.source_status}"`);
+      }
+    }
+  }
+  for (const [kind, records] of [["entity", ontology.entities], ["persona", ontology.personas]]) {
+    for (const record of records) {
+      if (record.source_status === "declared") errors.push(`${kind} ${record.id}: ${relabelMessage}`);
+      else if (Object.hasOwn(record, "source_status")) errors.push(`${kind} ${record.id}: carries no source_status`);
+    }
+  }
+  checkDeclaredTerms(ontology, errors);
 
   for (const integration of ontology.integrations ?? []) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(integration.id ?? "")) {
