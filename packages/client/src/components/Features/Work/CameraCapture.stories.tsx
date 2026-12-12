@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { CameraCapture } from "./CameraCapture";
 
-/** A stand-in camera: a canvas painted like a garden bed, streamed as the preview. */
+/** A theme colour token (`--green-700` and the like, stored as "r g b") as a canvas colour. */
+function token(name: string): string {
+  return `rgb(${getComputedStyle(document.documentElement).getPropertyValue(name).trim()})`;
+}
+
+/** A stand-in camera: a canvas painted like a garden bed in the theme's colours, as the preview. */
 function fakeCameraStream(): MediaStream {
   const canvas = document.createElement("canvas");
   canvas.width = 960;
@@ -10,12 +15,12 @@ function fakeCameraStream(): MediaStream {
   const context = canvas.getContext("2d");
   if (context) {
     const light = context.createLinearGradient(0, 0, 0, canvas.height);
-    light.addColorStop(0, "#9cc4a4");
-    light.addColorStop(0.45, "#5f8a4f");
-    light.addColorStop(1, "#3b2a1c");
+    light.addColorStop(0, token("--green-300"));
+    light.addColorStop(0.45, token("--green-500"));
+    light.addColorStop(1, token("--earth-900"));
     context.fillStyle = light;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#2f5d2a";
+    context.fillStyle = token("--green-800");
     for (let row = 0; row < 4; row += 1) {
       for (let plant = 0; plant < 5; plant += 1) {
         context.beginPath();
