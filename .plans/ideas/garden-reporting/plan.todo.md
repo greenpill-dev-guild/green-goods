@@ -2,9 +2,9 @@
 
 **Feature Slug**: `garden-reporting`
 **Stage**: `ideas`
-**Status**: `ACTIVE`
+**Status**: `CLOSED: the first slice shipped in #2016; Review Health moves to PRD-1747`
 **Created**: `2026-11-13T22:12:15.724Z`
-**Last Updated**: `2026-11-13T22:20:00.000Z`
+**Last Updated**: `2026-12-11`
 
 ## Decision Log
 
@@ -87,3 +87,11 @@
 - [ ] Choose with `bun run check --plan -- --intent qa` once a slice touches app code
 - [ ] `bun run test` for the touched packages
 - [ ] `VITE_CHAIN_ID=11155111 bun run build`
+
+## Closeout (2026-12-11)
+
+Closed as `closed` in the December plan cleanup. The first slice shipped: the Activity calendar on a month-range work read and the refreshed Garden tabs (#2016, PRD-1693). The next report this plan proposed, the Review Health card under Garden Health, is now PRD-1747, which links this design in Git history. No lane receipts were certified.
+
+Still open:
+- Review Health card → PRD-1747
+- The season timeline, output trends and the other proposed reports are dropped until a steward asks for them; their designs stay in Git history.

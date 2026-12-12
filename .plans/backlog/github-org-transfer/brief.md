@@ -1,8 +1,8 @@
 # GitHub Organization Transfer
 
 **Slug**: `github-org-transfer`
-**Stage**: `ideas`
-**Status**: `IDEA: decisions recorded; waits for the 2.1.0 release`
+**Stage**: `backlog`
+**Status**: `BACKLOG: scoped for 2.2.0 as PRD-1748; the cutover window is not chosen yet`
 **Priority**: `p2`
 **Created**: `2026-11-15`
 

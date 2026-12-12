@@ -234,6 +234,10 @@ O23 covers camera scans, separate devices, iPhone Safari and hotspot behavior. T
 fixed roster, random test data and a single-recipient stand-in for the sealed file. Product gates
 C0, C1, C10 and E19 still need their own evidence.
 
+## Candidate agent capability: plant identification
+
+Folded in from the closed `plant-identification` hub on 2026-12-11. A gardener taps **Identify plant** on a work photo; a light card suggests a name, and relevant facts fill editable fields in the action's Details step, keeping the gardener's entries and the evidence behind each suggestion. Here it would be one more thing the local agent proposes for review. It is outside the MVP until it is chosen. Design exploration: [`plant-identification` at 2ab7d3cab](https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/plant-identification).
+
 ## Verification and change boundaries
 
 Before each behavior change, select proof using `bun run check --plan -- --intent qa`; use `checkpoint` for the coherent cross-package milestone. Use Bun test wrappers and the actual package test entrypoints established in S1. Add RED/GREEN evidence for meaningful storage, temporal, ingestion, isolation and review behavior. Do not write tests merely to mirror a file layout.

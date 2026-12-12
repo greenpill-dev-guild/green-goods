@@ -10,15 +10,13 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-09-30T05:15:51.236Z",
-    "updated_at": "2026-11-29T23:44:00Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
     "spec": "spec.md",
     "plan": "plan.todo.md",
-    "eval": "eval.md",
-    "claude_design_prompt": "handoffs/claude-design-exploration.md",
-    "claude_design_results": "handoffs/claude-design-results.md"
+    "eval": "eval.md"
   },
   "linear": {
     "parentIssue": null,
@@ -163,6 +161,14 @@
       "status": "design_explored",
       "branch": null,
       "note": "Built artifacts/plant-identification-flow.html (layouts A, A+, B; all six screens), walked eval.md headless with screenshots and axe, and wrote the results handoff. Lanes stay n/a; no production code changed."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as superseded in the December plan cleanup: folded into green-goods-local as a candidate local-agent capability."
     }
   ]
 }

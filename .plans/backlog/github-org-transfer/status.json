@@ -4,13 +4,13 @@
     "slug": "github-org-transfer",
     "title": "GitHub Organization Transfer",
     "kind": "feature",
-    "stage": "ideas"
+    "stage": "backlog"
   },
   "workflow": {
-    "overall_status": "idea",
+    "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-11-15T03:38:20.457Z",
-    "updated_at": "2026-11-15T03:58:13.331Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -19,12 +19,14 @@
     "eval": "eval.md"
   },
   "linear": {
-    "parentIssue": null,
+    "parentIssue": "PRD-1748",
     "project": null,
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
     "lastSyncedAt": null,
-    "lanes": {}
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "engineering-quality",
@@ -154,6 +156,22 @@
       "status": "decisions_recorded",
       "branch": null,
       "note": "Recorded the maintainer's decisions 8 to 15 from 2026-11-14: keep the fork label, ask Envio to move the indexer, enforce web sign-off and owner-only public repos, move the guardrail script to green-goods/.github, three teams, owner bypass kept, Linear links in living files only, schedule after 2.1.0."
+    },
+    {
+      "timestamp": "2026-12-12T05:36:50.871Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "moved_to_backlog",
+      "branch": null,
+      "note": "Moved from ideas to backlog in the December plan cleanup: scoped for 2.2.0 as PRD-1748 (Todo) after the 2.1.0 release shipped. The mirror preserves PRD-1748's state; no release project is pinned."
     }
   ]
 }

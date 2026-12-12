@@ -2,9 +2,9 @@
 
 **Feature Slug**: `plant-identification`  
 **Stage**: `ideas`  
-**Status**: IDEA — design exploration authorized; production implementation pending  
+**Status**: `SUPERSEDED: folded into green-goods-local as a candidate local-agent capability`  
 **Created**: 2026-09-29  
-**Last Updated**: 2026-09-29
+**Last Updated**: `2026-12-11`
 
 ## Decision log
 
@@ -77,3 +77,9 @@ Mock proof on 2026-09-29 (isolated artifact, not authenticated or installed-PWA 
 - axe-core 4.12 over 12 screens — no violations; results in `artifacts/axe-results.json`.
 - 24 labeled screenshots at the 390 px and desktop frame sizes in `artifacts/screenshots/`.
 - `node scripts/harness/plan-hub.mjs validate` — passed after the metadata links were added.
+
+## Closeout (2026-12-11)
+
+Closed as `superseded` in the December plan cleanup. Identifying a plant from a work photo and filling the action's Details is now a candidate capability of the local agent in the `green-goods-local` hub, listed there outside the MVP until it is chosen. This hub's design exploration (brief, spec, artifacts) stays in Git history and is linked from that entry. It never had a Linear issue.
+
+Still open: none here.

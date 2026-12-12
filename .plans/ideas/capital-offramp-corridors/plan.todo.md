@@ -2,9 +2,9 @@
 
 **Feature Slug**: `capital-offramp-corridors`  
 **Stage**: `ideas`
-**Status**: `IDEA — independent review complete; corridor/provider selection open`
+**Status**: `IDEA: independent review complete; the first corridor is scoped as RESR-132`
 **Created**: 2026-08-03  
-**Last Updated**: `2026-10-06`
+**Last Updated**: `2026-12-11`
 
 ## Status reconciliation (2026-10-06)
 

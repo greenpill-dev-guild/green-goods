@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-11-13T22:12:15.724Z",
-    "updated_at": "2026-11-13T22:14:16.000Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -141,6 +141,14 @@
       "status": "idea",
       "branch": "research/garden-reporting-prototype",
       "note": "Recorded the prototype, the placement decisions of 2026-11-13 and the walkthrough source; the first slice is a proposal awaiting review."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": null,
+      "note": "Closeout recorded as closed in the December plan cleanup: first slice shipped in #2016; Review Health filed as PRD-1747."
     }
   ]
 }
