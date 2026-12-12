@@ -352,3 +352,17 @@ export {
   workDocumentType,
 } from "./work-attachments";
 export type { PublishedWorkDocument } from "./work-attachments";
+export {
+  askForCameraWith,
+  captureCameraFrame,
+  classifyCameraError,
+  isInAppCameraSupported,
+  isUserMediaElementSupported,
+  openCameraStream,
+  readCameraPermission,
+  stopCameraStream,
+  watchCameraPermission,
+} from "../media/camera-capture";
+export type { CameraPermission, CameraStartFailure } from "../media/camera-capture";
+export { pickerHandoff } from "./picker-handoff";
+export type { LostPickerHandoff, PickerHandoffSurface } from "./picker-handoff";

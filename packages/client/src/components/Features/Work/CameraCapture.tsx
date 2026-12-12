@@ -1,0 +1,284 @@
+import { IconButton } from "@green-goods/shared/components/IconButton";
+import { useAsyncSetup } from "@green-goods/shared/hooks/utils/useAsyncEffect";
+import { useDocumentEvent } from "@green-goods/shared/hooks/utils/useEventListener";
+import { logger } from "@green-goods/shared/modules/app/logger";
+import { track } from "@green-goods/shared/modules/app/posthog";
+import { mediaResourceManager } from "@green-goods/shared/modules/job-queue/media-resource-manager";
+import { cn } from "@green-goods/shared/utils/styles/cn";
+import {
+  type CameraPermission,
+  captureCameraFrame,
+  classifyCameraError,
+  openCameraStream,
+  type PickerHandoffSurface,
+  readCameraPermission,
+  stopCameraStream,
+  watchCameraPermission,
+} from "@green-goods/shared/modules/work/media-processing";
+import * as Dialog from "@radix-ui/react-dialog";
+import { RiCloseLine } from "@remixicon/react";
+import { useCallback, useRef, useState } from "react";
+import { useIntl } from "react-intl";
+import {
+  type CameraPhase,
+  CameraPhaseNotice,
+  CameraShootingBar,
+  type TakenPhoto,
+  viewerControl,
+} from "./CameraOverlays";
+
+/** The thumbnails' blob URLs, revoked when a photo is removed or the camera closes. */
+const THUMBNAIL_TRACKING_ID = "camera-capture-thumbnails";
+
+export interface CameraCaptureProps {
+  open: boolean;
+  surface: PickerHandoffSurface;
+  /** How many more photos the step can hold; the shutter stops there. */
+  maxPhotos?: number;
+  /** Closes the camera; the photos taken are handed over first, through `onDone`. */
+  onClose: () => void;
+  onDone: (files: File[]) => void;
+  /** Hands the capture to the phone's own camera app, when the camera here cannot start. */
+  onUsePhoneCamera: () => void;
+}
+
+/**
+ * The in-app camera (PRD-1012): a full-screen viewfinder in the photo viewer's dialect, so Green
+ * Goods stays in front while the camera is open and Android has no reason to close it. A camera
+ * the site may use opens straight into the preview; otherwise opening it asks. Each press of the
+ * shutter adds a photo to the strip, and leaving keeps every photo taken. When the browser will
+ * not ask again, or no camera starts, it says how to fix that and offers the phone's camera.
+ */
+export function CameraCapture({
+  open,
+  surface,
+  maxPhotos = Number.POSITIVE_INFINITY,
+  onClose,
+  onDone,
+  onUsePhoneCamera,
+}: CameraCaptureProps) {
+  const { formatMessage } = useIntl();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const flashRef = useRef<HTMLDivElement | null>(null);
+  const [phase, setPhase] = useState<CameraPhase>("opening");
+  const [attempt, setAttempt] = useState(0);
+  const [photos, setPhotos] = useState<TakenPhoto[]>([]);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [captureFailed, setCaptureFailed] = useState(false);
+  const atLimit = photos.length >= maxPhotos;
+
+  // The stream and the preview can be ready in either order; whichever comes second joins them.
+  const attachPreview = useCallback((video: HTMLVideoElement | null) => {
+    videoRef.current = video;
+    const stream = streamRef.current;
+    if (!video || !stream || video.srcObject === stream) return;
+    video.srcObject = stream;
+    void video.play().catch(() => undefined);
+  }, []);
+
+  // Each reason is reported once per opening, however often a return to the app retries it.
+  const reportedRef = useRef<string | null>(null);
+  const fail = useCallback(
+    (next: "blocked" | "unavailable", reason: string, error?: unknown) => {
+      if (reportedRef.current !== reason) {
+        reportedRef.current = reason;
+        logger.warn("[Camera] The in-app camera could not start", { reason, error });
+        track("media_camera_failed", { surface, reason }, { includeSessionId: false });
+      }
+      setPhase(next);
+    },
+    [surface]
+  );
+
+  // The camera runs only while open, and goes off the moment it closes. Try Again runs it again.
+  useAsyncSetup(
+    async (signal) => {
+      if (!open) return;
+      setCaptureFailed(false);
+      const permission: CameraPermission = await readCameraPermission();
+      if (signal.aborted) return;
+      // The browser will not ask again, so opening the camera would only be refused.
+      if (permission === "denied") return fail("blocked", "denied");
+      setPhase(permission === "prompt" ? "asking" : "opening");
+
+      let stream: MediaStream;
+      try {
+        stream = await openCameraStream();
+      } catch (error) {
+        if (signal.aborted) return;
+        const reason = classifyCameraError(error);
+        return fail(reason === "denied" ? "blocked" : "unavailable", reason, error);
+      }
+      if (signal.aborted) return stopCameraStream(stream);
+      streamRef.current = stream;
+      try {
+        attachPreview(videoRef.current);
+      } catch (error) {
+        // A preview that cannot show the stream must not leave the camera on behind it.
+        streamRef.current = null;
+        stopCameraStream(stream);
+        return fail("unavailable", "preview", error);
+      }
+      // The viewfinder goes live with the preview's first picture (onLoadedData), not before:
+      // a photo taken earlier would have nothing in it.
+      setPhase("opening");
+      return () => {
+        streamRef.current = null;
+        stopCameraStream(stream);
+        if (videoRef.current) videoRef.current.srcObject = null;
+      };
+    },
+    [open, attempt]
+  );
+
+  // A camera that could not open is tried again, with no press of Try Again, when the person turns
+  // it on in settings while this page waits, and whenever they come back to the app.
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
+  const canResume = open && (phase === "blocked" || phase === "unavailable");
+  useAsyncSetup(async () => {
+    if (!canResume) return;
+    return watchCameraPermission((state) => {
+      if (state !== "denied") retry();
+    });
+  }, [canResume, retry]);
+  useDocumentEvent("visibilitychange", () => {
+    if (canResume && document.visibilityState === "visible") retry();
+  });
+
+  /** Leaving keeps every photo taken: they go to the step, and the camera resets. */
+  const finish = () => {
+    const files = photos.map((photo) => photo.file);
+    reportedRef.current = null;
+    mediaResourceManager.cleanupUrls(THUMBNAIL_TRACKING_ID);
+    setPhotos([]);
+    setPhase("opening");
+    onClose();
+    if (files.length > 0) onDone(files);
+  };
+
+  const takePhoto = async () => {
+    const video = videoRef.current;
+    if (!video || phase !== "live" || isCapturing || atLimit) return;
+    setIsCapturing(true);
+    setCaptureFailed(false);
+    try {
+      const file = await captureCameraFrame(video);
+      const url = mediaResourceManager.createUrl(file, THUMBNAIL_TRACKING_ID);
+      setPhotos((current) => [...current, { file, url }]);
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        flashRef.current?.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 180 });
+      }
+    } catch (error) {
+      logger.warn("[Camera] The photo could not be taken", { error });
+      track("media_camera_failed", { surface, reason: "capture" }, { includeSessionId: false });
+      setCaptureFailed(true);
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  const removePhoto = (photo: TakenPhoto) => {
+    mediaResourceManager.cleanupUrl(photo.url);
+    setPhotos((current) => current.filter((item) => item !== photo));
+  };
+
+  const showsViewfinder = phase !== "blocked" && phase !== "unavailable";
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) finish();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay
+          className="fixed inset-0 z-modal"
+          style={{ backgroundColor: "var(--color-scrim-obscure)" }}
+        />
+        <Dialog.Content
+          data-testid="camera-capture"
+          aria-describedby={undefined}
+          // Full screen, so nothing lies outside it: only close, Done or Escape leave, and each
+          // keeps the photos taken.
+          onFocusOutside={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          className="fixed inset-0 z-modal flex justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,var(--safe-area-bottom))] px-4 focus:outline-none"
+        >
+          <Dialog.Title className="sr-only">
+            {formatMessage({ id: "app.garden.camera.title" })}
+          </Dialog.Title>
+          <div className="relative h-full w-full max-w-3xl overflow-hidden rounded-[var(--radius-lg)] border border-static-white/10 bg-static-black">
+            {showsViewfinder ? (
+              // biome-ignore lint/a11y/useMediaCaption: a live camera preview has no caption track
+              <video
+                ref={attachPreview}
+                aria-label={formatMessage({ id: "app.garden.camera.preview" })}
+                className="absolute inset-0 h-full w-full object-cover"
+                muted
+                playsInline
+                onLoadedData={() =>
+                  setPhase((current) =>
+                    current === "opening" || current === "asking" ? "live" : current
+                  )
+                }
+              />
+            ) : null}
+            <div
+              ref={flashRef}
+              className="pointer-events-none absolute inset-0 bg-static-white opacity-0"
+            />
+            <CameraPhaseNotice
+              phase={phase}
+              onUsePhoneCamera={() => {
+                finish();
+                onUsePhoneCamera();
+              }}
+              surface={surface}
+              onTryAgain={retry}
+            />
+
+            {/* Top bar: how many photos so far, and the way out (which keeps them). */}
+            {/* Over the live picture the bar fades into it; over a notice it is the frame's own
+                black, so a notice that scrolls passes under the close button cleanly. */}
+            <div
+              className={cn(
+                "absolute inset-x-0 top-0 flex items-center justify-between p-4",
+                showsViewfinder
+                  ? "bg-gradient-to-b from-static-black/55 to-transparent"
+                  : "bg-static-black"
+              )}
+            >
+              <span role="status" className="type-label text-static-white">
+                {photos.length > 0
+                  ? formatMessage({ id: "app.garden.camera.count" }, { count: photos.length })
+                  : null}
+              </span>
+              <IconButton
+                type="button"
+                emphasis="secondary"
+                className={viewerControl}
+                aria-label={formatMessage({ id: "app.common.close" })}
+                icon={<RiCloseLine className="h-6 w-6" aria-hidden="true" />}
+                onClick={finish}
+              />
+            </div>
+
+            {showsViewfinder ? (
+              <CameraShootingBar
+                photos={photos}
+                note={captureFailed ? "captureFailed" : atLimit ? "atLimit" : null}
+                canShoot={phase === "live" && !atLimit}
+                isCapturing={isCapturing}
+                onShoot={() => void takePhoto()}
+                onRemove={removePhoto}
+                onDone={finish}
+              />
+            ) : null}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
