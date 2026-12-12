@@ -1,6 +1,8 @@
 # Green Goods OS proposal sequence
 
-**Status:** research package; product implementation remains an idea. **Created:** 2026-10-08.
+**Status**: `SUPERSEDED: folded into the Grove hub (Green Goods working fully locally)`
+**Created**: 2026-10-08
+**Last Updated**: `2026-12-11`
 
 ## Accepted narrative decisions
 
@@ -51,3 +53,14 @@ Validation: stage-by-stage analytical reviews; exact code-symbol/path checks; pr
 ## Before implementation
 
 Obtain a decision on G1–G8 in [research](research.md), approve a bounded build and dependencies, and establish authorized sandbox services. A new execution plan may then be scoped from the PRD. This research does not promote itself to active development or create Linear work.
+
+## Closeout (2026-12-11)
+
+Closed as `superseded` in the December plan cleanup. The October local-device architecture here (a phone app, the laptop extension as the hub, no community computer, publishing by choice) became the Grove hub's plan for Green Goods working fully locally, reframed on 14 November. What only this hub held moved out:
+
+- The proposition, the four pillars, the people and partner audiences and the slide flow (`pitch-revision.md`) → the Linear document "Green Goods narrative: proposition, four pillars and pitch flow (Oct 2026)" on the Grove — Garden Knowledge project.
+- The v3 pitch deck checkpoint → Google Drive, Marketing › Demos & Presentations › "Deck · Green Goods OS proposal (Oct 2026)". The earlier decks were rejected drafts and stay in Git history.
+- `sensor-kit-research.md` → the `environmental-data-inputs` hub, which owns sensor and environmental data.
+
+Still open: none here. The strategy, research, evidence register, market sizing (withdrawn) and architecture stay readable in Git history.
+
