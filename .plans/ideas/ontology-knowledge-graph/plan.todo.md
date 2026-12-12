@@ -1,0 +1,263 @@
+# One Ontology and Knowledge Graph for Green Goods Plan
+
+**Feature Slug**: `ontology-knowledge-graph`
+**Stage**: `ideas`
+**Status**: `ACTIVE`
+**Created**: `2026-12-12T02:40:41.000Z`
+**Last Updated**: `2026-12-12T03:20:00.000Z`
+
+Planning only so far. No step below has started. The full decision log, with what the maintainer
+decided and the details still proposed, is in [spec.md](spec.md#decision-log).
+
+## Decision Log
+
+| # | Decision | Rationale |
+|---|---|---|
+| 1 | One ontology, five lenses, tagged sources (D1, D2). | The maintainer wants one thing followed across every team; separate ontologies would hold one garden as several records joined by mappings. |
+| 2 | Definitions in this repository; private facts in the private knowledge folder (D3). | The repository is public. People, relationships and the funding pipeline are not. |
+| 3 | The first session covers phases 1a, 2 and 3 (D39). Phase 1a adds only what the seed and explorer need; phase 1b carries the rest (P11). | A small first pull request on a sensitive surface, and a walkable graph soon. |
+| 4 | New vocabulary extends the existing sidecar (D27). | One ontology in one place; the query API already reads one manifest. |
+| 5 | The private checker and the explorer generator live beside the decision-record tool, outside this repository (D26). | That tool already checks the private folder's records. |
+| 6 | The explorer uses one small graph library, inlined (D37). The library itself is still to be approved (O3). | Better layout sooner. Nothing is added to this repository's dependencies. |
+| 7 | Tracking is a new cross-team Linear project with an issue per phase (D22). | The maintainer chose it over a single issue. |
+
+## Research / Plan Gate
+
+- [x] Record research evidence in `spec.md`
+- [x] Identify the existing repo pattern to mirror (the sidecar, its checker and generators; the private folder's decision records)
+- [x] List human judgment points before implementation
+- [x] Define what is out of scope
+- [x] Maintainer settles the open items (D11 to D39, 11 December 2026)
+- [x] Create the Linear project and its phase issues (D22): created 12 December 2026, see [Tracking](#tracking)
+- [ ] Promote this hub to `active`
+- [ ] Choose the lightest honest validation commands with `bun run check --plan -- --intent push`
+
+## Tracking
+
+One Linear project (`P-PRD-40`) with an issue per phase. All four were created in Backlog, with no
+cycle and no assignee. The pull request for a phase names that phase's issue.
+
+| Phase | Issue | Blocked by |
+|---|---|---|
+| 1a The vocabulary the seed needs | PRD-1742 | none |
+| 2 The private seed | PRD-1743 | PRD-1742 |
+| 3 The explorer | PRD-1745 | PRD-1743 |
+| 1b The rest of the vocabulary | PRD-1744 | PRD-1742 |
+
+`status.json` records the project and the phase 1a issue. They were written by hand in the shape
+`record-linear` writes, because that tool could not take its lock in this checkout.
+
+## Requirements Coverage
+
+| Requirement | Lane | Planned Step | Status |
+|---|---|---|---|
+| FR1 One ontology package | `state_api` | 1a.1 | ⏳ |
+| FR2 Declared terms and their gate | `state_api` | 1a.2, 1a.3 | ⏳ |
+| FR3 Loop and season steps | `state_api` | 1a.4 | ⏳ |
+| FR4 Roles outside a garden | `state_api` | 1a.5 | ⏳ |
+| FR5 Label pairs | `state_api` | 1a.6 | ⏳ |
+| FR6 Private records and checker | none (outside this repository) | 2.1, 2.2 | ⏳ |
+| FR7 Seed answers the lens questions | none (outside this repository) | 2.3 to 2.5 | ⏳ |
+| FR8 Explorer | none (outside this repository) | 3.1 to 3.3 | ⏳ |
+
+## Start Gate
+
+Before any edit:
+
+1. Read the root guide, [the ontology context](../../../.claude/context/ontology.md), the Shared
+   package guide and [spec.md](spec.md).
+2. Confirm with the maintainer that this hub moves to `active`. Then run
+   `node scripts/harness/plan-hub.mjs linear-sync --feature ontology-knowledge-graph --json` and
+   follow the plan skill's start gate against the Linear project the hub records.
+3. Check that generators can write into the checkout. On 12 December 2026, Node could write a
+   file into an existing folder here but could not create a folder: `plan-hub.mjs scaffold` failed
+   with `EACCES`. If a generator needs a new folder, create the folder first. If it still cannot
+   write, stop and tell the maintainer.
+
+## Phase 1a: the vocabulary the seed needs
+
+One pull request in this repository, lane `state_api`. Behavior changes in the checker are
+proof-gated: write the failing fixture first.
+
+### Step 1a.1: design check, no code
+
+**Files**: read `packages/shared/src/ontology/types.ts`, `scripts/quality/check-ontology.mjs`,
+`scripts/quality/ontology-render.mjs`, `scripts/docs/generate.mjs`,
+`packages/shared/src/ontology/query.ts`.
+**Details**: the vocabulary extends the sidecar (D27). Decide only how a declared term is
+represented (P12). `OntologySourceStatus` is `implemented` or `specified` today, and
+`OntologySemanticStatus` already has `proposed`. Choose between a new `declared` source status and
+the existing `proposed`, and say which existing checks a declared term skips. Add the choice as a
+row in the decision log above.
+**Done when**: the row names every file that will change.
+
+### Step 1a.2: declared terms in the checker
+
+**Files**: `scripts/quality/check-ontology.test.mjs`, `scripts/quality/check-ontology.mjs`,
+`packages/shared/src/ontology/types.ts`.
+**Details**: fixtures first. A declared term with a definition, an owner, lenses and an audience
+passes. One missing any of those fails. One that names a code anchor fails. A chain-backed term
+relabelled as declared fails.
+**Done when**: `node --test scripts/quality/check-ontology.test.mjs` passes, after the new
+fixtures were seen to fail.
+
+### Step 1a.3: the tag schemes
+
+**Files**: `packages/shared/src/ontology/green-goods-ontology.json`,
+`.claude/context/ontology.md`.
+**Details**: add `lens` (Product, Research, Growth, Community, Marketing; D38), `audience`
+(`private`, `team`, `public`) and `layer` (D16, values per P5). Document declared terms and their
+rules in the ontology context, including that the maintainer approves each one (D17). That file
+has code owners.
+**Done when**: `bun run check --only ontology` passes.
+
+### Step 1a.4: the loop
+
+**Files**: the sidecar, `types.ts`, `scripts/quality/ontology-render.mjs`.
+**Details**: add the four steps and seven season steps from the spec's loop table, with the
+brief's words first (D28), each naming its roles and the existing entity ids it touches. Render
+them into the generated ontology reference.
+**Done when**: the checker confirms every id the loop names exists, and the generated reference
+shows the loop.
+
+### Step 1a.5: roles
+
+**Files**: the sidecar, and the projections file only if a journey links to a season step.
+**Details**: add team member, pilot steward, partner and methodology collaborator as declared
+roles (D31). Record "garden member" as all six roles (D11) and the app's narrower list as its own
+entry (P1; its name is open, O1). Link each persona to its season steps. Do not change the six
+hats or the five personas, and do not add the evidence roles.
+**Done when**: the checker passes and the generated personas page changes only by addition.
+
+### Step 1a.6: label pairs
+
+**Files**: `packages/shared/src/ontology/green-goods-projections.json`.
+**Details**: audit the existing `aliases` and community terms first. Add only the pairs from the
+spec's label table that are missing, each as one concept with two labels (D29).
+**Done when**: each public label resolves to one concept, and the glossary anchor check passes.
+
+### Step 1a.7: declared terms for the seed
+
+**Files**: the sidecar.
+**Details**: add Person, Organization, Place, Region, Relationship, Funding opportunity, Match,
+Partnership, Practice, Playbook, Pattern, Methodology, Standard, Story, Brand asset, Onboarding
+stage, Question, Decision, Meeting and Source. Each gets a definition, an owner, lenses, an
+audience, and an outside match where the spec tables one. Use the definitions the maintainer set
+(D12 to D16); the exact wording is a proposal (P2), so flag it in the pull request.
+**Done when**: the checker passes and `listOntologyTerms()` returns the new terms from the
+regenerated manifest.
+
+### Step 1a.8: regenerate and gate
+
+**Files**: generated outputs only.
+**Details**: run, in order, `bun ./scripts/docs/generate.mjs`,
+`bun ./scripts/quality/check-ontology.mjs --generate`, `bun run check --only ontology`, and
+`node --test scripts/quality/check-ontology.test.mjs`. Run the generators a second time.
+**Done when**: the second run leaves no diff, and the checks the selector returns for the push
+intent pass.
+
+## Phase 2: the private seed
+
+Outside this repository: the private knowledge folder and the dev-surfaces repository. Exact
+locations are in the private sources note the handoff names. Nothing from this phase is committed
+here.
+
+### Step 2.1: the record format
+
+**Details**: one Markdown file per entity (D35). Write the format beside the records. Front
+matter: `id`, `type`, `title`, `lenses`, `source`, `audience`, `validation_status`, `checked_on`,
+and a `relations` list in which each link is a full assertion (D34): kind, target, source, date
+observed, review state and who asserted it. Mirror the folder's decision records.
+**Done when**: one hand-written record of each type the seed uses exists and reads cleanly.
+
+### Step 2.2: the checker
+
+**Details**: a dependency-free Python 3 tool beside the decision-record tool (D26), with tests
+written first. It checks that ids are unique, that each type exists in this repository's generated
+manifest (path passed as an argument), that each relation kind and target resolves, and that
+`source`, `audience` and `checked_on` are present. An `index` command writes one index file in
+the private folder.
+**Done when**: its tests pass, and it rejects a record whose type is not in the manifest.
+
+### Step 2.3: the seed
+
+**Details**: the scope the maintainer chose (D36), in this order: the five lens questions; the
+five regions; the two pilot gardens, each walked once around the loop from public chain data and
+the public brief; the organizations behind them; the ten integrations, pointing at sidecar ids;
+the tier 1 contacts, taken from the registry files already in the folder (D19) with
+`validation_status: draft`; a few funding opportunities by Weave identifier. No photos of people
+(P8).
+**Done when**: the checker passes on the whole seed and every record names its source.
+
+### Step 2.4: confirm statuses
+
+**Details**: list draft relationship records to the maintainer in short batches (D20; ten to
+fifteen at a time, P7). Record each status exactly as given. Never infer one.
+**Done when**: every tier 1 relationship is `validated`, or the maintainer has said which stay
+draft.
+
+### Step 2.5: ask the five questions
+
+**Details**: answer each lens question from the index. Record here, without private names, whether
+each got an answer with sources or a named gap.
+**Done when**: five rows are filled in under [Results](#results).
+
+### Step 2.6: the knowledge agent's guide
+
+**Details**: draft a short section for the knowledge agent's guide in the private folder (D18,
+P6): it reads the graph, quotes in team channels only records marked `team` or `public`, and
+changes nothing. Show the draft to the maintainer; do not edit the guide without a yes.
+**Done when**: the maintainer has accepted, changed or declined the draft.
+
+## Phase 3: the explorer
+
+### Step 3.1: choose the library
+
+**Details**: propose one small open-source graph layout library, with its licence, size and how it
+is inlined (D37, P10). Wait for the maintainer's approval (O3).
+**Done when**: the maintainer has approved a library.
+
+### Step 3.2: the generator
+
+**Details**: one command emits one self-contained HTML file into the private folder from the
+manifest and the index (D23). The approved library is inlined; the page makes no network calls.
+It shows nodes and relations, filters by lens and by role, a view of the loop, search, and a
+record panel with sources. One preset per lens question.
+**Done when**: the file opens from disk with the network off, and each preset opens the records
+that answer its question.
+
+### Step 3.3: proof
+
+**Details**: walk one pilot through all five lenses. Capture the page at 375 and 1280 wide,
+labelled as a local static page. The captures stay in the private folder.
+**Done when**: the captures exist and the maintainer has walked it.
+
+## Phase 1b: the rest of the vocabulary
+
+A second pull request, planned when 1a has merged: relationship families for the 44 existing
+kinds (map them, do not rename them); outside matches for existing entities; the remaining
+declared terms; a re-check of the RESR-6 taxonomy against the 2026 brief and today's code, then
+its adoption as the impact canon (D33, P9); pointers to the five evidence states.
+
+## Later, each with its own plan
+
+A story template, which also defines the consent and reuse vocabulary (D21); a funding shortlist;
+AT Protocol and ontology-pack mapping; links from capabilities to tests and findings; the evidence
+roles (D31); the knowledge agent drafting and maintaining records (D18, O4).
+
+## Results
+
+| Lens | Answered with sources, or the gap |
+|---|---|
+| Community | |
+| Marketing | |
+| Growth | |
+| Research | |
+| Product | |
+
+## Validation
+
+- [ ] `node --test scripts/quality/check-ontology.test.mjs`
+- [ ] `bun run check --only ontology`
+- [ ] The checks `bun run check --plan -- --intent push` selects
+- [ ] The private checker's own tests (phase 2)
