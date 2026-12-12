@@ -100,10 +100,16 @@ test("the browser input installs WebKit on request and keeps Chromium's cache ke
         cwd: fixture, encoding: "utf8",
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: output, BROWSER: browser, ImageOS: "ubuntu24", ImageVersion: "20261201.1", RUNNER_ARCH: "X64" },
       });
-      return { ...result, key: readFileSync(output, "utf8").match(/^key=(.*)$/m)?.[1] };
+      const written = readFileSync(output, "utf8");
+      return { ...result, key: written.match(/^key=(.*)$/m)?.[1], dir: written.match(/^dir=(.*)$/m)?.[1] };
     };
-    assert.equal(keyFor("chromium").key, "playwright-apt-v1-ubuntu24-X64-1.60.0-20261201.1");
-    assert.equal(keyFor("webkit").key, "playwright-apt-v1-webkit-ubuntu24-X64-1.60.0-20261201.1");
+    const chromium = keyFor("chromium");
+    const webkit = keyFor("webkit");
+    assert.equal(chromium.key, "playwright-apt-v1-ubuntu24-X64-1.60.0-20261201.1");
+    assert.equal(webkit.key, "playwright-apt-v1-webkit-ubuntu24-X64-1.60.0-20261201.1");
+    // One job sets up both browsers in the nightly lane, so they must not share a staging folder.
+    assert.equal(chromium.dir, `${process.env.HOME}/.cache/green-goods-playwright-apt`);
+    assert.equal(webkit.dir, `${process.env.HOME}/.cache/green-goods-playwright-apt-webkit`);
     const unknown = keyFor("firefox");
     assert.equal(unknown.status, 1);
     assert.match(unknown.stdout, /Unsupported browser 'firefox'/);

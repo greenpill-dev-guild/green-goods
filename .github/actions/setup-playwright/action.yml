@@ -52,14 +52,17 @@ runs:
         BROWSER: ${{ inputs.browser }}
       run: |
         case "$BROWSER" in
-          chromium) browser_tag="" ;;
-          webkit) browser_tag="webkit-" ;;
+          chromium) browser_tag="" dir_tag="" ;;
+          webkit) browser_tag="webkit-" dir_tag="-webkit" ;;
           *) echo "::error title=Playwright environment setup::Unsupported browser '$BROWSER'; use chromium or webkit"; exit 1 ;;
         esac
         playwright_version="$(node -p 'require("@playwright/test/package.json").version')"
         os_prefix="playwright-apt-v1-${browser_tag}${ImageOS:-unknown}-${RUNNER_ARCH}-"
+        # Each browser stages into its own folder. A job that sets up Chromium and then WebKit
+        # would otherwise save WebKit's packages under Chromium's key. Chromium's path stays as
+        # it was, since the path is part of the cache version.
         {
-          echo "dir=$HOME/.cache/green-goods-playwright-apt"
+          echo "dir=$HOME/.cache/green-goods-playwright-apt${dir_tag}"
           echo "os-prefix=$os_prefix"
           echo "prefix=$os_prefix$playwright_version-"
           echo "key=$os_prefix$playwright_version-${ImageVersion:-unknown}"

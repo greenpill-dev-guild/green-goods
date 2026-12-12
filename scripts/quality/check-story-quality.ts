@@ -375,7 +375,14 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
       });
       continue;
     }
-    if (!/(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block)) continue;
+    // `disable` in parameters and `manual` in globals also stop the test run from failing on axe,
+    // so either one set to anything but a literal false is an opt-out too.
+    const skipsAxe =
+      /(?:\btest|(["'])test\1)\s*:\s*(["'`])(?:todo|off)\2/.test(block) ||
+      [...liveBlock.matchAll(/(?:\b(?:disable|manual)|(["'])(?:disable|manual)\1)\s*:\s*([^,}]*)/g)].some(
+        (m) => m[2].trim() !== "false",
+      );
+    if (!skipsAxe) continue;
 
     if (meta && index >= meta.start && index < meta.end) {
       keys.add(`${file}::meta`);

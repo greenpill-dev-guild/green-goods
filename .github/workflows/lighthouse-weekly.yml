@@ -3,7 +3,8 @@ name: Lighthouse Weekly
 # Once a week, Lighthouse audits the Client and Admin production builds from
 # develop with the same configuration as the manual `lighthouse` operation in
 # client.yml and admin.yml. Scores go to the job summary and the reports to
-# artifacts. Its assertions only warn, and no pull request waits for it.
+# artifacts. Like the manual jobs, a failing audit leaves the run green, and no
+# pull request waits for it.
 on:
   schedule:
     - cron: "23 7 * * 1"
@@ -21,6 +22,7 @@ jobs:
     name: Lighthouse ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:

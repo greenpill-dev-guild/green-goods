@@ -47,12 +47,26 @@ test("an unlisted opt-out in a .stories.ts file fails", () => {
   assert.match(result.output, /\[a11y-todo-baseline\] packages\/admin\/src\/components\/Probe\.stories\.ts::Plain skips axe failures/);
 });
 
-test("quoted keys and template-literal values still count as opt-outs", () => {
-  for (const parameters of ['{ "a11y": { "test": "off" } }', "{ a11y: { 'test': \"todo\" } }", "{ a11y: { test: `off` } }"]) {
+test("quoted keys, template literals, disable and manual mode all count as opt-outs", () => {
+  const optOuts = [
+    '{ "a11y": { "test": "off" } }',
+    "{ a11y: { 'test': \"todo\" } }",
+    "{ a11y: { test: `off` } }",
+    "{ a11y: { disable: true } }",
+    '{ "a11y": { "disable": true } }',
+  ];
+  for (const parameters of optOuts) {
     const result = check({ [TSX_STORY]: story("Quoted", parameters) });
     assert.equal(result.status, 1, `${parameters}\n${result.output}`);
     assert.match(result.output, /Probe\.stories\.tsx::Quoted skips axe failures/);
   }
+  const manual = check({
+    [TSX_STORY]: story("Quoted", '{}').replace("parameters: {},", "parameters: {},\n  globals: { a11y: { manual: true } },"),
+  });
+  assert.equal(manual.status, 1, manual.output);
+  assert.match(manual.output, /Probe\.stories\.tsx::Quoted skips axe failures/);
+  const kept = check({ [TSX_STORY]: story("Quoted", "{ a11y: { disable: false } }") });
+  assert.equal(kept.status, 0, kept.output);
 });
 
 test("a listed opt-out passes, and a listed story that no longer opts out fails", () => {
