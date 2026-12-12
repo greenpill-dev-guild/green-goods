@@ -165,7 +165,7 @@ export function ProofComposer() {
         ? { kind: "linkEnough", count: contents.links }
         : { kind: "needed" };
 
-  const pick = async (files: FileList | null) => {
+  const pick = async (files: FileList | File[] | null) => {
     const { rejectedCount, overLimit } = await controller.pick(files);
     if (overLimit) {
       toastService.error({
