@@ -14,6 +14,8 @@
 #   9. Shared tests import test-utils leaf modules, not the barrel
 #  10. Solidity tests never read a copied block value after the cheatcode that moves it
 #  11. No test mocks the cn class-merge helper (check-cn-mocks.mjs)
+#  12. A conditional skip runs on a CI runner or says why not, and a diagnostic spec carries an
+#      expiry date (check-temporary-tests.mjs)
 
 set -euo pipefail
 
@@ -238,6 +240,18 @@ if [ "$CN_MOCK_STATUS" -eq 1 ]; then
 elif [ "$CN_MOCK_STATUS" -ne 0 ]; then
   echo "ERROR: cn mock checker could not run (exit $CN_MOCK_STATUS)."
   exit "$CN_MOCK_STATUS"
+fi
+echo ""
+
+# ── Check 12: Conditional skips and diagnostic specs ────────────
+echo "--- Check 12: Conditional skips and diagnostic specs ---"
+TEMPORARY_STATUS=0
+node "$REPO_ROOT/scripts/quality/check-temporary-tests.mjs" || TEMPORARY_STATUS=$?
+if [ "$TEMPORARY_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$TEMPORARY_STATUS" -ne 0 ]; then
+  echo "ERROR: Temporary test checker could not run (exit $TEMPORARY_STATUS)."
+  exit "$TEMPORARY_STATUS"
 fi
 echo ""
 

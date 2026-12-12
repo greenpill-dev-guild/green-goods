@@ -193,11 +193,13 @@
         "scripts/lib/command-runner.mjs",
         "scripts/dev/test.js",
         "scripts/dev/test-e2e.js",
+        "playwright.config.ts",
         "scripts/dev/browser.js",
         "scripts/lib/vitest-shared-graph.mjs",
         "scripts/quality/check-shared-graph-tests.mjs",
         "scripts/quality/check-small-test-files.mjs",
         "scripts/quality/check-cn-mocks.mjs",
+        "scripts/quality/check-temporary-tests.mjs",
         "scripts/quality/check-test-utils-barrel.mjs",
         "scripts/quality/merge-gate.mjs"
       ]
@@ -670,6 +672,7 @@
         "scripts/quality/check-shared-graph-tests.mjs",
         "scripts/quality/check-small-test-files.mjs",
         "scripts/quality/check-cn-mocks.mjs",
+        "scripts/quality/check-temporary-tests.mjs",
         "scripts/quality/check-test-utils-barrel.mjs"
       ]
     },

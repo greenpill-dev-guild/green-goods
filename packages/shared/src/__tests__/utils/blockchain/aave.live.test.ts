@@ -20,6 +20,7 @@ const ARBITRUM_DAI = "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1";
 const rpcUrl = process.env.ARBITRUM_RPC_URL || process.env.ARBITRUM_RPC;
 const RUN_LIVE_RPC_TESTS = process.env.RUN_LIVE_RPC_TESTS === "true" && Boolean(rpcUrl);
 
+// TEST-QUALITY: allow-ci-skip - reads a live Arbitrum RPC, so it runs only under the live scope with an RPC URL set
 const describeLive = RUN_LIVE_RPC_TESTS ? describe : describe.skip;
 
 async function postJsonRpc(url: string, body: Record<string, unknown>) {

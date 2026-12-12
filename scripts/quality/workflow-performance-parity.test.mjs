@@ -19,6 +19,7 @@ import {
   smallNewTestFiles,
 } from "./check-small-test-files.mjs";
 import { cnMockLines, testFilesIn } from "./check-cn-mocks.mjs";
+import { diagnosticExpiryProblem, isDiagnosticSpec, unguardedConditionalSkips } from "./check-temporary-tests.mjs";
 import { testUtilsBarrelImports } from "./check-test-utils-barrel.mjs";
 import {
   addedQuerySetupFromDiff,
@@ -279,6 +280,7 @@ test("Supply Chain classifier routes each change class without broad fallthrough
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
     "scripts/quality/check-cn-mocks.mjs",
+    "scripts/quality/check-temporary-tests.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.deepEqual(classifySupplyChainChanges([membershipPath]), {
@@ -816,6 +818,8 @@ test("test quality Check 5 enforces direct-tested seams", () => {
   assert.match(source, /scripts\/quality\/check-test-utils-barrel\.mjs/);
   assert.match(source, /Check 11: Mocks of the class-merge helper/);
   assert.match(source, /scripts\/quality\/check-cn-mocks\.mjs/);
+  assert.match(source, /Check 12: Conditional skips and diagnostic specs/);
+  assert.match(source, /scripts\/quality\/check-temporary-tests\.mjs/);
 });
 
 test("test quality rejects the test-utils barrel in Shared tests but keeps its own tests", () => {
@@ -1014,6 +1018,102 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
       "tests/specs/client.smoke.spec.ts",
     ],
   );
+});
+
+test("test quality lets a conditional skip pass only when a runner runs it or it says why not", () => {
+  const source = [
+    'const hasFfmpeg = available("ffmpeg");',
+    'const requireFfmpeg = process.env.GITHUB_ACTIONS === "true";',
+    'describe.skipIf(!hasFfmpeg && !requireFfmpeg)("voice", () => {});',
+    'it.skipIf(!hasFfmpeg)("drops on a runner without ffmpeg", () => {});',
+    'it.skipIf(!hasFfmpeg || !requireFfmpeg)("still drops on a runner", () => {});',
+    'const skipOnRunner = process.env.CI === "true";',
+    'it.skipIf(skipOnRunner)("never runs in CI", () => {});',
+    "// TEST-QUALITY: allow-ci-skip - reads a live RPC, so it runs by hand",
+    "const describeLive = process.env.RUN_LIVE === \"true\" ? describe : describe.skip;",
+    "const describeFork = process.env.FORK_LOGS ? describe : describe.skip;",
+    "// TEST-QUALITY: allow-ci-skip - TODO",
+    'it.runIf(hasTool)("has no real reason", () => {});',
+    "// TEST-QUALITY: allow-ci-skip - Node 22 has no Temporal yet",
+    "const hasTemporal = isTemporalSupported();",
+    'it.skipIf(!hasTemporal)("reads its reason from the declaration", () => {});',
+    '// it.skipIf(!hasFfmpeg)("commented out", () => {});',
+    'const text = "it.skipIf(!hasFfmpeg)";',
+    'it.runIf(hasFfmpeg || requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg && !requireFfmpeg)("never runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || !requireFfmpeg)("drops on a runner without ffmpeg", () => {});',
+    'it.skipIf(!hasFfmpeg && requireFfmpeg)("skips on a runner without ffmpeg", () => {});',
+    'it.skipIf(!(!hasFfmpeg && !requireFfmpeg))("inverts the whole chain", () => {});',
+    'it.runIf(hasFfmpeg || requireFfmpeg === false)("compares the flag away", () => {});',
+    'it.runIf((hasFfmpeg && isLinux) || requireFfmpeg)("runs on a runner", () => {});',
+    'it.skipIf((!hasFfmpeg || !isLinux) && !requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || (requireFfmpeg && isLinux))("needs more than the flag", () => {});',
+    "const describeE2e = process.env.E2E ? test.describe : test.describe.skip;",
+    'it.skipIf(() => !hasFfmpeg && !requireFfmpeg)("passes a function", () => {});',
+    'it.skipIf(!hasFfmpeg, isLinux && !requireFfmpeg)("hides the flag in a second argument", () => {});',
+    'const note = "// TEST-QUALITY: allow-ci-skip - a string is not a comment";',
+    'it.skipIf(!hasFfmpeg)("has only a string above it", () => {});',
+    // Joined here so the governed-skip check does not read this fixture as a real skip.
+    `${["it", "skip"].join(".")}("a direct skip belongs to the governed-skip check", () => {});`,
+  ].join("\n");
+  // Line 3 cannot skip on a runner. Line 4 has no runner flag, line 5 joins it with ||, and line 7
+  // uses the flag to skip on a runner rather than to run there. Line 9 gives a reason on the line
+  // above; line 10 gives none; line 12's reason is a TODO. Line 15 reads the reason on its
+  // condition's declaration. A comment and a string are not conditional skips. `runIf` has the
+  // opposite sense: line 18 runs on a runner, line 19 never does, line 20 negates the flag, and
+  // line 21 is a skipIf holding the flag unnegated, which skips there. The flag counts only as a
+  // whole term of the outermost chain: line 22 inverts the chain, line 23 compares the flag, and
+  // line 26 nests it, while lines 24 and 25 keep it whole beside a bracketed term. Line 27 is
+  // Playwright's spelling of a skip used as a value, line 28 passes a function, line 29 puts the
+  // flag in an argument nothing reads, and line 31 has marker text in a string, not a comment. A
+  // direct skip call (line 32) is not a conditional skip.
+  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21, 22, 23, 26, 27, 28, 29, 31]);
+
+  // The flag is certified only when the file binds its name once, with a plain const: a shadow, a
+  // reassignable declaration, a parameter or a destructured binding could be what the skip reads.
+  const flag = 'process.env.GITHUB_ACTIONS === "true"';
+  const skip = 'it.skipIf(!hasTool && !requireTool)("a", () => {});';
+  for (const [name, lines, expected] of [
+    ["one const", [`const requireTool = ${flag};`, skip], []],
+    ["shadowed in a block", [`const requireTool = ${flag};`, "{", "const requireTool = false;", skip, "}"], [4]],
+    ["let, reassigned", [`let requireTool = ${flag};`, "requireTool = false;", skip], [3]],
+    ["var, declared twice", [`var requireTool = ${flag};`, "var requireTool = false;", skip], [3]],
+    ["an arrow parameter", [`const requireTool = ${flag};`, `const make = (requireTool) => ${skip}`], [2]],
+    ["a function parameter", [`const requireTool = ${flag};`, `function make(hasTool, requireTool) { ${skip} }`], [2]],
+    ["destructured", [`const requireTool = ${flag};`, "{", "const { requireTool } = options;", skip, "}"], [4]],
+    ["runIf, shadowed", [`const requireTool = ${flag};`, "{", "const requireTool = false;", 'it.runIf(hasTool || requireTool)("a", () => {});', "}"], [4]],
+  ]) {
+    assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
+  }
+});
+
+test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
+  assert.equal(isDiagnosticSpec("tests/specs/ios-bottom-gap.diagnostic.spec.ts"), true);
+  assert.equal(isDiagnosticSpec("tests/specs/client.smoke.spec.ts"), false);
+  const spec = (header) => `${header}\nimport { test } from "@playwright/test";\n`;
+  const dated = spec("// EXPIRES: 2026-12-31 - measures the iOS bottom gap until the sheet fix lands");
+  assert.equal(diagnosticExpiryProblem(dated, "2026-12-12"), undefined);
+  assert.equal(diagnosticExpiryProblem(dated, "2026-12-31"), undefined);
+  assert.match(diagnosticExpiryProblem(dated, "2027-01-01"), /expired on 2026-12-31/);
+  assert.match(diagnosticExpiryProblem(spec("// a probe"), "2026-12-12"), /has no/);
+  // A date with no reason in words, or a template, is not an expiry line.
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-12-31 - <reason>"), "2026-12-12"), /has no/);
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-13-45 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2027-02-30 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+});
+
+test("every Playwright project has a caller", () => {
+  const projects = [...read("playwright.config.ts").matchAll(/^\s{6}name: "([^"]+)",$/gm)].map(([, name]) => name);
+  assert.ok(projects.length >= 5, "the project list could not be read from playwright.config.ts");
+  // A project runs only when something names it: a preset in the E2E runner, or a workflow step.
+  const callers = [
+    read("scripts/dev/test-e2e.js"),
+    ...readdirSync(workflowsDir)
+      .filter((file) => file.endsWith(".yml"))
+      .map((file) => read(`.github/workflows/${file}`)),
+  ].join("\n");
+  const uncalled = projects.filter((name) => !new RegExp(`--project=${name}(?![\\w-])`).test(callers));
+  assert.deepEqual(uncalled, [], "delete the project or give it a preset or a workflow step");
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {

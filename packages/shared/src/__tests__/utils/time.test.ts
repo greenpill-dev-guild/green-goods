@@ -198,6 +198,7 @@ describe("Time Utilities", () => {
 
   describe("toSafeInstant", () => {
     // This test depends on Temporal API availability
+    // TEST-QUALITY: allow-ci-skip - CI's Node 22 has no Temporal, so this case waits for a runtime that ships it
     const hasTemporal = isTemporalSupported();
 
     it.skipIf(!hasTemporal)("returns Instant for valid timestamp", () => {

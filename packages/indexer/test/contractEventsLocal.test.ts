@@ -222,6 +222,7 @@ describe("local contract event indexer config", () => {
   });
 });
 
+// TEST-QUALITY: allow-ci-skip - needs a local Envio stack, so only the contract-events scope turns it on
 const describeIntegration =
   process.env.GG_RUN_LOCAL_CONTRACT_EVENT_INTEGRATION === "1" ? describe : describe.skip;
 

@@ -69,7 +69,7 @@ For each new or retained test, name the failure it would catch and assert an obs
 
 When maintenance cost grows, review duplicate layers, repeated setup, class-only assertions, uncalled exports, and unexplained test/source growth. Counts and ratios identify candidates for inspection, not deletion targets. Before removing a test, identify surviving proof for the same failure or establish that its subject has no callers. Move tests with the code they protect, and remove exclusive tests only after verified-unused code is removed.
 
-Four habits keep the suite small and its proof honest:
+Five habits keep the suite small and its proof honest:
 
 - Add cases to the file that already covers the subject. Open a new test file only for a new
   subject or a different environment, and give it at least four cases or a
@@ -84,6 +84,18 @@ Four habits keep the suite small and its proof honest:
   (a template or a TODO is none). It also fails any test that mocks the `cn` class-merge helper:
   a mocked `cn` joins classes the real one merges, so class assertions behind it can pass on
   markup nobody sees.
+- A conditional skip must not drop a test on a CI runner unseen. Where a test needs a tool or a
+  runtime feature, AND the skip with a runner flag, as in
+  `describe.skipIf(!hasFfmpeg && !requireFfmpeg)` with
+  `const requireFfmpeg = process.env.GITHUB_ACTIONS === "true"`: a runner then runs the test, and a
+  missing tool fails it. `runIf` has the opposite sense, so it ORs the flag in:
+  `it.runIf(hasFfmpeg || requireFfmpeg)`. The flag counts only as a whole term of the outermost
+  chain, not nested in brackets or compared, and only when the file declares that name once, with
+  `const`. A test that is meant to stay off in CI (a live RPC, a model download, a
+  local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` on the skip, the line
+  above it, or the declaration its condition reads. `test-quality` fails any other `skipIf`,
+  `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue, owner and
+  expiry.
 - Run the focused file while you work (`bun run test <path>` in the package). Package-wide runs take
   the machine-wide test lease, so a second one waits for the first. A local `CI=true` run, such as a
   hand-run Coverage Nightly, takes it too; only a GitHub runner skips it. A checkout whose branch
@@ -91,6 +103,39 @@ Four habits keep the suite small and its proof honest:
   machine can write (`7b3392298`), runs suites without it, so merge develop into an old worktree
   branch before running package-wide suites there. A leased run waits up to five minutes for such
   runs, naming each, then starts on half the machine.
+
+## What to write for each change
+
+Pick the row for the change, write that proof, and leave the last column out. A change that spans
+rows takes each row once, at the layer that owns the decision.
+
+| Change | Prove it with | Leave out |
+|---|---|---|
+| Pure rule or derivation | A table of cases on the module that owns it, and one wiring case where a view or hook calls it | The rule worked out again in a view or hook test |
+| Read-only hook | What the hook itself decides: its loading, error and cancelled states, and the failure it logs | The module's logic run again through `renderHook` |
+| Signing, sending or queue work (critical tier) | At the owner: success, revert, receipt unavailable, and a duplicate or retry. At the hook and the view: the error reaches the handler and the toast | A happy path alone |
+| UI component | A component test that drives it as a user would, a story where its states matter (axe runs on stories and fails on a violation), and captures at 375 and 1280 in the pull request | Class-only assertions and a mocked `cn` |
+| Contract | A revert for each caller that must be refused, an invariant for a state machine, a layout test for storage, a fork test for an external dependency | A happy path with no refused caller |
+| Agent endpoint | A request through the app in `packages/agent/src/api`, with the refused cases: a wrong or missing secret, a stale or oversized body | A handler in `src/index.ts`. Coverage leaves the entry file out, and `source-structure` fails a route registered or a request read there |
+| Indexer handler | Real event shapes through the handler, and the `contract-events` scope when ABIs, deployments or `config.yaml` move | A mocked context as the only proof of an ABI change |
+| Bug fix | A negative test for the original trigger and a bounded sibling search (see Regression and tooling closure) | A test that passes with the bug still in place |
+| Browser journey (Playwright) | Only what a lower layer cannot show: sign-in, offline and sync, an app update, wiring across surfaces | A rule already proven lower down |
+
+## Ephemeral proof
+
+A permanent test names a failure that can recur, is the cheapest faithful signal for it, and runs
+somewhere on its own: a pull request lane, a scheduled lane or a named manual lane. Everything else
+is ephemeral: a reproduction script, an exploratory probe, a one-off migration check, a rendered
+capture. Record ephemeral proof where the change is reviewed (the pull request's Verification
+section, the owning Plan Hub's `plan.todo.md` or validation receipt, or a Linear comment; private
+QA evidence stays out of Git) and do not commit it as a test. Plan Hubs take no new report files.
+
+A probe that has to live in the tree for a while is a diagnostic spec, named
+`*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line. `test-quality` fails a
+diagnostic spec with no such line, and fails it again once the date passes: delete it, or renew the
+date with the reason it is still needed. Every project in `playwright.config.ts` needs a caller, a
+preset in `scripts/dev/test-e2e.js` or a workflow step that passes `--project=<name>`;
+`workflow-performance-parity.test.mjs` fails a project nothing runs.
 
 ## Critical paths (deepest coverage in `packages/shared/src/`)
 

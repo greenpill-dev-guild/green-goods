@@ -11,6 +11,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { initAI, isAIModelLoaded } from "../services/ai";
 
+// TEST-QUALITY: allow-ci-skip - downloads a live model, so it runs by hand with RUN_LIVE_TRANSFORMERS=true
 const describeLive = process.env.RUN_LIVE_TRANSFORMERS === "true" ? describe : describe.skip;
 
 function createSilentPcm16Wav(): Buffer {

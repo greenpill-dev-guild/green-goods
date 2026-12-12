@@ -534,6 +534,41 @@ function isSharedBarrelOrTestFile(filePath) {
   );
 }
 
+// The Agent's entry wires services and starts the server; coverage leaves it out, so a route
+// registered or a request read there is a boundary no test proves. Handlers live under api/.
+const AGENT_ENTRY = "packages/agent/src/index.ts";
+// The server is whatever the entry binds from createServer() or builds as a Hono app, plus the
+// usual names for one it imports. Any routing call on it counts, whatever the handler looks like:
+// inline, named, or made by a factory.
+const SERVER_BINDING = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:createServer\s*\(|new\s+Hono\b)/g;
+const ROUTING_METHODS = "get|post|put|patch|delete|all|on|use|route|options|head|basePath|mount";
+const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\??\.\s*req\b/;
+
+function agentEntryHandlesRequests(source) {
+  if (REQUEST_READ.test(source)) return true;
+  const servers = new Set(["server", "app", "router", ...[...source.matchAll(SERVER_BINDING)].map(([, name]) => name)]);
+  return [...servers].some((name) =>
+    // The name goes in as literal text: every metacharacter escaped, backslash included.
+    new RegExp(
+      `(?<![.\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`,
+    ).test(source),
+  );
+}
+
+function agentEntryViolations(root, filePaths) {
+  if (!filePaths.includes(AGENT_ENTRY) || !existsSync(resolve(root, AGENT_ENTRY))) return [];
+  if (!agentEntryHandlesRequests(withoutComments(readSource(root, AGENT_ENTRY)))) return [];
+  return [
+    {
+      id: `agent-entry:${AGENT_ENTRY}:route-handler`,
+      rule: "agent-entry",
+      path: AGENT_ENTRY,
+      baselineEligible: false,
+      message: `${AGENT_ENTRY}: the entry file handles a request; move the route into packages/agent/src/api and test it through the app`,
+    },
+  ];
+}
+
 function importSeamViolations(root, filePaths, sharedExportKeys) {
   const violations = [];
   const violation = (filePath, check, message) =>
@@ -700,6 +735,7 @@ export function collectStructureViolations({
   }
 
   violations.push(...importSeamViolations(root, filePaths, sharedExportKeys));
+  violations.push(...agentEntryViolations(root, filePaths));
   return violations.sort((left, right) => left.id.localeCompare(right.id));
 }
 
