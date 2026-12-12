@@ -31,7 +31,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:ba0f17534e41c98bce217a0cf42118ab22d3fc239137ebbb13255d23e3de34db"
+source_digest: "sha256:bc77e7f66e060a4d911f66bccc60fe6919efa986309f713ca913b80bc95d1261"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -138,7 +138,7 @@ Builds, tests, and runs the client Playwright project for the Green Goods Websit
 
 - **Use it when:** Client views, routes, service worker, PWA packaging, or the shared UI they render.
 - **Runs on:** pull requests that touch its paths (37 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
-- **Jobs:** `e2e`, `lighthouse`, `lint-build`, `sourcemaps`, `test`.
+- **Jobs:** `browser-presets`, `e2e`, `lighthouse`, `lint-build`, `sourcemaps`, `test`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/client.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/client.yml)
 
@@ -298,7 +298,7 @@ Six lanes over the repository's own safety surfaces: formatting on every run; de
 
 - **Use it when:** Dependency, lockfile, toolchain, or workflow changes; agent guidance, skills, plan hubs, and the QA catalog; the validation policy, selector, and git hooks. Formatting, dead code and regrowth run every time; each other lane runs only when its own paths change.
 - **Runs on:** pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
-- **Jobs:** `audit`, `changes`, `dead-code`, `format`, `guidance`, `parity`, `regrowth`.
+- **Jobs:** `audit`, `changes`, `guidance`, `parity`, `repository-checks`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/supply-chain-guardrails.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/supply-chain-guardrails.yml)
 

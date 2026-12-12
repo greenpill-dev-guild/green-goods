@@ -2482,9 +2482,23 @@ test("a new hook that reaches a signing or sending primitive defaults to critica
     const sharedTest = plan.checks.find((check) => check.id === "shared-test");
     assert.ok(sharedTest?.mandatory, changedPath);
     assert.ok(sharedTest.selectedBy.includes("critical-content"), changedPath);
+    // CI Gate would reject the file until the override lists it; the push finds out first.
+    const listCheck = plan.checks.find((check) => check.id === "validation-system-test");
+    assert.ok(listCheck?.mandatory, changedPath);
+    assert.ok(listCheck.selectedBy.includes("critical-content-unlisted"), changedPath);
   }
   const readPlan = selectValidation({ intent: "push", changedPaths: [readOnly], mutationPaths });
   assert.notEqual(readPlan.risk, "critical");
+  assert.equal(readPlan.checks.some((check) => check.id === "validation-system-test"), false);
+
+  // A file the override already lists is critical by path and needs no completeness run.
+  const listed = "packages/shared/src/hooks/work/useWorkMutation.ts";
+  const listedPlan = selectValidation({ intent: "push", changedPaths: [listed], mutationPaths: [listed] });
+  assert.equal(listedPlan.risk, "critical");
+  assert.equal(
+    listedPlan.checks.some((check) => check.selectedBy?.includes("critical-content-unlisted")),
+    false,
+  );
 });
 
 test("account-abstraction signing keeps aliased callers critical without escalating operation readers", (t) => {

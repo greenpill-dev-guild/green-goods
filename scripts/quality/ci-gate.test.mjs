@@ -378,8 +378,13 @@ test("Shared requires both successful shard jobs even when its workflow reports 
   );
 });
 
-for (const [workflow, jobName] of [["Client", "Playwright Client CI"], ["Admin", "Playwright Admin CI"]]) {
-  test(`${workflow} requires its browser job despite a successful workflow`, async () => {
+const browserJobs = [
+  // client-ci and each qualified browser preset run as separate jobs, so each one is required.
+  ["Client", ["Playwright Client CI", "Browser Preset (passkey)", "Browser Preset (explore)", "Browser Preset (pwa-preview)"]],
+  ["Admin", ["Playwright Admin CI"]],
+];
+for (const [workflow, jobNames] of browserJobs) {
+  test(`${workflow} requires each of its browser jobs despite a successful workflow`, async () => {
     const dependencies = {
       loadChangedFiles: async () => ["fixture.txt"],
       selectWorkflows: () => [workflow],
@@ -389,10 +394,21 @@ for (const [workflow, jobName] of [["Client", "Playwright Client CI"], ["Admin",
       },
       logger: silentLogger,
     };
-    const job = { name: jobName, status: "completed", conclusion: "success" };
-    await runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => [job] });
-    for (const jobs of [[], ...["skipped", "cancelled", "failure"].map(conclusion => [{ ...job, conclusion }]), [{ ...job, status: "in_progress", conclusion: null }]]) {
-      await assert.rejects(runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => jobs }), new RegExp(`${workflow} required job ${jobName}`));
+    const passing = jobNames.map((name) => ({ name, status: "completed", conclusion: "success" }));
+    await runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => passing });
+    for (const [index, job] of passing.entries()) {
+      const others = passing.filter((_, other) => other !== index);
+      const variants = [
+        others,
+        ...["skipped", "cancelled", "failure"].map((conclusion) => [...others, { ...job, conclusion }]),
+        [...others, { ...job, status: "in_progress", conclusion: null }],
+      ];
+      for (const jobs of variants) {
+        await assert.rejects(
+          runGate(gateOptions, { ...dependencies, loadWorkflowJobs: async () => jobs }),
+          new RegExp(`${workflow} required job ${job.name.replace(/[()]/g, "\\$&")}`),
+        );
+      }
     }
   });
 }
