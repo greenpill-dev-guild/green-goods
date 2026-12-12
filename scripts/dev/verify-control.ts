@@ -189,13 +189,13 @@ async function probe(port: number): Promise<string | null> {
 }
 
 /**
- * Every PostHog and Sentry key, set empty: those env.schema names, those either Vite config reads
+ * Every PostHog key, set empty: those env.schema names, those either Vite config reads
  * (including its NEXT_PUBLIC_ and PUBLIC_ fallbacks), and any already in the environment. Vite
  * copies a root .env value only where a key is undefined, and the configs treat an empty value as
  * unset and try the next name, so every name in a fallback chain has to be blank.
  */
 function telemetryBlanks(): Record<string, string> {
-  const telemetry = /^[A-Z0-9_]*(?:POSTHOG|SENTRY)[A-Z0-9_]*$/;
+  const telemetry = /^[A-Z0-9_]*POSTHOG[A-Z0-9_]*$/;
   const schema = readFileSync(path.join(repoRoot, "env.schema"), "utf8");
   const configs = Object.values(APPS)
     .map(({ cwd }) => readFileSync(path.join(repoRoot, cwd, "vite.config.ts"), "utf8"))
@@ -242,8 +242,6 @@ async function launch(argv: string[]) {
         VITE_CHAIN_ID: "11155111",
         VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql",
         VITE_POSTHOG_KEY: "",
-        VITE_SENTRY_CLIENT_DSN: "",
-        SENTRY_AUTH_TOKEN: "",
         GG_ENABLE_SOURCEMAPS: "false",
         VITE_USE_HASH_ROUTER: "false",
         VITE_API_BASE_URL: "http://localhost:3005",

@@ -17,14 +17,7 @@ import {
  * Only fresh guests defer startup; saved or uncertain sessions restore normally.
  */
 
-export type BootStage =
-  | "theme"
-  | "load-root"
-  | "render"
-  | "sentry"
-  | "error-handlers"
-  | "ipfs"
-  | "runtime";
+export type BootStage = "theme" | "load-root" | "render" | "error-handlers" | "ipfs" | "runtime";
 
 export interface BootFailure {
   stage: BootStage;
@@ -44,7 +37,6 @@ type AdminRootComponent = ComponentType<{
 export interface AdminBootServices {
   loadRoot: (connectWalletOnReady: boolean) => Promise<{ default: AdminRootComponent }>;
   initTheme: () => (() => void) | undefined;
-  initSentry: () => void | Promise<void>;
   initErrorHandlers: () => void | Promise<void>;
   initIpfs: () => Promise<unknown>;
 }
@@ -88,17 +80,9 @@ const defaultServices: AdminBootServices = {
     return root;
   },
   initTheme,
-  initSentry: async () => {
-    const { initBrowserSentry } = await import("@green-goods/shared/sentry");
-    initBrowserSentry({
-      dsn: import.meta.env.VITE_SENTRY_ADMIN_DSN,
-      surface: "admin",
-      debug: import.meta.env.VITE_SENTRY_DEBUG === "true",
-    });
-  },
   initErrorHandlers: async () => {
     // Catches unhandled errors and promise rejections that escape Error
-    // Boundaries and forwards them to PostHog/Sentry exception tracking.
+    // Boundaries and forwards them to PostHog exception tracking.
     const { initGlobalErrorHandlers } = await import(
       "@green-goods/shared/modules/app/error-events"
     );
@@ -212,7 +196,6 @@ async function startOptionalServices(
   services: AdminBootServices,
   diagnostics: BootDiagnostics
 ): Promise<void> {
-  await attemptAsync(diagnostics, "sentry", services.initSentry);
   await attemptAsync(diagnostics, "error-handlers", services.initErrorHandlers);
   await attemptAsync(diagnostics, "ipfs", services.initIpfs);
 }

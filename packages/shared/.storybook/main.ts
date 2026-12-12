@@ -138,7 +138,6 @@ const config: StorybookConfig = {
         sharedSrc,
         "modules/app/service-worker-registration.ts",
       ),
-      "@green-goods/shared/sentry": resolve(sharedSrc, "modules/app/sentry.ts"),
       "@green-goods/shared": sharedSrc,
       "@green-goods/shared/components": resolve(sharedSrc, "components"),
       "@green-goods/shared/hooks": resolve(sharedSrc, "hooks"),

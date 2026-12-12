@@ -238,7 +238,6 @@ describe("PWA shell asset manifest", () => {
     (bundle["assets/pwa.js"] as { dynamicImports: string[] }).dynamicImports.push(
       "assets/job-queue.js",
       "assets/es.js",
-      "assets/sentry.js",
       "assets/Impact.js",
       "assets/wallet-ui.js",
       "assets/wallet-submission.js",
@@ -259,10 +258,6 @@ describe("PWA shell asset manifest", () => {
       "/repo/packages/shared/src/modules/work/work-submission.ts",
     ]);
     chunk("assets/es.js", ["/repo/packages/shared/src/i18n/es.json"]);
-    chunk("assets/sentry.js", ["/repo/packages/shared/src/modules/app/sentry.ts"], {
-      imports: ["assets/sentry-vendor.js"],
-    });
-    chunk("assets/sentry-vendor.js", ["/repo/node_modules/@sentry/browser/index.js"]);
     chunk("assets/Impact.js", [
       "/repo/packages/client/src/components/Public/PublicCommitmentsBand.tsx",
       "/repo/packages/client/src/views/Public/Impact.tsx",
@@ -333,12 +328,7 @@ describe("PWA shell asset manifest", () => {
       expect(shell.criticalAssets).not.toContain(sendTime);
       expect(shell.priorityAssets).not.toContain(sendTime);
     }
-    for (const optional of [
-      "/assets/sentry.js",
-      "/assets/sentry-vendor.js",
-      "/assets/Impact.js",
-      "/assets/wallet-ui.js",
-    ]) {
+    for (const optional of ["/assets/Impact.js", "/assets/wallet-ui.js"]) {
       expect(shell.assets).not.toContain(optional);
     }
   });

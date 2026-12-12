@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "./env-parity.mjs";
@@ -244,19 +243,6 @@ test("env:sync refuses a schema it cannot inject before it touches .env or calls
   assert.equal(existsSync(join(root, "op-saw")), false);
   assert.equal(existsSync(join(root, ".env.bak")), false);
   assert.equal(readFileSync(envPath, "utf8"), "PERSONAL=keep-me\n");
-});
-
-test("rejects an injected production Vercel environment without a Sentry DSN", () => {
-  assert.throws(
-    () =>
-      assertSentryDsnResolvable({
-        app: "client",
-        sentryDsn: undefined,
-        env: { VERCEL: "1", VERCEL_ENV: "production" },
-        logger: { warn() {} },
-      }),
-    /\[env-parity\].*Refusing to ship a production build without it/,
-  );
 });
 
 test("enforces annotated keys for production and only warns for preview", () => {

@@ -142,8 +142,6 @@ describe("production preview profile", () => {
         NODE_ENV: "production",
         VITE_ENABLE_SW_DEV: "false",
         VITE_PASSKEY_SERVER_ENABLED: "true",
-        SENTRY_AUTH_TOKEN: "",
-        VITE_SENTRY_CLIENT_DSN: "",
         GG_ENABLE_SOURCEMAPS: "false",
       },
     });

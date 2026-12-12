@@ -169,7 +169,7 @@ export function pickAppWindow<T>(
  * load: Coinbase's (cca-lite.coinbase.com) and WalletConnect's (pulse.walletconnect.org).
  */
 export const KEPT_LOCAL =
-  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
+  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
 
 /**
  * JSON-RPC methods that sign or send, lower case. The QA wallet refuses each of them; the request

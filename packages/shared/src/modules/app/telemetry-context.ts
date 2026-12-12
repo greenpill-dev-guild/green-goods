@@ -2,8 +2,7 @@
  * The segmentation every browser event carries (PRD-1560)
  *
  * The App and the Hub builds hand their surface, release and deployment environment to the
- * bundle (`vite.config.ts` `define`). Sentry reads the same environment and release here, so a
- * PostHog event and the Sentry report beside it filter the same way. Test traffic is filtered in
+ * bundle (`vite.config.ts` `define`). Test traffic is filtered in
  * PostHog's own test account filter, not here.
  *
  * It also holds the signed-in account: `useAnalyticsIdentity` hands the address over at sign-in
@@ -29,12 +28,12 @@ function readSurface(): AppSurface | typeof TELEMETRY_UNKNOWN {
   return surface === "app" || surface === "admin" ? surface : TELEMETRY_UNKNOWN;
 }
 
-/** The deployment environment, as the build resolved it for Sentry. */
+/** The deployment environment the build supplies. */
 export function getTelemetryEnvironment(): string {
-  return import.meta.env.VITE_SENTRY_ENVIRONMENT?.trim() || TELEMETRY_UNKNOWN;
+  return import.meta.env.VITE_TELEMETRY_ENVIRONMENT?.trim() || TELEMETRY_UNKNOWN;
 }
 
-/** The release, as the build named it for Sentry and its source maps. */
+/** The release, as the build named it for PostHog and its source maps. */
 export function getTelemetryRelease(): string {
   return import.meta.env.VITE_TELEMETRY_RELEASE?.trim() || TELEMETRY_UNKNOWN;
 }

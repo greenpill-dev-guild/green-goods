@@ -16,11 +16,6 @@
       "purpose": "Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request.",
       "rules": ".claude/skills/qa-triage/references/intake.md"
     },
-    "sentry": {
-      "display": "Sentry",
-      "purpose": "Error detail beside the PostHog evidence, when a Sentry connection is available. Work that uses it still has to run without it.",
-      "rules": ".agents/adapter.md"
-    },
     "github": {
       "display": "GitHub",
       "purpose": "Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present.",

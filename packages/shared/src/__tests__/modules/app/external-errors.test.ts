@@ -1,34 +1,15 @@
 import type { CaptureResult } from "posthog-js";
-import type { ErrorEvent } from "@sentry/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { classifyExternalError } from "../../../modules/app/external-errors";
 import { tagExternalExceptions } from "../../../modules/app/posthog-browser";
-import { tagExternalError } from "../../../modules/app/sentry";
 
-// Messages and script locations as Sentry recorded them in November 2026.
+// Messages and script locations as reported in November 2026.
 const RELAY_CONNECT_FAILED = "WebSocket connection failed for host: wss://relay.walletconnect.org";
 const RELAY_REFUSED_ORIGIN =
   "WebSocket connection closed abnormally with code: 3000 (Unauthorized: origin not allowed)";
 const TOOLBAR_SCRIPT = "https://vercel.live/_next-live/feedback/feedback.js";
 const OUR_SCRIPT = "https://beta.greengoods.app/assets/chunk-Cak7VX5P.js";
-
-function sentryEvent(value: string, handled: boolean, scripts = [OUR_SCRIPT]): ErrorEvent {
-  return {
-    type: undefined,
-    level: "error",
-    exception: {
-      values: [
-        {
-          type: "Error",
-          value,
-          mechanism: { type: "generic", handled },
-          stacktrace: { frames: scripts.map((abs_path) => ({ abs_path, filename: abs_path })) },
-        },
-      ],
-    },
-  };
-}
 
 function posthogException(value: string, handled: boolean, scripts = [OUR_SCRIPT]) {
   return {
@@ -82,11 +63,7 @@ describe("errors from WalletConnect's relay and the beta toolbar", () => {
       "vercel_toolbar",
       "error",
     ],
-  ] as const)("tags %s as external in Sentry and PostHog", (_case, message, handled, scripts, source, level) => {
-    const sentry = tagExternalError(sentryEvent(message, handled, [...scripts]));
-    expect(sentry.tags).toMatchObject({ error_origin: "external", external_source: source });
-    expect(sentry.level).toBe(level);
-
+  ] as const)("tags %s as external in PostHog", (_case, message, handled, scripts, source, level) => {
     const posthog = tagExternalExceptions(posthogException(message, handled, [...scripts]));
     expect(posthog?.properties).toMatchObject({
       error_origin: "external",
@@ -116,8 +93,6 @@ describe("errors from WalletConnect's relay and the beta toolbar", () => {
   });
 
   it("leaves our own errors as they were", () => {
-    const event = sentryEvent("Cannot read properties of undefined", false);
-    expect(tagExternalError(event)).toBe(event);
     const exception = posthogException("Cannot read properties of undefined", false);
     expect(tagExternalExceptions(exception)).toBe(exception);
   });

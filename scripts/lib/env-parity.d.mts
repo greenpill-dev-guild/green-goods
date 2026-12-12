@@ -17,13 +17,6 @@ export function assertEnvParity(options: {
   logger?: WarningLogger;
 }): ParityResult;
 
-export function assertSentryDsnResolvable(options: {
-  app: "client" | "admin";
-  sentryDsn: string | undefined;
-  env?: Environment;
-  logger?: WarningLogger;
-}): boolean;
-
 export function dropVercelFrameworkVariables(env?: Environment): void;
 
 export function clearAlphaAnalyticsKeys(env?: Environment): boolean;

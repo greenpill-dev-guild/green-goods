@@ -11,8 +11,7 @@ export function stagingPostHogSourceMaps(
   command: string,
   root: string,
   app: keyof typeof projects,
-  version: string,
-  keepMapsForSentry: boolean
+  version: string
 ): Plugin | undefined {
   if (
     command !== "build" ||
@@ -47,7 +46,7 @@ export function stagingPostHogSourceMaps(
       if (shouldMap(moduleIds)) return `posthog-staging:${deployment}`;
     },
     writeBundle: {
-      // Inject into emitted assets before Sentry or Vite PWA finalizes them.
+      // Inject into emitted assets before Vite PWA finalizes them.
       order: "pre",
       sequential: true,
       handler(_options, bundle) {
@@ -77,7 +76,6 @@ export function stagingPostHogSourceMaps(
             "--version",
             version,
             ...include,
-            ...(keepMapsForSentry ? ["--keep-maps"] : []),
           ],
           {
             cwd: root,

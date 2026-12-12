@@ -223,8 +223,7 @@
       "lint": "bun run --cwd packages/agent lint",
       "test": "bun run --cwd packages/agent test",
       "format": "bun run --cwd packages/agent format",
-      "typecheck": "bun run --cwd packages/agent typecheck",
-      "sentry:sourcemaps": "bun run --cwd packages/agent sentry:sourcemaps"
+      "typecheck": "bun run --cwd packages/agent typecheck"
     },
     "packages/shared/package.json": {
       "lint": "bun run --cwd packages/shared lint",

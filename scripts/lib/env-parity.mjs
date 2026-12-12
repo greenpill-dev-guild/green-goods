@@ -76,23 +76,6 @@ export function assertEnvParity({ app, env = process.env, schemaPath, logger = c
 }
 
 /**
- * Sentry aliases are resolved in the Vite configs because each app has its own
- * alias chain. Keep their build-only policy separate from schema annotations.
- */
-export function assertSentryDsnResolvable({ app, sentryDsn, env = process.env, logger = console }) {
-  if (sentryDsn) return true;
-
-  const appAlias = app === "client" ? "VITE_SENTRY_CLIENT_DSN" : "VITE_SENTRY_ADMIN_DSN";
-  reportVercelParityFailure(
-    `Sentry DSN did not resolve from any known alias (${appAlias}, VITE_SENTRY_DSN, SENTRY_DSN via the Vercel integration, ...); error tracking would be disabled in this build.`,
-    env,
-    logger,
-    "set the DSN for this environment.",
-  );
-  return false;
-}
-
-/**
  * Vercel's Vite preset copies its system variables under the `VITE_` prefix (commit message,
  * commit author, deployment and project ids). Vite exposes every `VITE_*` key on
  * `import.meta.env` and inlines the whole object wherever code reads it whole, so the copies

@@ -2,50 +2,32 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ExternalErrorReporterContext } from "../../../modules/app/external-error-reporters";
-
 const INDEXER = "https://indexer.hyperindex.xyz/abc123/v1/graphql";
 const EAS = "https://arbitrum.easscan.org/graphql";
 
 // dependency_failed goes out only from a production build, decided when the module loads.
-async function load({ connected = true, errorReporter = true } = {}) {
+async function load({ connected = true } = {}) {
   vi.resetModules();
   vi.stubEnv("DEV", false);
   const { registerTelemetrySink } = await import("../../../modules/app/telemetry-sink");
-  const { registerExternalErrorReporter } = await import(
-    "../../../modules/app/external-error-reporters"
-  );
   const { getBreadcrumbs } = await import("../../../modules/app/error-breadcrumbs");
   const { reportDependencyFailure } = await import("../../../modules/app/dependency-failures");
 
   const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
-  const filed: Array<{ error: Error; context: ExternalErrorReporterContext }> = [];
   const sink = {
     capture: (event: string, properties: Record<string, unknown>) =>
       tracked.push({ event, properties }),
     isReady: () => connected,
   };
   const unregisterSink = registerTelemetrySink(sink);
-  const fileReport = (error: Error, context: ExternalErrorReporterContext) => {
-    filed.push({ error, context });
-  };
-  let unregisterReporter = errorReporter ? registerExternalErrorReporter(fileReport) : () => {};
   return {
     reportDependencyFailure,
     getBreadcrumbs,
     tracked,
-    filed,
     connect: () => {
       connected = true;
     },
-    // Sentry starts on its own path, after PostHog or before it.
-    startErrorReporter: () => {
-      unregisterReporter = registerExternalErrorReporter(fileReport);
-    },
-    stop: () => {
-      unregisterSink();
-      unregisterReporter();
-    },
+    stop: unregisterSink,
   };
 }
 
@@ -91,12 +73,6 @@ describe("failed outside reads", () => {
       error_type: "TimeoutError",
       error_fingerprint: "dependency::indexer::indexer.hyperindex.xyz",
     });
-    expect(t.filed).toHaveLength(1);
-    expect(t.filed[0]?.context).toMatchObject({
-      severity: "warning",
-      category: "dependency",
-      fingerprint: "dependency::indexer::indexer.hyperindex.xyz",
-    });
     // One breadcrumb per endpoint, so an outage does not push out what the person did.
     expect(t.getBreadcrumbs().map((crumb) => crumb.action)).toEqual(["dependency_failed"]);
   });
@@ -139,7 +115,6 @@ describe("failed outside reads", () => {
 
     expect(first.tracked).toHaveLength(1);
     expect(reloaded.tracked).toHaveLength(1);
-    expect(reloaded.filed).toHaveLength(1);
   });
 
   it("reports again once telemetry connects if the first report came before it", async () => {
@@ -154,25 +129,8 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    // PostHog is told of one before it connects, which it may not have taken, and one after;
-    // Sentry was there all along, so it took the first, and only that.
+    // An early report does not prevent a later report once telemetry is ready.
     expect(t.tracked.filter(({ event }) => event === "dependency_failed")).toHaveLength(2);
-    expect(t.filed).toHaveLength(1);
-  });
-
-  it("reports to Sentry once it starts, though PostHog took the failure first", async () => {
-    const t = await load({ errorReporter: false });
-    try {
-      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
-      t.startErrorReporter();
-      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
-      t.reportDependencyFailure({ dependency: "indexer", url: INDEXER, error: timeout() });
-    } finally {
-      t.stop();
-    }
-
-    expect(t.tracked.filter(({ event }) => event === "dependency_failed")).toHaveLength(1);
-    expect(t.filed).toHaveLength(1);
   });
 
   it("keeps its marks for the page when the tab's store cannot be written", async () => {
@@ -188,7 +146,7 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    expect(t.filed).toHaveLength(1);
+    expect(t.tracked.filter(({ event }) => event === "dependency_failed")).toHaveLength(1);
   });
 
   it("reports only the host: a path or query can carry an API key", async () => {
@@ -203,11 +161,7 @@ describe("failed outside reads", () => {
       t.stop();
     }
 
-    const serialized = JSON.stringify([
-      t.tracked,
-      t.filed.map(({ context }) => context),
-      t.getBreadcrumbs(),
-    ]);
+    const serialized = JSON.stringify([t.tracked, t.getBreadcrumbs()]);
     expect(t.tracked[0]?.properties.endpoint).toBe("gateway.thegraph.com");
     expect(serialized).not.toContain("secret");
     expect(serialized).not.toContain("pass@");
