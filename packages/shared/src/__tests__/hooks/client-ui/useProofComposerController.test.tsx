@@ -2,9 +2,7 @@
 
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { QueryClient } from "@tanstack/react-query";
-
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
 import enMessages from "../../../i18n/en.json";
 import { toastService } from "../../../components/Toast/toast.service";
@@ -402,7 +400,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick([accepted])).resolves.toEqual({ rejectedCount: 2 });
+      await expect(result.current.pick([accepted])).resolves.toEqual({
+        rejectedCount: 2,
+        droppedCount: 0,
+      });
     });
     expect(result.current.media).toEqual([accepted]);
     expect(result.current.imageUrls).toEqual(["blob:garden.jpg"]);
@@ -420,24 +421,53 @@ describe("useProofComposerController", () => {
     await act(async () => {
       await expect(result.current.pick(null)).resolves.toEqual({ rejectedCount: 0 });
     });
+
+    // Two picks at once (the camera's photos, then the phone camera's): the proof stays busy
+    // until the last one is ready, so it cannot be sent without the slower pick's photos.
+    const ready: Array<() => void> = [];
+    mocks.prepare.mockImplementation(
+      (files) => new Promise((resolve) => ready.push(() => resolve({ files, rejectedCount: 0 })))
+    );
+    let first: Promise<unknown> = Promise.resolve();
+    let second: Promise<unknown> = Promise.resolve();
+    act(() => {
+      first = result.current.pick([accepted]);
+      second = result.current.pick([accepted]);
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[1]();
+      await second;
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[0]();
+      await first;
+    });
+    expect(result.current.isProcessing).toBe(false);
   });
 
-  it("adds nothing from a pick that would take the proof past five documents", async () => {
+  it("keeps what fits from a pick that would take the proof past five documents", async () => {
     const pdf = (name: string) => new File(["%PDF-1.7"], name, { type: "application/pdf" });
-    const five = ["a", "b", "c", "d", "e"].map((name) => pdf(`${name}.pdf`));
+    const four = ["a", "b", "c", "d"].map((name) => pdf(`${name}.pdf`));
+    const fifth = pdf("e.pdf");
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(five)).resolves.toEqual({ rejectedCount: 0 });
-    });
-    // Whatever is queued is uploaded, so a sixth is refused rather than published and dropped.
-    await act(async () => {
-      await expect(result.current.pick([pdf("f.pdf")])).resolves.toEqual({
+      await expect(result.current.pick(four)).resolves.toEqual({
         rejectedCount: 0,
-        overLimit: true,
+        droppedCount: 0,
       });
     });
-    expect(result.current.media).toEqual(five);
+    // Whatever is queued is uploaded, so a sixth is left out rather than published and dropped,
+    // while the fifth picked beside it still fits.
+    await act(async () => {
+      await expect(result.current.pick([fifth, pdf("f.pdf")])).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 1,
+      });
+    });
+    expect(result.current.media).toEqual([...four, fifth]);
   });
 
   it("leaves out a voice note that would take the proof past 50 MB", async () => {
@@ -453,7 +483,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(full)).resolves.toEqual({ rejectedCount: 0 });
+      await expect(result.current.pick(full)).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 0,
+      });
     });
     const error = vi.spyOn(toastService, "error");
     act(() => mocks.recordingComplete?.(sized("note.webm", "audio/webm", mib)));

@@ -16,6 +16,8 @@ const camera = vi.hoisted(() => ({
   // The permission's change handler and Chrome's Turn On handlers, as the camera registers them.
   permissionChanged: null as null | ((state: string) => void),
   turnOnAllowed: null as null | (() => void),
+  // What the browser calls when the camera stops by itself.
+  ended: null as null | (() => void),
   photo: new File(["jpeg"], "camera-1.jpg", { type: "image/jpeg" }),
   capture: vi.fn(),
 }));
@@ -83,7 +85,13 @@ describe("CameraInput", () => {
     window.history.replaceState(null, "");
     camera.stop.mockReset();
     camera.capture.mockReset().mockImplementation(async () => camera.photo);
-    camera.open.mockReset().mockResolvedValue({ getTracks: () => [{ stop: camera.stop }] });
+    const track = {
+      stop: camera.stop,
+      addEventListener: (_type: string, onEnded: () => void) => (camera.ended = onEnded),
+    };
+    camera.open
+      .mockReset()
+      .mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] });
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     // jsdom takes only its own MediaStream as a source; the browser shows the camera's.
     vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => undefined);
@@ -112,11 +120,15 @@ describe("CameraInput", () => {
       () => new Promise<File>((resolve) => (saveSecond = () => resolve(camera.photo)))
     );
     fireEvent.click(shutter);
+    // Pressed twice, and Escape too: the photos are handed over once.
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.keyDown(screen.getByTestId("camera-capture"), { key: "Escape" });
     expect(onFiles).not.toHaveBeenCalled();
     act(() => saveSecond());
     await waitFor(() => expect(onFiles).toHaveBeenCalled());
 
+    expect(onFiles).toHaveBeenCalledTimes(1);
     expect(onFiles).toHaveBeenCalledWith([camera.photo, camera.photo]);
     await waitFor(() => expect(camera.stop).toHaveBeenCalled());
   });
@@ -145,7 +157,7 @@ describe("CameraInput", () => {
     await waitFor(() => expect(camera.stop).toHaveBeenCalled());
   });
 
-  it("stops the shutter at the step's limit, and lets its thumbnails go on leaving the page", async () => {
+  it("stops the shutter at the step's limit, and cleans up when the page takes it away", async () => {
     const { unmount } = renderIntl(
       <CameraInput id="cam" accept="image/jpeg" surface="work" maxPhotos={1} onFiles={vi.fn()} />
     );
@@ -161,17 +173,32 @@ describe("CameraInput", () => {
     ).toBeInTheDocument();
     expect(shutter).toBeDisabled();
 
-    // Leaving by the back button, not the camera's close: the thumbnails' URLs are still revoked.
+    // The page takes the camera away (a redirect): its thumbnails' URLs are revoked, and its
+    // history entry goes too, so Back does not stop on the same page first.
     vi.mocked(mediaResourceManager.cleanupUrls).mockClear();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
     unmount();
     expect(mediaResourceManager.cleanupUrls).toHaveBeenCalledWith(
       expect.stringMatching(/^camera-capture-/)
     );
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a camera entry a reload restored alone when the page lets the camera go", () => {
+    // The page was reloaded on the camera's entry (Android closed the app while it was open).
+    window.history.replaceState({ greenGoodsCameraOpen: true }, "");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    const { unmount } = renderIntl(
+      <CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={vi.fn()} />
+    );
+    unmount();
+    expect(back).not.toHaveBeenCalled();
   });
 
   it("does not ask a browser that will not ask again, and hands over to the phone's camera", async () => {
     camera.permission = "denied";
-    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="proof" onFiles={vi.fn()} />);
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="proof" onFiles={onFiles} />);
     const input = document.getElementById("cam") as HTMLInputElement;
     const nativeClicks = vi.fn();
     input.addEventListener("click", (event) => nativeClicks(event.defaultPrevented));
@@ -181,8 +208,10 @@ describe("CameraInput", () => {
     expect(camera.open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Use Phone Camera" }));
 
-    // The second click goes through to the phone's camera, with the handoff written first.
+    // The second click goes through to the phone's camera, with the handoff written first. That
+    // is no cancel, so the camera here hands over nothing.
     expect(nativeClicks).toHaveBeenLastCalledWith(false);
+    expect(onFiles).not.toHaveBeenCalled();
     expect(pickerHandoff.takeLost("proof", localStorage, Date.now() + 1, Date.now() + 1)).toEqual(
       expect.objectContaining({ source: "camera" })
     );
@@ -205,6 +234,29 @@ describe("CameraInput", () => {
     act(() => camera.permissionChanged?.("granted"));
     await waitFor(() => expect(camera.open).toHaveBeenCalledTimes(1));
     expect(await screen.findByLabelText("Camera preview")).toBeInTheDocument();
+  });
+
+  it("asks again after a prompt closed unanswered, says when the camera stops, and reports a cancel", async () => {
+    camera.permission = "prompt";
+    camera.open.mockRejectedValueOnce(new DOMException("Dismissed", "NotAllowedError"));
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+
+    // The browser can still ask, so this is no blocked camera and needs no settings.
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+    expect(screen.queryByText(/Site settings/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Take Photo" })).toBeEnabled());
+
+    // Another app takes the camera: the frozen picture gives way to a message.
+    act(() => camera.ended?.());
+    expect(await screen.findByText("The camera stopped")).toBeInTheDocument();
+
+    // Closed with no photo: the step hears of it as a cancel.
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
   });
 
   it("offers Chrome's Turn On where the browser has it, and opens the camera once allowed", async () => {

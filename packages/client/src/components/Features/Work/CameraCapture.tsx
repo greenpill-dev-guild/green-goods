@@ -42,6 +42,7 @@ export interface CameraCaptureProps {
   maxPhotos?: number;
   /** Closes the camera; the photos taken are handed over first, through `onDone`. */
   onClose: () => void;
+  /** The photos taken, once; empty when the camera closed without one. */
   onDone: (files: File[]) => void;
   /** Hands the capture to the phone's own camera app, when the camera here cannot start. */
   onUsePhoneCamera: () => void;
@@ -104,7 +105,7 @@ export function CameraCapture({
   // Each reason is reported once per opening, however often a return to the app retries it.
   const reportedRef = useRef<string | null>(null);
   const fail = useCallback(
-    (next: "blocked" | "unavailable", reason: string, error?: unknown) => {
+    (next: "blocked" | "declined" | "unavailable" | "stopped", reason: string, error?: unknown) => {
       if (reportedRef.current !== reason) {
         reportedRef.current = reason;
         logger.warn("[Camera] The in-app camera could not start", { reason, error });
@@ -131,11 +132,23 @@ export function CameraCapture({
         stream = await openCameraStream();
       } catch (error) {
         if (signal.aborted) return;
-        const reason = classifyCameraError(error);
-        return fail(reason === "denied" ? "blocked" : "unavailable", reason, error);
+        if (classifyCameraError(error) === "unavailable")
+          return fail("unavailable", "unavailable", error);
+        // A prompt closed without an answer can be asked again; only a refusal the browser keeps
+        // needs the setting.
+        const asked = await readCameraPermission();
+        if (signal.aborted) return;
+        return asked === "prompt"
+          ? fail("declined", "dismissed", error)
+          : fail("blocked", "denied", error);
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
+      // A camera that stops by itself (unplugged, or taken by another app) says so instead of
+      // leaving the last picture frozen. Stopping it here does not count: that fires no `ended`.
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener("ended", () => fail("stopped", "ended"), { once: true });
+      }
       try {
         attachPreview(videoRef.current);
       } catch (error) {
@@ -159,7 +172,7 @@ export function CameraCapture({
   // A camera that could not open is tried again, with no press of Try Again, when the person turns
   // it on in settings while this page waits, and whenever they come back to the app.
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
-  const canResume = open && (phase === "blocked" || phase === "unavailable");
+  const canResume = open && (phase === "blocked" || phase === "unavailable" || phase === "stopped");
   useAsyncSetup(async () => {
     if (!canResume) return;
     return watchCameraPermission((state) => {
@@ -173,9 +186,12 @@ export function CameraCapture({
   // Android's back gesture closes the camera, as the phone's own camera app does, and keeps every
   // photo taken. Without this, back left the page and the photos in the strip with it.
   const closingRef = useRef(false);
+  // True while this camera's open history entry is its own, not one a reload restored.
+  const ownsEntryRef = useRef(false);
   useEffect(() => {
     if (!open) return;
     closingRef.current = false;
+    ownsEntryRef.current = true;
     // StrictMode runs this twice; the second run finds the entry already there.
     if (!isCameraEntry()) {
       window.history.pushState(
@@ -184,16 +200,30 @@ export function CameraCapture({
       );
     }
   }, [open]);
+  // A camera taken off the page while open, with the page still there (the step it sits in goes
+  // away), takes its history entry with it, so Back does not stop on the same page first. Leaving
+  // by back has already left the entry. A navigation while open is not covered: the new page's
+  // entry is already on top by then, and the camera's stays under it.
+  useEffect(
+    () => () => {
+      if (ownsEntryRef.current && !closingRef.current && isCameraEntry()) window.history.back();
+    },
+    []
+  );
   useWindowEvent("popstate", () => {
     if (open && !closingRef.current && !isCameraEntry()) void finish();
   });
 
   /**
-   * Leaving keeps every photo taken, including one still being saved: they go to the step, and
-   * the camera resets. Leaving any way but back also takes the camera's history entry away.
+   * Leaving keeps every photo taken, including one still being saved: they go to the step, once
+   * however many ways leaving is pressed, and the camera resets. Leaving any way but back also
+   * takes the camera's history entry away. Handing over to the phone's camera hands over nothing,
+   * since that is no cancel and the phone's camera brings its own photo.
    */
-  const finish = async () => {
+  const finish = async ({ handingOver = false } = {}) => {
+    if (closingRef.current) return;
     closingRef.current = true;
+    ownsEntryRef.current = false;
     if (isCameraEntry()) window.history.back();
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);
@@ -202,7 +232,7 @@ export function CameraCapture({
     replacePhotos([]);
     setPhase("opening");
     onClose();
-    if (files.length > 0) onDone(files);
+    if (files.length > 0 || !handingOver) onDone(files);
   };
 
   const capture = async (video: HTMLVideoElement) => {
@@ -238,7 +268,7 @@ export function CameraCapture({
     replacePhotos(photosRef.current.filter((item) => item !== photo));
   };
 
-  const showsViewfinder = phase !== "blocked" && phase !== "unavailable";
+  const showsViewfinder = phase === "opening" || phase === "asking" || phase === "live";
 
   return (
     <Dialog.Root
@@ -289,7 +319,7 @@ export function CameraCapture({
               onUsePhoneCamera={() => {
                 // Nothing is being saved here, so this finishes at once, inside the press, as the
                 // phone's camera needs.
-                void finish();
+                void finish({ handingOver: true });
                 onUsePhoneCamera();
               }}
               surface={surface}

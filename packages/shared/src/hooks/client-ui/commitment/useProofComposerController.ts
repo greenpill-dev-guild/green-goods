@@ -25,6 +25,7 @@ import {
   isWorkDocument,
   prepareMediaForUpload,
   validateWorkAttachments,
+  fitWorkAttachments,
 } from "../../../modules/work/media-processing";
 import { UploadPolicyCancelledError } from "../../../modules/work/upload-policy";
 import type { Address, WorkUploadConsent } from "../../../types/domain";
@@ -73,6 +74,7 @@ function sameAddress(left: Address, right: Address): boolean {
 }
 
 const NO_STEWARDS: readonly Address[] = [];
+const PROOF_PICK = { pendingHeic: "accept", limits: ["document-count", "total-size"] } as const;
 
 export function useProofComposerController(
   input: UseProofComposerControllerInput
@@ -251,9 +253,9 @@ export function useProofComposerController(
     [roster, viewer]
   );
 
-  const composerScope = useRef({ key: draft.key, cancelled: false });
+  const composerScope = useRef({ key: draft.key, cancelled: false, preparing: 0 });
   if (composerScope.current.key !== draft.key)
-    composerScope.current = { key: draft.key, cancelled: false };
+    composerScope.current = { key: draft.key, cancelled: false, preparing: 0 };
   useEffect(() => {
     const scope = composerScope.current;
     scope.cancelled = false;
@@ -265,21 +267,20 @@ export function useProofComposerController(
     async (files: FileList | File[] | null) => {
       if (!draftSync.isRestored || !files || files.length === 0) return { rejectedCount: 0 };
       const scope = composerScope.current;
+      scope.preparing += 1;
       setIsProcessing(true);
       try {
         const prepared = await prepareMediaForUpload(Array.from(files), imageCompressor);
         if (composerScope.current !== scope || scope.cancelled) return { rejectedCount: 0 };
-        // The whole proof keeps to the document and size limits, so a pick past them adds
-        // nothing: whatever is queued is uploaded, and the published proof lists all of it.
+        // Whatever is queued is uploaded, so a pick past the proof's limits keeps what fits.
         const { media: held, audioNotes: voiceNotes } = attachments.current;
-        const overLimit = validateWorkAttachments([...held, ...prepared.files], voiceNotes, 0, {
-          pendingHeic: "accept",
-        }).some((error) => error === "document-count" || error === "total-size");
-        if (overLimit) return { rejectedCount: prepared.rejectedCount, overLimit: true };
-        setMedia((current) => [...current, ...prepared.files]);
-        return { rejectedCount: prepared.rejectedCount };
+        const { kept, dropped } = fitWorkAttachments(held, prepared.files, voiceNotes, PROOF_PICK);
+        if (kept.length > 0) setMedia((current) => [...current, ...kept]);
+        return { rejectedCount: prepared.rejectedCount, droppedCount: dropped.length };
       } finally {
-        if (composerScope.current === scope && !scope.cancelled) setIsProcessing(false);
+        scope.preparing -= 1;
+        const live = composerScope.current === scope && !scope.cancelled;
+        if (live && scope.preparing === 0) setIsProcessing(false);
       }
     },
     [draftSync.isRestored]

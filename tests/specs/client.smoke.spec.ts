@@ -115,8 +115,11 @@ test.describe("Client PWA", () => {
         expect(stillHasError).toBe(false);
       }
 
-      const url = page.url();
-      expect(url).toMatch(/\/(login|landing|home)?$/);
+      // A visitor who is not signed in may land on the public page or be sent to sign in. On the
+      // mobile WebKit profile `/` opens the app, whose session gate redirects to
+      // /home/login?redirectTo=..., so the path is checked and the query is not.
+      const { pathname } = new URL(page.url());
+      expect(pathname).toMatch(/^\/(?:home\/login|login|landing|home)?$/);
     });
   });
 });

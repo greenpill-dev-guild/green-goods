@@ -8,7 +8,8 @@ import type { ChangeEvent, MouseEvent, Ref } from "react";
 /**
  * Writes the handoff as a picker opens over the app (PRD-1012). A picker closed without a choice
  * fires `cancel` on its input, which also clears it, so a later reload does not read as a closed
- * app.
+ * app. Whichever of `cancel` and `change` comes first takes the other's listener away, so picks
+ * do not pile listeners up on the input.
  */
 export function beginPickerHandoff(
   input: HTMLInputElement,
@@ -16,7 +17,13 @@ export function beginPickerHandoff(
   source: WorkMediaSource
 ): void {
   pickerHandoff.begin(surface, source);
-  input.addEventListener("cancel", () => pickerHandoff.end(), { once: true });
+  const picked = () => input.removeEventListener("cancel", cancelled);
+  const cancelled = () => {
+    input.removeEventListener("change", picked);
+    pickerHandoff.end();
+  };
+  input.addEventListener("cancel", cancelled, { once: true });
+  input.addEventListener("change", picked, { once: true });
 }
 
 export interface PickerInputProps {

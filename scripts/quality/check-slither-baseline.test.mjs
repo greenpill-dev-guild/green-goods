@@ -67,11 +67,12 @@ test("a new finding fails and names the detector and file", () => {
   });
 });
 
-test("a fixed finding fails until the baseline shrinks, and the written copy is the shrink", () => {
+test("a fallen count is reported without failing, and the written copy is the shrink", () => {
   withFixture([], { "unused-return": { [SOURCE]: 2 } }, ({ code, out, err, root }) => {
-    assert.equal(code, 1);
-    assert.match(out, /### Fixed findings/);
-    assert.match(err, /lower the baseline/);
+    assert.equal(code, 0);
+    assert.match(out, /### Fallen counts/);
+    assert.match(out, /lower the baseline once the fall holds/);
+    assert.equal(err, "");
     assert.deepEqual(JSON.parse(readFileSync(join(root, "next.json"), "utf8")).counts, {});
   });
 });

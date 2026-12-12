@@ -2,9 +2,10 @@
 // Holds Slither's findings on the contract sources to a shrink-only baseline: per detector and
 // file, a count may go down, never up. Counts do not name findings, so a fixed finding replaced by
 // another of the same detector in the same file leaves its count unchanged and passes. The weekly Slither workflow is the only caller. A count above
-// its baseline is a new finding and fails the run; a count below it fails too, so a fix lands with
-// the lower count. `--write` saves the counts this report shows, which the workflow uploads so a
-// shrink is one copy. Slither's own line numbers stay out of the key, so moving code does not churn it.
+// its baseline is a new finding and fails the run. A count below it is only reported: Slither's
+// count can vary between runs on unchanged code (reentrancy-events in one file read 2, then 3), so
+// a fall is not proof of a fix. `--write` saves the counts this report shows, which the workflow
+// uploads so lowering the baseline is one copy. Slither's own line numbers stay out of the key, so moving code does not churn it.
 // `--growth` needs no report: CI Gate runs it on every pull request so a change cannot raise a count
 // in the baseline, which would let a new finding pass the weekly run. It compares with the base's
 // copy (`--base`, SLITHER_BASELINE_BASE_REF, or origin/develop).
@@ -16,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const BASELINE_PATH = "scripts/data/slither-baseline.json";
 const NOTE =
-  "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact when a count changes.";
+  "Shrink-only: per Slither detector and contract source file, the findings the weekly Slither workflow still reports. Counts may go down, never up. The workflow uploads a regenerated copy as the slither-report artifact on every run.";
 const USAGE =
   "Usage: node scripts/quality/check-slither-baseline.mjs --report <slither.json> [--baseline <path>] [--write <path>] [--summary <path>]\n" +
   "       node scripts/quality/check-slither-baseline.mjs --growth [--base <ref>] [--baseline <path>]";
@@ -145,9 +146,9 @@ export function renderSummary(findings, { grown, shrunk }) {
   }
   if (shrunk.length > 0) {
     lines.push(
-      "### Fixed findings",
+      "### Fallen counts",
       "",
-      `Lower these counts in \`${BASELINE_PATH}\`: the slither-report artifact holds the regenerated baseline.`,
+      `These counts fell, which does not fail the run. Once a fall holds across runs, lower them in \`${BASELINE_PATH}\`: the slither-report artifact holds the regenerated baseline.`,
       "",
       "| Detector | File | Baseline | Now |",
       "| --- | --- | ---: | ---: |",
@@ -231,8 +232,7 @@ export function run(argv, { root = repoRoot, env = process.env, log = console.lo
     return 1;
   }
   if (difference.shrunk.length > 0) {
-    error(`${difference.shrunk.length} detector and file count(s) fell below ${options.baseline}; lower the baseline.`);
-    return 1;
+    log(`${difference.shrunk.length} detector and file count(s) fell below ${options.baseline}; lower the baseline once the fall holds.`);
   }
   return 0;
 }

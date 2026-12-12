@@ -19,10 +19,42 @@ import { useIntl } from "react-intl";
 
 /**
  * What the viewfinder shows: `opening` while a camera this site may already use starts, `asking`
- * while the browser asks for it, `live` once the preview has a picture, `blocked` when the browser
- * will not ask again, and `unavailable` when no camera could start.
+ * while the browser asks for it, `live` once the preview has a picture, `declined` when the
+ * prompt closed without an answer and can ask again, `blocked` when the browser will not ask
+ * again, `unavailable` when no camera could start, and `stopped` when it stopped by itself.
  */
-export type CameraPhase = "opening" | "asking" | "live" | "blocked" | "unavailable";
+export type CameraPhase =
+  | "opening"
+  | "asking"
+  | "live"
+  | "declined"
+  | "blocked"
+  | "unavailable"
+  | "stopped";
+
+/** Each notice's icon and copy, for the phases that say why there is no picture. */
+const NOTICES = {
+  declined: {
+    Icon: RiCameraLine,
+    title: "app.garden.camera.declinedTitle",
+    body: "app.garden.camera.declinedBody",
+  },
+  blocked: {
+    Icon: RiCameraOffLine,
+    title: "app.garden.camera.blockedTitle",
+    body: "app.garden.camera.blockedBody",
+  },
+  unavailable: {
+    Icon: RiErrorWarningLine,
+    title: "app.garden.camera.unavailableTitle",
+    body: "app.garden.camera.unavailableBody",
+  },
+  stopped: {
+    Icon: RiErrorWarningLine,
+    title: "app.garden.camera.stoppedTitle",
+    body: "app.garden.camera.stoppedBody",
+  },
+} as const;
 
 export interface TakenPhoto {
   file: File;
@@ -188,46 +220,44 @@ export function CameraPhaseNotice({
       />
     );
   }
+  const { Icon, title, body } = NOTICES[phase];
   const blocked = phase === "blocked";
   const turnOn = blocked && isUserMediaElementSupported();
+  // Asking again or starting again is the way on when it can work; otherwise the phone's camera.
+  const tryAgainFirst = phase === "declined" || phase === "stopped";
+  const phoneCameraButton = (
+    <Button
+      key="phone"
+      type="button"
+      emphasis={turnOn || tryAgainFirst ? "secondary" : "primary"}
+      size="lg"
+      className={turnOn || tryAgainFirst ? viewerControl : undefined}
+      onClick={onUsePhoneCamera}
+    >
+      {formatMessage({ id: "app.garden.camera.usePhoneCamera" })}
+    </Button>
+  );
+  const tryAgainButton = turnOn ? null : (
+    <Button
+      key="again"
+      type="button"
+      emphasis={tryAgainFirst ? "primary" : "secondary"}
+      size="lg"
+      className={tryAgainFirst ? undefined : viewerControl}
+      onClick={onTryAgain}
+    >
+      {formatMessage({ id: "app.common.tryAgain" })}
+    </Button>
+  );
   return (
     <CameraNotice
-      icon={
-        blocked ? (
-          <RiCameraOffLine className="h-6 w-6" aria-hidden="true" />
-        ) : (
-          <RiErrorWarningLine className="h-6 w-6" aria-hidden="true" />
-        )
-      }
-      title={formatMessage({
-        id: blocked ? "app.garden.camera.blockedTitle" : "app.garden.camera.unavailableTitle",
-      })}
-      body={formatMessage({
-        id: blocked ? "app.garden.camera.blockedBody" : "app.garden.camera.unavailableBody",
-      })}
+      icon={<Icon className="h-6 w-6" aria-hidden="true" />}
+      title={formatMessage({ id: title })}
+      body={formatMessage({ id: body })}
       steps={blocked && !turnOn ? <SettingsSteps /> : null}
     >
       {turnOn ? <TurnOnCamera surface={surface} onAllowed={onTryAgain} /> : null}
-      <Button
-        type="button"
-        emphasis={turnOn ? "secondary" : "primary"}
-        size="lg"
-        className={turnOn ? viewerControl : undefined}
-        onClick={onUsePhoneCamera}
-      >
-        {formatMessage({ id: "app.garden.camera.usePhoneCamera" })}
-      </Button>
-      {turnOn ? null : (
-        <Button
-          type="button"
-          emphasis="secondary"
-          size="lg"
-          className={viewerControl}
-          onClick={onTryAgain}
-        >
-          {formatMessage({ id: "app.common.tryAgain" })}
-        </Button>
-      )}
+      {tryAgainFirst ? [tryAgainButton, phoneCameraButton] : [phoneCameraButton, tryAgainButton]}
     </CameraNotice>
   );
 }
