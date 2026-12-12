@@ -1357,7 +1357,7 @@ plus Celo mainnet selector `1346049177634351622` and router
 `0xfB48f15480926A4ADf9116Dca468bDd2EE6C5F62`;
 ~~the repository's Celo network entry remains zero until the implementation/configuration lane
 is explicitly dispatched~~ — **superseded 2026-08-06: the Celo entry now holds both values and is
-verified on chain by `bun run contracts:settlement:verify-lane`; see the amendment in §10.2.**
+verified on chain by `APP_ENV=development bun run --cwd packages/contracts test:shard run settlement-lane`; see the amendment in §10.2.**
 These values are evidence, not timeless constants. Immediately
 before implementation, dry-run, and broadcast, the verifier must read the official Chainlink
 CCIP directory, prove the Arbitrum One ↔ Celo lane in both directions, reject zero or mismatched
@@ -2608,7 +2608,7 @@ Two buckets, rejected for different reasons; Hyperlane and LayerZero appear in b
 >
 > Both report `typeAndVersion() == "Router 1.2.0"`, `isChainSupported` is true in **both**
 > directions, and both directions quote a non-zero native fee for a message-only, zero-token
-> payload. Re-runnable as `bun run contracts:settlement:verify-lane`
+> payload. Re-runnable as `APP_ENV=development bun run --cwd packages/contracts test:shard run settlement-lane`
 > (`test/fork/CrossChainSettlementLane.t.sol`). It is read-only: no broadcast, no deployment, no
 > funds. The routers and selectors are read from `networks.json`, so a pass proves the shipped
 > config is the live one.

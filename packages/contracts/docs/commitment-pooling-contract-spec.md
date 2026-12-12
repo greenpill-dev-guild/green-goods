@@ -2532,7 +2532,7 @@ Deployment artifacts are the source of truth for addresses; pre-broadcast zero/m
 > Hats, live EAS and SchemaRegistry, live garden accounts, and the live `WorkApprovalResolver`.
 >
 > The rehearsal is `packages/contracts/test/fork/ArbitrumCommitmentPooling.t.sol`, run through
-> `bun run contracts:pooling:rehearse:arbitrum-fork` (shard `pooling-arbitrum`, also inside the
+> `APP_ENV=development bun run --cwd packages/contracts test:shard run pooling-arbitrum` (shard `pooling-arbitrum`, also inside the
 > `arbitrum` CI shard). It registers both additive schemas on the real SchemaRegistry, pins
 > assessment v2, activates v3, deploys and wires the module and register, unpauses, opens a pool,
 > and drives a full commitment through a real EAS work approval into the module's
@@ -2689,9 +2689,9 @@ bun ../../.plans/active/commitment-pooling/backfill-pools.ts --network arbitrum 
 # Post-broadcast targets below are also created by this lane. They run only after separately
 # authorized broadcasts and config address replacement.
 bun run verify:post-deploy:arbitrum-sepolia
-bun run verify:post-deploy:indexer:arbitrum-sepolia
-bun run verify:post-deploy:arbitrum
-bun run verify:post-deploy:indexer:arbitrum
+bun run contracts -- verify --network arbitrum --check-indexer-runtime-sepolia
+bun run contracts -- verify --network arbitrum
+bun run contracts -- verify --network arbitrum --check-indexer-runtime
 ```
 
 `upgrade.ts assessment-resolver` is the only Assessment proxy-upgrade path. That target and the
