@@ -61,7 +61,7 @@ function inlineRows(code, start) {
  * table. A table whose rows are not written inline counts as the minimum, since its size is unknown.
  */
 export function countTestCases(source) {
-  const code = blankNonCode(source);
+  const code = blankNonCode(source, { jsx: true });
   let cases = [...code.matchAll(CASE_CALL)].length;
   for (const match of code.matchAll(TABLE_CALL)) {
     const opener = match.index + match[0].length;
@@ -120,7 +120,7 @@ function assertionMatchers(code, start, end) {
  * one with `// TEST-QUALITY: allow-class-only - <reason>` inside its body.
  */
 export function classOnlyCases(source) {
-  const code = blankNonCode(source);
+  const code = blankNonCode(source, { jsx: true });
   const lines = [];
   // Each case's own call: `it(name, fn)`, the call after `it.skipIf(cond)`, and the call after an
   // `it.each`/`test.for` table, which runs one case per row from one callback.
@@ -142,8 +142,8 @@ export function classOnlyCases(source) {
     const matchers = assertionMatchers(code, open, end);
     const classOnly = matchers.length > 0 && matchers.every((name) => name === "toHaveClass");
     if (classOnly && !hasClassOnlyAllowance(source.slice(open, end))) {
-      // Counted in the source: blankNonCode keeps offsets but can drop a line break after a JSX
-      // closing tag, which it reads as a regular expression.
+      // Counted in the source: blankNonCode keeps offsets but can drop a line break, as after an
+      // apostrophe in JSX text, which it reads as an unclosed string.
       lines.push(source.slice(0, index).split("\n").length);
     }
   }

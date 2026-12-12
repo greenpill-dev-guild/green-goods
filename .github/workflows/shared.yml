@@ -13,6 +13,7 @@ on:
       - ".github/workflows/shared.yml"
       - "scripts/quality/check-source-structure.js"
       - "scripts/lib/vitest-shared-graph.mjs"
+      - "scripts/lib/dev-shared.js"
       - "packages/shared/**"
       - "packages/contracts/abis/**"
       - "packages/contracts/deployments/**"
@@ -27,6 +28,7 @@ on:
       - ".github/workflows/shared.yml"
       - "scripts/quality/check-source-structure.js"
       - "scripts/lib/vitest-shared-graph.mjs"
+      - "scripts/lib/dev-shared.js"
       - "packages/shared/**"
       - "packages/contracts/abis/**"
       - "packages/contracts/deployments/**"
@@ -64,6 +66,7 @@ jobs:
               "scripts/dev/package-commands.mjs",
               "scripts/quality/check-source-structure.js",
               "scripts/lib/vitest-shared-graph.mjs",
+              "scripts/lib/dev-shared.js",
             ]);
             const prefixes = [
               "packages/contracts/abis/",
