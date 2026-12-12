@@ -134,7 +134,7 @@
       "src/lib/HatsRoleSync.sol": 2,
       "src/lib/KarmaAccess.sol": 5,
       "src/lib/KarmaProjects.sol": 4,
-      "src/lib/KarmaUpdates.sol": 3,
+      "src/lib/KarmaUpdates.sol": 2,
       "src/lib/Settlement/CommandLib.sol": 2,
       "src/lib/Settlement/LifecycleLib.sol": 1,
       "src/lib/Settlement/PaymentLib.sol": 1,
