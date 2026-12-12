@@ -359,7 +359,13 @@ function a11yExemptions(file: string, source: string): { keys: string[]; unresol
     // Only an exact literal is readable. Anything else (a variable, a call, an interpolated
     // template, an expression continued on the next line) could be "todo" or "off", so it fails
     // rather than pass unlisted. The value runs to the next comma or brace, across lines.
-    const settings = [...block.matchAll(/(?:\btest|(["'])test\1)\s*:\s*([^,}]*)/g)].map((m) => m[2].trim());
+    const settings = [...block.matchAll(/(?:\btest|(["'])test\1)\s*:\s*([^,}]*)/g)].map((m) =>
+      // A comment beside the value is not part of it: `test: "error" /* note */` is readable.
+      m[2]
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/[^\n]*/g, "")
+        .trim(),
+    );
     const readable = /^(["'`])(?:error|todo|off)\1(?:\s+as\s+const)?$/;
     if (settings.some((value) => !readable.test(value))) {
       unresolved.push({
