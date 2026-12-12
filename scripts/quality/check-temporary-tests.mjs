@@ -25,6 +25,11 @@ const ALLOWANCE = /TEST-QUALITY:[ \t]*allow-ci-skip[ \t]+-[ \t]+(.*?)[ \t]*(?:\*
 const DIAGNOSTIC_FILE = /\.diagnostic\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const EXPIRY = /^[ \t]*\/\/+[ \t]*EXPIRES:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]+-[ \t]+(.*?)[ \t]*$/m;
 
+// A name as literal text inside a regular expression: every metacharacter escaped, backslash too.
+function literal(name) {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
@@ -41,7 +46,7 @@ function pastClosingBracket(code, open) {
 
 // Where `const name = <value>` puts its value, as offsets into the file, or undefined.
 function declaredValue(code, name) {
-  const declaration = new RegExp(`(?<![.\\w$])(?:const|let|var)\\s+${name.replace(/\$/g, "\\$")}\\s*=`).exec(code);
+  const declaration = new RegExp(`(?<![.\\w$])(?:const|let|var)\\s+${literal(name)}\\s*=`).exec(code);
   if (!declaration) return undefined;
   const start = declaration.index + declaration[0].length;
   let depth = 0;
@@ -93,7 +98,7 @@ export function unguardedConditionalSkips(source) {
       .map((name) => ({ name, value: declaredValue(code, name) }))
       .filter(({ value }) => value);
     const flags = declared.filter(({ value }) => RUNNER_FLAG.test(source.slice(value.start, value.end)));
-    const negated = ({ name }) => new RegExp(`!\\s*${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(condition);
+    const negated = ({ name }) => new RegExp(`!\\s*${literal(name)}(?![\\w$])`).test(condition);
     // skipIf(a && !flag) is false on a runner; runIf(a || flag) is true there. Either way it runs.
     const runsOnRunner =
       (kind === "skipIf" && !/\|\||\?/.test(condition) && flags.some(negated)) ||
