@@ -52,7 +52,7 @@
       "required": false
     },
     ".github/workflows/coverage-nightly.yml": {
-      "purpose": "Enforces the measured coverage floors across the packages. Client and Admin pull requests hold their floors too; Shared's sharded pull request tests run plain, so this lane is its only coverage check.",
+      "purpose": "Enforces the measured contract coverage floors. Shared, Client and Admin pull requests hold their own floors, so a contract floor miss here cannot hide a package floor miss.",
       "useCase": "Nightly at 08:43 UTC and after every push to main.",
       "required": false
     },
@@ -82,7 +82,7 @@
       "required": false
     },
     ".github/workflows/indexer.yml": {
-      "purpose": "Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts.",
+      "purpose": "Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer.",
       "useCase": "Indexer handlers, schema, or config, or the ABIs and deployments they read.",
       "required": false
     },
@@ -107,7 +107,7 @@
       "required": false
     },
     ".github/workflows/shared.yml": {
-      "purpose": "Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations.",
+      "purpose": "Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both.",
       "useCase": "Any shared source change. It also runs weekly to catch drift that no pull request touched.",
       "required": false
     },

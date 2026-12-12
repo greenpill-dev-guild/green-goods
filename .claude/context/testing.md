@@ -46,7 +46,8 @@ policy).
 - Heavy SDKs alias-mocked to skip dep chains: EAS SDK → `src/__mocks__/eas-sdk.ts`, WalletConnect utils → `src/__mocks__/walletconnect-utils.ts`, and Reown AppKit's React entry and wagmi adapter → `src/__mocks__/reown-appkit-*.ts` in Shared, Client and Admin, because Shared's `config/appkit` imports both at load. Stand in a dependency that Shared imports with an alias, not a setup-file `vi.mock`: only Shared resolves the AppKit adapter, so a Client or Admin setup's mock of it never matched.
 - `server.deps.inline`: Shared and Admin inline `zod`, `wagmi` and `multiformats`; Client inlines `zod` and leaves the web3 libraries to Node. Keep `viem` external everywhere: inlining it measured slower in all three packages (the numbers are in each config).
 - Setup files: shared/client `setupTests.ts`, admin/agent `setup.ts` — all extend `packages/shared/src/__tests__/setupTests.base.ts`. Shared's Node projects load only its Node-safe core (`setupTests.node.ts`), without Testing Library or jest-dom.
-- `agent` package differs: `node` env, `fileParallelism: false`, much lower thresholds (10/20/20/20).
+- `agent` package differs: `node` env, lower thresholds (37/45/46/44, two points under measured),
+  and `fileParallelism: false` only for the SQLite lane, which owns one on-disk database at a time.
 
 ## GG mock / DOM conventions (`setupTests.base.ts` + per-package setup)
 
@@ -56,7 +57,7 @@ policy).
 
 ## Coverage
 
-Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **client** 56/62/64/63 · **admin** 47/44/53/51. Client and Admin pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's PR tests are sharded and run plain; `.github/workflows/coverage-nightly.yml` enforces every package's floors nightly and after every push to `main`, and is the only check of Shared's. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
+Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **client** 56/62/64/63 · **admin** 47/44/53/51. Client and Admin pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's two PR shards run `bun run test --scope all-configured --coverage --shard <n>/2`: a shard sees part of the suite, so it writes a Vitest blob report with the floors switched off, and Shared's Coverage Floors job merges both with `--mergeReports` and checks every floor. `.github/workflows/coverage-nightly.yml` now holds only the contract floors. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
 
 The September 22 two-point ratchet is closed (Afo, 2026-09-28): the global floors above stay as they are, and eleven measured critical-path floors replace the ratchet. Seven are in Shared (`modules/work`, `modules/job-queue`, `hooks/auth`, `hooks/vault`, and three exact files), two in Client, two in Admin; `scripts/quality/workflow-performance-parity.test.mjs` pins them with the global floors. Raise a floor only from measured coverage, with the matching parity array in the same change. Policy targets remain critical paths ≥80% and auth/crypto 100%. Contracts use Foundry, not Vitest — see `.claude/context/contracts.md` and `docs/docs/builders/testing/index.mdx`.
 

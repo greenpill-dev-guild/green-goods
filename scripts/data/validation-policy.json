@@ -2165,7 +2165,8 @@
         ".github/actions/setup-playwright/action.yml",
         "scripts/quality/check-bundle-budget.mjs",
         "scripts/quality/check-bundle-budget.test.mjs",
-        "scripts/data/bundle-budget.json"
+        "scripts/data/bundle-budget.json",
+        "packages/contracts/config/actions.json"
       ],
       "prefixes": [
         "packages/admin/",

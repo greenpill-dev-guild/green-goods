@@ -57,6 +57,14 @@ jobs:
       - name: Setup JavaScript toolchain and dependencies
         uses: ./.github/actions/setup-js
 
+      # The reporting media tests run the ffmpeg and Poppler the Agent image installs
+      # (packages/agent/Dockerfile). On a runner they fail rather than skip when these are missing.
+      - name: Install voice and document tools
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils
+
       - name: Run agent tests with coverage
         working-directory: packages/agent
         run: bun run test --scope unit --coverage

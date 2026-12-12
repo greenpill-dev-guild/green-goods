@@ -529,16 +529,26 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
   assert.match(source, /"scripts\/dev\/package-commands\.mjs",/g);
 });
 
-test("Shared CI runs both plain-test shards and leaves nightly coverage unsharded", () => {
+test("Shared CI runs both coverage shards and checks its floors over their merged reports", () => {
   const source = read(".github/workflows/shared.yml");
-  const testJob = source.slice(source.indexOf("  test:"), source.indexOf("  lint-", source.indexOf("  test:")));
+  const testJob = source.slice(source.indexOf("  test:"), source.indexOf("  coverage:"));
   assert.deepEqual([...testJob.matchAll(/- shard: ["']?(\d\/2)/g)].map((match) => match[1]), ["1/2", "2/2"]);
   assert.match(testJob, /name: Test \(\$\{\{ matrix\.shard \}\}\)/);
-  assert.match(testJob, /run: bun run test --shard \$\{\{ matrix\.shard \}\}/);
-  assert.doesNotMatch(testJob, /fail-fast:\s*true|coverage/);
+  assert.match(testJob, /run: bun run test --scope all-configured --coverage --shard \$\{\{ matrix\.shard \}\}/);
+  assert.doesNotMatch(testJob, /fail-fast:\s*true/);
+  assert.match(testJob, /path: packages\/shared\/\.vitest\/blob\/\n\s+include-hidden-files: true\n\s+if-no-files-found: error/);
 
-  const nightly = read(".github/workflows/coverage-nightly.yml");
-  assert.doesNotMatch(nightly, /--shard/);
+  const coverageJob = source.slice(source.indexOf("  coverage:"), source.indexOf("  lint-"));
+  assert.match(coverageJob, /needs: \[changes, test\]/);
+  assert.match(coverageJob, /pattern: shared-vitest-blob-\*\n\s+path: packages\/shared\/\.vitest\/blob\n\s+merge-multiple: true/);
+  assert.match(coverageJob, /run: bun run test --scope all-configured --coverage --mergeReports/);
+
+  // A shard reports partial coverage, so only the merge may apply the floors.
+  const shard = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "1/2"]);
+  assert.equal(shard.steps[0].env.GG_COVERAGE_SHARD, "1");
+  assert.match(read("packages/shared/vitest.config.ts"), /\.\.\.\(process\.env\.GG_COVERAGE_SHARD === "1" \? \{ thresholds: undefined \} : \{\}\)/);
+  const merge = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--mergeReports"]);
+  assert.equal(merge.steps[0].env.GG_COVERAGE_SHARD, undefined);
 });
 
 test("test churn summary is informational in the existing Supply Chain workflow", () => {
@@ -552,7 +562,7 @@ test("test churn summary is informational in the existing Supply Chain workflow"
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
   const configs = {
     "packages/admin/vitest.config.ts": [47, 44, 53, 51],
-    "packages/agent/vitest.config.ts": [10, 20, 20, 20],
+    "packages/agent/vitest.config.ts": [37, 45, 46, 44],
     "packages/client/vitest.config.ts": [56, 62, 64, 63],
     "packages/shared/vitest.config.ts": [52, 59, 62, 61],
   };
@@ -921,7 +931,7 @@ test("Client CI keeps staged modules isolated", () => {
   assert.match(source, /name: Check staged client modules\n\s+run: bun run check --only staged-modules/);
 });
 
-test("Client and Admin PR tests hold their coverage floors; sharded Shared runs plain and its floors run nightly and on main", () => {
+test("Client, Admin and Shared PRs hold their coverage floors; the nightly holds only the contract floors", () => {
   const testJob = (file) => {
     const source = read(`.github/workflows/${file}`);
     return source.slice(source.indexOf("  test:"), source.indexOf("  lint-", source.indexOf("  test:")));
@@ -930,28 +940,20 @@ test("Client and Admin PR tests hold their coverage floors; sharded Shared runs 
   for (const file of ["client.yml", "admin.yml"]) {
     assert.match(testJob(file), /run:\s*bun run test --coverage(?:\s|$)/, `${file} Test must hold its coverage floors`);
   }
-  // Shared's suite runs in shards, and a shard cannot meet a whole-package floor.
-  assert.match(testJob("shared.yml"), /run:\s*bun run test --shard/, "shared.yml Test stays sharded");
-  assert.doesNotMatch(testJob("shared.yml"), /coverage/, "shared.yml Test must not collect coverage per shard");
+  // Shared's shards collect coverage over every configured test; the merge holds the floors.
+  const shard = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "1/2"]);
+  assert.ok(!shard.steps[0].args.includes("--exclude"), "Shared coverage shards must retain all configured tests");
+  assert.match(testJob("shared.yml"), /run:\s*bun run test --scope all-configured --coverage --mergeReports/);
 
   const source = read(".github/workflows/coverage-nightly.yml");
   assert.match(source, /schedule:\s*\n\s*- cron:/);
   assert.match(workflowEventBlock(source, "push"), /branches:\s*\[main\]/);
   assert.match(source, /workflow_dispatch:\s*\{\}/);
   assert.match(source, /fail-fast:\s*false/);
-  const selections = [...source.matchAll(/package:\s*(\w+)\s*\n\s*args:\s*([^\n]+)/g)]
-    .map(([, pkg, args]) => [pkg, args.trim().split(/\s+/)]);
-  assert.deepEqual(selections, [["shared", ["--scope", "all-configured", "--coverage"]], ["client", ["--coverage"]], ["admin", ["--coverage"]]]);
-  for (const [pkg, args] of selections) {
-    const plan = resolvePackageCommand(pkg, "test", args);
-    assert.equal(plan.steps.length, 1);
-    assert.ok(plan.steps[0].args.includes("--coverage"));
-    assert.ok(!plan.steps[0].args.includes("--exclude"), `${pkg} nightly coverage must retain all configured tests`);
-    assert.equal(plan.steps[0].cwd, join(root, "packages", pkg));
-  }
+  // A package lane here would share one red run with the contract floors again.
+  assert.doesNotMatch(source, /working-directory: packages\/(?:shared|client|admin)\b/);
+  assert.doesNotMatch(source, /bun run test \$\{\{ matrix\.args \}\}/);
   assert.match(source, /uses:\s*\.\/\.github\/actions\/setup-js/);
-  assert.match(source, /run:\s*bun run test \$\{\{ matrix\.args \}\}/);
-  assert.match(source, /CI:\s*true/);
 });
 
 test("scheduled quality lanes stay off pull requests and keep their approved shapes", () => {
