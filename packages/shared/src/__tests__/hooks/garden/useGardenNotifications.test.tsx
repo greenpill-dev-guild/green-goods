@@ -713,8 +713,10 @@ describe("useGardenNotifications", () => {
     });
 
     it("retires a badge by itself at the week's end", async () => {
-      // Leaves the week one second from now.
-      seedOneApproval(now - WEEK + 1);
+      // Leaves the week three seconds after `now`, which is floored to the second: two to three
+      // seconds of real time. One second left too little: the hook could mount in the next
+      // second, or read its data late, and find the event already out of the week.
+      seedOneApproval(now - WEEK + 3);
       const { result } = renderNotifications();
       await waitFor(() => expect(result.current.newCount).toBe(1));
 
