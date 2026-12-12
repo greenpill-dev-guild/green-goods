@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// Tests that may not run, or are not meant to stay, say so (testing.md § Test budget and
+// § Ephemeral proof). A conditional skip either cannot skip on a CI runner or gives its reason, so
+// a missing tool never drops proof quietly, and a diagnostic spec carries an expiry date.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { codeOnly, testFilesIn } from "./check-cn-mocks.mjs";
+import { isReason } from "./check-small-test-files.mjs";
+
+const scriptPath = fileURLToPath(import.meta.url);
+const repoRoot = path.resolve(path.dirname(scriptPath), "../..");
+
+// `.skipIf(cond)` and `.runIf(cond)`: the condition is the call's argument.
+const CONDITIONAL_CALL = /\.\s*(?:skipIf|runIf)\s*\(/g;
+// `describe.skip` used as a value, as in `cond ? describe : describe.skip`. A direct `.skip(` call
+// is Check 2's: it needs an issue, an owner and an expiry.
+const SKIP_VALUE = /(?<![.\w$])(?:describe|it|test)\s*\.\s*skip\b(?!\s*\()/g;
+const IDENTIFIER = /(?<![.\w$])[A-Za-z_$][\w$]*/g;
+// Set to "true" on a runner: GitHub sets both, and a hand-run `CI=true` gate sets the second.
+const RUNNER_FLAG = /^\s*process\s*\.\s*env\s*\.\s*(?:GITHUB_ACTIONS|CI)\s*===\s*["']true["']\s*$/;
+const ALLOWANCE = /TEST-QUALITY:[ \t]*allow-ci-skip[ \t]+-[ \t]+(.*?)[ \t]*(?:\*\/)?[ \t]*$/;
+const DIAGNOSTIC_FILE = /\.diagnostic\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const EXPIRY = /^[ \t]*\/\/+[ \t]*EXPIRES:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]+-[ \t]+(.*?)[ \t]*$/m;
+
+function lineOf(text, index) {
+  return text.slice(0, index).split("\n").length;
+}
+
+// Past the bracket that closes the one at `open` in blanked code, or the end of the code.
+function pastClosingBracket(code, open) {
+  let depth = 0;
+  for (let at = open; at < code.length; at += 1) {
+    if ("([{".includes(code[at])) depth += 1;
+    else if (")]}".includes(code[at]) && --depth === 0) return at + 1;
+  }
+  return code.length;
+}
+
+// Where `const name = <value>` puts its value, as offsets into the file, or undefined.
+function declaredValue(code, name) {
+  const declaration = new RegExp(`(?<![.\\w$])(?:const|let|var)\\s+${name.replace(/\$/g, "\\$")}\\s*=`).exec(code);
+  if (!declaration) return undefined;
+  const start = declaration.index + declaration[0].length;
+  let depth = 0;
+  let end = start;
+  for (; end < code.length; end += 1) {
+    if ("([{".includes(code[end])) depth += 1;
+    else if (")]}".includes(code[end])) depth -= 1;
+    else if (code[end] === ";" && depth === 0) break;
+    if (depth < 0) break;
+  }
+  return { at: declaration.index, start, end };
+}
+
+// A reason given on the line at `line` (1-based) or the one above it.
+function allowedAt(lines, line) {
+  return [line, line - 1].some((at) => {
+    const reason = ALLOWANCE.exec(lines[at - 1] ?? "")?.[1];
+    return reason !== undefined && isReason(reason);
+  });
+}
+
+/**
+ * The 1-based lines of conditional skips that could drop a test on a CI runner without saying so.
+ * A skip passes when its condition is a plain `&&` chain holding `!flag`, where `flag` is declared
+ * as `process.env.GITHUB_ACTIONS === "true"` (or `CI`): on a runner that condition is false, so the
+ * test runs and a missing tool fails it. Any other conditional skip needs a
+ * `TEST-QUALITY: allow-ci-skip - <reason>` comment on its line, the line above, or the declaration
+ * of a name its condition reads.
+ */
+export function unguardedConditionalSkips(source) {
+  const code = codeOnly(source);
+  const lines = source.split("\n");
+  const sites = [];
+  for (const match of code.matchAll(CONDITIONAL_CALL)) {
+    const open = match.index + match[0].length - 1;
+    sites.push({ at: match.index, from: open + 1, to: pastClosingBracket(code, open) - 1 });
+  }
+  for (const match of code.matchAll(SKIP_VALUE)) {
+    // The statement so far: back to the last statement or block boundary.
+    const from = Math.max(...[";", "{", "}"].map((mark) => code.lastIndexOf(mark, match.index))) + 1;
+    sites.push({ at: match.index, from, to: match.index });
+  }
+  const unguarded = [];
+  for (const { at, from, to } of sites.sort((a, b) => a.at - b.at)) {
+    const condition = code.slice(from, to);
+    const declared = [...new Set(condition.match(IDENTIFIER) ?? [])]
+      .map((name) => ({ name, value: declaredValue(code, name) }))
+      .filter(({ value }) => value);
+    const failsOnRunner =
+      !/\|\||\?/.test(condition) &&
+      declared.some(
+        ({ name, value }) =>
+          new RegExp(`!\\s*${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(condition) &&
+          RUNNER_FLAG.test(source.slice(value.start, value.end)),
+      );
+    const line = lineOf(code, at);
+    const explained = allowedAt(lines, line) || declared.some(({ value }) => allowedAt(lines, lineOf(code, value.at)));
+    if (!failsOnRunner && !explained) unguarded.push(line);
+  }
+  return [...new Set(unguarded)];
+}
+
+/** Whether a path names a diagnostic spec: a probe written to investigate one problem. */
+export function isDiagnosticSpec(file) {
+  return DIAGNOSTIC_FILE.test(file);
+}
+
+/**
+ * What is wrong with a diagnostic spec's expiry on `today` (YYYY-MM-DD), or undefined. It needs a
+ * `// EXPIRES: YYYY-MM-DD - <reason>` line whose date has not passed.
+ */
+export function diagnosticExpiryProblem(source, today) {
+  const [, date, reason] = EXPIRY.exec(source) ?? [];
+  if (!date || !isReason(reason)) return "has no `// EXPIRES: YYYY-MM-DD - <reason>` line";
+  if (Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return `has an expiry that is not a date (${date})`;
+  if (date < today) return `expired on ${date}: delete it, or renew the date with the reason it is still needed`;
+  return undefined;
+}
+
+function main() {
+  try {
+    const listed = execFileSync("git", ["-C", repoRoot, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    const files = testFilesIn(listed.split("\0")).filter((file) => existsSync(path.join(repoRoot, file)));
+    const today = new Date().toISOString().slice(0, 10);
+    const skips = [];
+    const expiries = [];
+    for (const file of files) {
+      const source = readFileSync(path.join(repoRoot, file), "utf8");
+      for (const line of unguardedConditionalSkips(source)) skips.push(`${file}:${line}`);
+      const problem = isDiagnosticSpec(file) ? diagnosticExpiryProblem(source, today) : undefined;
+      if (problem) expiries.push(`${file} ${problem}`);
+    }
+    if (skips.length > 0) {
+      console.error(
+        'A conditional skip must not drop a test on a CI runner unseen. Add `&& !flag` to its condition, with `flag` declared as process.env.GITHUB_ACTIONS === "true", ' +
+          "so a runner runs the test, or say why it may skip there with // TEST-QUALITY: allow-ci-skip - <reason>:",
+      );
+      for (const location of skips) console.error(`- ${location}`);
+    }
+    if (expiries.length > 0) {
+      console.error("A diagnostic spec is temporary and carries an expiry date:");
+      for (const problem of expiries) console.error(`- ${problem}`);
+    }
+    if (skips.length > 0 || expiries.length > 0) process.exit(1);
+    const diagnostics = files.filter(isDiagnosticSpec).length;
+    console.log(
+      `Temporary tests: ${files.length} test files, every conditional skip runs on a CI runner or says why not; ${diagnostics} diagnostic spec${diagnostics === 1 ? "" : "s"}, none expired.`,
+    );
+  } catch (error) {
+    console.error(`Temporary test check could not run: ${error.message}`);
+    process.exit(2);
+  }
+}
+
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

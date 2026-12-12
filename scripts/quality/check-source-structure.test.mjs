@@ -439,6 +439,33 @@ test("rejects imports that bypass the import seams, in tests and mocks too", () 
   }
 });
 
+test("keeps request handling out of the Agent entry file", () => {
+  const entry = "packages/agent/src/index.ts";
+  const findings = (source) => {
+    const root = fixture({ [entry]: source });
+    try {
+      return ids(audit(root, [entry]).filter((finding) => finding.rule === "agent-entry"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const flagged = [`agent-entry:${entry}:route-handler`];
+  // The inline Telegram webhook this rule exists for: a route registered on the server.
+  assert.deepEqual(findings('server.post(webhookPath, async (c) => c.json({ ok: true }));\n'), flagged);
+  assert.deepEqual(findings('app.get("/health", handleHealth);\nconst handleHealth = (c) => c.req.header("x");\n'), flagged);
+  // Wiring the server, reading a store and a commented-out route are not request handling.
+  assert.deepEqual(
+    findings(
+      [
+        "const server = createServer({ store: getDB().voucherAwardStore(), verify: (hash) => cache.get(hash) });",
+        "// server.post(path, async (c) => c.req.json());",
+        "await startServer(server, { port: config.port });",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
 test("accepts leaf imports, and leaves Shared's own barrels, tests and commented examples alone", () => {
   const files = {
     "packages/admin/src/__tests__/leaf.test.tsx": [

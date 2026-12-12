@@ -76,7 +76,8 @@ export function countTestCases(source) {
   return cases;
 }
 
-function isReason(reason) {
+/** Whether an allowance comment's reason says why in words. */
+export function isReason(reason) {
   const text = reason.trim();
   return !TEMPLATE_REASON.test(text) && !DEFERRED_REASON.test(text) && TWO_WORDS.test(text);
 }

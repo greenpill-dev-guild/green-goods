@@ -51,6 +51,7 @@ const YIELD_SPLITTER_ABI = parseAbi([
 const rpcUrl = process.env.ARBITRUM_RPC_URL || process.env.ARBITRUM_RPC;
 const runLiveRpcTests = process.env.RUN_LIVE_RPC_TESTS === "true" && Boolean(rpcUrl);
 
+// TEST-QUALITY: allow-ci-skip - reads a live Arbitrum RPC, so it runs only under the live scope with an RPC URL set
 const describeIf = runLiveRpcTests ? describe : describe.skip;
 
 describeIf("Arbitrum on-chain yield data (live RPC)", () => {

@@ -534,6 +534,28 @@ function isSharedBarrelOrTestFile(filePath) {
   );
 }
 
+// The Agent's entry wires services and starts the server; coverage leaves it out, so a route
+// registered or a request read there is a boundary no test proves. Handlers live under api/.
+const AGENT_ENTRY = "packages/agent/src/index.ts";
+const ROUTE_REGISTRATION =
+  /\.\s*(?:get|post|put|patch|delete|all)\s*\(\s*[^,()]+,\s*(?:async\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)/;
+const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\.\s*req\b/;
+
+function agentEntryViolations(root, filePaths) {
+  if (!filePaths.includes(AGENT_ENTRY) || !existsSync(resolve(root, AGENT_ENTRY))) return [];
+  const source = withoutComments(readSource(root, AGENT_ENTRY));
+  if (!ROUTE_REGISTRATION.test(source) && !REQUEST_READ.test(source)) return [];
+  return [
+    {
+      id: `agent-entry:${AGENT_ENTRY}:route-handler`,
+      rule: "agent-entry",
+      path: AGENT_ENTRY,
+      baselineEligible: false,
+      message: `${AGENT_ENTRY}: the entry file handles a request; move the route into packages/agent/src/api and test it through the app`,
+    },
+  ];
+}
+
 function importSeamViolations(root, filePaths, sharedExportKeys) {
   const violations = [];
   const violation = (filePath, check, message) =>
@@ -700,6 +722,7 @@ export function collectStructureViolations({
   }
 
   violations.push(...importSeamViolations(root, filePaths, sharedExportKeys));
+  violations.push(...agentEntryViolations(root, filePaths));
   return violations.sort((left, right) => left.id.localeCompare(right.id));
 }
 
