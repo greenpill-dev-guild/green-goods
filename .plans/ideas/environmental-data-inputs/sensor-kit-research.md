@@ -1,16 +1,18 @@
 # Purchasable sensors and browser configuration for Green Goods OS
 
+> Moved here on 11 December 2026 from the closed Green Goods OS hub, which folded into the Grove hub. Its links to that hub's architecture and spec point to a commit-pinned copy.
+
 **Checked:** 9 October 2026 Pacific. **Status:** procurement research and proposed experience, not a supported-product catalog.
 
 The strongest initial off-the-shelf land-monitoring candidate is Ecowitt's local web/API ecosystem. A GW3000 receiver plus one WH51 soil probe is listed at **US$72.98 before additional items and country-dependent charges**. The receiver can retain CSV records on a microSD card while the laptop is closed. RuuviTag is the stronger direct-Bluetooth candidate for air temperature/humidity with local history, but it does not measure soil moisture. Neither has a tested Green Goods adapter.
 
 **DIY/OEM follow-up:** a pre-soldered XIAO/Grove soil-sensing core totals **US$16.48**, before power, enclosure and other essentials. LILYGO's integrated T-Higrow BME280 kit was listed at **US$13.01** during live supplier inspection. These are development candidates with unresolved field/logging behavior. Seeed, Fine Offset/Ecowitt, Makerfabs and Dragino document customization or manufacturing services; no Green Goods agreement, approved branded model or wholesale quote exists. See [DIY options](#diy-assembly-options) and [branding routes](#white-label-oem-and-manufacturing-options).
 
-This follows the [local architecture](architecture.md). The user requested accessible products that can be bought, placed and configured through a browser. No purchase, device access, firmware change, software implementation, vendor contact or external processing of private records has occurred.
+This follows the [local architecture](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/green-goods-os/architecture.md). The user requested accessible products that can be bought, placed and configured through a browser. No purchase, device access, firmware change, software implementation, vendor contact or external processing of private records has occurred.
 
 ## Scope and evidence quality
 
-The user selected the **United States, Nigeria, Brazil and South Africa** for the purchasing comparison. Use a small garden or nursery as the provisional environment. Total budget, power/network availability and the first buyer remain unresolved. These countries define research coverage, not four simultaneous pilots or a change to the synthetic prototype in the [PRD](spec.md).
+The user selected the **United States, Nigeria, Brazil and South Africa** for the purchasing comparison. Use a small garden or nursery as the provisional environment. Total budget, power/network availability and the first buyer remain unresolved. These countries define research coverage, not four simultaneous pilots or a change to the synthetic prototype in the [PRD](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/green-goods-os/spec.md).
 
 Prices are observed manufacturer listings, in their original currencies. They are not landed quotes, guaranteed stock, discounts, validated affordability or sales economics. Shipping, tax/imports, batteries, power, mounting and support can change the result. Do not infer universal affordability from a US-dollar price.
 
@@ -277,7 +279,7 @@ Native browser/device permission prompts remain platform-controlled. Green Goods
 
 ### Browser correction and compatibility gate
 
-Brave's official deviations page, a non-exhaustive document with 2025 revision information, lists Web Serial as off by default with an advanced flag. This does not establish the user's installed Web Bluetooth behavior. The user's installed versions were not inspected. Treat macOS/Brave as a requested target needing explicit API/device proof, not as a certified Chromium-equivalent flashing environment. Do not weaken Shields or change flags automatically. H51. The [capture and device-flow supplement](capture-and-device-flows.md) adds optional Seeed temperature/humidity/light probes, delivery choices and versioned browser compatibility; these are proposals rather than hardware acceptance evidence.
+Brave's official deviations page, a non-exhaustive document with 2025 revision information, lists Web Serial as off by default with an advanced flag. This does not establish the user's installed Web Bluetooth behavior. The user's installed versions were not inspected. Treat macOS/Brave as a requested target needing explicit API/device proof, not as a certified Chromium-equivalent flashing environment. Do not weaken Shields or change flags automatically. H51. The [capture and device-flow supplement](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/ideas/green-goods-os/capture-and-device-flows.md) adds optional Seeed temperature/humidity/light probes, delivery choices and versioned browser compatibility; these are proposals rather than hardware acceptance evidence.
 
 Chrome 148's official release notes establish Android Web Serial support. Current MDN compatibility data also records Firefox desktop support. This corrects any universal desktop-Chromium-only assumption. Native API availability does not prove a particular flasher, USB adapter, power budget or C3 USB mode works on the phone. The ESP Web Tools page still says its Android path is unimplemented; that library limitation is separate from current Chrome capability. Test `esptool-js` independently before promising mobile flashing. H34/H48/H50.
 
