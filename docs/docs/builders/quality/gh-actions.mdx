@@ -31,7 +31,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:d1fcd7a1f2dae16d94aff38a66cc656a59900f5ba742dc07987b9c6b053f51a4"
+source_digest: "sha256:12cf2e77dc9901337a01af8b4ef3eff8676121c5bb592b155bbeed278054cc41"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -70,26 +70,26 @@ import {CopyCommand} from "@site/src/components/docs";
 
 | Workflow | Purpose | Runs on | Required |
 |---|---|---|---|
-| [Admin](#admin) | Builds and tests the Green Goods Hub when admin code, the shared code it imports, or the shared test support changes. | pull requests that touch its paths (29 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Admin](#admin) | Builds and tests the Green Goods Hub when admin code, the shared code it imports, or the shared test support changes. | pull requests that touch its paths (33 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Agent](#agent) | Typechecks and tests the messaging agent and its public HTTP API when agent or shared code changes. | pull requests that touch its paths (16 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [Agents Doctor](#agents-doctor) | Checks that the agent guidance and harness files follow the shared agent kit, through the guild reusable workflow pinned to one commit for both the workflow and its script. Its checks include AGENTS.md as the guide, the CLAUDE.md import, one skills folder, valid .agents policy files, hooks that read stdin, the PR template sections, CODEOWNERS and the skill adapter. A broken contract fails the job (the guild workflow's ci mode), and CI Gate waits for it on those paths; warnings only report. | pull requests that touch its paths (8 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [CI Gate](#ci-gate) | The one required status. It derives the workflows a pull request's changed files should trigger, waits for each to register and report, and fails as soon as one fails or never shows up, so path-filtered workflows cannot silently weaken branch protection. | every pull request | Yes |
-| [Client](#client) | Builds, tests, and runs the client Playwright project for the Green Goods Website and App. | pull requests that touch its paths (37 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Client](#client) | Builds, tests, and runs the client Playwright project for the Green Goods Website and App. | pull requests that touch its paths (42 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [CodeQL Cache Prune](#codeql-cache-prune) | Deletes stale CodeQL overlay databases from the Actions cache so they cannot evict the Foundry caches the contracts jobs rely on. | pushes to `develop`; a schedule (`37 * * * *` UTC); manual dispatch | No |
 | [Contracts Manual](#contracts-manual) | Runs a chosen contracts operation (fork readiness, the CI lane, or both) on demand by calling the Contracts workflow. | manual dispatch | No |
 | [Contracts Nightly](#contracts-nightly) | The deep fuzz and invariant lane: pull-request CI runs the capped test profile for speed, and this run restores full depth through the ci profile. | a schedule (`17 3 * * *` UTC); manual dispatch | No |
 | [Contracts](#contracts) | Compiles, lints, and tests the Solidity packages and the contract script suite. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; a call from another workflow | No |
-| [Coverage Nightly](#coverage-nightly) | Enforces the measured coverage floors across the packages. Client and Admin pull requests hold their floors too; Shared's sharded pull request tests run plain, so this lane is its only coverage check. | pushes to `main`; a schedule (`43 8 * * *` UTC); manual dispatch | No |
+| [Coverage Nightly](#coverage-nightly) | Enforces the measured contract coverage floors. Shared, Client and Admin pull requests hold their own floors, so a contract floor miss here cannot hide a package floor miss. | pushes to `main`; a schedule (`43 8 * * *` UTC); manual dispatch | No |
 | [Dependabot Sync Publish](#dependabot-sync-publish) | Publishes repair data from a successful Dependabot Sync run. It validates the origin run, associated PR and current head, executes only trusted default-branch code, and writes a fast-forward repair commit. | completion of another workflow | No |
 | [Dependabot Sync](#dependabot-sync) | Prepares aligned root and matching workspace dependency pins, the root Bun lockfile, and generated docs on Dependabot package PRs; refreshes generated docs for pinned GitHub Actions updates. Preparation has read-only permissions and lifecycle scripts disabled. | every pull request | No |
-| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (55 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (57 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Docs](#docs) | Tests the docs generators, audits documentation authority, checks that generated projections and ontology pages are current, and builds the docs site. | pull requests that touch its paths (111 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
-| [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths | No |
+| [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Merge Gate](#merge-gate) | Posts the Merge Gate status, which holds a pull request into develop to its tier's proof from .agents/merge-policy.json: routine needs CI Gate alone, sensitive a marker that a fresh agent's adversarial review was addressed at the head, critical that marker and one for the selector's critical gate, each from an account with write access. The tier is the highest of the selector's risk, the policy's globs and the gate's own list, and anything the gate cannot classify is critical. | the start and completion of another workflow; comments on issues and pull requests; pushes to `develop` | No |
 | [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (112 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [Pull Request Edited](#pull-request-edited) | Marks an edit to a pull request's title, body or base so the Merge Gate, running from develop on its completion, decides again. It holds no permissions and runs nothing from the pull request. | edits to a pull request's title, body or base | No |
 | [Release](#release) | Builds and publishes a tagged release. | pushed tags matching `v*.*.*` | No |
-| [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. | pull requests that touch its paths (12 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
+| [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both. | pull requests that touch its paths (12 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
 | [Supply Chain Guardrails](#supply-chain-guardrails) | Six lanes over the repository's own safety surfaces: formatting on every run; dead code on every run, holding knip's findings to their shrink-only baseline, since knip reads workflows, hooks and tool configs as well as code; regrowth on every pull request and develop push, failing comments the purge removed and report-style markdown that a change adds; the supply-chain audit of manifests, lockfiles, and the release-age rule; guidance integrity (agent guidance, skill contracts, immutable plan reports, the QA test ID ledger, test quality, and plan hub validation); and workflow performance parity, which pins the validation selector, the git hooks, and the package test configurations. | pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 
 ### Admin {#admin}
@@ -97,7 +97,7 @@ import {CopyCommand} from "@site/src/components/docs";
 Builds and tests the Green Goods Hub when admin code, the shared code it imports, or the shared test support changes.
 
 - **Use it when:** A change under packages/admin or the shared UI and hooks it depends on.
-- **Runs on:** pull requests that touch its paths (29 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Runs on:** pull requests that touch its paths (33 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
 - **Jobs:** `e2e`, `lighthouse`, `lint-build`, `sourcemaps`, `test`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/admin.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/admin.yml)
@@ -137,8 +137,8 @@ The one required status. It derives the workflows a pull request's changed files
 Builds, tests, and runs the client Playwright project for the Green Goods Website and App.
 
 - **Use it when:** Client views, routes, service worker, PWA packaging, or the shared UI they render.
-- **Runs on:** pull requests that touch its paths (37 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
-- **Jobs:** `e2e`, `lighthouse`, `lint-build`, `sourcemaps`, `test`.
+- **Runs on:** pull requests that touch its paths (42 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Jobs:** `browser-presets`, `e2e`, `lighthouse`, `lint-build`, `sourcemaps`, `test`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/client.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/client.yml)
 
@@ -184,11 +184,11 @@ Compiles, lints, and tests the Solidity packages and the contract script suite.
 
 ### Coverage Nightly {#coverage-nightly}
 
-Enforces the measured coverage floors across the packages. Client and Admin pull requests hold their floors too; Shared's sharded pull request tests run plain, so this lane is its only coverage check.
+Enforces the measured contract coverage floors. Shared, Client and Admin pull requests hold their own floors, so a contract floor miss here cannot hide a package floor miss.
 
 - **Use it when:** Nightly at 08:43 UTC and after every push to main.
 - **Runs on:** pushes to `main`; a schedule (`43 8 * * *` UTC); manual dispatch.
-- **Jobs:** `contracts`, `contracts-floors`, `coverage`.
+- **Jobs:** `contracts`, `contracts-floors`.
 - **Required status:** no, and the CI Gate never waits for it: it has no pull request path rule.
 - **File:** [.github/workflows/coverage-nightly.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/coverage-nightly.yml)
 
@@ -217,7 +217,7 @@ Prepares aligned root and matching workspace dependency pins, the root Bun lockf
 Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing.
 
 - **Use it when:** Shared components, styles, tokens, any DESIGN.md, the docs stylesheet, the i18n catalogs, or the brand voice page and the files that restate it. Dispatch it with publish_chromatic to publish Storybook.
-- **Runs on:** pull requests that touch its paths (55 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Runs on:** pull requests that touch its paths (57 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
 - **Jobs:** `design-guardrails`, `storybook`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/design.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/design.yml)
@@ -234,11 +234,11 @@ Tests the docs generators, audits documentation authority, checks that generated
 
 ### Indexer {#indexer}
 
-Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts.
+Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer.
 
 - **Use it when:** Indexer handlers, schema, or config, or the ABIs and deployments they read.
-- **Runs on:** pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths.
-- **Jobs:** `lint-build`, `test`.
+- **Runs on:** pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Jobs:** `contract-events`, `lint-build`, `test`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/indexer.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/indexer.yml)
 
@@ -284,11 +284,11 @@ Builds and publishes a tagged release.
 
 ### Shared {#shared}
 
-Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations.
+Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both.
 
 - **Use it when:** Any shared source change. It also runs weekly to catch drift that no pull request touched.
 - **Runs on:** pull requests that touch its paths (12 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC).
-- **Jobs:** `changes`, `lint-typecheck`, `test`.
+- **Jobs:** `changes`, `coverage`, `lint-typecheck`, `test`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/shared.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/shared.yml)
 
@@ -298,7 +298,7 @@ Six lanes over the repository's own safety surfaces: formatting on every run; de
 
 - **Use it when:** Dependency, lockfile, toolchain, or workflow changes; agent guidance, skills, plan hubs, and the QA catalog; the validation policy, selector, and git hooks. Formatting, dead code and regrowth run every time; each other lane runs only when its own paths change.
 - **Runs on:** pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
-- **Jobs:** `audit`, `changes`, `dead-code`, `format`, `guidance`, `parity`, `regrowth`.
+- **Jobs:** `audit`, `changes`, `guidance`, `parity`, `repository-checks`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/supply-chain-guardrails.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/supply-chain-guardrails.yml)
 
