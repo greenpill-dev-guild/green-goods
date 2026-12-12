@@ -87,6 +87,7 @@
     "packages/client/src/components/Sheets/AppSheet.stories.tsx::ContentSizedGeometry",
     "packages/client/src/components/Sheets/AppSheet.stories.tsx::LongContentScrolls",
     "packages/client/src/components/Sheets/AppSheet.stories.tsx::MobileGeometry",
+    "packages/client/src/components/Sheets/AppSheet.stories.tsx::PinnedActionBar",
     "packages/client/src/components/Sheets/AppSheet.stories.tsx::ReducedMotionContract",
     "packages/client/src/components/Sheets/ConvictionSheet.stories.tsx::NoHypercerts",
     "packages/client/src/components/Sheets/ConvictionSheet.stories.tsx::NotEligible",
