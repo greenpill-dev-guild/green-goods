@@ -35,7 +35,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:0011934c6ecb888e302a4d5916ebdc9c337900db2ddcd3676abea88fdc60ad9d"
+source_digest: "sha256:167f0212d6fa061b470da0dd1312bf4f5f68cf1b3a972d083f0ecfe3d5316acc"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -96,7 +96,7 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Lighthouse Weekly](#lighthouse-weekly) | Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn. | a schedule (`23 7 * * 1` UTC); manual dispatch | No |
 | [Merge Gate](#merge-gate) | Posts the Merge Gate status, which holds a pull request into develop to its tier's proof from .agents/merge-policy.json: routine needs CI Gate alone, sensitive a marker that a fresh agent's adversarial review was addressed at the head, critical that marker and one for the selector's critical gate, each from an account with write access. The tier is the highest of the selector's risk, the policy's globs and the gate's own list, and anything the gate cannot classify is critical. | the start and completion of another workflow; comments on issues and pull requests; pushes to `develop` | No |
-| [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (113 path filters); pushes to `main` and `develop` that touch its paths | No |
+| [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (112 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [Pull Request Edited](#pull-request-edited) | Marks an edit to a pull request's title, body or base so the Merge Gate, running from develop on its completion, decides again. It holds no permissions and runs nothing from the pull request. | edits to a pull request's title, body or base | No |
 | [Release](#release) | Builds and publishes a tagged release. | pushed tags matching `v*.*.*` | No |
 | [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both. | pull requests that touch its paths (13 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
@@ -289,7 +289,7 @@ Posts the Merge Gate status, which holds a pull request into develop to its tier
 Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current.
 
 - **Use it when:** Ontology edits, the data model and entity matrix projections, or a source the sidecar points at.
-- **Runs on:** pull requests that touch its paths (113 path filters); pushes to `main` and `develop` that touch its paths.
+- **Runs on:** pull requests that touch its paths (112 path filters); pushes to `main` and `develop` that touch its paths.
 - **Jobs:** `ontology-drift`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/ontology.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/ontology.yml)

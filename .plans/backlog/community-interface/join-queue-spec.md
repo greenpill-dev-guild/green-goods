@@ -3,7 +3,7 @@
 **Feature Slug**: `community-interface`
 **Stage**: `backlog` — the join-request queue shipped in PR #779 and is switched on for QA; production activation gate remains
 **Created**: 2026-07-12
-**Companions**: `spec.md` §§7 and 9 (member and Garden-admin placement); `research-plan.md` (RESR-64 operating gate); `status.json` (manual blocker); `../../active/commitment-pooling/plan.todo.md` decision #35 (pool-job consumer).
+**Companions**: `spec.md` §§7 and 9 (member and Garden-admin placement); `research-plan.md` (RESR-64 operating gate); `status.json` (manual blocker); `https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/plan.todo.md` decision #35 (pool-job consumer).
 **Grounding rule**: Every statement about present code names a `repo/path:line`; all proposed work is marked **NET-NEW**. This is the only canonical join-request design.
 
 ---
@@ -41,7 +41,7 @@ PRD-1381 brings the waiting count to Home in the installed app: a row in Needs Y
 
 **NET-NEW decision:** a closed-garden join request is one small, garden-scoped record on the agent service. It is not a protocol permission, an on-chain request registry, or a job-queue item. Community Needs & Signals owns its lifecycle, personal-data rules, and RESR-64 operating gate because its first-action flow creates the same membership wait (`spec.md:245-249`).
 
-Commitment Pooling consumes the result only: its five August pool job kinds enter `waiting_for_hat` before a send and resume when membership is observed (`../../active/commitment-pooling/uiux-spec.md:205-225`). The queue never grants membership.
+Commitment Pooling consumes the result only: its five August pool job kinds enter `waiting_for_hat` before a send and resume when membership is observed (`https://github.com/greenpill-dev-guild/green-goods/tree/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/uiux-spec.md:205-225`). The queue never grants membership.
 
 The open-garden path is separate: `useJoinGarden` reads `openJoining` (`packages/shared/src/hooks/garden/useJoinGarden.ts:58-83`) and sends a sponsored passkey `joinGarden` transaction when it is enabled (`packages/shared/src/hooks/garden/useJoinGarden.ts:285-299`). **NET-NEW:** this queue is only for a closed, non-member garden.
 

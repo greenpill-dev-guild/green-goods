@@ -3,7 +3,7 @@
 **Feature Slug**: `community-interface`
 **Stage**: `backlog`
 **Created**: 2026-07-04
-**Sources**: the latest synthesis “Commitment Pooling × Green Goods — Grassroots Economics Learnings, and the Full Flywheel We're Building” (attached revised Markdown + Linear project document), corrected where repo facts drift in `corrections-log.md`; alignment sessions with Afo 2026-07-04 and 2026-07-09. Companion artifacts: `diagrams.md`, `wireframes.md`, `journeys.md`, `research-plan.md`, and `.plans/active/commitment-pooling/{contract-spec.md,settlement-spec.md,uiux-spec.md}`.
+**Sources**: the latest synthesis “Commitment Pooling × Green Goods — Grassroots Economics Learnings, and the Full Flywheel We're Building” (attached revised Markdown + Linear project document), corrected where repo facts drift in `corrections-log.md`; alignment sessions with Afo 2026-07-04 and 2026-07-09. Companion artifacts: `diagrams.md`, `wireframes.md`, `journeys.md`, `research-plan.md`, and `docs/docs/builders/reference/commitment-pooling-{contract,settlement}-spec.md` plus the archived hub's `{uiux-spec.md}`.
 
 Community members name what better looks like before any commitment exists. A **Need** (statement + mandatory desired outcome) is the object at the start of the flywheel: community names the need, the garden assesses the baseline, a commitment carrying `needUID` promises improvement, work proves it, delta + testimony close it, the cycle Hypercert lists the needs its fulfilled commitments addressed. One sponsored human write; everything downstream is derived or already exists.
 
@@ -237,7 +237,7 @@ Progress is monotonic evidence lineage: choose the highest reached value across 
 
 `useNeeds`, `useNeed`, `useNeedSignals`, and evaluator export consume the same normalized result. Loading, empty, offline-stale, partial-source, retryable-error, and terminal-error are explicit; stale cached data is labeled and a failed source never masquerades as an empty list.
 
-The indexer lane does not invent another Needs entity. Its exact owned addition is the `NeedCommitmentIndex` definition in `commitment-pooling/contract-spec.md` §8.2: `id`, `chainId`, `needUID`, and composite arrays `commitmentEntityIds`, `fulfilledCommitmentEntityIds`, `cycleEntityIds`, and `hypercertEntityIds`. `CommitmentCreated`, `CommitmentFulfilled`, and commitment-bundled Hypercert handling are its only writers. UID zero is ignored; array appends are idempotent and stable-order. EAS content/moderation/signals remain solely in the joined reader.
+The indexer lane does not invent another Needs entity. Its exact owned addition is the `NeedCommitmentIndex` definition in `docs/docs/builders/reference/commitment-pooling-contract-spec.md` §8.2: `id`, `chainId`, `needUID`, and composite arrays `commitmentEntityIds`, `fulfilledCommitmentEntityIds`, `cycleEntityIds`, and `hypercertEntityIds`. `CommitmentCreated`, `CommitmentFulfilled`, and commitment-bundled Hypercert handling are its only writers. UID zero is ignored; array appends are idempotent and stable-order. EAS content/moderation/signals remain solely in the joined reader.
 
 ## 5. Creation flow (voice-first, Create tab)
 
@@ -356,7 +356,7 @@ On-chain eligibility module (gardener-signed EIP-712 invites, per-inviter caps/r
 | Access control checks | `packages/contracts/src/interfaces/IGardenAccessControl.sol:20,25,30,45` |
 | Resolver conventions | `packages/contracts/src/resolvers/{Work,WorkApproval,Assessment}.sol` |
 | Schema registry + registration template | `packages/contracts/config/schemas.json`; `packages/contracts/script/deploy/badge-schemas.ts` |
-| Commitment struct + events (amended) | `.plans/active/commitment-pooling/contract-spec.md` §6 (Commitment, CreateCommitmentParams, CommitmentCreated) |
+| Commitment struct + events (amended) | `docs/docs/builders/reference/commitment-pooling-contract-spec.md` §6 (Commitment, CreateCommitmentParams, CommitmentCreated) |
 | Job queue kinds + retries | `packages/shared/src/types/job-queue.ts:89-95`; `packages/shared/src/modules/job-queue/index.ts` |
 | EAS read path | `packages/shared/src/modules/data/eas.ts`; `arbitrum.easscan.org/graphql` |
 | Paymaster policy | `packages/shared/src/workflows/authServices.ts` (`VITE_PIMLICO_SPONSORSHIP_POLICY_ID`) |

@@ -664,7 +664,7 @@
         "availability": "available",
         "evidence": [
           {
-            "file": ".plans/active/commitment-pooling/status.json",
+            "file": "packages/shared/src/modules/commitment-pooling/selectors.ts",
             "note": "Pooling contracts are active and the shared read and write contract is implemented; the pool console, seeding, confirmation, and settlement hooks consume the indexed schema."
           },
           {

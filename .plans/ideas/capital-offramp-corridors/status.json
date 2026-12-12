@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-08-03",
-    "updated_at": "2026-10-06T20:54:01Z"
+    "updated_at": "2026-12-12T06:07:44.952Z"
   },
   "links": {
     "brief": "brief.md",
@@ -24,7 +24,7 @@
     "syncDirection": "plans_to_linear_visibility",
     "laneSyncMode": "parent_only",
     "lastSyncedAt": "2026-08-04T04:07:25Z",
-    "parentIssue": "RESR-71",
+    "parentIssue": "RESR-124",
     "project": "Capital Off-Ramp Corridors",
     "lanes": {},
     "stateSyncMode": "preserve_existing"
@@ -178,6 +178,38 @@
       "status": "linear_state_preservation_enabled",
       "branch": null,
       "note": "Existing Linear states are preserved during manifest updates. Local lane certification remains independent; this records no external write or sync confirmation."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "December plan cleanup: the corridor choice is scoped as RESR-132 (one corridor for one Season Two garden), which becomes the parent; RESR-71 stays as the review record."
+    },
+    {
+      "timestamp": "2026-12-12T05:36:49.635Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-12T05:36:50.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "RESR-132 duplicated RESR-124 (the Dignity pilot's off-ramp recommendation, In Review), so RESR-124 becomes the parent and RESR-132 is marked a duplicate."
+    },
+    {
+      "timestamp": "2026-12-12T06:07:44.952Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded Linear parent/lane issue identifiers"
     }
   ]
 }

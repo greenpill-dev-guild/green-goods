@@ -80,6 +80,37 @@ test("allows only byte-identical dated report moves with their hub between live 
   ]);
 });
 
+test("allows byte-identical dated report moves only when their whole hub is renamed", () => {
+  const entries = parseNameStatus(
+    [
+      "R097\t.plans/ideas/example/status.json\t.plans/ideas/renamed/status.json",
+      "R100\t.plans/ideas/example/reports/g0-2026-10-24.md\t.plans/ideas/renamed/reports/g0-2026-10-24.md",
+      "R100\t.plans/ideas/example/reports/nested/note-2026-08-06.md\t.plans/ideas/renamed/reports/nested/note-2026-08-06.md",
+      "R99\t.plans/ideas/example/reports/edited-2026-11-20.md\t.plans/ideas/renamed/reports/edited-2026-11-20.md",
+      "R100\t.plans/ideas/example/reports/elsewhere-2026-11-21.md\t.plans/ideas/other/reports/elsewhere-2026-11-21.md",
+      "R100\t.plans/ideas/example/reports/moved-2026-11-22.md\t.plans/ideas/renamed/reports/retitled-2026-11-22.md",
+      "R100\t.plans/backlog/unrenamed/reports/audit-2026-08-09.md\t.plans/backlog/stranger/reports/audit-2026-08-09.md",
+    ].join("\n"),
+  );
+  assert.deepEqual(immutableReportViolations(entries), [
+    "R: .plans/ideas/example/reports/edited-2026-11-20.md",
+    "R: .plans/ideas/example/reports/elsewhere-2026-11-21.md",
+    "R: .plans/ideas/example/reports/moved-2026-11-22.md",
+    "R: .plans/backlog/unrenamed/reports/audit-2026-08-09.md",
+  ]);
+});
+
+test("a hub archived while git pairs its status.json with a new hub is not a rename", () => {
+  const entries = parseNameStatus(
+    [
+      "R070\t.plans/ideas/archived/status.json\t.plans/backlog/new-hub/status.json",
+      "D\t.plans/ideas/archived/plan.todo.md",
+      "R100\t.plans/ideas/archived/reports/g0-2026-10-24.md\t.plans/backlog/new-hub/reports/g0-2026-10-24.md",
+    ].join("\n"),
+  );
+  assert.deepEqual(immutableReportViolations(entries), ["R: .plans/ideas/archived/reports/g0-2026-10-24.md"]);
+});
+
 test("recognizes a NUL-delimited R100 canonical archive move", () => {
   const entries = parseNameStatus(
     "R100\0.plans/active/example/reports/review-2026-08-10.md\0.plans/archive/example/reports/review-2026-08-10.md\0",

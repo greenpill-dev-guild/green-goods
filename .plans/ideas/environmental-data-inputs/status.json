@@ -10,13 +10,14 @@
     "overall_status": "idea",
     "priority": "p3",
     "created_at": "2026-05-03T00:00:00.000Z",
-    "updated_at": "2026-10-06T09:26:48Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
     "spec": "spec.md",
     "plan": "plan.todo.md",
-    "eval": "eval.md"
+    "eval": "eval.md",
+    "sensors": "sensor-kit-research.md"
   },
   "taxonomy": {
     "initiative": "environmental-data",
@@ -142,6 +143,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "RESR-10 remains Backlog. Provider contracts, data rights, verification strength, ownership and concrete garden/use-case choices remain unresolved. Preserve the consolidated provider sources; this review neither checks current partner facts nor authorizes an integration."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Took in sensor-kit-research.md from the Green Goods OS hub, which folded into Grove in the December plan cleanup. Stage and scope unchanged."
     }
   ],
   "linear": {

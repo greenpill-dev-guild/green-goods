@@ -314,11 +314,10 @@
     {
       "check": "ontology",
       "exact": [
-        ".plans/backlog/commitment-credit-follow-on/spec.md",
-        ".plans/active/commitment-pooling/contract-spec.md",
-        ".plans/active/commitment-pooling/settlement-spec.md",
-        ".plans/active/commitment-pooling/standing-commitments-spec.md",
-        ".plans/active/commitment-pooling/status.json",
+        "docs/docs/builders/reference/commitment-credit-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
         ".plans/backlog/community-interface/spec.md",
         ".plans/backlog/community-interface/status.json",
         ".github/workflows/ontology.yml",
@@ -2464,11 +2463,10 @@
     },
     "Ontology": {
       "exact": [
-        ".plans/backlog/commitment-credit-follow-on/spec.md",
-        ".plans/active/commitment-pooling/contract-spec.md",
-        ".plans/active/commitment-pooling/settlement-spec.md",
-        ".plans/active/commitment-pooling/standing-commitments-spec.md",
-        ".plans/active/commitment-pooling/status.json",
+        "docs/docs/builders/reference/commitment-credit-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
+        "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
         ".plans/backlog/community-interface/spec.md",
         ".plans/backlog/community-interface/status.json",
         ".github/workflows/ontology.yml",

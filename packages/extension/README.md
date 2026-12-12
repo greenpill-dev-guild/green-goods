@@ -1,7 +1,7 @@
 # Grove G0 feasibility spike
 
 A disposable browser extension that measures the parts of the Grove prototype (the
-[Grove idea hub](../../.plans/ideas/grove/brief.md); its `prototype.md`, build-order row G0,
+[Grove idea hub](../../.plans/ideas/green-goods-local/brief.md); its `prototype.md`, build-order row G0,
 decision 17). It is not a product surface: nothing here ships, and G1 may replace any of it.
 
 | Part | What this package does |
@@ -27,7 +27,7 @@ Run these from the repository root.
 | `bun run --cwd packages/extension typecheck` and `bun run --cwd packages/extension lint` | Types and oxlint |
 | `bun run --cwd packages/extension g0 -- --only lifecycle,webmcp,model,pi` | Drive the built extension in Brave Beta over CDP and write `g0/out/observations.json`; add `--headed` for visible windows or `--fresh` to wipe the persistent `main` profile |
 | `bun run --cwd packages/extension g0 -- --only encoder` | The encoder item, run only when named: fresh `encoder-wasm` and `encoder-webgpu` profiles, cold and warm loads, an offline rerun with every request blocked and recorded over CDP, a constrained pass (two threads, 4x CPU throttling) and a Node check over the same model files exported to `g0/out/encoder-model/` |
-| `bun run --cwd packages/extension g0 -- --only webrtc` | The direct sync item, run only when named: four fresh `webrtc-*` profiles as three members and an outsider, then two plain web pages served from an address the browser is told to treat as public. It writes `g0/out/webrtc.json` and never replaces `observations.json`. A VPN that captures every interface stops the web page case; see [G0 validation](../../.plans/ideas/grove/plan.todo.md#g0-direct-sync-validation) |
+| `bun run --cwd packages/extension g0 -- --only webrtc` | The direct sync item, run only when named: four fresh `webrtc-*` profiles as three members and an outsider, then two plain web pages served from an address the browser is told to treat as public. It writes `g0/out/webrtc.json` and never replaces `observations.json`. A VPN that captures every interface stops the web page case; see [G0 validation](../../.plans/ideas/green-goods-local/plan.todo.md#g0-direct-sync-validation) |
 
 The rig launches `/Applications/Brave Browser Beta.app` headless with a scratch `--user-data-dir`
 under `g0/out/profiles/`, `--remote-debugging-port=0`, `--no-first-run`,

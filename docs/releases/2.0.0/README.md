@@ -72,7 +72,7 @@ invoke that integration; excluding settlement alone does not remove that boundar
 
 Keep receipt recovery, phase-aware live verifier work, settlement/indexer release-hash binding,
 KarmaGAP ownership, and dedicated production passkey/contributor payout evidence in the existing
-[release operations handoff](../../../.plans/active/commitment-pooling/handoffs/human-release-ops.md).
+[release operations handoff](https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/handoffs/human-release-ops.md).
 They gate a later settlement rollout. Do not repeat the accepted Garden payout or replay the old
 ownership batch. Required app indexer and contract compatibility checks remain in this cut.
 
