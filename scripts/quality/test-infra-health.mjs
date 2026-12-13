@@ -79,9 +79,19 @@ export function md(text) {
     .replace(/([\\`*_{}[\]()<>#+!|~])/g, "\\$1");
 }
 
-/** API or file text as an inline code span: escapes do not work inside one, so only the table pipe is escaped. */
+/**
+ * API or file text as an inline code span in a table. Escapes do not work inside a code span, but
+ * a GFM table still needs its pipes escaped, so a backslash is doubled first to keep a pipe after
+ * it escaped. No text passed here holds a backslash: git refuses one in a branch name, and the
+ * crons and paths come from this repository's files.
+ */
 export function code(text) {
-  return `\`${String(text ?? "").replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
+  const escaped = String(text ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/`/g, "'")
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|");
+  return `\`${escaped}\``;
 }
 
 /** Nearest-rank percentile of a list of numbers; null for an empty list. */
@@ -601,7 +611,7 @@ async function mapLimit(items, limit, task) {
     while (next < items.length) {
       const index = next;
       next += 1;
-      results[index] = await task(items[index], index);
+      results[index] = await task(items[index]);
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

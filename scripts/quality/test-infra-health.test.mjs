@@ -309,6 +309,7 @@ test("API text is escaped before it reaches a Markdown table", () => {
   // Escapes do not work inside a code span, so only the table pipe and a stray backtick change.
   assert.equal(code("37 * * * *"), "`37 * * * *`");
   assert.equal(code("feat/a_b|`x`"), "`feat/a_b\\|'x'`");
+  assert.equal(code("a\\|b"), "`a\\\\\\|b`", "a backslash is doubled before the pipe is escaped");
 });
 
 test("needs a look lists only what crosses a threshold", () => {
