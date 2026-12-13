@@ -38,6 +38,7 @@ export interface AuthContext {
   passkeyAccountProfile?: PasskeyAccountProfileId | null;
   originalAccount?: boolean;
   createIfMissing?: boolean;
+  legacyPasskeyRpIds?: readonly string[];
 
   // Wallet session state (when authenticated via wallet)
   walletAddress: Hex | null;
@@ -136,6 +137,7 @@ export interface PasskeyOperationInput {
   chainId: number;
   originalAccount?: boolean;
   createIfMissing?: boolean;
+  legacyPasskeyRpIds?: readonly string[];
 }
 
 // ============================================================================
