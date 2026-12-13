@@ -17,6 +17,7 @@ import {
   parseWorkflow,
   percentile,
   renderReport,
+  renderSkipped,
   runnerTime,
   runSeconds,
   sampleEvenly,
@@ -249,6 +250,14 @@ test("a lane's streak counts failures since its last pass, passing over cancelle
     read: 4,
   });
   assert.equal(laneStatus([lane("failure", "2026-12-12T08:00:00Z")]).passFound, false);
+  // A timed-out run or one that could not start is a lane failure; a skipped one is passed over.
+  const stuck = laneStatus([
+    lane("timed_out", "2026-12-12T08:00:00Z"),
+    lane("skipped", "2026-12-11T08:00:00Z"),
+    lane("startup_failure", "2026-12-10T08:00:00Z"),
+    lane("success", "2026-12-09T08:00:00Z"),
+  ]);
+  assert.deepEqual([stuck.last, stuck.streak, stuck.read], ["timed_out", 2, 3]);
   assert.equal(laneStatus([]).last, null);
 });
 
@@ -370,14 +379,22 @@ const reply = (status, remaining, body = {}, extra = {}) => ({
 });
 
 test("the API client keeps its reserve and retries a 5xx or a short secondary limit", async () => {
-  const responses = [reply(502, 900), reply(403, 899, {}, { "retry-after": "3" }), reply(200, 898, { ok: 1 }), reply(200, 499, { ok: 2 })];
+  const responses = [reply(502, 900), reply(403, 899, {}, { "retry-after": "3" }), reply(200, 898, { ok: 1 }), reply(503, 897, {}, { "retry-after": "3600" }), reply(200, 499, { ok: 2 })];
   const waits = [];
   const github = createGitHub({ token: "t", repo: "owner/repo", reserve: 500, fetchImpl: async () => responses.shift(), sleep: async (ms) => waits.push(ms) });
   assert.deepEqual(await github.get("/a"), { ok: 1 });
   assert.deepEqual(waits, [2000, 3000]);
   assert.deepEqual(await github.get("/b"), { ok: 2 });
+  assert.deepEqual(waits, [2000, 3000, 60000], "a long Retry-After is capped at a minute");
   await assert.rejects(github.get("/c"), { status: "reserve", message: /499 API requests left, under the 500 kept/ });
-  assert.equal(github.state.calls, 4);
+  assert.equal(github.state.calls, 5);
+  assert.match(renderSkipped("Only 600 API requests are left this hour."), /^# Test infrastructure health\n\nSkipped this run: Only 600 API requests/);
+
+  // The rate_limit read is retried like any other and is not counted as a call.
+  const limits = [reply(502, 0), reply(200, 0, { resources: { core: { remaining: 980 } } })];
+  const probe = createGitHub({ token: "t", repo: "owner/repo", fetchImpl: async () => limits.shift(), sleep: async () => {} });
+  assert.equal(await probe.rateLimitRemaining(), 980);
+  assert.equal(probe.state.calls, 0);
 
   const blocked = createGitHub({ token: "t", repo: "owner/repo", fetchImpl: async () => reply(403, 0, { message: "API rate limit exceeded" }), sleep: async () => {} });
   await assert.rejects(blocked.get("/d"), { status: 403 });

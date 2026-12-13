@@ -121,6 +121,8 @@ export function splitWindows(runs, now, days = WINDOW_DAYS) {
 }
 
 const FINISHED = new Set(["success", "failure"]);
+// A scheduled lane fails on these too; cancelled, skipped and neutral runs neither pass nor fail it.
+const LANE_FAILURES = new Set(["failure", "timed_out", "startup_failure"]);
 
 /**
  * p50 and p90 in minutes, per workflow, of completed pull request runs that succeeded or failed.
@@ -311,12 +313,12 @@ export function runnerTime(samples) {
 }
 
 /**
- * Where a scheduled lane stands, from its scheduled and manual runs, newest first. Cancelled and
- * skipped runs neither pass nor fail, so they are passed over.
+ * Where a scheduled lane stands, from its scheduled and manual runs, newest first. A timed-out run
+ * or one that could not start counts as a failure; cancelled and skipped runs are passed over.
  */
 export function laneStatus(runs) {
   const results = runs.filter(
-    (run) => run.status === "completed" && (run.event === "schedule" || run.event === "workflow_dispatch") && FINISHED.has(run.conclusion),
+    (run) => run.status === "completed" && (run.event === "schedule" || run.event === "workflow_dispatch") && (run.conclusion === "success" || LANE_FAILURES.has(run.conclusion)),
   );
   if (results.length === 0) return { last: null, lastAt: null, streak: 0, lastPassAt: null, passFound: false, read: 0 };
   let streak = 0;
@@ -523,9 +525,15 @@ export function renderReport(report) {
 
 // ---------------------------------------------------------------- the API and checkout layer
 
+/** The summary for a week the report stood down to leave the token's budget to other workflows. */
+export function renderSkipped(reason) {
+  return ["# Test infrastructure health", "", `Skipped this run: ${reason} Dispatch it again later in the hour or wait for next week.`, ""].join("\n");
+}
+
 /**
  * A read-only GitHub client that counts its calls, refuses any call once the rate limit is below
  * `reserve`, and retries a 5xx or a secondary rate limit that names a short wait.
+ * A refusal carries `status: "reserve"`; main() reports it as a skipped week, not a failure.
  */
 export function createGitHub({ token, repo, reserve = 0, fetchImpl = fetch, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), apiUrl = "https://api.github.com" }) {
   const state = { calls: 0, remaining: null };
@@ -535,31 +543,31 @@ export function createGitHub({ token, repo, reserve = 0, fetchImpl = fetch, slee
     "User-Agent": "test-infra-health",
     "X-GitHub-Api-Version": "2022-11-28",
   };
-  async function get(path) {
+  async function request(path, { counted }) {
     for (let attempt = 0; ; attempt += 1) {
-      if (state.remaining !== null && state.remaining < reserve) {
-        throw Object.assign(new Error(`Stopped with ${state.remaining} API requests left, under the ${reserve} kept for CI Gate and the other workflows`), { status: "reserve" });
+      if (counted && state.remaining !== null && state.remaining < reserve) {
+        throw Object.assign(new Error(`Stopped with ${state.remaining} API requests left, under the ${reserve} kept for CI Gate and the other workflows.`), { status: "reserve" });
       }
-      state.calls += 1;
+      if (counted) state.calls += 1;
       const response = await fetchImpl(`${apiUrl}${path}`, { headers });
       const remaining = response.headers.get("x-ratelimit-remaining");
-      if (remaining !== null) state.remaining = Number(remaining);
+      if (remaining !== null && counted) state.remaining = Number(remaining);
       if (response.ok) return response.json();
       const wait = Number(response.headers.get("retry-after"));
       const retryable = response.status >= 500 || ([403, 429].includes(response.status) && wait > 0 && wait <= 60);
       if (retryable && attempt < RETRIES) {
-        await sleep((wait > 0 ? wait : 2 ** (attempt + 1)) * 1000);
+        // A long Retry-After on a 5xx would outlast the job's timeout, so no wait is longer than a minute.
+        await sleep(Math.min(wait > 0 ? wait : 2 ** (attempt + 1), 60) * 1000);
         continue;
       }
       const body = await response.text();
       throw Object.assign(new Error(`GitHub API ${response.status} for ${path}: ${body.slice(0, 200)}`), { status: response.status });
     }
   }
+  const get = (path) => request(path, { counted: true });
   /** The core rate limit left; GitHub does not count this call against it. */
   async function rateLimitRemaining() {
-    const response = await fetchImpl(`${apiUrl}/rate_limit`, { headers });
-    if (!response.ok) throw Object.assign(new Error(`GitHub API ${response.status} for /rate_limit`), { status: response.status });
-    state.remaining = (await response.json()).resources.core.remaining;
+    state.remaining = (await request("/rate_limit", { counted: false })).resources.core.remaining;
     return state.remaining;
   }
   return { get, rateLimitRemaining, state, repo, reserve };
@@ -658,7 +666,7 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
   const reserve = github.reserve ?? 0;
   const available = await github.rateLimitRemaining();
   if (available < reserve + ESSENTIAL_CALLS) {
-    throw new Error(`Only ${available} API requests are left this hour; the report needs about ${ESSENTIAL_CALLS} and keeps ${reserve} for CI Gate and the other workflows. Run it later.`);
+    throw Object.assign(new Error(`Only ${available} API requests are left this hour; the report needs about ${ESSENTIAL_CALLS} and keeps ${reserve} for CI Gate and the other workflows.`), { status: "reserve" });
   }
   const repoInfo = await github.get(`/repos/${github.repo}`);
   const defaultBranch = repoInfo.default_branch;
@@ -811,8 +819,14 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const repo = options.repo || process.env.GITHUB_REPOSITORY || repoFromRemote(root);
   const github = createGitHub({ token: readToken(), repo, reserve: RATE_LIMIT_RESERVE });
-  const report = await collect({ github, root, log: (line) => process.stderr.write(`${line}\n`) });
-  const markdown = renderReport(report);
+  let markdown;
+  try {
+    markdown = renderReport(await collect({ github, root, log: (line) => process.stderr.write(`${line}\n`) }));
+  } catch (error) {
+    // Standing down to keep the budget is the report working as meant, so the job stays green.
+    if (error.status !== "reserve") throw error;
+    markdown = renderSkipped(error.message);
+  }
   if (options.summary) appendFileSync(resolve(options.summary), markdown);
   else process.stdout.write(markdown);
 }
