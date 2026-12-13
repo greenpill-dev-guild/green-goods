@@ -9,7 +9,9 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("@wagmi/core", () => ({
+  getBlock: vi.fn(async () => ({ number: 100n, timestamp: 1_750_000_000n })),
   getPublicClient: vi.fn(() => ({ readContract: vi.fn() })),
   getTransactionReceipt: vi.fn(async () => ({ status: "success" })),
 }));
