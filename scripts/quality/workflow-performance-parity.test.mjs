@@ -1334,7 +1334,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     else assert.match(schedule, cron, file);
     assert.match(source, /workflow_dispatch:\s*\{\}/, `${file} can be run by hand`);
     // Not a merge blocker: no pull request or push trigger, and CI Gate never expects it.
-    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push):/m, `${file} must stay off pull requests`);
+    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push|workflow_run):/m, `${file} must stay off pull requests`);
+    assert.doesNotMatch(source, /^on:[ \t]*\S/m, `${file} lists its triggers as a block the check above can read`);
     const name = source.match(/^name: (.+)$/m)[1];
     assert.ok(!Object.hasOwn(workflowRules, name), `CI Gate must not wait for ${name}`);
     const granted = source.match(/^permissions:\n((?:[ ]{2}\S.*\n)+)\n/m)?.[1].trim().split(/\n\s*/);

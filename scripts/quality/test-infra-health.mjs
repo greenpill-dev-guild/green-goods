@@ -31,12 +31,18 @@ const API_RESULT_CAP = 1000;
 // Ranges are not halved below an hour; an hour with more runs is read in part, and the report says so.
 const MIN_RANGE_MS = 60 * 60 * 1000;
 // Job records cost one call per run; above this the week's runs are sampled evenly per workflow.
-// The workflow's token shares 1,000 requests an hour with every other workflow in the repository.
-export const JOB_CALL_CAP = 300;
-// Job calls stop when the rate limit has this few requests left, and the report says so.
-const RATE_LIMIT_FLOOR = 100;
-// Pages of 100 runs read per scheduled workflow when looking for its last pass.
+export const JOB_CALL_CAP = 150;
+// The workflow's token shares 1,000 requests an hour with every other workflow in the repository,
+// CI Gate's polling among them. No call is made with fewer than this many requests left.
+export const RATE_LIMIT_RESERVE = 500;
+// The report's calls other than job records: run listings, lanes, pull requests (about 200 in December 2026).
+const ESSENTIAL_CALLS = 250;
+// Job reads stop this far above the reserve, so the reads that follow them still fit.
+const JOB_READ_MARGIN = 50;
+// Pages of 100 scheduled runs read per workflow when looking for its last pass.
 const LANE_PAGES = 3;
+// A 5xx, or a secondary rate limit that names its wait, is retried this many times.
+const RETRIES = 2;
 // Merged pull requests the test-to-source ratio reads.
 export const CHURN_PULL_COUNT = 30;
 const JOB_FETCH_CONCURRENCY = 4;
@@ -71,6 +77,11 @@ export function md(text) {
   return String(text ?? "")
     .replace(/[\r\n]+/g, " ")
     .replace(/([\\`*_{}[\]()<>#+!|~])/g, "\\$1");
+}
+
+/** API or file text as an inline code span: escapes do not work inside one, so only the table pipe is escaped. */
+export function code(text) {
+  return `\`${String(text ?? "").replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
 }
 
 /** Nearest-rank percentile of a list of numbers; null for an empty list. */
@@ -129,9 +140,9 @@ export function feedbackTimes(runs, names) {
 // Events whose reruns say something about test lanes; comment- and review-triggered runs are left out.
 export const FLAKE_EVENTS = ["pull_request", "push"];
 
-/** Completed pull request and push runs whose latest attempt is above 1 and ended green, by workflow. */
+/** Pull request and push runs that succeeded or failed, and those whose latest attempt is above 1 and ended green. */
 export function flakeSignal(runs) {
-  const completed = runs.filter((run) => run.status === "completed" && FLAKE_EVENTS.includes(run.event));
+  const completed = runs.filter((run) => run.status === "completed" && FINISHED.has(run.conclusion) && FLAKE_EVENTS.includes(run.event));
   const reruns = completed.filter((run) => (run.run_attempt ?? 1) > 1 && run.conclusion === "success");
   const byWorkflow = new Map();
   for (const run of reruns) byWorkflow.set(run.name, (byWorkflow.get(run.name) ?? 0) + 1);
@@ -146,12 +157,14 @@ export function flakeSignal(runs) {
 /**
  * The read of a workflow file the report needs: its name, its cron lines, and the step names that
  * use a setup action. A line scanner, not a YAML parser: it reads `name:`, `schedule:` crons and
- * each `steps:` item's `name:` and `uses:` keys, which is all the repository's workflows use.
+ * each `steps:` item's `name:` and `uses:` keys, which is all the repository's workflows use. A job
+ * that calls a reusable workflow (`uses:` at job level) has its steps elsewhere, so it is flagged.
  */
 export function parseWorkflow(source) {
   const lines = source.split(/\r?\n/);
   const name = unquote(lines.find((line) => /^name:\s*\S/.test(line))?.replace(/^name:\s*/, "") ?? "");
   const crons = [...source.matchAll(/^\s*-\s*cron:\s*["']?([^"'\n]+?)["']?\s*$/gm)].map(([, cron]) => cron);
+  const callsReusable = /^ {4}uses:\s*\S/m.test(source);
   const steps = [];
   let stepsIndent = null;
   let step = null;
@@ -188,7 +201,7 @@ export function parseWorkflow(source) {
     if (step && key && key[1].length === itemIndent + 2) setStepKey(step, key[2], key[3]);
   }
   flush();
-  return { name, crons, steps };
+  return { name, crons, steps, callsReusable };
 }
 
 function setStepKey(step, key, value) {
@@ -219,15 +232,15 @@ function stepSeconds(item) {
   return Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 1000 : 0;
 }
 
-/** A run's job seconds across every attempt, and the part spent in setup steps. */
+/** A run's job seconds across every attempt, and the part spent in setup steps; setup is null when its step names are unknown. */
 export function jobTime(jobs, setupNames) {
   let total = 0;
   let setup = 0;
   for (const job of jobs) {
     total += stepSeconds(job);
-    for (const step of job.steps ?? []) if (setupNames.has(step.name)) setup += stepSeconds(step);
+    if (setupNames) for (const step of job.steps ?? []) if (setupNames.has(step.name)) setup += stepSeconds(step);
   }
-  return { total, setup };
+  return { total, setup: setupNames ? setup : null };
 }
 
 /** Halve [start, end) at a whole second, for a range the API cannot list in one query. */
@@ -277,14 +290,24 @@ export function runnerTime(samples) {
   const rows = samples.map(({ name, runs, timings }) => {
     const read = timings.length;
     const total = timings.reduce((sum, timing) => sum + timing.total, 0);
-    const setup = timings.reduce((sum, timing) => sum + timing.setup, 0);
+    const setupKnown = timings.every((timing) => timing.setup !== null);
+    const setup = timings.reduce((sum, timing) => sum + (timing.setup ?? 0), 0);
     const measured = read === runs;
     const minutes = read === 0 ? null : measured ? total / 60 : (total / read / 60) * runs;
-    return { name, runs, read, measured, minutes, setupShare: total === 0 ? null : setup / total };
+    return { name, runs, read, measured, minutes, setupShare: total === 0 || !setupKnown ? null : setup / total };
   });
   rows.sort((a, b) => (b.minutes ?? -1) - (a.minutes ?? -1) || a.name.localeCompare(b.name));
-  const total = rows.reduce((sum, row) => sum + (row.minutes ?? 0), 0);
-  return { rows, total, measured: rows.every((row) => row.measured) };
+  const counted = rows.filter((row) => row.minutes !== null);
+  const total = counted.reduce((sum, row) => sum + row.minutes, 0);
+  const estimated = counted.filter((row) => !row.measured).length;
+  return {
+    rows,
+    total,
+    measured: estimated === 0 && counted.length === rows.length,
+    // Which label the total takes: "measured", "estimated" (every counted row) or "part estimated".
+    totalKind: estimated === 0 ? "measured" : estimated === counted.length ? "estimated" : "part estimated",
+    unread: rows.length - counted.length,
+  };
 }
 
 /**
@@ -394,7 +417,7 @@ export function renderReport(report) {
   out.push("# Test infrastructure health", "");
   out.push(
     `Week of ${range} (UTC, ${WINDOW_DAYS} days to ${window.end.slice(0, 16).replace("T", " ")}), compared with the ${WINDOW_DAYS} days before. ` +
-      `Runs with the \`pull_request\` event, and runs of any event on \`${md(window.defaultBranch)}\` (pushes, schedules, and runs started by comments and reviews, which run on the default branch). Read from ${md(window.repo)} at ${md(window.head.slice(0, 12))}.`,
+      `Runs with the \`pull_request\` event, and runs of any event on ${code(window.defaultBranch)} (pushes, schedules, and runs started by comments and reviews, which run on the default branch). Read from ${md(window.repo)} at ${md(window.head.slice(0, 12))}.`,
     "",
   );
 
@@ -421,9 +444,9 @@ export function renderReport(report) {
 
   out.push("## Flake signal", "");
   out.push(
-    `Completed pull request and push runs whose latest attempt is above 1 and ended green: ${flake.greenReruns} of ${flake.completed} (${percent(flake.share)}); ` +
+    `Pull request and push runs that succeeded or failed, and of those the ones whose latest attempt is above 1 and ended green: ${flake.greenReruns} of ${flake.completed} (${percent(flake.share)}); ` +
       `the week before, ${previousFlake.greenReruns} of ${previousFlake.completed} (${percent(previousFlake.share)}). ` +
-      "Runs started by comments and reviews are left out. A run rerun by hand for another reason (CI Gate re-checked after a fix elsewhere) counts too.",
+      "Cancelled and skipped runs, and runs started by comments and reviews, are left out. A run rerun by hand for another reason (CI Gate re-checked after a fix elsewhere) counts too.",
     "",
   );
   if (flake.byWorkflow.length) {
@@ -432,17 +455,17 @@ export function renderReport(report) {
 
   out.push("## Scheduled lanes", "");
   out.push(
-    "Every workflow file with a `schedule:` trigger, from its scheduled and manual runs on any branch (cancelled and skipped runs passed over), " +
-      `reading up to ${LANE_PAGES * 100} runs per workflow.`,
+    `Every workflow file with a \`schedule:\` trigger, from its scheduled and manual runs on ${code(window.defaultBranch)} (cancelled and skipped runs passed over), ` +
+      `reading up to ${LANE_PAGES * 100} scheduled runs and the last 100 manual ones per workflow. A workflow this checkout adds shows as not on GitHub yet until it reaches the default branch.`,
     "",
   );
   out.push("| Workflow | Cron (UTC) | Last result | Failures in a row | Last passed |", "| --- | --- | --- | ---: | --- |");
   for (const lane of lanes) {
     const status = lane.status;
-    const last = status.last ? `${status.last} (${day(status.lastAt)})` : "no runs";
+    const last = status.last ? `${status.last} (${day(status.lastAt)})` : lane.registered === false ? "not on GitHub yet" : "no runs";
     const streak = status.passFound || status.streak === 0 ? String(status.streak) : `${status.streak} or more`;
     const lastPass = status.lastPassAt ? day(status.lastPassAt) : status.read ? `not in ${status.read} runs read` : "n/a";
-    out.push(`| ${md(lane.name)} | ${lane.crons.map((cron) => `\`${md(cron)}\``).join(", ")} | ${last} | ${streak} | ${lastPass} |`);
+    out.push(`| ${md(lane.name)} | ${lane.crons.map(code).join(", ")} | ${last} | ${streak} | ${lastPass} |`);
   }
   out.push("");
 
@@ -456,7 +479,7 @@ export function renderReport(report) {
   out.push(
     "Setup share is the part of job time spent in steps that use `" +
       SETUP_ACTIONS.join("`, `") +
-      "`, named as the workflow file names them (or `Run <action>` when unnamed), plus their `Post` steps. GitHub's own `Set up job` and `Complete job` steps are not counted.",
+      "`, named as the workflow file names them (or `Run <action>` when unnamed), plus their `Post` steps. GitHub's own `Set up job` and `Complete job` steps are not counted. It is n/a where the steps are not in a workflow file here: a job that calls a reusable workflow, or GitHub's own dynamic runs such as CodeQL.",
     "",
   );
   out.push("| Workflow | Runs | Runs read | Runner minutes | Setup share |", "| --- | ---: | ---: | ---: | ---: |");
@@ -464,11 +487,12 @@ export function renderReport(report) {
     const value = row.minutes === null ? "n/a" : `${Math.round(row.minutes)}${row.measured ? "" : " (estimated)"}`;
     out.push(`| ${md(row.name)} | ${row.runs} | ${row.read} | ${value} | ${percent(row.setupShare)} |`);
   }
-  out.push(`| **Total** | ${runner.rows.reduce((sum, row) => sum + row.runs, 0)} | ${runner.rows.reduce((sum, row) => sum + row.read, 0)} | ${Math.round(runner.total)}${runner.measured ? "" : " (part estimated)"} | |`, "");
+  out.push(`| **Total** | ${runner.rows.reduce((sum, row) => sum + row.runs, 0)} | ${runner.rows.reduce((sum, row) => sum + row.read, 0)} | ${Math.round(runner.total)}${runner.totalKind === "measured" ? "" : ` (${runner.totalKind})`} | |`, "");
+  if (runner.unread) out.push(`The total leaves out ${runner.unread} workflow${runner.unread === 1 ? "" : "s"} with no run read.`, "");
 
   out.push("## Suite shape", "");
   out.push(
-    `Tracked files at this commit and at ${md(suite.previousRef ? suite.previousRef.slice(0, 12) : "n/a")}, the last \`${md(window.defaultBranch)}\` commit before the week began. ` +
+    `Tracked files at this commit and at ${md(suite.previousRef ? suite.previousRef.slice(0, 12) : "n/a")}, the last ${code(window.defaultBranch)} commit before the week began. ` +
       "Tests are `*.test.*` and `*.spec.*` JavaScript and TypeScript files and Foundry `*.t.sol` files; stories are `*.stories.*` files.",
     "",
   );
@@ -478,12 +502,12 @@ export function renderReport(report) {
   out.push("Shrink-only baselines, entries counted as each file's unit (a count of findings adds its number, a listed name adds one):", "");
   out.push("| Baseline | Unit | Now | The week before |", "| --- | --- | ---: | ---: |");
   for (const baseline of baselines) {
-    out.push(`| \`${md(baseline.path)}\` | ${baseline.unit} | ${baseline.current} | ${baseline.previous ?? "n/a"} |`);
+    out.push(`| ${code(baseline.path)} | ${baseline.unit} | ${baseline.current} | ${baseline.previous ?? "n/a"} |`);
   }
   out.push("");
   if (churn) {
     out.push(
-      `Added test lines to added source lines over the last ${churn.pulls} pull requests merged into \`${md(window.defaultBranch)}\`, each diffed against its merge's first parent and sorted by \`summarize-test-churn.mjs\`: ` +
+      `Added test lines to added source lines over the last ${churn.pulls} pull requests merged into ${code(window.defaultBranch)}, each diffed against its merge's first parent and sorted by \`summarize-test-churn.mjs\`: ` +
         `${churn.ratio === null ? "n/a" : churn.ratio.toFixed(2)} (${churn.testAdded} test / ${churn.sourceAdded} source).`,
       "",
     );
@@ -499,27 +523,46 @@ export function renderReport(report) {
 
 // ---------------------------------------------------------------- the API and checkout layer
 
-export function createGitHub({ token, repo, fetchImpl = fetch, apiUrl = "https://api.github.com" }) {
-  const state = { calls: 0, remaining: null, reset: null };
+/**
+ * A read-only GitHub client that counts its calls, refuses any call once the rate limit is below
+ * `reserve`, and retries a 5xx or a secondary rate limit that names a short wait.
+ */
+export function createGitHub({ token, repo, reserve = 0, fetchImpl = fetch, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), apiUrl = "https://api.github.com" }) {
+  const state = { calls: 0, remaining: null };
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "User-Agent": "test-infra-health",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
   async function get(path) {
-    state.calls += 1;
-    const response = await fetchImpl(`${apiUrl}${path}`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token}`,
-        "User-Agent": "test-infra-health",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-    });
-    const remaining = response.headers.get("x-ratelimit-remaining");
-    if (remaining !== null) state.remaining = Number(remaining);
-    if (!response.ok) {
+    for (let attempt = 0; ; attempt += 1) {
+      if (state.remaining !== null && state.remaining < reserve) {
+        throw Object.assign(new Error(`Stopped with ${state.remaining} API requests left, under the ${reserve} kept for CI Gate and the other workflows`), { status: "reserve" });
+      }
+      state.calls += 1;
+      const response = await fetchImpl(`${apiUrl}${path}`, { headers });
+      const remaining = response.headers.get("x-ratelimit-remaining");
+      if (remaining !== null) state.remaining = Number(remaining);
+      if (response.ok) return response.json();
+      const wait = Number(response.headers.get("retry-after"));
+      const retryable = response.status >= 500 || ([403, 429].includes(response.status) && wait > 0 && wait <= 60);
+      if (retryable && attempt < RETRIES) {
+        await sleep((wait > 0 ? wait : 2 ** (attempt + 1)) * 1000);
+        continue;
+      }
       const body = await response.text();
-      throw new Error(`GitHub API ${response.status} for ${path}: ${body.slice(0, 200)}`);
+      throw Object.assign(new Error(`GitHub API ${response.status} for ${path}: ${body.slice(0, 200)}`), { status: response.status });
     }
-    return response.json();
   }
-  return { get, state, repo };
+  /** The core rate limit left; GitHub does not count this call against it. */
+  async function rateLimitRemaining() {
+    const response = await fetchImpl(`${apiUrl}/rate_limit`, { headers });
+    if (!response.ok) throw Object.assign(new Error(`GitHub API ${response.status} for /rate_limit`), { status: response.status });
+    state.remaining = (await response.json()).resources.core.remaining;
+    return state.remaining;
+  }
+  return { get, rateLimitRemaining, state, repo, reserve };
 }
 
 async function listRuns(github, filter, start, end, notes) {
@@ -538,7 +581,7 @@ async function listRuns(github, filter, start, end, notes) {
     runs.push(...body.workflow_runs);
   }
   if (first.total_count > runs.length) {
-    notes.push(`${createdRange(start, end)} (${filter}): the API listed ${runs.length} of ${first.total_count} runs, so that hour is read in part.`);
+    notes.push(`${createdRange(start, end)} (${filter}): the API listed ${runs.length} of ${first.total_count} runs, so that range is read in part.`);
   }
   return runs;
 }
@@ -612,6 +655,11 @@ async function churnOverPulls(github, root, defaultBranch, notes) {
 export async function collect({ github, root, now = new Date(), log = () => {} }) {
   const started = Date.now();
   const notes = [];
+  const reserve = github.reserve ?? 0;
+  const available = await github.rateLimitRemaining();
+  if (available < reserve + ESSENTIAL_CALLS) {
+    throw new Error(`Only ${available} API requests are left this hour; the report needs about ${ESSENTIAL_CALLS} and keeps ${reserve} for CI Gate and the other workflows. Run it later.`);
+  }
   const repoInfo = await github.get(`/repos/${github.repo}`);
   const defaultBranch = repoInfo.default_branch;
   const head = git(root, ["rev-parse", "HEAD"]).trim();
@@ -638,18 +686,29 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
   log("Reading scheduled lanes");
   const lanes = [];
   for (const workflow of workflows.filter((entry) => entry.crons.length)) {
+    // Scheduled and manual runs on the default branch only: a pull request run of a workflow that
+    // also has a cron (Shared) or a dispatch on a feature branch says nothing about the lane.
+    const base = `/repos/${github.repo}/actions/workflows/${encodeURIComponent(workflow.file)}/runs?branch=${encodeURIComponent(defaultBranch)}&status=completed&per_page=100`;
     const laneRuns = [];
-    for (let page = 1; page <= LANE_PAGES; page += 1) {
-      const body = await github.get(`/repos/${github.repo}/actions/workflows/${encodeURIComponent(workflow.file)}/runs?status=completed&per_page=100&page=${page}`);
-      laneRuns.push(...body.workflow_runs);
-      const status = laneStatus(laneRuns);
-      if (status.passFound || body.workflow_runs.length < 100) break;
+    let registered = true;
+    try {
+      laneRuns.push(...(await github.get(`${base}&event=workflow_dispatch`)).workflow_runs);
+      for (let page = 1; page <= LANE_PAGES; page += 1) {
+        const body = await github.get(`${base}&event=schedule&page=${page}`);
+        laneRuns.push(...body.workflow_runs);
+        if (body.workflow_runs.some((entry) => entry.conclusion === "success") || body.workflow_runs.length < 100) break;
+      }
+    } catch (error) {
+      // A workflow file GitHub has not seen on the default branch yet, such as one a pull request adds.
+      if (error.status !== 404) throw error;
+      registered = false;
     }
-    lanes.push({ name: workflow.name, crons: workflow.crons, status: laneStatus(laneRuns) });
+    laneRuns.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    lanes.push({ name: workflow.name, crons: workflow.crons, registered, status: laneStatus(laneRuns) });
   }
 
   log("Reading job records");
-  const setupByPath = new Map(workflows.map((workflow) => [workflow.path, setupStepNames(workflow.steps)]));
+  const setupByPath = new Map(workflows.filter((workflow) => !workflow.callsReusable).map((workflow) => [workflow.path, setupStepNames(workflow.steps)]));
   const completed = current.filter((run) => run.status === "completed");
   const byWorkflow = new Map();
   for (const run of completed) {
@@ -662,7 +721,7 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
   );
   let stoppedForRateLimit = 0;
   const timings = await mapLimit(toRead, JOB_FETCH_CONCURRENCY, async (run) => {
-    if (github.state.remaining !== null && github.state.remaining < RATE_LIMIT_FLOOR) {
+    if (github.state.remaining !== null && github.state.remaining < reserve + JOB_READ_MARGIN) {
       stoppedForRateLimit += 1;
       return null;
     }
@@ -672,9 +731,9 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
       jobs.push(...body.jobs);
       if (body.jobs.length < 100) break;
     }
-    return { name: run.name, ...jobTime(jobs, setupByPath.get(run.path) ?? new Set()) };
+    return { name: run.name, ...jobTime(jobs, setupByPath.get(run.path) ?? null) };
   });
-  if (stoppedForRateLimit) notes.push(`The API rate limit fell below ${RATE_LIMIT_FLOOR} requests, so ${stoppedForRateLimit} sampled runs were not read; their workflows are estimated from the runs that were.`);
+  if (stoppedForRateLimit) notes.push(`The API rate limit came near the ${reserve} requests kept for other workflows, so ${stoppedForRateLimit} sampled runs were not read; their workflows are estimated from the runs that were.`);
   const runner = runnerTime(
     [...byWorkflow].map(([name, list]) => ({ name, runs: list.length, timings: timings.filter((timing) => timing && timing.name === name) })),
   );
@@ -695,9 +754,9 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
 
   const leftOut = [
     "Local push-gate budget drift: gate receipts live on developer machines, not in the API.",
-    "Coverage headroom: Client, Admin and Shared hold their floors inside their pull request jobs without an artifact, and the only artifact with measured numbers is Coverage Nightly's contract summary, a zip this script does not unpack without a new dependency.",
+    "Coverage headroom: no CI artifact carries measured coverage against the floors except Coverage Nightly's contract summary, a zip this script does not unpack without a new dependency. Client and Admin apply their floors inside their test jobs, and Shared's shard artifacts hold raw Vitest blobs, not a summary.",
     "Runner time and setup share for the week before: one call per run would double the job reads.",
-    "Queue time before a job starts: job times start at `started_at`, so waiting for a runner is not counted.",
+    "Queue time on its own: job records carry it (`created_at` to `started_at`), but the report does not split it out yet. Feedback time includes it; runner minutes do not.",
   ];
   if (!churn) leftOut.push("Test-to-source added-line ratio: none of the merged pull requests' commits are in this checkout.");
 
@@ -751,7 +810,7 @@ async function main() {
   const root = resolve(import.meta.dirname, "../..");
   const options = parseArgs(process.argv.slice(2));
   const repo = options.repo || process.env.GITHUB_REPOSITORY || repoFromRemote(root);
-  const github = createGitHub({ token: readToken(), repo });
+  const github = createGitHub({ token: readToken(), repo, reserve: RATE_LIMIT_RESERVE });
   const report = await collect({ github, root, log: (line) => process.stderr.write(`${line}\n`) });
   const markdown = renderReport(report);
   if (options.summary) appendFileSync(resolve(options.summary), markdown);

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   allocateSample,
   churnRatio,
+  code,
   countEntries,
   createGitHub,
   createdRange,
@@ -92,6 +93,7 @@ test("the flake signal counts green reruns of pull request and push runs", () =>
     run({ run_attempt: 2, conclusion: "failure" }),
     run({ run_attempt: 2, event: "issue_comment", name: "Merge Gate" }),
     run({ run_attempt: 2, status: "in_progress", conclusion: null }),
+    run({ run_attempt: 2, conclusion: "cancelled" }),
     run({ event: "push", head_branch: "develop" }),
   ]);
   assert.equal(signal.completed, 5);
@@ -142,6 +144,8 @@ jobs:
 test("a workflow file gives its name, crons and steps", () => {
   const workflow = parseWorkflow(workflowSource);
   assert.equal(workflow.name, "Client");
+  assert.equal(workflow.callsReusable, false);
+  assert.equal(parseWorkflow("name: Caller\njobs:\n  call:\n    uses: ./.github/workflows/contracts.yml\n").callsReusable, true);
   assert.deepEqual(workflow.crons, ["17 6 * * *"]);
   assert.deepEqual(workflow.steps, [
     { name: "Checkout", uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" },
@@ -177,6 +181,8 @@ test("setup steps are the named or default names of setup actions, with their Po
     { started_at: null, completed_at: null, steps: [{ name: "Checkout", started_at: null, completed_at: null }] },
   ];
   assert.deepEqual(jobTime(jobs, names), { total: 600, setup: 35 });
+  // Without a workflow file's step names (a reusable workflow, a dynamic CodeQL run) setup is unknown, not zero.
+  assert.deepEqual(jobTime(jobs, null), { total: 600, setup: null });
 });
 
 test("the sample is spread evenly and the call budget split by run count", () => {
@@ -212,6 +218,16 @@ test("runner minutes are measured when every run was read and estimated from a s
   ]);
   assert.equal(time.total, 60);
   assert.equal(time.measured, false);
+  assert.equal(time.totalKind, "part estimated");
+  assert.equal(time.unread, 1);
+
+  const sampled = runnerTime([
+    { name: "Merge Gate", runs: 10, timings: [{ total: 60, setup: null }] },
+    { name: "Docs", runs: 4, timings: [{ total: 60, setup: 30 }] },
+  ]);
+  assert.equal(sampled.totalKind, "estimated");
+  assert.equal(sampled.rows.find((row) => row.name === "Merge Gate").setupShare, null);
+  assert.equal(runnerTime([{ name: "Docs", runs: 1, timings: [{ total: 60, setup: 30 }] }]).totalKind, "measured");
 });
 
 test("a lane's streak counts failures since its last pass, passing over cancelled and non-scheduled runs", () => {
@@ -281,6 +297,9 @@ test("API text is escaped before it reaches a Markdown table", () => {
   assert.equal(md("<img src=x>\n# heading"), "\\<img src=x\\> \\# heading");
   assert.equal(md("`code` *b* _i_"), "\\`code\\` \\*b\\* \\_i\\_");
   assert.equal(md(null), "");
+  // Escapes do not work inside a code span, so only the table pipe and a stray backtick change.
+  assert.equal(code("37 * * * *"), "`37 * * * *`");
+  assert.equal(code("feat/a_b|`x`"), "`feat/a_b\\|'x'`");
 });
 
 test("needs a look lists only what crosses a threshold", () => {
@@ -317,7 +336,10 @@ test("the report renders every section and lists what it leaves out", () => {
     feedback: [{ name: "Client", n: 2, p50: 4, p90: 6, previousP90: null, previousN: 0 }],
     flake,
     previousFlake: flake,
-    lanes: [{ name: "Slither Weekly", crons: ["41 5 * * 2"], status: { last: "success", lastAt: "2026-12-09T05:41:00Z", streak: 0, lastPassAt: "2026-12-09T05:41:00Z", passFound: true, read: 1 } }],
+    lanes: [
+      { name: "Slither Weekly", crons: ["41 5 * * 2"], registered: true, status: { last: "success", lastAt: "2026-12-09T05:41:00Z", streak: 0, lastPassAt: "2026-12-09T05:41:00Z", passFound: true, read: 1 } },
+      { name: "New Weekly", crons: ["29 4 * * 1"], registered: false, status: { last: null, lastAt: null, streak: 0, lastPassAt: null, passFound: false, read: 0 } },
+    ],
     runner: runnerTime([{ name: "Client", runs: 2, timings: [{ total: 600, setup: 60 }, { total: 600, setup: 60 }] }]),
     suite: { current: { tests: 10, stories: 2 }, previous: null, previousRef: null },
     baselines: [{ path: "scripts/data/knip-baseline.json", unit: "findings", current: 5, previous: 5 }],
@@ -334,8 +356,32 @@ test("the report renders every section and lists what it leaves out", () => {
   assert.match(markdown, /\| CI Gate \| 3 \| 5\.0 min \| 8\.0 min \| 7\.0 min \(2\) \| \+14% \|/);
   assert.match(markdown, /\| Client \| 2 \| 2 \| 20 \| 10\.0% \|/);
   assert.match(markdown, /0\.38 \(38 test \/ 100 source\)/);
+  assert.match(markdown, /\| New Weekly \| `29 4 \* \* 1` \| not on GitHub yet \| 0 \| n\/a \|/);
   assert.match(markdown, /_12 API calls, 3 s\._/);
   assert.doesNotMatch(markdown, /\u2014/, "no em dash in the report");
+});
+
+const reply = (status, remaining, body = {}, extra = {}) => ({
+  ok: status < 400,
+  status,
+  headers: new Headers({ "x-ratelimit-remaining": String(remaining), ...extra }),
+  json: async () => body,
+  text: async () => JSON.stringify(body),
+});
+
+test("the API client keeps its reserve and retries a 5xx or a short secondary limit", async () => {
+  const responses = [reply(502, 900), reply(403, 899, {}, { "retry-after": "3" }), reply(200, 898, { ok: 1 }), reply(200, 499, { ok: 2 })];
+  const waits = [];
+  const github = createGitHub({ token: "t", repo: "owner/repo", reserve: 500, fetchImpl: async () => responses.shift(), sleep: async (ms) => waits.push(ms) });
+  assert.deepEqual(await github.get("/a"), { ok: 1 });
+  assert.deepEqual(waits, [2000, 3000]);
+  assert.deepEqual(await github.get("/b"), { ok: 2 });
+  await assert.rejects(github.get("/c"), { status: "reserve", message: /499 API requests left, under the 500 kept/ });
+  assert.equal(github.state.calls, 4);
+
+  const blocked = createGitHub({ token: "t", repo: "owner/repo", fetchImpl: async () => reply(403, 0, { message: "API rate limit exceeded" }), sleep: async () => {} });
+  await assert.rejects(blocked.get("/d"), { status: 403 });
+  assert.equal(blocked.state.calls, 1, "a primary limit without a short wait is not retried");
 });
 
 test("the API client counts calls, tracks the rate limit and fails on an error status", async () => {
@@ -353,7 +399,7 @@ test("the API client counts calls, tracks the rate limit and fails on an error s
     },
   });
   assert.deepEqual(await github.get("/repos/owner/repo"), { ok: 1 });
-  await assert.rejects(github.get("/repos/owner/repo/actions/runs"), /GitHub API 403 .*rate limited/);
+  await assert.rejects(github.get("/repos/owner/repo/actions/runs"), { status: 403, message: /GitHub API 403 .*rate limited/ });
   assert.deepEqual(requests.map((request) => request.url), ["https://api.github.com/repos/owner/repo", "https://api.github.com/repos/owner/repo/actions/runs"]);
   assert.equal(requests[0].auth, "Bearer t");
   assert.equal(github.state.calls, 2);
