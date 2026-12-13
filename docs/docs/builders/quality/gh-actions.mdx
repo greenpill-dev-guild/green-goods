@@ -31,11 +31,12 @@ generated_from:
   - .github/workflows/shared.yml
   - .github/workflows/slither-weekly.yml
   - .github/workflows/supply-chain-guardrails.yml
+  - .github/workflows/test-infra-health-weekly.yml
   - .github/workflows/webkit-nightly.yml
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:64c2f6a68622ba4716e21a212ce6c12ea4ad0a8e6c883f0106e120a1e565b56a"
+source_digest: "sha256:5f41c64018dcabf9093a8dcc203743b993b76a58eb9955210d9ad038247bbdd5"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -61,6 +62,7 @@ source_of_truth:
   - .github/workflows/shared.yml
   - .github/workflows/slither-weekly.yml
   - .github/workflows/supply-chain-guardrails.yml
+  - .github/workflows/test-infra-health-weekly.yml
   - .github/workflows/webkit-nightly.yml
   - package.json
   - scripts/data/validation-policy.json
@@ -72,7 +74,7 @@ import {CopyCommand} from "@site/src/components/docs";
 
 # CI & GitHub Actions
 
-25 workflows run the repository's continuous integration. Only CI Gate is a required status: the per-package workflows are path-filtered, so each runs only when its files change and the gate waits for exactly the set a pull request should trigger. Scheduled and manual workflows cover the slow or operator-driven checks that do not belong on every pull request. Purpose and use case come from `scripts/data/workflow-catalog.json`; triggers and jobs are read from the workflow files, and this page says nothing about whether a run is currently passing.
+26 workflows run the repository's continuous integration. Only CI Gate is a required status: the per-package workflows are path-filtered, so each runs only when its files change and the gate waits for exactly the set a pull request should trigger. Scheduled and manual workflows cover the slow or operator-driven checks that do not belong on every pull request. Purpose and use case come from `scripts/data/workflow-catalog.json`; triggers and jobs are read from the workflow files, and this page says nothing about whether a run is currently passing.
 
 ## Workflows
 
@@ -102,6 +104,7 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both. | pull requests that touch its paths (13 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
 | [Slither Weekly](#slither-weekly) | Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning. | a schedule (`41 5 * * 2` UTC); manual dispatch | No |
 | [Supply Chain Guardrails](#supply-chain-guardrails) | Six lanes over the repository's own safety surfaces: formatting on every run; dead code on every run, holding knip's findings to their shrink-only baseline, since knip reads workflows, hooks and tool configs as well as code; regrowth on every pull request and develop push, failing comments the purge removed and report-style markdown that a change adds; the supply-chain audit of manifests, lockfiles, and the release-age rule; guidance integrity (agent guidance, skill contracts, immutable plan reports, the QA test ID ledger, test quality, and plan hub validation); and workflow performance parity, which pins the validation selector, the git hooks, and the package test configurations. | pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Test Infra Health Weekly](#test-infra-health-weekly) | Reads the GitHub Actions API and writes a test-infrastructure health report to the job summary: CI Gate and package workflow feedback times, green reruns, scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only baselines, each with its window and sample size. It blocks nothing and writes nothing back. | a schedule (`29 4 * * 1` UTC); manual dispatch | No |
 | [WebKit Nightly](#webkit-nightly) | Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker. | a schedule (`17 6 * * *` UTC); manual dispatch | No |
 
 ### Admin {#admin}
@@ -343,6 +346,16 @@ Six lanes over the repository's own safety surfaces: formatting on every run; de
 - **Jobs:** `audit`, `changes`, `guidance`, `parity`, `repository-checks`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/supply-chain-guardrails.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/supply-chain-guardrails.yml)
+
+### Test Infra Health Weekly {#test-infra-health-weekly}
+
+Reads the GitHub Actions API and writes a test-infrastructure health report to the job summary: CI Gate and package workflow feedback times, green reruns, scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only baselines, each with its window and sample size. It blocks nothing and writes nothing back.
+
+- **Use it when:** Weekly on develop, Mondays at 04:29 UTC, or on demand to see how the test infrastructure is doing.
+- **Runs on:** a schedule (`29 4 * * 1` UTC); manual dispatch.
+- **Jobs:** `report`.
+- **Required status:** no, and the CI Gate never waits for it: it has no pull request path rule.
+- **File:** [.github/workflows/test-infra-health-weekly.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/test-infra-health-weekly.yml)
 
 ### WebKit Nightly {#webkit-nightly}
 

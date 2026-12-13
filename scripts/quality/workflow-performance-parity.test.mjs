@@ -623,7 +623,7 @@ test("test churn summary is informational in the existing Supply Chain workflow"
   const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  # Formatting, dead code and regrowth"));
   assert.match(changesJob, /name: Summarize test and source changes\n\s+if: github\.event_name == 'pull_request'\n\s+continue-on-error: true/);
   assert.match(changesJob, /node scripts\/quality\/summarize-test-churn\.mjs/);
-  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs/);
+  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs scripts\/quality\/test-infra-health\.test\.mjs\n/);
 });
 
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
@@ -1319,6 +1319,11 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     "webkit-nightly.yml": /^\d+ \d+ \* \* \*$/,
     "slither-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
     "lighthouse-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+    "test-infra-health-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+  };
+  // Every lane reads only; the health report also reads runs, jobs and merged pull requests.
+  const permissions = {
+    "test-infra-health-weekly.yml": ["actions: read", "contents: read", "pull-requests: read"],
   };
   const { workflowRules } = JSON.parse(read("scripts/data/validation-policy.json"));
   for (const [file, cron] of Object.entries(lanes)) {
@@ -1332,7 +1337,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push):/m, `${file} must stay off pull requests`);
     const name = source.match(/^name: (.+)$/m)[1];
     assert.ok(!Object.hasOwn(workflowRules, name), `CI Gate must not wait for ${name}`);
-    assert.match(source, /^permissions:\n\s+contents: read\n\n/m, `${file} reads only`);
+    const granted = source.match(/^permissions:\n((?:[ ]{2}\S.*\n)+)\n/m)?.[1].trim().split(/\n\s*/);
+    assert.deepEqual(granted, permissions[file] ?? ["contents: read"], `${file} reads only`);
   }
 
   const webkit = read(".github/workflows/webkit-nightly.yml");
@@ -1366,6 +1372,14 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)$/gm)].map(([, app]) => app), ["client", "admin"]);
   assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\}/);
   assert.match(lighthouse, />> "\$GITHUB_STEP_SUMMARY"/);
+
+  // Advisory: the report goes to the summary, its own tests run first, and the only credential is the default token.
+  const health = read(".github/workflows/test-infra-health-weekly.yml");
+  assert.match(health, /run: node --test scripts\/quality\/test-infra-health\.test\.mjs\n/);
+  assert.match(health, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n\s+run: node scripts\/quality\/test-infra-health\.mjs --summary "\$GITHUB_STEP_SUMMARY"\n/);
+  assert.doesNotMatch(health, /secrets\.|continue-on-error|: write/);
+  // Suite counts, baselines and merged pull request diffs come from history.
+  assert.match(health, /fetch-depth: 0\n\s+persist-credentials: false\n/);
 });
 
 test("Client and Admin builds hold their bundle budget in Lint And Build", () => {
