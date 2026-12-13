@@ -201,6 +201,46 @@ test("Supply Chain classifies format, guidance, audit, and parity work independe
   assert.match(source, /node scripts\/quality\/classify-supply-chain-changes\.mjs/);
 });
 
+test("Indexer handler tests, lint and build share one install and keep every step", () => {
+  const source = read(".github/workflows/indexer.yml");
+  const job = source.slice(source.indexOf("  test-lint-build:"), source.indexOf("\n  contract-events:\n"));
+  assert.match(job, /test-lint-build:\s*\n\s+name: Test, Lint And Build/);
+  assert.equal(job.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 1);
+  // The source-structure check diffs against its base ref, so the checkout needs full history.
+  assert.match(job, /fetch-depth: 0/);
+  // Only this job and the contract-event replay install: the handler tests no longer pay for their own.
+  assert.equal(source.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 2);
+  assert.doesNotMatch(source, /\n  (?:test|lint-build):\n/);
+
+  // Cheap checks first; each runs after an earlier failure, and the tests need their own codegen.
+  const afterSetup = /if: \$\{\{ !cancelled\(\) && steps\.setup\.outcome == 'success' \}\}/;
+  const steps = [
+    ["Check source structure", /run: node scripts\/quality\/check-source-structure\.js/, afterSetup],
+    ["Check indexing boundary", /run: bun run check:indexing-boundary/, afterSetup],
+    ["Run indexer lint", /run: bun run lint/, afterSetup],
+    ["Build indexer", /run: bun run build/, afterSetup],
+    ["Generate indexer code", /run: bun run codegen/, afterSetup],
+    [
+      "Run indexer tests with coverage",
+      /run: bun run test --scope handlers --coverage --reporter text --reporter json\n\s+env:\n\s+CI: true/,
+      /if: \$\{\{ !cancelled\(\) && steps\.codegen\.outcome == 'success' \}\}/,
+    ],
+  ];
+  let previous = -1;
+  for (const [step, command, trigger] of steps) {
+    const index = job.indexOf(`- name: ${step}\n`);
+    assert.ok(index > previous, `${step} must follow the step before it`);
+    previous = index;
+    const block = job.slice(index).split("\n      - name:")[0];
+    assert.match(block, command, step);
+    assert.match(block, trigger, step);
+    if (step !== "Check source structure") assert.match(block, /working-directory: packages\/indexer/, step);
+  }
+  assert.match(job, /- name: Generate indexer code\n\s+id: codegen\n/);
+  assert.match(job, /SOURCE_STRUCTURE_BASE_REF: \$\{\{ github\.event_name == 'pull_request' &&/);
+  assert.equal(job.match(/\n      - name: /g)?.length, steps.length + 2);
+});
+
 test("the parity job runs for every file its suites read or import", () => {
   const suite = read("scripts/quality/workflow-performance-parity.test.mjs");
   const job = read(".github/workflows/supply-chain-guardrails.yml").match(
