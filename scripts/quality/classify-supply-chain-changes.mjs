@@ -67,6 +67,8 @@ const parityExact = new Set([
   "scripts/quality/select-validation.test.mjs",
   "scripts/quality/summarize-test-churn.mjs",
   "scripts/quality/summarize-test-churn.test.mjs",
+  "scripts/quality/test-infra-health.mjs",
+  "scripts/quality/test-infra-health.test.mjs",
   "scripts/quality/workflow-performance-parity.test.mjs",
   // The package configurations whose shapes the parity suite locks.
   "packages/admin/package.json",
