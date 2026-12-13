@@ -414,7 +414,7 @@ const confirmNewAccountArgs: SplashStoryArgs = {
   login: () => {},
   buttonLabel: "Create New Account",
   infoMessage: "No account is named marja. This phone has the account maria. Create a new account?",
-  tertiaryAction: { label: "Check the Name", onClick: () => {} },
+  tertiaryAction: { label: "Back", onClick: () => {} },
 };
 
 export const ConfirmNewAccount: Story = {

@@ -20,6 +20,10 @@
   ],
   "headers": [
     {
+      "source": "/.well-known/webauthn",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+    },
+    {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "alpha.greengoods.app" }],
       "headers": [
@@ -315,7 +319,7 @@
       "destination": "https://green-goods-agent-staging.fly.dev/api/beta/sponsorship/challenge"
     },
     {
-      "source": "/:path((?!assets/).*)",
+      "source": "/:path((?!assets/|\\.well-known/webauthn$).*)",
       "destination": "/index.html"
     }
   ]

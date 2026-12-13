@@ -1,0 +1,13 @@
+{
+  "origins": [
+    "https://greengoods.app",
+    "https://www.greengoods.app",
+    "https://beta.greengoods.app",
+    "https://staging.greengoods.app",
+    "https://admin.greengoods.app",
+    "https://hub.greengoods.app",
+    "https://beta.admin.greengoods.app",
+    "https://beta.hub.greengoods.app",
+    "https://staging-admin.greengoods.app"
+  ]
+}

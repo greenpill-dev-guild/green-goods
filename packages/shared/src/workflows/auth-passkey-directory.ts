@@ -126,6 +126,31 @@ export async function signInWithDirectory(
   );
   if (!rpId || credentials.length === 0) return null;
 
+  const { held, response } = await assertListedPasskey(adapters, credentials, rpId);
+  const remembered = adapters.session.getStoredCredential();
+  return {
+    accountProfile: parsePasskeyDirectoryAccountProfile(held.accountProfile),
+    credential: {
+      id: held.id,
+      signingId: response.id,
+      publicKey: held.publicKey,
+      raw: response as P256Credential["raw"],
+    },
+    userName: context.userName,
+    rpId,
+    // An account is its exact ID string with its key: Kernel hashes the string, so the other
+    // spelling of the same passkey is another account, and signing in to it is a switch.
+    switchingAccounts: remembered
+      ? remembered.id !== held.id ||
+        keyCoordinates(remembered.publicKey) !== keyCoordinates(held.publicKey)
+      : false,
+  };
+}
+
+/** Ask for a listed credential and check its signature before opening the account. */
+export async function assertListedPasskey<
+  CredentialRecord extends Pick<PasskeyDirectoryCredential, "id" | "signingId" | "publicKey">,
+>(adapters: PasskeyAdapters, credentials: CredentialRecord[], rpId: string) {
   const challenge = adapters.randomChallenge();
   const response = await adapters.getWebAuthnCredential({
     publicKey: {
@@ -153,22 +178,5 @@ export async function signInWithDirectory(
     (await adapters.verifyAssertion({ response, publicKey: held.publicKey, challenge, rpId }));
   if (!held || !verified) throw new Error("Passkey server authentication failed");
 
-  const remembered = adapters.session.getStoredCredential();
-  return {
-    accountProfile: parsePasskeyDirectoryAccountProfile(held.accountProfile),
-    credential: {
-      id: held.id,
-      signingId: response.id,
-      publicKey: held.publicKey,
-      raw: response as P256Credential["raw"],
-    },
-    userName: context.userName,
-    rpId,
-    // An account is its exact ID string with its key: Kernel hashes the string, so the other
-    // spelling of the same passkey is another account, and signing in to it is a switch.
-    switchingAccounts: remembered
-      ? remembered.id !== held.id ||
-        keyCoordinates(remembered.publicKey) !== keyCoordinates(held.publicKey)
-      : false,
-  };
+  return { held, response };
 }
