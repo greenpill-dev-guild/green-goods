@@ -91,11 +91,16 @@ Five habits keep the suite small and its proof honest:
   missing tool fails it. `runIf` has the opposite sense, so it ORs the flag in:
   `it.runIf(hasFfmpeg || requireFfmpeg)`. The flag counts only as a whole term of the outermost
   chain, not nested in brackets or compared, and only when the file declares that name once, with
-  `const`. A test that is meant to stay off in CI (a live RPC, a model download, a
-  local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` on the skip, the line
-  above it, or the declaration its condition reads. `test-quality` fails any other `skipIf`,
-  `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue, owner and
-  expiry.
+  `const`, and uses it nowhere else but in a skip's condition or an `if`, `while` or `switch`
+  condition. A parameter, a function or a destructured binding of the same name means the skip
+  must give a reason. A test that is meant to stay off in CI (a live RPC, a model download, a
+  local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` in a comment on the skip's
+  line or the line above it. A skip used as a value, as in `cond ? describe : describe.skip`, may
+  carry it on the first line of its statement or the line above, and a condition that reads one
+  name and nothing else may carry it above that name's declaration, when the file binds that name
+  once with `const` and reads it only in conditions. `test-quality` fails any other
+  `skipIf`, `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue,
+  owner and expiry.
 - Run the focused file while you work (`bun run test <path>` in the package). Package-wide runs take
   the machine-wide test lease, so a second one waits for the first. A local `CI=true` run, such as a
   hand-run Coverage Nightly, takes it too; only a GitHub runner skips it. A checkout whose branch
@@ -131,10 +136,15 @@ section, the owning Plan Hub's `plan.todo.md` or validation receipt, or a Linear
 QA evidence stays out of Git) and do not commit it as a test. Plan Hubs take no new report files.
 
 A probe that has to live in the tree for a while is a diagnostic spec, named
-`*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line. `test-quality` fails a
-diagnostic spec with no such line, and fails it again once the date passes: delete it, or renew the
-date with the reason it is still needed. Every project in `playwright.config.ts` needs a caller, a
-preset in `scripts/dev/test-e2e.js` or a workflow step that passes `--project=<name>`;
+`*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line no more than 90 days
+ahead. `test-quality` fails a diagnostic spec with no such line or a later date, and fails it again
+once the date passes: delete it, or renew the date with the reason it is still needed. No project
+is set aside for diagnostic specs: one named after its app falls in that app's full project, so it
+also runs in a full run. Run it alone by path through that project, as in
+`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or
+`--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
+project in `playwright.config.ts` needs a caller, a preset in `scripts/dev/test-e2e.js` or a
+workflow step that passes `--project=<name>`, and a commented-out one does not count;
 `workflow-performance-parity.test.mjs` fails a project nothing runs.
 
 ## Critical paths (deepest coverage in `packages/shared/src/`)

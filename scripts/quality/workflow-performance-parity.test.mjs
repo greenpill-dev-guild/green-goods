@@ -1082,6 +1082,45 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
     ["a function parameter", [`const requireTool = ${flag};`, `function make(hasTool, requireTool) { ${skip} }`], [2]],
     ["destructured", [`const requireTool = ${flag};`, "{", "const { requireTool } = options;", skip, "}"], [4]],
     ["runIf, shadowed", [`const requireTool = ${flag};`, "{", "const requireTool = false;", 'it.runIf(hasTool || requireTool)("a", () => {});', "}"], [4]],
+    ["typed arrow parameters", [`const requireTool = ${flag};`, `const make = (hasTool: boolean, requireTool: boolean) => ${skip}`], [2]],
+    ["a typed function parameter", [`const requireTool = ${flag};`, `function make(requireTool: boolean) { ${skip} }`], [2]],
+    ["a function with a return type", [`const requireTool = ${flag};`, `function make(requireTool): void { ${skip} }`], [2]],
+    ["a destructured parameter", [`const requireTool = ${flag};`, `const make = ({ requireTool }) => ${skip}`], [2]],
+    ["destructured with a default", [`const requireTool = ${flag};`, "{", "const { requireTool = false } = options;", skip, "}"], [4]],
+    ["a function of that name", [`const requireTool = ${flag};`, "{", "function requireTool() { return false; }", skip, "}"], [4]],
+    ["a second declarator", [`const requireTool = ${flag};`, "{", "const a = 1, requireTool = false;", skip, "}"], [4]],
+    ["a parameter inside the condition", [`const requireTool = ${flag};`, 'it.skipIf(tools.every((requireTool) => !requireTool) && !requireTool)("a", () => {});'], [2]],
+    // Reading the flag in a control statement's condition is not binding it.
+    ["read by if", [`const requireTool = ${flag};`, "if (requireTool) {", "  install();", "}", skip], []],
+    ["read by while", [`const requireTool = ${flag};`, "while (!requireTool) {", "  wait();", "}", skip], []],
+    ["read by switch", [`const requireTool = ${flag};`, "switch (requireTool) {", "  default:", "}", skip], []],
+    // A callback inside the condition is not the condition: only a condition that is itself a
+    // function, always truthy, is declined.
+    ["a callback in a skipIf", [`const requireTool = ${flag};`, 'it.skipIf(!tools.every((t) => has(t)) && !requireTool)("a", () => {});'], []],
+    ["a callback in a runIf", [`const requireTool = ${flag};`, 'it.runIf(tools.some((t) => has(t)) || requireTool)("a", () => {});'], []],
+    ["an async arrow condition", [`const requireTool = ${flag};`, 'it.skipIf(async () => !hasTool && !requireTool)("a", () => {});'], [2]],
+  ]) {
+    assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
+  }
+
+  // A reason comment counts after code holding an odd number of one quote character, and not
+  // inside a string that does.
+  const reason = "TEST-QUALITY: allow-ci-skip - runs by hand where the tool is installed";
+  const plain = 'it.skipIf(!hasTool)("a", () => {});';
+  for (const [name, lines, expected] of [
+    ["after an apostrophe", [`it.skipIf(!hasTool)("doesn't run offline", () => {}); // ${reason}`], []],
+    ["inside a string after an apostrophe", [`const note = "it's // ${reason}";`, plain], [2]],
+    ["inside a template", ["const note = `", `// ${reason}`, `\`; ${plain}`], [3]],
+    ["in a block comment", [`/* ${reason} */`, plain], []],
+    ["on a block comment's inner line", ["/*", ` * ${reason} */`, plain], []],
+    ["on a template's inner line", ["const note = `", ` * ${reason}`, `\`; ${plain}`], [3]],
+    // A reason on a declaration excuses a condition that reads only that name. One that reads more
+    // names, or one bound again, needs its reason on the skip, and a skip used as a value may carry
+    // it on or above the first line of its statement.
+    ["the one name's declaration", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!hasTemporal)("a", () => {});'], []],
+    ["a name bound again", [`// ${reason}`, "const hasTool = probe();", "function check() {", "  const hasTool = other();", '  it.skipIf(!hasTool)("a", () => {});', "}"], [5]],
+    ["one name of two", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!ffmpeg && hasTemporal)("a", () => {});'], [4]],
+    ["a statement's first line", [`// ${reason}`, "const describeLocal =", '  process.env.LOCAL === "1" ? describe : describe.skip;'], []],
   ]) {
     assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
   }
@@ -1100,19 +1139,37 @@ test("test quality gives a diagnostic spec an expiry date that has not passed", 
   assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-12-31 - <reason>"), "2026-12-12"), /has no/);
   assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-13-45 - waits for the sheet fix"), "2026-12-12"), /not a date/);
   assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2027-02-30 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+  // The date is at most 90 days ahead, counted across month and year ends.
+  const until = (date) => spec(`// EXPIRES: ${date} - measures the iOS bottom gap until the sheet fix lands`);
+  assert.equal(diagnosticExpiryProblem(until("2027-03-12"), "2026-12-12"), undefined);
+  assert.match(diagnosticExpiryProblem(until("2027-03-13"), "2026-12-12"), /more than 90 days ahead/);
+  assert.equal(diagnosticExpiryProblem(until("2027-02-28"), "2026-11-30"), undefined);
+  assert.match(diagnosticExpiryProblem(until("2027-03-01"), "2026-11-30"), /more than 90 days ahead/);
+  assert.match(diagnosticExpiryProblem(until("9999-12-31"), "2026-12-12"), /more than 90 days ahead/);
 });
 
 test("every Playwright project has a caller", () => {
   const projects = [...read("playwright.config.ts").matchAll(/^\s{6}name: "([^"]+)",$/gm)].map(([, name]) => name);
   assert.ok(projects.length >= 5, "the project list could not be read from playwright.config.ts");
   // A project runs only when something names it: a preset in the E2E runner, or a workflow step.
+  // A commented-out step or preset runs nothing, so comments are left out first: `#` ones in a
+  // workflow and the shell it runs, `//` and `/* */` ones in the runner (a URL's `//` aside).
+  const workflowCode = (text) => text.replace(/(^|\s)#.*$/gm, "$1");
+  const scriptCode = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const calls = (callers, name) => new RegExp(`--project=${name}(?![\\w-])`).test(callers);
+  assert.equal(calls(workflowCode("      # run: bunx playwright test --project=mobile-safari\n"), "mobile-safari"), false);
+  assert.equal(calls(workflowCode("        run: | # --project=mobile-safari\n          bunx playwright test\n"), "mobile-safari"), false);
+  assert.equal(calls(workflowCode("        run: bunx playwright test --project=mobile-safari\n"), "mobile-safari"), true);
+  assert.equal(calls(scriptCode("  // fork: { args: ['test', '--project=anvil-fork'] },\n"), "anvil-fork"), false);
+  assert.equal(calls(scriptCode("  /* fork: { args: ['test', '--project=anvil-fork'] }, */\n"), "anvil-fork"), false);
+  assert.equal(calls(scriptCode("  fork: { args: ['test', '--project=anvil-fork'], url: 'http://localhost' },\n"), "anvil-fork"), true);
   const callers = [
-    read("scripts/dev/test-e2e.js"),
+    scriptCode(read("scripts/dev/test-e2e.js")),
     ...readdirSync(workflowsDir)
       .filter((file) => file.endsWith(".yml"))
-      .map((file) => read(`.github/workflows/${file}`)),
+      .map((file) => workflowCode(read(`.github/workflows/${file}`))),
   ].join("\n");
-  const uncalled = projects.filter((name) => !new RegExp(`--project=${name}(?![\\w-])`).test(callers));
+  const uncalled = projects.filter((name) => !calls(callers, name));
   assert.deepEqual(uncalled, [], "delete the project or give it a preset or a workflow step");
 });
 
