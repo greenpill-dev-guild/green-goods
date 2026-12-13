@@ -121,6 +121,11 @@
       "useCase": "Dependency, lockfile, toolchain, or workflow changes; agent guidance, skills, plan hubs, and the QA catalog; the validation policy, selector, and git hooks. Formatting, dead code and regrowth run every time; each other lane runs only when its own paths change.",
       "required": false
     },
+    ".github/workflows/test-infra-health-weekly.yml": {
+      "purpose": "Reads the GitHub Actions API and writes a test-infrastructure health report to the job summary: CI Gate and package workflow feedback times, green reruns, scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only baselines, each with its window and sample size. It blocks nothing and writes nothing back.",
+      "useCase": "Weekly on develop, Mondays at 04:29 UTC, or on demand to see how the test infrastructure is doing.",
+      "required": false
+    },
     ".github/workflows/webkit-nightly.yml": {
       "purpose": "Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker.",
       "useCase": "Nightly at 06:17 UTC, or on demand after a change to offline, service worker or storage code.",

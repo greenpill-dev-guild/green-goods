@@ -76,6 +76,8 @@ contract OctantModule is OwnableUpgradeable, ReentrancyGuardUpgradeable, UUPSUpg
     error NoDeactivationPending(address asset);
     /// @notice Reverted when the new strategy is not at defaultQueue[0] after migration
     error QueueHeadMismatch(address expected, address actual);
+    /// @notice Reverted when resume is called on a vault whose strategy is not paused
+    error VaultNotPaused(address garden, address asset);
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Constants
@@ -291,29 +293,22 @@ contract OctantModule is OwnableUpgradeable, ReentrancyGuardUpgradeable, UUPSUpg
         emit EmergencyPaused(garden, asset, msg.sender);
     }
 
-    /// @notice Resume a vault after emergency pause by attaching a new strategy
-    /// @dev Call after emergencyPause() to restore vault operations. Unlike the best-effort
-    ///      strategy attachment during mint, this reverts if add_strategy fails — resume
-    ///      must guarantee the strategy is attached before the vault is considered operational.
+    /// @notice Resume a paused vault with a fresh garden-scoped strategy deployed by this module
+    /// @dev Call after emergencyPause(): the recorded strategy must report paused deposits and carry
+    ///      no vault debt (the vault refuses to revoke one with debt). A vault with no recorded
+    ///      strategy is not paused; enableAutoAllocate() repairs it.
     /// @param garden The garden address
     /// @param asset The underlying asset
-    /// @param newStrategy The replacement strategy to attach
-    function resumeVault(address garden, address asset, address newStrategy) external nonReentrant onlyGardenOwner(garden) {
-        if (newStrategy == address(0)) revert ZeroAddress();
-
+    function resumeVault(address garden, address asset) external nonReentrant onlyGardenOwner(garden) {
         address vault = gardenAssetVaults[garden][asset];
         if (vault == address(0)) revert NoVaultForAsset(garden, asset);
 
-        // Revoke old strategy if one was previously attached
         address oldStrategy = vaultStrategies[vault];
-        if (oldStrategy != address(0)) {
-            // solhint-disable-next-line no-empty-blocks
-            try IOctantVault(vault).revoke_strategy(oldStrategy) { } catch { }
+        if (oldStrategy == address(0) || !AaveV3ERC4626(oldStrategy).depositsPaused()) {
+            revert VaultNotPaused(garden, asset);
         }
 
-        // Attach new strategy — reverts on failure (no best-effort for resume)
-        IOctantVault(vault).add_strategy(newStrategy, true);
-        _activateStrategy(garden, asset, vault, newStrategy);
+        address newStrategy = _replaceWithModuleStrategy(garden, asset, vault, oldStrategy);
 
         emit VaultResumed(garden, asset, newStrategy);
     }
@@ -485,23 +480,8 @@ contract OctantModule is OwnableUpgradeable, ReentrancyGuardUpgradeable, UUPSUpg
         }
 
         // Full migration: revoke old strategy, deploy new one, verify queue head
-        if (existingStrategy != address(0)) {
-            // Revoke must succeed — if it fails (e.g., strategy has debt), the queue
-            // will still have the old strategy at position 0 and migration is unsafe.
-            IOctantVault(vault).revoke_strategy(existingStrategy);
-        }
-
-        address newStrategy = this._deployStrategyForVault(asset);
-        IOctantVault(vault).add_strategy(newStrategy, true);
-
-        // Post-condition: verify the new strategy is the effective auto-allocation target
-        address[] memory queue = IOctantVault(vault).get_default_queue();
-        if (queue.length == 0 || queue[0] != newStrategy) {
-            revert QueueHeadMismatch(newStrategy, queue.length > 0 ? queue[0] : address(0));
-        }
-
         _setDefaultDonationAddress(garden);
-        _activateStrategy(garden, asset, vault, newStrategy);
+        _replaceWithModuleStrategy(garden, asset, vault, existingStrategy);
     }
 
     /// @notice Cancel a pending asset deactivation
@@ -593,6 +573,31 @@ contract OctantModule is OwnableUpgradeable, ReentrancyGuardUpgradeable, UUPSUpg
 
     function _resolveStrategy(address vault) private view returns (address) {
         return vaultStrategies[vault];
+    }
+
+    /// @dev Revokes `oldStrategy` if set (must succeed), then deploys, attaches and wires a strategy from
+    ///      the asset's template. Revoke, deploy, attach and the queue-head check revert on failure;
+    ///      wiring stays best-effort, as at mint. Auto-allocated deposits go to the queue head.
+    function _replaceWithModuleStrategy(
+        address garden,
+        address asset,
+        address vault,
+        address oldStrategy
+    )
+        private
+        returns (address newStrategy)
+    {
+        if (oldStrategy != address(0)) IOctantVault(vault).revoke_strategy(oldStrategy);
+
+        newStrategy = this._deployStrategyForVault(asset);
+        IOctantVault(vault).add_strategy(newStrategy, true);
+
+        address[] memory queue = IOctantVault(vault).get_default_queue();
+        if (queue.length == 0 || queue[0] != newStrategy) {
+            revert QueueHeadMismatch(newStrategy, queue.length > 0 ? queue[0] : address(0));
+        }
+
+        _activateStrategy(garden, asset, vault, newStrategy);
     }
 
     /// @dev Returns true if the strategy is fully wired: autoAllocate on, accountant set to resolver
