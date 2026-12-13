@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
+import { Button } from "../Button";
 import { SheetBody } from "./SheetBody";
 import { SheetFooter } from "./SheetFooter";
 
@@ -128,12 +129,9 @@ export const HostInset: Story = {
         </div>
       </SheetBody>
       <SheetFooter>
-        <button
-          type="button"
-          className="rounded-full px-4 py-1.5 text-sm font-medium text-error-base hover:bg-error-lighter"
-        >
-          Disconnect
-        </button>
+        <Button emphasis="tertiary" size="sm">
+          Done
+        </Button>
       </SheetFooter>
     </div>
   ),
@@ -145,7 +143,6 @@ export const HostInset: Story = {
     await expect(getComputedStyle(body).padding).toBe("20px 24px");
     await expect(getComputedStyle(footer).padding).toBe("12px 24px");
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**
