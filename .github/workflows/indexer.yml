@@ -39,32 +39,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Setup JavaScript toolchain and dependencies
-        uses: ./.github/actions/setup-js
-
-      - name: Check indexing boundary
-        working-directory: packages/indexer
-        run: bun run check:indexing-boundary
-
-      - name: Generate indexer code
-        working-directory: packages/indexer
-        run: bun run codegen
-
-      - name: Run indexer tests with coverage
-        working-directory: packages/indexer
-        run: bun run test --scope handlers --coverage --reporter text --reporter json
-        env:
-          CI: true
-
-  lint-build:
-    name: Lint And Build
+  # The handler tests, lint and build share one checkout and one install, which took most of each
+  # job's time when they ran apart. Cheap checks run first. Every check after setup runs even when
+  # an earlier one failed, so one run still reports every failure, and the tests run on the code
+  # their own codegen step generated.
+  test-lint-build:
+    name: Test, Lint And Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -73,24 +53,42 @@ jobs:
           fetch-depth: 0
 
       - name: Setup JavaScript toolchain and dependencies
+        id: setup
         uses: ./.github/actions/setup-js
 
       - name: Check source structure
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           SOURCE_STRUCTURE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || github.event.before }}
         run: node scripts/quality/check-source-structure.js
 
       - name: Check indexing boundary
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: packages/indexer
         run: bun run check:indexing-boundary
 
       - name: Run indexer lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: packages/indexer
         run: bun run lint
 
       - name: Build indexer
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: packages/indexer
         run: bun run build
+
+      - name: Generate indexer code
+        id: codegen
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      - name: Run indexer tests with coverage
+        if: ${{ !cancelled() && steps.codegen.outcome == 'success' }}
+        working-directory: packages/indexer
+        run: bun run test --scope handlers --coverage --reporter text --reporter json
+        env:
+          CI: true
 
   # Mines real Commitment Pooling and CreditRegistry events on an Anvil Arbitrum fork and checks a
   # local Envio and Postgres index them. It needs the Arbitrum RPC secret and several minutes, so
