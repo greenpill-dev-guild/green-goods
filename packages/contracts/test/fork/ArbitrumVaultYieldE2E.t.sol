@@ -4,6 +4,7 @@ pragma solidity ^0.8.25;
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { IOctantVault } from "../../src/interfaces/IOctantFactory.sol";
+import { IMultistrategyVault } from "../../src/vendor/octant/core/interfaces/IMultistrategyVault.sol";
 import { AaveV3ERC4626 } from "../../src/strategies/AaveV3ERC4626.sol";
 import { YieldResolver } from "../../src/resolvers/Yield.sol";
 import { MultistrategyVaultFactory } from "../../src/vendor/octant/factories/MultistrategyVaultFactory.sol";
@@ -325,7 +326,8 @@ contract ArbitrumVaultYieldE2EForkTest is AaveOctantForkBase {
     // ═══════════════════════════════════════════════════════════════════════════
 
     /// @notice Verifies emergency pause is garden-scoped: pausing Garden A's strategy
-    ///         doesn't affect Garden B. Also tests resumeVault re-wires everything.
+    ///         doesn't affect Garden B. Also tests that resumeVault refuses a strategy with
+    ///         debt and re-wires an unfunded vault with a module-deployed strategy.
     function test_e2e_emergencyPauseResumeWithIsolation() public {
         _requireChainFork("arbitrum");
         _deployFullStackOnFork();
@@ -358,24 +360,31 @@ contract ArbitrumVaultYieldE2EForkTest is AaveOctantForkBase {
         _depositYieldAssetIntoVault(vaultB, 0.5 ether);
         _assertYieldDepositAccounted(vaultB, 1.5 ether, "Garden B should keep accepting deposits");
 
-        // Resume Garden A with a new strategy
-        AaveV3ERC4626 newStrategyA = new AaveV3ERC4626(
-            yieldAsset,
-            "Resumed DAI Strategy",
-            "ggaRES",
-            address(AaveV3ERC4626(strategyA).aavePool()),
-            address(AaveV3ERC4626(strategyA).aToken()),
-            address(AaveV3ERC4626(strategyA).dataProvider()),
-            address(octantModule)
-        );
+        // Resume refuses while Garden A's paused strategy still carries vault debt
+        (,, uint256 debtA,) = IOctantVault(vaultA).strategies(strategyA);
+        assertGt(debtA, 0, "garden A strategy should carry the deposit as debt");
+        vm.expectRevert(IMultistrategyVault.StrategyHasDebt.selector);
+        octantModule.resumeVault(gardenA, yieldAsset);
 
-        octantModule.resumeVault(gardenA, yieldAsset, address(newStrategyA));
+        // An unfunded paused vault resumes with a strategy the module deploys itself
+        (address gardenC,) = _setupGardenWithRolesAndAction("Pause Garden C");
+        address vaultC = octantModule.getVaultForAsset(gardenC, yieldAsset);
+        address strategyC = octantModule.vaultStrategies(vaultC);
+        octantModule.emergencyPause(gardenC, yieldAsset);
+        octantModule.resumeVault(gardenC, yieldAsset);
 
-        // Verify resume re-wired everything
-        address resumedStrategy = octantModule.vaultStrategies(vaultA);
-        assertEq(resumedStrategy, address(newStrategyA), "vaultStrategies should point to new strategy");
-        assertTrue(IOctantVault(vaultA).autoAllocate(), "auto-allocate should be re-enabled after resume");
-        assertEq(IOctantVault(vaultA).accountant(), address(yieldSplitter), "accountant should be re-set after resume");
+        address resumedStrategy = octantModule.vaultStrategies(vaultC);
+        assertTrue(resumedStrategy != address(0) && resumedStrategy != strategyC, "resume should deploy a replacement");
+        assertEq(AaveV3ERC4626(resumedStrategy).owner(), address(octantModule), "module should own the replacement");
+        assertEq(AaveV3ERC4626(resumedStrategy).vault(), vaultC, "replacement should be bound to the vault");
+        assertEq(IOctantVault(vaultC).get_default_queue()[0], resumedStrategy, "replacement should head the queue");
+        assertTrue(IOctantVault(vaultC).autoAllocate(), "auto-allocate should be re-enabled after resume");
+        assertEq(IOctantVault(vaultC).accountant(), address(yieldSplitter), "accountant should be re-set after resume");
+
+        // A deposit after resume is allocated to the module-deployed strategy
+        _depositYieldAssetIntoVault(vaultC, 0.5 ether);
+        (,, uint256 resumedDebt,) = IOctantVault(vaultC).strategies(resumedStrategy);
+        assertGt(resumedDebt, 0, "a new deposit should reach the replacement strategy");
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
