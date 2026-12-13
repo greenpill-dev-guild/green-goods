@@ -1389,6 +1389,11 @@
   },
   {
     "type": "error",
+    "name": "ENSValueNotForwarded",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "HatsModuleNotSet",
     "inputs": []
   },
