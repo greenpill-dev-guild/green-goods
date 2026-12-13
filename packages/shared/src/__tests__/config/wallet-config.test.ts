@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { mockEnv, mockHttp } = vi.hoisted(() => ({
   mockEnv: {
     VITE_ALCHEMY_API_KEY: "",
-    VITE_WALLETCONNECT_PROJECT_ID: "env-project",
     VITE_DEV_CHAIN_MODE: undefined as string | undefined,
     VITE_LOCAL_FORK_RPC_URL: undefined as string | undefined,
   },
@@ -22,15 +21,25 @@ vi.mock("../../lib/env", () => ({
   ENV: mockEnv,
 }));
 
-import { createWalletTransports } from "../../config/wallet-config";
+import { createWalletTransports, getWagmiConfig } from "../../config/wallet-config";
 describe("Wallet RPCs", () => {
   beforeEach(() => {
     mockEnv.VITE_ALCHEMY_API_KEY = "";
-    mockEnv.VITE_WALLETCONNECT_PROJECT_ID = "env-project";
     mockEnv.VITE_DEV_CHAIN_MODE = undefined;
     mockEnv.VITE_LOCAL_FORK_RPC_URL = undefined;
     mockHttp.mockClear();
   });
+  it("refuses wallet actions before the provider mounts instead of creating another connector", () => {
+    expect(() => getWagmiConfig()).toThrow(/before wallet provider initialization/);
+  });
+
+  it("uses only the requested chain and its configured RPC when a key is supplied", () => {
+    mockEnv.VITE_ALCHEMY_API_KEY = "fixture";
+    expect(createWalletTransports([{ id: 42161 }])).toEqual({
+      42161: { kind: "http", url: "https://arb-mainnet.g.alchemy.com/v2/fixture" },
+    });
+  });
+
   it("builds explicit HTTP transports for every supported chain", () => {
     const transports = createWalletTransports();
 

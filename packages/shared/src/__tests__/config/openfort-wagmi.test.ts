@@ -128,6 +128,7 @@ const createRuntime = () =>
     name: "Green Goods",
     description: "Wallet fixture",
     url: "https://example.test",
+    redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
     icons: [],
   });
 
@@ -474,7 +475,10 @@ describe("Openfort WalletConnect pairing", () => {
     await vi.waitFor(() => expect(relays.get(id)?.connect).toHaveBeenCalledOnce());
     const relay = relays.get(id)!;
     expect(relay.showQrModal).toBe(false);
-    expect(relay.metadata.url).toBe("https://example.test");
+    expect(relay.metadata).toMatchObject({
+      url: "https://example.test",
+      redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
+    });
     await relay.storage.setItem(rawSdkKey, "Coinbase Wallet session");
     relay.uri("wc:coinbase");
     expect(runtime.getPairing()).toMatchObject({
