@@ -8,7 +8,7 @@
 
 import { getPublicClient } from "@wagmi/core";
 import { decodeFunctionData, erc20Abi, type Hex, parseAbi, parseAbiItem } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

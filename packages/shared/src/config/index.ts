@@ -11,11 +11,7 @@ export {
   ONBOARDED_STORAGE_KEY,
 } from "./app";
 
-// From appkit.ts
-export {
-  getAppKit,
-  getWagmiConfig,
-} from "./appkit";
+export { getWagmiConfig } from "./wallet-config";
 
 // From blockchain.ts
 export type {

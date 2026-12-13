@@ -14,9 +14,6 @@ export {
   useApp,
 } from "./App";
 
-// AppKit Provider
-export { AppKitProvider, useAppKit } from "./AppKitProvider";
-
 // Auth Provider
 // Unified XState-based provider with Pimlico passkey server
 // Supports both passkey and wallet authentication modes

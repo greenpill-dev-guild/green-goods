@@ -82,7 +82,7 @@ interface UseAuthReturn {
   walletAddress: Hex | null;
   eoaAddress: Hex | undefined;
 
-  // Embedded wallet state (AppKit email/social)
+  // Embedded wallet state (legacy email/social)
   embeddedAddress: Hex | null;
 
   // Email session (Openfort): "email", or null for any other session
@@ -97,7 +97,6 @@ interface UseAuthReturn {
   loginWithPasskey: AuthActionsValue["loginWithPasskey"];
   loginWithOriginalPasskey?: AuthActionsValue["loginWithOriginalPasskey"];
   loginWithWallet: () => void;
-  loginWithEmbedded: () => void;
   requestSignInCode?: AuthActionsValue["requestSignInCode"];
   loginWithCode?: AuthActionsValue["loginWithCode"];
   signOut: () => Promise<void>;
@@ -165,7 +164,6 @@ export function useAuth(): UseAuthReturn {
     loginWithPasskey: auth.loginWithPasskey,
     loginWithOriginalPasskey: auth.loginWithOriginalPasskey,
     loginWithWallet: auth.loginWithWallet,
-    loginWithEmbedded: auth.loginWithEmbedded,
     requestSignInCode: auth.requestSignInCode,
     loginWithCode: auth.loginWithCode,
     signOut: auth.signOut,

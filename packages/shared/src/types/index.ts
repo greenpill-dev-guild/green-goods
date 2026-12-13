@@ -27,7 +27,6 @@
  *   eas.d.ts - EAS GraphQL schema (gql.tada)
  *
  * TYPE DECLARATIONS (*.d.ts):
- *   global.d.ts - JSX intrinsic elements (AppKit web components)
  *   temporal.d.ts - Temporal API declarations
  */
 

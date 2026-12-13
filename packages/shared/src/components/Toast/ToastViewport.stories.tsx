@@ -184,7 +184,6 @@ const reconnectSession: AuthContextType = {
   createAccount: async () => {},
   loginWithPasskey: async () => {},
   loginWithWallet: fn(),
-  loginWithEmbedded: () => {},
   signOut: async () => {},
   switchToWallet: () => {},
   switchToPasskey: () => {},

@@ -121,7 +121,7 @@ export function initGlobalErrorHandlers(): () => void {
     });
   };
 
-  // Vite emits before SDKs such as AppKit catch and swallow import failures.
+  // Vite emits before a third-party SDK can catch an import failure.
   const handlePreloadError = (event: Event & { payload?: unknown }) => {
     appCodeRecovery.report(event.payload);
   };

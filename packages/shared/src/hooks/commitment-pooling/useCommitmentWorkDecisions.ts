@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { simulateContract } from "@wagmi/core";
 import { BaseError, ContractFunctionRevertedError } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { isDemoPoolingActive } from "../../modules/commitment-pooling/demo/demo-mode";
 import { CommitmentPoolingModuleABI, getNetworkContracts } from "../../utils/blockchain/contracts";
 import { reviewRefreshOptions } from "./review-refresh";

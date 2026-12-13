@@ -269,7 +269,7 @@ describe("PublicFundingCard", () => {
     expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
   });
 
-  it("connects via wallet auth (loginWithWallet), not the bare AppKit modal, when no wallet is connected (PRD-497)", async () => {
+  it("connects via wallet auth (loginWithWallet), not the bare Openfort modal, when no wallet is connected (PRD-497)", async () => {
     authState.primaryAddress = null;
     const user = userEvent.setup();
     renderCard("endow");

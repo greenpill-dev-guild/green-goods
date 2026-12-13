@@ -119,7 +119,7 @@ vi.mock("../../../modules/data/ipfs/upload", () => ({
 // The wallet client comes from the guard when the workflow signs, not from wagmi at render.
 // The network check and its retry run for real in the command test, so here they pass through.
 vi.mock("../../../modules/transactions/chain-guard", () => ({
-  ensureAppKitWalletChain: mocks.ensureChain,
+  ensureMountedWalletChain: mocks.ensureChain,
   readyWalletClient: mocks.readyWalletClient,
   retryOnWalletChainMismatch: (request: () => Promise<unknown>) => request(),
   WalletChainMismatchError: Error,

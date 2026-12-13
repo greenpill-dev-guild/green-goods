@@ -10,7 +10,7 @@
 
 import { readContract } from "@wagmi/core";
 
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { SettlementModuleABI } from "../../utils/blockchain/contract-abis/settlement-module";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";

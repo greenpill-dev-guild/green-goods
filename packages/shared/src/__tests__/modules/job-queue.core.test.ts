@@ -12,9 +12,8 @@ import { addWebLocks } from "../test-utils/web-locks";
 import "fake-indexeddb/auto";
 
 // Mock modules that pull in problematic dependencies (@walletconnect -> uint8arrays)
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
-  getAppKit: () => null,
 }));
 
 vi.mock("@wagmi/core", () => ({

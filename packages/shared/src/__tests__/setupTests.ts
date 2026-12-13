@@ -14,7 +14,7 @@ interface HappyDOMFetchContext {
 }
 
 // happy-dom serves `window.fetch` itself, over the real network, so a request the strict global
-// fetch never sees (AppKit's telemetry beacon, for one) could leave the process and reject once its
+// fetch never sees (Openfort's telemetry beacon, for one) could leave the process and reject once its
 // window closed, failing whichever file was running. Answer every such request here instead.
 const happyDOM = (
   globalThis as {

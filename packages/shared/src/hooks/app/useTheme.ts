@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { updateAppKitTheme } from "../../config/appkit";
 import {
   getResolvedTheme,
   getTheme,
@@ -24,8 +23,6 @@ export function useTheme() {
     setThemeState(newTheme);
     const resolvedIsDark = getResolvedTheme(newTheme) === "dark";
     setIsDark(resolvedIsDark);
-    // Sync AppKit modal theme
-    updateAppKitTheme(resolvedIsDark);
   }, []);
 
   // Toggle through light → dark → system
@@ -46,8 +43,6 @@ export function useTheme() {
     const handleChange = () => {
       const systemIsDark = mediaQuery.matches;
       setIsDark(systemIsDark);
-      // Sync AppKit modal theme on system preference change
-      updateAppKitTheme(systemIsDark);
     };
 
     // Modern browsers

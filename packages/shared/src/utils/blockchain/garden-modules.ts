@@ -1,5 +1,5 @@
 import { readContract } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { logger } from "../../modules/app/logger";
 import type { Address } from "../../types/domain";
 import { GARDEN_ACCOUNT_TOKEN_ABI, GARDEN_TOKEN_MODULES_ABI } from "./abis/garden";

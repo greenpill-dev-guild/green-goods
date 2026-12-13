@@ -106,7 +106,7 @@ Current provider inventory is seven runtime files plus the barrel export.
 | File | Role |
 | --- | --- |
 | `App.tsx` | App-wide platform, locale, install, and garden metadata context |
-| `AppKitProvider.tsx` | Reown AppKit + Wagmi composition |
+| `OpenfortWalletProvider.tsx` | Openfort wallet sheet and Wagmi connection |
 | `Auth.tsx` | XState auth actor provider plus selector hooks |
 | `AuthGate.tsx` | Admin-only auth gate that can switch to dev auth |
 | `DevAuthProvider.tsx` | Dev-only mock auth path for admin testing |
@@ -148,7 +148,7 @@ export.
 | File | Purpose |
 | --- | --- |
 | `app.ts` | App metadata |
-| `appkit.ts` | Reown AppKit + Wagmi config |
+| `wallet-config.ts` | Mounted Wagmi config and RPC transports |
 | `blockchain.ts` | Network and EAS config |
 | `chains.ts` | Supported chain definitions and guards |
 | `gardens-subgraph.ts` | Gardens V2 subgraph URL resolver |

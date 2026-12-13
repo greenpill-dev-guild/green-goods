@@ -17,7 +17,8 @@ export default function PublicWalletRuntimeProviders({
       metadata={{
         name: "Green Goods",
         description: APP_DESCRIPTION,
-        url: import.meta.env.VITE_APP_URL || window.location.origin,
+        // WalletConnect verifies the origin that starts the pairing.
+        url: typeof window !== "undefined" ? window.location.origin : "https://greengoods.app",
         icons: ["https://www.greengoods.app/icon-512.png"],
       }}
     >

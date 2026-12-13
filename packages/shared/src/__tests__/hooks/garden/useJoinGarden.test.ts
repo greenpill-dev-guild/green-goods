@@ -42,7 +42,7 @@ vi.mock("../../../utils/errors/contract-errors", () => ({
   parseContractError: vi.fn().mockReturnValue({ name: "UnknownError" }),
 }));
 
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

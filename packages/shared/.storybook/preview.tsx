@@ -1,9 +1,10 @@
 import "./storybook.css";
 import type { Preview } from "@storybook/react";
-import { mocked, sb } from "storybook/test";
+import { fn, mocked, sb } from "storybook/test";
 import { useQueryClient } from "@tanstack/react-query";
 import { roleKeys } from "../src/config/query-keys/identity";
 import { usePrimaryAddress } from "../src/hooks/auth/usePrimaryAddress";
+import { useWalletModal } from "../src/hooks/auth/useWalletModalOpen";
 import { useCurrentChain } from "../src/hooks/blockchain/useChainConfig";
 import { useProtocolRoles } from "../src/hooks/roles/useProtocolRoles";
 import {
@@ -118,7 +119,6 @@ sb.mock(import("../src/hooks/work/useYourWorkCount.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useYourWorkOnPhone.ts"), { spy: true });
 sb.mock(import("../src/hooks/yield/useYieldAllocations.ts"), { spy: true });
 // The public vault panel mounts the wallet runtime itself; its stories render the panel without it.
-sb.mock(import("../src/providers/AppKitProvider.tsx"), { spy: true });
 sb.mock(import("../../client/src/components/Public/PublicWalletRuntimeProviders.tsx"), { spy: true });
 // AdminWorkspace stories replace the route entry and analytics only while their own story runs.
 sb.mock(import("../../admin/src/App.tsx"), { spy: true });
@@ -126,6 +126,15 @@ sb.mock(import("../src/modules/app/posthog-browser.ts"), { spy: true });
 
 const preview: Preview = {
   beforeEach: () => {
+    // Preview wallet entry points without starting a live session.
+    mocked(useWalletModal).mockReturnValue({
+      openProviders: fn(),
+      openWallets: fn(),
+      openProfile: fn(),
+      close: fn(),
+      isOpen: () => false,
+      subscribe: () => () => {},
+    });
     // Role facts are explicit story seeds. Previewing a shell never calls a live Hats RPC.
     mocked(useProtocolRoles).mockImplementation(() => {
       const client = useQueryClient();

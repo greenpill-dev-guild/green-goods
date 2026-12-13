@@ -11,7 +11,7 @@
 
 import { getTransactionReceipt } from "@wagmi/core";
 import { type Abi, type Hex, type Log, parseEventLogs } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { verifyByReading } from "../transactions/batch-hold";
 import type { PreparedBatch, VerifyBatchItems } from "../transactions/batch-types";

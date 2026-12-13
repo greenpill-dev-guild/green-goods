@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockUseAuthState = vi.fn();
 const mockUseApp = vi.fn();
-const mockAppKitProvider = vi.fn();
 const mockOpenfortProvider = vi.fn();
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
@@ -20,13 +19,6 @@ vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
 
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: () => mockUseApp(),
-}));
-
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  AppKitProvider: (props: { children: ReactNode }) => {
-    mockAppKitProvider(props);
-    return props.children;
-  },
 }));
 
 vi.mock("@green-goods/shared/providers/OpenfortWalletProvider", () => ({
@@ -80,9 +72,10 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider).toHaveBeenCalledWith(
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({
+          url: origin,
           redirect: { native: `${origin}/home/`, universal: `${origin}/home/` },
         }),
       })
@@ -111,7 +104,7 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
       native: returnUrl,
       universal: returnUrl,
     });
@@ -122,7 +115,7 @@ describe("WalletRuntimeProviders return fallback", () => {
   it("gives wallets a square icon the App serves", () => {
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    const [icon] = mockAppKitProvider.mock.calls[0]?.[0].metadata.icons as string[];
+    const [icon] = mockOpenfortProvider.mock.calls[0]?.[0].metadata.icons as string[];
     const file = readFileSync(
       resolve(__dirname, "../../../public", new URL(icon).pathname.slice(1))
     );
@@ -140,18 +133,32 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
   });
 });
 
-it("uses Openfort for wallet sign-in on the public website", () => {
+it("uses Openfort with the requesting origin for wallet sign-in on the public website", () => {
   vi.clearAllMocks();
+  const originalLocation = window.location;
+  vi.stubEnv("VITE_APP_URL", "https://www.greengoods.app");
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: new URL("https://greengoods.app/gardens"),
+  });
   mockUseApp.mockReturnValue({ isPwaPresentation: false });
-  render(
-    <PublicWalletRuntimeProviders analyticsIdentity={false}>Website</PublicWalletRuntimeProviders>
-  );
-  expect(mockOpenfortProvider).toHaveBeenCalledOnce();
-  expect(mockAppKitProvider).not.toHaveBeenCalled();
+  try {
+    render(
+      <PublicWalletRuntimeProviders analyticsIdentity={false}>Website</PublicWalletRuntimeProviders>
+    );
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ url: "https://greengoods.app" }),
+      })
+    );
+  } finally {
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    vi.unstubAllEnvs();
+  }
 });
 
 describe("PwaStartupReadySignal", () => {

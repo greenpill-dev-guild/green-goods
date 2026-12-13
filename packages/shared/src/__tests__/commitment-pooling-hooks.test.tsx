@@ -80,8 +80,8 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   simulateContract: mocks.simulateMarkReady,
 }));
 
-vi.mock("../config/appkit", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/appkit")>()),
+vi.mock("../config/wallet-config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/wallet-config")>()),
   getWagmiConfig: () => ({}),
 }));
 

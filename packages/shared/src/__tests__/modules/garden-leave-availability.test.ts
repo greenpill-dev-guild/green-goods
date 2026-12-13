@@ -7,7 +7,7 @@ vi.mock("@wagmi/core", () => ({
   getPublicClient: () => ({ getCode: fake.code }),
   simulateContract: fake.simulate,
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../utils/blockchain/garden-hats", () => ({ fetchHatsModuleAddress: fake.module }));
 const garden = "0x1111111111111111111111111111111111111111";
 const account = "0x2222222222222222222222222222222222222222";

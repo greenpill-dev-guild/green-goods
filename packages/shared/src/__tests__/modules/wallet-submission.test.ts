@@ -16,7 +16,7 @@ vi.mock("@wagmi/core", () => ({
 }));
 vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: vi.fn() }));
 
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

@@ -43,7 +43,7 @@ vi.mock("../../utils/blockchain/garden-hats", () => ({
 }));
 
 // Mock config
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 
@@ -74,7 +74,7 @@ vi.mock("../../utils/blockchain/simulation", () => ({
 }));
 // A wallet join asks the wallet onto the chain first; these tests have no wallet.
 vi.mock("../../modules/transactions/chain-guard", () => ({
-  ensureAppKitWalletChain: vi.fn().mockResolvedValue(undefined),
+  ensureMountedWalletChain: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../../modules/transactions/local-fork-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../modules/transactions/local-fork-safety")>()),

@@ -42,7 +42,6 @@ function StoryAuthProvider({ children, state }: { children: ReactNode; state: Au
     createAccount: noopAsync,
     loginWithPasskey: noopAsync,
     loginWithWallet: noop,
-    loginWithEmbedded: noop,
     signOut: noopAsync,
     switchToWallet: noop,
     switchToPasskey: noop,

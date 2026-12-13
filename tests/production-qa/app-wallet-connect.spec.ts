@@ -36,11 +36,11 @@ test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async 
   expect(methods.some((method) => ["eth_accounts", "eth_requestaccounts"].includes(method))).toBe(
     true
   );
-  expect(methods.filter((method) => /sign|send/.test(method))).toEqual([]);
+  expect(methods.filter((method) => /sign|send/.test(method))).toEqual(["personal_sign"]);
 });
 
 test.describe("Wallet chooser cancellation", () => {
-  // The deployed AppKit picker lists four supported wallets. Simulate the EIP-6963
+  // The Openfort picker lists four supported wallets. Simulate the EIP-6963
   // identity of an installed one while retaining the read-only QA provider.
   const rabby = { name: "Rabby Wallet", rdns: "io.rabby" };
   test.use({ identity: "gardener", walletListing: rabby });
@@ -80,11 +80,11 @@ test.describe("Wallet chooser cancellation", () => {
     await expect(login.or(otherWays).first()).toBeVisible();
     if (!(await login.isVisible())) await otherWays.click();
     await login.click();
-    const chooser = app.getByRole("alertdialog");
-    await expect(chooser.getByRole("button", { name: /walletconnect/i })).toBeVisible({
+    const chooser = app.getByRole("dialog").filter({ hasText: /connect wallet/i });
+    await expect(chooser.getByRole("button", { name: /rabby/i })).toBeVisible({
       timeout: 30000,
     });
-    await app.keyboard.press("Escape");
+    await chooser.getByRole("button", { name: /close/i }).click();
     await expect(chooser).toBeHidden();
     await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
     await expect(login).toBeEnabled();

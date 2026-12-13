@@ -513,7 +513,7 @@ export function parseContractError(error: unknown): ParsedContractError {
   }
 
   // 2. Wallet connector/session errors. Keep this before generic network
-  // handling so stale WalletConnect/AppKit sessions get actionable recovery.
+  // handling so stale WalletConnect sessions get actionable recovery.
   if (
     lowerStr.includes("connector not connected") ||
     lowerStr.includes("wallet not connected") ||

@@ -59,7 +59,6 @@ export interface AuthActionsValue {
   loginWithOriginalPasskey?: (userName?: string) => Promise<void>;
   loginWithWallet: () => void;
   loginWithConnectedWallet?: (expectedAddress: Hex) => boolean;
-  loginWithEmbedded: () => void;
   /** Email a one-time code. Ends any Openfort session left on this device first. */
   requestSignInCode?: (email: string) => Promise<void>;
   /** Sign in with the emailed code; the machine reports progress and errors like a passkey's. */

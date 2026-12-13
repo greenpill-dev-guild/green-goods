@@ -117,7 +117,7 @@ const {
 
 | Mode | Stack | Account | Active address field |
 |------|-------|---------|----------------------|
-| `wallet` | Reown AppKit + Wagmi | EOA | `eoaAddress` |
+| `wallet` | Openfort + Wagmi | EOA | `eoaAddress` |
 | `passkey` | Pimlico | ERC-4337 smart account | `smartAccountAddress` |
 
 ### Auth Mode Branching
