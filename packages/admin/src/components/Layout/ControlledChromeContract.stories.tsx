@@ -207,6 +207,9 @@ export const LightContract: Story = {
 
 export const DarkContract: Story = {
   tags: ["storybook-ci"],
+  // The document root carries the theme too, as in the Hub, so every token the
+  // panels read resolves dark rather than only the ones redefined on the frame.
+  globals: { theme: "dark" },
   args: {
     theme: "dark",
   },
@@ -223,5 +226,4 @@ export const DarkContract: Story = {
     expect(chromeBackdropValue(content)).toBe("none");
     expect(content.className).not.toMatch(/glass|backdrop/i);
   },
-  parameters: { a11y: { test: "todo" } },
 };

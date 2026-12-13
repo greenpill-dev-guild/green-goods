@@ -167,7 +167,6 @@ export const NarrowDesktopContainer: Story = {
       );
     });
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Desktop: Story = {
@@ -196,7 +195,6 @@ export const Desktop: Story = {
       expect(provenance.top).toBeLessThan(brand.bottom);
     });
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Mobile: Story = {
