@@ -1,10 +1,10 @@
 // The QA wallet: an EIP-1193 provider that production QA injects into Playwright's own browser in
 // place of a wallet extension. It announces itself over EIP-6963, answers with the profile's signer
 // address on the profile's chain, forwards plain reads to the chain's public RPC and refuses every
-// signature, send and wallet change. It holds no key: the App signs in with a wallet connection
-// alone. The Hub signs in with Sign-In with Ethereum (Openfort), so when the run holds the
+// signature, send and wallet change. It holds no key. Both the App and Hub use
+// Sign-In with Ethereum (Openfort), so when the run holds the
 // identity's key the page hands personal_sign to the test process, which signs only a SIWE message
-// for the Hub's own host and origin, for that identity, while the message is valid. A lane B
+// for an approved host and origin, for that identity, while the message is valid. A lane B
 // write case passes a QA signer (tests/fixtures/qa-signer.ts): then the page hands
 // eth_sendTransaction to it, in the test process, and still refuses everything else.
 import type { BrowserContext, Page } from "@playwright/test";
@@ -44,14 +44,14 @@ const ACCOUNT_BINDING = "__greenGoodsQaWalletAccount";
 /** The page event that tells a switchable wallet its account changed, as a wallet's own switch does. */
 const ACCOUNT_EVENT = "green-goods-qa-wallet:accounts-changed";
 
-/** The site a SIWE message must name: the Hub's host (`domain`) and origin (its `uri`). */
+/** The site a SIWE message must name: the site's host (`domain`) and origin (its `uri`). */
 export interface SiweSite {
   domain: string;
   origin: string;
 }
 
 /**
- * The Openfort requests a Hub sign-in sends: the SIWE nonce and the signed message. The read-only
+ * The Openfort requests a wallet sign-in sends: the SIWE nonce and the signed message. The read-only
  * guard lets these two through, and only for a run that signs in, so every other write stays refused.
  */
 const OPENFORT_SIGN_IN = new Set([
@@ -152,7 +152,7 @@ export function qaWalletInit(config: QaWalletConfig): void {
         return answer.result;
       }
       if (config.siwe && name === "personal_sign") {
-        // The test process signs only a SIWE message for the Hub and refuses anything else.
+        // The test process signs only a SIWE message for an approved site and refuses anything else.
         const sign = (window as unknown as Record<string, unknown>)[config.siwe.binding];
         if (typeof sign !== "function")
           throw rpcError(4100, `${config.info.name} cannot sign here`);
@@ -381,8 +381,8 @@ export async function installQaWallet(
   onRefused: (method: string) => void,
   signer?: QaSigner,
   siwe?: {
-    account: LocalAccount;
-    sites: () => SiweSite[] | Promise<SiweSite[]>;
+    account: () => LocalAccount | undefined;
+    sites: (mainPage?: Page) => SiweSite[] | Promise<SiweSite[]>;
     onSigned?: (site: SiweSite) => void;
     joinPage?: () => Page | undefined;
   },
@@ -393,7 +393,7 @@ export async function installQaWallet(
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
   }
-  if (siwe && getAddress(address) !== siwe.account.address) {
+  if (siwe && getAddress(address) !== siwe.account()?.address) {
     throw new Error("The QA key is not the identity's address");
   }
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
@@ -407,22 +407,33 @@ export async function installQaWallet(
   if (siwe && config.siwe) {
     await context.exposeBinding(
       config.siwe.binding,
-      async (source, _method: string, params: unknown) =>
+      async (source, _method: string, params: unknown) => {
         // The case's own page may ask for an approved join proof or profile photo message;
         // anything else, from any page, is checked as a sign-in.
-        (signer && source.page === siwe.joinPage?.() && source.frame === source.page.mainFrame()
-          ? ((await signer.answerJoinProof(source.frame.url(), params)) ??
-            (await signer.answerProfileAvatar(source.frame.url(), params)))
-          : null) ??
-        answerSiwe(
-          siwe.account,
-          await siwe.sites(),
+        const mainPage = source.frame === source.page.mainFrame() ? source.page : undefined;
+        if (signer && mainPage && mainPage === siwe.joinPage?.()) {
+          const approved =
+            (await signer.answerJoinProof(source.frame.url(), params)) ??
+            (await signer.answerProfileAvatar(source.frame.url(), params));
+          if (approved) return approved;
+        }
+        const sites = await siwe.sites(mainPage);
+        const selected = siwe.account();
+        if (!selected || selected.address !== (account?.() ?? getAddress(address))) {
+          const message = "No matching QA sign-in key for the selected wallet";
+          onRefused(`personal_sign (${message})`);
+          return { ok: false, code: 4001, message };
+        }
+        return answerSiwe(
+          selected,
+          sites,
           source.frame.url(),
           params,
           onRefused,
           new Date(),
           siwe.onSigned
-        )
+        );
+      }
     );
   }
   if (signer && config.signing) {

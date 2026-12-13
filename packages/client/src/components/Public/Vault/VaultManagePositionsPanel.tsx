@@ -77,7 +77,7 @@ function getExitAnimationDurationMs(element: HTMLElement | null): number {
  * `/vaults?manage=positions`. Desktop renders a right-edge side sheet; mobile a
  * bottom sheet (the `PublicEndowmentPanel` treatment). It manages only the
  * connected wallet's vault positions. Browse stays wallet-runtime-free: the
- * AppKit runtime mounts only while this panel is open.
+ * Openfort runtime mounts only while this panel is open.
  */
 export function VaultManagePositionsPanel({
   open,

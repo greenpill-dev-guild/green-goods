@@ -54,13 +54,13 @@ function launch(bounded: boolean) {
     storage: null,
     multiInjectedProviderDiscovery: false,
   });
-  if (bounded) boundConnectorRestores(config);
+  if (bounded) boundConnectorRestores(config.connectors[0]);
   // The launch restore asks the silent wallet.
   void reconnect(config);
   return config;
 }
 
-/** AppKit registers the WalletConnect session a moment after launch and restores it. */
+/** A second wallet registers its WalletConnect session a moment after launch and restores it. */
 async function walletConnectRegisters(config: ReturnType<typeof launch>) {
   const session = config._internal.connectors.setup(answeringSession);
   config._internal.connectors.setState((connectors) => [...connectors, session]);
@@ -105,6 +105,7 @@ describe("restoring a wallet session past a wallet that never answers", () => {
     const config = launch(true);
     await vi.advanceTimersByTimeAsync(CONNECTOR_RESTORE_DEADLINE_MS);
     const late = config._internal.connectors.setup(silentWallet);
+    boundConnectorRestores(late);
     config._internal.connectors.setState((connectors) => [...connectors, late]);
 
     let settled = false;

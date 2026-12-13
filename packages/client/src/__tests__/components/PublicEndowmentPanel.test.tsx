@@ -81,10 +81,6 @@ vi.mock("@green-goods/shared/components/Alert", async () => {
   };
 });
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/address", () => ({
   truncateAddress: (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`,
 }));

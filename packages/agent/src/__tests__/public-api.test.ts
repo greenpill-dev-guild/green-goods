@@ -18,6 +18,10 @@ import {
   InMemoryPublicRateLimiter,
   publicRateLimitKey,
 } from "../api/public-protection";
+import {
+  registerTelegramWebhookRoute,
+  TELEGRAM_WEBHOOK_PATH,
+} from "../api/routes/telegram-webhook";
 import type { FundingConfirmationResult, TransactionConfirmation } from "../services/blockchain";
 import { type FundingIntentRecord, MemoryFundingIntentStore } from "../services/funding-intents";
 
@@ -121,12 +125,24 @@ describe("Hono Agent API compatibility", () => {
 
   it("does not shadow the runtime Telegram webhook handler", async () => {
     const app = createServer({ isAIReady: () => true }, { logger: false });
-    app.post("/webhook/telegram", (c) => c.json({ ok: true, handledBy: "telegram" }));
+    const handleUpdate = vi.fn(async () => undefined);
+    registerTelegramWebhookRoute(app, {
+      secret: "webhook-secret",
+      isProduction: true,
+      handleUpdate,
+    });
 
-    const response = await app.request("/webhook/telegram", { method: "POST" });
+    const response = await app.request(TELEGRAM_WEBHOOK_PATH, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-telegram-bot-api-secret-token": "webhook-secret",
+      },
+      body: JSON.stringify({ update_id: 1 }),
+    });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, handledBy: "telegram" });
+    expect(handleUpdate).toHaveBeenCalledExactlyOnceWith({ update_id: 1 });
   });
 
   it("keeps /api/* bearer auth semantics", async () => {

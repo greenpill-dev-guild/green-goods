@@ -24,10 +24,6 @@ const mockUseYourWorkCount = vi.fn();
 const mockUseUIStore = vi.fn();
 const mockUseActiveGarden = vi.fn();
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: () => mockUseApp(),
 }));

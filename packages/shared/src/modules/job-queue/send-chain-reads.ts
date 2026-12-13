@@ -18,7 +18,7 @@ import {
   type Config,
 } from "@wagmi/core";
 import type { Hex } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { createPimlicoClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import type { SendCheckpoint } from "../../types/job-queue";

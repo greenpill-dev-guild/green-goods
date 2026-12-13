@@ -1,6 +1,6 @@
 import { getPublicClient } from "@wagmi/core";
 import type { Address, Hex } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { logger } from "../app/logger";
 import { HATS_MODULE_ABI } from "../../utils/blockchain/abis/hats";
 import { fetchHatsModuleAddress } from "../../utils/blockchain/garden-hats";

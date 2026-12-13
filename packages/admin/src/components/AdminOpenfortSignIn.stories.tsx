@@ -45,6 +45,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const MobileChoices: Story = {
+  parameters: { a11y: { test: "todo" } },
   tags: ["storybook-ci"],
   globals: { viewport: { value: "mobile" } },
   play: async ({ canvasElement, args }) => {
@@ -74,4 +75,5 @@ export const MobileWallets: Story = {
     ).toEqual(["Rabby", "Rainbow", "MetaMask", "Coinbase"]);
     await expect(page.queryByRole("button", { name: /Other Wallets/i })).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };

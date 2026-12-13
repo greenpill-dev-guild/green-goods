@@ -79,7 +79,7 @@ const ADMIN_REACT_MODULES = /[\\/]node_modules[\\/](?:react|react-dom|react-is|s
 const ADMIN_QUERY_MODULES =
   /[\\/]node_modules[\\/]@tanstack[\\/](?:query-core|react-query|query-persist-client-core|react-query-persist-client|query-sync-storage-persister)[\\/]/;
 const ADMIN_WEB3_MODULES =
-  /[\\/]node_modules[\\/](?:wagmi|viem|permissionless|ox|abitype|@wagmi|@walletconnect|@reown|@web3modal|@coinbase)[\\/]/;
+  /[\\/]node_modules[\\/](?:wagmi|viem|permissionless|ox|abitype|@wagmi|@walletconnect|@coinbase)[\\/]/;
 const ADMIN_OBSERVABILITY_MODULES = /[\\/]node_modules[\\/](?:@sentry|posthog-js)[\\/]/;
 
 // The installed Hub's manifest and home-screen tags for the environment this build serves (PRD-1517).
@@ -287,6 +287,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       dedupe: ["react", "react-dom", "posthog-js", "@sentry/react", "viem"],
       conditions: ["import", "module", "browser", "default"],
       alias: {
+        // WalletConnect imports its optional QR picker dynamically even with showQrModal off.
+        "@reown/appkit/core": resolve(__dirname, "../../scripts/lib/walletconnect-no-modal.ts"),
         "@": resolve(__dirname, "./src"),
         "@green-goods/shared/sentry": resolve(__dirname, "../shared/src/modules/app/sentry.ts"),
         "@green-goods/shared/commitment-pooling": resolve(
@@ -344,8 +346,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @openfort/openfort-js",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
-        "@green-goods/shared > @reown/appkit-adapter-wagmi",
-        "@reown/appkit/react",
         "@green-goods/shared > @tanstack/query-persist-client-core",
         "@green-goods/shared > @use-gesture/react",
         "@green-goods/shared > @wagmi/core",

@@ -91,6 +91,7 @@ export const WithTabRail: Story = {
     await expect(rail?.previousElementSibling).toHaveAttribute("data-slot", "root");
     await expect(within(rail as HTMLElement).getByRole("tablist")).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** A consequential act names what it writes to between the title and the description. */

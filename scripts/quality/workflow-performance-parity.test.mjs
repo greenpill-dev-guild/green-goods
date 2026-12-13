@@ -11,11 +11,15 @@ import { needsOwnGraph, ownGraphReason, partitionNodeTests } from "../lib/vitest
 import { classifySupplyChainChanges } from "./classify-supply-chain-changes.mjs";
 import { sharedGraphProblems } from "./check-shared-graph-tests.mjs";
 import {
+  classOnlyCases,
+  classOnlyNewTestCases,
   countTestCases,
   hasSmallTestFileAllowance,
   MINIMUM_NEW_FILE_CASES,
   smallNewTestFiles,
 } from "./check-small-test-files.mjs";
+import { cnMockLines, testFilesIn } from "./check-cn-mocks.mjs";
+import { diagnosticExpiryProblem, isDiagnosticSpec, unguardedConditionalSkips } from "./check-temporary-tests.mjs";
 import { testUtilsBarrelImports } from "./check-test-utils-barrel.mjs";
 import {
   addedQuerySetupFromDiff,
@@ -127,8 +131,11 @@ test("dependency-installing workflow jobs use shared JS setup", () => {
     "design.yml",
     "docs.yml",
     "indexer.yml",
+    "lighthouse-weekly.yml",
     "shared.yml",
+    "slither-weekly.yml",
     "supply-chain-guardrails.yml",
+    "webkit-nightly.yml",
   ];
   for (const file of expectedUsers) {
     const source = read(`.github/workflows/${file}`);
@@ -137,7 +144,8 @@ test("dependency-installing workflow jobs use shared JS setup", () => {
       /uses:\s*\.\/\.github\/actions\/setup-js/,
       `${file} must use the shared setup action`,
     );
-    if (!file.includes("nightly")) {
+    // Only a workflow that filters on paths can miss a change to the action; scheduled ones run regardless.
+    if (/^\s+paths:/m.test(source)) {
       assert.match(
         source,
         /\.github\/actions\/setup-js\/action\.yml/,
@@ -168,7 +176,22 @@ test("Supply Chain classifies format, guidance, audit, and parity work independe
   for (const output of ["format", "guidance", "supply", "parity"]) {
     assert.match(source, new RegExp(`${output}:\\s*\\$\\{\\{\\s*steps\\.classify\\.outputs\\.${output}`));
   }
-  assert.match(source, /format:\s*\n\s+name: Repository formatting/);
+  // Formatting, dead code and regrowth share one job and one install, each step on its own trigger.
+  const repository = source.slice(source.indexOf("  repository-checks:"), source.indexOf("\n  audit:\n"));
+  assert.match(repository, /repository-checks:\s*\n\s+name: Repository checks/);
+  assert.equal(repository.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 1);
+  for (const [step, trigger] of [
+    ["Check repository formatting", /needs\.changes\.outputs\.format == 'true'/],
+    ["Hold knip's findings to their baseline", /needs\.changes\.outputs\.deadcode == 'true'/],
+    ["Test the knip baseline check", /needs\.changes\.outputs\.deadcode == 'true'/],
+    ["Hold purged comments and report markdown off added lines", /github\.event_name == 'pull_request' \|\| github\.ref == 'refs\/heads\/develop'/],
+    ["Test the regrowth check", /github\.event_name == 'pull_request' \|\| github\.ref == 'refs\/heads\/develop'/],
+  ]) {
+    const block = repository.slice(repository.indexOf(`- name: ${step}`)).split("\n      - name:")[0];
+    assert.match(block, /if: \$\{\{ !cancelled\(\) && steps\.setup\.outcome == 'success' && /, step);
+    assert.match(block, trigger, step);
+  }
+  assert.doesNotMatch(source, /\n  (?:format|dead-code|regrowth):\n/);
   assert.match(source, /guidance:\s*\n\s+name: Guidance integrity/);
   assert.match(source, /audit:\s*\n\s+name: Supply-chain guardrails/);
   assert.match(source, /parity:\s*\n\s+name: Workflow performance parity/);
@@ -256,6 +279,8 @@ test("Supply Chain classifier routes each change class without broad fallthrough
     "scripts/lib/vitest-shared-graph.mjs",
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
+    "scripts/quality/check-cn-mocks.mjs",
+    "scripts/quality/check-temporary-tests.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.deepEqual(classifySupplyChainChanges([membershipPath]), {
@@ -498,6 +523,7 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
     ".github/workflows/shared.yml",
     "scripts/quality/check-source-structure.js",
     "scripts/lib/vitest-shared-graph.mjs",
+    "scripts/lib/dev-shared.js",
     "packages/shared/**",
     "packages/contracts/abis/**",
     "packages/contracts/deployments/**",
@@ -509,8 +535,13 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
       `Shared push and pull_request routing must include ${required}`,
     );
   }
-  // The Shared config reads the membership helper, so the internal detector must see it too.
-  assert.match(source, /"scripts\/lib\/vitest-shared-graph\.mjs",\n\s+\]\);/);
+  // The Shared config reads the membership and worker-count helpers, so the internal detector
+  // must see them too.
+  const detectorStart = source.indexOf("const exact = new Set([");
+  const detector = source.slice(detectorStart, source.indexOf("]);", detectorStart));
+  for (const helper of ["scripts/lib/vitest-shared-graph.mjs", "scripts/lib/dev-shared.js"]) {
+    assert.ok(detector.includes(`"${helper}",`), `the shared-impact detector must include ${helper}`);
+  }
 
   for (const forbidden of [
     ".github/workflows/**",
@@ -525,21 +556,31 @@ test("Shared outer routing matches the internal shared-impact detector", () => {
   assert.match(source, /"scripts\/dev\/package-commands\.mjs",/g);
 });
 
-test("Shared CI runs both plain-test shards and leaves nightly coverage unsharded", () => {
+test("Shared CI runs both coverage shards and checks its floors over their merged reports", () => {
   const source = read(".github/workflows/shared.yml");
-  const testJob = source.slice(source.indexOf("  test:"), source.indexOf("  lint-", source.indexOf("  test:")));
+  const testJob = source.slice(source.indexOf("  test:"), source.indexOf("  coverage:"));
   assert.deepEqual([...testJob.matchAll(/- shard: ["']?(\d\/2)/g)].map((match) => match[1]), ["1/2", "2/2"]);
   assert.match(testJob, /name: Test \(\$\{\{ matrix\.shard \}\}\)/);
-  assert.match(testJob, /run: bun run test --shard \$\{\{ matrix\.shard \}\}/);
-  assert.doesNotMatch(testJob, /fail-fast:\s*true|coverage/);
+  assert.match(testJob, /run: bun run test --scope all-configured --coverage --shard \$\{\{ matrix\.shard \}\}/);
+  assert.doesNotMatch(testJob, /fail-fast:\s*true/);
+  assert.match(testJob, /path: packages\/shared\/\.vitest\/blob\/\n\s+include-hidden-files: true\n\s+if-no-files-found: error/);
 
-  const nightly = read(".github/workflows/coverage-nightly.yml");
-  assert.doesNotMatch(nightly, /--shard/);
+  const coverageJob = source.slice(source.indexOf("  coverage:"), source.indexOf("  lint-"));
+  assert.match(coverageJob, /needs: \[changes, test\]/);
+  assert.match(coverageJob, /pattern: shared-vitest-blob-\*\n\s+path: packages\/shared\/\.vitest\/blob\n\s+merge-multiple: true/);
+  assert.match(coverageJob, /run: bun run test --scope all-configured --coverage --mergeReports/);
+
+  // A shard reports partial coverage, so only the merge may apply the floors.
+  const shard = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "1/2"]);
+  assert.equal(shard.steps[0].env.GG_COVERAGE_SHARD, "1");
+  assert.match(read("packages/shared/vitest.config.ts"), /\.\.\.\(process\.env\.GG_COVERAGE_SHARD === "1" \? \{ thresholds: undefined \} : \{\}\)/);
+  const merge = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--mergeReports"]);
+  assert.equal(merge.steps[0].env.GG_COVERAGE_SHARD, undefined);
 });
 
 test("test churn summary is informational in the existing Supply Chain workflow", () => {
   const source = read(".github/workflows/supply-chain-guardrails.yml");
-  const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  format:\n"));
+  const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  # Formatting, dead code and regrowth"));
   assert.match(changesJob, /name: Summarize test and source changes\n\s+if: github\.event_name == 'pull_request'\n\s+continue-on-error: true/);
   assert.match(changesJob, /node scripts\/quality\/summarize-test-churn\.mjs/);
   assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs/);
@@ -548,7 +589,7 @@ test("test churn summary is informational in the existing Supply Chain workflow"
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
   const configs = {
     "packages/admin/vitest.config.ts": [47, 44, 53, 51],
-    "packages/agent/vitest.config.ts": [10, 20, 20, 20],
+    "packages/agent/vitest.config.ts": [37, 45, 46, 44],
     "packages/client/vitest.config.ts": [56, 62, 64, 63],
     "packages/shared/vitest.config.ts": [52, 59, 62, 61],
   };
@@ -775,6 +816,10 @@ test("test quality Check 5 enforces direct-tested seams", () => {
   assert.match(source, /scripts\/quality\/check-small-test-files\.mjs/);
   assert.match(source, /Check 9: Shared tests import test-utils leaves/);
   assert.match(source, /scripts\/quality\/check-test-utils-barrel\.mjs/);
+  assert.match(source, /Check 11: Mocks of the class-merge helper/);
+  assert.match(source, /scripts\/quality\/check-cn-mocks\.mjs/);
+  assert.match(source, /Check 12: Conditional skips and diagnostic specs/);
+  assert.match(source, /scripts\/quality\/check-temporary-tests\.mjs/);
 });
 
 test("test quality rejects the test-utils barrel in Shared tests but keeps its own tests", () => {
@@ -840,6 +885,292 @@ test("test quality fails a new small test file unless it gives a reason", () => 
   ]) {
     assert.equal(hasSmallTestFileAllowance(source), true, source);
   }
+});
+
+test("test quality refuses new cases whose every assertion is a class name, unless they say why", () => {
+  const source = [
+    'it("styles the chip", () => {',
+    '  expect(chip).toHaveClass("bg-primary");',
+    '  expect(chip).not.toHaveClass("bg-muted");',
+    "});",
+    'it("names the chip and styles it", () => {',
+    '  expect(chip).toHaveAccessibleName("Approved");',
+    '  expect(chip).toHaveClass("bg-primary");',
+    "});",
+    'it("renders", () => render(<Chip />));',
+    'it.skipIf(isCi)("styles the dense chip", () => {',
+    '  expect(chip).toHaveClass("text-sm");',
+    "});",
+    'it("keeps the brand ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - the ring class is the documented focus contract",
+    '  expect(chip).toHaveClass("ring-brand");',
+    "});",
+    'it("keeps the old ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - <reason>",
+    '  expect(chip).toHaveClass("ring-old");',
+    "});",
+    '// it("commented out", () => { expect(chip).toHaveClass("gone"); });',
+    "it.each(['a', 'b', 'c', 'd'])('styles %s', (name) => {",
+    "  expect(chip).toHaveClass(name);",
+    "});",
+    "test.for([['a'], ['b']])('names %s', ([name]) => {",
+    "  expect(chip).toHaveAccessibleName(name);",
+    "});",
+    "it.each`",
+    "  tone",
+    "  ${'ok'}",
+    "`('tones $tone', ({ tone }) => {",
+    "  expect(chip).toHaveClass(tone);",
+    "});",
+    "describe.each([['dense']])('%s chips', (size) => {",
+    "  it('names the chip', () => expect(chip).toHaveAccessibleName(size));",
+    "});",
+    'it("styles a lowered name", () => {',
+    "  expect(chip).toHaveClass(name.toLowerCase());",
+    "});",
+    'it("keeps the later ring", () => {',
+    "  // TEST-QUALITY: allow-class-only - TODO later",
+    '  expect(chip).toHaveClass("ring-later");',
+    "});",
+    'it("shows the paragraph", () => {',
+    "  render(<p>hi</p>);",
+    '  expect(screen.getByText("hi")).toBeVisible();',
+    "});",
+    'it("styles the paragraph", () => {',
+    '  expect(screen.getByText("hi")).toHaveClass("lead");',
+    "});",
+    'it("styles the saved button", () => {',
+    "  render(<Button>Save</Button>);",
+    '  expect(button).toHaveClass("bg-primary");',
+    "});",
+    'it("enables the saved button", () => {',
+    "  render(<Button onClick={save} />);",
+    "  expect(button).toBeEnabled();",
+    "});",
+    'it("styles the note and its rule", () => {',
+    "  const rule = /> \\[data-note\\]\\s*\\{/;",
+    '  expect(note).toHaveClass("note");',
+    "});",
+    'it("names the note", () => {',
+    '  expect(note).toHaveAccessibleName("Note");',
+    "});",
+  ].join("\n");
+  // Only the class-only cases count, a table's one callback included: a mixed case, a case with
+  // no assertion, a reasoned one, a commented-out one and a describe table do not. A method
+  // inside a matcher's argument, like toLowerCase, is not a second assertion. A TODO is no
+  // reason. A JSX closing tag shifts no reported line, and the bracket after it still closes its
+  // case, so a class-only case is not merged with the next one (line 51), and a regular
+  // expression that starts with `>` stays a regular expression (line 59).
+  const expected = [1, 10, 17, 22, 28, 37, 40, 48, 51, 59];
+  assert.deepEqual(classOnlyCases(source), expected);
+  assert.deepEqual(
+    classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
+    expected.map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+  );
+});
+
+test("test quality finds real mocks of the cn helper, wrapped or not, but not text about one", () => {
+  const source = [
+    'vi.mock("@green-goods/shared/utils/styles/cn", () => ({ cn: () => "" }));',
+    "vi.mock(",
+    '  "../../utils/styles/cn",',
+    "  () => ({ cn: () => '' }),",
+    ");",
+    "vi.doMock('@/utils/styles/cn.ts');",
+    'vi.mock(import("@green-goods/shared/utils/styles/cn"));',
+    '// vi.mock("@green-goods/shared/utils/styles/cn", factory);',
+    'const fixture = \'vi.mock("@green-goods/shared/utils/styles/cn")\';',
+    'vi.mock("@green-goods/shared/utils/styles/cnx");',
+    'vi.mock("@green-goods/shared/hooks/app/useOnlineStatus");',
+    "const templated = `${'vi.mock(\"@green-goods/shared/utils/styles/cn\")'}`;",
+    'const commented = `${/* vi.mock("@green-goods/shared/utils/styles/cn") */ 1}`;',
+    'const nested = `${`vi.mock("@green-goods/shared/utils/styles/cn")`}`;',
+    'const quote = /"/; vi.mock("@green-goods/shared/utils/styles/cn");',
+    'const leaf = "🌱"; vi.mock("@green-goods/shared/utils/styles/cn");',
+    'vi.mock("@green-goods/shared/utils", () => ({',
+    "  cn: (...args) => args.filter(Boolean).join(' '),",
+    "}));",
+    'vi.mock("./Badge", async (importOriginal) => ({ ...(await importOriginal()), cnx: 1, label: "cn: x" }));',
+    'vi.mock("./Feedback", () => ({ Feedback: () => <div>saved</div> }));',
+    'const locale = { cn: "中文" };',
+  ].join("\n");
+  // Lines 1, 2 (path on the next line), 6 and 7 mock cn, and so do 15, after a regular expression
+  // holding a quote, 16, after an emoji, and 17, a barrel whose factory defines cn. A comment, a
+  // fixture string, a string, comment or template inside a template expression, a module whose
+  // name starts with cn, an unrelated mock, and a factory with only a cnx key or "cn:" in a
+  // string do not. A JSX closing tag ends with its mock call, so a cn key after it (line 22)
+  // does not count against that call (line 21).
+  assert.deepEqual(cnMockLines(source), [1, 2, 6, 7, 15, 16, 17]);
+  // The checker reads every test file check-test-quality.sh finds, not only package sources.
+  assert.deepEqual(
+    testFilesIn([
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/contracts/test/unit/Garden.t.sol",
+      "packages/client/src/views/Home.tsx",
+    ]),
+    [
+      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/indexer/test/garden.test.ts",
+      "scripts/quality/check-regrowth.test.mjs",
+      "tests/specs/client.smoke.spec.ts",
+    ],
+  );
+});
+
+test("test quality lets a conditional skip pass only when a runner runs it or it says why not", () => {
+  const source = [
+    'const hasFfmpeg = available("ffmpeg");',
+    'const requireFfmpeg = process.env.GITHUB_ACTIONS === "true";',
+    'describe.skipIf(!hasFfmpeg && !requireFfmpeg)("voice", () => {});',
+    'it.skipIf(!hasFfmpeg)("drops on a runner without ffmpeg", () => {});',
+    'it.skipIf(!hasFfmpeg || !requireFfmpeg)("still drops on a runner", () => {});',
+    'const skipOnRunner = process.env.CI === "true";',
+    'it.skipIf(skipOnRunner)("never runs in CI", () => {});',
+    "// TEST-QUALITY: allow-ci-skip - reads a live RPC, so it runs by hand",
+    "const describeLive = process.env.RUN_LIVE === \"true\" ? describe : describe.skip;",
+    "const describeFork = process.env.FORK_LOGS ? describe : describe.skip;",
+    "// TEST-QUALITY: allow-ci-skip - TODO",
+    'it.runIf(hasTool)("has no real reason", () => {});',
+    "// TEST-QUALITY: allow-ci-skip - Node 22 has no Temporal yet",
+    "const hasTemporal = isTemporalSupported();",
+    'it.skipIf(!hasTemporal)("reads its reason from the declaration", () => {});',
+    '// it.skipIf(!hasFfmpeg)("commented out", () => {});',
+    'const text = "it.skipIf(!hasFfmpeg)";',
+    'it.runIf(hasFfmpeg || requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg && !requireFfmpeg)("never runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || !requireFfmpeg)("drops on a runner without ffmpeg", () => {});',
+    'it.skipIf(!hasFfmpeg && requireFfmpeg)("skips on a runner without ffmpeg", () => {});',
+    'it.skipIf(!(!hasFfmpeg && !requireFfmpeg))("inverts the whole chain", () => {});',
+    'it.runIf(hasFfmpeg || requireFfmpeg === false)("compares the flag away", () => {});',
+    'it.runIf((hasFfmpeg && isLinux) || requireFfmpeg)("runs on a runner", () => {});',
+    'it.skipIf((!hasFfmpeg || !isLinux) && !requireFfmpeg)("runs on a runner", () => {});',
+    'it.runIf(hasFfmpeg || (requireFfmpeg && isLinux))("needs more than the flag", () => {});',
+    "const describeE2e = process.env.E2E ? test.describe : test.describe.skip;",
+    'it.skipIf(() => !hasFfmpeg && !requireFfmpeg)("passes a function", () => {});',
+    'it.skipIf(!hasFfmpeg, isLinux && !requireFfmpeg)("hides the flag in a second argument", () => {});',
+    'const note = "// TEST-QUALITY: allow-ci-skip - a string is not a comment";',
+    'it.skipIf(!hasFfmpeg)("has only a string above it", () => {});',
+    // Joined here so the governed-skip check does not read this fixture as a real skip.
+    `${["it", "skip"].join(".")}("a direct skip belongs to the governed-skip check", () => {});`,
+  ].join("\n");
+  // Line 3 cannot skip on a runner. Line 4 has no runner flag, line 5 joins it with ||, and line 7
+  // uses the flag to skip on a runner rather than to run there. Line 9 gives a reason on the line
+  // above; line 10 gives none; line 12's reason is a TODO. Line 15 reads the reason on its
+  // condition's declaration. A comment and a string are not conditional skips. `runIf` has the
+  // opposite sense: line 18 runs on a runner, line 19 never does, line 20 negates the flag, and
+  // line 21 is a skipIf holding the flag unnegated, which skips there. The flag counts only as a
+  // whole term of the outermost chain: line 22 inverts the chain, line 23 compares the flag, and
+  // line 26 nests it, while lines 24 and 25 keep it whole beside a bracketed term. Line 27 is
+  // Playwright's spelling of a skip used as a value, line 28 passes a function, line 29 puts the
+  // flag in an argument nothing reads, and line 31 has marker text in a string, not a comment. A
+  // direct skip call (line 32) is not a conditional skip.
+  assert.deepEqual(unguardedConditionalSkips(source), [4, 5, 7, 10, 12, 19, 20, 21, 22, 23, 26, 27, 28, 29, 31]);
+
+  // The flag is certified only when the file binds its name once, with a plain const: a shadow, a
+  // reassignable declaration, a parameter or a destructured binding could be what the skip reads.
+  const flag = 'process.env.GITHUB_ACTIONS === "true"';
+  const skip = 'it.skipIf(!hasTool && !requireTool)("a", () => {});';
+  for (const [name, lines, expected] of [
+    ["one const", [`const requireTool = ${flag};`, skip], []],
+    ["shadowed in a block", [`const requireTool = ${flag};`, "{", "const requireTool = false;", skip, "}"], [4]],
+    ["let, reassigned", [`let requireTool = ${flag};`, "requireTool = false;", skip], [3]],
+    ["var, declared twice", [`var requireTool = ${flag};`, "var requireTool = false;", skip], [3]],
+    ["an arrow parameter", [`const requireTool = ${flag};`, `const make = (requireTool) => ${skip}`], [2]],
+    ["a function parameter", [`const requireTool = ${flag};`, `function make(hasTool, requireTool) { ${skip} }`], [2]],
+    ["destructured", [`const requireTool = ${flag};`, "{", "const { requireTool } = options;", skip, "}"], [4]],
+    ["runIf, shadowed", [`const requireTool = ${flag};`, "{", "const requireTool = false;", 'it.runIf(hasTool || requireTool)("a", () => {});', "}"], [4]],
+    ["typed arrow parameters", [`const requireTool = ${flag};`, `const make = (hasTool: boolean, requireTool: boolean) => ${skip}`], [2]],
+    ["a typed function parameter", [`const requireTool = ${flag};`, `function make(requireTool: boolean) { ${skip} }`], [2]],
+    ["a function with a return type", [`const requireTool = ${flag};`, `function make(requireTool): void { ${skip} }`], [2]],
+    ["a destructured parameter", [`const requireTool = ${flag};`, `const make = ({ requireTool }) => ${skip}`], [2]],
+    ["destructured with a default", [`const requireTool = ${flag};`, "{", "const { requireTool = false } = options;", skip, "}"], [4]],
+    ["a function of that name", [`const requireTool = ${flag};`, "{", "function requireTool() { return false; }", skip, "}"], [4]],
+    ["a second declarator", [`const requireTool = ${flag};`, "{", "const a = 1, requireTool = false;", skip, "}"], [4]],
+    ["a parameter inside the condition", [`const requireTool = ${flag};`, 'it.skipIf(tools.every((requireTool) => !requireTool) && !requireTool)("a", () => {});'], [2]],
+    // Reading the flag in a control statement's condition is not binding it.
+    ["read by if", [`const requireTool = ${flag};`, "if (requireTool) {", "  install();", "}", skip], []],
+    ["read by while", [`const requireTool = ${flag};`, "while (!requireTool) {", "  wait();", "}", skip], []],
+    ["read by switch", [`const requireTool = ${flag};`, "switch (requireTool) {", "  default:", "}", skip], []],
+    // A callback inside the condition is not the condition: only a condition that is itself a
+    // function, always truthy, is declined.
+    ["a callback in a skipIf", [`const requireTool = ${flag};`, 'it.skipIf(!tools.every((t) => has(t)) && !requireTool)("a", () => {});'], []],
+    ["a callback in a runIf", [`const requireTool = ${flag};`, 'it.runIf(tools.some((t) => has(t)) || requireTool)("a", () => {});'], []],
+    ["an async arrow condition", [`const requireTool = ${flag};`, 'it.skipIf(async () => !hasTool && !requireTool)("a", () => {});'], [2]],
+  ]) {
+    assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
+  }
+
+  // A reason comment counts after code holding an odd number of one quote character, and not
+  // inside a string that does.
+  const reason = "TEST-QUALITY: allow-ci-skip - runs by hand where the tool is installed";
+  const plain = 'it.skipIf(!hasTool)("a", () => {});';
+  for (const [name, lines, expected] of [
+    ["after an apostrophe", [`it.skipIf(!hasTool)("doesn't run offline", () => {}); // ${reason}`], []],
+    ["inside a string after an apostrophe", [`const note = "it's // ${reason}";`, plain], [2]],
+    ["inside a template", ["const note = `", `// ${reason}`, `\`; ${plain}`], [3]],
+    ["in a block comment", [`/* ${reason} */`, plain], []],
+    ["on a block comment's inner line", ["/*", ` * ${reason} */`, plain], []],
+    ["on a template's inner line", ["const note = `", ` * ${reason}`, `\`; ${plain}`], [3]],
+    // A reason on a declaration excuses a condition that reads only that name. One that reads more
+    // names, or one bound again, needs its reason on the skip, and a skip used as a value may carry
+    // it on or above the first line of its statement.
+    ["the one name's declaration", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!hasTemporal)("a", () => {});'], []],
+    ["a name bound again", [`// ${reason}`, "const hasTool = probe();", "function check() {", "  const hasTool = other();", '  it.skipIf(!hasTool)("a", () => {});', "}"], [5]],
+    ["one name of two", [`// ${reason}`, "const hasTemporal = probe();", "", 'it.skipIf(!ffmpeg && hasTemporal)("a", () => {});'], [4]],
+    ["a statement's first line", [`// ${reason}`, "const describeLocal =", '  process.env.LOCAL === "1" ? describe : describe.skip;'], []],
+  ]) {
+    assert.deepEqual(unguardedConditionalSkips(lines.join("\n")), expected, name);
+  }
+});
+
+test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
+  assert.equal(isDiagnosticSpec("tests/specs/ios-bottom-gap.diagnostic.spec.ts"), true);
+  assert.equal(isDiagnosticSpec("tests/specs/client.smoke.spec.ts"), false);
+  const spec = (header) => `${header}\nimport { test } from "@playwright/test";\n`;
+  const dated = spec("// EXPIRES: 2026-12-31 - measures the iOS bottom gap until the sheet fix lands");
+  assert.equal(diagnosticExpiryProblem(dated, "2026-12-12"), undefined);
+  assert.equal(diagnosticExpiryProblem(dated, "2026-12-31"), undefined);
+  assert.match(diagnosticExpiryProblem(dated, "2027-01-01"), /expired on 2026-12-31/);
+  assert.match(diagnosticExpiryProblem(spec("// a probe"), "2026-12-12"), /has no/);
+  // A date with no reason in words, or a template, is not an expiry line.
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-12-31 - <reason>"), "2026-12-12"), /has no/);
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2026-13-45 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+  assert.match(diagnosticExpiryProblem(spec("// EXPIRES: 2027-02-30 - waits for the sheet fix"), "2026-12-12"), /not a date/);
+  // The date is at most 90 days ahead, counted across month and year ends.
+  const until = (date) => spec(`// EXPIRES: ${date} - measures the iOS bottom gap until the sheet fix lands`);
+  assert.equal(diagnosticExpiryProblem(until("2027-03-12"), "2026-12-12"), undefined);
+  assert.match(diagnosticExpiryProblem(until("2027-03-13"), "2026-12-12"), /more than 90 days ahead/);
+  assert.equal(diagnosticExpiryProblem(until("2027-02-28"), "2026-11-30"), undefined);
+  assert.match(diagnosticExpiryProblem(until("2027-03-01"), "2026-11-30"), /more than 90 days ahead/);
+  assert.match(diagnosticExpiryProblem(until("9999-12-31"), "2026-12-12"), /more than 90 days ahead/);
+});
+
+test("every Playwright project has a caller", () => {
+  const projects = [...read("playwright.config.ts").matchAll(/^\s{6}name: "([^"]+)",$/gm)].map(([, name]) => name);
+  assert.ok(projects.length >= 5, "the project list could not be read from playwright.config.ts");
+  // A project runs only when something names it: a preset in the E2E runner, or a workflow step.
+  // A commented-out step or preset runs nothing, so comments are left out first: `#` ones in a
+  // workflow and the shell it runs, `//` and `/* */` ones in the runner (a URL's `//` aside).
+  const workflowCode = (text) => text.replace(/(^|\s)#.*$/gm, "$1");
+  const scriptCode = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const calls = (callers, name) => new RegExp(`--project=${name}(?![\\w-])`).test(callers);
+  assert.equal(calls(workflowCode("      # run: bunx playwright test --project=mobile-safari\n"), "mobile-safari"), false);
+  assert.equal(calls(workflowCode("        run: | # --project=mobile-safari\n          bunx playwright test\n"), "mobile-safari"), false);
+  assert.equal(calls(workflowCode("        run: bunx playwright test --project=mobile-safari\n"), "mobile-safari"), true);
+  assert.equal(calls(scriptCode("  // fork: { args: ['test', '--project=anvil-fork'] },\n"), "anvil-fork"), false);
+  assert.equal(calls(scriptCode("  /* fork: { args: ['test', '--project=anvil-fork'] }, */\n"), "anvil-fork"), false);
+  assert.equal(calls(scriptCode("  fork: { args: ['test', '--project=anvil-fork'], url: 'http://localhost' },\n"), "anvil-fork"), true);
+  const callers = [
+    scriptCode(read("scripts/dev/test-e2e.js")),
+    ...readdirSync(workflowsDir)
+      .filter((file) => file.endsWith(".yml"))
+      .map((file) => workflowCode(read(`.github/workflows/${file}`))),
+  ].join("\n");
+  const uncalled = projects.filter((name) => !calls(callers, name));
+  assert.deepEqual(uncalled, [], "delete the project or give it a preset or a workflow step");
 });
 
 test("test quality flags Shared test files that leak through the shared graph or run twice", () => {
@@ -917,7 +1248,7 @@ test("Client CI keeps staged modules isolated", () => {
   assert.match(source, /name: Check staged client modules\n\s+run: bun run check --only staged-modules/);
 });
 
-test("Client and Admin PR tests hold their coverage floors; sharded Shared runs plain and its floors run nightly and on main", () => {
+test("Client, Admin and Shared PRs hold their coverage floors; the nightly holds only the contract floors", () => {
   const testJob = (file) => {
     const source = read(`.github/workflows/${file}`);
     return source.slice(source.indexOf("  test:"), source.indexOf("  lint-", source.indexOf("  test:")));
@@ -926,28 +1257,89 @@ test("Client and Admin PR tests hold their coverage floors; sharded Shared runs 
   for (const file of ["client.yml", "admin.yml"]) {
     assert.match(testJob(file), /run:\s*bun run test --coverage(?:\s|$)/, `${file} Test must hold its coverage floors`);
   }
-  // Shared's suite runs in shards, and a shard cannot meet a whole-package floor.
-  assert.match(testJob("shared.yml"), /run:\s*bun run test --shard/, "shared.yml Test stays sharded");
-  assert.doesNotMatch(testJob("shared.yml"), /coverage/, "shared.yml Test must not collect coverage per shard");
+  // Shared's shards collect coverage over every configured test; the merge holds the floors.
+  const shard = resolvePackageCommand("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "1/2"]);
+  assert.ok(!shard.steps[0].args.includes("--exclude"), "Shared coverage shards must retain all configured tests");
+  assert.match(testJob("shared.yml"), /run:\s*bun run test --scope all-configured --coverage --mergeReports/);
 
   const source = read(".github/workflows/coverage-nightly.yml");
   assert.match(source, /schedule:\s*\n\s*- cron:/);
   assert.match(workflowEventBlock(source, "push"), /branches:\s*\[main\]/);
   assert.match(source, /workflow_dispatch:\s*\{\}/);
   assert.match(source, /fail-fast:\s*false/);
-  const selections = [...source.matchAll(/package:\s*(\w+)\s*\n\s*args:\s*([^\n]+)/g)]
-    .map(([, pkg, args]) => [pkg, args.trim().split(/\s+/)]);
-  assert.deepEqual(selections, [["shared", ["--scope", "all-configured", "--coverage"]], ["client", ["--coverage"]], ["admin", ["--coverage"]]]);
-  for (const [pkg, args] of selections) {
-    const plan = resolvePackageCommand(pkg, "test", args);
-    assert.equal(plan.steps.length, 1);
-    assert.ok(plan.steps[0].args.includes("--coverage"));
-    assert.ok(!plan.steps[0].args.includes("--exclude"), `${pkg} nightly coverage must retain all configured tests`);
-    assert.equal(plan.steps[0].cwd, join(root, "packages", pkg));
-  }
+  // A package lane here would share one red run with the contract floors again.
+  assert.doesNotMatch(source, /working-directory: packages\/(?:shared|client|admin)\b/);
+  assert.doesNotMatch(source, /bun run test \$\{\{ matrix\.args \}\}/);
   assert.match(source, /uses:\s*\.\/\.github\/actions\/setup-js/);
-  assert.match(source, /run:\s*bun run test \$\{\{ matrix\.args \}\}/);
-  assert.match(source, /CI:\s*true/);
+});
+
+test("scheduled quality lanes stay off pull requests and keep their approved shapes", () => {
+  const lanes = {
+    "deploy-smoke.yml": "0 */6 * * *",
+    "webkit-nightly.yml": /^\d+ \d+ \* \* \*$/,
+    "slither-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+    "lighthouse-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+  };
+  const { workflowRules } = JSON.parse(read("scripts/data/validation-policy.json"));
+  for (const [file, cron] of Object.entries(lanes)) {
+    const source = read(`.github/workflows/${file}`);
+    const schedule = source.match(/schedule:\s*\n\s*- cron: "([^"]+)"/)?.[1];
+    assert.ok(schedule, `${file} runs on a schedule`);
+    if (typeof cron === "string") assert.equal(schedule, cron, file);
+    else assert.match(schedule, cron, file);
+    assert.match(source, /workflow_dispatch:\s*\{\}/, `${file} can be run by hand`);
+    // Not a merge blocker: no pull request or push trigger, and CI Gate never expects it.
+    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push):/m, `${file} must stay off pull requests`);
+    const name = source.match(/^name: (.+)$/m)[1];
+    assert.ok(!Object.hasOwn(workflowRules, name), `CI Gate must not wait for ${name}`);
+    assert.match(source, /^permissions:\n\s+contents: read\n\n/m, `${file} reads only`);
+  }
+
+  const webkit = read(".github/workflows/webkit-nightly.yml");
+  assert.match(webkit, /uses: \.\/\.github\/actions\/setup-playwright\n\s+with:\n\s+browser: webkit/);
+  assert.match(webkit, /bunx playwright test --project=mobile-safari\n/);
+  // tests/global-setup.ts launches Chromium before the WebKit project runs.
+  assert.match(webkit, /uses: \.\/\.github\/actions\/setup-playwright\n\n/);
+
+  const smoke = read(".github/workflows/deploy-smoke.yml");
+  assert.match(smoke, /node scripts\/dev\/smoke-prod\.js --mode public/);
+  // Without pipefail the tee into the summary would turn a failed smoke into a green run.
+  assert.match(smoke, /shell: bash\n\s+run: \|\n\s+set -o pipefail\n/);
+  // The indexer URL is the only secret the read-only smoke needs.
+  assert.deepEqual([...smoke.matchAll(/secrets\.(\w+)/g)].map(([, secret]) => secret), ["VITE_ENVIO_INDEXER_URL"]);
+
+  const slither = read(".github/workflows/slither-weekly.yml");
+  assert.match(slither, /SLITHER_VERSION: "\d+\.\d+\.\d+"/);
+  assert.match(slither, /CRYTIC_COMPILE_VERSION: "\d+\.\d+\.\d+"/);
+  assert.match(slither, /run: bun run build -- --mode fast/);
+  // The first-party src/lib stays in the scan: only dependency lib/ folders are filtered.
+  assert.match(slither, /--filter-paths '\(\^\|\/\)\(\?<!src\/\)\(lib\|node_modules\|test\|script\)\/\|src\/\(mocks\|vendor\)\/'/);
+  assert.match(slither, /node scripts\/quality\/check-slither-baseline\.mjs/);
+  // A pull request cannot raise a baseline count: CI Gate compares it with the base commit.
+  const gate = read(".github/workflows/ci-gate.yml");
+  assert.match(gate, /SLITHER_BASELINE_BASE_REF: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+run: node scripts\/quality\/check-slither-baseline\.mjs --growth\n/);
+  assert.match(gate, /node --test [^\n]*scripts\/quality\/check-slither-baseline\.test\.mjs/);
+  // A code scanning upload would put the findings under the rulesets' code_scanning merge rule.
+  assert.doesNotMatch(slither, /sarif|codeql-action|security-events/i);
+
+  const lighthouse = read(".github/workflows/lighthouse-weekly.yml");
+  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)$/gm)].map(([, app]) => app), ["client", "admin"]);
+  assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\}/);
+  assert.match(lighthouse, />> "\$GITHUB_STEP_SUMMARY"/);
+});
+
+test("Client and Admin builds hold their bundle budget in Lint And Build", () => {
+  for (const app of ["client", "admin"]) {
+    const source = read(`.github/workflows/${app}.yml`);
+    const job = source.slice(source.indexOf("  lint-build:"), source.indexOf("\n  sourcemaps:"));
+    const build = job.indexOf(`- name: Build ${app}`);
+    const check = job.indexOf(`run: node scripts/quality/check-bundle-budget.mjs --app ${app}\n`);
+    assert.ok(build >= 0 && check > build, `${app}.yml checks the budget after its build`);
+    assert.match(job, /run: node --test scripts\/quality\/check-bundle-budget\.test\.mjs/);
+    for (const path of ["scripts/quality/check-bundle-budget.mjs", "scripts/data/bundle-budget.json"]) {
+      assert.equal(source.split(`- "${path}"`).length - 1, 2, `${app}.yml reruns on ${path} for pushes and pull requests`);
+    }
+  }
 });
 
 test("contract PRs reuse only an exact-input production tree; pushes, releases and the nightly rebuild it", () => {
@@ -1024,7 +1416,7 @@ test("repository formatting runs once, early in the broad guardrail", () => {
   const guidanceIndex = guardrails.indexOf("name: Check Codex guidance parity");
   assert.ok(formatIndex >= 0 && formatIndex < guidanceIndex);
   assert.match(
-    guardrails.slice(formatIndex, formatIndex + 120),
+    guardrails.slice(formatIndex, guardrails.indexOf("\n      - name:", formatIndex)),
     /bun run format --check/,
   );
 });

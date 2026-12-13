@@ -70,7 +70,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: "success" }),
 }));
 
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,

@@ -16,9 +16,8 @@ vi.mock("../config/app", async (importOriginal) => ({
     return releaseScope.settlementEnabled;
   },
 }));
-vi.mock("../config/appkit", () => ({
+vi.mock("../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
-  getAppKit: () => null,
 }));
 vi.mock("@wagmi/core", () => ({
   getPublicClient: vi.fn(() => ({ readContract: vi.fn() })),

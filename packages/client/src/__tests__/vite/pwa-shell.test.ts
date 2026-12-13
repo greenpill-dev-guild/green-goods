@@ -268,7 +268,7 @@ describe("PWA shell asset manifest", () => {
       "/repo/packages/client/src/components/Public/PublicCommitmentsBand.tsx",
       "/repo/packages/client/src/views/Public/Impact.tsx",
     ]);
-    chunk("assets/wallet-ui.js", ["/repo/node_modules/@reown/appkit/dist/modal.js"]);
+    chunk("assets/wallet-ui.js", ["/repo/node_modules/@openfort/react/dist/modal.js"]);
     chunk("assets/openfort-signin.js", ["/repo/packages/shared/src/providers/OpenfortSignIn.tsx"], {
       imports: ["assets/openfort-vendor.js"],
     });

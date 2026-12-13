@@ -42,6 +42,9 @@ export function useWalletDisconnect(
   }, []);
 
   const disconnectWallet = useCallback(async () => {
+    // The observer may see the signed-out wallet until its release settles.
+    // A passkey choice must not wait on that release or start a second one.
+    if (releaseRef.current && !quarantineRef.current) return;
     try {
       await disconnect(wagmiConfig);
     } catch (error) {

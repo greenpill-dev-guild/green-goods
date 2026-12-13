@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { useIntl } from "react-intl";
 import type { Hex } from "viem";
 import { toastService } from "../../components/toast";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { requireConfirmed } from "../../modules/transactions/confirmation";
 import { SEND_STAGE_WORDS } from "../../modules/transactions/send-stage";
 import type { OctantVaultWalletEndowPreparedTransaction as PreparedEndow } from "../../modules/vault-crowdfunding";

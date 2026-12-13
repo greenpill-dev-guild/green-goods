@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectButton } from "@/components/ConnectButton";
 
 const mockLoginWithWallet = vi.fn();
-const mockOpen = vi.fn();
 const mockUseAccount = vi.fn();
 const mockUseAuthState = vi.fn();
 const mockWalletModalOpen = vi.fn();
@@ -16,14 +15,6 @@ vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
 vi.mock("@green-goods/shared/providers/Auth", () => ({
   useAuthActions: () => ({ loginWithWallet: mockLoginWithWallet }),
   useAuthState: () => mockUseAuthState(),
-}));
-
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
-vi.mock("@reown/appkit/react", () => ({
-  useAppKit: () => ({ open: mockOpen }),
 }));
 
 vi.mock("wagmi", () => ({
@@ -88,6 +79,5 @@ describe("ConnectButton", () => {
     fireEvent.click(screen.getByTestId("connect-wallet-button"));
 
     expect(mockLoginWithWallet).toHaveBeenCalledTimes(1);
-    expect(mockOpen).not.toHaveBeenCalled();
   });
 });

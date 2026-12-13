@@ -41,7 +41,7 @@ const ALLOWED_TOP_LEVEL_DIRECTORIES = {
     "strategies",
     "tokens",
   ]),
-  // Grove G0 spike (.plans/ideas/grove, decision 17): execution (Pi Durable), graph (Sigma),
+  // Grove G0 spike (.plans/ideas/green-goods-local, decision 17): execution (Pi Durable), graph (Sigma),
   // model (the Gemma worker and the encoder), sync (the WebRTC direct-sync probe, D56), webmcp
   // (the content-script probe). Entrypoints live outside src/.
   extension: new Set(["execution", "graph", "model", "sync", "webmcp"]),
@@ -534,6 +534,69 @@ function isSharedBarrelOrTestFile(filePath) {
   );
 }
 
+// The Agent's entry wires services and starts the server; coverage leaves it out, so a route
+// registered or a request read there is a boundary no test proves. Handlers live under api/.
+const AGENT_ENTRY = "packages/agent/src/index.ts";
+// The server is any name a `const`, `let` or `var` statement in the entry binds when its value,
+// read to the statement's semicolon, calls createServer() or builds a Hono app, or starts from a
+// server it already has (an alias or a sub-app); plus the usual names for one it imports. The
+// binding may carry a type or destructure, and every name in it, or in a later declarator of the
+// same statement, counts. A server bound some other way, such as assigned after a bare `let`, is
+// not followed. Any routing call on a server counts, whatever the handler looks like: inline,
+// named, or made by a factory. The binding and value are read in a lookahead, so a declaration
+// inside another's value, or after one with no semicolon, is still read on its own.
+const DECLARATION = /(?<![.\w$])(?:const|let|var)\s+(?=([^;]+?)\s*=(?![=>])\s*([^;]*))/g;
+const LATER_DECLARATOR = /,\s*([A-Za-z_$][\w$]*)\s*(?::[^=,;]*)?=(?![=>])/g;
+const BUILDS_SERVER = /(?<![.\w$])createServer\s*\(|(?<![.\w$])new\s+Hono\b/;
+const NAME = /(?<![.\w$])[A-Za-z_$][\w$]*/g;
+const ROUTING_METHODS = "get|post|put|patch|delete|all|on|use|route|options|head|basePath|mount";
+const REQUEST_READ = /(?<![.\w$])(?:c|ctx|context)\s*\??\.\s*req\b/;
+
+function serverNames(source) {
+  const servers = new Set(["server", "app", "router"]);
+  const declarations = [...source.matchAll(DECLARATION)].map(([, binding, value]) => ({ binding, value }));
+  // Follow aliases of aliases until a pass finds no new name.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { binding, value } of declarations) {
+      const from = /^(?:await\s+)?([A-Za-z_$][\w$]*)(?![\w$])/.exec(value)?.[1];
+      if (!BUILDS_SERVER.test(value) && !servers.has(from)) continue;
+      const later = [...value.matchAll(LATER_DECLARATOR)].map(([, name]) => name);
+      for (const name of [...[...binding.matchAll(NAME)].map(([match]) => match), ...later]) {
+        if (!servers.has(name)) {
+          servers.add(name);
+          grew = true;
+        }
+      }
+    }
+  }
+  return servers;
+}
+
+function agentEntryHandlesRequests(source) {
+  if (REQUEST_READ.test(source)) return true;
+  return [...serverNames(source)].some((name) =>
+    // The name goes in as literal text: every metacharacter escaped, backslash included.
+    new RegExp(
+      `(?<![.\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\??\\.\\s*(?:${ROUTING_METHODS})\\s*\\(`,
+    ).test(source),
+  );
+}
+
+function agentEntryViolations(root, filePaths) {
+  if (!filePaths.includes(AGENT_ENTRY) || !existsSync(resolve(root, AGENT_ENTRY))) return [];
+  if (!agentEntryHandlesRequests(withoutComments(readSource(root, AGENT_ENTRY)))) return [];
+  return [
+    {
+      id: `agent-entry:${AGENT_ENTRY}:route-handler`,
+      rule: "agent-entry",
+      path: AGENT_ENTRY,
+      baselineEligible: false,
+      message: `${AGENT_ENTRY}: the entry file handles a request; move the route into packages/agent/src/api and test it through the app`,
+    },
+  ];
+}
+
 function importSeamViolations(root, filePaths, sharedExportKeys) {
   const violations = [];
   const violation = (filePath, check, message) =>
@@ -700,6 +763,7 @@ export function collectStructureViolations({
   }
 
   violations.push(...importSeamViolations(root, filePaths, sharedExportKeys));
+  violations.push(...agentEntryViolations(root, filePaths));
   return violations.sort((left, right) => left.id.localeCompare(right.id));
 }
 

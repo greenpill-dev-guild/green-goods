@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-10-14",
-    "updated_at": "2026-11-29T23:46:39Z"
+    "updated_at": "2026-12-11T00:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -174,6 +174,14 @@
       "lane": "system",
       "status": "planned",
       "note": "Added the deposit pause and minimum vault share output to live prerequisites, execution checks and recovery criteria. Implementation and live proofs remain pending."
+    },
+    {
+      "timestamp": "2026-12-11T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "December plan cleanup: PRD-1031 moved from In Progress back to Backlog in Linear, since none of the ten steps has started. The hub stays in backlog."
     }
   ]
 }

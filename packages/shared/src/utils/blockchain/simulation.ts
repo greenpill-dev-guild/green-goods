@@ -9,7 +9,7 @@
 
 import { simulateContract } from "@wagmi/core";
 import { BaseError, ContractFunctionRevertedError, type Abi, type Address } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { parseContractError } from "../errors/contract-errors";
 
 /**

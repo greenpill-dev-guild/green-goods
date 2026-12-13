@@ -31,7 +31,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   readContract: mocks.readContract,
   waitForTransactionReceipt: vi.fn(),
 }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../hooks/auth/useUser", () => ({
   useUser: () => ({ primaryAddress: mocks.userAddress }),
 }));

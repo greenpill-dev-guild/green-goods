@@ -7,7 +7,7 @@ generated: true
 generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:0ed6b14eefe44e5f755ba5cc238a8229f7aa06a9ebd05e3f406ee03ffb88285b"
+source_digest: "sha256:a4d6cb995b13b1c0cc4711ca81aec70aa6b25f223b9429a43d36f9dfa8d14fa0"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-projections.json
 ---

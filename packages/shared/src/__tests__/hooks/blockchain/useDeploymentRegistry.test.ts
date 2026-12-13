@@ -125,8 +125,8 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// Mock appkit config
-vi.mock("../../../config/appkit", () => ({
+// Mock wallet config
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

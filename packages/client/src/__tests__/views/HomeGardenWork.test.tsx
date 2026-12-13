@@ -21,10 +21,6 @@ const mockWorkViewSectionProps: { current: Record<string, unknown> | null } = { 
 const mockUseQueuedWorkActions = vi.fn();
 const mockUseWorkUploads = vi.fn();
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/app/useNavigateToTop", () => ({
   useNavigateToTop: () => mockNavigate,
 }));

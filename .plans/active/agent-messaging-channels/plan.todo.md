@@ -1,6 +1,6 @@
 # Messaging integration delivery proposal
 
-**Last Updated**: `2026-10-06`
+**Last Updated**: `2026-12-11`
 > **2 October implementation scope:** the user authorized conflict resolution across PRs
 > #864/#934/#949, Telegram-first remote readiness, enabled reporting defaults, pinned live
 > models and root environment setup, Office conversion, completion of bounded Kernel
@@ -82,7 +82,7 @@ or parallel reporting API is needed. Per-grant software custody extends the exis
 
 **Stage**: `active`
 
-**Status**: `ACTIVE — Telegram-first reporting; live acceptance and review follow-ups remain gated`
+**Status**: `ACTIVE: Telegram reporting and the conversational milestone are Done in Linear (PRD-1099, PRD-1165 to PRD-1171, PRD-1189); WhatsApp (PRD-943, PRD-946), real-device proof (PRD-1164) and hardening follow-ups wait in PRD-998's Backlog`
 
 **Created:** 2026-04-17
 

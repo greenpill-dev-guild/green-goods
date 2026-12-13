@@ -21,7 +21,6 @@ const mockLoginWithPasskey = vi.fn();
 const mockLoginWithOriginalPasskey = vi.fn();
 const mockCreateAccount = vi.fn();
 const mockLoginWithWallet = vi.fn();
-const mockLoginWithEmbedded = vi.fn();
 const { mockClassifyPasskeyCeremonyContext, mockToastService } = vi.hoisted(() => ({
   mockClassifyPasskeyCeremonyContext: vi.fn(() => ({
     supported: true,
@@ -52,7 +51,6 @@ vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
     loginWithOriginalPasskey: mockLoginWithOriginalPasskey,
     createAccount: mockCreateAccount,
     loginWithWallet: mockLoginWithWallet,
-    loginWithEmbedded: mockLoginWithEmbedded,
     isAuthenticating: false,
     isAuthenticated: mockIsAuthenticated,
     isReady: mockIsReady,

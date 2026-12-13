@@ -151,10 +151,6 @@ vi.mock("@green-goods/shared/utils/errors/contract-errors", () => ({
   parseAndFormatError: (...args: unknown[]) => mockParseAndFormatError(...args),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(" "),
-}));
-
 const messages = {
   "app.common.optional": "optional",
   "app.errors.contract.selfAttestation.action":

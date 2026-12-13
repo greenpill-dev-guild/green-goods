@@ -44,7 +44,7 @@ vi.mock("wagmi", () => ({
   useWriteContract: () => ({ writeContractAsync: vi.fn() }),
 }));
 
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

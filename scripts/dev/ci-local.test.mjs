@@ -447,6 +447,11 @@ test("hard deadline stops noncritical work and preserves completed passing recei
   assert.equal(result.status, "budget-exceeded");
   assert.equal(result.exitCode, 124);
   assert.equal(receiptStore.size, 1);
+  // A pass keeps its time, budget and host load beside the fingerprint, for budget-drift reads.
+  const [receipt] = receiptStore.values();
+  assert.equal(receipt.durationSeconds, 0.001);
+  assert.equal(receipt.budgetSeconds, 1);
+  assert.deepEqual(receipt.host, { loadAverage: 1, cpuCount: 10 });
   assert.equal(result.results[0].id, "fast");
   assert.equal(result.results[0].ok, true);
   assert.equal(result.results[1].id, "slow");

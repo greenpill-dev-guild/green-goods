@@ -11,6 +11,7 @@
 import { dirname } from "node:path";
 import { createServer, createThirdwebCheckoutClient, startServer } from "./api/server";
 import { resolveAllowedOrigins } from "./api/public-protection";
+import { registerTelegramWebhookRoute, TELEGRAM_WEBHOOK_PATH } from "./api/routes/telegram-webhook";
 import { getConfig } from "./config";
 import { createGroupCaptureHandler, handleMessage, setHandlerContext } from "./handlers";
 import {
@@ -320,33 +321,14 @@ async function main(): Promise<void> {
   if (config.telegramRuntimeDisabled) {
     logger.info("Telegram webhook/polling launch skipped for local API-only mode");
   } else if (config.mode === "webhook") {
-    const webhookPath = `/webhook/telegram`;
-    await bot.telegram.setWebhook(`${process.env.WEBHOOK_URL}${webhookPath}`, {
+    await bot.telegram.setWebhook(`${process.env.WEBHOOK_URL}${TELEGRAM_WEBHOOK_PATH}`, {
       secret_token: config.telegramWebhookSecret,
     });
 
-    // SECURITY: Always verify webhook secret when configured
-    server.post(webhookPath, async (c) => {
-      const secretToken = c.req.header("x-telegram-bot-api-secret-token");
-
-      // In production, webhook secret is required (validated in config.ts)
-      // In development, it's optional but if configured, we verify it
-      if (config.telegramWebhookSecret) {
-        if (secretToken !== config.telegramWebhookSecret) {
-          logger.warn({ hasToken: !!secretToken }, "Webhook request rejected: invalid secret");
-          return c.json({ error: "Unauthorized" }, 401);
-        }
-      } else if (config.isProduction) {
-        // This shouldn't happen due to config validation, but belt-and-suspenders
-        logger.error("Webhook secret not configured in production - rejecting request");
-        return c.json({ error: "Server misconfigured" }, 500);
-      }
-
-      const body = (await c.req.json().catch(() => undefined)) as
-        | Parameters<typeof bot.handleUpdate>[0]
-        | undefined;
-      await bot.handleUpdate(body as Parameters<typeof bot.handleUpdate>[0]);
-      return c.json({ ok: true });
+    registerTelegramWebhookRoute(server, {
+      secret: config.telegramWebhookSecret,
+      isProduction: config.isProduction,
+      handleUpdate: (update) => bot.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]),
     });
   }
 
@@ -358,7 +340,7 @@ async function main(): Promise<void> {
       health: `http://${config.host}:${config.port}/health`,
       api: config.botApiToken ? "enabled" : "disabled (no BOT_API_TOKEN)",
       ...(config.mode === "webhook" && !config.telegramRuntimeDisabled
-        ? { webhook: `${process.env.WEBHOOK_URL}/webhook/telegram` }
+        ? { webhook: `${process.env.WEBHOOK_URL}${TELEGRAM_WEBHOOK_PATH}` }
         : {}),
     },
     "✅ Agent running"

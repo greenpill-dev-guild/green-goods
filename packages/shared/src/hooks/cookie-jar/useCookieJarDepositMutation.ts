@@ -4,7 +4,7 @@ import { useCallback, useRef } from "react";
 import { useIntl } from "react-intl";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { toastService } from "../../components/toast";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { batchKeys } from "../../config/query-keys/garden";
 import { logger } from "../../modules/app/logger";
 import { depositDomain } from "../../modules/garden/deposit-batch";

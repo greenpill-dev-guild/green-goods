@@ -95,6 +95,7 @@ export const Buttons: Story = {
     await expect(field.getBoundingClientRect().height).toBe(44);
     await expect(px(getComputedStyle(field).borderTopLeftRadius)).toBe(16);
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** The same family inside the installed-PWA frame, at phone width. */

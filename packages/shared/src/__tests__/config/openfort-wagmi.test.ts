@@ -26,6 +26,8 @@ const relays = vi.hoisted(
         uri: (value: string) => void;
         approve: (value: Connection) => void;
         storage: RelayStorage;
+        showQrModal: boolean;
+        metadata: { url: string };
       }
     >()
 );
@@ -43,17 +45,27 @@ vi.mock("idb-keyval", () => ({
   },
 }));
 
-vi.mock("../../config/appkit", async () => {
+vi.mock("../../config/wallet-config", async () => {
   const { http } = await import("viem");
   return {
-    createAppKitTransports: (chains: { id: number }[]) =>
+    createWalletTransports: (chains: { id: number }[]) =>
       Object.fromEntries(chains.map(({ id }) => [id, http()])),
   };
 });
 
 vi.mock("wagmi/connectors", () => ({
   walletConnect: Object.assign(
-    ({ customStoragePrefix, storage }: { customStoragePrefix: string; storage: RelayStorage }) =>
+    ({
+      customStoragePrefix,
+      storage,
+      showQrModal,
+      metadata,
+    }: {
+      customStoragePrefix: string;
+      storage: RelayStorage;
+      showQrModal: boolean;
+      metadata: { url: string };
+    }) =>
       ({
         emitter,
         chains,
@@ -98,6 +110,8 @@ vi.mock("wagmi/connectors", () => ({
           uri: (value: string) => emitter.emit("message", { type: "display_uri", data: value }),
           approve,
           storage,
+          showQrModal,
+          metadata,
         };
         relays.set(customStoragePrefix, mock);
         return mock;
@@ -114,6 +128,7 @@ const createRuntime = () =>
     name: "Green Goods",
     description: "Wallet fixture",
     url: "https://example.test",
+    redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
     icons: [],
   });
 
@@ -459,6 +474,11 @@ describe("Openfort WalletConnect pairing", () => {
     const id = "com.coinbase.wallet";
     await vi.waitFor(() => expect(relays.get(id)?.connect).toHaveBeenCalledOnce());
     const relay = relays.get(id)!;
+    expect(relay.showQrModal).toBe(false);
+    expect(relay.metadata).toMatchObject({
+      url: "https://example.test",
+      redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
+    });
     await relay.storage.setItem(rawSdkKey, "Coinbase Wallet session");
     relay.uri("wc:coinbase");
     expect(runtime.getPairing()).toMatchObject({

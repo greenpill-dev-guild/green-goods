@@ -126,9 +126,9 @@ export function FlowForward({
 }
 
 /**
- * The media step's tools: your photos and videos, the camera, a voice note, which fills
- * with the error colour while it records, and your documents. Documents have a picker of
- * their own, so the photo picker keeps the phone's photo grid.
+ * The media step's tools, most used first: the camera, a voice note, which fills with the
+ * error colour while it records, your photos and videos, and your documents. Documents have
+ * a picker of their own, so the photo picker keeps the phone's photo grid.
  */
 export function MediaTools({
   onGallery,
@@ -149,14 +149,6 @@ export function MediaTools({
   const { formatMessage } = useIntl();
   return (
     <>
-      <IconButton
-        onClick={onGallery}
-        disabled={disabled}
-        aria-label={formatMessage({ id: "app.proof.media.gallery" })}
-        emphasis="secondary"
-        size="lg"
-        icon={<RiImageFill className={pwaStatusStyles.primary.icon} aria-hidden="true" />}
-      />
       <IconButton
         onClick={onCamera}
         disabled={disabled}
@@ -181,6 +173,14 @@ export function MediaTools({
             <RiMicLine className={pwaStatusStyles.primary.icon} aria-hidden="true" />
           )
         }
+      />
+      <IconButton
+        onClick={onGallery}
+        disabled={disabled}
+        aria-label={formatMessage({ id: "app.proof.media.gallery" })}
+        emphasis="secondary"
+        size="lg"
+        icon={<RiImageFill className={pwaStatusStyles.primary.icon} aria-hidden="true" />}
       />
       <IconButton
         onClick={onDocuments}

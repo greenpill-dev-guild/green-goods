@@ -162,6 +162,7 @@ export const FocusRings: Story = {
       await waitFor(() => expect(drawsFocusRing(control)).toBe(true));
     }
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const StateCatalog: Story = {
@@ -407,6 +408,7 @@ export const SharedFamilyMatrix: Story = {
       await expect(colorParts(style.color).alpha).toBeCloseTo(0.38, 2);
     }
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /**

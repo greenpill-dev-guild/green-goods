@@ -476,19 +476,21 @@ describe("Garden (Work) View", () => {
     expect(mockExit).toHaveBeenCalledTimes(1);
   });
 
-  it("offers the media tools on Media only, and Back there returns to Start", () => {
+  it("offers the media tools on Media only, camera first, and Back there returns to Start", () => {
     mockActiveTab = "Media";
     renderWithProviders();
 
     const tools = [
-      "Choose from Your Photos",
       "Take a Photo",
       "Record a voice note",
+      "Choose from Your Photos",
       "Choose Documents",
-    ];
-    for (const tool of tools) {
-      expect(screen.getByRole("button", { name: tool })).toBeInTheDocument();
-    }
+    ].map((name) => screen.getByRole("button", { name }));
+    tools.slice(1).forEach((tool, index) => {
+      expect(tools[index].compareDocumentPosition(tool) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    });
     fireEvent.click(screen.getByRole("button", { name: "Record a voice note" }));
     expect(mockToggleAudioRecording).toHaveBeenCalledTimes(1);
     // Documents open their own picker, so the photo picker stays photos and videos.

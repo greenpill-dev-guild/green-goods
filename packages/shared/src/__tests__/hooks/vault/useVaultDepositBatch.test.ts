@@ -44,7 +44,7 @@ vi.mock("../../../hooks/auth/useUser", () => ({ useUser: () => auth }));
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({ useCurrentChain: () => 42161 }));
 vi.mock("wagmi", () => ({ useAccount: () => ({ connector: { uid: "test-wallet" } }) }));
 vi.mock("../../../components/toast", () => ({ toastService: toasts }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../utils/errors/mutation-error-handler", () => ({
   createMutationErrorHandler: () => vi.fn(),
 }));

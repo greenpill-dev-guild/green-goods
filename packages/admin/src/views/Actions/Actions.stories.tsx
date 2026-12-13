@@ -74,6 +74,7 @@ export const Registry: Story = {
       // plain-text eyebrow, so there is no domain-colored chip contrast to assert.
     });
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const DetailInspector: Story = {

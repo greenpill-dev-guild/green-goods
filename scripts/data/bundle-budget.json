@@ -1,0 +1,18 @@
+{
+  "note": "Total shipped JavaScript and CSS bytes, raw and gzip (level 9), of the Client and Admin production builds the Lint And Build jobs make with VITE_CHAIN_ID=11155111. scripts/quality/check-bundle-budget.mjs fails a build that grows a total more than margin (5%) past these numbers. Record a measured change with `node scripts/quality/check-bundle-budget.mjs --app <client|admin> --write` after building that app, and say why in the change.",
+  "margin": 0.05,
+  "apps": {
+    "client": {
+      "jsBytes": 18344390,
+      "jsGzipBytes": 5429327,
+      "cssBytes": 261129,
+      "cssGzipBytes": 41906
+    },
+    "admin": {
+      "jsBytes": 20868387,
+      "jsGzipBytes": 5723694,
+      "cssBytes": 259662,
+      "cssGzipBytes": 43003
+    }
+  }
+}

@@ -43,20 +43,21 @@ policy).
   it loads.
 - `globals: true`, `pool: "threads"`, `isolate: true` (except Shared's shared graph), `testTimeout: 10000`.
 - React deduped + aliased to the workspace-root runtime so hooks share one dispatcher — never add a second React instance.
-- Heavy SDKs alias-mocked to skip dep chains: EAS SDK → `src/__mocks__/eas-sdk.ts`, WalletConnect utils → `src/__mocks__/walletconnect-utils.ts`, and Reown AppKit's React entry and wagmi adapter → `src/__mocks__/reown-appkit-*.ts` in Shared, Client and Admin, because Shared's `config/appkit` imports both at load. Stand in a dependency that Shared imports with an alias, not a setup-file `vi.mock`: only Shared resolves the AppKit adapter, so a Client or Admin setup's mock of it never matched.
+- Heavy SDKs alias-mocked to skip dep chains: EAS SDK → `src/__mocks__/eas-sdk.ts`, WalletConnect utils → `src/__mocks__/walletconnect-utils.ts`.
 - `server.deps.inline`: Shared and Admin inline `zod`, `wagmi` and `multiformats`; Client inlines `zod` and leaves the web3 libraries to Node. Keep `viem` external everywhere: inlining it measured slower in all three packages (the numbers are in each config).
 - Setup files: shared/client `setupTests.ts`, admin/agent `setup.ts` — all extend `packages/shared/src/__tests__/setupTests.base.ts`. Shared's Node projects load only its Node-safe core (`setupTests.node.ts`), without Testing Library or jest-dom.
-- `agent` package differs: `node` env, `fileParallelism: false`, much lower thresholds (10/20/20/20).
+- `agent` package differs: `node` env, lower thresholds (37/45/46/44, two points under measured),
+  and `fileParallelism: false` only for the SQLite lane, which owns one on-disk database at a time.
 
 ## GG mock / DOM conventions (`setupTests.base.ts` + per-package setup)
 
 - Strict `fetch`: any unmocked call throws ("Mock this endpoint explicitly") — mock via `mockFetch` or the test's own module mock.
-- Reown AppKit is aliased to stubs in every package (see above), so no test loads or contacts it; a test that needs its behavior mocks `config/appkit` or `AppKitProvider`. `react-hot-toast` mocked in admin.
+- Test wallet choices through the Openfort provider or its wallet modal context. Admin mocks react-hot-toast.
 - DOM polyfills so Radix / floating-ui primitives render: `HTMLDialogElement.showModal/close`, `matchMedia`, `ResizeObserver`, `IntersectionObserver`, `scrollIntoView` (admin); `fake-indexeddb/auto` for IndexedDB. Drive dialogs/menus with `fireEvent` (neither test DOM does layout or pointer hit-testing). These live in setup — don't re-stub per test.
 
 ## Coverage
 
-Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **client** 56/62/64/63 · **admin** 47/44/53/51. Client and Admin pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's PR tests are sharded and run plain; `.github/workflows/coverage-nightly.yml` enforces every package's floors nightly and after every push to `main`, and is the only check of Shared's. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
+Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **client** 56/62/64/63 · **admin** 47/44/53/51. Client and Admin pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's two PR shards run `bun run test --scope all-configured --coverage --shard <n>/2`: a shard sees part of the suite, so it writes a Vitest blob report with the floors switched off, and Shared's Coverage Floors job merges both with `--mergeReports` and checks every floor. `.github/workflows/coverage-nightly.yml` now holds only the contract floors. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
 
 The September 22 two-point ratchet is closed (Afo, 2026-09-28): the global floors above stay as they are, and eleven measured critical-path floors replace the ratchet. Seven are in Shared (`modules/work`, `modules/job-queue`, `hooks/auth`, `hooks/vault`, and three exact files), two in Client, two in Admin; `scripts/quality/workflow-performance-parity.test.mjs` pins them with the global floors. Raise a floor only from measured coverage, with the matching parity array in the same change. Policy targets remain critical paths ≥80% and auth/crypto 100%. Contracts use Foundry, not Vitest — see `.claude/context/contracts.md` and `docs/docs/builders/testing/index.mdx`.
 
@@ -68,7 +69,7 @@ For each new or retained test, name the failure it would catch and assert an obs
 
 When maintenance cost grows, review duplicate layers, repeated setup, class-only assertions, uncalled exports, and unexplained test/source growth. Counts and ratios identify candidates for inspection, not deletion targets. Before removing a test, identify surviving proof for the same failure or establish that its subject has no callers. Move tests with the code they protect, and remove exclusive tests only after verified-unused code is removed.
 
-Three habits keep the suite from spreading into small files:
+Five habits keep the suite small and its proof honest:
 
 - Add cases to the file that already covers the subject. Open a new test file only for a new
   subject or a different environment, and give it at least four cases or a
@@ -77,6 +78,29 @@ Three habits keep the suite from spreading into small files:
   template or a TODO as none. Use the exception for a valuable isolated regression; never add filler cases to reach four.
 - When a change adds more test lines than source lines, say so in one line of the pull request body
   or commit message, with the reason.
+- Assert what the user sees or can do, not class names. `test-quality` fails a case in a new test
+  file whose every assertion is `toHaveClass`, unless a
+  `// TEST-QUALITY: allow-class-only - <reason>` comment inside the case gives a reason in words
+  (a template or a TODO is none). It also fails any test that mocks the `cn` class-merge helper:
+  a mocked `cn` joins classes the real one merges, so class assertions behind it can pass on
+  markup nobody sees.
+- A conditional skip must not drop a test on a CI runner unseen. Where a test needs a tool or a
+  runtime feature, AND the skip with a runner flag, as in
+  `describe.skipIf(!hasFfmpeg && !requireFfmpeg)` with
+  `const requireFfmpeg = process.env.GITHUB_ACTIONS === "true"`: a runner then runs the test, and a
+  missing tool fails it. `runIf` has the opposite sense, so it ORs the flag in:
+  `it.runIf(hasFfmpeg || requireFfmpeg)`. The flag counts only as a whole term of the outermost
+  chain, not nested in brackets or compared, and only when the file declares that name once, with
+  `const`, and uses it nowhere else but in a skip's condition or an `if`, `while` or `switch`
+  condition. A parameter, a function or a destructured binding of the same name means the skip
+  must give a reason. A test that is meant to stay off in CI (a live RPC, a model download, a
+  local stack) says so with `// TEST-QUALITY: allow-ci-skip - <reason>` in a comment on the skip's
+  line or the line above it. A skip used as a value, as in `cond ? describe : describe.skip`, may
+  carry it on the first line of its statement or the line above, and a condition that reads one
+  name and nothing else may carry it above that name's declaration, when the file binds that name
+  once with `const` and reads it only in conditions. `test-quality` fails any other
+  `skipIf`, `runIf` or `describe.skip` used as a value. A direct `.skip(` still needs its issue,
+  owner and expiry.
 - Run the focused file while you work (`bun run test <path>` in the package). Package-wide runs take
   the machine-wide test lease, so a second one waits for the first. A local `CI=true` run, such as a
   hand-run Coverage Nightly, takes it too; only a GitHub runner skips it. A checkout whose branch
@@ -84,6 +108,44 @@ Three habits keep the suite from spreading into small files:
   machine can write (`7b3392298`), runs suites without it, so merge develop into an old worktree
   branch before running package-wide suites there. A leased run waits up to five minutes for such
   runs, naming each, then starts on half the machine.
+
+## What to write for each change
+
+Pick the row for the change, write that proof, and leave the last column out. A change that spans
+rows takes each row once, at the layer that owns the decision.
+
+| Change | Prove it with | Leave out |
+|---|---|---|
+| Pure rule or derivation | A table of cases on the module that owns it, and one wiring case where a view or hook calls it | The rule worked out again in a view or hook test |
+| Read-only hook | What the hook itself decides: its loading, error and cancelled states, and the failure it logs | The module's logic run again through `renderHook` |
+| Signing, sending or queue work (critical tier) | At the owner: success, revert, receipt unavailable, and a duplicate or retry. At the hook and the view: the error reaches the handler and the toast | A happy path alone |
+| UI component | A component test that drives it as a user would, a story where its states matter (axe runs on stories and fails on a violation), and captures at 375 and 1280 in the pull request | Class-only assertions and a mocked `cn` |
+| Contract | A revert for each caller that must be refused, an invariant for a state machine, a layout test for storage, a fork test for an external dependency | A happy path with no refused caller |
+| Agent endpoint | A request through the app in `packages/agent/src/api`, with the refused cases: a wrong or missing secret, a stale or oversized body | A handler in `src/index.ts`. Coverage leaves the entry file out, and `source-structure` fails a route registered or a request read there |
+| Indexer handler | Real event shapes through the handler, and the `contract-events` scope when ABIs, deployments or `config.yaml` move | A mocked context as the only proof of an ABI change |
+| Bug fix | A negative test for the original trigger and a bounded sibling search (see Regression and tooling closure) | A test that passes with the bug still in place |
+| Browser journey (Playwright) | Only what a lower layer cannot show: sign-in, offline and sync, an app update, wiring across surfaces | A rule already proven lower down |
+
+## Ephemeral proof
+
+A permanent test names a failure that can recur, is the cheapest faithful signal for it, and runs
+somewhere on its own: a pull request lane, a scheduled lane or a named manual lane. Everything else
+is ephemeral: a reproduction script, an exploratory probe, a one-off migration check, a rendered
+capture. Record ephemeral proof where the change is reviewed (the pull request's Verification
+section, the owning Plan Hub's `plan.todo.md` or validation receipt, or a Linear comment; private
+QA evidence stays out of Git) and do not commit it as a test. Plan Hubs take no new report files.
+
+A probe that has to live in the tree for a while is a diagnostic spec, named
+`*.diagnostic.spec.ts`, with a `// EXPIRES: YYYY-MM-DD - <reason>` line no more than 90 days
+ahead. `test-quality` fails a diagnostic spec with no such line or a later date, and fails it again
+once the date passes: delete it, or renew the date with the reason it is still needed. No project
+is set aside for diagnostic specs: one named after its app falls in that app's full project, so it
+also runs in a full run. Run it alone by path through that project, as in
+`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or
+`--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
+project in `playwright.config.ts` needs a caller, a preset in `scripts/dev/test-e2e.js` or a
+workflow step that passes `--project=<name>`, and a commented-out one does not count;
+`workflow-performance-parity.test.mjs` fails a project nothing runs.
 
 ## Critical paths (deepest coverage in `packages/shared/src/`)
 

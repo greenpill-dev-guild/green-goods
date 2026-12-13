@@ -99,7 +99,7 @@ export const Splash: FC<SplashProps> = ({
 
   const displayMessage = loadingState ? message || stateMessages[loadingState] : APP_NAME;
   // Passkey attempts set loadingState; wallet attempts only flip isLoggingIn
-  // (the wallet modal carries its own progress UI, so the primary stays a
+  // (the Openfort modal carries its own progress UI, so the primary stays a
   // plain disabled button there).
   const busy = Boolean(loadingState) || isLoggingIn;
   const usernameInputId = "login-username";

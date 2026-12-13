@@ -152,27 +152,15 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/quality/summarize-test-churn.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --summary "$GITHUB_STEP_SUMMARY"
 
-  format:
-    name: Repository formatting
+  # Formatting, dead code and regrowth each take seconds after a half-minute install, so they share
+  # one checkout and one install. Each check keeps its own trigger, and each runs even when an
+  # earlier one failed, so one run still reports every failure.
+  repository-checks:
+    name: Repository checks
     needs: changes
-    if: needs.changes.outputs.format == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Setup JavaScript toolchain and dependencies
-        uses: ./.github/actions/setup-js
-
-      - name: Check repository formatting
-        run: bun run format --check
-
-  dead-code:
-    name: Dead code
-    needs: changes
-    if: needs.changes.outputs.deadcode == 'true'
+    # Regrowth is judged on what one change adds, so never on a push to main, whose base is the
+    # last release.
+    if: needs.changes.outputs.format == 'true' || needs.changes.outputs.deadcode == 'true' || github.event_name == 'pull_request' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -182,38 +170,31 @@ jobs:
           persist-credentials: false
 
       - name: Setup JavaScript toolchain and dependencies
+        id: setup
         uses: ./.github/actions/setup-js
 
+      - name: Check repository formatting
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.format == 'true' }}
+        run: bun run format --check
+
       - name: Test the knip baseline check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.deadcode == 'true' }}
         run: node --test scripts/quality/check-knip-baseline.test.mjs
 
       # Knip's findings may shrink, never grow: see scripts/quality/check-knip-baseline.mjs.
       - name: Hold knip's findings to their baseline
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && needs.changes.outputs.deadcode == 'true' }}
         env:
           KNIP_BASELINE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: bun run check --only dead-code
 
-  regrowth:
-    name: Regrowth
-    needs: changes
-    # Judged on what one change adds, so never on a push to main, whose base is the last release.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup JavaScript toolchain and dependencies
-        uses: ./.github/actions/setup-js
-
       - name: Test the regrowth check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/develop') }}
         run: node --test scripts/quality/check-regrowth.test.mjs
 
       # What the purge removed may not grow back: see scripts/quality/check-regrowth.mjs.
       - name: Hold purged comments and report markdown off added lines
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/develop') }}
         env:
           REGROWTH_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
         run: bun run check --only regrowth

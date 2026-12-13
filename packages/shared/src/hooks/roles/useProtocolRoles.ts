@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getNetworkConfig } from "../../config/blockchain";
 import { roleKeys } from "../../config/query-keys/identity";
 import type { Address } from "../../types/domain";

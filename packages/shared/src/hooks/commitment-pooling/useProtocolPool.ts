@@ -16,7 +16,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
 
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getNetworkConfig } from "../../config/blockchain";
 import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";

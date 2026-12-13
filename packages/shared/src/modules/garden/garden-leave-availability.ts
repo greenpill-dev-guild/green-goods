@@ -1,7 +1,7 @@
 import { getPublicClient, simulateContract } from "@wagmi/core";
 import { BaseError, ContractFunctionRevertedError } from "viem";
 import type { Address } from "../../types/domain";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { HATS_MODULE_ABI } from "../../utils/blockchain/abis/hats";
 import { fetchHatsModuleAddress } from "../../utils/blockchain/garden-hats";
 

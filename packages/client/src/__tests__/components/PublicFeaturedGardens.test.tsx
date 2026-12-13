@@ -22,10 +22,6 @@ const { mockUsePublicGardens } = vi.hoisted(() => ({
   mockUsePublicGardens: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/public/usePublicGardens", () => ({
   usePublicGardens: mockUsePublicGardens,
 }));

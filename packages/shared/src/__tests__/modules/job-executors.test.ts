@@ -360,7 +360,7 @@ describe("work and approval job executors", () => {
         encodeWork: vi.fn().mockResolvedValue(HASH),
         easConfig: EAS_CONFIG,
       })
-    ).rejects.toThrow("getWagmiConfig() called before AppKit initialization");
+    ).rejects.toThrow("getWagmiConfig() called before wallet provider initialization");
   });
 
   it("keeps the production work encoder as the default upload adapter", async () => {

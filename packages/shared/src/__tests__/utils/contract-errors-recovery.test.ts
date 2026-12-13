@@ -15,7 +15,9 @@ import { arbitrum } from "viem/chains";
 import { describe, expect, it, vi } from "vitest";
 
 // The chain guard is imported for the error it throws; nothing here reaches a wallet.
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: vi.fn(), peekAppKit: () => null }));
+vi.mock("../../config/wallet-config", () => ({
+  getWagmiConfig: vi.fn(),
+}));
 vi.mock("../../modules/app/walletNetworkSwitchAnalytics", () => ({
   trackWalletNetworkSwitch: vi.fn(),
 }));

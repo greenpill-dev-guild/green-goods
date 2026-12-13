@@ -67,10 +67,6 @@ const {
   mockLastEndowmentExitComplete: { current: null as (() => void) | null },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/aave", () => ({
   formatApy: (value: number) => `${value.toFixed(2)}%`,
 }));

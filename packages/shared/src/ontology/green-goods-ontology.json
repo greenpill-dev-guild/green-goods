@@ -579,7 +579,7 @@
       "id": "commitment-pool",
       "display": "Commitment Pool",
       "definition": "A garden-anchored (or protocol root-garden) pool that registers, curates, and reconciles commitments under a charter.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -605,7 +605,7 @@
       "id": "commitment-cycle",
       "display": "Commitment Cycle",
       "definition": "A bounded run of a pool — a Season or Campaign — seeded with timing and an immutable six-role allocation snapshot at open.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -631,7 +631,7 @@
       "id": "commitment-series",
       "display": "Commitment Series",
       "definition": "The internal durable, pool-scoped identity for one Offer used over time. It groups ordinary Offer instances without creating obligations automatically, merging history across pools, or becoming a separate product noun.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "layers": {
         "solidity": [
           {
@@ -663,7 +663,7 @@
       "display": "Commitment Provider Exposure",
       "semantic_status": "canonical",
       "definition": "The current count of open commitments held by one accountable lead provider in one pool, derived only from self-describing register unit events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -683,7 +683,7 @@
       "display": "Commitment Unit Summary",
       "semantic_status": "canonical",
       "definition": "Exact-label pool or cycle totals for expected, approved, fulfilled, and open commitment units; unlike label hashes are never combined.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -707,7 +707,7 @@
       "display": "Commitment Series Cycle Summary",
       "semantic_status": "canonical",
       "definition": "Current lifecycle counts for the instances of one commitment series within one cycle.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -730,7 +730,7 @@
       "id": "commitment",
       "display": "Commitment",
       "definition": "A module-native promise record (offer or request) with one accountable lead, an optional contributor roster, repeatable action requirements, direction-aware confirmation, unit accounting in a non-transferable register, and evidence/work linkage — deliberately not an EAS attestation.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -774,7 +774,7 @@
       "id": "commitment-contributor",
       "display": "Commitment Contributor",
       "definition": "A person on a commitment's roster whose approved Work or confirmed evidence can earn Hypercert recognition and a contributor payout; one roster member is the accountable lead.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -804,7 +804,7 @@
       "id": "commitment-payout-plan",
       "display": "Commitment Payout Plan",
       "definition": "A garden-managed split of a fulfilled commitment's declared support into an explicit garden-retained amount and contributor child payouts. Its complete recognition vector is hash-bound, payment weights derive from amounts, and explicit finalization freezes it before dispatch.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "layers": {
         "solidity": [
           {
@@ -1801,7 +1801,7 @@
     {
       "id": "commitment-pool-type",
       "definition": "Commitment-pooling pool anchor kind. Name-collides with the live Gardens V2 signal-pool PoolType — the sidecar keeps them as separate vocabularies on purpose.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1843,7 +1843,7 @@
     {
       "id": "pool-state",
       "definition": "Commitment pool lifecycle — every state is on-chain.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1885,7 +1885,7 @@
     {
       "id": "cycle-type",
       "definition": "Cycle kinds: one open Season per pool; Campaigns may overlap.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1927,7 +1927,7 @@
     {
       "id": "cycle-state",
       "definition": "On-chain cycle states; Draft lives in app IndexedDB and InProgress/Reviewing are derived from events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1970,7 +1970,7 @@
     {
       "id": "commitment-direction",
       "definition": "Whether a commitment offers capacity or requests it; drives the direction-aware default confirmer.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2012,7 +2012,7 @@
     {
       "id": "commitment-type",
       "definition": "Commitment archetypes; DomainImpact keeps the full Work → WorkApproval path, the others confirm via counterparty.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2066,7 +2066,7 @@
     {
       "id": "commitment-state",
       "definition": "On-chain commitment states; Draft is app-side and Active/EvidenceSubmitted/PartiallyApproved/Reconciled are derived from module events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2155,7 +2155,7 @@
     {
       "id": "claim-type",
       "definition": "Immutable claimant-eligibility class set at commitment creation; runtime claim kind must equal it.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2197,7 +2197,7 @@
     {
       "id": "contributor-policy",
       "definition": "How contributor membership is established before the commitment roster freezes.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2239,7 +2239,7 @@
     {
       "id": "claim-mode",
       "definition": "Whether claiming transitions immediately (Open) or awaits steward acceptance (ApprovalGated).",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2281,7 +2281,7 @@
     {
       "id": "dispute-resolution",
       "definition": "Steward-only dispute outcomes; RestorePrevious replays the stored pre-dispute state.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2304,7 +2304,7 @@
     {
       "id": "consideration-rail",
       "definition": "Consideration reference rail: ArbitrumExternal records steward-paid jar/treasury payments; CeloSettlement is consumed only by the SettlementModule. Direction is carried by Commitment.payerGarden, not by the rail.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2346,7 +2346,7 @@
     {
       "id": "accounting-state",
       "definition": "CommitmentRegistry unit-class accounting states (non-transferable, ERC-1155-style).",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2369,7 +2369,7 @@
     {
       "id": "commitment-payout-plan-status",
       "definition": "Derived progress of a frozen commitment payout plan across its contributor child disbursements.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2401,7 +2401,7 @@
     {
       "id": "confirmation-path",
       "definition": "The authority path that produced fulfillment provenance. PoolFallback is local-garden authority; ProtocolFallback is an explicitly selected Green Goods protocol-garden authority.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2443,7 +2443,7 @@
     {
       "id": "disbursement-state",
       "definition": "Settlement disbursement lifecycle. The GraphQL mirror prepends UNKNOWN and otherwise preserves the Solidity states.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2476,7 +2476,7 @@
     {
       "id": "disbursement-kind",
       "definition": "Purpose of an outbound settlement entry. ContributorConsideration and GardenBeneficiary are the two immutable provider-payment shapes; LoanPrincipal is the records-only Commitment Credit companion shape; Refund returns a steward-confirmed member deposit from the garden Safe through the ordinary settlement rail.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2544,7 +2544,7 @@
     {
       "id": "funding-route",
       "definition": "Typed funding route for non-commitment settlement entries; ProtocolToGarden is the only initial route.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2577,7 +2577,7 @@
     {
       "id": "funding-state",
       "definition": "Lifecycle of one member-funded priced-Offer claim. Pledged records intent; DepositRecorded records the full steward-confirmed Safe deposit; Consumed binds it to the accepted claimant; Closed follows completed delivery; RefundQueued and Refunded reuse one persistent settlement child; Withdrawn means no recorded deposit was owed.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2655,7 +2655,7 @@
     {
       "id": "commitment-settlement-flow",
       "definition": "Read-model direction derived from immutable payer and provider gardens plus the write-once protocol garden. It describes Green Goods settlement intent, not observation of later Celo token circulation.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "string",
@@ -2718,7 +2718,7 @@
     {
       "id": "loan-state",
       "definition": "Records-only pool-credit loan lifecycle: Requested → Approved → Disbursed → Repaid, with recoverable Defaulted and pre-disbursement Cancelled. Default is not terminal — later repayment records LoanRepaid(recoveredFromDefault). The Repaying overlay is derived by shared consumers from indexed repayment amounts while repayment sits between zero and principal + feeAmount and is never stored as a contract or indexer hard state.",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2775,7 +2775,7 @@
     {
       "id": "loan-rail",
       "definition": "Disbursement rail recorded on a loan and projected by the CreditRegistry indexer read model. Jar and Treasury are steward-attested Arbitrum-side records; GDollarSettlement binds the loan to its one Confirmed SettlementModule LoanPrincipal child. Repayment recording is Jar/Treasury only — the G$ rail reverts GDollarRepaymentDisabled until a bounded authenticated receipt policy clears its gates.",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2816,7 +2816,7 @@
     {
       "id": "failure-code",
       "definition": "Stored settlement failure taxonomy used for deterministic recovery and steward rendering.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2899,7 +2899,7 @@
     {
       "id": "result-status",
       "definition": "Celo executor result stored in Solidity; GraphQL exposes the same outcomes as SettlementExecutionStatus with an UNKNOWN sentinel.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2922,7 +2922,7 @@
     {
       "id": "acknowledgment-deferral-code",
       "definition": "Why an executor acknowledgment could not be sent immediately without changing the stored execution result.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2945,7 +2945,7 @@
     {
       "id": "settlement-execution-status",
       "definition": "GraphQL execution-result mirror with an explicit UNKNOWN sentinel.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "none",
@@ -2968,7 +2968,7 @@
     {
       "id": "commitment-claim-request-state",
       "definition": "Indexer lifecycle of a commitment claim request. A request still pending is superseded when its commitment is taken up by someone else, canceled or expires, and its resolution code (COMMITMENT_ACCEPTED, COMMITMENT_CANCELLED or COMMITMENT_EXPIRED) says which.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "none",
@@ -3000,7 +3000,7 @@
     {
       "id": "commitment-event-type",
       "definition": "Normalized event vocabulary for commitment-pooling history and read-model aggregation.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "none",
@@ -3141,7 +3141,7 @@
     {
       "id": "commitment-unit-scope",
       "definition": "Read-model grouping boundary for exact-label commitment-unit summaries.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "none",
@@ -3173,7 +3173,7 @@
     {
       "id": "commitment-series-state",
       "definition": "Lifecycle of the internal durable identity for one Offer used over time in one pool. Retired is terminal; instance lifecycles remain independent.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -3393,7 +3393,7 @@
       }
     },
     "assessmentV3": {
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "name": "Green Goods Assessment v3",
       "entity": "assessment",
       "revocable": false,
@@ -3444,7 +3444,7 @@
       "source_status": "implemented"
     },
     "communityTestimony": {
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "name": "Green Goods Community Testimony",
       "revocable": false,
       "note": "Community-Hat-gated testimony attached to a commitment; the second of exactly two new EAS registrations. Records no canonical entity yet: community testimony is specified but has no entity until the surface is designed.",
@@ -3964,7 +3964,7 @@
     {
       "id": "commitment-pool",
       "vocabulary": "pool-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "note": "Every pool state is on-chain; transitions are rare steward-console actions.",
       "states": [
         {
@@ -4046,7 +4046,7 @@
     {
       "id": "commitment-cycle",
       "vocabulary": "cycle-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "note": "One open Season per pool (openSeasonCycleId guard); Campaigns overlap freely. Succession between cycles is derived by pool ordering — no on-chain predecessor pointer.",
       "states": [
         {
@@ -4132,7 +4132,7 @@
     {
       "id": "commitment",
       "vocabulary": "commitment-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "note": "Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. Fallback requires the ordinary threshold to be unreachable under the promise’s rules. A named group can fall below that threshold while a named confirmer is still eligible. An offer with a default garden recipient remains ordinarily reachable and can go to dispute if nobody eligible can confirm. For an allowed fallback, a local-garden steward/owner uses PoolFallback. A steward/owner of the registered protocol garden can use ProtocolFallback when explicitly enabled before acceptance. A caller with both roles uses PoolFallback. The lead and contributors are excluded from both confirmation paths. Waiting time and module ownership alone grant no fallback authority. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.",
       "states": [
         {
@@ -4268,7 +4268,7 @@
     {
       "id": "commitment-loan",
       "vocabulary": "loan-state",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "enforced_at": [
         {
           "file": "packages/contracts/src/registries/Credit.sol",

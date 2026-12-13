@@ -81,11 +81,42 @@ export function planProblem(file) {
   return REPORT_NAME.test(stem) || HUB_REPORT_NAME.test(stem) ? report : null;
 }
 
-/** Whether a move kept a file in its own hub at the same place, as a hub changing stage does. */
-export function movedWithHub(from, file) {
+const HUB_STATUS = /^(\.plans\/(?:active|backlog|ideas)\/[^/]+)\/status\.json$/;
+const HUB_FOLDER = /^(\.plans\/[^/]+\/[^/]+)\//;
+
+/**
+ * Maps each live hub renamed in the change to its new folder, read from its status.json rename. A
+ * hub that also loses a file is being archived, not renamed, even when git pairs its status.json
+ * with another hub's, so it carries nothing.
+ */
+export function renamedHubs(entries) {
+  const renames = new Map();
+  const shrinking = new Set();
+  for (const [file, { how, from }] of entries) {
+    if (how === "D") {
+      const hub = HUB_FOLDER.exec(file);
+      if (hub) shrinking.add(hub[1]);
+      continue;
+    }
+    if (how !== "R" || !from) continue;
+    const before = HUB_STATUS.exec(from);
+    const after = HUB_STATUS.exec(file);
+    if (before && after && before[1] !== after[1]) renames.set(before[1], after[1]);
+  }
+  for (const hub of shrinking) renames.delete(hub);
+  return renames;
+}
+
+/**
+ * Whether a move kept a file at the same place in its own hub: the hub changing stage, or the
+ * whole hub renamed, which its status.json moving to the new folder in the same change proves.
+ */
+export function movedWithHub(from, file, hubRenames = new Map()) {
   const before = HUB_FILE.exec(from);
   const after = HUB_FILE.exec(file);
-  return Boolean(before && after && before[1] === after[1] && before[2] === after[2]);
+  if (!before || !after || before[2] !== after[2]) return false;
+  if (before[1] === after[1]) return true;
+  return hubRenames.get(HUB_FOLDER.exec(from)[1]) === HUB_FOLDER.exec(file)[1];
 }
 
 /** Why a new markdown file may not be added where it is, or null when it may. */
@@ -173,14 +204,16 @@ export function changedPaths(root, ref) {
 export function judge(root, ref) {
   const problems = [];
   let sourceFiles = 0;
-  for (const [file, { how, from }] of changedPaths(root, ref)) {
+  const changes = changedPaths(root, ref);
+  const hubRenames = renamedHubs(changes);
+  for (const [file, { how, from }] of changes) {
     if (how === "D") continue;
     // A move lands a file somewhere new, unless it was already where it may not be. A plan file is
     // carried only by its own hub changing stage (same hub, same place in it); moved anywhere
     // else, to another hub included, it is judged where it lands. So is any file that moves into
     // `.plans/`, wherever it came from.
     const carried = from?.startsWith(PLANS)
-      ? movedWithHub(from, file)
+      ? movedWithHub(from, file, hubRenames)
       : Boolean(from && !file.startsWith(PLANS) && newFileProblem(from));
     if (how === "A" || (from && !carried)) {
       const problem = newFileProblem(file);

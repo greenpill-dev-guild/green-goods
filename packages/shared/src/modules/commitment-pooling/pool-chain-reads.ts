@@ -13,7 +13,7 @@
 import { getTransactionReceipt, readContract } from "@wagmi/core";
 import { type Hex, parseEventLogs } from "viem";
 
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import {
   CommitmentPoolingModuleABI,
   CommitmentRegistryABI,

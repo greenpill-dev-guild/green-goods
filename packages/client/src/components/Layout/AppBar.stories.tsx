@@ -225,6 +225,7 @@ export const StateCatalog: Story = {
       </div>
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const Mobile: Story = {

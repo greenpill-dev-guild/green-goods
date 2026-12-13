@@ -53,8 +53,8 @@ The config keeps CI lanes and optional manual projects separate:
 - `client-ci` runs deterministic smoke, mock-auth session, navigation and CI specs.
 - `admin-ci` runs deterministic authentication, smoke and production-flow specs.
 - `client-full`, `chromium`, and `performance` are the default desktop wrapper projects.
-- `mobile-chrome`, `mobile-safari`, and `iphone-16-pro` are explicit device/diagnostic projects.
-- `anvil-fork`, `passkey-mock`, and `testnet` are explicit integration projects.
+- `mobile-safari` is an explicit device project, run on WebKit.
+- `anvil-fork` and `passkey-mock` are explicit integration projects.
 
 Use Bun to launch the checked-in Playwright CLI:
 
@@ -65,10 +65,9 @@ bun x playwright test tests/specs/client.session-navigation.ci.spec.ts
 
 bun run browser e2e --preset fork
 bun run browser e2e --preset passkey
-bun run browser e2e --preset testnet
 ```
 
-Fork and testnet projects have 120-second test timeouts. The default config uses one local retry,
+The fork project has a 120-second test timeout. The default config uses one local retry,
 two CI retries, four local workers, two CI workers, traces on the first retry, screenshots on
 failure, and local failure video.
 

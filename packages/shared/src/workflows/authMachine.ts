@@ -557,7 +557,7 @@ export const authMachine = authSetup.createMachine({
 
         // ─────────────────────────────────────────────────────────────────────────
         // EMBEDDED WALLET AUTHENTICATED
-        // User authenticated via AppKit embedded wallet (email/social)
+        // User authenticated via legacy embedded wallet (email/social)
         // ─────────────────────────────────────────────────────────────────────────
         embedded: {
           on: {

@@ -19,12 +19,6 @@ vi.mock("../../../utils/styles/theme", () => ({
   setTheme: (theme: string) => mockSetThemeAPI(theme),
 }));
 
-// Mock AppKit theme sync
-const mockUpdateAppKitTheme = vi.fn();
-vi.mock("../../../config/appkit", () => ({
-  updateAppKitTheme: (isDark: boolean) => mockUpdateAppKitTheme(isDark),
-}));
-
 import { useTheme } from "../../../hooks/app/useTheme";
 
 describe("hooks/app/useTheme", () => {
@@ -71,18 +65,6 @@ describe("hooks/app/useTheme", () => {
       expect(mockSetThemeAPI).toHaveBeenCalledWith("dark");
     });
 
-    it("syncs AppKit theme on change", () => {
-      const { result } = renderHook(() => useTheme());
-
-      mockGetResolvedTheme.mockReturnValue("dark");
-
-      act(() => {
-        result.current.setTheme("dark");
-      });
-
-      expect(mockUpdateAppKitTheme).toHaveBeenCalledWith(true);
-    });
-
     it("resolves system theme correctly", () => {
       const { result } = renderHook(() => useTheme());
 
@@ -94,7 +76,6 @@ describe("hooks/app/useTheme", () => {
 
       expect(result.current.theme).toBe("system");
       expect(result.current.isDark).toBe(false);
-      expect(mockUpdateAppKitTheme).toHaveBeenCalledWith(false);
     });
   });
 

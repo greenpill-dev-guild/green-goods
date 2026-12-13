@@ -1,5 +1,5 @@
 import { readContract } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { HATS_MODULE_ABI } from "./abis/hats";
 import { GardenAccountABI } from "./contracts";

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { logger } from "../../modules/app/logger";
 import { getGardenCommunityFromSubgraph } from "../../modules/data/gardens";
 import type { Address } from "../../types/domain";

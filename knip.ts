@@ -63,8 +63,8 @@ const config: KnipConfig = {
       ignore: [
         // Passed to vitest as `--config` by scripts/dev/run-storybook-vitest-ci.mjs
         "vitest.storybook.config.ts",
-        // Manually invoked by the active Commitment Pooling walk's capture instructions:
-        // .plans/active/commitment-pooling/commitment-walk-artifact.build.ts.
+        // Manually invoked by the Commitment Pooling walk's capture instructions (closed plan hub,
+        // in Git history at 2ab7d3cab: .plans/active/commitment-pooling/commitment-walk-artifact.build.ts).
         ".storybook/capture-admin-stories.mjs",
       ],
       entry: [

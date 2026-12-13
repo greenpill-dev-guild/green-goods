@@ -15,7 +15,7 @@ vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mocks.account,
 }));
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({ useCurrentChain: () => mocks.chain }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../config/blockchain", () => ({
   getNetworkConfig: () => ({
     contracts: { hatsModule: "0x2222222222222222222222222222222222222222" },

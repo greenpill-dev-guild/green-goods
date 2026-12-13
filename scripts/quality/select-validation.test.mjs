@@ -49,9 +49,9 @@ test("hook and doctor edits select their behavioral proof", () => {
       "scripts/quality/check-staged-modules.mjs", "scripts/quality/check-commit-identity.mjs",
       "scripts/dev/surface-leases.mjs", "scripts/dev/stack.js", "scripts/dev/smoke-full.js",
       "scripts/lib/dev-modes.mjs", "scripts/lib/setup-env.mjs", "scripts/lib/command-runner.mjs",
-      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "scripts/dev/browser.js",
+      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "playwright.config.ts", "scripts/dev/browser.js",
       "scripts/lib/vitest-shared-graph.mjs", "scripts/quality/check-shared-graph-tests.mjs",
-      "scripts/quality/check-small-test-files.mjs", "scripts/quality/check-test-utils-barrel.mjs",
+      "scripts/quality/check-small-test-files.mjs", "scripts/quality/check-cn-mocks.mjs", "scripts/quality/check-temporary-tests.mjs", "scripts/quality/check-test-utils-barrel.mjs",
       // The parity suite reads both git hooks, so a change to either must run it.
       ".husky/pre-commit", ".husky/pre-push",
     ]],
@@ -2304,7 +2304,7 @@ test("workflow mapping preserves exact live and intended trigger parity", () => 
     ["docs/docs/reference/ontology.generated.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/quality/ontology-render.mjs", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/data/ontology-drift-baseline.json", ["Ontology", "Supply Chain Guardrails"]],
-    [".plans/active/commitment-pooling/contract-spec.md", ["Ontology", "Supply Chain Guardrails"]],
+    ["docs/docs/builders/reference/commitment-pooling-contract-spec.md", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["docs/docs/builders/architecture/data-model.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["packages/contracts/script/DeployBadgeSchema.s.sol", ["Contracts", "Ontology", "Supply Chain Guardrails"]],
     ["bunfig.toml", ["Supply Chain Guardrails"]],
@@ -2482,9 +2482,23 @@ test("a new hook that reaches a signing or sending primitive defaults to critica
     const sharedTest = plan.checks.find((check) => check.id === "shared-test");
     assert.ok(sharedTest?.mandatory, changedPath);
     assert.ok(sharedTest.selectedBy.includes("critical-content"), changedPath);
+    // CI Gate would reject the file until the override lists it; the push finds out first.
+    const listCheck = plan.checks.find((check) => check.id === "validation-system-test");
+    assert.ok(listCheck?.mandatory, changedPath);
+    assert.ok(listCheck.selectedBy.includes("critical-content-unlisted"), changedPath);
   }
   const readPlan = selectValidation({ intent: "push", changedPaths: [readOnly], mutationPaths });
   assert.notEqual(readPlan.risk, "critical");
+  assert.equal(readPlan.checks.some((check) => check.id === "validation-system-test"), false);
+
+  // A file the override already lists is critical by path and needs no completeness run.
+  const listed = "packages/shared/src/hooks/work/useWorkMutation.ts";
+  const listedPlan = selectValidation({ intent: "push", changedPaths: [listed], mutationPaths: [listed] });
+  assert.equal(listedPlan.risk, "critical");
+  assert.equal(
+    listedPlan.checks.some((check) => check.selectedBy?.includes("critical-content-unlisted")),
+    false,
+  );
 });
 
 test("account-abstraction signing keeps aliased callers critical without escalating operation readers", (t) => {
@@ -2878,6 +2892,8 @@ test("the push gate routes test quality and generated or audited docs to the pat
     "scripts/lib/vitest-shared-graph.mjs",
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
+    "scripts/quality/check-cn-mocks.mjs",
+    "scripts/quality/check-temporary-tests.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.ok(push(changedPath).includes("test-quality"), changedPath);

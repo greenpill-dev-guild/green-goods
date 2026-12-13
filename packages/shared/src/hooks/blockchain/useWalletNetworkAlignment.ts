@@ -9,7 +9,7 @@
  * Arbitrum. Between acts the wallet's network is not the member's concern, so
  * nothing here tells them about it or asks them to change it.
  *
- * The move exists for one reason. After it, wagmi, AppKit and the wallet's
+ * The move exists for one reason. After it, wagmi and the wallet's
  * provider agree, so anything that asks wagmi for the wallet without naming a
  * network (a message signature, for one) finds it. Only a WalletConnect session
  * that holds the connected address on the network is moved, because that switch

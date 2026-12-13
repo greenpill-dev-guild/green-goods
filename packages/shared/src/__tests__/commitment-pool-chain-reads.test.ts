@@ -18,7 +18,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   readContract: mocks.readContract,
   getTransactionReceipt: mocks.getTransactionReceipt,
 }));
-vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({ mocked: true }) }));
+vi.mock("../config/wallet-config", () => ({ getWagmiConfig: () => ({ mocked: true }) }));
 vi.mock("../utils/blockchain/contracts", async () => {
   const actual = await vi.importActual<typeof import("../utils/blockchain/contracts")>(
     "../utils/blockchain/contracts"

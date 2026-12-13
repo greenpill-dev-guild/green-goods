@@ -1138,19 +1138,21 @@ async function stopProcess(child: ChildProcessWithoutNullStreams): Promise<void>
   }
 }
 
-async function waitFor<T>(
+// The check runs before the exit test: Envio can log what the check waits for and exit with
+// success inside one 500 ms pause, and that is a pass, not a failure.
+export async function waitFor<T>(
   check: () => Promise<T | undefined>,
   timeoutMs: number,
   timeoutMessage: () => string,
-  child?: ChildProcessWithoutNullStreams,
+  child?: Pick<ChildProcessWithoutNullStreams, "exitCode">,
   signal?: AbortSignal
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     throwIfAborted(signal);
-    if (child && child.exitCode !== null) throw new Error(timeoutMessage());
     const value = await check();
     if (value !== undefined) return value;
+    if (child && child.exitCode !== null) throw new Error(timeoutMessage());
     await abortableDelay(500, signal);
   }
   throw new Error(timeoutMessage());

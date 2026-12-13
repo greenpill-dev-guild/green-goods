@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockUseAuthState = vi.fn();
 const mockUseApp = vi.fn();
-const mockAppKitProvider = vi.fn();
 const mockOpenfortProvider = vi.fn();
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
@@ -20,13 +19,6 @@ vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
 
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: () => mockUseApp(),
-}));
-
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  AppKitProvider: (props: { children: ReactNode }) => {
-    mockAppKitProvider(props);
-    return props.children;
-  },
 }));
 
 vi.mock("@green-goods/shared/providers/OpenfortWalletProvider", () => ({
@@ -88,7 +80,6 @@ describe("WalletRuntimeProviders return fallback", () => {
         }),
       })
     );
-    expect(mockAppKitProvider).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -164,7 +155,6 @@ it("uses Openfort with the requesting origin for wallet sign-in on the public we
         metadata: expect.objectContaining({ url: "https://greengoods.app" }),
       })
     );
-    expect(mockAppKitProvider).not.toHaveBeenCalled();
   } finally {
     Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
     vi.unstubAllEnvs();

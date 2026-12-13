@@ -5,7 +5,7 @@
  * restoring nothing, while an earlier call is still running, and that call asks
  * each remembered wallet in turn with no time limit. One wallet that never answers
  * therefore holds every later restore of the visit: the App's own retries when it
- * comes back to the front or back online, and AppKit's restore of a WalletConnect
+ * comes back to the front or back online, and the restore of a WalletConnect
  * session that registers a moment after launch (PRD-1575). The person's own
  * Reconnect still works, since `connect()` has no such lock.
  *
@@ -23,7 +23,7 @@
  * @module modules/auth/connector-restore-deadline
  */
 
-import type { Config, Connector } from "@wagmi/core";
+import type { Connector } from "@wagmi/core";
 import { logger } from "../app/logger";
 
 /** How long one wallet may take to answer one restore step. */
@@ -60,12 +60,9 @@ export function withinConnectorRestoreDeadline<T>(
   });
 }
 
-const bounded = new WeakSet<Connector>();
-
-function boundConnector(connector: Connector, deadlineMs: number): void {
-  if (bounded.has(connector)) return;
-  bounded.add(connector);
-
+/** Named wallets bound their own restore steps. Apply the same deadline to an announced wallet. */
+export function boundConnectorRestores(connector: Connector): void {
+  const deadlineMs = CONNECTOR_RESTORE_DEADLINE_MS;
   const isAuthorized = connector.isAuthorized;
   connector.isAuthorized = () =>
     withinConnectorRestoreDeadline(
@@ -83,19 +80,4 @@ function boundConnector(connector: Connector, deadlineMs: number): void {
       : pending;
   };
   connector.connect = boundedConnect as Connector["connect"];
-}
-
-/**
- * Bound every wallet the config knows now, and each one it learns of later (an
- * EIP-6963 wallet announced after launch, AppKit's WalletConnect connector).
- * Returns the subscription's removal.
- */
-export function boundConnectorRestores(
-  config: Config,
-  deadlineMs: number = CONNECTOR_RESTORE_DEADLINE_MS
-): () => void {
-  for (const connector of config.connectors) boundConnector(connector, deadlineMs);
-  return config._internal.connectors.subscribe((connectors) => {
-    for (const connector of connectors) boundConnector(connector, deadlineMs);
-  });
 }

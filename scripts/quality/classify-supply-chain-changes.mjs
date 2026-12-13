@@ -54,6 +54,9 @@ const parityExact = new Set([
   ".claude/settings.json",
   ".claude/scripts/task-completion-gate.sh",
   "package.json",
+  // Every Playwright project needs a caller: the parity suite reads the config and the E2E runner.
+  "playwright.config.ts",
+  "scripts/dev/test-e2e.js",
   "scripts/data/validation-policy.json",
   "scripts/dev/ci-local.js",
   "scripts/dev/ci-local.test.mjs",
@@ -83,6 +86,8 @@ const parityExact = new Set([
   "scripts/quality/check-shared-graph-tests.mjs",
   "scripts/quality/check-small-test-files.mjs",
   "scripts/quality/check-test-query-setup.mjs",
+  "scripts/quality/check-cn-mocks.mjs",
+  "scripts/quality/check-temporary-tests.mjs",
   "scripts/quality/check-test-utils-barrel.mjs",
 ]);
 

@@ -197,44 +197,19 @@ jobs:
         with:
           node-version: "22.23.4"
 
-      - name: Resolve realism gate phase
-        id: realism-phase
-        run: |
-          TODAY="$(date -u +%F)"
-          if [[ "$TODAY" < "2026-02-26" ]]; then
-            MODE="advisory"
-            THRESHOLD="0.70"
-            PHASE="phase-0"
-          elif [[ "$TODAY" < "2026-03-05" ]]; then
-            MODE="enforce-must-fix"
-            THRESHOLD="0.70"
-            PHASE="phase-1"
-          elif [[ "$TODAY" < "2026-03-19" ]]; then
-            MODE="enforce-should-fix"
-            THRESHOLD="0.80"
-            PHASE="phase-2"
-          else
-            MODE="enforce-should-fix"
-            THRESHOLD="0.90"
-            PHASE="phase-3"
-          fi
-          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
-          echo "revert_threshold=$THRESHOLD" >> "$GITHUB_OUTPUT"
-          echo "phase=$PHASE" >> "$GITHUB_OUTPUT"
-          echo "today=$TODAY" >> "$GITHUB_OUTPUT"
-
       - name: Validate realism audit tooling
         run: bash scripts/contracts/validate-test-realism-tooling.sh
 
+      # The phased rollout ended on 2026-03-19; this is its final phase, which every run since has used.
       - name: Run contracts realism audit
         run: >-
           bash scripts/contracts/check-test-realism.sh
-          --mode "${{ steps.realism-phase.outputs.mode }}"
+          --mode enforce-should-fix
           --report-md output/contracts-test-audit/realism-report-ci.md
           --report-json output/contracts-test-audit/realism-report-ci.json
         env:
           CI: true
-          REALISM_REVERT_THRESHOLD: ${{ steps.realism-phase.outputs.revert_threshold }}
+          REALISM_REVERT_THRESHOLD: "0.90"
 
       - name: Upload realism audit artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

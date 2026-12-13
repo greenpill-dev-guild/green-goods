@@ -1,6 +1,6 @@
 import { readContract, getTransactionReceipt } from "@wagmi/core";
 import { type Abi, type Hex, type Log, parseAbi, parseEventLogs } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { isRecoverableAllowanceReadError } from "../../utils/errors/tx-error-classifier";
 import { COOKIE_JAR_ABI } from "../../utils/blockchain/abis/cookie-jar";

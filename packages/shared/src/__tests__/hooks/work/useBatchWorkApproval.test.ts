@@ -46,7 +46,7 @@ vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
 }));
 vi.mock("../../../hooks/auth/useUser", () => ({ useUser: () => auth }));
 vi.mock("../../../components/toast", () => ({ toastService: toasts }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../modules/app/posthog", () => ({ track: vi.fn() }));
 vi.mock("../../../utils/errors/mutation-error-handler", () => ({
   createMutationErrorHandler: () => vi.fn(),

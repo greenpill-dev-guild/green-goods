@@ -75,6 +75,12 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
         vm.prank(ISSUER);
         escrow.revokeStandingApproval(template);
         assertTrue(_approval().revoked);
+        // Revoking again changes nothing and emits nothing, so an indexer never counts two revocations.
+        vm.recordLogs();
+        vm.prank(ISSUER);
+        escrow.revokeStandingApproval(template);
+        assertEq(vm.getRecordedLogs().length, 0);
+        assertTrue(_approval().revoked);
         bytes32 setup = _authorize(2, OTHER_BUYER);
         vm.expectRevert(VoucherRedemptionReceiver.IssuerApprovalRequired.selector);
         vm.prank(HOLDER);
@@ -138,6 +144,50 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
         assertEq(_approval().used, 1);
     }
 
+    /// @dev Catches a waiting intake that keeps drawing on an approval the issuer has since revoked.
+    function testStandingApproval_retryAfterRevocationIsRefusedUntilTheIssuerApprovesTheBooking() public {
+        bytes32 setup = _failedIntake(1, BUYER);
+        vm.prank(ISSUER);
+        escrow.revokeStandingApproval(template);
+        escrow.retrySetupAction(setup);
+        _assertRetryRefused(setup, 0);
+        // The issuer's per-booking approval still lets the same retry take the deposit, outside the template.
+        vm.prank(ISSUER);
+        escrow.approveSetupAuthorization(setup, _hash(1, BUYER));
+        escrow.retrySetupAction(setup);
+        assertEq(escrow.getSetupResult(setup).depositedUnits, 100);
+        assertEq(uint8(escrow.getSetupExecution(setup).pendingAction), uint8(Codec.SetupAction.None));
+        assertEq(_approval().used, 0);
+        assertEq(escrow.standingUse(setup), bytes32(0));
+    }
+
+    /// @dev Catches an off-by-one at expiry: a retry one second before still books, one at expiry must not.
+    function testStandingApproval_retryAtExpiryIsRefusedButOneSecondBeforeBooks() public {
+        uint64 expiresAt = uint64(block.timestamp + 1 hours);
+        _set(3, 2, expiresAt);
+        bytes32 early = _failedIntake(1, BUYER);
+        bytes32 late = _failedIntake(2, OTHER_BUYER);
+        vm.warp(expiresAt - 1);
+        escrow.retrySetupAction(early);
+        assertEq(escrow.getSetupResult(early).depositedUnits, 100);
+        assertEq(_approval().used, 1);
+        vm.warp(expiresAt);
+        escrow.retrySetupAction(late);
+        _assertRetryRefused(late, 1);
+    }
+
+    /// @dev Catches a failed intake that reserves capacity, or a retry that books past a full template.
+    function testStandingApproval_waitingIntakeHoldsNoCapacityAndIsRefusedOnceItIsTaken() public {
+        bytes32 waiting = _failedIntake(1, BUYER);
+        _book(2, BUYER);
+        _book(3, OTHER_BUYER);
+        _book(4, OTHER_BUYER);
+        assertEq(_approval().used, 3);
+        escrow.retrySetupAction(waiting);
+        _assertRetryRefused(waiting, 3);
+        assertEq(_buyerUsed(BUYER), 1);
+    }
+
     function testStandingApproval_otherTermsDoNotMatchTheTemplate() public {
         Codec.SetupAuthorization memory a = _auth(1, BUYER);
         a.serviceTermsRef = keccak256("fictional different terms");
@@ -159,6 +209,12 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
         escrow.setStandingApproval(t, 3, 1, uint64(block.timestamp));
         t.sourceModule = address(0xBAD);
         vm.expectRevert(GnosisVoucherEscrow.InvalidStandingApproval.selector);
+        escrow.setStandingApproval(t, 3, 1, uint64(block.timestamp + 1 days));
+        // A token whose owner() call fails cannot name its issuer, so it is refused, not trusted.
+        t = Standing.templateOf(_authorization());
+        t.token = address(0xBAD7);
+        vm.etch(t.token, hex"60006000fd"); // PUSH1 0 PUSH1 0 REVERT: every call, owner() included, reverts.
+        vm.expectRevert(Standing.WrongVoucherIssuer.selector);
         escrow.setStandingApproval(t, 3, 1, uint64(block.timestamp + 1 days));
         vm.stopPrank();
         token.rotateOwnerFixture(COMMUNITY);
@@ -223,6 +279,34 @@ contract VoucherStandingApprovalTest is VoucherServiceDestinationFixture {
         vm.prank(HOLDER);
         escrow.presentSetup(setup, _hash(commitmentId, buyer));
         assertEq(escrow.getSetupResult(setup).depositedUnits, 100);
+    }
+
+    /// @dev A booking whose deposit transfer failed under a live approval: pending, unapproved, no capacity taken.
+    function _failedIntake(uint256 commitmentId, address buyer) internal returns (bytes32 setup) {
+        setup = _authorize(commitmentId, buyer);
+        token.configureFailure(address(escrow), 0, false);
+        vm.prank(HOLDER);
+        escrow.presentSetup(setup, _hash(commitmentId, buyer));
+        token.configureFailure(address(0), 0, false);
+        assertEq(uint8(escrow.getSetupExecution(setup).pendingAction), uint8(Codec.SetupAction.Deposit));
+        assertFalse(escrow.getSetupResult(setup).issuerApproved);
+    }
+
+    /// @dev The retry's failure is stored and it moved nothing: the template still counts only `bookings`
+    ///      earlier deposits, and custody and liability hold exactly those.
+    function _assertRetryRefused(bytes32 setup, uint64 bookings) internal {
+        Store.Execution memory e = escrow.getSetupExecution(setup);
+        assertEq(
+            e.failureReason, abi.encodeWithSelector(GnosisVoucherEscrow.StandingApprovalUnavailable.selector, template)
+        );
+        assertEq(uint8(e.pendingAction), uint8(Codec.SetupAction.Deposit), "still retryable");
+        assertFalse(e.result.actionSucceeded);
+        assertFalse(e.result.issuerApproved);
+        assertEq(e.result.depositedUnits, 0);
+        assertEq(escrow.standingUse(setup), bytes32(0));
+        assertEq(_approval().used, bookings);
+        assertEq(token.balanceOf(HOLDER), 500 - 100 * uint256(bookings));
+        assertEq(escrow.unspentVoucherLiability(address(token)), 100 * uint256(bookings));
     }
 
     function _abort(uint256 commitmentId, address buyer) internal view returns (Codec.SetupDecisionCommand memory c) {

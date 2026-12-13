@@ -6,25 +6,13 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { getAppKit } from "../../config/appkit";
 import type { WalletConnectEvent } from "../../modules/app/authWalletConnectAnalytics";
 import { useTimeout } from "../utils/useTimeout";
-
-function subscribeWalletModalState(onStoreChange: () => void): () => void {
-  const appKit = getAppKit();
-  if (!appKit) return () => {};
-  return appKit.subscribeState(() => onStoreChange());
-}
-
-/** Whether the wallet modal is open right now, for code that acts on events outside a render. */
-function isAppKitModalOpen(): boolean {
-  return getAppKit()?.getState().open ?? false;
-}
 
 export type WalletModalResult = "dismissed" | "wallet-error" | "email" | "email-error";
 
 interface WalletModal {
-  openProviders?: (onFinish?: (result: WalletModalResult) => void) => void;
+  openProviders: (onFinish?: (result: WalletModalResult) => void) => void;
   openWallets: () => void;
   openProfile: () => void;
   close: () => void;
@@ -33,26 +21,24 @@ interface WalletModal {
   subscribeConnection?: (listener: (event: WalletConnectEvent) => void) => () => void;
 }
 
-// Openfort supplies a modal above AuthGate; consumers without that provider use AppKit.
 export const WalletModalContext = createContext<WalletModal | null>(null);
 
-const appKitModal: WalletModal = {
-  openWallets: () => void getAppKit()?.open(),
-  openProfile: () => void getAppKit()?.open(),
-  close: () => void getAppKit()?.close(),
-  isOpen: isAppKitModalOpen,
-  subscribe: subscribeWalletModalState,
-};
-
 export function useWalletModal() {
-  return useContext(WalletModalContext) ?? appKitModal;
+  const modal = useContext(WalletModalContext);
+  if (!modal) throw new Error("Wallet actions require OpenfortWalletProvider");
+  return modal;
 }
 
+const noSubscription = () => () => {};
 const closedOnServer = () => false;
 
 export function useWalletModalOpen(): boolean {
-  const modal = useWalletModal();
-  return useSyncExternalStore(modal.subscribe, modal.isOpen, closedOnServer);
+  const modal = useContext(WalletModalContext);
+  return useSyncExternalStore(
+    modal?.subscribe ?? noSubscription,
+    modal?.isOpen ?? closedOnServer,
+    closedOnServer
+  );
 }
 
 export interface WalletConnectDismissGuard {
