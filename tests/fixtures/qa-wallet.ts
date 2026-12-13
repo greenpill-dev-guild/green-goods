@@ -381,7 +381,7 @@ export async function installQaWallet(
   onRefused: (method: string) => void,
   signer?: QaSigner,
   siwe?: {
-    account: LocalAccount;
+    account: () => LocalAccount | undefined;
     sites: (mainPage?: Page) => SiweSite[] | Promise<SiweSite[]>;
     onSigned?: (site: SiweSite) => void;
     joinPage?: () => Page | undefined;
@@ -393,7 +393,7 @@ export async function installQaWallet(
   if (signer && getAddress(address) !== signer.address) {
     throw new Error("The QA signer's key is not the identity's address");
   }
-  if (siwe && getAddress(address) !== siwe.account.address) {
+  if (siwe && getAddress(address) !== siwe.account()?.address) {
     throw new Error("The QA key is not the identity's address");
   }
   const config = qaWalletConfig(address, chainId, Boolean(signer), Boolean(siwe));
@@ -407,22 +407,33 @@ export async function installQaWallet(
   if (siwe && config.siwe) {
     await context.exposeBinding(
       config.siwe.binding,
-      async (source, _method: string, params: unknown) =>
+      async (source, _method: string, params: unknown) => {
         // The case's own page may ask for an approved join proof or profile photo message;
         // anything else, from any page, is checked as a sign-in.
-        (signer && source.page === siwe.joinPage?.() && source.frame === source.page.mainFrame()
-          ? ((await signer.answerJoinProof(source.frame.url(), params)) ??
-            (await signer.answerProfileAvatar(source.frame.url(), params)))
-          : null) ??
-        answerSiwe(
-          siwe.account,
-          await siwe.sites(source.frame === source.page.mainFrame() ? source.page : undefined),
+        const mainPage = source.frame === source.page.mainFrame() ? source.page : undefined;
+        if (signer && mainPage && mainPage === siwe.joinPage?.()) {
+          const approved =
+            (await signer.answerJoinProof(source.frame.url(), params)) ??
+            (await signer.answerProfileAvatar(source.frame.url(), params));
+          if (approved) return approved;
+        }
+        const sites = await siwe.sites(mainPage);
+        const selected = siwe.account();
+        if (!selected || selected.address !== (account?.() ?? getAddress(address))) {
+          const message = "No matching QA sign-in key for the selected wallet";
+          onRefused(`personal_sign (${message})`);
+          return { ok: false, code: 4001, message };
+        }
+        return answerSiwe(
+          selected,
+          sites,
           source.frame.url(),
           params,
           onRefused,
           new Date(),
           siwe.onSigned
-        )
+        );
+      }
     );
   }
   if (signer && config.signing) {

@@ -324,7 +324,7 @@ export const test = base.extend<
     }
     // Only the installed App's own main frame can request its Openfort login.
     const installedApps = new WeakSet<Page>();
-    const siweAccount = identity === "visitor" ? undefined : qaKeys[identity as SignerRole];
+    let siweAccount = identity === "visitor" ? undefined : qaKeys[identity];
     // The sign-in messages it signed, for a write case's receipt beside its other signatures.
     const signedIn: string[] = [];
     const receiptName = `${caseId.toLowerCase()}-${profile.machine}-${startedAt.toISOString().replace(/[:.]/g, "-")}`;
@@ -364,7 +364,7 @@ export const test = base.extend<
           signer,
           siweAccount
             ? {
-                account: siweAccount,
+                account: () => siweAccount,
                 joinPage: () => writePage?.page,
                 sites: async (mainPage) => [
                   {
@@ -489,6 +489,11 @@ export const test = base.extend<
           const nextAddress = identityAddress(next);
           if (!nextAddress)
             throw new Error(`The private QA settings name no ${next} address (signers.${next})`);
+          const nextAccount = qaKeys[next];
+          if (!siweAccount || !nextAccount || nextAccount.address !== getAddress(nextAddress)) {
+            throw new Error(`Switching wallets requires the matching QA sign-in key for ${next}`);
+          }
+          siweAccount = nextAccount;
           selectedAddress = nextAddress;
           walletSwitches.push(next);
           await switchAccount(browser.context, getAddress(nextAddress));
