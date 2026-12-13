@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import vercelConfig from "../../../vercel.json";
 
 describe("client Vercel public social shell routing", () => {
   const spaFallbackRewrite = {
-    source: "/:path((?!assets/).*)",
+    source: "/:path((?!assets/|\\.well-known/webauthn$).*)",
     destination: "/index.html",
   };
   const noStoreHeader = {
@@ -66,9 +67,29 @@ describe("client Vercel public social shell routing", () => {
     expect(vercelConfig.rewrites.at(-1)).toEqual(spaFallbackRewrite);
   });
 
-  it("does not rewrite missing hashed assets to index.html", () => {
-    expect(vercelConfig.rewrites.at(-1)).toEqual(spaFallbackRewrite);
-    expect(spaFallbackRewrite.source).toContain("(?!assets/)");
+  it("keeps both hashed assets and the WebAuthn origin file out of the SPA fallback", () => {
+    const fallback = vercelConfig.rewrites.at(-1);
+    expect(fallback).toEqual(spaFallbackRewrite);
+    const pathPattern = new RegExp(fallback!.source.replace(/^\/:path\((.*)\)$/, "^/$1$"));
+
+    expect(pathPattern.test("/home/login")).toBe(true);
+    expect(pathPattern.test("/assets/missing-123.js")).toBe(false);
+    expect(pathPattern.test("/.well-known/webauthn")).toBe(false);
+  });
+
+  it("serves the WebAuthn related-origin policy as JSON", () => {
+    expect(vercelConfig.headers).toContainEqual({
+      source: "/.well-known/webauthn",
+      headers: [{ key: "Content-Type", value: "application/json" }],
+    });
+
+    const document = readFileSync(
+      new URL("../../../public/.well-known/webauthn", import.meta.url),
+      "utf8"
+    );
+    expect(JSON.parse(document)).toMatchObject({
+      origins: expect.arrayContaining(["https://greengoods.app", "https://beta.greengoods.app"]),
+    });
   });
 
   it("serves the cookie jar editorial shell without route-level browser caching", () => {

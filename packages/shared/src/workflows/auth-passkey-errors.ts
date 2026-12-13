@@ -6,6 +6,17 @@ import {
   PASSKEY_PROMPT_CLOSED_NAMES,
 } from "../utils/errors/tx-error-classifier";
 
+/** The browser closed a hosted passkey prompt and another Green Goods domain can be tried. */
+export class LegacyPasskeyRetryError extends Error {
+  constructor(
+    readonly rpIds: readonly string[],
+    cause: unknown
+  ) {
+    super("An older Green Goods passkey can be tried", { cause });
+    this.name = "LegacyPasskeyRetryError";
+  }
+}
+
 export class PasskeyServerLookupError extends Error {
   readonly cause: unknown;
 
