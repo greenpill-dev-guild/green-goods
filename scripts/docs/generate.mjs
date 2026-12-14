@@ -39,7 +39,6 @@ const AGENT_CONNECTORS = "scripts/data/agent-connectors.json";
 const CHAINS = "packages/shared/src/config/chains.ts";
 const NETWORKS = "packages/contracts/deployments/networks.json";
 const TASK_ROUTING = ".claude/context/task-routing.json";
-const BANNED_VOCABULARY = "scripts/data/banned-vocabulary.json";
 // The Shared files that export the Agent's public route paths. A route constant that lives
 // anywhere else is unknown to the API Index, and the generator says so when the Agent uses it.
 const AGENT_API = "packages/agent/src/api";
@@ -142,7 +141,7 @@ export function createProjections(root = REPO_ROOT) {
       render: renderIntegrationProjections,
     },
     { scope: "ontology", output: "docs/docs/builders/architecture/data-model.mdx", sources: [ONTOLOGY, PROJECTIONS, "packages/indexer/schema.graphql", "scripts/quality/ontology-render.mjs"], render: renderDataModel },
-    { scope: "ontology", output: "docs/docs/reference/glossary.generated.mdx", sources: [ONTOLOGY, PROJECTIONS, BANNED_VOCABULARY, "scripts/quality/ontology-render.mjs", ...new Set((readJson(root, PROJECTIONS).community_terms ?? []).flatMap(term => term.source_of_truth))], render: renderGlossary },
+    { scope: "ontology", output: "docs/docs/reference/glossary.generated.mdx", sources: [ONTOLOGY, PROJECTIONS, "scripts/quality/ontology-render.mjs", ...new Set((readJson(root, PROJECTIONS).community_terms ?? []).flatMap(term => term.source_of_truth))], render: renderGlossary },
     {
       scope: "ontology",
       output: "docs/docs/builders/architecture/entity-matrix.mdx",

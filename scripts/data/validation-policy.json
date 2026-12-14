@@ -779,7 +779,6 @@
         "packages/shared/vitest.config.ts",
         "playwright.config.ts",
         "scripts/agents/qa.mjs",
-        "scripts/data/banned-vocabulary.json",
         "scripts/data/command-policy.json",
         "scripts/data/agent-connectors.json",
         "scripts/data/workflow-catalog.json",

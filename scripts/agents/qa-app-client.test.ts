@@ -1161,7 +1161,6 @@ async function runsHarness() {
 
   const timers = new Map();
   let timerId = 0;
-  let pollCallback = null;
   let jsdomError = null;
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (error) => {
@@ -1182,7 +1181,7 @@ async function runsHarness() {
         return id;
       };
       window.clearTimeout = (id) => timers.delete(id);
-      window.setInterval = (callback) => { pollCallback = callback; return 1; };
+      window.setInterval = () => 1;
       window.clearInterval = () => {};
       window.fetch = async (input, init = {}) => {
         const target = String(input);

@@ -487,7 +487,7 @@ function validateRegistry(registry) {
 let registry;
 try {
   registry = readJson(registryPath, null);
-} catch (error) {
+} catch {
   registry = null;
 }
 const current = collectDirectTestViolations();
