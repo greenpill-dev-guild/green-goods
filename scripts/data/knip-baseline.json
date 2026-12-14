@@ -634,7 +634,6 @@
       ],
       "tests/fixtures/anvil-config.ts": ["TestAccount", "TestAccountName"],
       "tests/fixtures/anvil-fork.ts": ["DeploymentArtifact"],
-      "tests/fixtures/contract-helpers.ts": ["Capital"],
       "tests/fixtures/playwright-services.ts": ["PlaywrightApp"]
     },
     "unlisted": {
