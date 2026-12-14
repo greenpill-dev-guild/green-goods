@@ -129,9 +129,23 @@ for (const [title, file, marker, replacement, failureId] of [
   ],
   [
     "plan lifecycle guard fails when finished plans stay open",
+    ".agents/adapter.md",
+    /The finishing PR carries the closeout record/,
+    "Finished plans stay active",
+    "implemented-plans-transition-and-archive",
+  ],
+  [
+    "plan lifecycle guard fails when implementation leaves lane state stale",
+    ".agents/adapter.md",
+    /Update status, date and machine state/,
+    "Update only the date",
+    "implemented-plans-transition-and-archive",
+  ],
+  [
+    "plan lifecycle guard fails when the shared workflow ignores repository closeout",
     ".claude/skills/plan/SKILL.md",
-    /The PR that finishes a plan carries steps 1 to 5/,
-    "Finished plans stay active; the PR carries steps 1 to 5",
+    /Follow \*\*Closeout\*\* in its stated order/,
+    "Skip the repository procedure",
     "implemented-plans-transition-and-archive",
   ],
   [
@@ -151,8 +165,22 @@ for (const [title, file, marker, replacement, failureId] of [
   [
     "Ship activation guard fails when QA language becomes a trigger",
     ".claude/skills/ship/SKILL.md",
-    /do not publish unless the user also asks/i,
-    "publish even if the user never asks",
+    /never authorize publication/,
+    "authorize publication",
+    "qa-language-does-not-trigger-ship",
+  ],
+  [
+    "Ship stops before pushing on commit-only requests",
+    ".claude/skills/ship/SKILL.md",
+    /verify the local commit and stop/,
+    "verify the local commit and push",
+    "qa-language-does-not-trigger-ship",
+  ],
+  [
+    "Ship readiness does not authorize tracked changes",
+    ".claude/skills/ship/SKILL.md",
+    /Leave working files, Git and external records unchanged/,
+    "Format the working tree",
     "qa-language-does-not-trigger-ship",
   ],
 ]) {
