@@ -262,7 +262,6 @@ try {
     return { source, key };
   });
 
-  const mainClosure = collectManifestClosure(manifest, [mainKey]);
   const publicClosure = collectManifestClosure(manifest, [mainKey, publicKey]);
   const publicGzip = [...publicClosure.files].reduce((sum, file) => sum + fileSize(file, true), 0);
   if (publicGzip > LIMITS.publicStartupGzip) {

@@ -30,8 +30,7 @@ function clampPercent(value: number): number {
 
 function formatAccrualRate(dailyAccrual: number): string {
   if (dailyAccrual <= 0) return "no accrual";
-  const sign = dailyAccrual >= 0 ? "+" : "";
-  return `${sign}${dailyAccrual.toFixed(1)}% / day`;
+  return `+${dailyAccrual.toFixed(1)}% / day`;
 }
 
 function formatETA(

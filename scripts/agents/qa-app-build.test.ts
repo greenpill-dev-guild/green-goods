@@ -424,11 +424,6 @@ describe("QA catalog contract", () => {
       readFileSync(path.join(repoRoot, "scripts", "data", "qa-test-catalog.json"), "utf8"),
     );
     expect(catalog.statuses.map((status: { id: string }) => status.id)).toEqual(["active", "retired"]);
-    const activeIds = new Set(
-      catalog.cases
-        .filter((testCase: { status: string }) => testCase.status === "active")
-        .map((testCase: { id: string }) => testCase.id),
-    );
     const byId = new Map<string, { status: string; replacedBy?: string[] }>(
       catalog.cases.map((testCase: { id: string; status: string; replacedBy?: string[] }) => [testCase.id, testCase]),
     );

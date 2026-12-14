@@ -199,7 +199,7 @@ function installBun() {
 
     log.success("Bun installed successfully\n");
     return true;
-  } catch (err) {
+  } catch {
     log.error("Failed to install bun automatically");
     console.log(`${c.dim}Install manually: https://bun.sh${c.reset}\n`);
     return false;
@@ -305,7 +305,7 @@ function installFoundry() {
 
     log.success(`Foundry ${requiredFoundryVersion} installed successfully\n`);
     return true;
-  } catch (err) {
+  } catch {
     log.error("Failed to install Foundry automatically");
     console.log(
       `${c.dim}Install manually: foundryup --install v${requiredFoundryVersion} && foundryup --use v${requiredFoundryVersion}${c.reset}\n`
