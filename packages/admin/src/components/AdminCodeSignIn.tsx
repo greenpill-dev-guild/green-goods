@@ -47,6 +47,10 @@ export function AdminCodeSignIn({ controller }: { controller: AdminLoginControll
             })}
           </ConnectButton>
         }
+        feedbackLabel={formatMessage({
+          id: "app.login.messages",
+          defaultMessage: "Sign-in messages",
+        })}
         feedback={
           <>
             <p role="alert" className="type-body text-error-dark">
@@ -121,6 +125,10 @@ export function AdminCodeSignIn({ controller }: { controller: AdminLoginControll
           )}
         </Button>
       }
+      feedbackLabel={formatMessage({
+        id: "app.login.messages",
+        defaultMessage: "Sign-in messages",
+      })}
       feedback={
         <>
           <p id={errorId} role="alert" className="type-body text-error-dark">

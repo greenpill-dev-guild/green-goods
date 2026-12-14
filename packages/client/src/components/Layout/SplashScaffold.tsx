@@ -1,4 +1,5 @@
 import { APP_NAME } from "@green-goods/shared/config/app";
+import { useScrollRegionFocus } from "@green-goods/shared/hooks/utils/useElementHeight";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { type FC, type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -69,6 +70,8 @@ interface SplashScaffoldProps {
    * error node can overlay without displacing the info node.
    */
   message?: ReactNode;
+  /** Names the message zone while a long message makes it scroll (from the locale catalogs). */
+  messageLabel?: string;
   /** Tertiary text link. Reserved height even when empty. */
   tertiary?: ReactNode;
 }
@@ -85,9 +88,14 @@ export const SplashScaffold: FC<SplashScaffoldProps> = ({
   slotOne,
   slotTwo,
   message,
+  messageLabel,
   tertiary,
 }) => {
   const logoRef = useRef<HTMLImageElement>(null);
+  // A message too long for the zone scrolls; the keyboard reaches it only then.
+  const [measureMessage, messageRegion] = useScrollRegionFocus(
+    messageLabel ? { label: messageLabel } : null
+  );
 
   // A breath starts on the page's clock, as the loading screen's does, so a
   // hand-over from one to the other never restarts it.
@@ -147,7 +155,12 @@ export const SplashScaffold: FC<SplashScaffoldProps> = ({
           <div data-testid="splash-slot-two" className={SLOT_CLASS}>
             {slotTwo}
           </div>
-          <div data-testid="splash-message-zone" className="relative w-full h-20 overflow-y-auto">
+          <div
+            {...messageRegion}
+            ref={measureMessage}
+            data-testid="splash-message-zone"
+            className="relative w-full h-20 overflow-y-auto"
+          >
             {message}
           </div>
           <div className="h-5 flex items-center justify-center">{tertiary}</div>

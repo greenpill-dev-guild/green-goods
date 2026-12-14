@@ -1,3 +1,4 @@
+import { useScrollRegionFocus } from "@green-goods/shared/hooks/utils/useElementHeight";
 import type { FormEventHandler, ReactNode } from "react";
 
 /**
@@ -10,6 +11,7 @@ export function SignInSlots({
   slotOne,
   slotTwo,
   feedback,
+  feedbackLabel,
   navigation,
   onSubmit,
 }: {
@@ -19,10 +21,16 @@ export function SignInSlots({
   slotTwo: ReactNode;
   /** One clamped zone for an error, a status or a hint; it scrolls rather than grows. */
   feedback?: ReactNode;
+  /** Names the feedback zone while a long message makes it scroll (from the locale catalogs). */
+  feedbackLabel?: string;
   /** A quiet way elsewhere: another account, or back to the entry. */
   navigation?: ReactNode;
   onSubmit?: FormEventHandler<HTMLFormElement>;
 }) {
+  // A message too long for the zone scrolls; the keyboard reaches it only then.
+  const [measureFeedback, feedbackRegion] = useScrollRegionFocus(
+    feedbackLabel ? { label: feedbackLabel } : null
+  );
   return (
     <form
       className="flex w-full max-w-sm flex-col gap-2"
@@ -38,7 +46,12 @@ export function SignInSlots({
       <div className="flex h-11 w-full items-center" data-testid="admin-auth-slot-two">
         {slotTwo}
       </div>
-      <div className="h-20 overflow-y-auto" data-testid="admin-sign-in-feedback">
+      <div
+        {...feedbackRegion}
+        ref={measureFeedback}
+        className="h-20 overflow-y-auto"
+        data-testid="admin-sign-in-feedback"
+      >
         {feedback}
       </div>
       <div className="flex h-11 items-center justify-center" data-testid="admin-auth-navigation">

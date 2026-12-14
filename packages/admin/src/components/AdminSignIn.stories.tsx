@@ -144,6 +144,8 @@ const screens = ["entry", "username"] as const;
 
 export const FeedbackLayout: Story = {
   tags: ["storybook-ci"],
+  // axe: the catalog repeats the named "Sign-in messages" region once per panel (landmark-unique).
+  parameters: { a11y: { test: "todo" } },
   render: () => (
     <div className="flex flex-wrap justify-center gap-8">
       {[320, 384].map((width) => (
@@ -209,5 +211,4 @@ export const FeedbackLayout: Story = {
       }
     }
   },
-  parameters: { a11y: { test: "todo" } },
 };

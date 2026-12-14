@@ -161,8 +161,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  // axe: the shared body scrolls with no keyboard stop (scrollable-region-focusable).
-  parameters: { a11y: { test: "todo" } },
   play: async ({ args }) => {
     const canvas = within(document.body);
     const dialog = canvas.getByRole("dialog", { name: args.title });
@@ -204,8 +202,6 @@ export const Default: Story = {
 // storybook-quality-allow dark-mode: verifies dark token inheritance for the fixed sheet surface.
 // The sheet renders into <body>, so the theme is set on the document root, as the app does.
 export const DarkMode: Story = {
-  // axe: the shared body scrolls with no keyboard stop (scrollable-region-focusable).
-  parameters: { a11y: { test: "todo" } },
   globals: { theme: "dark" },
   play: async () => {
     const canvas = within(document.body);
@@ -219,7 +215,6 @@ export const DarkMode: Story = {
 };
 
 export const LongContentGeometry: Story = {
-  parameters: { a11y: { test: "todo" } },
   args: {
     title: "Review a long work draft",
     description: "Long mobile sheet content stays inside the fixed surface.",
@@ -263,8 +258,6 @@ export const LongContentGeometry: Story = {
 };
 
 export const ReducedMotionContract: Story = {
-  // axe: the shared body scrolls with no keyboard stop (scrollable-region-focusable).
-  parameters: { a11y: { test: "todo" } },
   play: async () => {
     const canvas = within(document.body);
     const surface = await canvas.findByTestId("pwa-sheet");
@@ -277,8 +270,6 @@ export const ReducedMotionContract: Story = {
 };
 
 export const WithoutDragDismiss: Story = {
-  // axe: the shared body scrolls with no keyboard stop (scrollable-region-focusable).
-  parameters: { a11y: { test: "todo" } },
   args: {
     showDragHandle: false,
     dragToDismiss: false,

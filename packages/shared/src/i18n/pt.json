@@ -3495,6 +3495,7 @@
   "app.login.button.connectWallet": "Entrar com wallet",
   "app.login.button.otherWays": "Outras formas de entrar",
   "app.login.button.email": "Entrar com e-mail",
+  "app.login.messages": "Mensagens de acesso",
   "app.login.otherWays.info": "Compartilham este celular? Cada pessoa entra com o próprio e-mail.",
   "app.login.code.loading.sending": "Enviando seu código...",
   "app.login.code.button.signIn": "Entrar",
