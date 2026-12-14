@@ -36,6 +36,20 @@ const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
+// Files the checker reads whatever the sidecar says. A change to any of them must start the
+// Ontology workflow and select the local ontology check.
+export const CHECKER_INPUT_PATHS = [
+  SIDECAR_PATH,
+  PROJECTIONS_PATH,
+  AGENT_MANIFEST_PATH,
+  BASELINE_PATH,
+  SCHEMAS_JSON_PATH,
+  QA_CATALOG_PATH,
+  GLOSSARY_PATH,
+  GENERATED_REFERENCE_PATH,
+  GENERATED_CLAIMS_PATH,
+  CLIENT_GLOSSARY_PATH,
+];
 
 // Community experiences use the product surface that hosts them.
 export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
@@ -740,6 +754,12 @@ export function collectProjectionFiles(projections) {
     if (!Array.isArray(claim.evidence)) continue;
     for (const evidence of claim.evidence) {
       if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
+    }
+  }
+  // A journey step names the code that hosts it, a file or a folder, and the check confirms it exists.
+  for (const journey of projections.persona_journeys ?? []) {
+    for (const engagement of journey.engagements ?? []) {
+      for (const file of engagement.code ?? []) if (typeof file === "string" && file.trim()) files.add(file);
     }
   }
   return files;

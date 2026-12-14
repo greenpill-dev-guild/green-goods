@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,7 @@ import test from "node:test";
 
 import {
   BASELINE_MAX_DAYS,
+  CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
@@ -798,6 +799,13 @@ test("every sidecar anchor file is covered by the Ontology ci-gate matcher", () 
       `sidecar anchor is outside the Ontology workflow path filter: ${file}`
     );
   }
+  // A planned anchor does not exist yet; the check flags its arrival, so creating it must run the check.
+  for (const { anchor } of collectPlannedAnchors(sidecar)) {
+    assert.ok(
+      expectedWorkflowNames([anchor.file]).includes("Ontology"),
+      `planned anchor is outside the Ontology workflow path filter: ${anchor.file}`
+    );
+  }
 });
 
 test("every projection evidence file is covered by the Ontology ci-gate matcher", () => {
@@ -805,10 +813,18 @@ test("every projection evidence file is covered by the Ontology ci-gate matcher"
     readFileSync("packages/shared/src/ontology/green-goods-projections.json", "utf8")
   );
   for (const file of collectProjectionFiles(projections)) {
+    // A folder (a journey step's code) is covered when a file inside it starts the workflow.
+    const probe = statSync(file, { throwIfNoEntry: false })?.isDirectory() ? `${file}/__ontology_probe__.tsx` : file;
     assert.ok(
-      expectedWorkflowNames([file]).includes("Ontology"),
+      expectedWorkflowNames([probe]).includes("Ontology"),
       `projection evidence is outside the Ontology workflow path filter: ${file}`
     );
+  }
+});
+
+test("every file the checker reads directly is covered by the Ontology ci-gate matcher", () => {
+  for (const file of CHECKER_INPUT_PATHS) {
+    assert.ok(expectedWorkflowNames([file]).includes("Ontology"), `checker input is outside the Ontology workflow path filter: ${file}`);
   }
 });
 
