@@ -281,6 +281,8 @@ describe("components/Garden/ManageMembersDialog (Manage Roles)", () => {
       screen.getByText("tomi.eth", { selector: "[data-component='ManageRolesPersonRow'] *" })
     ).toBeInTheDocument();
     expect(screen.queryByText("chidinma")).toBeNull();
+    // The chip that scopes the list stands alone, so it is no list item.
+    expect(document.querySelector("[data-component='AdminInputChip']")).not.toHaveAttribute("role");
     await user.click(screen.getByRole("button", { name: "Show Everyone" }));
     expect(screen.getByText("chidinma")).toBeInTheDocument();
 

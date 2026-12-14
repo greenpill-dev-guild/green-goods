@@ -88,6 +88,13 @@ export function AdminSideSheet({
 }: AdminSideSheetProps) {
   const { formatMessage } = useIntl();
   const closeLabel = formatMessage({ id: "app.common.close" });
+  // A caller that clears its title as it closes (the AppBar's sheet registry
+  // drops its descriptor) would leave the sheet unnamed for its exit; the
+  // sheet keeps the last text title it showed (an element title is new every
+  // render, so only text is remembered).
+  const [shownTitle, setShownTitle] = useState(title);
+  if (typeof title === "string" && title && title !== shownTitle) setShownTitle(title);
+  const sheetTitle = title || shownTitle;
   const rendersAsSheet = useMediaQuery("(max-width: 639px)");
   const mobileSheetSize = rendersAsSheet ? sheetSize : undefined;
   // The phone and docked layouts render different Close buttons.
@@ -197,7 +204,7 @@ export function AdminSideSheet({
                   header, which carries the close button. */}
               <SheetGrip />
               <AdminDialogHeader
-                title={title}
+                title={sheetTitle}
                 description={description}
                 rendersAsSheet
                 closeLabel={closeLabel}
@@ -224,7 +231,7 @@ export function AdminSideSheet({
               >
                 <div className="min-w-0">
                   <Dialog.Title className="type-title-lg font-semibold text-[rgb(var(--m3-on-surface))]">
-                    {title}
+                    {sheetTitle}
                   </Dialog.Title>
                   <Dialog.Description
                     className={cn(
@@ -232,7 +239,7 @@ export function AdminSideSheet({
                       "text-[rgb(var(--m3-on-surface-variant))]"
                     )}
                   >
-                    {description ?? title}
+                    {description ?? sheetTitle}
                   </Dialog.Description>
                 </div>
               </header>

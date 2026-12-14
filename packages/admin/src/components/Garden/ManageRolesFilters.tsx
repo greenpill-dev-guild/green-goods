@@ -76,6 +76,8 @@ export function ManageRolesFilters({
           text={scopedName ?? formatAddress(scopedTo, { variant: "card" })}
           onRemove={onShowEveryone}
           removeLabel={formatMessage({ id: "admin.manageRoles.showEveryone" })}
+          // The one chip that scopes the list to a person; no list around it.
+          listItem={false}
         />
       ) : null}
       <AdminSelect
