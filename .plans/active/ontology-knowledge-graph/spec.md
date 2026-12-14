@@ -225,7 +225,7 @@ Borrow before inventing. An outside match is a pointer, never a claim of conform
 D1 to D10 came from the planning conversation. D11 to D39 are the option the maintainer chose for
 each question on 11 December 2026. The 12 December decisions are rows 10 to 12 of the
 [plan's decision log](plan.todo.md#decision-log). D40 to D46 came from the definitions pass on 13
-December 2026, and D47 to D49 from the pull request's review on 14 December.
+December 2026, D47 to D49 from the pull request's review on 14 December, and D50 to D53 from phase 1b's first round the same day.
 
 | # | Decision | When |
 |---|---|---|
@@ -278,6 +278,10 @@ December 2026, and D47 to D49 from the pull request's review on 14 December.
 | D47 | The loop says what the chain checks: in Confirm, the person a promise served confirms it, and the chain checks the promise's confirmers, not a role; in Open, stewards post requests and offers with rewards, and garden members post offers and requests of their own. | 14 Dec 2026 |
 | D48 | Garden member and My garden roles stay declared terms, and the gate fails when their hats stop matching the contracts' `isGardenMember` and Shared's `MemberRole`. | 14 Dec 2026 |
 | D49 | Audience reads "Who a record may be shared with, and who a term is written for", because every term in this repository is public. | 14 Dec 2026 |
+| D50 | The 44 entity relationship kinds sit in four families: structure (17), record (5), work and promises (9), and value and recognition (13). Every kind keeps its name; the knowledge graph's 14 relation kinds keep their own list. | 14 Dec 2026 |
+| D51 | Families are their own sidecar list, `relationship_families` (plan row 16), so no chain-backed entity record changes. | 14 Dec 2026 |
+| D52 | Nine entities point at outside vocabularies: Garden (W3C ORG Organization, Weave Initiative), Work (PROV-O Activity, schema.org Action), Work Approval (schema.org Review), Attestation (PROV-O Entity, broad), Hat (W3C ORG Role), Season (schema.org Event, broad), Need (Weave Need), Commitment (Weave Offer, related) and Action (BKC Practice, related). PROV-O joins the outside vocabularies; the other 15 entities get none. | 14 Dec 2026 |
+| D53 | Every file the ontology check reads starts it: the older gaps (the client glossary, the QA catalog, two planned anchors and the persona journeys' code) are fixed in phase 1b's pull request. | 14 Dec 2026 |
 
 ### Proposed details under those decisions
 
