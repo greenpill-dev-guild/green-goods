@@ -409,7 +409,7 @@ describe("CameraInput", () => {
 
     // Reloading would drop the photo the camera holds, so closing the camera (which keeps it) comes first.
     const steps = await screen.findAllByRole("listitem");
-    expect(steps[0]).toHaveTextContent("Close the camera first, so your photos are kept.");
+    expect(steps[0]).toHaveTextContent("To keep your photos, close the camera first.");
     expect(steps[1]).toHaveTextContent("Reload this page.");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
