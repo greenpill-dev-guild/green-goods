@@ -2,12 +2,11 @@
 
 **Feature Slug**: `ontology-knowledge-graph`
 **Stage**: `active`
-**Status**: `ACTIVE`
+**Status**: `CLOSED: phases 1a and 1b merged (#2076, #2079, #2080); the private seed and explorer built outside the repository`
 **Created**: `2026-12-12T02:40:41.000Z`
-**Last Updated**: `2026-12-14T00:00:00.000Z`
+**Last Updated**: `2026-12-14T07:00:00.000Z`
 
-Phases 1a, 2 and 3 are built; phase 1a merged in #2076 on 14 December 2026. Phase 1b is in
-progress on `feature/ontology-rest-of-vocabulary`. The full decision log, with what the maintainer decided and the details still proposed, is
+Closed on 14 December 2026; see [Closeout](#closeout-2026-12-14). The full decision log, with what the maintainer decided and the details still proposed, is
 in [spec.md](spec.md#decision-log).
 
 ## Decision Log
@@ -373,3 +372,32 @@ project, source and topic.
 - [x] The private checker's own tests (phase 2): 16 pass, and the seed passes lint
 - [x] After the definitions pass and the merge of `develop`: the push gate at `7cb5cf319` (10 of 10 fresh), 111 checker tests, and the full generator with the Docs build, twice, with no diff
 - [x] After the review fixes: the push gate at `b93506068` (10 of 10 fresh), 115 checker tests, the generator twice with no diff, and the private graph's 110 records
+- [x] Phase 1b: the critical push gate at `963a08753` (19 of 19 fresh), 120 checker tests, the generator twice with no diff, and the private graph's 110 records
+
+## Closeout (2026-12-14)
+
+Closed as `closed`: every phase shipped, but the two QA lanes never ran as lanes. A fresh agent's
+adversarial review on each pull request, its findings fixed before merge, took their place.
+
+- Phase 1a (the vocabulary the seed needs): #2076, merged 14 December 2026 at `045a4a33f`. PRD-1742
+  is In Review.
+- The ontology check now runs when a mirrored role source changes: #2079, merged 14 December 2026.
+- Phase 1b (families, entity outside matches, 14 more declared terms, the impact canon, every check
+  input starting the check): #2080, merged 14 December 2026 at `f23e20ec5`. PRD-1744 is In Review.
+- Phase 2 (the private seed, 110 records) and phase 3 (the explorer) were built outside this
+  repository. PRD-1743 and PRD-1745 are Done on the maintainer's call.
+- The maintainer approved every declared term, relation kind, family, match and canon decision
+  (spec D17, D40 to D58). The Linear project stands where a parent issue would (D22), so the hub
+  records none.
+
+Still open:
+- PRD-1742 and PRD-1744 → Done after the maintainer reviews the merged work.
+- The conversational explorer (decision 12) → its own plan, when the maintainer starts it.
+- The app FAQ's domain names ("Solar, Agro, Edu, and Waste") against the canon's formal names
+  (D57) → a separate copy change, the maintainer's call.
+- When the knowledge agent moves from reading to drafting (O4) → the maintainer's call.
+- Confirming relationship stages and closeness (step 2.4), and moving the private checker into the
+  dev-surfaces repository → outside this repository.
+- The story template and its consent vocabulary (D21), a funding shortlist, AT Protocol and
+  ontology-pack mapping, links from capabilities to tests and findings, and the evidence roles
+  (D31) → each its own plan, as "Later, each with its own plan" lists.

@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-12T02:40:41.000Z",
-    "updated_at": "2026-12-14T06:30:00.000Z"
+    "updated_at": "2026-12-14T07:00:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -163,6 +163,14 @@
       "status": "linear_recorded",
       "branch": "feature/ontology-rest-of-vocabulary",
       "note": "Phase 1a merged in #2076 (PRD-1742, In Review). Phase 1b started on feature/ontology-rest-of-vocabulary; the state_api lane now mirrors PRD-1744, moved to In Progress. #2079 made a change to either mirrored role source start the ontology check."
+    },
+    {
+      "timestamp": "2026-12-14T07:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "closeout_recorded",
+      "branch": "chore/close-ontology-knowledge-graph-hub",
+      "note": "Closed as closed: phases 1a and 1b merged (#2076, #2079, #2080), phases 2 and 3 built outside the repository; QA lanes replaced by fresh agent reviews on each pull request. Linear: PRD-1742 and PRD-1744 In Review, PRD-1743 and PRD-1745 Done; no parent issue (D22)."
     }
   ]
 }
