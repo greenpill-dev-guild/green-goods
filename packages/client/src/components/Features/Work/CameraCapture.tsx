@@ -104,6 +104,8 @@ export function CameraCapture({
 
   // Each reason is reported once per opening, however often a return to the app retries it.
   const reportedRef = useRef<string | null>(null);
+  // True once the camera prompt has been closed without an answer in this opening.
+  const declinedRef = useRef(false);
   const fail = useCallback(
     (next: "blocked" | "declined" | "unavailable" | "stopped", reason: string, error?: unknown) => {
       if (reportedRef.current !== reason) {
@@ -125,7 +127,9 @@ export function CameraCapture({
       if (signal.aborted) return;
       // The browser will not ask again, so opening the camera would only be refused.
       if (permission === "denied") return fail("blocked", "denied");
-      setPhase(permission === "prompt" ? "asking" : "opening");
+      // After a decline the screen in view stays while the browser answers: Safari refuses at once,
+      // and that screen already says to choose Allow, so the prompt hint would only flash.
+      if (!declinedRef.current) setPhase(permission === "prompt" ? "asking" : "opening");
 
       let stream: MediaStream;
       try {
@@ -138,12 +142,18 @@ export function CameraCapture({
         // needs the setting.
         const asked = await readCameraPermission();
         if (signal.aborted) return;
-        return asked === "prompt"
-          ? fail("declined", "dismissed", error)
-          : fail("blocked", "denied", error);
+        if (asked !== "prompt") return fail("blocked", "denied", error);
+        // Refused again in the same opening, often with no prompt at all: Safari keeps a Cancel
+        // for the rest of the page's life, and Chrome stops asking after a few dismissals. Another
+        // Try Again would only be refused, so this gets the steps and the phone's camera.
+        if (declinedRef.current) return fail("blocked", "dismissed_again", error);
+        declinedRef.current = true;
+        return fail("declined", "dismissed", error);
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
+      // Allowed after all: a later refusal in this opening is a first one again.
+      declinedRef.current = false;
       // A camera that stops by itself (unplugged, or taken by another app) says so instead of
       // leaving the last picture frozen. Stopping it here does not count: that fires no `ended`.
       for (const track of stream.getVideoTracks()) {
@@ -228,6 +238,7 @@ export function CameraCapture({
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);
     reportedRef.current = null;
+    declinedRef.current = false;
     mediaResourceManager.cleanupUrls(thumbnailTrackingId);
     replacePhotos([]);
     setPhase("opening");
