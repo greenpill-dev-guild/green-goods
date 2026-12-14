@@ -148,7 +148,7 @@ function patchWalletConnect() {
               console.log(`✅ Patched ${filePath.replace(walletConnectBase, "@walletconnect")}`);
             }
           }
-        } catch (err) {
+        } catch {
           // Ignore read errors (might be binary files)
         }
       }
