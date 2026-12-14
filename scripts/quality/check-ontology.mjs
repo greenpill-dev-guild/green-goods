@@ -701,6 +701,10 @@ export function collectAnchorFiles(ontology) {
   }
   for (const watch of ontology.pattern_watches) files.add(watch.file);
   for (const issue of ontology.known_issues) for (const anchor of issue.anchors) files.add(anchor);
+  // The declared role groups that restate code are checked against these files too.
+  for (const mirror of DECLARED_ROLE_MIRRORS) {
+    if ((ontology.declared_terms ?? []).some((term) => term.id === mirror.term)) files.add(mirror.file);
+  }
   return files;
 }
 
