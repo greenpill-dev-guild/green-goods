@@ -52,8 +52,21 @@ export interface ScrollRegionProps {
 
 // Something the keyboard can already reach inside the body scrolls it into view,
 // so a body holding one needs no stop of its own (axe passes it too).
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE_CANDIDATES =
+  'a[href], button, input:not([type="hidden"]), select, textarea, [contenteditable="true"], [tabindex]';
+
+// The attributes that move a control in or out of the tab order.
+const FOCUS_ATTRIBUTES = ["disabled", "tabindex", "inert", "hidden"];
+
+function holdsReachableControl(element: HTMLElement): boolean {
+  for (const candidate of element.querySelectorAll<HTMLElement>(FOCUSABLE_CANDIDATES)) {
+    if (candidate.matches(":disabled") || candidate.tabIndex < 0) continue;
+    // A control inside a disabled fieldset carries no disabled attribute of its own.
+    if (candidate.closest("fieldset[disabled], [inert], [hidden]")) continue;
+    return true;
+  }
+  return false;
+}
 
 function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionProps | null {
   if (name === "own") return {};
@@ -86,8 +99,9 @@ function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionP
  * every field would only lengthen the tab order.
  *
  * Returns a callback ref and the attributes to spread on the same element. The
- * body, its direct children and any change in its subtree are watched, so content
- * that grows or shrinks after the first frame moves the answer. The focus ring is drawn by
+ * body, its direct children and any change in its subtree are watched, including a
+ * control turning disabled or enabled, so content that grows or shrinks after the
+ * first frame moves the answer. The focus ring is drawn by
  * `[data-scroll-region]:focus-visible` in the shared theme.
  */
 export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
@@ -109,7 +123,7 @@ export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
           (/auto|scroll/.test(overflowY) && element.scrollHeight > element.clientHeight + 1) ||
           (/auto|scroll/.test(overflowX) && element.scrollWidth > element.clientWidth + 1);
         const named =
-          overflows && resolved && !element.querySelector(FOCUSABLE)
+          overflows && resolved && !holdsReachableControl(element)
             ? regionName(element, resolved)
             : null;
         setRegion((current) =>
@@ -127,10 +141,23 @@ export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
       };
       observeChildren();
       // Content can grow inside a child whose own box keeps its size (a flex child
-      // that stretches), so any change in the subtree measures again too.
+      // that stretches), and a control inside can be disabled or enabled (a send in
+      // flight), so any change in the subtree measures again too. The hook's own
+      // writes land on the body itself and are skipped, so they cannot loop it.
       const content =
-        typeof MutationObserver === "undefined" ? null : new MutationObserver(observeChildren);
-      content?.observe(element, { childList: true, subtree: true, characterData: true });
+        typeof MutationObserver === "undefined"
+          ? null
+          : new MutationObserver((records) => {
+              if (records.every((r) => r.type === "attributes" && r.target === element)) return;
+              observeChildren();
+            });
+      content?.observe(element, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: FOCUS_ATTRIBUTES,
+      });
       return () => {
         sizes.disconnect();
         content?.disconnect();

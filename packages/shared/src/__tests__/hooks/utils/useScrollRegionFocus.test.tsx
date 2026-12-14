@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ScrollRegionName, useScrollRegionFocus } from "../../../hooks/utils/useElementHeight";
@@ -86,6 +86,35 @@ describe("useScrollRegionFocus", () => {
     contentHeight = 400;
     act(() => resizeCallbacks.forEach((callback) => callback()));
     expect(screen.getByRole("region", { name: "Draft notes" })).toHaveAttribute("tabindex", "0");
+  });
+
+  it("follows its controls: a stop while they are disabled, none once they come back", async () => {
+    contentHeight = 400;
+    const controls = (disabled: boolean) => (
+      <>
+        <Body name={{ label: "Choose work" }} testId="buttons">
+          <button type="button" disabled={disabled}>
+            Planting
+          </button>
+        </Body>
+        <Body name={{ label: "Choose a row" }} testId="fieldset">
+          <fieldset disabled={disabled}>
+            <input type="radio" name="row" aria-label="Row one" />
+          </fieldset>
+        </Body>
+      </>
+    );
+    const { rerender } = render(controls(false));
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+    rerender(controls(true));
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Choose work" })).toHaveAttribute("tabindex", "0");
+      expect(screen.getByRole("region", { name: "Choose a row" })).toHaveAttribute("tabindex", "0");
+    });
+
+    rerender(controls(false));
+    await waitFor(() => expect(screen.queryByRole("region")).not.toBeInTheDocument());
   });
 
   it("takes the name of the dialog it sits in", () => {
