@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:c4d545f216fb15e92c3ef3ff0ebc5f2ce394b0ff11b27ebb02d1257c2548c731"
+source_digest: "sha256:19d7d632f1eb937c27c975edface0599299c866a7c879e00e73a4f43c0d2920d"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -104,14 +104,14 @@ Terms the team defines with no code behind them. Each names its family, the lens
 
 | Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |
 |---|---|---|---|---|---|---|---|
-| <TermAnchor id="lens" />**Lens** | concepts | proposed | Product | Product · Research · Growth · Community · Marketing | Team | One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two. |  |
-| <TermAnchor id="audience" />**Audience** | concepts | proposed | Product | Product · Research · Growth · Community · Marketing | Team | Who may read a term or a record: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed. |  |
-| <TermAnchor id="layer" />**Layer** | concepts | proposed | Research | Research · Product | Public | Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record. |  |
-| <TermAnchor id="garden-member" />**Garden member** | actors | proposed | Community | Community · Product | Public | Anyone holding any of the six roles in a garden. |  |
+| <TermAnchor id="lens" />**Lens** | concepts | canonical | Product | Product · Research · Growth · Community · Marketing | Team | One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two. |  |
+| <TermAnchor id="audience" />**Audience** | concepts | canonical | Product | Product · Research · Growth · Community · Marketing | Team | Who may read a term or a record: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed. |  |
+| <TermAnchor id="layer" />**Layer** | concepts | canonical | Research | Research · Product | Public | Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record. |  |
+| <TermAnchor id="garden-member" />**Garden member** | actors | canonical | Community | Community · Product | Public | Anyone holding any of the six roles in a garden. |  |
 | <TermAnchor id="app-member-roles" />**App member roles** | actors | proposed | Product | Product | Team | The four roles the app lists as a garden's members: owner, steward, evaluator and gardener. It is narrower than garden member, and its name is still open. |  |
-| <TermAnchor id="team-member" />**Team member** | actors | proposed | Community | Community · Product | Public | Someone who works on Green Goods as part of its team. | W3C Organization Ontology Role (broad) |
-| <TermAnchor id="pilot-steward" />**Pilot steward** | actors | proposed | Community | Community · Growth | Public | A person who stewards a pilot garden and works with the Green Goods team while the pilot runs. | W3C Organization Ontology Role (broad) |
-| <TermAnchor id="partner" />**Partner** | actors | proposed | Growth | Growth · Community | Public | A person or organization that works with Green Goods through a partnership. | W3C Organization Ontology Role (broad) |
+| <TermAnchor id="team-member" />**Green Goods team member** | actors | canonical | Community | Community · Product | Public | Someone who works on Green Goods as part of its team. Not the same as a member of a promise's contributing team. | W3C Organization Ontology Role (broad) |
+| <TermAnchor id="pilot-steward" />**Pilot steward** | actors | canonical | Community | Community · Growth | Public | A person who stewards a pilot garden and works with the Green Goods team while the pilot runs. | W3C Organization Ontology Role (broad) |
+| <TermAnchor id="partner" />**Partner** | actors | canonical | Growth | Growth · Community | Public | A person or organization that works with Green Goods, or with a garden, through a partnership. | W3C Organization Ontology Role (broad) |
 | <TermAnchor id="methodology-collaborator" />**Methodology collaborator** | actors | proposed | Research | Research | Public | A person or organization that helps shape, test or verify a methodology a garden uses. | W3C Organization Ontology Role (broad) |
 | <TermAnchor id="person" />**Person** | actors | proposed | Community | Community · Growth · Marketing | Public | A human being who takes part in Green Goods or works with it. A person can hold roles inside gardens and outside them, and can act for an organization. | schema.org Person (exact) |
 | <TermAnchor id="organization" />**Organization** | actors | proposed | Growth | Growth · Community | Public | A group that acts as one, such as a community group, a nonprofit, a company, a foundation or a program. An organization can stand behind a garden, fund one, or partner with Green Goods. | schema.org Organization (exact) · W3C Organization Ontology Organization (exact) · Weave Initiative (close) |
@@ -130,7 +130,7 @@ Terms the team defines with no code behind them. Each names its family, the lens
 | <TermAnchor id="standard" />**Standard** | methods | proposed | Research | Research | Public | An outside rule set that a methodology can hand off to. |  |
 | <TermAnchor id="story" />**Story** | outputs | proposed | Marketing | Marketing · Community | Public | Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment. | schema.org CreativeWork (close) |
 | <TermAnchor id="brand-asset" />**Brand asset** | outputs | proposed | Marketing | Marketing | Public | Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates. |  |
-| <TermAnchor id="onboarding-stage" />**Onboarding stage** | concepts | proposed | Community | Community · Product | Public | Two lists: where a garden is in getting started, and where a person is in getting set up. |  |
+| <TermAnchor id="onboarding-stage" />**Onboarding stage** | concepts | canonical | Community | Community · Product | Public | Two lists: where a garden is in getting started, and where a person is in getting set up. |  |
 | <TermAnchor id="question" />**Question** | knowledge | proposed | Research | Product · Research · Growth · Community · Marketing | Team | A question a team is working to answer, dated so a later question can replace it. | Bioregional Knowledge Commons ontology Question (close) |
 | <TermAnchor id="decision" />**Decision** | knowledge | proposed | Product | Product · Research · Growth · Community · Marketing | Team | A choice made by someone with the authority to make it, with when it was made, why, and what it replaced. |  |
 | <TermAnchor id="meeting" />**Meeting** | knowledge | proposed | Community | Product · Research · Growth · Community · Marketing | Team | A dated conversation among the team or with others, with its notes and the decisions and actions that came from it. | schema.org Event (close) |
@@ -149,7 +149,7 @@ Terms the team defines with no code behind them. Each names its family, the lens
 
 - **Garden member**: in a garden, holding any of these hats: gardener, evaluator, steward, owner, funder, community
 - **App member roles**: in a garden, holding any of these hats: owner, steward, evaluator, gardener
-- **Team member**: outside a garden
+- **Green Goods team member**: outside a garden
 - **Pilot steward**: outside a garden
 - **Partner**: outside a garden
 - **Methodology collaborator**: outside a garden
