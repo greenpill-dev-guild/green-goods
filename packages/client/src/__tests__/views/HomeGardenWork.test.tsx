@@ -329,65 +329,57 @@ describe("Home garden work detail", () => {
     ["preparing", false, "app.uploads.state.preparing", "app.uploads.state.preparing", null],
     ["preparing", true, "app.uploads.state.preparing", "app.uploads.prepareNow", "prepareNow"],
     ["failed", false, "app.uploads.notUploadedTitle", "app.common.tryAgain", "retryOne"],
-  ] as const)(
-    "offers a queued %s decision (Data Saver paused: %s) its own upload action",
-    (state, pausedForDataSaver, statusId, labelId, method) => {
-      const uploads = {
-        pausedForDataSaver,
-        checkOne: vi.fn(async () => undefined),
-        uploadOne: vi.fn(async () => undefined),
-        retryOne: vi.fn(async () => undefined),
-        prepareNow: vi.fn(),
-      };
-      const button = renderQueuedDecision(state, uploads);
+  ] as const)("offers a queued %s decision (Data Saver paused: %s) its own upload action", (state, pausedForDataSaver, statusId, labelId, method) => {
+    const uploads = {
+      pausedForDataSaver,
+      checkOne: vi.fn(async () => undefined),
+      uploadOne: vi.fn(async () => undefined),
+      retryOne: vi.fn(async () => undefined),
+      prepareNow: vi.fn(),
+    };
+    const button = renderQueuedDecision(state, uploads);
 
-      expect(screen.getAllByRole("status").some((node) => node.textContent === statusId)).toBe(
-        true
-      );
-      expect(button).toHaveTextContent(labelId);
-      if (method === null) {
-        expect(button).toBeDisabled();
-        return;
-      }
-      fireEvent.click(button);
-      if (method === "prepareNow") expect(uploads.prepareNow).toHaveBeenCalledOnce();
-      else expect(uploads[method]).toHaveBeenCalledWith("decision-1");
+    expect(screen.getAllByRole("status").some((node) => node.textContent === statusId)).toBe(true);
+    expect(button).toHaveTextContent(labelId);
+    if (method === null) {
+      expect(button).toBeDisabled();
+      return;
     }
-  );
+    fireEvent.click(button);
+    if (method === "prepareNow") expect(uploads.prepareNow).toHaveBeenCalledOnce();
+    else expect(uploads[method]).toHaveBeenCalledWith("decision-1");
+  });
 
   it.each([
     ["failed", "retryOne", true],
     ["ready", "uploadOne", false],
-  ] as const)(
-    "reports a rejected %s decision upload (%s) with its own toast: %s",
-    async (state, method, toasted) => {
-      const error = new Error("upload refused");
-      const toastError = vi.spyOn(toastService, "error").mockReturnValue("toast-1");
-      try {
-        const uploads = {
-          retryOne: vi.fn(async () => Promise.reject(error)),
-          uploadOne: vi.fn(async () => Promise.reject(error)),
-        };
-        fireEvent.click(renderQueuedDecision(state, uploads));
-        await waitFor(() => expect(uploads[method]).toHaveBeenCalledWith("decision-1"));
-        await new Promise((resolve) => setTimeout(resolve, 0));
+  ] as const)("reports a rejected %s decision upload (%s) with its own toast: %s", async (state, method, toasted) => {
+    const error = new Error("upload refused");
+    const toastError = vi.spyOn(toastService, "error").mockReturnValue("toast-1");
+    try {
+      const uploads = {
+        retryOne: vi.fn(async () => Promise.reject(error)),
+        uploadOne: vi.fn(async () => Promise.reject(error)),
+      };
+      fireEvent.click(renderQueuedDecision(state, uploads));
+      await waitFor(() => expect(uploads[method]).toHaveBeenCalledWith("decision-1"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
-        if (toasted) {
-          expect(toastError).toHaveBeenCalledWith({
-            title: "app.uploads.failedTitle",
-            message: "app.uploads.failedMessage",
-            context: "work decision upload",
-            error,
-          });
-        } else {
-          // uploadOne reports its own mutation error.
-          expect(toastError).not.toHaveBeenCalled();
-        }
-      } finally {
-        toastError.mockRestore();
+      if (toasted) {
+        expect(toastError).toHaveBeenCalledWith({
+          title: "app.uploads.failedTitle",
+          message: "app.uploads.failedMessage",
+          context: "work decision upload",
+          error,
+        });
+      } else {
+        // uploadOne reports its own mutation error.
+        expect(toastError).not.toHaveBeenCalled();
       }
+    } finally {
+      toastError.mockRestore();
     }
-  );
+  });
 
   it("stays on a queued work whose discard the queue refused", async () => {
     mockUseUser.mockReturnValue({
@@ -894,88 +886,85 @@ describe("Home garden work detail", () => {
     ["needsFreshReview", "Approved again · needs a fresh review"],
     ["counted", "Counted toward this commitment"],
     ["unavailable", "Counting status unavailable"],
-  ] as const)(
-    "shows the %s state on the Work detail with a way to its commitment",
-    (state, label) => {
-      mockUseWorks.mockReturnValue({
-        works: [
-          {
-            id: "0x" + "ab".repeat(32),
-            actionUID: "1",
-            gardenerAddress: "0x2222222222222222222222222222222222222222",
-            status: "approved",
-            createdAt: Date.now(),
-            media: [],
-          },
-        ],
-      });
-      mockUseAttributions.mockReturnValue({
-        attributions: [
-          {
-            workUID: "0x" + "ab".repeat(32),
-            commitmentId: 9n,
-            requirementIndex: 1,
-            linked: true,
-          },
-        ],
-      });
-      mockUseCommitment.mockReturnValue({
-        detail: { commitment: { commitmentId: 9n, unitLabel: "hours", targetUnits: 6n } },
-      });
-      mockUseWorkDecisions.mockReturnValue({
-        byWorkUID: new Map([["0x" + "ab".repeat(32), { state }]]),
-        readAvailable: true,
-      });
-      mockUseWorkDetailController.mockReturnValue({
-        ...mockUseWorkDetailController(),
-        canViewAttestation: true,
-        onChainWorkId: "0x" + "ab".repeat(32),
-        work: mockUseWorks().works[0],
-      });
+  ] as const)("shows the %s state on the Work detail with a way to its commitment", (state, label) => {
+    mockUseWorks.mockReturnValue({
+      works: [
+        {
+          id: "0x" + "ab".repeat(32),
+          actionUID: "1",
+          gardenerAddress: "0x2222222222222222222222222222222222222222",
+          status: "approved",
+          createdAt: Date.now(),
+          media: [],
+        },
+      ],
+    });
+    mockUseAttributions.mockReturnValue({
+      attributions: [
+        {
+          workUID: "0x" + "ab".repeat(32),
+          commitmentId: 9n,
+          requirementIndex: 1,
+          linked: true,
+        },
+      ],
+    });
+    mockUseCommitment.mockReturnValue({
+      detail: { commitment: { commitmentId: 9n, unitLabel: "hours", targetUnits: 6n } },
+    });
+    mockUseWorkDecisions.mockReturnValue({
+      byWorkUID: new Map([["0x" + "ab".repeat(32), { state }]]),
+      readAvailable: true,
+    });
+    mockUseWorkDetailController.mockReturnValue({
+      ...mockUseWorkDetailController(),
+      canViewAttestation: true,
+      onChainWorkId: "0x" + "ab".repeat(32),
+      work: mockUseWorks().works[0],
+    });
 
-      render(
+    render(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ["/home/garden-1/work/" + "0x" + "ab".repeat(32)] },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/home/garden-1/work/" + "0x" + "ab".repeat(32)] },
-          createElement(
-            IntlProvider,
-            {
-              locale: "en",
-              messages: {
-                "app.work.fulfills.label": "Fulfills",
-                "app.work.fulfills.value": "{name} · row {row}",
-                "app.commitment.work.awaitingApproval": "Linked · waiting for approval",
-                "app.commitment.work.readyToReconcile":
-                  "Approved · waiting for a steward to count it",
-                "app.commitment.work.needsFreshReview": "Approved again · needs a fresh review",
-                "app.commitment.work.counted": "Counted toward this commitment",
-                "app.commitment.work.unavailable": "Counting status unavailable",
-              },
+          IntlProvider,
+          {
+            locale: "en",
+            messages: {
+              "app.work.fulfills.label": "Fulfills",
+              "app.work.fulfills.value": "{name} · row {row}",
+              "app.commitment.work.awaitingApproval": "Linked · waiting for approval",
+              "app.commitment.work.readyToReconcile":
+                "Approved · waiting for a steward to count it",
+              "app.commitment.work.needsFreshReview": "Approved again · needs a fresh review",
+              "app.commitment.work.counted": "Counted toward this commitment",
+              "app.commitment.work.unavailable": "Counting status unavailable",
             },
-            createElement(
-              Routes,
-              null,
-              createElement(Route, {
-                path: "/home/:id/work/:workId",
-                element: createElement(GardenWork),
-              })
-            )
+          },
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: "/home/:id/work/:workId",
+              element: createElement(GardenWork),
+            })
           )
         )
-      );
+      )
+    );
 
-      // The attribution is read only for a work that is on chain.
-      expect(mockUseAttributions).toHaveBeenCalledWith(
-        expect.objectContaining({ workUID: "0x" + "ab".repeat(32) })
-      );
-      const row = screen.getByRole("button", { name: /Prune the north beds · row 2/ });
-      expect(row).toHaveTextContent("Fulfills");
-      expect(row).toHaveAccessibleDescription(label);
-      const status = screen.getByRole("status");
-      expect(status).toHaveTextContent(label);
-      expect(status.closest("button")).toBeNull();
-      fireEvent.click(row);
-      expect(mockNavigate).toHaveBeenCalledWith("/home/garden-1/commitments/9");
-    }
-  );
+    // The attribution is read only for a work that is on chain.
+    expect(mockUseAttributions).toHaveBeenCalledWith(
+      expect.objectContaining({ workUID: "0x" + "ab".repeat(32) })
+    );
+    const row = screen.getByRole("button", { name: /Prune the north beds · row 2/ });
+    expect(row).toHaveTextContent("Fulfills");
+    expect(row).toHaveAccessibleDescription(label);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(label);
+    expect(status.closest("button")).toBeNull();
+    fireEvent.click(row);
+    expect(mockNavigate).toHaveBeenCalledWith("/home/garden-1/commitments/9");
+  });
 });

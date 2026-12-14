@@ -76,23 +76,24 @@ describe("Login: confirm the username before creating an account", () => {
       hasStoredCredential: false,
       line: "No passkey is registered for marja. Create an account with this name?",
     },
-  ])(
-    "focuses the account confirmation and offers both actions for $line",
-    async ({ saved, hasStoredCredential, line }) => {
-      const user = userEvent.setup();
-      const { createNamedAccount, goTo } = renderQuestion(saved, hasStoredCredential);
+  ])("focuses the account confirmation and offers both actions for $line", async ({
+    saved,
+    hasStoredCredential,
+    line,
+  }) => {
+    const user = userEvent.setup();
+    const { createNamedAccount, goTo } = renderQuestion(saved, hasStoredCredential);
 
-      const question = screen.getByText(line);
-      // The pressed Continue is gone; a screen reader reads the question instead of losing focus.
-      expect(question).toHaveFocus();
+    const question = screen.getByText(line);
+    // The pressed Continue is gone; a screen reader reads the question instead of losing focus.
+    expect(question).toHaveFocus();
 
-      await user.click(screen.getByRole("button", { name: "Create New Account" }));
-      expect(createNamedAccount).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Create New Account" }));
+    expect(createNamedAccount).toHaveBeenCalledOnce();
 
-      await user.click(screen.getByRole("button", { name: "Back" }));
-      expect(goTo).toHaveBeenCalledWith("username");
-    }
-  );
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(goTo).toHaveBeenCalledWith("username");
+  });
 });
 
 describe("Login: older passkey retry keeps current-domain sign-in available", () => {

@@ -346,36 +346,38 @@ describe("Public Home — hero CTAs", () => {
       installAction: "open-app",
       lead: "Open App",
     },
-  ])(
-    "phone, $state: leads with $lead, then Explore Gardens",
-    ({ isInstalled, scenario, installAction, lead }) => {
-      mockUseApp.mockReturnValue({
-        isPwaPresentation: false,
-        isMobile: true,
-        isInstalled,
-        wasInstalled: isInstalled,
-        platform: "unknown",
-        deferredPrompt: null,
-        promptInstall: vi.fn(),
-      });
-      mockUseInstallGuidance.mockReturnValue({
-        scenario,
-        primaryAction: { type: installAction, label: lead },
-        secondaryAction: null,
-        browserInfo: { browser: "unknown" },
-        showBrowserOption: false,
-        manualInstructions: null,
-        browserSwitchReason: null,
-        openInBrowserUrl: null,
-      });
+  ])("phone, $state: leads with $lead, then Explore Gardens", ({
+    isInstalled,
+    scenario,
+    installAction,
+    lead,
+  }) => {
+    mockUseApp.mockReturnValue({
+      isPwaPresentation: false,
+      isMobile: true,
+      isInstalled,
+      wasInstalled: isInstalled,
+      platform: "unknown",
+      deferredPrompt: null,
+      promptInstall: vi.fn(),
+    });
+    mockUseInstallGuidance.mockReturnValue({
+      scenario,
+      primaryAction: { type: installAction, label: lead },
+      secondaryAction: null,
+      browserInfo: { browser: "unknown" },
+      showBrowserOption: false,
+      manualInstructions: null,
+      browserSwitchReason: null,
+      openInBrowserUrl: null,
+    });
 
-      renderHome();
+    renderHome();
 
-      const { nodes, labels } = heroCtas();
-      expect(labels).toEqual([lead, "Explore Gardens"]);
-      // The shared install action owns the lead, so its click and label stay one source of truth.
-      expect(nodes[0]).toHaveAttribute("data-install-action", installAction);
-      expect(nodes[1]).toHaveAttribute("href", "/gardens");
-    }
-  );
+    const { nodes, labels } = heroCtas();
+    expect(labels).toEqual([lead, "Explore Gardens"]);
+    // The shared install action owns the lead, so its click and label stay one source of truth.
+    expect(nodes[0]).toHaveAttribute("data-install-action", installAction);
+    expect(nodes[1]).toHaveAttribute("href", "/gardens");
+  });
 });

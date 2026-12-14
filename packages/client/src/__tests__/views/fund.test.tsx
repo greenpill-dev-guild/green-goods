@@ -376,24 +376,23 @@ describe("FundPage", () => {
     expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
   });
 
-  it.each(rowCopy)(
-    "counts and dates Garden rows in %s",
-    (locale, catalog, solar, composting, latest) => {
-      renderView(["/fund"], { locale, catalog });
+  it.each(
+    rowCopy
+  )("counts and dates Garden rows in %s", (locale, catalog, solar, composting, latest) => {
+    renderView(["/fund"], { locale, catalog });
 
-      const date = new Intl.DateTimeFormat(locale, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      }).format(mockGardens[0].lastActivityAt * 1000);
-      const solarRow = screen.getByRole("group", { name: /Solar Community Garden/ });
-      for (const label of [...solar, `${latest} ${date}`]) {
-        expect(within(solarRow).getByText(label)).toBeVisible();
-      }
-      const compostingRow = screen.getByRole("group", { name: /Urban Composting Hub/ });
-      for (const label of composting) expect(within(compostingRow).getByText(label)).toBeVisible();
+    const date = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }).format(mockGardens[0].lastActivityAt * 1000);
+    const solarRow = screen.getByRole("group", { name: /Solar Community Garden/ });
+    for (const label of [...solar, `${latest} ${date}`]) {
+      expect(within(solarRow).getByText(label)).toBeVisible();
     }
-  );
+    const compostingRow = screen.getByRole("group", { name: /Urban Composting Hub/ });
+    for (const label of composting) expect(within(compostingRow).getByText(label)).toBeVisible();
+  });
 
   it("explains Donate and Endow once in Ways to support, with Donate leading", () => {
     renderView();

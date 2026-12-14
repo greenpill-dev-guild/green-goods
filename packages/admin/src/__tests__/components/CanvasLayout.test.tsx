@@ -595,27 +595,28 @@ describe("CanvasLayout", () => {
     });
   });
 
-  it.each(["/review", "/garden", "/community"])(
-    "redirects %s to home after the wallet loses every eligible garden",
-    async (route) => {
-      mockEligibleAdminGardens.current = {
-        ...mockEligibleAdminGardens.current,
-        eligibleGardens: [],
-        resolvedDefaultGarden: null,
-      };
-      const router = createMemoryRouter(
-        [
-          { path: "/", element: <div>Access home</div> },
-          { path: "*", element: <CanvasLayout /> },
-        ],
-        { initialEntries: [route] }
-      );
-      renderWithProviders(<RouterProvider router={router} />);
-      await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-      expect(router.state.historyAction).toBe("REPLACE");
-      router.dispose();
-    }
-  );
+  it.each([
+    "/review",
+    "/garden",
+    "/community",
+  ])("redirects %s to home after the wallet loses every eligible garden", async (route) => {
+    mockEligibleAdminGardens.current = {
+      ...mockEligibleAdminGardens.current,
+      eligibleGardens: [],
+      resolvedDefaultGarden: null,
+    };
+    const router = createMemoryRouter(
+      [
+        { path: "/", element: <div>Access home</div> },
+        { path: "*", element: <CanvasLayout /> },
+      ],
+      { initialEntries: [route] }
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(router.state.historyAction).toBe("REPLACE");
+    router.dispose();
+  });
 
   it("mounts canvas state sync hooks and exposes Actions in the toolbar", () => {
     renderWithProviders(

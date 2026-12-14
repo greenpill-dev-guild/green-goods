@@ -302,28 +302,25 @@ describe("PublicFundingCard", () => {
   it.each([
     ["donate", "Donate $5.00 in DAI", "Wallet rejected the donation", mockCookieJarReset],
     ["endow", "Endow $5.00 in DAI", "Wallet rejected the endowment", mockVaultReset],
-  ] as const)(
-    "keeps %s inline transaction errors visible until the amount or token changes",
-    async (intent, buttonName, errorMessage, resetMutation) => {
-      const user = userEvent.setup();
-      renderCard(intent);
+  ] as const)("keeps %s inline transaction errors visible until the amount or token changes", async (intent, buttonName, errorMessage, resetMutation) => {
+    const user = userEvent.setup();
+    renderCard(intent);
 
-      await user.type(await screen.findByLabelText("Amount"), "5");
-      await user.click(screen.getByRole("button", { name: buttonName }));
+    await user.type(await screen.findByLabelText("Amount"), "5");
+    await user.click(screen.getByRole("button", { name: buttonName }));
 
-      const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("Transaction failed");
-      expect(alert).toHaveTextContent(errorMessage);
-      expect(resetMutation).not.toHaveBeenCalled();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Transaction failed");
+    expect(alert).toHaveTextContent(errorMessage);
+    expect(resetMutation).not.toHaveBeenCalled();
 
-      await user.type(screen.getByLabelText("Amount"), "1");
+    await user.type(screen.getByLabelText("Amount"), "1");
 
-      await waitFor(() => {
-        expect(resetMutation).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole("alert")).toBeNull();
-      });
-    }
-  );
+    await waitFor(() => {
+      expect(resetMutation).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
 
   it("plans an endowment for the chosen vault and says how many signatures it takes", async () => {
     mockDepositPlan.mockReturnValue({ ...QUIET_PLAN, signatureLine: "2 signatures" });

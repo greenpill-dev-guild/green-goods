@@ -100,45 +100,45 @@ describe("office conversion", () => {
     return { calls, tools: createDocumentTools({ run, sandboxBin: "/test/bwrap" }) };
   }
 
-  it.each(["docx", "xlsx"] as const)(
-    "converts safe %s in an isolated, bounded process and removes private files",
-    async (kind) => {
-      const { calls, tools } = converter();
-      expect(await tools.convertToPdf(office(kind), kind)).toEqual(pdf(3));
-      const call = calls[0];
-      expect(call?.command).toBe("/test/bwrap");
-      expect(call?.args).toEqual(
-        expect.arrayContaining([
-          "--unshare-net",
-          "--unshare-user",
-          "--unshare-pid",
-          "--die-with-parent",
-          "--clearenv",
-          "--as=805306368",
-          "--cpu=60",
-          "--fsize=10485760",
-          "--core=0",
-          "-env:UserInstallation=file:///work/profile",
-          "--convert-to",
-          kind === "docx" ? "pdf:writer_pdf_Export" : "pdf:calc_pdf_Export",
-        ])
-      );
-      expect(call?.args).not.toContain("/data");
-      expect(call?.args).not.toContain("/app");
-      const backend = call!.args.indexOf("SAL_USE_VCLPLUGIN");
-      expect(call?.args[backend + 1]).toBe("svp");
-      const registry = call!.args.indexOf("/etc/libreoffice");
-      expect(call?.args.slice(registry - 1, registry + 2)).toEqual([
-        "--ro-bind",
-        "/etc/libreoffice",
-        "/etc/libreoffice",
-      ]);
-      expect(call?.profile).toContain('oor:name="DisableMacrosExecution"');
-      expect(call?.profile).toContain('oor:name="DisableActiveContent"');
-      expect(call?.profile).toContain('oor:name="MacroSecurityLevel"');
-      await expect(access(call!.cwd)).rejects.toMatchObject({ code: "ENOENT" });
-    }
-  );
+  it.each([
+    "docx",
+    "xlsx",
+  ] as const)("converts safe %s in an isolated, bounded process and removes private files", async (kind) => {
+    const { calls, tools } = converter();
+    expect(await tools.convertToPdf(office(kind), kind)).toEqual(pdf(3));
+    const call = calls[0];
+    expect(call?.command).toBe("/test/bwrap");
+    expect(call?.args).toEqual(
+      expect.arrayContaining([
+        "--unshare-net",
+        "--unshare-user",
+        "--unshare-pid",
+        "--die-with-parent",
+        "--clearenv",
+        "--as=805306368",
+        "--cpu=60",
+        "--fsize=10485760",
+        "--core=0",
+        "-env:UserInstallation=file:///work/profile",
+        "--convert-to",
+        kind === "docx" ? "pdf:writer_pdf_Export" : "pdf:calc_pdf_Export",
+      ])
+    );
+    expect(call?.args).not.toContain("/data");
+    expect(call?.args).not.toContain("/app");
+    const backend = call!.args.indexOf("SAL_USE_VCLPLUGIN");
+    expect(call?.args[backend + 1]).toBe("svp");
+    const registry = call!.args.indexOf("/etc/libreoffice");
+    expect(call?.args.slice(registry - 1, registry + 2)).toEqual([
+      "--ro-bind",
+      "/etc/libreoffice",
+      "/etc/libreoffice",
+    ]);
+    expect(call?.profile).toContain('oor:name="DisableMacrosExecution"');
+    expect(call?.profile).toContain('oor:name="DisableActiveContent"');
+    expect(call?.profile).toContain('oor:name="MacroSecurityLevel"');
+    await expect(access(call!.cwd)).rejects.toMatchObject({ code: "ENOENT" });
+  });
 
   it.each([
     [{ name: "word/vbaProject.bin", text: "macro" }],

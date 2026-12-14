@@ -297,32 +297,29 @@ describe("ensureWagmiWalletChain", () => {
   it.each([
     ["moved the wallet: it is read again and found there", false],
     ["was declined: the caller gets that refusal", true],
-  ])(
-    "never asks the wallet twice when another caller's switch ended while this one was answering and %s",
-    async (_how, declined) => {
-      const { config, connector } = wallet({ type: "injected" });
-      if (declined) {
-        connector.switchChain.mockRejectedValueOnce(
-          new UserRejectedRequestError(new Error("User rejected the request."))
-        );
-      }
-      let answer = () => {};
-      const slow = vi
-        .fn<() => Promise<void>>()
-        .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-        .mockResolvedValue(undefined);
-
-      const waiting = ensureWagmiWalletChain(config, ARBITRUM, "write", slow);
-      await vi.waitFor(() => expect(slow).toHaveBeenCalledOnce());
-      const ended = await ensureWagmiWalletChain(config, ARBITRUM).catch((refusal) => refusal);
-      answer();
-
-      if (declined) await expect(waiting).rejects.toBe(ended);
-      else await expect(waiting).resolves.toBeUndefined();
-      expect(connector.switchChain).toHaveBeenCalledOnce();
-      expect(slow).toHaveBeenCalledOnce();
+  ])("never asks the wallet twice when another caller's switch ended while this one was answering and %s", async (_how, declined) => {
+    const { config, connector } = wallet({ type: "injected" });
+    if (declined) {
+      connector.switchChain.mockRejectedValueOnce(
+        new UserRejectedRequestError(new Error("User rejected the request."))
+      );
     }
-  );
+    let answer = () => {};
+    const slow = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue(undefined);
+
+    const waiting = ensureWagmiWalletChain(config, ARBITRUM, "write", slow);
+    await vi.waitFor(() => expect(slow).toHaveBeenCalledOnce());
+    const ended = await ensureWagmiWalletChain(config, ARBITRUM).catch((refusal) => refusal);
+    answer();
+
+    if (declined) await expect(waiting).rejects.toBe(ended);
+    else await expect(waiting).resolves.toBeUndefined();
+    expect(connector.switchChain).toHaveBeenCalledOnce();
+    expect(slow).toHaveBeenCalledOnce();
+  });
 
   it("asks a wallet that took the connection over itself, whatever the wallet before it answered", async () => {
     const { config, connector } = wallet({ type: "injected" });

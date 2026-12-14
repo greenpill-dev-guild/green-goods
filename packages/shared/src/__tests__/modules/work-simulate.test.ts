@@ -176,20 +176,17 @@ describe("work simulation", () => {
       { message: "rpc failure", cause: { reason: "cycle closed" } },
       "Approval check failed: cycle closed",
     ],
-  ])(
-    "maps %s simulation failures without leaking provider errors",
-    async (kind, failure, message) => {
-      const harness = simulationHarness();
-      harness.simulateContract.mockRejectedValueOnce(failure);
+  ])("maps %s simulation failures without leaking provider errors", async (kind, failure, message) => {
+    const harness = simulationHarness();
+    harness.simulateContract.mockRejectedValueOnce(failure);
 
-      const promise =
-        kind === "work"
-          ? simulateWorkSubmission(workParams(), harness.deps)
-          : simulateApprovalSubmission(approvalParams(), harness.deps);
+    const promise =
+      kind === "work"
+        ? simulateWorkSubmission(workParams(), harness.deps)
+        : simulateApprovalSubmission(approvalParams(), harness.deps);
 
-      await expect(promise).rejects.toThrow(message);
-    }
-  );
+    await expect(promise).rejects.toThrow(message);
+  });
 
   it("does not cache failed simulations", async () => {
     const harness = simulationHarness();

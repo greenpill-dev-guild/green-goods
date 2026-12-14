@@ -681,65 +681,62 @@ describe("hooks/vault/useVaultOperations", () => {
       { hash: sentHash, sponsored: false, confirmation: "pending", awaiting: "safe-signers" },
       { resolves: null },
     ],
-  ])(
-    "records an Endow deposit %s as confirming, not failed (PRD-1553)",
-    async (_case, answer, settles) => {
-      const endings: unknown[] = [];
-      const unregister = registerTelemetrySink({
-        capture: (event, properties) => {
-          if (event === "send_act_ended") endings.push(properties.outcome);
-        },
-      });
-      try {
-        mockReadContract
-          .mockResolvedValueOnce(100n) // maxDeposit
-          .mockResolvedValueOnce(10n) // balanceOf
-          .mockResolvedValueOnce(10n) // preApprovalPreview
-          .mockResolvedValueOnce(10n) // allowance (enough, so no approval)
-          .mockResolvedValueOnce(10n); // post-approval previewDeposit
-        if (answer instanceof Error) mockSendContractCall.mockRejectedValueOnce(answer);
-        else mockSendContractCall.mockResolvedValueOnce(answer);
-        const { result } = renderHookWithProviders(
-          () => useOctantVaultWalletEndow({ errorMode: "inline" }),
-          { queryClient: trackedQueryClient() }
-        );
+  ])("records an Endow deposit %s as confirming, not failed (PRD-1553)", async (_case, answer, settles) => {
+    const endings: unknown[] = [];
+    const unregister = registerTelemetrySink({
+      capture: (event, properties) => {
+        if (event === "send_act_ended") endings.push(properties.outcome);
+      },
+    });
+    try {
+      mockReadContract
+        .mockResolvedValueOnce(100n) // maxDeposit
+        .mockResolvedValueOnce(10n) // balanceOf
+        .mockResolvedValueOnce(10n) // preApprovalPreview
+        .mockResolvedValueOnce(10n) // allowance (enough, so no approval)
+        .mockResolvedValueOnce(10n); // post-approval previewDeposit
+      if (answer instanceof Error) mockSendContractCall.mockRejectedValueOnce(answer);
+      else mockSendContractCall.mockResolvedValueOnce(answer);
+      const { result } = renderHookWithProviders(
+        () => useOctantVaultWalletEndow({ errorMode: "inline" }),
+        { queryClient: trackedQueryClient() }
+      );
 
-        let settled: { resolved: unknown } | { rejected: unknown } | undefined;
-        await act(async () => {
-          // A deposit naming no transaction still rejects; the others settle as submitted.
-          settled = await result.current
-            .mutateAsync({
+      let settled: { resolved: unknown } | { rejected: unknown } | undefined;
+      await act(async () => {
+        // A deposit naming no transaction still rejects; the others settle as submitted.
+        settled = await result.current
+          .mutateAsync({
+            intentKind: "wallet_endow",
+            paymentMethod: "wallet",
+            chainId: TEST_OCTANT_CHAIN_ID,
+            vaultAddress: TEST_VAULT as `0x${string}`,
+            assetAddress: TEST_ASSET as `0x${string}`,
+            assetSymbol: "WETH",
+            assetDecimals: 18,
+            amount: 10n,
+            receiver: {
               intentKind: "wallet_endow",
               paymentMethod: "wallet",
-              chainId: TEST_OCTANT_CHAIN_ID,
-              vaultAddress: TEST_VAULT as `0x${string}`,
-              assetAddress: TEST_ASSET as `0x${string}`,
-              assetSymbol: "WETH",
-              assetDecimals: 18,
-              amount: 10n,
-              receiver: {
-                intentKind: "wallet_endow",
-                paymentMethod: "wallet",
-                receiverKind: "connected_wallet",
-                receiverCustody: "connected_wallet",
-                receiverAddress: TEST_PRIMARY_ADDRESS as `0x${string}`,
-              },
-            })
-            .then(
-              (resolved) => ({ resolved }),
-              (rejected: unknown) => ({ rejected })
-            );
-        });
+              receiverKind: "connected_wallet",
+              receiverCustody: "connected_wallet",
+              receiverAddress: TEST_PRIMARY_ADDRESS as `0x${string}`,
+            },
+          })
+          .then(
+            (resolved) => ({ resolved }),
+            (rejected: unknown) => ({ rejected })
+          );
+      });
 
-        // How each case settles is the contract checkout reads (PRD-1570).
-        if ("rejects" in settles) expect(settled).toHaveProperty("rejected");
-        else expect(settled).toEqual({ resolved: settles.resolves });
-        expect(endings).toEqual(["confirming"]);
-      } finally {
-        unregister();
-      }
+      // How each case settles is the contract checkout reads (PRD-1570).
+      if ("rejects" in settles) expect(settled).toHaveProperty("rejected");
+      else expect(settled).toEqual({ resolved: settles.resolves });
+      expect(endings).toEqual(["confirming"]);
+    } finally {
+      unregister();
     }
-  );
+  });
 
   const endowIntent = () =>
     ({
@@ -810,30 +807,27 @@ describe("hooks/vault/useVaultOperations", () => {
       { rejects: new ReceiptWaitLimitError(120_000, { hash: sentHash }) },
       "SendStillConfirming",
     ],
-  ] as const)(
-    "says an Endow approval %s may still land, in both error modes, and ends confirming (PRD-1570)",
-    async (_case, approval, parsedName) => {
-      for (const errorMode of ["inline", "auto"] as const) {
-        vi.clearAllMocks();
-        const { thrown, endings } = await endowWithApproval(errorMode, approval);
+  ] as const)("says an Endow approval %s may still land, in both error modes, and ends confirming (PRD-1570)", async (_case, approval, parsedName) => {
+    for (const errorMode of ["inline", "auto"] as const) {
+      vi.clearAllMocks();
+      const { thrown, endings } = await endowWithApproval(errorMode, approval);
 
-        // The stage error keeps the send as its cause, so it reads as one that may still land.
-        expect(thrown).toMatchObject({ name: "VaultDepositStageError", stage: "approval" });
-        expect(mayStillLand(thrown)).toBe(true);
-        // A Safe proposal says the Safe's owners hold it, even through the stage error.
-        expect(parseContractError(thrown).name).toBe(parsedName);
-        expect(endings).toEqual(["confirming"]);
-        // Neither mode shows "Approval failed"; the handler says it may still land.
-        expect(toastService.error).not.toHaveBeenCalled();
-        expect(mockErrorHandler).toHaveBeenCalledWith(
-          thrown,
-          expect.objectContaining({ showToast: true })
-        );
-        // The deposit waits for an allowance that is not there yet.
-        expect(mockSendContractCall).toHaveBeenCalledOnce();
-      }
+      // The stage error keeps the send as its cause, so it reads as one that may still land.
+      expect(thrown).toMatchObject({ name: "VaultDepositStageError", stage: "approval" });
+      expect(mayStillLand(thrown)).toBe(true);
+      // A Safe proposal says the Safe's owners hold it, even through the stage error.
+      expect(parseContractError(thrown).name).toBe(parsedName);
+      expect(endings).toEqual(["confirming"]);
+      // Neither mode shows "Approval failed"; the handler says it may still land.
+      expect(toastService.error).not.toHaveBeenCalled();
+      expect(mockErrorHandler).toHaveBeenCalledWith(
+        thrown,
+        expect.objectContaining({ showToast: true })
+      );
+      // The deposit waits for an allowance that is not there yet.
+      expect(mockSendContractCall).toHaveBeenCalledOnce();
     }
-  );
+  });
 
   it("keeps the failure message for an Endow approval that reverted (PRD-1570)", async () => {
     const { thrown, endings } = await endowWithApproval("auto", {

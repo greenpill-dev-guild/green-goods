@@ -344,14 +344,15 @@ describe("the QA wallet's sign-in signature", () => {
     expect(refused[0]).toMatch(/^personal_sign \(/);
   });
 
-  it.each(["https://evil.example/frame", "https://hub.example.test.evil.example/", "about:blank"])(
-    "refuses the Hub's own message when a frame at %s asks",
-    async (caller) => {
-      const { answer, refused } = await sign([toHex(message()), account.address], caller);
-      expect(answer).toMatchObject({ ok: false, code: 4001 });
-      expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
-    }
-  );
+  it.each([
+    "https://evil.example/frame",
+    "https://hub.example.test.evil.example/",
+    "about:blank",
+  ])("refuses the Hub's own message when a frame at %s asks", async (caller) => {
+    const { answer, refused } = await sign([toHex(message()), account.address], caller);
+    expect(answer).toMatchObject({ ok: false, code: 4001 });
+    expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
+  });
 
   it("signs another host's sign-in only when that host is among the sites", async () => {
     const other = { domain: "app.example.test", origin: "https://app.example.test" };

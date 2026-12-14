@@ -520,57 +520,54 @@ describe("AuthProvider wallet login bridge", () => {
     ["other-tab", "isConnecting"],
     ["local", "isReconnecting"],
     ["other-tab", "isReconnecting"],
-  ] as const)(
-    "quarantines an unfinished connection after %s sign-out (%s) before accepting a fresh wallet",
-    async (source, pendingFlag) => {
-      const view = renderAuth();
-      await waitForReady();
-      act(() => view.result.current.loginWithWallet());
-      setAccount({ [pendingFlag]: true, connector: rabbyConnector });
-      view.rerender();
-      await act(async () => {
-        if (source === "local") await view.result.current.signOut();
-        else {
-          localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
-          localStorage.setItem("greengoods_signed_out", "true");
-          publishSignOut();
-          window.dispatchEvent(
-            new StorageEvent("storage", { key: SIGN_OUT_REVISION_KEY, storageArea: localStorage })
-          );
-        }
-      });
-      expect(mocks.mockCloseSheet).toHaveBeenCalledTimes(1);
-      // No connection exists yet; disconnecting now cannot cancel the request.
-      expect(mocks.mockDisconnect).not.toHaveBeenCalled();
-      vi.useFakeTimers();
-      try {
-        act(() => view.result.current.loginWithWallet());
-        await act(async () => vi.advanceTimersByTimeAsync(5_000));
-        expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
-      } finally {
-        vi.useRealTimers();
+  ] as const)("quarantines an unfinished connection after %s sign-out (%s) before accepting a fresh wallet", async (source, pendingFlag) => {
+    const view = renderAuth();
+    await waitForReady();
+    act(() => view.result.current.loginWithWallet());
+    setAccount({ [pendingFlag]: true, connector: rabbyConnector });
+    view.rerender();
+    await act(async () => {
+      if (source === "local") await view.result.current.signOut();
+      else {
+        localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
+        localStorage.setItem("greengoods_signed_out", "true");
+        publishSignOut();
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: SIGN_OUT_REVISION_KEY, storageArea: localStorage })
+        );
       }
-      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-      view.rerender();
-      await waitFor(() => expect(mocks.mockDisconnect).toHaveBeenCalledTimes(1));
-      expect(view.result.current.isAuthenticated).toBe(false);
-      expect(view.result.current.externalWalletAddress).toBeNull();
-      expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
-      // The old result is discarded even if its account would match the next choice.
-      setAccount(disconnectedAccount);
-      view.rerender();
-      await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
-      expect(view.result.current.isAuthenticated).toBe(false);
-      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-      act(() => {
-        expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
-        view.modal.close();
-      });
-      view.rerender();
-      await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
-      view.unmount();
+    });
+    expect(mocks.mockCloseSheet).toHaveBeenCalledTimes(1);
+    // No connection exists yet; disconnecting now cannot cancel the request.
+    expect(mocks.mockDisconnect).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      act(() => view.result.current.loginWithWallet());
+      await act(async () => vi.advanceTimersByTimeAsync(5_000));
+      expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
     }
-  );
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    view.rerender();
+    await waitFor(() => expect(mocks.mockDisconnect).toHaveBeenCalledTimes(1));
+    expect(view.result.current.isAuthenticated).toBe(false);
+    expect(view.result.current.externalWalletAddress).toBeNull();
+    expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
+    // The old result is discarded even if its account would match the next choice.
+    setAccount(disconnectedAccount);
+    view.rerender();
+    await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
+    expect(view.result.current.isAuthenticated).toBe(false);
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
+    });
+    view.rerender();
+    await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
+    view.unmount();
+  });
 
   it("allows a fresh wallet choice after the ended request is rejected", async () => {
     const view = renderAuth();
@@ -650,36 +647,36 @@ describe("AuthProvider wallet login bridge", () => {
     actor.stop();
   });
 
-  it.each(["passkey", "unmount"] as const)(
-    "cancels stalled-wallet recovery on %s without admitting the old request",
-    async (cancel) => {
-      const view = renderAuth();
-      await waitForReady();
+  it.each([
+    "passkey",
+    "unmount",
+  ] as const)("cancels stalled-wallet recovery on %s without admitting the old request", async (cancel) => {
+    const view = renderAuth();
+    await waitForReady();
+    act(() => view.result.current.loginWithWallet());
+    setAccount({ isConnecting: true, connector: rabbyConnector });
+    view.rerender();
+    await act(async () => view.result.current.signOut());
+    vi.useFakeTimers();
+    try {
       act(() => view.result.current.loginWithWallet());
-      setAccount({ isConnecting: true, connector: rabbyConnector });
-      view.rerender();
-      await act(async () => view.result.current.signOut());
-      vi.useFakeTimers();
-      try {
-        act(() => view.result.current.loginWithWallet());
-        if (cancel === "passkey") await act(async () => view.result.current.loginWithPasskey());
-        else view.unmount();
-        await act(async () => vi.advanceTimersByTimeAsync(11_000));
-        expect(view.result.current.walletReleaseStalled).toBe(false);
-        expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
-        if (cancel === "passkey") {
-          setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-          view.rerender();
-          await act(async () => {});
-          expect(view.result.current.isAuthenticated).toBe(false);
-          expect(view.result.current.externalWalletAddress).toBeNull();
-        }
-      } finally {
-        view.unmount();
-        vi.useRealTimers();
+      if (cancel === "passkey") await act(async () => view.result.current.loginWithPasskey());
+      else view.unmount();
+      await act(async () => vi.advanceTimersByTimeAsync(11_000));
+      expect(view.result.current.walletReleaseStalled).toBe(false);
+      expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
+      if (cancel === "passkey") {
+        setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+        view.rerender();
+        await act(async () => {});
+        expect(view.result.current.isAuthenticated).toBe(false);
+        expect(view.result.current.externalWalletAddress).toBeNull();
       }
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
     }
-  );
+  });
 
   it("keeps a late wallet quarantined when release fails and lets an explicit retry release it", async () => {
     const view = renderAuth();
@@ -806,36 +803,36 @@ describe("AuthProvider wallet login bridge", () => {
     view.unmount();
   });
 
-  it.each(["loginWithPasskey", "createAccount"] as const)(
-    "cancels %s before its disconnect finishes after another-tab logout",
-    async (method) => {
-      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-      const view = renderAuth();
-      await waitForReady();
-      let finishDisconnect = () => {};
-      mocks.mockDisconnect.mockReturnValueOnce(
-        new Promise<undefined>((resolve) => {
-          finishDisconnect = () => resolve(undefined);
-        })
-      );
-      let login: Promise<void>;
-      act(() => {
-        login = view.result.current[method]("gardener");
-      });
-      localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
-      localStorage.setItem("greengoods_signed_out", "true");
-      // Delivery can be delayed; the pending action must check storage itself.
-      publishSignOut();
-      await act(async () => {
-        finishDisconnect();
-        await login;
-      });
-      expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
-      expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
-      expect(view.result.current.isAuthenticated).toBe(false);
-      view.unmount();
-    }
-  );
+  it.each([
+    "loginWithPasskey",
+    "createAccount",
+  ] as const)("cancels %s before its disconnect finishes after another-tab logout", async (method) => {
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    const view = renderAuth();
+    await waitForReady();
+    let finishDisconnect = () => {};
+    mocks.mockDisconnect.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishDisconnect = () => resolve(undefined);
+      })
+    );
+    let login: Promise<void>;
+    act(() => {
+      login = view.result.current[method]("gardener");
+    });
+    localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
+    localStorage.setItem("greengoods_signed_out", "true");
+    // Delivery can be delayed; the pending action must check storage itself.
+    publishSignOut();
+    await act(async () => {
+      finishDisconnect();
+      await login;
+    });
+    expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
+    expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
+    expect(view.result.current.isAuthenticated).toBe(false);
+    view.unmount();
+  });
 
   it("goes ahead with only the latest login chosen while the wallet lets go", async () => {
     const view = renderAuth();

@@ -90,26 +90,26 @@ describe("Playwright test server ownership", () => {
     vi.resetModules();
   });
 
-  it.each(["true", "false"])(
-    "pins the test profile with CI=%s and refuses external servers",
-    async (ci) => {
-      vi.stubEnv("CI", ci);
-      vi.stubEnv("PLAYWRIGHT_APP", "client");
-      vi.stubEnv("SKIP_WEBSERVER", "false");
-      vi.stubEnv("SKIP_INDEXER", "true");
-      vi.stubEnv("APP_ENV", "development");
-      vi.stubEnv("VITE_CHAIN_ID", "42161");
-      const { default: config } = await import("../../playwright.config");
-      const servers = [config.webServer].flat();
-      expect(servers).toHaveLength(1);
-      expect(servers[0]).toMatchObject({
-        command: "bun ../../scripts/dev/node-cli.js vite --mode test",
-        cwd: "./packages/client",
-        reuseExistingServer: false,
-        env: { APP_ENV: "test", NODE_ENV: "test", VITE_CHAIN_ID: "11155111" },
-      });
-    }
-  );
+  it.each([
+    "true",
+    "false",
+  ])("pins the test profile with CI=%s and refuses external servers", async (ci) => {
+    vi.stubEnv("CI", ci);
+    vi.stubEnv("PLAYWRIGHT_APP", "client");
+    vi.stubEnv("SKIP_WEBSERVER", "false");
+    vi.stubEnv("SKIP_INDEXER", "true");
+    vi.stubEnv("APP_ENV", "development");
+    vi.stubEnv("VITE_CHAIN_ID", "42161");
+    const { default: config } = await import("../../playwright.config");
+    const servers = [config.webServer].flat();
+    expect(servers).toHaveLength(1);
+    expect(servers[0]).toMatchObject({
+      command: "bun ../../scripts/dev/node-cli.js vite --mode test",
+      cwd: "./packages/client",
+      reuseExistingServer: false,
+      env: { APP_ENV: "test", NODE_ENV: "test", VITE_CHAIN_ID: "11155111" },
+    });
+  });
 });
 
 describe("production preview profile", () => {
@@ -154,44 +154,44 @@ describe("passkey project", () => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
-  it.each(["passkey-mock", "passkey-*"])(
-    "owns a reporting driver on the Client's origin for --project=%s",
-    async (selection) => {
-      process.argv = ["node", "playwright", "test", `--project=${selection}`];
-      vi.stubEnv("CI", "true");
-      vi.stubEnv("SKIP_WEBSERVER", "false");
-      vi.stubEnv("SKIP_INDEXER", "true");
-      const { default: config } = await import("../../playwright.config");
-      // One case at a time, as the project's own limit, so that --workers cannot lift it: a
-      // route's first load can make the dev server reload every open page.
-      expect(config.projects?.find((project) => project.name === "passkey-mock")?.workers).toBe(1);
-      expect(config.workers).toBe(2);
-      const servers = [config.webServer].flat();
-      const driver = servers.find((server) => server?.cwd === "./packages/agent");
-      const client = servers.find((server) => server?.cwd === "./packages/client");
-      // A wildcard is an unfamiliar selector to the app resolver, so the Admin starts as well.
-      expect(servers).toHaveLength(selection === "passkey-mock" ? 2 : 3);
-      expect(client?.url).toBe("http://localhost:3001");
-      expect(driver).toMatchObject({
-        command: "bun src/__tests__/reporting/driver/server.ts",
-        cwd: "./packages/agent",
-        url: `${REPORTING_DRIVER_URL}/__driver/outbox`,
-        reuseExistingServer: false,
-        // A killed driver cannot remove its data directory, so it is asked to stop.
-        gracefulShutdown: { signal: "SIGTERM" },
-        env: {
-          REPORTING_DRIVER_PORT: String(REPORTING_DRIVER_PORT),
-          // The driver refuses a page on any origin but this one.
-          REPORTING_DRIVER_ORIGIN: client?.url,
-        },
-      });
-      expect(client).toMatchObject({
-        cwd: "./packages/client",
-        // An empty Agent address keeps a root .env from putting a running Agent behind the test.
-        env: { VITE_PASSKEY_SERVER_ENABLED: "true", REPORTING_AGENT_URL: "", REPORTING_DRIVER_URL },
-      });
-    }
-  );
+  it.each([
+    "passkey-mock",
+    "passkey-*",
+  ])("owns a reporting driver on the Client's origin for --project=%s", async (selection) => {
+    process.argv = ["node", "playwright", "test", `--project=${selection}`];
+    vi.stubEnv("CI", "true");
+    vi.stubEnv("SKIP_WEBSERVER", "false");
+    vi.stubEnv("SKIP_INDEXER", "true");
+    const { default: config } = await import("../../playwright.config");
+    // One case at a time, as the project's own limit, so that --workers cannot lift it: a
+    // route's first load can make the dev server reload every open page.
+    expect(config.projects?.find((project) => project.name === "passkey-mock")?.workers).toBe(1);
+    expect(config.workers).toBe(2);
+    const servers = [config.webServer].flat();
+    const driver = servers.find((server) => server?.cwd === "./packages/agent");
+    const client = servers.find((server) => server?.cwd === "./packages/client");
+    // A wildcard is an unfamiliar selector to the app resolver, so the Admin starts as well.
+    expect(servers).toHaveLength(selection === "passkey-mock" ? 2 : 3);
+    expect(client?.url).toBe("http://localhost:3001");
+    expect(driver).toMatchObject({
+      command: "bun src/__tests__/reporting/driver/server.ts",
+      cwd: "./packages/agent",
+      url: `${REPORTING_DRIVER_URL}/__driver/outbox`,
+      reuseExistingServer: false,
+      // A killed driver cannot remove its data directory, so it is asked to stop.
+      gracefulShutdown: { signal: "SIGTERM" },
+      env: {
+        REPORTING_DRIVER_PORT: String(REPORTING_DRIVER_PORT),
+        // The driver refuses a page on any origin but this one.
+        REPORTING_DRIVER_ORIGIN: client?.url,
+      },
+    });
+    expect(client).toMatchObject({
+      cwd: "./packages/client",
+      // An empty Agent address keeps a root .env from putting a running Agent behind the test.
+      env: { VITE_PASSKEY_SERVER_ENABLED: "true", REPORTING_AGENT_URL: "", REPORTING_DRIVER_URL },
+    });
+  });
 });
 
 describe("caller-managed fork profile", () => {

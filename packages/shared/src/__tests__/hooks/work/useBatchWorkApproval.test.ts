@@ -213,16 +213,16 @@ describe("useBatchWorkApproval", () => {
     }
   });
 
-  it.each(["passkey", "wallet"])(
-    "is available on a %s once listed, since one call does the batching",
-    (mode) => {
-      const { render } = setup(CONFIRMED, mode);
-      const { result } = render();
+  it.each([
+    "passkey",
+    "wallet",
+  ])("is available on a %s once listed, since one call does the batching", (mode) => {
+    const { render } = setup(CONFIRMED, mode);
+    const { result } = render();
 
-      expect(result.current.available).toBe(true);
-      expect(result.current.signaturesFor(6)).toBe(2);
-    }
-  );
+    expect(result.current.available).toBe(true);
+    expect(result.current.signaturesFor(6)).toBe(2);
+  });
 
   it("isn't available while nothing is listed", () => {
     listing.enabled = false;

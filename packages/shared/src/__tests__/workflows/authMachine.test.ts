@@ -118,29 +118,29 @@ async function startAndSettle(
 // ============================================================================
 
 describe("workflows/authMachine", () => {
-  it.each(["originalAccount", "createIfMissing"] as const)(
-    "carries %s only for the explicit sign-in attempt",
-    async (intent) => {
-      const attempts: unknown[] = [];
-      const machine = createTestMachine().provide({
-        actors: {
-          authenticatePasskey: fromPromise(async ({ input }) => {
-            attempts.push(input);
-            return createMockPasskeySessionResult();
-          }),
-        },
-      });
-      const actor = await startAndSettle(machine);
-      actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME, [intent]: true });
-      await flushPromises();
-      expect(attempts[0]).toMatchObject({ userName: MOCK_USERNAME, [intent]: true });
-      actor.send({ type: "SIGN_OUT" });
-      actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
-      await flushPromises();
-      expect(attempts[1]).toMatchObject({ userName: MOCK_USERNAME, [intent]: false });
-      actor.stop();
-    }
-  );
+  it.each([
+    "originalAccount",
+    "createIfMissing",
+  ] as const)("carries %s only for the explicit sign-in attempt", async (intent) => {
+    const attempts: unknown[] = [];
+    const machine = createTestMachine().provide({
+      actors: {
+        authenticatePasskey: fromPromise(async ({ input }) => {
+          attempts.push(input);
+          return createMockPasskeySessionResult();
+        }),
+      },
+    });
+    const actor = await startAndSettle(machine);
+    actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME, [intent]: true });
+    await flushPromises();
+    expect(attempts[0]).toMatchObject({ userName: MOCK_USERNAME, [intent]: true });
+    actor.send({ type: "SIGN_OUT" });
+    actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
+    await flushPromises();
+    expect(attempts[1]).toMatchObject({ userName: MOCK_USERNAME, [intent]: false });
+    actor.stop();
+  });
 
   it("retries only the offered older domains and clears them on a new sign-in", async () => {
     const attempts: unknown[] = [];
@@ -257,14 +257,14 @@ describe("workflows/authMachine", () => {
       expect(snapshot.context.error).toBeNull();
     });
 
-    it.each(["wallet", "embedded"] as const)(
-      "keeps a persisted %s session in an explicit restoring state",
-      async (restoreAuthMode) => {
-        const actor = await startAndSettle(createTestMachine(), { restoreAuthMode });
+    it.each([
+      "wallet",
+      "embedded",
+    ] as const)("keeps a persisted %s session in an explicit restoring state", async (restoreAuthMode) => {
+      const actor = await startAndSettle(createTestMachine(), { restoreAuthMode });
 
-        expect(actor.getSnapshot().matches({ restoring: restoreAuthMode })).toBe(true);
-      }
-    );
+      expect(actor.getSnapshot().matches({ restoring: restoreAuthMode })).toBe(true);
+    });
 
     it("restores a persisted wallet when its connector hydrates late", async () => {
       const actor = await startAndSettle(createTestMachine(), { restoreAuthMode: "wallet" });

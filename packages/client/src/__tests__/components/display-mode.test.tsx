@@ -69,17 +69,18 @@ describe("Display mode — AppBar visibility", () => {
     );
   });
 
-  it.each(["/home", "/home/explore", "/home/profile"])(
-    "standalone PWA: %s hides the bottom nav until a garden is entered (DL-155)",
-    (route) => {
-      mockUseApp.mockReturnValue({ isInstalled: true, isPwaPresentation: true });
-      mockUseActiveGarden.mockReturnValue({ gardenId: null });
+  it.each([
+    "/home",
+    "/home/explore",
+    "/home/profile",
+  ])("standalone PWA: %s hides the bottom nav until a garden is entered (DL-155)", (route) => {
+    mockUseApp.mockReturnValue({ isInstalled: true, isPwaPresentation: true });
+    mockUseActiveGarden.mockReturnValue({ gardenId: null });
 
-      renderAppBar(route);
+    renderAppBar(route);
 
-      expect(screen.getByTestId("authenticated-nav").className).toContain("translate-y-full");
-    }
-  );
+    expect(screen.getByTestId("authenticated-nav").className).toContain("translate-y-full");
+  });
 
   it("standalone PWA: AppBar (bottom nav) visible", () => {
     mockUseApp.mockReturnValue({ isInstalled: true, isPwaPresentation: true });
