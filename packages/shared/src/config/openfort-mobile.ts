@@ -1,3 +1,4 @@
+import type { Address } from "../types/domain";
 import { type Config, getConnection, watchConnection } from "@wagmi/core";
 import type EthereumProvider from "@walletconnect/ethereum-provider";
 import { hexToString, isHex } from "viem";
@@ -39,12 +40,8 @@ export function openAndroidWallet(link: string, showRecovery: () => () => void) 
       // Chrome may require a fresh tap. The recovery link uses the same request.
     }
   };
-  document.addEventListener("visibilitychange", onVisibility);
   onVisibility();
-  return () => {
-    document.removeEventListener("visibilitychange", onVisibility);
-    clear();
-  };
+  return { onVisibility, clear };
 }
 
 type SentRequest = {
@@ -53,15 +50,19 @@ type SentRequest = {
   request: { method: string; params: unknown };
 };
 
-function matchesSignIn(request: SentRequest["request"], address: string, nonce: string) {
+function matchesSignIn(request: SentRequest["request"], address: Address, nonce: string) {
   if (request.method !== "personal_sign" || !Array.isArray(request.params)) return false;
   const [message, signer] = request.params;
-  if (!isHex(message) || typeof signer !== "string" || signer.toLowerCase() !== address)
+  if (
+    !isHex(message) ||
+    typeof signer !== "string" ||
+    signer.toLowerCase() !== address.toLowerCase()
+  )
     return false;
   try {
     const siwe = parseSiweMessage(hexToString(message));
     return (
-      siwe.address?.toLowerCase() === address &&
+      siwe.address?.toLowerCase() === address.toLowerCase() &&
       siwe.nonce === nonce &&
       siwe.domain === window.location.host &&
       siwe.uri === window.location.origin
@@ -74,7 +75,7 @@ function matchesSignIn(request: SentRequest["request"], address: string, nonce: 
 /** Open the existing WalletConnect session only after its SIWE request has been published. */
 export async function watchAndroidSignature(
   config: Config,
-  address: string,
+  address: Address,
   nonce: string,
   signal: AbortSignal,
   showRecovery: (walletId: string, link: string) => () => void
@@ -94,8 +95,8 @@ export async function watchAndroidSignature(
     );
   };
   const provider = (await connector.getProvider()) as EthereumProvider;
-  const client = provider.signer?.client;
-  const topic = provider.session?.topic;
+  const client = provider?.signer?.client;
+  const topic = provider?.session?.topic;
   if (!client || !topic || !current()) return;
   let stopOpening: (() => void) | undefined;
   const onSent = (event: SentRequest) => {
@@ -104,13 +105,13 @@ export async function watchAndroidSignature(
       !current() ||
       event.topic !== topic ||
       provider.session?.topic !== topic ||
-      !matchesSignIn(event.request, account, nonce)
+      !matchesSignIn(event.request, address, nonce)
     )
       return;
     const url = new URL(target);
     url.searchParams.set("requestId", String(event.id));
     url.searchParams.set("sessionTopic", topic);
-    stopOpening = openAndroidWallet(url.href, () => showRecovery(connector.id, url.href));
+    stopOpening = showRecovery(connector.id, url.href);
   };
   const stop = () => {
     client.off("session_request_sent", onSent);

@@ -1,3 +1,4 @@
+import type { Address } from "../types/domain";
 import {
   AuthProvider as OpenfortAuthMethod,
   OpenfortEvents,
@@ -19,7 +20,7 @@ interface OpenfortSignInProps {
   appName: string;
   screen: "providers" | "wallets" | "profile";
   isCurrent?: () => boolean;
-  watchSignature?: (address: string, nonce: string, signal: AbortSignal) => Promise<void>;
+  watchSignature?: (address: Address, nonce: string, signal: AbortSignal) => Promise<void>;
   onFinish: (result: WalletModalResult) => void;
 }
 
@@ -124,8 +125,9 @@ function OpenfortSignInDialog({
       const attempt = new AbortController();
       signing = attempt;
       const challenge = await initSiwe.call(auth, request);
-      if (!attempt.signal.aborted && canFinish()) {
-        await watchSignature?.(request.address, challenge.nonce, attempt.signal);
+      const address = asHexAddress(request.address);
+      if (address && !attempt.signal.aborted && canFinish()) {
+        await watchSignature?.(address, challenge.nonce, attempt.signal);
       }
       return challenge;
     };

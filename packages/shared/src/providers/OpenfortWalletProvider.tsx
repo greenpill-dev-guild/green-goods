@@ -20,7 +20,7 @@ import {
 import { getOpenfortKeys, getOpenfortWalletKey, isOpenfortSignInEnabled } from "../config/openfort";
 import { createOpenfortWalletRuntime, isMobileWalletBrowser } from "../config/openfort-wagmi";
 import { WalletModalContext, type WalletModalResult } from "../hooks/auth/useWalletModalOpen";
-import { useEventListener } from "../hooks/utils/useEventListener";
+import { useDocumentEvent, useEventListener } from "../hooks/utils/useEventListener";
 import { getAuthMode } from "../modules/auth/session";
 import { Button } from "../components/Button";
 import { AuthGate } from "./AuthGate";
@@ -117,6 +117,7 @@ function OpenfortWalletSession({
     request?.onFinish?.(result);
   };
 
+  useDocumentEvent("visibilitychange", runtime.onVisibilityChange);
   useEventListener<EventTarget, "eip6963:announceProvider">(
     typeof window === "undefined" ? null : window,
     "eip6963:announceProvider",
@@ -197,11 +198,14 @@ function WalletPairing({ runtime, dismiss }: { runtime: WalletRuntime; dismiss: 
       recovery={mobile}
     >
       {mobile || pairing.stage === "sign" ? (
-        <Button asChild size="lg" className="w-full">
-          <a href={mobileLink} rel="noreferrer">
-            {intl?.formatMessage(open, values) ??
-              open.defaultMessage.replace("{wallet}", wallet.name)}
-          </a>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full"
+          onClick={() => window.location.assign(mobileLink)}
+        >
+          {intl?.formatMessage(open, values) ??
+            open.defaultMessage.replace("{wallet}", wallet.name)}
         </Button>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import type { Address } from "../types/domain";
 import { createConnector, injected } from "@wagmi/core";
 import { type EIP1193Provider, UserRejectedRequestError } from "viem";
 import { createConfig, createStorage } from "wagmi";
@@ -134,8 +135,7 @@ function createNamedConnector(
         const native = androidWalletUrl(wallet.id);
         const url = new URL(native ?? wallet.mobileUrl);
         url.searchParams.set("uri", uri);
-        const show = () => showPairing({ stage: "connect", wallet, uri, mobileLink: url.href });
-        return native ? openAndroidWallet(url.href, show) : show();
+        return showPairing({ stage: "connect", wallet, uri, mobileLink: url.href });
       },
       trackPairing,
       report,
@@ -285,10 +285,23 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
     pairing = next;
     for (const listener of listeners) listener();
   };
-  const showPairing = (next: Pairing) => {
+  const showRecovery = (next: Pairing) => {
     setPairing(next);
     return () => {
       if (pairing === next) setPairing(null);
+    };
+  };
+  let handoff: ReturnType<typeof openAndroidWallet> | undefined;
+  const showPairing = (next: Pairing) => {
+    handoff?.clear();
+    handoff = undefined;
+    if (!androidWalletUrl(next.wallet.id)) return showRecovery(next);
+    const active = openAndroidWallet(next.mobileLink, () => showRecovery(next));
+    handoff = active;
+    return () => {
+      if (handoff !== active) return;
+      handoff = undefined;
+      active.clear();
     };
   };
   const providers = new Map<string, EIP1193Provider>();
@@ -368,12 +381,13 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
       boundConnectorRestores(connector);
       connectors.setState((current) => [...current, connector]);
     },
-    watchSignature: (address: string, nonce: string, signal: AbortSignal) =>
+    watchSignature: (address: Address, nonce: string, signal: AbortSignal) =>
       watchAndroidSignature(config, address, nonce, signal, (id, mobileLink) => {
         const wallet = wallets.find((candidate) => candidate.id === id);
         if (!wallet) return () => {};
         return showPairing({ stage: "sign", wallet, mobileLink });
       }),
+    onVisibilityChange: () => handoff?.onVisibility(),
     getPairing: () => pairing,
     subscribeConnection: (listener: (event: WalletConnectEvent) => void) => {
       connectionListeners.add(listener);
@@ -385,6 +399,8 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
     },
     cancelPairing: () => {
       cancelPending?.();
+      handoff?.clear();
+      handoff = undefined;
       setPairing(null);
     },
   };

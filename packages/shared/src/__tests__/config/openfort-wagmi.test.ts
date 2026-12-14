@@ -343,7 +343,7 @@ describe("Openfort WalletConnect pairing", () => {
     relay.uri("wc:pair");
     expect(runtime.getPairing()).toBeNull();
     hidden.mockReturnValue(true);
-    document.dispatchEvent(new Event("visibilitychange"));
+    runtime.onVisibilityChange();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(runtime.getPairing()).toBeNull();
     relay.approve(connection);
@@ -381,7 +381,7 @@ describe("Openfort WalletConnect pairing", () => {
     sent(event);
     expect(open).toHaveBeenCalledOnce();
     hidden.mockReturnValue(false);
-    document.dispatchEvent(new Event("visibilitychange"));
+    runtime.onVisibilityChange();
     expect(open).toHaveBeenCalledTimes(2);
     const link = target + "?requestId=42&sessionTopic=active";
     expect(open).toHaveBeenLastCalledWith(link);
@@ -389,10 +389,10 @@ describe("Openfort WalletConnect pairing", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(runtime.getPairing()).toMatchObject({ stage: "sign", mobileLink: link });
     hidden.mockReturnValue(true);
-    document.dispatchEvent(new Event("visibilitychange"));
+    runtime.onVisibilityChange();
     expect(runtime.getPairing()).toBeNull();
     hidden.mockReturnValue(false);
-    document.dispatchEvent(new Event("visibilitychange"));
+    runtime.onVisibilityChange();
     await vi.advanceTimersByTimeAsync(500);
     signing.abort();
     expect(client.off).toHaveBeenCalledWith("session_request_sent", sent);
