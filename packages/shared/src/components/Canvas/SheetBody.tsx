@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useScrollRegionFocus } from "../../hooks/utils/useElementHeight";
 
 export interface SheetBodyProps {
   children: ReactNode;
@@ -30,8 +31,12 @@ const paddedStyle: CSSProperties = {
  * the host sheet can retune through `--gg-sheet-body-padding`.
  */
 export function SheetBody({ children, padded = true, className, style }: SheetBodyProps) {
+  // The body takes its dialog's name while it scrolls, so the keyboard can reach it.
+  const [measureBody, bodyRegion] = useScrollRegionFocus("dialog");
   return (
     <div
+      {...bodyRegion}
+      ref={measureBody}
       data-component="SheetBody"
       data-padded={padded ? "true" : "false"}
       className={className}

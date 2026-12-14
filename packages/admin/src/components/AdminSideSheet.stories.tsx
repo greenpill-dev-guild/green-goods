@@ -135,7 +135,6 @@ export const MobileBottomSheet: Story = {
   tags: ["storybook-ci"],
   globals: { viewport: { value: "mobile" } },
   parameters: {
-    a11y: { test: "todo" },
     docs: {
       description: {
         story:

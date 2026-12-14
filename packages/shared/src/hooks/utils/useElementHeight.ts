@@ -26,3 +26,107 @@ export function useElementHeight<T extends HTMLElement = HTMLDivElement>(): [
   }, []);
   return [measure, height];
 }
+
+/**
+ * What names a scroll region while it scrolls: the id of a visible title, a label
+ * of its own, the first heading of the container a selector finds (a card), `"dialog"`
+ * to take the name of the dialog it sits in, or `"own"` when the element already
+ * carries a role and a name.
+ */
+export type ScrollRegionName =
+  | { labelledBy: string }
+  | { label: string }
+  | { headingOf: string }
+  | "dialog"
+  | "own";
+
+/** Attributes a scroll body carries while its content overflows; none while it fits. */
+export interface ScrollRegionProps {
+  tabIndex?: 0;
+  role?: "region";
+  "aria-labelledby"?: string;
+  "aria-label"?: string;
+  "data-scroll-region"?: "";
+}
+
+function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionProps | null {
+  if (name === "own") return {};
+  if (name !== "dialog") {
+    if ("labelledBy" in name) return { role: "region", "aria-labelledby": name.labelledBy };
+    if ("label" in name) return { role: "region", "aria-label": name.label };
+    const heading = element
+      .closest(name.headingOf)
+      ?.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')
+      ?.textContent?.trim();
+    return heading ? { role: "region", "aria-label": heading } : null;
+  }
+  const dialog = element.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  const labelledBy = dialog?.getAttribute("aria-labelledby");
+  if (labelledBy) return { role: "region", "aria-labelledby": labelledBy };
+  const label = dialog?.getAttribute("aria-label");
+  if (label) return { role: "region", "aria-label": label };
+  return null;
+}
+
+/**
+ * Makes a scroll body reachable by keyboard only while it scrolls (WCAG 2.1.1,
+ * axe `scrollable-region-focusable`). A body whose content overflows becomes a
+ * named region with a tab stop, so the arrow keys and Page Up/Down scroll it; a
+ * body that fits stays out of the tab order, since a tab stop that does nothing
+ * is noise (the accessibility guidance: no tabindex on static content). A body
+ * with no name to take stays as it is: a focusable region without a name would
+ * be announced as nothing.
+ *
+ * Returns a callback ref and the attributes to spread on the same element. The
+ * body, its direct children and any change in its subtree are watched, so content
+ * that grows or shrinks after the first frame moves the answer. The focus ring is drawn by
+ * `[data-scroll-region]:focus-visible` in the shared theme.
+ */
+export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
+  name: ScrollRegionName
+): [(element: T | null) => (() => void) | undefined, ScrollRegionProps] {
+  const [region, setRegion] = useState<ScrollRegionProps | null>(null);
+  // The name as a string, so a caller's inline object does not remeasure every render.
+  const nameKey = typeof name === "string" ? name : JSON.stringify(name);
+  const measure = useCallback(
+    (element: T | null) => {
+      if (!element) return;
+      const resolved: ScrollRegionName =
+        nameKey === "dialog" || nameKey === "own" ? nameKey : JSON.parse(nameKey);
+      const check = () => {
+        // Only a scroll container counts: content spilling out of a visible-overflow
+        // box is not something the keyboard can scroll.
+        const { overflowX, overflowY } = getComputedStyle(element);
+        const overflows =
+          (/auto|scroll/.test(overflowY) && element.scrollHeight > element.clientHeight + 1) ||
+          (/auto|scroll/.test(overflowX) && element.scrollWidth > element.clientWidth + 1);
+        const named = overflows ? regionName(element, resolved) : null;
+        setRegion((current) =>
+          JSON.stringify(current) === JSON.stringify(named) ? current : named
+        );
+      };
+      check();
+      if (typeof ResizeObserver === "undefined") return;
+      const sizes = new ResizeObserver(check);
+      const observeChildren = () => {
+        sizes.disconnect();
+        sizes.observe(element);
+        for (const child of Array.from(element.children)) sizes.observe(child);
+        check();
+      };
+      observeChildren();
+      // Content can grow inside a child whose own box keeps its size (a flex child
+      // that stretches), so any change in the subtree measures again too.
+      const content =
+        typeof MutationObserver === "undefined" ? null : new MutationObserver(observeChildren);
+      content?.observe(element, { childList: true, subtree: true, characterData: true });
+      return () => {
+        sizes.disconnect();
+        content?.disconnect();
+      };
+    },
+    [nameKey]
+  );
+  if (!region) return [measure, {}];
+  return [measure, { tabIndex: 0, ...region, "data-scroll-region": "" }];
+}

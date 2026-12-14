@@ -715,4 +715,31 @@ describe("PwaSheet", () => {
       surface.querySelector('[data-component="SheetHeader"][data-slot="root"]')?.nextElementSibling
     ).toHaveAttribute("data-component", "SheetActions");
   });
+
+  it("names its scrolling body after the title and gives it a tab stop", () => {
+    // happy-dom does no layout and loads no stylesheet: a body 100px tall
+    // holding 400px of content, scrolling as the shared sheet CSS makes it.
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+    const readStyle = window.getComputedStyle.bind(window);
+    const style = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+      const computed = readStyle(element);
+      return (element as HTMLElement).dataset?.slot === "body"
+        ? ({ ...computed, overflowX: "hidden", overflowY: "auto" } as CSSStyleDeclaration)
+        : computed;
+    });
+    render(
+      <PwaSheet open onClose={vi.fn()} title="Review a long work draft" closeLabel="Close">
+        <p>Fourteen sections of review</p>
+      </PwaSheet>
+    );
+    const body = screen.getByTestId("pwa-sheet").querySelector<HTMLElement>('[data-slot="body"]');
+    expect(body).toHaveAttribute("role", "region");
+    expect(body).toHaveAttribute("tabindex", "0");
+    const labelId = body?.getAttribute("aria-labelledby") ?? "";
+    expect(document.getElementById(labelId)).toHaveTextContent("Review a long work draft");
+    client.mockRestore();
+    scroll.mockRestore();
+    style.mockRestore();
+  });
 });

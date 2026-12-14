@@ -445,7 +445,6 @@ export const ContentSizedGeometry: Story = {
 export const LongContentScrolls: Story = {
   tags: ["storybook-ci"],
   parameters: {
-    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
@@ -498,7 +497,6 @@ export const LongContentScrolls: Story = {
 export const PinnedActionBar: Story = {
   tags: ["storybook-ci"],
   parameters: {
-    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },

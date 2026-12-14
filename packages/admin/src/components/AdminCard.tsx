@@ -1,3 +1,4 @@
+import { useScrollRegionFocus } from "@green-goods/shared/hooks/utils/useElementHeight";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -161,8 +162,16 @@ export interface AdminCardBodyProps extends React.HTMLAttributes<HTMLDivElement>
 }
 
 export function AdminCardBody({ scrollable = false, className, ...props }: AdminCardBodyProps) {
+  // A scrolling body takes the card's heading as its name while it overflows, so
+  // the keyboard can reach it; a caller's own label wins.
+  const label = props["aria-label"];
+  const [measureBody, bodyRegion] = useScrollRegionFocus(
+    label ? { label } : { headingOf: '[data-component="AdminCard"]' }
+  );
   return (
     <div
+      {...(scrollable ? bodyRegion : {})}
+      ref={scrollable ? measureBody : undefined}
       data-component="AdminCardBody"
       data-scrollable={scrollable ? "true" : undefined}
       className={cn(

@@ -235,6 +235,10 @@ export const Splash: FC<SplashProps> = ({
       titleVoice={loadingState ? "status" : "name"}
       slotOne={usernameInput ? inputElement : primaryButton}
       slotTwo={usernameInput ? primaryButton : secondaryButton}
+      messageLabel={intl.formatMessage({
+        id: "app.login.messages",
+        defaultMessage: "Sign-in messages",
+      })}
       message={
         <>
           {/* ERROR — the zone's only live region. Always mounted and toggled via

@@ -82,6 +82,7 @@ import {
 import { useMediaQuery } from "../../hooks/ui/useMediaQuery";
 import { useDocumentScrollLock } from "../../hooks/ui/useDocumentScrollLock";
 import { useSheetPresence } from "../../hooks/ui/useSheetPresence";
+import { useScrollRegionFocus } from "../../hooks/utils/useElementHeight";
 import { useFocusTrap } from "../../hooks/utils/useFocusTrap";
 import { useOpenerFocus } from "../../hooks/utils/useOpenerFocus";
 
@@ -224,6 +225,8 @@ export function PwaSheet({
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragDimRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // The shared body takes the title as its name while it scrolls.
+  const [measureBody, bodyRegion] = useScrollRegionFocus({ labelledBy: titleId });
   const descriptionId = useId();
   const hasHeader = title !== undefined && title !== null;
   const hasBody = Children.toArray(children).length > 0;
@@ -423,7 +426,9 @@ export function PwaSheet({
         {hasHeader ? (
           hasBody ? (
             <div
+              {...bodyRegion}
               {...bodyProps}
+              ref={measureBody}
               data-component="PwaSheet"
               data-slot="body"
               data-scroll-edge={actions ? "both" : "top"}
