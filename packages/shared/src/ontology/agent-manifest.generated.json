@@ -2318,7 +2318,7 @@
     {
       "id": "member-of",
       "display": "Member of",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A person belongs to an organization or a garden.",
       "from": ["person"],
       "to": ["organization", "garden"]
@@ -2326,7 +2326,7 @@
     {
       "id": "holds-role",
       "display": "Holds role",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A person or organization holds a role. The assertion names the garden or organization where the role is held, when there is one.",
       "from": ["person", "organization"],
       "to": ["role"]
@@ -2334,7 +2334,7 @@
     {
       "id": "stands-behind",
       "display": "Stands behind",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "An organization runs or backs a garden.",
       "from": ["organization"],
       "to": ["garden"]
@@ -2342,7 +2342,7 @@
     {
       "id": "based-in",
       "display": "Based in",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "Where a person, organization or garden is based.",
       "from": ["person", "organization", "garden"],
       "to": ["place", "region"]
@@ -2350,7 +2350,7 @@
     {
       "id": "works-in",
       "display": "Works in",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "Where a person or organization works, beyond where it is based.",
       "from": ["person", "organization"],
       "to": ["place", "region"]
@@ -2358,7 +2358,7 @@
     {
       "id": "part-of",
       "display": "Part of",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A place sits inside a larger place or a region.",
       "from": ["place", "region"],
       "to": ["place", "region"]
@@ -2366,7 +2366,7 @@
     {
       "id": "uses",
       "display": "Uses",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A garden or organization works with an integration.",
       "from": ["garden", "organization"],
       "to": ["integration"]
@@ -2374,7 +2374,7 @@
     {
       "id": "funds",
       "display": "Funds",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A person or organization has funded a garden or Green Goods.",
       "from": ["person", "organization"],
       "to": ["garden", "organization"]
@@ -2382,7 +2382,7 @@
     {
       "id": "tie-with",
       "display": "Tie with",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "The outside person or organization a relationship is with.",
       "from": ["relationship"],
       "to": ["person", "organization"]
@@ -2390,7 +2390,7 @@
     {
       "id": "held-by",
       "display": "Held by",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "Green Goods, or the team member, who holds a relationship.",
       "from": ["relationship"],
       "to": ["person", "organization"]
@@ -2398,7 +2398,7 @@
     {
       "id": "matches",
       "display": "Matches",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "The funding opportunity or partner a match found.",
       "from": ["match"],
       "to": ["funding-opportunity", "organization", "person"]
@@ -2406,7 +2406,7 @@
     {
       "id": "match-for",
       "display": "Match for",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "The garden or organization a match was found for.",
       "from": ["match"],
       "to": ["garden", "organization"]
@@ -2414,7 +2414,7 @@
     {
       "id": "partner-in",
       "display": "Partner in",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A person or organization takes part in a partnership.",
       "from": ["person", "organization"],
       "to": ["partnership"]
@@ -2422,7 +2422,7 @@
     {
       "id": "answers",
       "display": "Answers",
-      "semantic_status": "proposed",
+      "semantic_status": "canonical",
       "definition": "A record gives part of the answer to a question.",
       "from": ["*"],
       "to": ["question"]
