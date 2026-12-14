@@ -1270,6 +1270,43 @@ export function checkDeclaredRoleMirrors(ontology, sourceOf) {
   return errors;
 }
 
+// Relationship families group the kinds entities use to link one another. Every kind sits in
+// exactly one family and keeps its own name; the families add meaning, never a new link.
+function checkRelationshipFamilies(ontology, errors) {
+  const used = new Set(ontology.entities.flatMap((entity) => (entity.relationships ?? []).map((link) => link.kind)));
+  const families = ontology.relationship_families;
+  if (families === undefined) {
+    if (used.size > 0) errors.push("entity relationships need relationship_families");
+    return;
+  }
+  const seen = new Set();
+  const familyOf = new Map();
+  for (const family of Array.isArray(families) ? families : []) {
+    const label = `relationship family ${family?.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(family?.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(family?.id)) errors.push(`relationship families: duplicate id "${family.id}"`);
+    seen.add(family?.id);
+    for (const field of ["display", "definition"]) {
+      if (typeof family?.[field] !== "string" || !family[field].trim()) errors.push(`${label}: ${field} must be text`);
+    }
+    if (!["canonical", "proposed"].includes(family?.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    if (!Array.isArray(family?.kinds) || family.kinds.length === 0) {
+      errors.push(`${label}: kinds must list at least one kind`);
+      continue;
+    }
+    for (const kind of family.kinds) {
+      if (familyOf.has(kind)) errors.push(`${label}: kind "${kind}" is already in family ${familyOf.get(kind)}`);
+      else if (!used.has(kind)) errors.push(`${label}: kind "${kind}" is not an entity relationship kind`);
+      else familyOf.set(kind, family.id);
+    }
+  }
+  for (const kind of used) {
+    if (!familyOf.has(kind)) errors.push(`relationship kind "${kind}" belongs to no family`);
+  }
+}
+
 // A relation kind links private graph records. Its ends name record types: an entity, a
 // declared term, a role (a persona or declared role), an integration, or any type (*).
 function checkRelationKinds(ontology, errors) {
@@ -1423,6 +1460,7 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
   checkDeclaredTerms(ontology, errors);
+  checkRelationshipFamilies(ontology, errors);
   checkLoop(ontology, errors);
   checkRelationKinds(ontology, errors);
 

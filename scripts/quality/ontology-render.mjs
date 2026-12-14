@@ -267,6 +267,20 @@ function renderLoop(ontology) {
   return lines;
 }
 
+function renderRelationshipFamilies(ontology) {
+  const families = ontology.relationship_families ?? [];
+  if (families.length === 0) return [];
+  const lines = ["## Relationship families", ""];
+  if (ontology.relationship_families_note) lines.push(prose(ontology.relationship_families_note), "");
+  lines.push("| Family | Definition | Kinds |", "|---|---|---|");
+  for (const family of families) {
+    const kinds = family.kinds.map((kind) => `\`${kind}\``).join(", ");
+    lines.push(`| **${esc(family.display)}** | ${esc(family.definition)} | ${kinds} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
 function renderRelationKinds(ontology) {
   const kinds = ontology.relation_kinds ?? [];
   if (kinds.length === 0) return [];
@@ -393,6 +407,7 @@ export function renderOntologyMdx(ontology, projections) {
   }
   lines.push(...renderDeclaredTerms(ontology));
   lines.push(...renderLoop(ontology));
+  lines.push(...renderRelationshipFamilies(ontology));
   lines.push(...renderRelationKinds(ontology));
   lines.push("## Language policy");
   lines.push("");
@@ -828,6 +843,7 @@ export function renderAgentManifest(ontology, projections) {
     manifest.integrations = (ontology.integrations ?? []).map(({ id, display, definition }) => ({ id, display, definition }));
     manifest.relation_kinds = ontology.relation_kinds;
   }
+  if (ontology.relationship_families?.length) manifest.relationship_families = ontology.relationship_families;
   if (ontology.loop) manifest.loop = ontology.loop;
   const pretty = JSON.stringify(manifest, null, 2);
   const lines = pretty.split("\n");

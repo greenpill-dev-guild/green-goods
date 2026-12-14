@@ -103,6 +103,11 @@ borrows the looser rules.
 When code arrives for a declared term, it becomes an entity with anchors and a capability record,
 and the declared entry is removed in the same change.
 
+Relationship families (`relationship_families`) group the kinds entities use to link one another:
+structure, record, work and promises, and value and recognition. Every entity relationship kind sits
+in exactly one family and keeps its own name; the gate fails on a kind with no family, a kind in two,
+or a family naming a kind no entity uses. The knowledge graph's relation kinds keep their own list.
+
 The `loop` section holds the four steps and seven season steps in the words of the public brief.
 Each step names the entities it touches and each season step names the personas or declared roles
 that act in it; the gate checks every id. Every label the query seam resolves (ref, id, display

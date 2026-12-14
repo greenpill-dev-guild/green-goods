@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:b2a42cdfd540b79389fb5f059888f01a94c2c3a36b9575b8a44f3a7e48cb694e"
+source_digest: "sha256:c3948c013687a3b4da9bd15de0f359559d1f1d0be1cb8fe7cd8c6d3204fb3199"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -173,6 +173,17 @@ The loop and the season, in the words of the public 2026 brief. Each step names 
 - **Gardener**: Take up, Work
 - **Community Member**: Confirm
 - **Funder**: Report and fund
+
+## Relationship families
+
+Families group the kinds entities use to link one another. Each kind sits in exactly one family and keeps its own name. The knowledge graph's relation kinds keep their own list.
+
+| Family | Definition | Kinds |
+|---|---|---|
+| **Structure** | How one record sits inside, groups or follows the pattern of another, and where authority sits. | `anchored-to`, `has-many`, `has-tree`, `authority-in`, `registered-in`, `run-of`, `scoped-to`, `optionally-scoped-to`, `grouped-in`, `optionally-grouped-in`, `aggregated-in`, `represented-by`, `instance-of`, `optionally-instance-of`, `groups-offer-instances`, `summarizes`, `enabled-by-domain-mask` |
+| **Record** | How the signed record holds the work: what an attestation records, where it is recorded, and what a certificate bundles. | `records`, `recorded-as`, `recorded-in`, `bundles`, `minted-for` |
+| **Work and promises** | Who does, reviews and keeps the work: needs raised and addressed, promises performed and fulfilled, work reviewed and credited. | `raised-in`, `addressed-by`, `frames`, `performed-in`, `performed-by`, `contributes-to`, `fulfilled-by`, `reviews`, `credited-by` |
+| **Value and recognition** | How money, rewards and vouchers move, and who is recognized for what. | `treasury-of`, `discretionary-fund-of`, `pays`, `paid-by`, `pays-for`, `optionally-paid-through`, `transfers`, `can-reward-or-access`, `lists-and-exchanges`, `offered-in`, `serves`, `recognized-in`, `recognizes-contribution-to` |
 
 ## Relation kinds
 

@@ -1336,6 +1336,69 @@ test("the reference and agent manifest carry declared terms and the loop", () =>
   assert.deepEqual(manifest.loop, ontology.loop);
 });
 
+const familyFixture = (ontology) => {
+  ontology.entities[0].relationships = [
+    { to: "garden", kind: "anchored-to" },
+    { to: "garden", kind: "records", note: "a second kind" },
+  ];
+  ontology.relationship_families = [
+    { id: "structure", display: "Structure", semantic_status: "canonical", definition: "How records sit inside one another.", kinds: ["anchored-to"] },
+    { id: "record", display: "Record", semantic_status: "canonical", definition: "What the signed record holds.", kinds: ["records"] },
+  ];
+};
+const familyErrors = (mutate) =>
+  checkSidecarIntegrity(
+    withDeclaredTerms((ontology) => {
+      familyFixture(ontology);
+      mutate(ontology);
+    }),
+    () => true
+  ).filter((error) => error.includes("famil"));
+
+test("every entity relationship kind belongs to exactly one relationship family", () => {
+  assert.deepEqual(familyErrors(() => {}), []);
+  assert.deepEqual(
+    familyErrors((ontology) => {
+      ontology.entities[0].relationships.push({ to: "garden", kind: "funds" });
+      ontology.relationship_families[1].kinds.push("anchored-to", "no-such-kind");
+    }),
+    [
+      'relationship family record: kind "anchored-to" is already in family structure',
+      'relationship family record: kind "no-such-kind" is not an entity relationship kind',
+      'relationship kind "funds" belongs to no family',
+    ]
+  );
+  assert.deepEqual(
+    familyErrors((ontology) => {
+      Object.assign(ontology.relationship_families[0], { id: "Structure", display: "", definition: ["x"], semantic_status: "draft" });
+      ontology.relationship_families[1].kinds = [];
+      ontology.relationship_families.push({ ...structuredClone(ontology.relationship_families[1]), kinds: ["records"] });
+    }),
+    [
+      "relationship family Structure: id must be kebab-case",
+      "relationship family Structure: display must be text",
+      "relationship family Structure: definition must be text",
+      "relationship family Structure: semantic_status must be canonical or proposed",
+      "relationship family record: kinds must list at least one kind",
+      'relationship families: duplicate id "record"',
+    ]
+  );
+  assert.deepEqual(
+    familyErrors((ontology) => delete ontology.relationship_families),
+    ["entity relationships need relationship_families"]
+  );
+});
+
+test("the reference and agent manifest carry the relationship families", () => {
+  const ontology = withDeclaredTerms(familyFixture);
+  const reference = renderOntologyMdx(ontology, miniProjections);
+  assert.match(reference, /^## Relationship families$/m);
+  assert.match(reference, /\| \*\*Structure\*\* \| How records sit inside one another\. \| `anchored-to` \|/);
+  assert.equal(renderOntologyMdx(miniOntology, miniProjections).includes("## Relationship families"), false);
+  const manifest = JSON.parse(renderAgentManifest(ontology, miniProjections));
+  assert.deepEqual(manifest.relationship_families, ontology.relationship_families);
+});
+
 test("relation kinds name the record types they link, and the manifest carries them with the integrations", () => {
   const kind = (id, from, to) => ({ id, display: id, semantic_status: "proposed", definition: `${id} link.`, from, to });
   const valid = withDeclaredTerms((ontology) => {

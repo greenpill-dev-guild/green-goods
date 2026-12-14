@@ -1829,6 +1829,79 @@
       }
     ]
   },
+  "relationship_families_note": "Families group the kinds entities use to link one another. Each kind sits in exactly one family and keeps its own name. The knowledge graph's relation kinds keep their own list.",
+  "relationship_families": [
+    {
+      "id": "structure",
+      "display": "Structure",
+      "semantic_status": "canonical",
+      "definition": "How one record sits inside, groups or follows the pattern of another, and where authority sits.",
+      "kinds": [
+        "anchored-to",
+        "has-many",
+        "has-tree",
+        "authority-in",
+        "registered-in",
+        "run-of",
+        "scoped-to",
+        "optionally-scoped-to",
+        "grouped-in",
+        "optionally-grouped-in",
+        "aggregated-in",
+        "represented-by",
+        "instance-of",
+        "optionally-instance-of",
+        "groups-offer-instances",
+        "summarizes",
+        "enabled-by-domain-mask"
+      ]
+    },
+    {
+      "id": "record",
+      "display": "Record",
+      "semantic_status": "canonical",
+      "definition": "How the signed record holds the work: what an attestation records, where it is recorded, and what a certificate bundles.",
+      "kinds": ["records", "recorded-as", "recorded-in", "bundles", "minted-for"]
+    },
+    {
+      "id": "work",
+      "display": "Work and promises",
+      "semantic_status": "canonical",
+      "definition": "Who does, reviews and keeps the work: needs raised and addressed, promises performed and fulfilled, work reviewed and credited.",
+      "kinds": [
+        "raised-in",
+        "addressed-by",
+        "frames",
+        "performed-in",
+        "performed-by",
+        "contributes-to",
+        "fulfilled-by",
+        "reviews",
+        "credited-by"
+      ]
+    },
+    {
+      "id": "value",
+      "display": "Value and recognition",
+      "semantic_status": "canonical",
+      "definition": "How money, rewards and vouchers move, and who is recognized for what.",
+      "kinds": [
+        "treasury-of",
+        "discretionary-fund-of",
+        "pays",
+        "paid-by",
+        "pays-for",
+        "optionally-paid-through",
+        "transfers",
+        "can-reward-or-access",
+        "lists-and-exchanges",
+        "offered-in",
+        "serves",
+        "recognized-in",
+        "recognizes-contribution-to"
+      ]
+    }
+  ],
   "relation_kinds_note": "Kinds that link the records of the private knowledge graph. Each names the record types at either end. A link is stored as a full assertion: its source, the date it was observed, its review state and who asserted it.",
   "relation_kinds": [
     {

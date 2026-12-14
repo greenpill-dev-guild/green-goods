@@ -25,6 +25,7 @@ import type {
   OntologyOutsideMatch,
   OntologyOutsideVocabulary,
   OntologyRelationKind,
+  OntologyRelationshipFamily,
 } from "./declared-types";
 
 export type * from "./declared-types";
@@ -430,6 +431,7 @@ export interface AgentOntologyManifest {
   outside_vocabularies?: OntologyOutsideVocabulary[];
   integrations?: AgentOntologyIntegration[];
   relation_kinds?: OntologyRelationKind[];
+  relationship_families?: OntologyRelationshipFamily[];
   loop?: OntologyLoop;
 }
 
@@ -452,6 +454,8 @@ export interface GreenGoodsOntology {
   loop: OntologyLoop;
   relation_kinds_note: string;
   relation_kinds: OntologyRelationKind[];
+  relationship_families_note: string;
+  relationship_families: OntologyRelationshipFamily[];
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;
   constraints: OntologyConstraint[];
