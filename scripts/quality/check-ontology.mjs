@@ -40,6 +40,38 @@ const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
 // Community experiences use the product surface that hosts them.
 export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
 
+// Declared terms are vocabulary the team defines with no code behind it. They live in
+// their own sidecar collection so no chain-backed record can borrow their looser rules.
+const CODE_BACKED_SOURCE_STATUSES = ["implemented", "specified"];
+const DECLARED_FAMILIES = ["actors", "places", "concepts", "loop", "methods", "outputs", "support", "tools", "knowledge", "quality"];
+const DECLARED_TERM_FIELDS = new Set([
+  "id", "display", "family", "source_status", "semantic_status", "definition", "owner",
+  "lenses", "audience", "members", "role", "outside_matches", "note",
+]);
+const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
+// SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
+const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
+// A relation kind's end may name an entity, a declared term or one of these.
+const RELATION_END_TYPES = ["role", "integration", "*"];
+// Two declared role groups restate code: they keep no anchor, but their hats must match it.
+const DECLARED_ROLE_MIRRORS = [
+  {
+    term: "garden-member",
+    file: "packages/contracts/src/lib/CommitmentPooling/GuardLib.sol",
+    symbol: "isGardenMember",
+    read: (source, symbol) => {
+      const body = new RegExp(`function ${symbol}\\s*\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(stripCode(source))?.[1];
+      return body === undefined ? null : [...body.matchAll(/\bis([A-Z][a-z]+)Of\s*\(/g)].map((match) => match[1].toLowerCase());
+    },
+  },
+  {
+    term: "app-member-roles",
+    file: "packages/shared/src/modules/garden/membership.ts",
+    symbol: "MemberRole",
+    read: (source, symbol) => parseTsUnion(source, symbol),
+  },
+];
+
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
 
@@ -809,6 +841,27 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
 
   unique("capabilities", projections.capabilities.map((item) => item.ref));
   unique("human concepts", projections.human_concepts.map((item) => item.ref));
+
+  // The query seam resolves a ref, id, display name or alias to one term. Two terms
+  // sharing a lookup would make one of them unreachable, so each label names one concept.
+  const aliasesByRef = new Map(projections.human_concepts.map((concept) => [concept.ref, concept.aliases ?? []]));
+  const lookups = new Map();
+  for (const [kind, records] of [
+    ["entity", ontology.entities],
+    ["persona", ontology.personas],
+    ["declared", ontology.declared_terms ?? []],
+  ]) {
+    for (const record of records) {
+      const ref = `${kind}:${record.id}`;
+      const labels = [ref, record.id, record.display, ...(aliasesByRef.get(ref) ?? [])];
+      for (const key of new Set(labels.map((label) => String(label ?? "").trim().toLowerCase()))) {
+        if (!key) continue;
+        const owner = lookups.get(key);
+        if (owner && owner !== ref) errors.push(`lookup "${key}" resolves to both ${owner} and ${ref}`);
+        else lookups.set(key, ref);
+      }
+    }
+  }
   unique("marketing claims", projections.marketing_claims.map((item) => item.id));
   const statusKeys = [];
   const statusTerms = (projections.community_terms ?? []).filter((term) => term.status !== undefined);
@@ -1041,6 +1094,254 @@ function hasCanonicalRepresentation(vocabulary) {
   });
 }
 
+function checkDeclaredTerms(ontology, errors) {
+  const terms = ontology.declared_terms ?? [];
+  if (!Array.isArray(terms)) {
+    errors.push("declared_terms must be an array");
+    return;
+  }
+  const outsideIds = new Set();
+  for (const vocabulary of ontology.outside_vocabularies ?? []) {
+    for (const field of ["id", "display", "url"]) {
+      if (typeof vocabulary[field] !== "string" || !vocabulary[field].trim()) {
+        errors.push(`outside vocabulary ${vocabulary.id ?? "?"}: ${field} is required`);
+      }
+    }
+    if (typeof vocabulary.url === "string" && !vocabulary.url.startsWith("https://")) {
+      errors.push(`outside vocabulary ${vocabulary.id}: url must use https`);
+    }
+    if (outsideIds.has(vocabulary.id)) errors.push(`outside vocabularies: duplicate id "${vocabulary.id}"`);
+    outsideIds.add(vocabulary.id);
+  }
+  if (terms.length === 0) return;
+
+  // An id names one thing across the whole ontology.
+  const taken = new Map();
+  for (const [kind, ids] of [
+    ["entity", ontology.entities.map((entity) => entity.id)],
+    ["persona", ontology.personas.map((persona) => persona.id)],
+    ["vocabulary", ontology.vocabularies.map((vocabulary) => vocabulary.id)],
+    ["supporting term", ontology.supporting_terms.map((term) => term.id)],
+    ["integration", (ontology.integrations ?? []).map((integration) => integration.id)],
+    ["constraint", ontology.constraints.map((constraint) => constraint.id)],
+    ["state machine", ontology.state_machines.map((machine) => machine.id)],
+    ["schema", Object.keys(ontology.schemas)],
+  ]) {
+    for (const id of ids) if (!taken.has(id)) taken.set(id, kind);
+  }
+  // The lens and audience terms carry the value lists every declared term draws from.
+  const valuesOf = (id) => new Set((terms.find((term) => term.id === id)?.members ?? []).map((member) => member.id));
+  const lenses = valuesOf("lens");
+  const audiences = valuesOf("audience");
+  const hatIds = new Set(
+    ontology.vocabularies.find((vocabulary) => vocabulary.id === "garden-role")
+      ?.representations.find((representation) => representation.id === "shared-ids")?.members ?? []
+  );
+  if (lenses.size === 0) errors.push('declared terms need a "lens" term with members');
+  if (audiences.size === 0) errors.push('declared terms need an "audience" term with members');
+
+  const seen = new Set();
+  for (const term of terms) {
+    const label = `declared term ${term.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(term.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(term.id)) errors.push(`declared_terms: duplicate id "${term.id}"`);
+    seen.add(term.id);
+    if (taken.has(term.id)) errors.push(`${label}: reuses the id of ${taken.get(term.id)} ${term.id}`);
+    if (RELATION_END_TYPES.includes(term.id)) errors.push(`${label}: id "${term.id}" is reserved for relation-kind ends`);
+
+    const anchors = CODE_ANCHOR_FIELDS.filter((field) => Object.hasOwn(term, field));
+    if (anchors.length > 0) {
+      errors.push(`${label}: names a code anchor (${anchors.join(", ")}); a declared term has no code behind it`);
+    }
+    for (const key of Object.keys(term)) {
+      if (!DECLARED_TERM_FIELDS.has(key) && !CODE_ANCHOR_FIELDS.includes(key)) errors.push(`${label}: unknown field "${key}"`);
+    }
+    if (term.source_status !== "declared") errors.push(`${label}: source_status must be "declared"`);
+    if (!["canonical", "proposed"].includes(term.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    // Text fields render as one cell and one manifest string; a list or object there would
+    // slip past the lens and audience checks below.
+    for (const field of ["display", "definition", "owner", "audience"]) {
+      const value = term[field];
+      if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
+        errors.push(`${label}: ${field} is required`);
+      } else if (typeof value !== "string") {
+        errors.push(`${label}: ${field} must be text, not a list or object`);
+      }
+    }
+    if (term.lenses === undefined || (Array.isArray(term.lenses) && term.lenses.length === 0)) {
+      errors.push(`${label}: lenses is required`);
+    } else if (!Array.isArray(term.lenses)) {
+      errors.push(`${label}: lenses must be a list of lenses`);
+    }
+    if (!DECLARED_FAMILIES.includes(term.family)) errors.push(`${label}: family "${term.family}" is not one of the ten families`);
+
+    if (typeof term.owner === "string" && term.owner.trim() && !lenses.has(term.owner)) {
+      errors.push(`${label}: owner "${term.owner}" is not a lens`);
+    }
+    const lensSeen = new Set();
+    for (const lens of Array.isArray(term.lenses) ? term.lenses : []) {
+      if (!lenses.has(lens)) errors.push(`${label}: lens "${lens}" is not a lens`);
+      if (lensSeen.has(lens)) errors.push(`${label}: duplicate lens "${lens}"`);
+      lensSeen.add(lens);
+    }
+    if (term.audience === "private") {
+      errors.push(`${label}: audience "private" cannot be declared in this public repository`);
+    } else if (typeof term.audience === "string" && term.audience.trim() && !audiences.has(term.audience)) {
+      errors.push(`${label}: audience "${term.audience}" is not an audience`);
+    }
+
+    if (term.members !== undefined) {
+      if (!Array.isArray(term.members) || term.members.length === 0) {
+        errors.push(`${label}: members must list at least one value when declared`);
+      } else {
+        const memberSeen = new Set();
+        for (const member of term.members) {
+          if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(member?.id ?? "")) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
+          if (typeof member?.display !== "string" || !member.display.trim()) errors.push(`${label}: member ${member?.id} needs a display`);
+          if (memberSeen.has(member?.id)) errors.push(`${label}: duplicate member "${member?.id}"`);
+          memberSeen.add(member?.id);
+        }
+      }
+    }
+
+    // A role is held by a person or an organization. Inside a garden, a declared role
+    // is a group of the six chain hats; outside a garden it holds none.
+    if (term.role !== undefined) {
+      if (term.family !== "actors") errors.push(`${label}: a role belongs to the actors family`);
+      const { scope, hats } = term.role ?? {};
+      if (scope === "garden") {
+        if (!Array.isArray(hats) || hats.length === 0) errors.push(`${label}: a garden role group names its hats`);
+        const hatSeen = new Set();
+        for (const hat of Array.isArray(hats) ? hats : []) {
+          if (hatSeen.has(hat)) errors.push(`${label}: duplicate hat "${hat}"`);
+          else if (!hatIds.has(hat)) errors.push(`${label}: hat "${hat}" is not a garden-role member`);
+          hatSeen.add(hat);
+        }
+      } else if (scope === "outside-garden") {
+        if (hats !== undefined) errors.push(`${label}: a role outside a garden holds no hats`);
+      } else {
+        errors.push(`${label}: role scope must be garden or outside-garden`);
+      }
+    }
+
+    if (term.outside_matches !== undefined && !Array.isArray(term.outside_matches)) {
+      errors.push(`${label}: outside_matches must be a list`);
+    }
+    for (const match of Array.isArray(term.outside_matches) ? term.outside_matches : []) {
+      const { vocabulary, term: matchTerm, match: strength } = match ?? {};
+      if (!outsideIds.has(vocabulary)) {
+        errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
+      }
+      if (typeof matchTerm !== "string" || !matchTerm.trim()) errors.push(`${label}: outside match needs a term`);
+      if (!OUTSIDE_MATCH_KINDS.includes(strength)) {
+        errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
+      }
+    }
+  }
+}
+
+// Garden member is the contracts' isGardenMember and My garden roles is Shared's MemberRole.
+// Both stay declared terms, so this keeps their hats from drifting away from the code.
+export function checkDeclaredRoleMirrors(ontology, sourceOf) {
+  const errors = [];
+  for (const { term: id, file, symbol, read } of DECLARED_ROLE_MIRRORS) {
+    const term = (ontology.declared_terms ?? []).find((candidate) => candidate.id === id);
+    if (!term) {
+      errors.push(`declared role mirror: no declared term "${id}"`);
+      continue;
+    }
+    const source = sourceOf(file);
+    const actual = source ? read(source, symbol) : null;
+    if (!actual || actual.length === 0) {
+      errors.push(`declared term ${id}: could not find ${symbol} in ${file}`);
+      continue;
+    }
+    const hats = term.role?.hats ?? [];
+    const onlyTerm = hats.filter((hat) => !actual.includes(hat));
+    const onlyCode = actual.filter((hat) => !hats.includes(hat));
+    const diffs = [
+      onlyTerm.length ? `only in the term: [${onlyTerm.join(", ")}]` : "",
+      onlyCode.length ? `only in the code: [${onlyCode.join(", ")}]` : "",
+    ].filter(Boolean);
+    if (diffs.length) errors.push(`declared term ${id}: its hats differ from ${symbol} in ${file} (${diffs.join("; ")})`);
+  }
+  return errors;
+}
+
+// A relation kind links private graph records. Its ends name record types: an entity, a
+// declared term, a role (a persona or declared role), an integration, or any type (*).
+function checkRelationKinds(ontology, errors) {
+  const types = new Set([
+    ...ontology.entities.map((entity) => entity.id),
+    ...(ontology.declared_terms ?? []).map((term) => term.id),
+    ...RELATION_END_TYPES,
+  ]);
+  const seen = new Set();
+  for (const kind of ontology.relation_kinds ?? []) {
+    const label = `relation kind ${kind.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(kind.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(kind.id)) errors.push(`relation kinds: duplicate id "${kind.id}"`);
+    seen.add(kind.id);
+    for (const field of ["display", "definition"]) {
+      if (typeof kind[field] !== "string" || !kind[field].trim()) errors.push(`${label}: ${field} is required`);
+    }
+    if (!["canonical", "proposed"].includes(kind.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    for (const end of ["from", "to"]) {
+      if (!Array.isArray(kind[end]) || kind[end].length === 0) {
+        errors.push(`${label}: ${end} must name at least one type`);
+        continue;
+      }
+      for (const type of kind[end]) {
+        if (!types.has(type)) errors.push(`${label}: type "${type}" is not an entity, a declared term, role, integration or *`);
+      }
+    }
+  }
+}
+
+// The loop is the spine every lens shares: four steps, each with its season steps, the
+// roles that act in them and the entities they touch.
+function checkLoop(ontology, errors) {
+  const loop = ontology.loop;
+  if (loop === undefined) return;
+  if (!Array.isArray(loop.steps) || loop.steps.length === 0) {
+    errors.push("loop: steps must not be empty");
+    return;
+  }
+  const entityIds = new Set(ontology.entities.map((entity) => entity.id));
+  const roleRefs = new Set([
+    ...ontology.personas.map((persona) => `persona:${persona.id}`),
+    ...(ontology.declared_terms ?? []).filter((term) => term.role).map((term) => `declared:${term.id}`),
+  ]);
+  const stepIds = new Set();
+  const seasonIds = new Set();
+  for (const step of loop.steps) {
+    const label = `loop step ${step.id ?? "?"}`;
+    if (stepIds.has(step.id)) errors.push(`loop: duplicate step id "${step.id}"`);
+    stepIds.add(step.id);
+    if (typeof step.display !== "string" || !step.display.trim()) errors.push(`${label}: display is required`);
+    if (!Array.isArray(step.entities) || step.entities.length === 0) errors.push(`${label}: names no entity`);
+    for (const entity of step.entities ?? []) {
+      if (!entityIds.has(entity)) errors.push(`${label}: entity "${entity}" does not exist`);
+    }
+    if (!Array.isArray(step.season_steps) || step.season_steps.length === 0) errors.push(`${label}: names no season step`);
+    for (const season of step.season_steps ?? []) {
+      const seasonLabel = `loop season step ${season.id ?? "?"}`;
+      if (seasonIds.has(season.id)) errors.push(`loop: duplicate season step id "${season.id}"`);
+      seasonIds.add(season.id);
+      if (typeof season.display !== "string" || !season.display.trim()) errors.push(`${seasonLabel}: display is required`);
+      if (!Array.isArray(season.roles) || season.roles.length === 0) errors.push(`${seasonLabel}: names no role`);
+      for (const role of season.roles ?? []) {
+        if (!roleRefs.has(role.ref)) errors.push(`${seasonLabel}: role "${role.ref}" is not a persona or a declared role`);
+        if (typeof role.does !== "string" || !role.does.trim()) errors.push(`${seasonLabel}: role ${role.ref} needs what it does`);
+      }
+    }
+  }
+}
+
 export function checkSidecarIntegrity(ontology, fileExists) {
   const errors = [];
   const validSymbol = (symbol) => typeof symbol === "string" && /^[A-Za-z_$][\w$]*$/.test(symbol);
@@ -1098,6 +1399,32 @@ export function checkSidecarIntegrity(ontology, fileExists) {
       if (!term[field]?.trim()) errors.push(`supporting term ${term.id ?? "?"}: ${field} is required`);
     }
   }
+
+  // Only declared terms may be "declared". A chain-backed or code-backed record keeps
+  // its strict checks: relabelling it would otherwise read as implemented and pass.
+  const relabelMessage = 'source_status "declared" belongs to declared terms; this record stays implemented or specified';
+  for (const [kind, records] of [
+    ["vocabulary", ontology.vocabularies],
+    ["constraint", ontology.constraints],
+    ["state machine", ontology.state_machines],
+    ["schema", Object.entries(ontology.schemas).map(([id, schema]) => ({ ...schema, id }))],
+  ]) {
+    for (const record of records) {
+      if (record.source_status === "declared") errors.push(`${kind} ${record.id}: ${relabelMessage}`);
+      else if (!CODE_BACKED_SOURCE_STATUSES.includes(record.source_status)) {
+        errors.push(`${kind} ${record.id}: unknown source_status "${record.source_status}"`);
+      }
+    }
+  }
+  for (const [kind, records] of [["entity", ontology.entities], ["persona", ontology.personas]]) {
+    for (const record of records) {
+      if (record.source_status === "declared") errors.push(`${kind} ${record.id}: ${relabelMessage}`);
+      else if (Object.hasOwn(record, "source_status")) errors.push(`${kind} ${record.id}: carries no source_status`);
+    }
+  }
+  checkDeclaredTerms(ontology, errors);
+  checkLoop(ontology, errors);
+  checkRelationKinds(ontology, errors);
 
   for (const integration of ontology.integrations ?? []) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(integration.id ?? "")) {
@@ -1528,7 +1855,9 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   let termReferenceChecked = 0;
   if (glossary !== null) {
     const headings = (parseGlossaryTermHeadings(glossary) ?? []).map(heading => ({...heading, file: GLOSSARY_PATH}));
-    for (const section of ["Entities", "Personas", "Supporting terms"]) {
+    const formalSections = ["Entities", "Personas", "Supporting terms"];
+    if ((ontology.declared_terms ?? []).length > 0) formalSections.push("Declared terms");
+    for (const section of formalSections) {
       const rows = reference === null ? null : parseGlossaryTable(reference, section);
       if (!rows?.length) fatal.push(`could not parse ${section} in ${GENERATED_REFERENCE_PATH}`);
       for (const row of rows ?? []) headings.push({display: row.name, anchor: slugifyHeading(row.name), file: GENERATED_REFERENCE_PATH});
@@ -1545,6 +1874,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
       for (const concept of projectionAliases) remember(concept.alias, concept.ref);
       const supportingSeen = new Set();
       for (const term of ontology.supporting_terms) remember(term.display, `supporting:${term.id}`);
+      for (const term of ontology.declared_terms ?? []) remember(term.display, `declared:${term.id}`);
 
       for (const heading of headings) {
         termReferenceChecked += 1;
@@ -1577,7 +1907,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   counts["docs-term-reference"] = termReferenceChecked;
 
   const formalAnchors = reference === null ? new Set() : parseGlossaryAnchors(reference);
-  for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms]) {
+  for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms, ...(ontology.declared_terms ?? [])]) {
     if (!formalAnchors.has(term.id)) findings.push({guard: "docs-formal-anchor", subject: `docs:anchor:${term.id}`, file: GENERATED_REFERENCE_PATH, detail: "declared term has no formal destination", message: "formal term anchor is missing"});
   }
   for (const match of (glossary ?? "").matchAll(/(?:\]\(|to=")\/reference\/ontology#([a-z0-9-]+)/g)) {
@@ -1871,6 +2201,11 @@ function runGuards(ontology, projections) {
   }
   counts.mappings = mappingCount;
 
+  // Declared role groups that restate code keep matching it.
+  const mirrorErrors = checkDeclaredRoleMirrors(ontology, sourceOf);
+  errors.push(...mirrorErrors);
+  counts["declared-role-mirrors"] = DECLARED_ROLE_MIRRORS.length;
+
   // G7: stable implementation anchors and spec arrival.
   let anchorSymbolCount = 0;
   for (const [kind, records] of [
@@ -2114,6 +2449,11 @@ async function main() {
   console.log(
     `✅ sidecar-integrity: ${ontology.entities.length} entities, ${ontology.vocabularies.length} vocabularies, ${Object.keys(ontology.schemas).length} schemas, ${ontology.constraints.length} constraint records, ${ontology.state_machines.length} state-machine records structurally valid`
   );
+  const seasonSteps = (ontology.loop?.steps ?? []).reduce((total, step) => total + step.season_steps.length, 0);
+  console.log(
+    `✅ declared-terms: ${(ontology.declared_terms ?? []).length} declared terms and ${seasonSteps} season steps structurally valid`
+  );
+  console.log(`✅ declared-role-mirrors: ${counts["declared-role-mirrors"]} declared role groups match their code`);
   console.log(`✅ solidity-enums: ${counts["solidity-enums"]} enums verified`);
   console.log(`✅ graphql-enums: ${counts["graphql-enums"]} enums verified`);
   console.log(`✅ shared-ts-vocab: ${counts["shared-ts-vocab"]} declarations verified`);

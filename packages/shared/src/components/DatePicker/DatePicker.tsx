@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { RiArrowLeftSLine, RiArrowRightSLine, RiCalendarLine } from "@remixicon/react";
-import { forwardRef, type ReactNode, useCallback, useMemo, useState } from "react";
+import { forwardRef, type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import { type DateAfter, type DateBefore, DayPicker } from "react-day-picker";
 import { cn } from "../../utils/styles/cn";
 
@@ -115,6 +115,8 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
     ref
   ) => {
     const [open, setOpen] = useState(false);
+    // The calendar popover is a dialog: the field's label names it, or the placeholder.
+    const labelId = `${useId()}-label`;
 
     const selectedDate = useMemo(() => timestampToDate(value), [value]);
     const minDateObj = useMemo(() => timestampToDate(minDate), [minDate]);
@@ -145,7 +147,7 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
     return (
       <div className="flex flex-col gap-1" data-component="DatePicker">
         {label && (
-          <label className="gg-field-label" htmlFor={id}>
+          <label id={labelId} className="gg-field-label" htmlFor={id}>
             {label}
             {required && (
               <>
@@ -193,6 +195,8 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
 
           <Popover.Portal>
             <Popover.Content
+              aria-labelledby={label ? labelId : undefined}
+              aria-label={label ? undefined : placeholder}
               data-component="DatePickerPopover"
               align="start"
               sideOffset={4}

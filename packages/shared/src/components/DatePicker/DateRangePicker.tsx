@@ -5,7 +5,7 @@ import {
   RiArrowRightSLine,
   RiCalendarLine,
 } from "@remixicon/react";
-import { forwardRef, useCallback, useMemo, useState } from "react";
+import { forwardRef, useCallback, useId, useMemo, useState } from "react";
 import { type DateAfter, type DateBefore, type DateRange, DayPicker } from "react-day-picker";
 import { cn } from "../../utils/styles/cn";
 
@@ -117,6 +117,8 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
     ref
   ) => {
     const [open, setOpen] = useState(false);
+    // The calendar popover is a dialog: the field's label names it, or the start placeholder.
+    const labelId = `${useId()}-label`;
 
     const startDate = useMemo(() => timestampToDate(startValue), [startValue]);
     const endDate = useMemo(() => timestampToDate(endValue), [endValue]);
@@ -166,7 +168,7 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
     return (
       <div ref={ref} className={cn("flex flex-col gap-1", className)}>
         {label && (
-          <label className="type-label-sm font-semibold text-text-strong-950">
+          <label id={labelId} className="type-label-sm font-semibold text-text-strong-950">
             {label}
             {required && (
               <>
@@ -217,6 +219,8 @@ export const DateRangePicker = forwardRef<HTMLDivElement, DateRangePickerProps>(
 
           <Popover.Portal>
             <Popover.Content
+              aria-labelledby={label ? labelId : undefined}
+              aria-label={label ? undefined : startPlaceholder}
               align="start"
               sideOffset={4}
               className={cn(

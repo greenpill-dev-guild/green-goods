@@ -10,6 +10,7 @@ import {
   checkEntityAnchorSymbols,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
+  checkDeclaredRoleMirrors,
   checkDomainDocumentation,
   checkQaCatalogRoles,
   checkSidecarIntegrity,
@@ -1041,6 +1042,334 @@ test("integrity rejects incomplete and duplicated supporting terms", () => {
   assert.ok(errors.includes("supporting term outcome: reason is required"));
 });
 
+// A declared term is defined by the team with no code behind it. The two tag terms
+// (lens, audience) carry the value lists every other declared term draws from.
+const declaredTerms = [
+  {
+    id: "lens",
+    display: "Lens",
+    family: "concepts",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "A team view.",
+    owner: "product",
+    lenses: ["product", "research"],
+    audience: "team",
+    members: [{ id: "product", display: "Product" }, { id: "research", display: "Research" }],
+  },
+  {
+    id: "audience",
+    display: "Audience",
+    family: "concepts",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "Who may read a record.",
+    owner: "product",
+    lenses: ["product"],
+    audience: "team",
+    members: [
+      { id: "private", display: "Private" },
+      { id: "team", display: "Team" },
+      { id: "public", display: "Public" },
+    ],
+  },
+  {
+    id: "story",
+    display: "Story",
+    family: "outputs",
+    source_status: "declared",
+    semantic_status: "proposed",
+    definition: "An account a garden publishes.",
+    owner: "research",
+    lenses: ["product", "research"],
+    audience: "public",
+    outside_matches: [{ vocabulary: "schema-org", term: "CreativeWork", match: "close" }],
+  },
+];
+
+function withDeclaredTerms(mutate = () => {}) {
+  const ontology = structuredClone(miniOntology);
+  ontology.outside_vocabularies = [{ id: "schema-org", display: "schema.org", url: "https://schema.org/" }];
+  ontology.declared_terms = structuredClone(declaredTerms);
+  mutate(ontology, (id) => ontology.declared_terms.find((term) => term.id === id));
+  return ontology;
+}
+
+const declaredErrors = (ontology) =>
+  checkSidecarIntegrity(ontology, () => true).filter((error) => error.includes("declared") || error.startsWith("outside vocabular"));
+
+test("a complete declared term passes, and each required field is enforced", () => {
+  assert.deepEqual(declaredErrors(withDeclaredTerms()), []);
+
+  for (const field of ["definition", "owner", "lenses", "audience"]) {
+    const errors = declaredErrors(withDeclaredTerms((_, term) => delete term("story")[field]));
+    assert.ok(errors.includes(`declared term story: ${field} is required`), `${field}: ${errors.join("; ")}`);
+  }
+  const wrongTags = withDeclaredTerms((_, term) => {
+    Object.assign(term("story"), { owner: "finance", lenses: ["product", "finance"], audience: "private" });
+  });
+  assert.deepEqual(declaredErrors(wrongTags), [
+    'declared term story: owner "finance" is not a lens',
+    'declared term story: lens "finance" is not a lens',
+    'declared term story: audience "private" cannot be declared in this public repository',
+  ]);
+  const unknownMatch = withDeclaredTerms((_, term) => {
+    term("story").outside_matches = [{ vocabulary: "foaf", term: "Document", match: "same" }];
+  });
+  assert.deepEqual(declaredErrors(unknownMatch), [
+    'declared term story: outside match vocabulary "foaf" is not a declared outside vocabulary',
+    'declared term story: outside match "same" must be one of exact, close, broad, narrow, related',
+  ]);
+});
+
+test("a declared term that names a code anchor fails", () => {
+  const anchored = withDeclaredTerms((_, term) => {
+    term("story").layers = { shared: [{ file: "packages/shared/src/types/domain.ts", symbol: "Story" }] };
+  });
+  assert.deepEqual(declaredErrors(anchored), [
+    "declared term story: names a code anchor (layers); a declared term has no code behind it",
+  ]);
+});
+
+test("a chain-backed term cannot be relabelled as declared", () => {
+  const relabelled = withDeclaredTerms((ontology) => {
+    ontology.vocabularies.find((vocabulary) => vocabulary.id === "domain").source_status = "declared";
+    ontology.entities.find((entity) => entity.id === "garden").source_status = "declared";
+    ontology.declared_terms.push({ ...structuredClone(declaredTerms[2]), id: "garden", display: "Garden" });
+  });
+  assert.deepEqual(declaredErrors(relabelled), [
+    'vocabulary domain: source_status "declared" belongs to declared terms; this record stays implemented or specified',
+    'entity garden: source_status "declared" belongs to declared terms; this record stays implemented or specified',
+    "declared term garden: reuses the id of entity garden",
+  ]);
+});
+
+test("every chain-backed record kind refuses the declared status and an unknown or missing one", () => {
+  const relabelMessage = 'source_status "declared" belongs to declared terms; this record stays implemented or specified';
+  const cases = [
+    ["vocabulary", "domain", (ontology) => ontology.vocabularies.find((vocabulary) => vocabulary.id === "domain"), true],
+    ["constraint", "x", (ontology) => ontology.constraints[0], true],
+    ["state machine", "work-display-status", (ontology) => ontology.state_machines[0], true],
+    ["schema", "work", (ontology) => ontology.schemas.work, true],
+    ["entity", "garden", (ontology) => ontology.entities[0], false],
+    ["persona", "gardener", (ontology) => ontology.personas[0], false],
+  ];
+  for (const [kind, id, pick, codeBacked] of cases) {
+    const withStatus = (status) =>
+      checkSidecarIntegrity(
+        withDeclaredTerms((ontology) => {
+          if (status === undefined) delete pick(ontology).source_status;
+          else pick(ontology).source_status = status;
+        }),
+        () => true
+      );
+    assert.ok(withStatus("declared").includes(`${kind} ${id}: ${relabelMessage}`), `${kind} relabelled`);
+    if (codeBacked) {
+      assert.ok(withStatus("deprecated").includes(`${kind} ${id}: unknown source_status "deprecated"`), `${kind} unknown`);
+      assert.ok(withStatus(undefined).includes(`${kind} ${id}: unknown source_status "undefined"`), `${kind} missing`);
+    } else {
+      assert.ok(withStatus("implemented").includes(`${kind} ${id}: carries no source_status`), `${kind} carries one`);
+    }
+  }
+});
+
+test("a declared term's fields have the types the reference and manifest render", () => {
+  const errorsWith = (fields) =>
+    checkSidecarIntegrity(withDeclaredTerms((_, term) => Object.assign(term("story"), fields)), () => true).filter(
+      (error) => error.startsWith("declared term story:")
+    );
+  assert.deepEqual(errorsWith({ audience: ["private"] }), ["declared term story: audience must be text, not a list or object"]);
+  assert.deepEqual(errorsWith({ owner: ["finance"], display: [""] }), [
+    "declared term story: display must be text, not a list or object",
+    "declared term story: owner must be text, not a list or object",
+  ]);
+  assert.deepEqual(errorsWith({ definition: [" "] }), ["declared term story: definition must be text, not a list or object"]);
+  assert.deepEqual(errorsWith({ lenses: "research" }), ["declared term story: lenses must be a list of lenses"]);
+  assert.deepEqual(errorsWith({ outside_matches: { vocabulary: "schema-org" } }), [
+    "declared term story: outside_matches must be a list",
+  ]);
+  assert.deepEqual(errorsWith({ outside_matches: [null] }), [
+    'declared term story: outside match vocabulary "undefined" is not a declared outside vocabulary',
+    "declared term story: outside match needs a term",
+    'declared term story: outside match "undefined" must be one of exact, close, broad, narrow, related',
+  ]);
+});
+
+test("a declared term cannot take a constraint, state machine or schema id, or a relation-kind end type", () => {
+  const reused = withDeclaredTerms((ontology) => {
+    for (const id of ["x", "work-display-status", "work", "role", "integration"]) {
+      ontology.declared_terms.push({ ...structuredClone(declaredTerms[2]), id, display: `Term ${id}` });
+    }
+  });
+  assert.deepEqual(
+    checkSidecarIntegrity(reused, () => true).filter((error) => error.includes("reuses the id") || error.includes("reserved")),
+    [
+      "declared term x: reuses the id of constraint x",
+      "declared term work-display-status: reuses the id of state machine work-display-status",
+      "declared term work: reuses the id of schema work",
+      'declared term role: id "role" is reserved for relation-kind ends',
+      'declared term integration: id "integration" is reserved for relation-kind ends',
+    ]
+  );
+});
+
+test("the declared role groups that mirror code match it", () => {
+  const ontology = {
+    declared_terms: [
+      { id: "garden-member", role: { scope: "garden", hats: ["gardener", "evaluator", "steward", "owner", "funder", "community"] } },
+      { id: "app-member-roles", role: { scope: "garden", hats: ["owner", "steward", "evaluator", "gardener"] } },
+    ],
+  };
+  const guard = `function isGardenMember(IHatsModule hats, address garden, address account) internal view returns (bool) {
+        return hats.isGardenerOf(garden, account) || hats.isEvaluatorOf(garden, account)
+            || hats.isStewardOf(garden, account) || hats.isOwnerOf(garden, account) || hats.isFunderOf(garden, account)
+            || hats.isCommunityOf(garden, account);
+    }`;
+  const membership = 'export type MemberRole = Extract<GardenRole, "owner" | "steward" | "evaluator" | "gardener">;';
+  const sources = (overrides = {}) => (file) =>
+    overrides[file] ?? (file.endsWith("GuardLib.sol") ? guard : file.endsWith("membership.ts") ? membership : null);
+  assert.deepEqual(checkDeclaredRoleMirrors(ontology, sources()), []);
+
+  const drifted = checkDeclaredRoleMirrors(
+    ontology,
+    sources({
+      "packages/contracts/src/lib/CommitmentPooling/GuardLib.sol": guard.replace(" || hats.isFunderOf(garden, account)", ""),
+      "packages/shared/src/modules/garden/membership.ts": membership.replace('"gardener"', '"gardener" | "funder"'),
+    })
+  );
+  assert.deepEqual(drifted, [
+    "declared term garden-member: its hats differ from isGardenMember in packages/contracts/src/lib/CommitmentPooling/GuardLib.sol (only in the term: [funder])",
+    "declared term app-member-roles: its hats differ from MemberRole in packages/shared/src/modules/garden/membership.ts (only in the code: [funder])",
+  ]);
+  assert.deepEqual(checkDeclaredRoleMirrors({ declared_terms: [] }, sources()), [
+    'declared role mirror: no declared term "garden-member"',
+    'declared role mirror: no declared term "app-member-roles"',
+  ]);
+  assert.deepEqual(checkDeclaredRoleMirrors(ontology, sources({ "packages/shared/src/modules/garden/membership.ts": "" })), [
+    "declared term app-member-roles: could not find MemberRole in packages/shared/src/modules/garden/membership.ts",
+  ]);
+});
+
+test("a declared role names its scope, and a garden role group names real hats", () => {
+  const roles = withDeclaredTerms((ontology, term) => {
+    ontology.vocabularies.push({
+      id: "garden-role",
+      source_status: "implemented",
+      definition: "Garden roles.",
+      canonical: { ordered: true, value_scheme: "index", members: ["Gardener", "Owner"] },
+      representations: [
+        { id: "shared-ids", layer: "shared", file: "r.ts", symbol: "ROLES", extract: "ts-readonly-array", ordered: true, members: ["gardener", "owner"] },
+      ],
+      mappings: [],
+    });
+    const role = (id, family, value) => ({ ...structuredClone(declaredTerms[2]), id, display: id, family, role: value });
+    ontology.declared_terms.push(
+      role("garden-member", "actors", { scope: "garden", hats: ["gardener", "owner"] }),
+      role("partner", "actors", { scope: "outside-garden" }),
+    );
+    term("story").role = { scope: "outside-garden" };
+  });
+  assert.deepEqual(declaredErrors(roles), ["declared term story: a role belongs to the actors family"]);
+
+  const broken = structuredClone(roles);
+  broken.declared_terms.find((entry) => entry.id === "garden-member").role.hats = ["gardener", "gardener", "operator"];
+  broken.declared_terms.find((entry) => entry.id === "partner").role = { scope: "outside-garden", hats: ["owner"] };
+  broken.declared_terms.find((entry) => entry.id === "story").role = { scope: "everywhere" };
+  assert.deepEqual(declaredErrors(broken), [
+    "declared term story: a role belongs to the actors family",
+    "declared term story: role scope must be garden or outside-garden",
+    'declared term garden-member: duplicate hat "gardener"',
+    'declared term garden-member: hat "operator" is not a garden-role member',
+    "declared term partner: a role outside a garden holds no hats",
+  ]);
+});
+
+const loopFixture = {
+  source: "The brief.",
+  steps: [
+    {
+      id: "needs",
+      display: "Needs",
+      entities: ["garden"],
+      season_steps: [{ id: "assess", display: "Assess", roles: [{ ref: "persona:gardener", does: "names needs" }] }],
+    },
+  ],
+};
+
+test("the loop names existing entities, and each season step names its roles", () => {
+  const loopErrors = (ontology) => checkSidecarIntegrity(ontology, () => true).filter((error) => error.startsWith("loop"));
+  assert.deepEqual(loopErrors(withDeclaredTerms((ontology) => { ontology.loop = structuredClone(loopFixture); })), []);
+
+  const broken = withDeclaredTerms((ontology) => {
+    ontology.loop = structuredClone(loopFixture);
+    const [step] = ontology.loop.steps;
+    step.entities.push("nope");
+    step.season_steps.push(
+      { id: "open", display: "Open", roles: [] },
+      { id: "assess", display: "Assess again", roles: [{ ref: "persona:nobody", does: "x" }, { ref: "declared:story", does: "x" }] },
+    );
+  });
+  assert.deepEqual(loopErrors(broken), [
+    'loop step needs: entity "nope" does not exist',
+    "loop season step open: names no role",
+    'loop: duplicate season step id "assess"',
+    'loop season step assess: role "persona:nobody" is not a persona or a declared role',
+    'loop season step assess: role "declared:story" is not a persona or a declared role',
+  ]);
+});
+
+test("the reference and agent manifest carry declared terms and the loop", () => {
+  const ontology = withDeclaredTerms((value) => { value.loop = structuredClone(loopFixture); });
+  const reference = renderOntologyMdx(ontology, miniProjections);
+  assert.match(reference, /^## Declared terms$/m);
+  assert.match(reference, /<TermAnchor id="story" \/>\*\*Story\*\* \| outputs \| proposed \| Research \| Product · Research \| Public \| An account a garden publishes\. \| schema\.org CreativeWork \(close\) \|/);
+  assert.match(reference, /^## The loop$/m);
+  assert.match(reference, /\| \*\*Needs\*\* \| Assess \| Gardener names needs \| Garden \|/);
+  assert.equal(renderOntologyMdx(miniOntology, miniProjections).includes("## Declared terms"), false);
+
+  const manifest = JSON.parse(renderAgentManifest(ontology, miniProjections));
+  const story = manifest.terms.find((term) => term.ref === "declared:story");
+  assert.deepEqual(
+    { kind: story.kind, family: story.family, owner: story.owner, lenses: story.lenses, audience: story.audience },
+    { kind: "declared", family: "outputs", owner: "research", lenses: ["product", "research"], audience: "public" }
+  );
+  assert.deepEqual(manifest.loop, ontology.loop);
+});
+
+test("relation kinds name the record types they link, and the manifest carries them with the integrations", () => {
+  const kind = (id, from, to) => ({ id, display: id, semantic_status: "proposed", definition: `${id} link.`, from, to });
+  const valid = withDeclaredTerms((ontology) => {
+    ontology.relation_kinds = [kind("based-in", ["story", "garden"], ["story"]), kind("uses", ["garden"], ["integration"]), kind("holds-role", ["*"], ["role"])];
+  });
+  const kindErrors = (ontology) => checkSidecarIntegrity(ontology, () => true).filter((error) => error.startsWith("relation kind"));
+  assert.deepEqual(kindErrors(valid), []);
+
+  const broken = structuredClone(valid);
+  broken.relation_kinds.push(kind("based-in", ["nope"], []), { ...kind("x", ["garden"], ["garden"]), definition: "" });
+  assert.deepEqual(kindErrors(broken), [
+    'relation kinds: duplicate id "based-in"',
+    'relation kind based-in: type "nope" is not an entity, a declared term, role, integration or *',
+    "relation kind based-in: to must name at least one type",
+    "relation kind x: definition is required",
+  ]);
+
+  const manifest = JSON.parse(renderAgentManifest(valid, miniProjections));
+  assert.deepEqual(manifest.relation_kinds, valid.relation_kinds);
+  assert.deepEqual(manifest.integrations, [{ id: "karma", display: "Karma GAP", definition: "Project reporting." }]);
+  assert.match(renderOntologyMdx(valid, miniProjections), /^\| \*\*uses\*\* \| Garden \| integration \| uses link\. \|$/m);
+});
+
+test("every label an agent can look up resolves to one term", () => {
+  const ontology = withDeclaredTerms();
+  assert.deepEqual(checkProjectionIntegrity(ontology, miniProjections, () => true).filter((error) => error.startsWith("lookup")), []);
+  const clashing = structuredClone(miniProjections);
+  clashing.human_concepts[0].aliases.push("Story", "Gardener");
+  assert.deepEqual(checkProjectionIntegrity(ontology, clashing, () => true).filter((error) => error.startsWith("lookup")), [
+    'lookup "gardener" resolves to both entity:garden and persona:gardener',
+    'lookup "story" resolves to both entity:garden and declared:story',
+  ]);
+});
+
 test("projection integrity requires capability and human coverage", () => {
   const broken = structuredClone(miniProjections);
   broken.capabilities = [];
@@ -1312,9 +1641,10 @@ test("formal documentation owns definition locks and all glossary pointers have 
   const checked = checkDomainDocumentation(ontology, projections, glossary, formal);
   assert.deepEqual(checked.fatal, []);
   assert.deepEqual(checked.findings, []);
-  for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms]) {
+  for (const term of [...ontology.entities, ...ontology.personas, ...ontology.supporting_terms, ...ontology.declared_terms]) {
     assert.ok(parseGlossaryAnchors(formal).has(term.id), term.id);
   }
+  assert.ok(checkDomainDocumentation(ontology, projections, glossary, formal.replace('id="story"', 'id="lost-story"')).findings.some(f => f.subject === "docs:anchor:story"));
   const garden = ontology.entities.find(term => term.id === "garden");
   const tampered = formal.replace(garden.definition, "A stale meaning from another version.");
   assert.ok(checkDomainDocumentation(ontology, projections, glossary, tampered).findings.some(f => f.subject === "docs:definition:garden"));

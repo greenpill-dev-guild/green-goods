@@ -201,7 +201,8 @@ describe("ImageWithFallback", () => {
       fireEvent.error(screen.getByAltText("regular image"));
 
       expect(screen.queryByAltText("regular image")).not.toBeInTheDocument();
-      expect(screen.getByLabelText("regular image")).toBeInTheDocument();
+      // The fallback stands in for the image, so it is announced as one.
+      expect(screen.getByRole("img", { name: "regular image" })).toBeInTheDocument();
       expect(onErrorCallback).toHaveBeenCalledOnce();
     });
   });

@@ -111,6 +111,8 @@ describe("GardenChip", () => {
     // "Wildflower Meadow" appears in both the trigger chip and the dropdown list. The menu's
     // code arrives with the first press, so the list is awaited.
     expect(await screen.findByText("Urban Composting", {}, MENU_LOAD)).toBeTruthy();
+    // Radix gives the popover a dialog role; it carries the menu's name.
+    expect(screen.getByRole("dialog", { name: "Select Garden" })).toBeInTheDocument();
     expect(screen.queryByText("All Gardens")).toBeNull();
     expect(screen.getAllByText("Wildflower Meadow").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Create Garden")).toBeTruthy();
