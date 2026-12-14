@@ -206,6 +206,10 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "w3c-org", "term": "Organization", "match": "close" },
+        { "vocabulary": "weave", "term": "Initiative", "match": "close" }
+      ],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -239,6 +243,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "bkc", "term": "Practice", "match": "related" }],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -273,6 +278,10 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "prov-o", "term": "Activity", "match": "close" },
+        { "vocabulary": "schema-org", "term": "Action", "match": "close" }
+      ],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -312,6 +321,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "schema-org", "term": "Review", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -477,6 +487,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "prov-o", "term": "Entity", "match": "broad" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -514,6 +525,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "w3c-org", "term": "Role", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -548,6 +560,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "schema-org", "term": "Event", "match": "broad" }],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -573,6 +586,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "weave", "term": "Need", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -768,6 +782,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "weave", "term": "Offer", "match": "related" }],
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -982,7 +997,7 @@
     {
       "id": "domain",
       "display": "Domain",
-      "reason": "The `domain` controlled vocabulary — the four action domains — not an entity."
+      "reason": "The `domain` controlled vocabulary: the four action domains of the impact canon (RESR-6), Agroforestry, Waste Management, Solar (Hub Development) and Education. Not an entity."
     },
     {
       "id": "eas",
@@ -1061,6 +1076,11 @@
     }
   ],
   "outside_vocabularies": [
+    {
+      "id": "prov-o",
+      "display": "PROV-O",
+      "url": "https://www.w3.org/TR/prov-o/"
+    },
     {
       "id": "schema-org",
       "display": "schema.org",
@@ -1711,6 +1731,211 @@
           "match": "related"
         }
       ]
+    },
+    {
+      "id": "kpi",
+      "display": "KPI",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A key performance indicator for Green Goods or a program, such as gardens that return, stewards supported or partnerships that fund real work. It measures the work around the gardens, not a garden's ecological outcome.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "metric-definition",
+      "display": "Metric definition",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A versioned definition of how a metric is counted: its unit, method and source. The impact framework research owns metric definitions; this ontology only points to them.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "observation",
+      "display": "Observation",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A field-level record of something seen, measured or reported, such as a voice note or a reading. Kept privately, it is evidence in its first state.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public"
+    },
+    {
+      "id": "evidence",
+      "display": "Evidence",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Media, a reading, a receipt, a signature or other material that supports a claim. Evidence moves through five states that the Community Evidence Mesh owns; AI may propose evidence but never originates it.",
+      "owner": "research",
+      "lenses": ["research", "community", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "private-observation",
+          "display": "Private observation"
+        },
+        {
+          "id": "candidate-evidence",
+          "display": "Candidate evidence"
+        },
+        {
+          "id": "community-reviewed-evidence",
+          "display": "Community-reviewed evidence"
+        },
+        {
+          "id": "protocol-record",
+          "display": "Protocol record"
+        },
+        {
+          "id": "methodology-bound-claim",
+          "display": "Methodology-bound claim"
+        }
+      ],
+      "note": "The five states belong to the Community Evidence Mesh evidence model, accepted 23 October 2026. This entry points at them and does not redefine them.",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Evidence",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "impact-claim",
+      "display": "Impact claim",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A structured statement about a change in a place, backed by evidence and meant to be bound to a methodology. A certificate can package a season's impact claim once a methodology is recorded; an approved work submission is not, by itself, an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "growth", "marketing"],
+      "audience": "public"
+    },
+    {
+      "id": "knowledge-claim",
+      "display": "Knowledge claim",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A statement of what someone knows or learned, tied to its source, such as a lesson from a season. It is not an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Claim",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "display": "Report",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An account of a season's or a program's results for the people who fund or follow it, built from the garden's records. A gardener's work report through the chat bot is a different thing; it becomes a Work submission.",
+      "owner": "growth",
+      "lenses": ["growth", "marketing", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Report",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "funding-mechanism",
+      "display": "Funding mechanism",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A way money reaches a garden's work: a donation to its shared fund, an endowment's yield, a reward for a kept promise, a grant, or a certificate sale.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "grant",
+      "display": "Grant",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself. Not the permission grants an account gives the reporting agent.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Grant",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "contribution",
+      "display": "Contribution",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Something a person or organization gives to a garden or to Green Goods: time, work, knowledge, materials or money. Recognition records some contributions; a contribution need not be paid.",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public"
+    },
+    {
+      "id": "protocol",
+      "display": "Protocol",
+      "family": "tools",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records (planned). An integration is how Green Goods uses one.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "feedback",
+      "display": "Feedback",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What someone tells the team about Green Goods, with who said it, when and where, kept so it can shape what changes next. A steward's feedback on submitted work is a different thing; it lives on the work approval.",
+      "owner": "product",
+      "lenses": ["product", "community"],
+      "audience": "team"
+    },
+    {
+      "id": "test",
+      "display": "Test",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A repeatable check that a capability works as promised, with its steps, the role that runs it and what it should show. The QA catalog holds the team's tests.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "public"
+    },
+    {
+      "id": "finding",
+      "display": "Finding",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A problem a test or a person found, with where it was seen, how severe it is and the record that tracks its fix.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team"
     }
   ],
   "loop": {
@@ -1829,6 +2054,79 @@
       }
     ]
   },
+  "relationship_families_note": "Families group the kinds entities use to link one another. Each kind sits in exactly one family and keeps its own name. The knowledge graph's relation kinds keep their own list.",
+  "relationship_families": [
+    {
+      "id": "structure",
+      "display": "Structure",
+      "semantic_status": "canonical",
+      "definition": "How one record sits inside, groups or follows the pattern of another, and where authority sits.",
+      "kinds": [
+        "anchored-to",
+        "has-many",
+        "has-tree",
+        "authority-in",
+        "registered-in",
+        "run-of",
+        "scoped-to",
+        "optionally-scoped-to",
+        "grouped-in",
+        "optionally-grouped-in",
+        "aggregated-in",
+        "represented-by",
+        "instance-of",
+        "optionally-instance-of",
+        "groups-offer-instances",
+        "summarizes",
+        "enabled-by-domain-mask"
+      ]
+    },
+    {
+      "id": "record",
+      "display": "Record",
+      "semantic_status": "canonical",
+      "definition": "How the signed record holds the work: what an attestation records, where it is recorded, and what a certificate bundles.",
+      "kinds": ["records", "recorded-as", "recorded-in", "bundles", "minted-for"]
+    },
+    {
+      "id": "work",
+      "display": "Work and promises",
+      "semantic_status": "canonical",
+      "definition": "Who does, reviews and keeps the work: needs raised and addressed, promises performed and fulfilled, work reviewed and credited.",
+      "kinds": [
+        "raised-in",
+        "addressed-by",
+        "frames",
+        "performed-in",
+        "performed-by",
+        "contributes-to",
+        "fulfilled-by",
+        "reviews",
+        "credited-by"
+      ]
+    },
+    {
+      "id": "value",
+      "display": "Value and recognition",
+      "semantic_status": "canonical",
+      "definition": "How money, rewards and vouchers move, and who is recognized for what.",
+      "kinds": [
+        "treasury-of",
+        "discretionary-fund-of",
+        "pays",
+        "paid-by",
+        "pays-for",
+        "optionally-paid-through",
+        "transfers",
+        "can-reward-or-access",
+        "lists-and-exchanges",
+        "offered-in",
+        "serves",
+        "recognized-in",
+        "recognizes-contribution-to"
+      ]
+    }
+  ],
   "relation_kinds_note": "Kinds that link the records of the private knowledge graph. Each names the record types at either end. A link is stored as a full assertion: its source, the date it was observed, its review state and who asserted it.",
   "relation_kinds": [
     {

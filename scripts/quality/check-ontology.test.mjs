@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,7 @@ import test from "node:test";
 
 import {
   BASELINE_MAX_DAYS,
+  CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
@@ -17,6 +18,7 @@ import {
   collectAnchorFiles,
   collectPlannedAnchors,
   collectProjectionFiles,
+  collectStatusGuideFiles,
   compareMembers,
   evalNumericToken,
   extractQuotedConstant,
@@ -798,6 +800,13 @@ test("every sidecar anchor file is covered by the Ontology ci-gate matcher", () 
       `sidecar anchor is outside the Ontology workflow path filter: ${file}`
     );
   }
+  // A planned anchor does not exist yet; the check flags its arrival, so creating it must run the check.
+  for (const { anchor } of collectPlannedAnchors(sidecar)) {
+    assert.ok(
+      expectedWorkflowNames([anchor.file]).includes("Ontology"),
+      `planned anchor is outside the Ontology workflow path filter: ${anchor.file}`
+    );
+  }
 });
 
 test("every projection evidence file is covered by the Ontology ci-gate matcher", () => {
@@ -805,10 +814,27 @@ test("every projection evidence file is covered by the Ontology ci-gate matcher"
     readFileSync("packages/shared/src/ontology/green-goods-projections.json", "utf8")
   );
   for (const file of collectProjectionFiles(projections)) {
+    // A folder (a journey step's code) is covered when a file inside it starts the workflow.
+    const probe = statSync(file, { throwIfNoEntry: false })?.isDirectory() ? `${file}/__ontology_probe__.tsx` : file;
     assert.ok(
-      expectedWorkflowNames([file]).includes("Ontology"),
+      expectedWorkflowNames([probe]).includes("Ontology"),
       `projection evidence is outside the Ontology workflow path filter: ${file}`
     );
+  }
+});
+
+test("every record status's guide page is covered by the Ontology ci-gate matcher", () => {
+  const projections = JSON.parse(readFileSync("packages/shared/src/ontology/green-goods-projections.json", "utf8"));
+  const pages = collectStatusGuideFiles(process.cwd(), projections);
+  assert.ok(pages.size > 0, "no status guide page resolved");
+  for (const file of pages) {
+    assert.ok(expectedWorkflowNames([file]).includes("Ontology"), `status guide page is outside the Ontology workflow path filter: ${file}`);
+  }
+});
+
+test("every file the checker reads directly is covered by the Ontology ci-gate matcher", () => {
+  for (const file of CHECKER_INPUT_PATHS) {
+    assert.ok(expectedWorkflowNames([file]).includes("Ontology"), `checker input is outside the Ontology workflow path filter: ${file}`);
   }
 });
 
@@ -1334,6 +1360,113 @@ test("the reference and agent manifest carry declared terms and the loop", () =>
     { kind: "declared", family: "outputs", owner: "research", lenses: ["product", "research"], audience: "public" }
   );
   assert.deepEqual(manifest.loop, ontology.loop);
+});
+
+const familyFixture = (ontology) => {
+  ontology.entities[0].relationships = [
+    { to: "garden", kind: "anchored-to" },
+    { to: "garden", kind: "records", note: "a second kind" },
+  ];
+  ontology.relationship_families = [
+    { id: "structure", display: "Structure", semantic_status: "canonical", definition: "How records sit inside one another.", kinds: ["anchored-to"] },
+    { id: "record", display: "Record", semantic_status: "canonical", definition: "What the signed record holds.", kinds: ["records"] },
+  ];
+};
+const familyErrors = (mutate) =>
+  checkSidecarIntegrity(
+    withDeclaredTerms((ontology) => {
+      familyFixture(ontology);
+      mutate(ontology);
+    }),
+    () => true
+  ).filter((error) => error.includes("famil"));
+
+test("every entity relationship kind belongs to exactly one relationship family", () => {
+  assert.deepEqual(familyErrors(() => {}), []);
+  assert.deepEqual(
+    familyErrors((ontology) => {
+      ontology.entities[0].relationships.push({ to: "garden", kind: "funds" });
+      ontology.relationship_families[1].kinds.push("anchored-to", "no-such-kind");
+    }),
+    [
+      'relationship family record: kind "anchored-to" is already in family structure',
+      'relationship family record: kind "no-such-kind" is not an entity relationship kind',
+      'relationship kind "funds" belongs to no family',
+    ]
+  );
+  assert.deepEqual(
+    familyErrors((ontology) => {
+      Object.assign(ontology.relationship_families[0], { id: "Structure", display: "", definition: ["x"], semantic_status: "draft" });
+      ontology.relationship_families[1].kinds = [];
+      ontology.relationship_families.push({ ...structuredClone(ontology.relationship_families[1]), kinds: ["records"] });
+    }),
+    [
+      "relationship family Structure: id must be kebab-case",
+      "relationship family Structure: display must be text",
+      "relationship family Structure: definition must be text",
+      "relationship family Structure: semantic_status must be canonical or proposed",
+      "relationship family record: kinds must list at least one kind",
+      'relationship families: duplicate id "record"',
+    ]
+  );
+  assert.deepEqual(
+    familyErrors((ontology) => delete ontology.relationship_families),
+    ["entity relationships need relationship_families"]
+  );
+});
+
+test("the reference and agent manifest carry the relationship families", () => {
+  const ontology = withDeclaredTerms(familyFixture);
+  const reference = renderOntologyMdx(ontology, miniProjections);
+  assert.match(reference, /^## Relationship families$/m);
+  assert.match(reference, /\| \*\*Structure\*\* \| How records sit inside one another\. \| `anchored-to` \|/);
+  assert.equal(renderOntologyMdx(miniOntology, miniProjections).includes("## Relationship families"), false);
+  const manifest = JSON.parse(renderAgentManifest(ontology, miniProjections));
+  assert.deepEqual(manifest.relationship_families, ontology.relationship_families);
+});
+
+test("an entity's outside matches are pointers checked like a declared term's, and change no other check", () => {
+  const withMatches = (matches) =>
+    withDeclaredTerms((ontology) => {
+      ontology.entities[0].outside_matches = matches;
+    });
+  const valid = withMatches([{ vocabulary: "schema-org", term: "Organization", match: "close" }]);
+  assert.deepEqual(checkSidecarIntegrity(valid, () => true), checkSidecarIntegrity(withDeclaredTerms(), () => true));
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches([{ vocabulary: "foaf", term: "", match: "same" }]), () => true).filter((error) =>
+      error.startsWith("entity garden:")
+    ),
+    [
+      'entity garden: outside match vocabulary "foaf" is not a declared outside vocabulary',
+      "entity garden: outside match needs a term",
+      'entity garden: outside match "same" must be one of exact, close, broad, narrow, related',
+    ]
+  );
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches({ term: "Organization" }), () => true).filter((error) => error.startsWith("entity garden:")),
+    ["entity garden: outside_matches must be a list"]
+  );
+  const organization = { vocabulary: "schema-org", term: "Organization", match: "close" };
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches([organization, { ...organization }, { ...organization, term: "Place", conforms: true }]), () => true).filter(
+      (error) => error.startsWith("entity garden:")
+    ),
+    [
+      'entity garden: duplicate outside match "schema-org Organization"',
+      'entity garden: outside match has unknown field "conforms"',
+    ]
+  );
+  // A match changes no chain-backed check: a missing anchor file fails the same way with or without one.
+  const missingFiles = (ontology) => checkSidecarIntegrity(ontology, () => false);
+  assert.deepEqual(missingFiles(valid), missingFiles(withDeclaredTerms()));
+  assert.ok(missingFiles(valid).some((error) => error.includes("a.sol")), "the broken anchor is still reported");
+
+  const reference = renderOntologyMdx(valid, miniProjections);
+  assert.match(reference, /^## Outside matches for entities$/m);
+  assert.match(reference, /\| \*\*Garden\*\* \| schema\.org Organization \(close\) \|/);
+  assert.equal(renderOntologyMdx(withDeclaredTerms(), miniProjections).includes("## Outside matches for entities"), false);
+  const garden = JSON.parse(renderAgentManifest(valid, miniProjections)).terms.find((term) => term.ref === "entity:garden");
+  assert.deepEqual(garden.outside_matches, [{ vocabulary: "schema-org", term: "Organization", match: "close" }]);
 });
 
 test("relation kinds name the record types they link, and the manifest carries them with the integrations", () => {

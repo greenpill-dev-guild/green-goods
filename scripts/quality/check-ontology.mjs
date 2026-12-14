@@ -36,6 +36,20 @@ const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
 const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
+// Files the checker reads whatever the sidecar says. A change to any of them must start the
+// Ontology workflow and select the local ontology check.
+export const CHECKER_INPUT_PATHS = [
+  SIDECAR_PATH,
+  PROJECTIONS_PATH,
+  AGENT_MANIFEST_PATH,
+  BASELINE_PATH,
+  SCHEMAS_JSON_PATH,
+  QA_CATALOG_PATH,
+  GLOSSARY_PATH,
+  GENERATED_REFERENCE_PATH,
+  GENERATED_CLAIMS_PATH,
+  CLIENT_GLOSSARY_PATH,
+];
 
 // Community experiences use the product surface that hosts them.
 export const ONTOLOGY_SURFACES = ["admin", "client", "agent", "public", "docs"];
@@ -51,6 +65,7 @@ const DECLARED_TERM_FIELDS = new Set([
 const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
 // SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
 const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
+const OUTSIDE_MATCH_FIELDS = ["vocabulary", "term", "match"];
 // A relation kind's end may name an entity, a declared term or one of these.
 const RELATION_END_TYPES = ["role", "integration", "*"];
 // Two declared role groups restate code: they keep no anchor, but their hats must match it.
@@ -742,22 +757,49 @@ export function collectProjectionFiles(projections) {
       if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
     }
   }
+  // A record status names the files that prove it, and the check confirms each exists.
+  for (const term of projections.community_terms ?? []) {
+    if (term.status === undefined) continue;
+    for (const file of term.source_of_truth ?? []) if (typeof file === "string" && file.trim()) files.add(file);
+  }
+  // A journey step names the code that hosts it, a file or a folder, and the check confirms it exists.
+  for (const journey of projections.persona_journeys ?? []) {
+    for (const engagement of journey.engagements ?? []) {
+      for (const file of engagement.code ?? []) if (typeof file === "string" && file.trim()) files.add(file);
+    }
+  }
   return files;
 }
 
 // Docs publish by their frontmatter slug, which can differ from the source filename.
 // This gate also runs on a clean Node checkout before any docs packages are installed.
-function publishedGuideRoutes(root) {
+function publishedGuidePages(root) {
   const docs = path.join(root, "docs/docs");
-  const routes = new Set();
+  const pages = new Map();
   for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
     const source = readFileSync(path.join(docs, file), "utf8");
     const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
     if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
     const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
-    if (slug) routes.add(slug[2].replace(/\/$/, "") || "/");
+    if (slug) pages.set(slug[2].replace(/\/$/, "") || "/", `docs/docs/${file}`);
   }
-  return routes;
+  return pages;
+}
+
+function publishedGuideRoutes(root) {
+  return new Set(publishedGuidePages(root).keys());
+}
+
+// The docs pages a record status's guide link opens; the check confirms each is published.
+export function collectStatusGuideFiles(root, projections) {
+  const pages = publishedGuidePages(root);
+  const files = new Set();
+  for (const term of projections.community_terms ?? []) {
+    if (term.status === undefined) continue;
+    const page = pages.get(statusLinkTarget(term.guide)?.route);
+    if (page) files.add(page);
+  }
+  return files;
 }
 
 function isStatusEvidenceFile(root, file) {
@@ -1230,18 +1272,33 @@ function checkDeclaredTerms(ontology, errors) {
       }
     }
 
-    if (term.outside_matches !== undefined && !Array.isArray(term.outside_matches)) {
-      errors.push(`${label}: outside_matches must be a list`);
+    checkOutsideMatches(label, term.outside_matches, outsideIds, errors);
+  }
+}
+
+// An outside match points at a term in a declared outside vocabulary. It is a pointer, never a
+// claim of conformance, and it changes no other check on the record that carries it.
+function checkOutsideMatches(label, matches, outsideIds, errors) {
+  if (matches === undefined) return;
+  if (!Array.isArray(matches)) {
+    errors.push(`${label}: outside_matches must be a list`);
+    return;
+  }
+  const seen = new Set();
+  for (const match of matches) {
+    const { vocabulary, term, match: strength } = match ?? {};
+    for (const key of Object.keys(match ?? {})) {
+      if (!OUTSIDE_MATCH_FIELDS.includes(key)) errors.push(`${label}: outside match has unknown field "${key}"`);
     }
-    for (const match of Array.isArray(term.outside_matches) ? term.outside_matches : []) {
-      const { vocabulary, term: matchTerm, match: strength } = match ?? {};
-      if (!outsideIds.has(vocabulary)) {
-        errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
-      }
-      if (typeof matchTerm !== "string" || !matchTerm.trim()) errors.push(`${label}: outside match needs a term`);
-      if (!OUTSIDE_MATCH_KINDS.includes(strength)) {
-        errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
-      }
+    const key = `${vocabulary} ${term}`;
+    if (seen.has(key)) errors.push(`${label}: duplicate outside match "${key}"`);
+    seen.add(key);
+    if (!outsideIds.has(vocabulary)) {
+      errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
+    }
+    if (typeof term !== "string" || !term.trim()) errors.push(`${label}: outside match needs a term`);
+    if (!OUTSIDE_MATCH_KINDS.includes(strength)) {
+      errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
     }
   }
 }
@@ -1272,6 +1329,43 @@ export function checkDeclaredRoleMirrors(ontology, sourceOf) {
     if (diffs.length) errors.push(`declared term ${id}: its hats differ from ${symbol} in ${file} (${diffs.join("; ")})`);
   }
   return errors;
+}
+
+// Relationship families group the kinds entities use to link one another. Every kind sits in
+// exactly one family and keeps its own name; the families add meaning, never a new link.
+function checkRelationshipFamilies(ontology, errors) {
+  const used = new Set(ontology.entities.flatMap((entity) => (entity.relationships ?? []).map((link) => link.kind)));
+  const families = ontology.relationship_families;
+  if (families === undefined) {
+    if (used.size > 0) errors.push("entity relationships need relationship_families");
+    return;
+  }
+  const seen = new Set();
+  const familyOf = new Map();
+  for (const family of Array.isArray(families) ? families : []) {
+    const label = `relationship family ${family?.id ?? "?"}`;
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(family?.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(family?.id)) errors.push(`relationship families: duplicate id "${family.id}"`);
+    seen.add(family?.id);
+    for (const field of ["display", "definition"]) {
+      if (typeof family?.[field] !== "string" || !family[field].trim()) errors.push(`${label}: ${field} must be text`);
+    }
+    if (!["canonical", "proposed"].includes(family?.semantic_status)) {
+      errors.push(`${label}: semantic_status must be canonical or proposed`);
+    }
+    if (!Array.isArray(family?.kinds) || family.kinds.length === 0) {
+      errors.push(`${label}: kinds must list at least one kind`);
+      continue;
+    }
+    for (const kind of family.kinds) {
+      if (familyOf.has(kind)) errors.push(`${label}: kind "${kind}" is already in family ${familyOf.get(kind)}`);
+      else if (!used.has(kind)) errors.push(`${label}: kind "${kind}" is not an entity relationship kind`);
+      else familyOf.set(kind, family.id);
+    }
+  }
+  for (const kind of used) {
+    if (!familyOf.has(kind)) errors.push(`relationship kind "${kind}" belongs to no family`);
+  }
 }
 
 // A relation kind links private graph records. Its ends name record types: an entity, a
@@ -1427,6 +1521,9 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
   checkDeclaredTerms(ontology, errors);
+  const outsideIds = new Set((ontology.outside_vocabularies ?? []).map((vocabulary) => vocabulary.id));
+  for (const entity of ontology.entities) checkOutsideMatches(`entity ${entity.id}`, entity.outside_matches, outsideIds, errors);
+  checkRelationshipFamilies(ontology, errors);
   checkLoop(ontology, errors);
   checkRelationKinds(ontology, errors);
 
