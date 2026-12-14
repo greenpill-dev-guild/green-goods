@@ -194,9 +194,11 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
           fallbackClassName,
           className
         )}
+        // It stands in for the image, so it is announced as one, with the image's text.
+        role="img"
         aria-label={alt || "Image not available"}
       >
-        <FallbackIcon className="w-6 h-6" />
+        <FallbackIcon className="w-6 h-6" aria-hidden="true" />
       </div>
     );
   }

@@ -608,6 +608,18 @@ describe("AdminSideSheet focus", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(opener).toHaveFocus());
   });
+
+  it("keeps its name when the registry clears the title as it closes", () => {
+    const sheet = (title: string) => (
+      <AdminSideSheet open onOpenChange={vi.fn()} title={title}>
+        <p>No new notifications</p>
+      </AdminSideSheet>
+    );
+    const view = renderWithProviders(sheet("Notifications"));
+    expect(screen.getByRole("dialog", { name: "Notifications" })).toBeInTheDocument();
+    view.rerender(sheet(""));
+    expect(screen.getByRole("dialog", { name: "Notifications" })).toBeInTheDocument();
+  });
 });
 
 describe("AdminSideSheet mobile geometry", () => {

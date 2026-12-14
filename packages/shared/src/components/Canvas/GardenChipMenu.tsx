@@ -70,6 +70,8 @@ export function GardenChipMenu({
             "motion-reduce:animate-none"
           )}
           style={menuStyle}
+          // Radix gives the popover a dialog role; it is the garden menu.
+          aria-label={formatMessage({ id: "hub.gardenChip.selectGarden" })}
           data-component="GardenChip"
           data-slot="menu"
         >
