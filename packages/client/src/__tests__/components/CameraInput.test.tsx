@@ -78,6 +78,7 @@ function pressCamera(id: string): boolean {
 describe("CameraInput", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.mocked(track).mockClear();
     camera.supported = true;
     camera.permission = "granted";
     camera.turnOn = false;
@@ -85,13 +86,13 @@ describe("CameraInput", () => {
     window.history.replaceState(null, "");
     camera.stop.mockReset();
     camera.capture.mockReset().mockImplementation(async () => camera.photo);
-    const track = {
+    const videoTrack = {
       stop: camera.stop,
       addEventListener: (_type: string, onEnded: () => void) => (camera.ended = onEnded),
     };
     camera.open
       .mockReset()
-      .mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] });
+      .mockResolvedValue({ getTracks: () => [videoTrack], getVideoTracks: () => [videoTrack] });
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     // jsdom takes only its own MediaStream as a source; the browser shows the camera's.
     vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => undefined);
@@ -254,6 +255,11 @@ describe("CameraInput", () => {
     act(() => camera.ended?.());
     expect(await screen.findByText("The camera stopped")).toBeInTheDocument();
 
+    // The camera was allowed in between, so the next refusal is a first one again, not blocked.
+    camera.open.mockRejectedValueOnce(new DOMException("Dismissed", "NotAllowedError"));
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+
     // Closed with no photo: the step hears of it as a cancel.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
@@ -262,7 +268,13 @@ describe("CameraInput", () => {
   it("shows the blocked steps when Try Again is refused again instead of looping", async () => {
     camera.permission = "prompt";
     const refused = new DOMException("Refused", "NotAllowedError");
-    camera.open.mockRejectedValue(refused);
+    let refuseAgain: (error: unknown) => void = () => undefined;
+    camera.open.mockRejectedValueOnce(refused).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          refuseAgain = reject;
+        })
+    );
     const onFiles = vi.fn();
     renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
     act(() => void pressCamera("cam"));
@@ -270,7 +282,13 @@ describe("CameraInput", () => {
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
 
+    // While the browser answers, the decline stays in view, with no prompt hint flashing over it.
+    await waitFor(() => expect(camera.open).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Camera not allowed yet")).toBeInTheDocument();
+    expect(screen.queryByText("Choose Allow so you can take photos here.")).not.toBeInTheDocument();
+
     // Safari refuses with no prompt after a Cancel; the permission still reads "prompt".
+    act(() => refuseAgain(refused));
     expect(await screen.findByText("Camera access is off")).toBeInTheDocument();
     expect(camera.open).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "Use Phone Camera" })).toBeInTheDocument();
@@ -280,12 +298,21 @@ describe("CameraInput", () => {
       expect.anything()
     );
 
-    // Closing forgets the decline: the next opening's first refusal asks again. Each opening is
-    // closed here, so no camera's history step is left to land in the next test.
+    // Closing forgets the decline: the next opening's first refusal asks again.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+    camera.open.mockRejectedValueOnce(refused);
     act(() => void pressCamera("cam"));
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+
+    // Allowed on Try Again, but the preview cannot take the stream: the camera goes off and says
+    // so, though the preview only joined it once it mounted.
+    vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementationOnce(() => {
+      throw new Error("No preview");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(await screen.findByText("The camera didn't start")).toBeInTheDocument();
+    expect(camera.stop).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
   });

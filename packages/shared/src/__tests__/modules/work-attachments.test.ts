@@ -207,6 +207,17 @@ describe("work attachment boundaries", () => {
     expect(fitWorkAttachments(over, [sized("image/jpeg", 1)])).toEqual(
       expect.objectContaining({ kept: [], reasons: ["total-size"] })
     );
+    // A count holds back only its own kind: a restored draft over the photo count still takes a
+    // document and names the photo limit for a photo, and one over the document count the reverse.
+    const elevenPhotos = Array.from({ length: 11 }, () => sized("image/jpeg", 1));
+    const [pdf, photo] = [sized("application/pdf", 1), sized("image/jpeg", 1)];
+    expect(fitWorkAttachments(elevenPhotos, [pdf, photo])).toEqual(
+      expect.objectContaining({ kept: [pdf], dropped: [photo], reasons: ["media-count"] })
+    );
+    const sixDocs = Array.from({ length: 6 }, () => sized("application/pdf", 1));
+    expect(fitWorkAttachments(sixDocs, [photo, pdf])).toEqual(
+      expect.objectContaining({ kept: [photo], dropped: [pdf], reasons: ["document-count"] })
+    );
   });
   it("names a document by its type, or by its extension when the picker reports none", () => {
     const file = (name: string, type: string) => new File(["x"], name, { type });
