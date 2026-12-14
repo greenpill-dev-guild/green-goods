@@ -81,8 +81,9 @@ export function JournalLoadingRows({
 }) {
   return (
     <>
-      <li role="status" className="sr-only">
-        {label}
+      {/* The status lives inside the item: a list item cannot take another role. */}
+      <li className="sr-only">
+        <span role="status">{label}</span>
       </li>
       {Array.from({ length: count }, (_, index) => (
         <li key={index} aria-hidden="true" className="animate-pulse motion-reduce:animate-none">

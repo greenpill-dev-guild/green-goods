@@ -1,0 +1,47 @@
+name: Test Infra Health Weekly
+
+# Once a week, reads the GitHub Actions API for this repository and writes a test-infrastructure
+# health report to the job summary: CI Gate and package workflow feedback times, green reruns,
+# scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only
+# baselines. It is advisory: the job fails only when the script itself breaks, never because a
+# number is bad, and no pull request waits for it. It writes nothing to the repository, issues or
+# pull requests. scripts/quality/test-infra-health.mjs explains every number and its window.
+on:
+  schedule:
+    - cron: "29 4 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: test-infra-health-weekly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Test infrastructure health
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The suite counts, baselines and pull request diffs are read from history, so fetch all of it.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22.23.4"
+
+      - name: Test the report's arithmetic
+        run: node --test scripts/quality/test-infra-health.test.mjs
+
+      - name: Write the report to the job summary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/quality/test-infra-health.mjs --summary "$GITHUB_STEP_SUMMARY"

@@ -225,7 +225,7 @@ function GardenMemberRow({
   );
 }
 
-export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps>(
+export const GardenGardeners = forwardRef<HTMLDivElement, GardenGardenersProps>(
   ({ members, garden, canManageRequests = false }, ref) => {
     const intl = useIntl();
     const chainId = garden?.chainId ?? DEFAULT_CHAIN_ID;
@@ -296,14 +296,16 @@ export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps
       : undefined;
 
     return (
-      <ul className="flex-1" ref={ref}>
+      // A section, not a list: the requests queue, the header, the member list
+      // (virtualized rows carry their own list semantics) and the details dialog.
+      <div className="flex-1" ref={ref}>
         {canManageRequests && garden?.id ? (
-          <li className="list-none" role="presentation">
+          <div>
             <GardenJoinRequestsQueue gardenAddress={garden.id as Address} />
-          </li>
+          </div>
         ) : null}
         {members.length ? (
-          <li className="list-none" role="presentation">
+          <div>
             <GardenListHeader
               status={intl.formatMessage(
                 { id: "app.garden.gardeners.count" },
@@ -346,7 +348,7 @@ export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps
                 </>
               }
             />
-          </li>
+          </div>
         ) : null}
         {shown.length ? (
           shouldVirtualize ? (
@@ -365,22 +367,23 @@ export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps
               style={{ height: 600, width: "100%" }}
             />
           ) : (
-            <div className="flex flex-col gap-(--gg-list-gap)">
+            <ul className="flex flex-col gap-(--gg-list-gap)">
               {shown.map((member) => (
-                <GardenMemberItem
-                  key={member.account ?? member.id}
-                  member={member}
-                  garden={garden}
-                  contribution={
-                    contributions.canView
-                      ? contributions.byAccount[member.account.toLowerCase()]
-                      : undefined
-                  }
-                  history={historyByAccount.get(member.account.toLowerCase())}
-                  onClick={() => setSelected(member)}
-                />
+                <li key={member.account ?? member.id} className="list-none">
+                  <GardenMemberItem
+                    member={member}
+                    garden={garden}
+                    contribution={
+                      contributions.canView
+                        ? contributions.byAccount[member.account.toLowerCase()]
+                        : undefined
+                    }
+                    history={historyByAccount.get(member.account.toLowerCase())}
+                    onClick={() => setSelected(member)}
+                  />
+                </li>
               ))}
-            </div>
+            </ul>
           )
         ) : members.length ? (
           <EmptyState
@@ -442,7 +445,7 @@ export const GardenGardeners = forwardRef<HTMLUListElement, GardenGardenersProps
             />
           )}
         </DialogShell>
-      </ul>
+      </div>
     );
   }
 );

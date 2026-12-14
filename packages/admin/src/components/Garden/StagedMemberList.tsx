@@ -1,6 +1,7 @@
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
+import { useScrollRegionFocus } from "@green-goods/shared/hooks/utils/useElementHeight";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiCloseLine, RiUserAddLine } from "@remixicon/react";
@@ -36,10 +37,14 @@ export function StagedMemberList({
 }: StagedMemberListProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
+  // The list keeps its group name; it takes a tab stop only while it scrolls.
+  const [measureList, listRegion] = useScrollRegionFocus("own");
 
   return (
     // Bulk entry reserves list geometry; single-member recovery fits its content.
     <div
+      {...listRegion}
+      ref={measureList}
       className={cn(
         "overflow-y-auto rounded-[var(--m3-shape-md)] border border-stroke-soft bg-bg-weak/40 p-2",
         reserveSpace ? "h-44" : "max-h-44"

@@ -167,6 +167,7 @@ export const NarrowDesktopContainer: Story = {
       );
     });
   },
+  // axe: text-text-soft-400 on the editorial ground measures 4.07:1 (color-contrast).
   parameters: { a11y: { test: "todo" } },
 };
 
@@ -196,6 +197,7 @@ export const Desktop: Story = {
       expect(provenance.top).toBeLessThan(brand.bottom);
     });
   },
+  // axe: text-text-soft-400 on the editorial ground measures 4.07:1 (color-contrast).
   parameters: { a11y: { test: "todo" } },
 };
 

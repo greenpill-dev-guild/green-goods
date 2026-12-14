@@ -530,7 +530,7 @@
       "why_it_matters": "It lets approved contribution records become a fundable impact claim.",
       "who_touches_it": ["Funder", "Gardener", "Steward"],
       "example": "A certificate bundling a season of approved work.",
-      "aliases": ["Impact Certificate"],
+      "aliases": ["Impact Certificate", "certificate"],
       "not_confused_with": ["Attestation", "Work Approval"]
     },
     {
@@ -548,7 +548,7 @@
       "why_it_matters": "It covers smaller costs, with a limit on each claim.",
       "who_touches_it": ["Steward", "Gardener", "Funder"],
       "example": "A gardener claims a small, capped amount for supplies and says what it is for.",
-      "aliases": ["jar"],
+      "aliases": ["jar", "shared fund"],
       "not_confused_with": ["Vault"]
     },
     {

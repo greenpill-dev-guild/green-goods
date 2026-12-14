@@ -1,6 +1,6 @@
 # Plan templates
 
-Part of the [plan skill](SKILL.md). Copy-paste shapes; load this file when writing a plan, not on every activation. The adapter's `## plan` field **Templates** (default: none) adds the repository's header fields, compliance items, machine-state shape, and handoff record.
+Part of the [plan skill](SKILL.md). Use these examples only where they fit the repository's **Templates**, **Plan files** and **Lifecycle**. Adapt the fields to the existing record. Leave out sections that do not apply. These examples never require a new file.
 
 ## Plan
 
@@ -73,7 +73,7 @@ A filled decision log reads like this:
 
 ## Batch report
 
-Include the repository's handoff record (**Templates**) in batch and lane handoffs, and keep validation receipts beside their proof.
+Use the repository's **Batching** and **Templates** rules for any required handoff. Keep validation receipts beside their proof.
 
 ```markdown
 ## Batch [N] Complete
@@ -82,22 +82,20 @@ Include the repository's handoff record (**Templates**) in batch and lane handof
 1. Step 1: <description>
    - Files: `path/to/file`
 
-### Next Batch Preview
-- Steps 4, 5, 6
-
-**Awaiting feedback before continuing...**
+### Next steps
+- <next work, evidence needed or decision blocking progress>
 ```
 
 ## Closeout section
 
-Append to the plan when it closes (plan skill, Close a plan).
+Use this section only for repositories whose **Closeout** calls for a written record. Include a merge date only after verifying the merge.
 
 ```markdown
-**Status**: `CLOSED: shipped in PR #123; <the one thing a reader must know>`
+**Status**: `<repository status and result>`
 
 ## Closeout (YYYY-MM-DD)
 
-Closed as `<resolution>`. Shipped in PR #123 (merged YYYY-MM-DD). <Why this resolution: which lanes or proofs were never certified, if any.>
+Closed as `<resolution>`. <Evidence for this resolution, including any incomplete checks.>
 
 Still open:
 - <item> → <tracker issue | another plan | dropped because ...>

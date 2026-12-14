@@ -27,6 +27,7 @@ function fixtureRepository(t) {
   // fixtureGitEnvironment commits as fixture@example.invalid, which is exactly what this check
   // rejects. Keep its isolation, drop its identity: the baseline is a person, and each test
   // supplies a leaked identity itself or leaves it to the repository's config.
+  // oxlint-disable-next-line no-unused-vars -- the four names are destructured only to drop them.
   const { GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL, ...isolated } =
     fixtureGitEnvironment();
   const env = {

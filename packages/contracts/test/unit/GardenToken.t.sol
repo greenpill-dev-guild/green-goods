@@ -59,6 +59,44 @@ contract AcceptingENSModule is IGreenGoodsENS {
     }
 }
 
+/// @title ScriptedENSModule
+/// @notice Mock ENS module that fails registration for chosen slugs and records forwarded ETH per slug
+contract ScriptedENSModule is IGreenGoodsENS {
+    mapping(bytes32 slugHash => bool fails) private _fails;
+    mapping(bytes32 slugHash => uint256 value) private _valueBySlug;
+    uint256 public totalValueReceived;
+    uint256 public registrations;
+
+    function setFails(string calldata slug) external {
+        _fails[keccak256(bytes(slug))] = true;
+    }
+
+    function valueBySlug(string calldata slug) external view returns (uint256) {
+        return _valueBySlug[keccak256(bytes(slug))];
+    }
+
+    function registerGarden(string calldata slug, address) external payable override {
+        bytes32 slugHash = keccak256(bytes(slug));
+        if (_fails[slugHash]) revert("ScriptedENSModule: registerGarden failed");
+        _valueBySlug[slugHash] += msg.value;
+        totalValueReceived += msg.value;
+        registrations++;
+    }
+
+    function claimName(string calldata) external payable override { }
+    function claimNameSponsored(string calldata) external override { }
+    function releaseName() external payable override { }
+    function releaseNameSponsored() external override { }
+
+    function available(string calldata) external pure override returns (bool) {
+        return true;
+    }
+
+    function getRegistrationFee(string calldata, address, NameType) external pure override returns (uint256) {
+        return 0;
+    }
+}
+
 contract MockCommitmentPoolingMintModule {
     bool public shouldRevert;
     uint256 public callCount;
@@ -850,6 +888,206 @@ contract GardenTokenTest is Test, ERC6551Helper {
         vm.prank(multisig);
         vm.expectRevert(GardenToken.NoENSRefundAvailable.selector);
         gardenToken.claimENSRefund();
+    }
+
+    // =========================================================================
+    // ENS value forwarding
+    // =========================================================================
+
+    function testGardenToken_batchForwardsValueToTheNamedGarden() public {
+        ScriptedENSModule ens = _setUpScriptedENS();
+        GardenToken.GardenConfig[] memory configs = _namedConfigs("", "alpha", "");
+
+        vm.deal(multisig, 1 ether);
+        vm.prank(multisig);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(configs);
+
+        assertEq(ens.valueBySlug("alpha"), 0.05 ether, "the named garden receives the value");
+        assertEq(ens.registrations(), 1, "only the named garden registers");
+        assertEq(gardenToken.failedENSRefunds(multisig), 0, "no refund is queued");
+        assertEq(address(gardenToken).balance, 0, "no value stays in the token");
+    }
+
+    function testGardenToken_batchQueuesNoRefundWhenLaterRegistrationFails() public {
+        ScriptedENSModule ens = _setUpScriptedENS();
+        ens.setFails("beta");
+        GardenToken.GardenConfig[] memory configs = _namedConfigs("alpha", "beta", "gamma");
+
+        vm.deal(multisig, 1 ether);
+        vm.prank(multisig);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(configs);
+
+        assertEq(ens.valueBySlug("alpha"), 0.05 ether, "the first named garden receives the value");
+        assertEq(ens.valueBySlug("gamma"), 0, "later named gardens register without value");
+        assertEq(ens.totalValueReceived(), 0.05 ether, "the value is forwarded once");
+        assertEq(gardenToken.failedENSRefunds(multisig), 0, "no refund is queued");
+        assertEq(gardenToken.totalPendingENSRefunds(), 0, "no refund is pending");
+        assertEq(gardenToken.balanceOf(multisig), 3, "every garden mints");
+    }
+
+    function testGardenToken_batchQueuesForwardedValueOnceWhenEveryRegistrationFails() public {
+        ScriptedENSModule ens = _setUpScriptedENS();
+        ens.setFails("alpha");
+        ens.setFails("beta");
+        ens.setFails("gamma");
+        GardenToken.GardenConfig[] memory configs = _namedConfigs("alpha", "beta", "gamma");
+
+        vm.deal(multisig, 1 ether);
+        vm.prank(multisig);
+        vm.expectEmit(true, false, false, true, address(gardenToken));
+        emit ENSRegistrationRefundQueued(multisig, 0.05 ether);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(configs);
+
+        assertEq(gardenToken.failedENSRefunds(multisig), 0.05 ether, "the refund equals the payment");
+        assertEq(gardenToken.totalPendingENSRefunds(), 0.05 ether, "pending refunds equal the payment");
+        assertEq(address(gardenToken).balance, 0.05 ether, "the token holds exactly the pending refund");
+        assertEq(gardenToken.balanceOf(multisig), 3, "every garden mints");
+    }
+
+    function testGardenToken_batchRevertsWhenValueHasNoNamedGarden() public {
+        _setUpScriptedENS();
+        GardenToken.GardenConfig[] memory configs = _namedConfigs("", "", "");
+
+        vm.deal(multisig, 1 ether);
+        vm.prank(multisig);
+        vm.expectRevert(GardenToken.ENSValueNotForwarded.selector);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(configs);
+
+        vm.prank(multisig);
+        gardenToken.batchMintGardens(configs);
+        assertEq(gardenToken.balanceOf(multisig), 3, "a batch without value still mints");
+    }
+
+    function testGardenToken_batchRevertsWhenValueHasNoENSModule() public {
+        _setHatsModule();
+        _setCommunityToken();
+        GardenToken.GardenConfig[] memory configs = _namedConfigs("alpha", "beta", "");
+
+        vm.deal(multisig, 1 ether);
+        vm.prank(multisig);
+        vm.expectRevert(GardenToken.ENSValueNotForwarded.selector);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(configs);
+    }
+
+    function testGardenToken_mintRevertsWhenValueCannotReachENS() public {
+        _setHatsModule();
+        _setCommunityToken();
+        GardenToken.GardenConfig memory config = _defaultConfig();
+        config.slug = "alpha";
+        vm.deal(multisig, 1 ether);
+
+        vm.prank(multisig);
+        vm.expectRevert(GardenToken.ENSValueNotForwarded.selector);
+        gardenToken.mintGarden{ value: 0.05 ether }(config);
+
+        ScriptedENSModule ens = new ScriptedENSModule();
+        vm.prank(multisig);
+        gardenToken.setENSModule(address(ens));
+        config.slug = "";
+
+        vm.prank(multisig);
+        vm.expectRevert(GardenToken.ENSValueNotForwarded.selector);
+        gardenToken.mintGarden{ value: 0.05 ether }(config);
+    }
+
+    function testGardenToken_refundCreditsStayWithinPaymentsAcrossMinters() public {
+        ScriptedENSModule ens = _setUpScriptedENS();
+        address minterA = address(0xA11CE);
+        address minterB = address(0xB0B);
+        vm.prank(multisig);
+        gardenToken.setOpenMinting(true);
+        vm.deal(minterA, 1 ether);
+        vm.deal(minterB, 1 ether);
+
+        // Minter A queues a refund from a failed single mint.
+        ens.setFails("a-one");
+        GardenToken.GardenConfig memory single = _defaultConfig();
+        single.slug = "a-one";
+        vm.prank(minterA);
+        gardenToken.mintGarden{ value: 0.02 ether }(single);
+
+        // Minter B's batch fails every registration.
+        ens.setFails("b-one");
+        ens.setFails("b-two");
+        vm.prank(minterB);
+        gardenToken.batchMintGardens{ value: 0.05 ether }(_namedConfigs("b-one", "b-two", ""));
+
+        // Minter B's next batch registers two names with one payment; queued refunds stay put.
+        vm.prank(minterB);
+        gardenToken.batchMintGardens{ value: 0.01 ether }(_namedConfigs("b-three", "b-four", ""));
+
+        assertEq(ens.totalValueReceived(), 0.01 ether, "only the second batch's payment is forwarded");
+        assertEq(gardenToken.failedENSRefunds(minterA), 0.02 ether, "minter A is credited what came back");
+        assertEq(gardenToken.failedENSRefunds(minterB), 0.05 ether, "minter B is credited what came back");
+        assertEq(gardenToken.totalPendingENSRefunds(), 0.07 ether, "pending refunds stay within payments");
+        assertEq(address(gardenToken).balance, 0.07 ether, "the token holds exactly the pending refunds");
+
+        vm.prank(minterA);
+        gardenToken.claimENSRefund();
+        vm.prank(minterB);
+        gardenToken.claimENSRefund();
+
+        assertEq(minterA.balance, 1 ether, "minter A recovers the failed payment");
+        assertEq(minterB.balance, 1 ether - 0.01 ether, "minter B recovers the failed payment");
+        assertEq(address(gardenToken).balance, 0, "the token is empty after both claims");
+    }
+
+    /// forge-config: default.fuzz.runs = 256
+    function testFuzz_GardenToken_batchRefundCreditNeverExceedsPayment(
+        uint8 slugMask,
+        uint8 failMask,
+        uint96 rawValue
+    )
+        public
+    {
+        ScriptedENSModule ens = _setUpScriptedENS();
+        uint256 value = bound(rawValue, 0, 1 ether);
+        string[3] memory slugs = ["alpha", "beta", "gamma"];
+        string[3] memory chosen;
+        for (uint256 i = 0; i < 3; i++) {
+            if ((slugMask >> i) & 1 == 1) chosen[i] = slugs[i];
+            if ((failMask >> i) & 1 == 1) ens.setFails(slugs[i]);
+        }
+        GardenToken.GardenConfig[] memory configs = _namedConfigs(chosen[0], chosen[1], chosen[2]);
+        vm.deal(multisig, value);
+
+        vm.prank(multisig);
+        if (value > 0 && slugMask & 7 == 0) {
+            vm.expectRevert(GardenToken.ENSValueNotForwarded.selector);
+            gardenToken.batchMintGardens{ value: value }(configs);
+            return;
+        }
+        gardenToken.batchMintGardens{ value: value }(configs);
+
+        uint256 credit = gardenToken.failedENSRefunds(multisig);
+        assertLe(credit, value, "refund credit never exceeds the payment");
+        assertEq(ens.totalValueReceived() + credit, value, "the payment is forwarded or credited, once");
+        assertEq(gardenToken.totalPendingENSRefunds(), address(gardenToken).balance, "the token holds only refunds");
+    }
+
+    function _setUpScriptedENS() internal returns (ScriptedENSModule ens) {
+        _setHatsModule();
+        _setCommunityToken();
+        ens = new ScriptedENSModule();
+        vm.prank(multisig);
+        gardenToken.setENSModule(address(ens));
+    }
+
+    function _namedConfigs(
+        string memory first,
+        string memory second,
+        string memory third
+    )
+        internal
+        pure
+        returns (GardenToken.GardenConfig[] memory configs)
+    {
+        string[3] memory slugs = [first, second, third];
+        configs = new GardenToken.GardenConfig[](3);
+        for (uint256 i = 0; i < 3; i++) {
+            configs[i] = _defaultConfig();
+            configs[i].slug = slugs[i];
+        }
     }
 
     // =========================================================================

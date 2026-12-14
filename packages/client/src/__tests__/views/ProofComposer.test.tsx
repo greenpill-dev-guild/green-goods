@@ -12,7 +12,8 @@ import type { ProofComposerController } from "@green-goods/shared/hooks/client-u
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, screen, within } from "../test-utils";
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
+import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 const VIEWER = "0x1111111111111111111111111111111111111111" as const;
 const OTHER = "0x2222222222222222222222222222222222222222" as const;
@@ -290,6 +291,28 @@ describe("ProofComposer", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Proof added: 1 photo");
     await user.click(screen.getByRole("button", { name: "Remove media 1" }));
     expect(controller.removeMedia).toHaveBeenCalledWith(0);
+  });
+
+  it("gives one toast for a pick that leaves files out for a limit and as unsupported", async () => {
+    const info = vi.spyOn(toastService, "info").mockImplementation(() => "toast");
+    controller = {
+      ...controller,
+      pick: vi.fn(async () => ({ rejectedCount: 1, droppedCount: 2 })),
+    };
+    render();
+
+    const photos = ["a", "b", "c"].map(
+      (name) => new File(["x"], `${name}.jpg`, { type: "image/jpeg" })
+    );
+    const input = document.getElementById("proof-media-upload") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: photos } });
+
+    await waitFor(() => expect(info).toHaveBeenCalledTimes(1));
+    const [toast] = info.mock.calls[0];
+    expect(toast.title).toBe("3 files not added");
+    expect(toast.message).toMatch(/^Check attachment formats and sizes\./);
+    expect(toast.message).toMatch(/That file is not a supported photo, video or document\.$/);
+    info.mockRestore();
   });
 
   it("shows visible credit choices and tells the truth about the note", async () => {

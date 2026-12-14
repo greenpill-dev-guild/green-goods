@@ -201,6 +201,46 @@ test("Supply Chain classifies format, guidance, audit, and parity work independe
   assert.match(source, /node scripts\/quality\/classify-supply-chain-changes\.mjs/);
 });
 
+test("Indexer handler tests, lint and build share one install and keep every step", () => {
+  const source = read(".github/workflows/indexer.yml");
+  const job = source.slice(source.indexOf("  test-lint-build:"), source.indexOf("\n  contract-events:\n"));
+  assert.match(job, /test-lint-build:\s*\n\s+name: Test, Lint And Build/);
+  assert.equal(job.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 1);
+  // The source-structure check diffs against its base ref, so the checkout needs full history.
+  assert.match(job, /fetch-depth: 0/);
+  // Only this job and the contract-event replay install: the handler tests no longer pay for their own.
+  assert.equal(source.match(/uses: \.\/\.github\/actions\/setup-js/g)?.length, 2);
+  assert.doesNotMatch(source, /\n  (?:test|lint-build):\n/);
+
+  // Cheap checks first; each runs after an earlier failure, and the tests need their own codegen.
+  const afterSetup = /if: \$\{\{ !cancelled\(\) && steps\.setup\.outcome == 'success' \}\}/;
+  const steps = [
+    ["Check source structure", /run: node scripts\/quality\/check-source-structure\.js/, afterSetup],
+    ["Check indexing boundary", /run: bun run check:indexing-boundary/, afterSetup],
+    ["Run indexer lint", /run: bun run lint/, afterSetup],
+    ["Build indexer", /run: bun run build/, afterSetup],
+    ["Generate indexer code", /run: bun run codegen/, afterSetup],
+    [
+      "Run indexer tests with coverage",
+      /run: bun run test --scope handlers --coverage --reporter text --reporter json\n\s+env:\n\s+CI: true/,
+      /if: \$\{\{ !cancelled\(\) && steps\.codegen\.outcome == 'success' \}\}/,
+    ],
+  ];
+  let previous = -1;
+  for (const [step, command, trigger] of steps) {
+    const index = job.indexOf(`- name: ${step}\n`);
+    assert.ok(index > previous, `${step} must follow the step before it`);
+    previous = index;
+    const block = job.slice(index).split("\n      - name:")[0];
+    assert.match(block, command, step);
+    assert.match(block, trigger, step);
+    if (step !== "Check source structure") assert.match(block, /working-directory: packages\/indexer/, step);
+  }
+  assert.match(job, /- name: Generate indexer code\n\s+id: codegen\n/);
+  assert.match(job, /SOURCE_STRUCTURE_BASE_REF: \$\{\{ github\.event_name == 'pull_request' &&/);
+  assert.equal(job.match(/\n      - name: /g)?.length, steps.length + 2);
+});
+
 test("the parity job runs for every file its suites read or import", () => {
   const suite = read("scripts/quality/workflow-performance-parity.test.mjs");
   const job = read(".github/workflows/supply-chain-guardrails.yml").match(
@@ -583,7 +623,7 @@ test("test churn summary is informational in the existing Supply Chain workflow"
   const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  # Formatting, dead code and regrowth"));
   assert.match(changesJob, /name: Summarize test and source changes\n\s+if: github\.event_name == 'pull_request'\n\s+continue-on-error: true/);
   assert.match(changesJob, /node scripts\/quality\/summarize-test-churn\.mjs/);
-  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs/);
+  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs scripts\/quality\/test-infra-health\.test\.mjs\n/);
 });
 
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
@@ -1279,6 +1319,11 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     "webkit-nightly.yml": /^\d+ \d+ \* \* \*$/,
     "slither-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
     "lighthouse-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+    "test-infra-health-weekly.yml": /^\d+ \d+ \* \* [0-6]$/,
+  };
+  // Every lane reads only; the health report also reads runs, jobs and merged pull requests.
+  const permissions = {
+    "test-infra-health-weekly.yml": ["actions: read", "contents: read", "pull-requests: read"],
   };
   const { workflowRules } = JSON.parse(read("scripts/data/validation-policy.json"));
   for (const [file, cron] of Object.entries(lanes)) {
@@ -1289,10 +1334,12 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     else assert.match(schedule, cron, file);
     assert.match(source, /workflow_dispatch:\s*\{\}/, `${file} can be run by hand`);
     // Not a merge blocker: no pull request or push trigger, and CI Gate never expects it.
-    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push):/m, `${file} must stay off pull requests`);
+    assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push|workflow_run):/m, `${file} must stay off pull requests`);
+    assert.doesNotMatch(source, /^on:[ \t]*\S/m, `${file} lists its triggers as a block the check above can read`);
     const name = source.match(/^name: (.+)$/m)[1];
     assert.ok(!Object.hasOwn(workflowRules, name), `CI Gate must not wait for ${name}`);
-    assert.match(source, /^permissions:\n\s+contents: read\n\n/m, `${file} reads only`);
+    const granted = source.match(/^permissions:\n((?:[ ]{2}\S.*\n)+)\n/m)?.[1].trim().split(/\n\s*/);
+    assert.deepEqual(granted, permissions[file] ?? ["contents: read"], `${file} reads only`);
   }
 
   const webkit = read(".github/workflows/webkit-nightly.yml");
@@ -1326,6 +1373,14 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)$/gm)].map(([, app]) => app), ["client", "admin"]);
   assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\}/);
   assert.match(lighthouse, />> "\$GITHUB_STEP_SUMMARY"/);
+
+  // Advisory: the report goes to the summary, its own tests run first, and the only credential is the default token.
+  const health = read(".github/workflows/test-infra-health-weekly.yml");
+  assert.match(health, /run: node --test scripts\/quality\/test-infra-health\.test\.mjs\n/);
+  assert.match(health, /GITHUB_TOKEN: \$\{\{ github\.token \}\}\n\s+run: node scripts\/quality\/test-infra-health\.mjs --summary "\$GITHUB_STEP_SUMMARY"\n/);
+  assert.doesNotMatch(health, /secrets\.|continue-on-error|: write/);
+  // Suite counts, baselines and merged pull request diffs come from history.
+  assert.match(health, /fetch-depth: 0\n\s+persist-credentials: false\n/);
 });
 
 test("Client and Admin builds hold their bundle budget in Lint And Build", () => {

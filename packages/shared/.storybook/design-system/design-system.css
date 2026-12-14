@@ -16,8 +16,10 @@
   --sb-surface: rgb(var(--neutral-0));
   --sb-pass: rgb(var(--green-800));
   --sb-pass-bg: rgb(var(--green-800) / 0.1);
-  --sb-fail: rgb(var(--red-700));
-  --sb-fail-bg: rgb(var(--red-700) / 0.1);
+  /* red-800, not red-700: the fail chips' 10.5px text has to clear 4.5:1 on
+   * their own tint, and red-700 measures 4.48 there. */
+  --sb-fail: rgb(var(--red-800));
+  --sb-fail-bg: rgb(var(--red-800) / 0.1);
   --sb-info-bg: rgb(var(--neutral-800) / 0.05);
   max-width: 1320px;
   margin: 0 auto;

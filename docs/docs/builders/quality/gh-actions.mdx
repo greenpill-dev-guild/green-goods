@@ -31,11 +31,12 @@ generated_from:
   - .github/workflows/shared.yml
   - .github/workflows/slither-weekly.yml
   - .github/workflows/supply-chain-guardrails.yml
+  - .github/workflows/test-infra-health-weekly.yml
   - .github/workflows/webkit-nightly.yml
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:6f99c4b1421a75d9f9ff78bb81ab6f5eefa0fb644655b7ab973fcc5169dbe7af"
+source_digest: "sha256:ad8cfad2587c242737222b762ce1c9ddf451ba879b2c505f87ff40a9a7fb7ad9"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -61,6 +62,7 @@ source_of_truth:
   - .github/workflows/shared.yml
   - .github/workflows/slither-weekly.yml
   - .github/workflows/supply-chain-guardrails.yml
+  - .github/workflows/test-infra-health-weekly.yml
   - .github/workflows/webkit-nightly.yml
   - package.json
   - scripts/data/validation-policy.json
@@ -72,7 +74,7 @@ import {CopyCommand} from "@site/src/components/docs";
 
 # CI & GitHub Actions
 
-25 workflows run the repository's continuous integration. Only CI Gate is a required status: the per-package workflows are path-filtered, so each runs only when its files change and the gate waits for exactly the set a pull request should trigger. Scheduled and manual workflows cover the slow or operator-driven checks that do not belong on every pull request. Purpose and use case come from `scripts/data/workflow-catalog.json`; triggers and jobs are read from the workflow files, and this page says nothing about whether a run is currently passing.
+26 workflows run the repository's continuous integration. Only CI Gate is a required status: the per-package workflows are path-filtered, so each runs only when its files change and the gate waits for exactly the set a pull request should trigger. Scheduled and manual workflows cover the slow or operator-driven checks that do not belong on every pull request. Purpose and use case come from `scripts/data/workflow-catalog.json`; triggers and jobs are read from the workflow files, and this page says nothing about whether a run is currently passing.
 
 ## Workflows
 
@@ -91,17 +93,18 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Dependabot Sync Publish](#dependabot-sync-publish) | Publishes repair data from a successful Dependabot Sync run. It validates the origin run, associated PR and current head, executes only trusted default-branch code, and writes a fast-forward repair commit. | completion of another workflow | No |
 | [Dependabot Sync](#dependabot-sync) | Prepares aligned root and matching workspace dependency pins, the root Bun lockfile, and generated docs on Dependabot package PRs; refreshes generated docs for pinned GitHub Actions updates. Preparation has read-only permissions and lifecycle scripts disabled. | every pull request | No |
 | [Deploy Smoke](#deploy-smoke) | Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public mode: the agent's /health and its browser-origin allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC and contract bytecode, and that the Client, Admin and Docs sites respond. It never writes, signs or sends a transaction. A failure is a red run, and GitHub's notification is the alert. | a schedule (`0 */6 * * *` UTC); manual dispatch | No |
-| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (59 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (60 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Docs](#docs) | Tests the docs generators, audits documentation authority, checks that generated projections and ontology pages are current, and builds the docs site. | pull requests that touch its paths (111 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Lighthouse Weekly](#lighthouse-weekly) | Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn. | a schedule (`23 7 * * 1` UTC); manual dispatch | No |
 | [Merge Gate](#merge-gate) | Posts the Merge Gate status, which holds a pull request into develop to its tier's proof from .agents/merge-policy.json: routine needs CI Gate alone, sensitive a marker that a fresh agent's adversarial review was addressed at the head, critical that marker and one for the selector's critical gate, each from an account with write access. The tier is the highest of the selector's risk, the policy's globs and the gate's own list, and anything the gate cannot classify is critical. | the start and completion of another workflow; comments on issues and pull requests; pushes to `develop` | No |
-| [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (112 path filters); pushes to `main` and `develop` that touch its paths | No |
+| [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (162 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [Pull Request Edited](#pull-request-edited) | Marks an edit to a pull request's title, body or base so the Merge Gate, running from develop on its completion, decides again. It holds no permissions and runs nothing from the pull request. | edits to a pull request's title, body or base | No |
 | [Release](#release) | Builds and publishes a tagged release. | pushed tags matching `v*.*.*` | No |
 | [Shared](#shared) | Typechecks and tests the shared package: hooks, providers, protocol modules, and UI foundations. Its two test shards collect coverage, and one job checks the coverage floors over both. | pull requests that touch its paths (13 path filters); pushes to `main` and `develop` that touch its paths; a schedule (`19 7 * * 1` UTC) | No |
 | [Slither Weekly](#slither-weekly) | Runs a pinned Slither over the contract sources (not lib, tests, scripts, mocks or vendored code) and holds its findings to scripts/data/slither-baseline.json, a shrink-only count per detector and file: a count above its baseline turns the run red. The counts do not name findings, so a fixed finding replaced by another of the same detector in the same file leaves its count unchanged. Findings go to the job summary and an artifact, never to code scanning. | a schedule (`41 5 * * 2` UTC); manual dispatch | No |
 | [Supply Chain Guardrails](#supply-chain-guardrails) | Six lanes over the repository's own safety surfaces: formatting on every run; dead code on every run, holding knip's findings to their shrink-only baseline, since knip reads workflows, hooks and tool configs as well as code; regrowth on every pull request and develop push, failing comments the purge removed and report-style markdown that a change adds; the supply-chain audit of manifests, lockfiles, and the release-age rule; guidance integrity (agent guidance, skill contracts, immutable plan reports, the QA test ID ledger, test quality, and plan hub validation); and workflow performance parity, which pins the validation selector, the git hooks, and the package test configurations. | pull requests that touch its paths (43 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
+| [Test Infra Health Weekly](#test-infra-health-weekly) | Reads the GitHub Actions API and writes a test-infrastructure health report to the job summary: CI Gate and package workflow feedback times, green reruns, scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only baselines, each with its window and sample size. It blocks nothing and writes nothing back. | a schedule (`29 4 * * 1` UTC); manual dispatch | No |
 | [WebKit Nightly](#webkit-nightly) | Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker. | a schedule (`17 6 * * *` UTC); manual dispatch | No |
 
 ### Admin {#admin}
@@ -239,7 +242,7 @@ Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public m
 Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing.
 
 - **Use it when:** Shared components, styles, tokens, any DESIGN.md, the docs stylesheet, the i18n catalogs, or the brand voice page and the files that restate it. Dispatch it with publish_chromatic to publish Storybook.
-- **Runs on:** pull requests that touch its paths (59 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
+- **Runs on:** pull requests that touch its paths (60 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
 - **Jobs:** `design-guardrails`, `storybook`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/design.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/design.yml)
@@ -260,7 +263,7 @@ Builds and tests the Envio indexer handlers against the contract ABIs and deploy
 
 - **Use it when:** Indexer handlers, schema, or config, or the ABIs and deployments they read.
 - **Runs on:** pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch.
-- **Jobs:** `contract-events`, `lint-build`, `test`.
+- **Jobs:** `contract-events`, `test-lint-build`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/indexer.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/indexer.yml)
 
@@ -289,7 +292,7 @@ Posts the Merge Gate status, which holds a pull request into develop to its tier
 Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current.
 
 - **Use it when:** Ontology edits, the data model and entity matrix projections, or a source the sidecar points at.
-- **Runs on:** pull requests that touch its paths (112 path filters); pushes to `main` and `develop` that touch its paths.
+- **Runs on:** pull requests that touch its paths (162 path filters); pushes to `main` and `develop` that touch its paths.
 - **Jobs:** `ontology-drift`.
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/ontology.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/ontology.yml)
@@ -344,6 +347,16 @@ Six lanes over the repository's own safety surfaces: formatting on every run; de
 - **Required status:** no, but the CI Gate waits for it on a pull request that touches its paths.
 - **File:** [.github/workflows/supply-chain-guardrails.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/supply-chain-guardrails.yml)
 
+### Test Infra Health Weekly {#test-infra-health-weekly}
+
+Reads the GitHub Actions API and writes a test-infrastructure health report to the job summary: CI Gate and package workflow feedback times, green reruns, scheduled lane streaks, runner minutes and setup share, and the suite's shape and shrink-only baselines, each with its window and sample size. It blocks nothing and writes nothing back.
+
+- **Use it when:** Weekly on develop, Mondays at 04:29 UTC, or on demand to see how the test infrastructure is doing.
+- **Runs on:** a schedule (`29 4 * * 1` UTC); manual dispatch.
+- **Jobs:** `report`.
+- **Required status:** no, and the CI Gate never waits for it: it has no pull request path rule.
+- **File:** [.github/workflows/test-infra-health-weekly.yml](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.github/workflows/test-infra-health-weekly.yml)
+
 ### WebKit Nightly {#webkit-nightly}
 
 Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker.
@@ -363,5 +376,5 @@ The workflows call these root scripts, so running one locally reproduces that st
 | <CopyCommand command="bun run build" /> | `bun run --cwd packages/contracts build && bun run --cwd packages/shared build && bun run --cwd packages/indexer build && bun run --cwd packages/client build && bun run --cwd packages/admin build` |
 | <CopyCommand command="bun run check" /> | `node scripts/dev/ci-local.js` |
 | <CopyCommand command="bun run format" /> | `node scripts/dev/package-commands.mjs root format` |
-| <CopyCommand command="bun run lint" /> | `node scripts/quality/check-react-patterns.js && bun --bun run oxlint packages/client/src packages/admin/src packages/shared/src packages/indexer/src packages/indexer/test packages/agent/src packages/contracts/script tests --deny-warnings && bun run --cwd packages/contracts lint --check` |
+| <CopyCommand command="bun run lint" /> | `node scripts/quality/check-react-patterns.js && bun --bun run oxlint packages/client/src packages/admin/src packages/shared/src packages/indexer/src packages/indexer/test packages/agent/src packages/contracts/script tests --deny-warnings && bun --bun run oxlint -A all -W no-unused-vars --ignore-pattern scripts/lib/browser-minimum-gate.js scripts docs/src packages/client/scripts --deny-warnings && bun run --cwd packages/contracts lint --check` |
 | <CopyCommand command="bun run test" /> | `node scripts/dev/test.js` |

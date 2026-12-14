@@ -4,11 +4,13 @@ Installed as `.agents/adapter.md` in the Green Goods repository. The kit skills 
 
 ## checks
 
+A review, planning question or readiness check is read-only. A commit request stops at a verified local commit. Use these procedures only for authorized stages. Tracker updates, publication, merges and deployments each need their own authority. Keep read-only checks non-mutating.
+
 ### Guide
 `.claude/context/validation-pipeline.md` owns the intent ladder, exact gates, conditional checks, receipt freshness, and stop rules. `AGENTS.md` § Validation summarizes it.
 
 ### Base
-The live PR base when one exists, otherwise `origin/develop`. Fetch it before computing the change set. Never assume `origin/main`. A release promotion (a `release/*` head into `main`) compares against `origin/develop` (**Guide** § Ready-for-CI Push Gate).
+The live PR base when one exists, otherwise `origin/develop`. Fetch it before publication. Use read-only queries or available refs for checks only. Never assume `origin/main`. A release promotion (a `release/*` head into `main`) compares against `origin/develop` (**Guide** § Ready-for-CI Push Gate).
 
 ### Command rules
 - Bun for repository scripts and package operations: `bun run test`, never `bun test`.
@@ -30,7 +32,7 @@ The live PR base when one exists, otherwise `origin/develop`. Fetch it before co
 | checkpoint | Repo Quick Gate | `node scripts/dev/ci-local.js --quick` |
 | push | Ready-for-CI Push Gate | `node scripts/dev/ci-local.js --intent push --reuse-passing-receipts --test-path <surface>:<focused-test-path>` |
 | readiness | Production Review Readiness Gate | `bun run format --check && bun run lint && bun run test && VITE_CHAIN_ID=11155111 bun run build`, every stage fresh |
-| full | Ship Gate | `bun format && bun lint && bun run test && bun run build` |
+| full | Ship Gate | `bun run format --check && bun run lint && bun run test && bun run build` |
 | release | release gate | `node scripts/dev/ci-local.js --intent release`, adding `--attest browser-proof="<engine, session, date, what was observed>"` when the change touches the authenticated surface class |
 
 Plan every tier through **Selector** and run the plan it returns. The `full` and `readiness` tiers add **Conditional checks**, and a critical path adds the **Criticality** override; a fix verified in `debug` follows the same plan.
@@ -265,7 +267,7 @@ Contract changes and frontend changes are always separate steps.
 - Contracts plans always include tests; frontend plans must too.
 
 ### Start gate
-Linear sync is the default first step before code changes or agent dispatch on active implementation work.
+Linear sync is the default first step before code changes or agent dispatch on active implementation work. Check permission before writing to the hub or Linear. Hold only the dependent work if a required write is outside scope.
 1. Run `node scripts/harness/plan-hub.mjs linear-sync --feature <feature-slug> --json`.
 2. Respect `manifest.stateSyncMode`: `preserve` actions are read-only; verify their issue IDs against live Linear without writing fields, and apply only `create` and `update` actions. Respect `manifest.laneSyncMode`: when it is `parent_only`, create or update only the parent mirror and no lane issues unless the maintainer explicitly expands the Linear footprint; record that mode with `--lane-sync-mode parent_only`.
 3. When `manifest.laneSyncMode` is `lane_issues` and the manifest shows a missing parent or actionable lane issue, create or update the Linear mirror before work begins. Parent and lane issues carry `source:plans` and `protocol:green-goods`; Linear is only for visibility, prioritization, and coordination.
@@ -273,6 +275,9 @@ Linear sync is the default first step before code changes or agent dispatch on a
 5. `.plans/<stage>/<feature-slug>/status.json` stays execution truth: lane status, TDD proof, handoffs, and validation evidence go there first.
 
 Every prompt for an agent starting active implementation begins with this gate and requires `record-linear` once Linear IDs exist. Backlog and idea hubs need it only when promoted, accepted for execution, or in need of cross-functional research tracking.
+
+### Batching
+Use three tasks per batch by default. Report each batch with its proof and pause for feedback. Aim for one independently verifiable step per session (about 15 to 25 tool calls and 3 or 4 files). Split work spanning three or more packages where steps remain testable. Consider incremental plans past 15 steps. In team mode, aim for five or six tasks per teammate.
 
 ### Tracker mirror
 - `.plans` is the execution truth; Linear is a visibility and coordination mirror. GitHub's issue tracker is never used for backlog work; GitHub PRs stay valid for code review and implementation discussion.
@@ -283,24 +288,25 @@ Every prompt for an agent starting active implementation begins with this gate a
 - A `linear-sync` update record leaves out any field the hub does not record (parent, milestone, due date, project); keep that field's current Linear value. On a create record, null means the new issue starts without that field, except the project: a create record with no project routes by routing rule 4 to the active release project, looked up by name, and that release project is not recorded in the hub.
 - Record `linear.project` only for a bounded project that owns the hub's work, never a release project: each release opens a new one, so the pin goes stale at the cut, and later creates or non-`preserve_existing` updates would land in a completed project.
 - Progress: update `.plans/.../status.json` and the plan files first; if a Linear issue exists, mirror only safe, stakeholder-relevant status within the routing-rules privacy boundary.
-- Closing a mirrored hub (plan skill, Close a plan, step 4):
+- Closing a mirrored hub requires the following authorized steps.
   1. While the PR is open, apply the current `linear-sync` manifest so terminal implementation issues and their active parent are `In Review`, applying only create and update actions. With `preserve_existing`, verify each read-only `preserve` entry against live Linear without changing its fields, and verify any separately authorized forward advancement. Never move Done backward or reopen Canceled scope.
   2. After delivered implementation merges, run the closeout in `.claude/context/linear-routing-rules.md` § After a merge for the issue the PR's reference line names; when it comments, the comment says in one or two sentences what shipped and what is still open. The hub's other mirrored implementation issues and parent change only through step 1's create and update actions: verify them against live Linear, and ask before any other write to them. Nothing reaches `Done` before a person's review; preserve already-Done bodies and Canceled scope. Research-only reconciliation never marks research Done; verify its independently owned status without advancing it.
   3. Run `node scripts/harness/plan-hub.mjs confirm-linear-sync --feature <slug> --actor <actor>` as the last hub edit before the closeout-record commit, only after the writes and live verification above. A preservation manifest alone is not sync confirmation, and archiving refuses a mirror that changed after its last confirmation.
 - PR linkage: a PR description may link the hub and the Linear issue with the single reference line the routing rules define (§ After a merge). That line never closes a mirrored record: after a merge it belongs in `In Review`, and `Done` follows a person's review.
 
 ### Closeout
-- When: the PR that finishes a hub carries its closeout record (steps 1 to 5); the archive commit (step 6) lands right after the merge. The weekly `/audit drift plans` pass lists hubs that shipped without one.
+- A hub closes in two commits. The finishing PR carries the closeout record. Archive only after the record is committed and the PR merges. Confirm authority for the deletion and both commits. The weekly `/audit drift plans` pass lists hubs that shipped without a record.
 - Resolutions: `completed` (every lane terminal with its receipts), `closed` (shipped without certified lanes), `superseded`, `paused`, `cancelled`, `closed_stale`. The archive ledger keeps the Linear parent key; Git history keeps the closed hub.
 - Reference scan: `git grep -n ".plans/<stage>/<slug>"` outside the hub, and a search of other hubs for relative links (`../<slug>/`). Move any data code, tests, or CI read into its package first. Update ontology `spec_source` and evidence paths, `scripts/data/validation-policy.json`, workflow `paths:` filters, and other hubs' `status.json` links, then regenerate with `node scripts/quality/check-ontology.mjs --generate` and `node scripts/docs/generate.mjs`. Never edit dated `reports/`.
 - Record: in `plan.todo.md`, set `**Status**` to `CLOSED: <what shipped>`, update `**Last Updated**`, and append a `## Closeout (<date>)` section from the kit template. In `status.json`, append a `closeout_recorded` history entry, leave uncertified lanes as they are, and trim `links` to the hub's top-level files plus confined `reports/` paths; the archive refuses links into `handoffs/`, other hubs, or packages.
-- Commit the record by itself as `docs(plans): record the closeout of <slug>`, after formatting `status.json` with Biome.
+- For mirrored hubs, follow **Tracker mirror** and confirm the sync last. Commit the record by itself as `docs(plans): record the closeout of <slug>`, after formatting `status.json` with Biome.
 - Archive: `node scripts/harness/plan-hub.mjs move --feature <slug> --to archive --resolution <resolution> --reason "<one or two sentences>"`. The reason becomes the `.plans/ARCHIVE.md` row and must not contain `.plans/active/`, `.plans/backlog/`, or `.plans/ideas/` paths. Commit the deletion, the ledger row, and the reference updates together as `chore(plans): close <slug>`.
 - Verify: `node scripts/harness/plan-hub.mjs validate` and, when references moved, `bun run check --only ontology` and `bun run check --only docs-generated`. Confirm `git show <archive-commit>^:.plans/<stage>/<slug>/plan.todo.md` shows the closeout section.
 - Stage moves (`--to backlog` or `--to ideas`) keep the hub and take one commit: run the reference scan, update the `**Stage**` and `**Status**` headers, add a `status.json` history entry saying why, and move a mirrored parent to `Backlog` in Linear.
 - A superseded hub closes with `--resolution superseded`; its reports stay recoverable from Git history. Never hand-delete a report-bearing hub outside `plan-hub.mjs move`.
 
 ### Lifecycle
+- Keep a single canonical plan per feature. Record supersession in the replacement's `Supersedes` header. Move ACTIVE to IMPLEMENTED, SUPERSEDED or BLOCKED, and BLOCKED back to ACTIVE when work resumes. Update status, date and machine state for partial or complete implementation and record deviations in Implementation Notes.
 - Stale plans: the weekly `/audit drift plans` pass reviews any plan untouched for 14+ days or whose work already merged; close with an honest resolution (`closed_stale`, `paused`, ...).
 - Raw transcripts and meeting notes go in `notes/`, Customer Needs, or safe comments on linked Linear or PR records, never in `.plans/`.
 - Accepted audit findings go to Linear after approval.
@@ -347,7 +353,7 @@ Every prompt for an agent starting active implementation begins with this gate a
 `main`, `master`, `develop`.
 
 ### PR issue line
-Every PR names exactly one Linear issue on an explicit reference line in its body: `Fixes <ID>`, `Refs <ID>`, or `Relates to <ID>`, using the identifier Linear gave the issue, such as `PRD-123` or `RESR-45`. Never infer it from the branch. When the work has no issue yet, find or file one before opening the PR (`.claude/context/linear-routing-rules.md` § Every pull request names an issue). `.github/pull_request_template.md` gives the meanings: `Fixes` completes the issue, `Refs` is partial or stacked work, `Relates to` is context only; bot PRs leave the line out.
+Every non-bot PR names exactly one Linear issue using `Fixes <ID>`, `Refs <ID>` or `Relates to <ID>` and the identifier Linear gave the issue. Never infer it from the branch. Find an existing issue first. If none exists, obtain authorization to file one before opening the PR (`.claude/context/linear-routing-rules.md` § Every pull request names an issue). Follow `.github/pull_request_template.md` for completed (`Fixes`), partial or stacked (`Refs`) and context-only work (`Relates to`). Bot PRs omit this line.
 
 ### Hooks
 Pre-commit runs `lint-staged` only and is not a readiness gate. Pre-push runs the push tier and may reuse an exact passing receipt from a manual run.
@@ -368,7 +374,7 @@ Create only when requested, using `.github/pull_request_template.md`, the draft 
 The tier is the check selector's risk for the PR's changed paths (`bun run check --plan -- --intent merge`), and `.agents/merge-policy.json` states the proof each tier needs on the current head: a routine change needs a green CI Gate; a sensitive one also needs a fresh agent's adversarial review, addressed within **Merge rounds** (`## review`); a critical one also needs the selector's critical override to pass. This proof replaces the owner's approval of a change, not a session's authority to merge: an agent merges only when its task authorizes the merge (`AGENTS.md` § Scope and workflow). Once it does, the agent turns on auto-merge with the merge method for every tier (`gh pr merge --auto --merge`): the required Merge Gate status holds the pull request until its tier's proof names the current head, so a later push waits for its own proof. To hold one, turn auto-merge off (`gh pr merge --disable-auto`). A merge into `develop` is itself a deploy, so say so before merging: every push to `develop` starts a Fly deploy of the production Agent, and Vercel deploys the QA app's production and the client and admin staging sites from `develop`, unless its ignore step finds nothing a site is built from changed since that site's last deployment. The owner accepted that on 16 Nov 2026. The owner approves at the release boundary instead (promotion into `main`, a release branch or tag, a live-network contract broadcast): `release` in the merge policy. Promotion into `main` is his manual step for now, and nothing enforces it yet; agents tag a release or broadcast on a live network only when he asks in that session. Merge commits by default for authorized PR merges into `develop` and `main`, including promotions from `develop` to `main`. Squash only when documented repository policy calls for it or the user explicitly requests it for that PR. Verify that GitHub allows the selected method and pass it explicitly to the merge tool; if it is unavailable, ask before merging (`AGENTS.md` § Scope and workflow).
 
 ### After merge
-`.claude/context/linear-routing-rules.md` § After a merge owns the steps, their conditions, and what the closeout may write; `Done` waits for a person's review.
+Follow `.claude/context/linear-routing-rules.md` § After a merge within the authorized scope. A merge alone grants no tracker writes. `Done` waits for a person's review.
 
 ### Report line
 The Linear line: the issue the PR names with its observed state (saying when the closeout linked or filed it after the merge), `bot PR` for an exempt bot PR, or `not checked`.

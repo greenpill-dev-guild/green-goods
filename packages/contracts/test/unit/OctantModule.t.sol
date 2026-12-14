@@ -920,29 +920,151 @@ contract OctantModuleTest is Test {
         assertEq(MockOctantVault(vault).depositLimit(), type(uint256).max);
     }
 
-    function test_resumeVault_wiresAutoAllocateMaxDebtAndAccountant() public {
+    function testOctantModule_resumeDeploysAndWiresItsOwnStrategy() public {
         MockYieldResolver resolver = new MockYieldResolver();
         module.setYieldResolver(address(resolver));
-        module.setSupportedAsset(WETH, address(wethStrategy));
-
-        vm.prank(GARDEN_TOKEN);
-        module.onGardenMinted(address(garden), "Community Garden");
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
 
         vm.prank(OPERATOR);
         module.setDonationAddress(address(garden), DONATION_2);
 
-        address vault = module.getVaultForAsset(address(garden), WETH);
-        AaveV3ERC4626 replacement = _deployTemplate(WETH, "Replacement Strategy", "ggaREP");
-
+        vm.expectEmit(true, true, false, false, address(module));
+        emit OctantModule.VaultResumed(address(garden), WETH, address(0));
         vm.prank(GARDEN_OWNER);
-        module.resumeVault(address(garden), WETH, address(replacement));
+        module.resumeVault(address(garden), WETH);
 
-        assertEq(module.vaultStrategies(vault), address(replacement), "replacement strategy should be tracked");
+        AaveV3ERC4626 replacement = AaveV3ERC4626(module.vaultStrategies(vault));
+        assertTrue(address(replacement) != address(0), "resume should record a strategy");
+        assertTrue(address(replacement) != oldStrategy, "resume should replace the paused strategy");
+        assertEq(replacement.owner(), address(module), "module should own the replacement");
+        assertEq(replacement.vault(), vault, "replacement should be bound to the vault");
+        assertEq(replacement.asset(), WETH, "replacement should use the vault asset");
+        assertEq(address(replacement.aavePool()), address(wethStrategy.aavePool()), "replacement should use the template");
+        assertFalse(replacement.depositsPaused(), "replacement should accept deposits");
+
+        address[] memory queue = MockOctantVault(vault).get_default_queue();
+        assertEq(queue.length, 1, "only the replacement should remain queued");
+        assertEq(queue[0], address(replacement), "replacement should be the queue head");
+        (uint256 oldActivation,,,) = MockOctantVault(vault).strategies(oldStrategy);
+        assertEq(oldActivation, 0, "paused strategy should be revoked");
+
         assertTrue(MockOctantVault(vault).autoAllocate(), "resume should re-enable auto allocate");
         assertEq(MockOctantVault(vault).accountant(), address(resolver), "resume should set accountant");
         (,,, uint256 maxDebt) = MockOctantVault(vault).strategies(address(replacement));
         assertEq(maxDebt, type(uint256).max, "resume should set max debt");
         assertEq(replacement.donationAddress(), DONATION_2, "resume should propagate donation address");
+    }
+
+    function testOctantModule_resumeTakesNoStrategyArgument() public {
+        assertEq(OctantModule.resumeVault.selector, bytes4(keccak256("resumeVault(address,address)")));
+
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
+        AaveV3ERC4626 callerStrategy = _deployTemplate(WETH, "Caller Strategy", "ggaCAL");
+
+        vm.prank(GARDEN_OWNER);
+        (bool ok,) = address(module)
+            .call(
+                abi.encodeWithSignature(
+                    "resumeVault(address,address,address)", address(garden), WETH, address(callerStrategy)
+                )
+            );
+
+        assertFalse(ok, "a call that names a strategy should not resolve");
+        assertEq(module.vaultStrategies(vault), oldStrategy, "strategy should not change");
+        assertFalse(MockOctantVault(vault).activeStrategies(address(callerStrategy)), "named strategy is never added");
+    }
+
+    function testOctantModule_resumeRevertsWhenVaultIsNotPaused() public {
+        module.setSupportedAsset(WETH, address(wethStrategy));
+        vm.prank(GARDEN_TOKEN);
+        module.onGardenMinted(address(garden), "Community Garden");
+        address vault = module.getVaultForAsset(address(garden), WETH);
+        address liveStrategy = module.vaultStrategies(vault);
+
+        vm.prank(GARDEN_OWNER);
+        vm.expectRevert(abi.encodeWithSelector(OctantModule.VaultNotPaused.selector, address(garden), WETH));
+        module.resumeVault(address(garden), WETH);
+
+        assertEq(module.vaultStrategies(vault), liveStrategy, "strategy should not change");
+    }
+
+    function testOctantModule_resumeRevertsWhenVaultHasNoStrategy() public {
+        (address vault,) = _mintAndPauseWethVault();
+        module.setVaultStrategyForTest(vault, address(0));
+
+        vm.prank(GARDEN_OWNER);
+        vm.expectRevert(abi.encodeWithSelector(OctantModule.VaultNotPaused.selector, address(garden), WETH));
+        module.resumeVault(address(garden), WETH);
+    }
+
+    function testOctantModule_resumeRevertsWhenCallerIsNotGardenOwner() public {
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
+
+        address[3] memory refused = [OPERATOR, GARDEN_OWNER_2, UNAUTHORIZED];
+        for (uint256 i = 0; i < refused.length; i++) {
+            vm.prank(refused[i]);
+            vm.expectRevert(abi.encodeWithSelector(UnauthorizedCaller.selector, refused[i]));
+            module.resumeVault(address(garden), WETH);
+        }
+
+        assertEq(module.vaultStrategies(vault), oldStrategy, "strategy should not change");
+    }
+
+    function testOctantModule_resumeRevertsWhenPausedStrategyHasDebt() public {
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
+        MockOctantVault(vault).setStrategyDebt(oldStrategy, 1 ether);
+
+        vm.prank(GARDEN_OWNER);
+        vm.expectRevert(MockOctantVault.StrategyHasDebt.selector);
+        module.resumeVault(address(garden), WETH);
+
+        assertEq(module.vaultStrategies(vault), oldStrategy, "strategy should not change");
+        assertTrue(MockOctantVault(vault).activeStrategies(oldStrategy), "paused strategy should stay attached");
+        assertEq(MockOctantVault(vault).get_default_queue().length, 1, "no strategy should be added");
+    }
+
+    function testOctantModule_resumeRevertsWhenRevokeFails() public {
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
+        MockOctantVault(vault).setRevokeStrategyReverts(true);
+
+        vm.prank(GARDEN_OWNER);
+        vm.expectRevert(MockOctantVault.RevokeStrategyReverted.selector);
+        module.resumeVault(address(garden), WETH);
+
+        assertEq(module.vaultStrategies(vault), oldStrategy, "strategy should not change");
+    }
+
+    function testOctantModule_resumeRevertsWhenAssetWasDeactivated() public {
+        (address vault, address oldStrategy) = _mintAndPauseWethVault();
+        _deactivateAsset(WETH);
+
+        vm.prank(GARDEN_OWNER);
+        vm.expectRevert(abi.encodeWithSelector(OctantModule.UnsupportedAsset.selector, WETH));
+        module.resumeVault(address(garden), WETH);
+
+        assertEq(module.vaultStrategies(vault), oldStrategy, "strategy should not change");
+        assertTrue(MockOctantVault(vault).activeStrategies(oldStrategy), "paused strategy should stay attached");
+    }
+
+    function testOctantModule_resumeByProtocolOwnerStillRequiresPausedVault() public {
+        module.setSupportedAsset(WETH, address(wethStrategy));
+        vm.prank(GARDEN_TOKEN);
+        module.onGardenMinted(address(garden), "Community Garden");
+
+        vm.expectRevert(abi.encodeWithSelector(OctantModule.VaultNotPaused.selector, address(garden), WETH));
+        module.resumeVault(address(garden), WETH);
+    }
+
+    function _mintAndPauseWethVault() internal returns (address vault, address oldStrategy) {
+        module.setSupportedAsset(WETH, address(wethStrategy));
+        vm.prank(GARDEN_TOKEN);
+        module.onGardenMinted(address(garden), "Community Garden");
+        vault = module.getVaultForAsset(address(garden), WETH);
+        oldStrategy = module.vaultStrategies(vault);
+
+        vm.prank(GARDEN_OWNER);
+        module.emergencyPause(address(garden), WETH);
+        assertTrue(AaveV3ERC4626(oldStrategy).depositsPaused(), "setup should pause the strategy");
     }
 
     // =========================================================================

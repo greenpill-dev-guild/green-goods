@@ -304,10 +304,12 @@ export const SharedFamilyMatrix: Story = {
   render: () => (
     <div className="space-y-4">
       {(["light", "dark"] as const).map((theme) => (
+        // The ground reads the ramp step itself, so the dark section paints its
+        // own dark ground (`bg-bg-weak` resolves once, at the light root).
         <section
           key={theme}
           data-theme={theme}
-          className="admin-m3 space-y-3 rounded-lg bg-bg-weak p-4"
+          className="admin-m3 space-y-3 rounded-lg bg-[rgb(var(--bg-weak-50))] p-4"
         >
           {ALL_TONES.map(([tone, label]) => (
             <div key={tone} data-tone={tone} className="space-y-2" data-testid={`${theme}-${tone}`}>

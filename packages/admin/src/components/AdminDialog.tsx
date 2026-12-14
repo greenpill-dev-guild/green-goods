@@ -20,6 +20,7 @@ import {
 import { SheetGrip } from "@green-goods/shared/components/Dialog/SheetHeader";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { cn } from "@green-goods/shared/utils/styles/cn";
+import { AdminDialogBody } from "./AdminDialogBody";
 import { AdminDialogHeader } from "./AdminDialogHeader";
 import { releaseStuckDialogArtifacts } from "./Layout/dialogCloseSafetyNet";
 
@@ -369,21 +370,13 @@ export function AdminDialog({
             </>
           )}
 
-          <div
-            data-slot="body"
-            data-testid="admin-dialog-body"
-            // Under the shared header, a hairline shows only while the body
-            // scrolls under it (DL-028).
-            data-scroll-edge={hasStructuredHeader ? "top" : undefined}
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto type-body",
-              "text-[rgb(var(--m3-on-surface-variant))]",
-              variant === "palette" || variant === "flow" ? "" : "px-4 py-4 sm:px-6",
-              bodyClassName
-            )}
+          <AdminDialogBody
+            scrollEdge={hasStructuredHeader}
+            padded={hasStructuredHeader}
+            className={bodyClassName}
           >
             {children}
-          </div>
+          </AdminDialogBody>
 
           {/* Actions — pinned footer bar (the flows' SheetFooter anatomy):
               hairline top border on the raised surface, around the shared bar. */}

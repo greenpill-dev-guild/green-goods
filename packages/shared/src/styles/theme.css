@@ -2294,6 +2294,14 @@
     outline-offset: 2px;
   }
 
+  /* A scroll body takes a tab stop only while its content overflows
+   * (useScrollRegionFocus). Its ring sits inside its own edge: the sheet or
+   * card around it clips anything drawn outside. */
+  [data-scroll-region]:focus-visible {
+    outline: 2px solid rgb(var(--tone-focus-ring, var(--focus-ring, var(--primary-base))));
+    outline-offset: -2px;
+  }
+
   /* The neutral ink layer over the card's fill: never a lift or a hue (Rule 18). */
   @media (hover: hover) {
     button.gg-item-row:hover,
