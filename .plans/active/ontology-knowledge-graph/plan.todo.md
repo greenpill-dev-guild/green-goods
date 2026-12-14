@@ -273,3 +273,4 @@ project, source and topic.
 - [x] `bun run check --only ontology` (all guards pass, 0 baselined findings)
 - [x] The checks `bun run check --plan -- --intent push` selects (10 of 10 at `1bc5da428`)
 - [x] The private checker's own tests (phase 2): 16 pass, and the seed passes lint
+- [x] After the definitions pass and the merge of `develop`: the push gate at `7cb5cf319` (10 of 10 fresh), 111 checker tests, and the full generator with the Docs build, twice, with no diff

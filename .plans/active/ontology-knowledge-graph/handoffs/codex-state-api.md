@@ -54,14 +54,15 @@ under its 500-line limit (`1bc5da428`).
 
 ## Validation Receipt
 
-- Tested implementation commit SHA: `1bc5da428ed32c007138488503708dfb1d23fcdc`
-- Run at (UTC): `2026-12-12T04:57:53Z`
-- Exact command(s): `node scripts/dev/ci-local.js --intent push --test-path shared:src/__tests__/ontology/query.test.ts`
-- Result: passed; 10 fresh passes, 0 reused, 0 unrun (format, lint, test-quality, shared-test 12/12, docs-authority, source-structure, ontology, docs-generated, em-dashes, react-patterns)
-- Validated paths: `packages/shared/src/ontology/**`, `scripts/quality/check-ontology*.mjs`, `scripts/quality/ontology-render.mjs`, generated docs under `docs/`, `.claude/context/ontology.md`
-- Worktree identity command and result: `git status --porcelain=v1 --untracked-files=all -- packages/shared/src/ontology scripts/quality docs .claude/context/ontology.md` → empty
-- Evidence-only diff command and result (if applicable): not applicable
-- Evidence-only worktree-status command and result (if applicable): not applicable
+- Tested implementation commit SHA: `7cb5cf3199c0b1516fbc98a2d21adc1686537d04` (after the definitions pass and the merge of `origin/develop` at `6ea9fe01a`)
+- Run at (UTC): `2026-12-14T03:47:17Z`
+- Exact command(s): `bun run check --plan -- --intent push` (push, sensitive, 29 changed paths), then `node scripts/dev/ci-local.js --intent push --test-path shared:src/__tests__/ontology/query.test.ts`
+- Result: passed; 10 fresh passes, 0 reused, 0 unrun (format, lint, test-quality, shared-test, docs-authority, source-structure, ontology, docs-generated, em-dashes, react-patterns)
+- Also run at that head: `node --test scripts/quality/check-ontology.test.mjs` (111 of 111), `bun ./scripts/quality/check-ontology.mjs --generate` with the Docs build (88 routes indexed, every status guide and glossary link resolves), and a second run of both generators, which left the tree unchanged
+- Validated paths: `packages/shared/src/ontology/**`, `scripts/quality/check-ontology*.mjs`, `scripts/quality/ontology-render.mjs`, generated docs under `docs/`, `.claude/context/ontology.md`, this hub
+- Worktree identity command and result: `git status --porcelain=v1 --untracked-files=all` → empty
+- Evidence-only diff command and result (if applicable): `git diff --name-only 7cb5cf319 HEAD` → this handoff and `plan.todo.md` only
+- Evidence-only worktree-status command and result (if applicable): `git status --porcelain=v1` → empty after the evidence commit
 
 ## Risks / Blockers
 
