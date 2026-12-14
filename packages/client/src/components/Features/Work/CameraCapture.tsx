@@ -93,15 +93,6 @@ export function CameraCapture({
   const [captureFailed, setCaptureFailed] = useState(false);
   const atLimit = photos.length >= maxPhotos;
 
-  // The stream and the preview can be ready in either order; whichever comes second joins them.
-  const attachPreview = useCallback((video: HTMLVideoElement | null) => {
-    videoRef.current = video;
-    const stream = streamRef.current;
-    if (!video || !stream || video.srcObject === stream) return;
-    video.srcObject = stream;
-    void video.play().catch(() => undefined);
-  }, []);
-
   // Each reason is reported once per opening, however often a return to the app retries it.
   const reportedRef = useRef<string | null>(null);
   // True once the camera prompt has been closed without an answer in this opening.
@@ -116,6 +107,27 @@ export function CameraCapture({
       setPhase(next);
     },
     [surface]
+  );
+
+  // The stream and the preview can be ready in either order; whichever comes second joins them.
+  // After a decline the preview mounts only once the camera is on, so the join can come from the
+  // preview's own ref and has to handle a failure itself.
+  const attachPreview = useCallback(
+    (video: HTMLVideoElement | null) => {
+      videoRef.current = video;
+      const stream = streamRef.current;
+      if (!video || !stream || video.srcObject === stream) return;
+      try {
+        video.srcObject = stream;
+      } catch (error) {
+        // A preview that cannot show the stream must not leave the camera on behind it.
+        streamRef.current = null;
+        stopCameraStream(stream);
+        return fail("unavailable", "preview", error);
+      }
+      void video.play().catch(() => undefined);
+    },
+    [fail]
   );
 
   // The camera runs only while open, and goes off the moment it closes. Try Again runs it again.
@@ -159,14 +171,9 @@ export function CameraCapture({
       for (const track of stream.getVideoTracks()) {
         track.addEventListener("ended", () => fail("stopped", "ended"), { once: true });
       }
-      try {
-        attachPreview(videoRef.current);
-      } catch (error) {
-        // A preview that cannot show the stream must not leave the camera on behind it.
-        streamRef.current = null;
-        stopCameraStream(stream);
-        return fail("unavailable", "preview", error);
-      }
+      attachPreview(videoRef.current);
+      // The preview could not take the stream, which is already off.
+      if (streamRef.current !== stream) return;
       // The viewfinder goes live with the preview's first picture (onLoadedData), not before:
       // a photo taken earlier would have nothing in it.
       setPhase("opening");

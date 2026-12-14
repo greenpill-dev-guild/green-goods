@@ -581,6 +581,12 @@ describe("WorkMedia", () => {
     const [{ message }] = vi.mocked(toastService.info).mock.calls[0];
     expect(message).toMatch(/up to 5 for this action/);
     expect(message).toMatch(/up to 5 documents/);
+    // Nothing was added, so no upload is counted.
+    expect(track).not.toHaveBeenCalledWith(
+      "media_upload_complete",
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it("counts documents against what is attached once the pick is processed", async () => {
