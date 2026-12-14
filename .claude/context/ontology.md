@@ -111,6 +111,13 @@ or a family naming a kind no entity uses. The knowledge graph's relation kinds k
 An entity may carry `outside_matches` in the shape declared terms use, checked by the same rules.
 A match is a pointer to another vocabulary and changes no other check on the entity.
 
+The impact canon is the RESR-6 impact-claim domain taxonomy, adopted on 14 December 2026 after a
+re-check against the 2026 brief and the code: four action domains (Agroforestry, Waste Management,
+Solar (Hub Development) and Education), the eight forms of capital as the outcome axis in the enum's
+order, and its definitions of domain, outcome and indicator. Metric definitions stay with the impact
+framework research; the `metric-definition` declared term only points at them. The `evidence`
+declared term lists the Community Evidence Mesh's five states and does not redefine them.
+
 The `loop` section holds the four steps and seven season steps in the words of the public brief.
 Each step names the entities it touches and each season step names the personas or declared roles
 that act in it; the gate checks every id. Every label the query seam resolves (ref, id, display

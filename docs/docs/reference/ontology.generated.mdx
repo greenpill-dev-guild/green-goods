@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:d55183c1d6ba48a53b3a4ee494620db9ebbaa21ecb1e72bccb45221981fbccca"
+source_digest: "sha256:29d7ce3fe382b09a50dc045834e9c4384a3772cf7a6725fe61a75f23e5082f5f"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -79,7 +79,7 @@ Technical terms kept in this Builders reference and deliberately excluded from t
 
 | Term | Why it is not an entity |
 |---|---|
-| <TermAnchor id="domain" />**Domain** | The &#96;domain&#96; controlled vocabulary — the four action domains — not an entity. |
+| <TermAnchor id="domain" />**Domain** | The &#96;domain&#96; controlled vocabulary: the four action domains of the impact canon (RESR-6), Agroforestry, Waste Management, Solar (Hub Development) and Education. Not an entity. |
 | <TermAnchor id="eas" />**EAS (Ethereum Attestation Service)** | The external attestation protocol; the record it produces is the Attestation entity. |
 | <TermAnchor id="eight-forms-of-capital" />**Eight Forms of Capital** | The impact framework behind the &#96;capital&#96; vocabulary, not an entity. |
 | <TermAnchor id="impact-token" />**Impact Token** | The broader tokenized-impact concept; the Green Goods implementation of it is Hypercert. |
@@ -135,6 +135,18 @@ Terms the team defines with no code behind them. Each names its family, the lens
 | <TermAnchor id="decision" />**Decision** | knowledge | canonical | Product | Product · Research · Growth · Community · Marketing | Team | A choice made by someone with the authority to make it, with when it was made, why, and what it replaced. |  |
 | <TermAnchor id="meeting" />**Meeting** | knowledge | canonical | Community | Product · Research · Growth · Community · Marketing | Team | A dated conversation among the team or with others, with its notes and the decisions and next steps that came from it. | schema.org Event (close) |
 | <TermAnchor id="source" />**Source** | knowledge | canonical | Research | Product · Research · Growth · Community · Marketing | Public | Where a fact comes from: the chain and indexer, the Green Goods code repository, Linear, the private knowledge folder, Weave, or an outside publisher. Every fact names its source. | Dublin Core source (related) |
+| <TermAnchor id="kpi" />**KPI** | concepts | canonical | Growth | Growth · Product | Public | A key performance indicator for Green Goods or a program, such as gardens that return, stewards supported or partnerships that fund real work. It measures the work around the gardens, not a garden's ecological outcome. |  |
+| <TermAnchor id="metric-definition" />**Metric definition** | concepts | canonical | Research | Research · Product | Public | A versioned definition of how a metric is counted: its unit, method and source. The impact framework research owns metric definitions; this ontology only points to them. |  |
+| <TermAnchor id="observation" />**Observation** | loop | canonical | Research | Research · Community | Public | A field-level record of something seen, measured or reported, such as a voice note or a reading. It is the first of evidence's five states. |  |
+| <TermAnchor id="evidence" />**Evidence** | loop | canonical | Research | Research · Community · Product | Public | Media, a reading, a receipt, a signature or other material that supports a claim. Evidence moves through five states that the Community Evidence Mesh owns; AI may propose evidence but never originates it. | Bioregional Knowledge Commons ontology Evidence (close) |
+| <TermAnchor id="impact-claim" />**Impact claim** | loop | canonical | Research | Research · Growth · Marketing | Public | A structured statement about a change in a place, backed by evidence and bound to a methodology. A certificate packages a season's impact claim; an approved work submission is not, by itself, an impact claim. |  |
+| <TermAnchor id="knowledge-claim" />**Knowledge claim** | knowledge | canonical | Research | Research · Community | Public | A statement of what someone knows or learned, tied to its source, such as a lesson from a season. It is not an impact claim. | Bioregional Knowledge Commons ontology Claim (close) |
+| <TermAnchor id="report" />**Report** | outputs | canonical | Growth | Growth · Marketing · Community | Public | An account of a season's or a program's results for the people who fund or follow it, built from the garden's records. | schema.org Report (close) |
+| <TermAnchor id="funding-mechanism" />**Funding mechanism** | support | canonical | Growth | Growth · Product | Public | A way money reaches a garden's work: a donation to its shared fund, an endowment's yield, a reward for a kept promise, a grant, or a certificate sale. |  |
+| <TermAnchor id="grant" />**Grant** | support | canonical | Growth | Growth | Public | Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself. | schema.org Grant (exact) |
+| <TermAnchor id="contribution" />**Contribution** | support | canonical | Community | Community · Growth | Public | Something a person or organization gives to a garden or to Green Goods: time, work, knowledge, materials or money. Recognition records some contributions; a contribution need not be paid. |  |
+| <TermAnchor id="protocol" />**Protocol** | tools | canonical | Research | Research · Product | Public | An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records. An integration is how Green Goods uses one. |  |
+| <TermAnchor id="feedback" />**Feedback** | knowledge | canonical | Product | Product · Community | Team | What someone tells the team about Green Goods, with who said it, when and where, kept so it can shape what changes next. A steward's feedback on submitted work is a different thing; it lives on the work approval. |  |
 
 ### Value lists
 
@@ -144,6 +156,7 @@ Terms the team defines with no code behind them. Each names its family, the lens
 - **Relationship stage**: Not in touch yet, Reached out, In conversation, Exploring together, Working together, Paused, Ended
 - **Closeness**: Knows of us, Acquaintance, Trusted, Close
 - **Onboarding stage**: Talk, A steward, Assess, First season, First support
+- **Evidence**: Private observation, Candidate evidence, Community-reviewed evidence, Protocol record, Methodology-bound claim
 
 ### Roles
 

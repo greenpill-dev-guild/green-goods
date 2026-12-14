@@ -997,7 +997,7 @@
     {
       "id": "domain",
       "display": "Domain",
-      "reason": "The `domain` controlled vocabulary — the four action domains — not an entity."
+      "reason": "The `domain` controlled vocabulary: the four action domains of the impact canon (RESR-6), Agroforestry, Waste Management, Solar (Hub Development) and Education. Not an entity."
     },
     {
       "id": "eas",
@@ -1731,6 +1731,189 @@
           "match": "related"
         }
       ]
+    },
+    {
+      "id": "kpi",
+      "display": "KPI",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A key performance indicator for Green Goods or a program, such as gardens that return, stewards supported or partnerships that fund real work. It measures the work around the gardens, not a garden's ecological outcome.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "metric-definition",
+      "display": "Metric definition",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A versioned definition of how a metric is counted: its unit, method and source. The impact framework research owns metric definitions; this ontology only points to them.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "observation",
+      "display": "Observation",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A field-level record of something seen, measured or reported, such as a voice note or a reading. It is the first of evidence's five states.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public"
+    },
+    {
+      "id": "evidence",
+      "display": "Evidence",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Media, a reading, a receipt, a signature or other material that supports a claim. Evidence moves through five states that the Community Evidence Mesh owns; AI may propose evidence but never originates it.",
+      "owner": "research",
+      "lenses": ["research", "community", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "private-observation",
+          "display": "Private observation"
+        },
+        {
+          "id": "candidate-evidence",
+          "display": "Candidate evidence"
+        },
+        {
+          "id": "community-reviewed-evidence",
+          "display": "Community-reviewed evidence"
+        },
+        {
+          "id": "protocol-record",
+          "display": "Protocol record"
+        },
+        {
+          "id": "methodology-bound-claim",
+          "display": "Methodology-bound claim"
+        }
+      ],
+      "note": "The five states belong to the Community Evidence Mesh evidence model, accepted 23 October 2026. This entry points at them and does not redefine them.",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Evidence",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "impact-claim",
+      "display": "Impact claim",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A structured statement about a change in a place, backed by evidence and bound to a methodology. A certificate packages a season's impact claim; an approved work submission is not, by itself, an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "growth", "marketing"],
+      "audience": "public"
+    },
+    {
+      "id": "knowledge-claim",
+      "display": "Knowledge claim",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A statement of what someone knows or learned, tied to its source, such as a lesson from a season. It is not an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Claim",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "display": "Report",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An account of a season's or a program's results for the people who fund or follow it, built from the garden's records.",
+      "owner": "growth",
+      "lenses": ["growth", "marketing", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Report",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "funding-mechanism",
+      "display": "Funding mechanism",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A way money reaches a garden's work: a donation to its shared fund, an endowment's yield, a reward for a kept promise, a grant, or a certificate sale.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "grant",
+      "display": "Grant",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Grant",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "contribution",
+      "display": "Contribution",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Something a person or organization gives to a garden or to Green Goods: time, work, knowledge, materials or money. Recognition records some contributions; a contribution need not be paid.",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public"
+    },
+    {
+      "id": "protocol",
+      "display": "Protocol",
+      "family": "tools",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records. An integration is how Green Goods uses one.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "id": "feedback",
+      "display": "Feedback",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What someone tells the team about Green Goods, with who said it, when and where, kept so it can shape what changes next. A steward's feedback on submitted work is a different thing; it lives on the work approval.",
+      "owner": "product",
+      "lenses": ["product", "community"],
+      "audience": "team"
     }
   ],
   "loop": {
