@@ -4360,6 +4360,7 @@
   "app.update.toast.upToDate.message": "Tienes la versión más reciente.",
   "app.update.toast.upToDate.title": "No hay actualizaciones",
   "app.wallet.openfort.unavailable": "El inicio de sesión con billetera no está disponible en este momento.",
+  "app.wallet.openfort.sign.title": "Inicia sesión con {wallet}",
   "app.wallet.openfort.pairing.title": "Conectar con {wallet}",
   "app.wallet.openfort.pairing.scan": "Escanea el código con {wallet} en tu teléfono.",
   "app.wallet.openfort.pairing.open": "Abrir {wallet}",

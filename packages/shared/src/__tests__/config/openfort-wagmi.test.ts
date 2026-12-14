@@ -1,8 +1,9 @@
 /** @vitest-environment happy-dom */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reconnect } from "@wagmi/core";
-import type { Hex } from "viem";
+import { connect, reconnect } from "@wagmi/core";
+import { type Hex, stringToHex } from "viem";
+import { createSiweMessage } from "viem/siwe";
 import { createOpenfortWalletRuntime } from "../../config/openfort-wagmi";
 import { CONNECTOR_RESTORE_DEADLINE_MS } from "../../modules/auth/connector-restore-deadline";
 
@@ -82,6 +83,7 @@ vi.mock("wagmi/connectors", () => ({
         const approval = new Promise<Connection>((resolve) => {
           approve = resolve;
         });
+        const provider = { prefix: customStoragePrefix };
         const mock = {
           id: "walletConnect",
           get requestedChainsStorageKey() {
@@ -106,7 +108,7 @@ vi.mock("wagmi/connectors", () => ({
             const requestedChains = await wagmiStorage.getItem(this.requestedChainsStorageKey);
             return Boolean(session) && chains.every(({ id }) => requestedChains?.includes(id));
           }),
-          getProvider: async () => ({ prefix: customStoragePrefix }),
+          getProvider: async () => provider,
           uri: (value: string) => emitter.emit("message", { type: "display_uri", data: value }),
           approve,
           storage,
@@ -161,6 +163,7 @@ describe("Openfort WalletConnect pairing", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -269,6 +272,133 @@ describe("Openfort WalletConnect pairing", () => {
     relay.approve(connection);
     await superseded;
     await expect(connector.getProvider()).resolves.toBe(browser);
+  });
+
+  it("releases a stalled pairing before approval and ignores a late URI on retry", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", { userAgent: "Android", maxTouchPoints: 1 });
+    const runtime = createRuntime();
+    const report = vi.fn();
+    runtime.subscribeConnection(report);
+    const connector = runtime.config.connectors[0];
+    const failure = expect(connector.connect({})).rejects.toThrow("Wallet pairing timed out");
+    await vi.advanceTimersByTimeAsync(0);
+    const abandoned = relays.get("io.rabby")!;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(report).toHaveBeenLastCalledWith({ type: "failed", reason: "connect_error" });
+    await failure;
+
+    const retry = connector.connect({});
+    await vi.advanceTimersByTimeAsync(0);
+    abandoned.uri("wc:stale");
+    expect(runtime.getPairing()).toBeNull();
+    const next = [...relays.values()][1];
+    next.approve(connection);
+    await expect(retry).resolves.toEqual(connection);
+  });
+
+  it.each([
+    [0, "io.rabby", "rabby://wc"],
+    [1, "me.rainbow", "rainbow://wc"],
+  ] as const)("opens Android wallet %s once and leaves time to approve", async (index, id, target) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", { userAgent: "Android", maxTouchPoints: 1 });
+    const open = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const runtime = createRuntime();
+    const pending = runtime.config.connectors[index].connect({});
+    await vi.advanceTimersByTimeAsync(0);
+    const relay = relays.get(id)!;
+    const uri = "wc:fixture@2?relay-protocol=irn&symKey=fixture";
+    relay.uri(uri);
+    relay.uri(uri);
+    const link = new URL(target);
+    link.searchParams.set("uri", uri);
+    expect(open).toHaveBeenCalledExactlyOnceWith(link.href);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runtime.getPairing()?.mobileLink).toBe(link.href);
+    relay.approve(connection);
+    await expect(pending).resolves.toEqual(connection);
+    expect(runtime.getPairing()).toBeNull();
+    open.mockRestore();
+  });
+
+  it.each([
+    [0, "io.rabby", "rabby://wc"],
+    [1, "me.rainbow", "rainbow://wc"],
+  ] as const)("reopens the approved Android wallet %s for only its current SIWE request", async (index, id, target) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", { userAgent: "Android", maxTouchPoints: 1 });
+    vi.stubGlobal("location", {
+      host: "greengoods.app",
+      origin: "https://greengoods.app",
+      assign: vi.fn(),
+    });
+    const open = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const runtime = createRuntime();
+    const connector = runtime.config.connectors[index];
+    const pending = connect(runtime.config, { connector });
+    await vi.advanceTimersByTimeAsync(0);
+    const relay = relays.get(id)!;
+    relay.uri("wc:pair");
+    expect(runtime.getPairing()).toBeNull();
+    hidden.mockReturnValue(true);
+    runtime.onVisibilityChange();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runtime.getPairing()).toBeNull();
+    relay.approve(connection);
+    await pending;
+    const client = { on: vi.fn(), off: vi.fn() };
+    const provider = await connector.getProvider();
+    if (!provider) throw new Error("Expected the connected wallet provider");
+    Object.assign(provider, {
+      signer: { client },
+      session: { topic: "active" },
+    });
+    const signing = new AbortController();
+    const nonce = "testNonce123";
+    await runtime.watchSignature(account, nonce, signing.signal);
+    expect(client.on).toHaveBeenCalledWith("session_request_sent", expect.any(Function));
+    const sent = client.on.mock.calls[0][1];
+    const message = (challenge: string) =>
+      stringToHex(
+        createSiweMessage({
+          address: account,
+          domain: location.host,
+          uri: location.origin,
+          chainId: 11155111,
+          version: "1",
+          nonce: challenge,
+        })
+      );
+    const request = { method: "personal_sign", params: [message(nonce), account] };
+    const event = { topic: "active", id: 42, request };
+    sent({ ...event, topic: "stale" });
+    sent({ ...event, request: { ...request, method: "eth_sendTransaction" } });
+    sent({ ...event, request: { ...request, params: [message("expiredNonce"), account] } });
+    sent({ ...event, request: { ...request, params: ["0xff", account] } });
+    sent(event);
+    sent(event);
+    expect(open).toHaveBeenCalledOnce();
+    hidden.mockReturnValue(false);
+    runtime.onVisibilityChange();
+    expect(open).toHaveBeenCalledTimes(2);
+    const link = target + "?requestId=42&sessionTopic=active";
+    expect(open).toHaveBeenLastCalledWith(link);
+    expect(runtime.getPairing()).toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(runtime.getPairing()).toMatchObject({ stage: "sign", mobileLink: link });
+    hidden.mockReturnValue(true);
+    runtime.onVisibilityChange();
+    expect(runtime.getPairing()).toBeNull();
+    hidden.mockReturnValue(false);
+    runtime.onVisibilityChange();
+    await vi.advanceTimersByTimeAsync(500);
+    signing.abort();
+    expect(client.off).toHaveBeenCalledWith("session_request_sent", sent);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(runtime.getPairing()).toBeNull();
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("settles cancellation while SDK approval is still pending", async () => {
