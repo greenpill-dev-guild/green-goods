@@ -2512,6 +2512,42 @@
       "owner": "product",
       "lenses": ["product", "community"],
       "audience": "team"
+    },
+    {
+      "ref": "declared:test",
+      "id": "test",
+      "kind": "declared",
+      "canonical": "Test",
+      "definition": "A repeatable check that a capability works as promised, with its steps, the role that runs it and what it should show. The QA catalog holds the team's tests.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "quality",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "public"
+    },
+    {
+      "ref": "declared:finding",
+      "id": "finding",
+      "kind": "declared",
+      "canonical": "Finding",
+      "definition": "A problem a test or a person found, with where it was seen, how severe it is and the record that tracks its fix.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "quality",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team"
     }
   ],
   "statuses": [

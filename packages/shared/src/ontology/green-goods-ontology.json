@@ -1914,6 +1914,28 @@
       "owner": "product",
       "lenses": ["product", "community"],
       "audience": "team"
+    },
+    {
+      "id": "test",
+      "display": "Test",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A repeatable check that a capability works as promised, with its steps, the role that runs it and what it should show. The QA catalog holds the team's tests.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "public"
+    },
+    {
+      "id": "finding",
+      "display": "Finding",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A problem a test or a person found, with where it was seen, how severe it is and the record that tracks its fix.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team"
     }
   ],
   "loop": {
